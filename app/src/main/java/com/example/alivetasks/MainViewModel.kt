@@ -46,26 +46,57 @@ class MainViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_HOME) // Default to Home
+    val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
+
     init {
-//        refreshDataFromNotion()
+//        triggerFullSync() // Consider if you want a full sync on init
+        // Optionally, load the default entity type data here or rely on UI to trigger first load
     }
 
-    fun refreshDataFromNotion() {
+    fun selectEntityType(entityType: String) {
+        _selectedEntityType.value = entityType
+        Log.d("MainViewModel", "Selected entity type: $entityType")
+        // Optionally, trigger a sync for this specific entity type if needed upon selection,
+        // or ensure data is already being observed/loaded. For now, we assume data is live.
+    }
+
+    fun triggerFullSync() {
         if (_isLoading.value) {
-            Log.d("MainViewModel", "Refresh already in progress, skipping.")
+            Log.d("MainViewModel", "Full sync already in progress, skipping.")
             return // Prevent multiple simultaneous refreshes
         }
         viewModelScope.launch {
             _isLoading.value = true
-            Log.d("MainViewModel", "Starting data refresh from Notion...")
+            Log.d("MainViewModel", "Starting full sync from Notion...")
             try {
-                notionRepository.refreshDataFromNotion()
-                Log.d("MainViewModel", "Data refresh from Notion successful.")
+                notionRepository.fullSync()
+                Log.d("MainViewModel", "Full sync from Notion successful.")
             } catch (e: Exception) {
-                Log.e("MainViewModel", "Error during data refresh from Notion", e)
+                Log.e("MainViewModel", "Error during full sync from Notion", e) // Added missing error log for consistency
             } finally {
                 _isLoading.value = false
-                Log.d("MainViewModel", "Data refresh process finished.")
+                Log.d("MainViewModel", "Full sync process finished.")
+            }
+        }
+    }
+
+    fun triggerIncrementalSync(entityType: String) {
+        if (_isLoading.value) {
+            Log.d("MainViewModel", "Sync for $entityType already in progress, skipping.")
+            return // Prevent multiple simultaneous syncs
+        }
+        viewModelScope.launch {
+            _isLoading.value = true
+            Log.d("MainViewModel", "Starting incremental sync for $entityType from Notion...")
+            try {
+                notionRepository.sync(entityType)
+                Log.d("MainViewModel", "Incremental sync for $entityType from Notion successful.")
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error during incremental sync for $entityType from Notion", e)
+            } finally {
+                _isLoading.value = false
+                Log.d("MainViewModel", "Incremental sync process for $entityType finished.")
             }
         }
     }

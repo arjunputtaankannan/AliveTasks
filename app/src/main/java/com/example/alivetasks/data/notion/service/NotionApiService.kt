@@ -4,11 +4,76 @@ import com.example.alivetasks.data.notion.model.NotionDatabaseQueryResponse
 import com.example.alivetasks.data.notion.model.NotionGoalPage
 import com.example.alivetasks.data.notion.model.NotionPlanPage
 import com.example.alivetasks.data.notion.model.NotionTaskPage
+import com.google.gson.annotations.SerializedName // Needed for @SerializedName
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.Path
+
+// --- Request Body Models for Notion API Query ---
+
+/**
+ * Represents the details for a 'last_edited_time' or 'created_time' filter condition.
+ * @param after ISO 8601 date string.
+ */
+data class TimestampFilterDetails( // Renamed from LastEditedTimeFilterDetails for broader use
+    val after: String
+)
+
+// Sealed class to represent different types of filters Notion API accepts
+sealed class NotionFilterType
+
+/**
+ * Represents a filter targeting a specific property in Notion.
+ * This is for filtering based on the *content* or attributes of a database property.
+ * Example: Filter by a "Status" property being "Done".
+ * @param property The name of the Notion property to filter on.
+ * // Future specific property filter conditions can be added here, e.g.:
+ * // val title: TextFilterDetails? = null,
+ * // val status: SelectFilterDetails? = null,
+ */
+data class PropertyFilter( // Was the original PropertyFilter, now part of the sealed class hierarchy
+    val property: String
+    // Add specific filter conditions based on property type, e.g.,
+    // @SerializedName("title") val titleFilter: SomeTitleFilterType? = null,
+    // @SerializedName("status") val statusFilter: SomeStatusFilterType? = null,
+    // Note: The original 'last_edited_time: LastEditedTimeFilterDetails?' here was causing confusion.
+    // If a specific *property type* (e.g., a "Last Modified By User" property) had its own
+    // 'last_edited_time' sub-field to filter on, it would be modeled here.
+    // However, the current issue is about the page's global 'last_edited_time' timestamp.
+) : NotionFilterType()
+
+
+/**
+ * Represents a filter based on a page's timestamp (e.g., 'last_edited_time' or 'created_time').
+ * This is for filtering based on when the page itself was created or edited.
+ * @param timestamp The type of timestamp to filter on (e.g., "last_edited_time", "created_time").
+ * @param lastEditedTimeCondition The condition if timestamp is 'last_edited_time'.
+ * @param createdTimeCondition The condition if timestamp is 'created_time'.
+ */
+data class TimestampPageFilter(
+    val timestamp: String, // Value will be "last_edited_time" or "created_time"
+    @SerializedName("last_edited_time")
+    val lastEditedTimeCondition: TimestampFilterDetails? = null,
+    @SerializedName("created_time")
+    val createdTimeCondition: TimestampFilterDetails? = null
+    // Other timestamp conditions like 'before', 'on_or_after' could be added here.
+) : NotionFilterType()
+
+/**
+ * Represents the main request body for a Notion database query.
+ * @param filter An optional filter to apply to the query. Can be a PropertyFilter or TimestampPageFilter.
+ */
+data class NotionDatabaseQueryBody(
+    val filter: NotionFilterType? = null,
+    // val sorts: List<NotionSort>? = null, // Example for future extension
+    // @SerializedName("page_size")
+    // val pageSize: Int? = null,
+    // @SerializedName("start_cursor")
+    // val startCursor: String? = null
+)
 
 interface NotionApiService {
 
@@ -17,47 +82,32 @@ interface NotionApiService {
         const val CONTENT_TYPE_JSON = "application/json"
     }
 
-    @Headers(
-        "Content-Type: $CONTENT_TYPE_JSON"
-        // Notion-Version can also be added here if it's static for all requests in this interface,
-        // or kept per-method if it might vary. Keeping it per-method for now.
-    )
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
     @POST("v1/databases/{databaseId}/query")
     suspend fun queryGoalsDatabase(
         @Path("databaseId") databaseId: String,
         @Header("Authorization") authToken: String,
-        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION
-        // @Body queryBody: YourQueryBodyClass // Optional: for sending filters or sort orders
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: NotionDatabaseQueryBody // Type updated
     ): Response<NotionDatabaseQueryResponse<NotionGoalPage>>
 
-    @Headers(
-        "Content-Type: $CONTENT_TYPE_JSON"
-    )
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
     @POST("v1/databases/{databaseId}/query")
     suspend fun queryPlansDatabase(
         @Path("databaseId") databaseId: String,
         @Header("Authorization") authToken: String,
-        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION
-        // @Body queryBody: YourQueryBodyClass
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: NotionDatabaseQueryBody // Type updated
     ): Response<NotionDatabaseQueryResponse<NotionPlanPage>>
 
-    @Headers(
-        "Content-Type: $CONTENT_TYPE_JSON"
-    )
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
     @POST("v1/databases/{databaseId}/query")
     suspend fun queryTasksDatabase(
         @Path("databaseId") databaseId: String,
         @Header("Authorization") authToken: String,
-        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION
-        // @Body queryBody: YourQueryBodyClass
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: NotionDatabaseQueryBody // Type updated
     ): Response<NotionDatabaseQueryResponse<NotionTaskPage>>
 
-    // Future methods for creating/updating pages can be added here, e.g.:
-    // @Headers("Content-Type: $CONTENT_TYPE_JSON")
-    // @POST("v1/pages")
-    // suspend fun createPageInDatabase(@Body createPageRequest: CreatePageRequest): Response<NotionPage>
-    //
-    // @Headers("Content-Type: $CONTENT_TYPE_JSON")
-    // @PATCH("v1/pages/{pageId}")
-    // suspend fun updatePageProperties(@Path("pageId") pageId: String, @Body updatePropertiesRequest: UpdatePagePropertiesRequest): Response<NotionPage>
+    // Future methods for creating/updating pages can be added here
 }
