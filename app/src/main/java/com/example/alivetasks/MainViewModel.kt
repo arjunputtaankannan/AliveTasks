@@ -7,6 +7,8 @@ import com.example.alivetasks.data.model.Goal
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
+import com.example.alivetasks.data.repository.SettingsRepository // Added import
+import com.example.alivetasks.ui.theme.ThemePreference // Added import
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,7 +20,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val notionRepository: NotionRepository
+    private val notionRepository: NotionRepository,
+    private val settingsRepository: SettingsRepository // Added injection
 ) : ViewModel() {
 
     // Observe data from the repository, which gets it from the DAOs
@@ -49,8 +52,16 @@ class MainViewModel @Inject constructor(
     private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_HOME) // Default to Home
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
 
+    // Theme Preference
+    val themePreference: StateFlow<String> = settingsRepository.themePreferenceFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ThemePreference.SYSTEM.value
+        )
+
     init {
-        // triggerFullSync()
+        // triggerFullSync() // Consider if you want a full sync on init
     }
 
     fun selectEntityType(entityType: String) {
@@ -87,6 +98,12 @@ class MainViewModel @Inject constructor(
     fun triggerIncrementalSync(entityType: String) {
         performSyncOperation("Incremental sync for $entityType") {
             notionRepository.sync(entityType)
+        }
+    }
+
+    fun updateThemePreference(themeValue: String) {
+        viewModelScope.launch {
+            settingsRepository.updateThemePreference(themeValue)
         }
     }
 }
