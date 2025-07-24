@@ -24,13 +24,13 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :taskId")
     fun getTaskById(taskId: String): Flow<Task?>
 
-    @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueDate ASC")
+    @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
     fun getTasksByPlanId(planId: String): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE dueDate = :date ORDER BY dueDate ASC")
-    fun getTasksByDueDate(date: String): Flow<List<Task>>
+    @Query("SELECT * FROM tasks WHERE dueStartDate = :date ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
+    fun getTasksByDueDate(date: String): Flow<List<Task>> // Function name remains, but now queries by dueStartDate
 
-    @Query("SELECT * FROM tasks ORDER BY dueDate ASC")
+    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
     fun getAllTasks(): Flow<List<Task>> // This will likely be replaced by the one below in ViewModel
 
     /**
@@ -47,8 +47,8 @@ interface TaskDao {
         FROM tasks 
         LEFT JOIN plans ON tasks.planId = plans.id
         LEFT JOIN goals ON plans.goalId = goals.id
-        ORDER BY tasks.dueDate ASC
-    """)
+        ORDER BY tasks.dueStartDate ASC 
+    """) // Changed tasks.dueDate to tasks.dueStartDate
     fun getAllTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>> // New method
 
     @Query("DELETE FROM tasks WHERE id = :taskId")

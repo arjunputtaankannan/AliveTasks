@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column // Added
 import androidx.compose.foundation.layout.PaddingValues // Added
 import androidx.compose.foundation.layout.Spacer // Added
 import androidx.compose.foundation.layout.fillMaxSize // Added
+import androidx.compose.foundation.layout.fillMaxWidth // Added for DataItemCard
 import androidx.compose.foundation.layout.height // Added
 import androidx.compose.foundation.layout.padding // Added
 import androidx.compose.foundation.lazy.LazyColumn // Added
@@ -133,9 +134,16 @@ fun MainScreen(viewModel: MainViewModel) {
                 item { EmptyState("No tasks found or loaded yet.") }
             } else {
                 items(tasks, key = { it.task.id }) { taskItem -> // taskItem is TaskWithRelatedNames
+                    val dueDateString = when {
+                        taskItem.task.dueStartDate != null && taskItem.task.dueEndDate != null ->
+                            "Start: ${taskItem.task.dueStartDate} - End: ${taskItem.task.dueEndDate}"
+                        taskItem.task.dueStartDate != null ->
+                            "Due: ${taskItem.task.dueStartDate}"
+                        else -> "N/A"
+                    }
                     DataItemCard(
                         title = taskItem.task.taskName,
-                        details = "Status: ${taskItem.task.status}\nDue: ${taskItem.task.dueDate ?: "N/A"}\nPlan: ${taskItem.planName ?: "N/A"}\nGoal for Plan: ${taskItem.goalName ?: "N/A"}"
+                        details = "Status: ${taskItem.task.status}\n$dueDateString\nPlan: ${taskItem.planName ?: "N/A"}\nGoal for Plan: ${taskItem.goalName ?: "N/A"}"
                     )
                 }
             }
@@ -156,7 +164,8 @@ fun SectionTitle(title: String) {
 fun DataItemCard(title: String, details: String) {
     Card(
         modifier = Modifier
-            .fillMaxSize() // Consider .fillMaxWidth() if .fillMaxSize() is too large in LazyColumn item
+//            .fillMaxSize()
+            .fillMaxWidth()
             .padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {

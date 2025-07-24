@@ -179,7 +179,8 @@ data class NotionTaskPage(
             id = this.id,
             taskName = this.properties.taskName.title.firstOrNull()?.text?.content ?: "Untitled Task",
             status = this.properties.status.status?.name ?: "Unknown",
-            dueDate = this.properties.dueDate?.date?.start,
+            dueStartDate = this.properties.dueDate?.date?.start, // Mapped to dueStartDate
+            dueEndDate = this.properties.dueDate?.date?.end,     // Mapped to dueEndDate
             planId = this.properties.planRelation?.relation?.firstOrNull()?.id // Extract Plan ID
         )
     }
@@ -193,9 +194,8 @@ data class NotionTaskProperties(
     val taskName: NotionTitleProperty,
     @SerializedName("Status")
     val status: NotionStatusProperty,
-    @SerializedName("Due Date")
+    @SerializedName("Due Date") // This name must match the Notion property name
     val dueDate: NotionDateProperty?,
     @SerializedName("Plans") // Assuming the relation property in Notion is named "Plans"
     val planRelation: NotionRelationProperty? // Added Plan relation property
 )
-
