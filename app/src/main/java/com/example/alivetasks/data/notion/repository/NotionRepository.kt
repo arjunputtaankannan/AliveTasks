@@ -12,7 +12,6 @@ import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.service.NotionApiService
 import kotlinx.coroutines.flow.Flow
-// import kotlinx.coroutines.flow.firstOrNull // No longer needed for deletion logic
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +45,10 @@ class NotionRepository @Inject constructor(
         Log.d("NotionRepository", "Starting data refresh from Notion...")
         try {
             // --- Sync Goals ---
+            var goalsInserted = 0
+            var goalsUpdated = 0
+            var goalsDeleted = 0
+
             val goalsResponse = notionApiService.queryGoalsDatabase(
                 databaseId = BuildConfig.NOTION_GOALS_DB_ID,
                 authToken = notionApiKey
@@ -54,33 +57,33 @@ class NotionRepository @Inject constructor(
             if (goalsResponse.isSuccessful) {
                 goalsResponse.body()?.results?.forEach { notionGoalPage ->
                     val domainGoal = notionGoalPage.toDomainGoal()
-                    notionGoalIds.add(domainGoal.id) // Collect IDs from Notion
+                    notionGoalIds.add(domainGoal.id)
                     val existingGoal = goalDao.getGoalByIdDirect(domainGoal.id)
 
                     if (existingGoal == null) {
-                        Log.d("NotionRepository", "Inserting new Goal: ${domainGoal.goalName}")
                         goalDao.insertGoal(domainGoal)
+                        goalsInserted++
                     } else if (domainGoal.lastEditedTime != null && existingGoal.lastEditedTime != null &&
                                domainGoal.lastEditedTime > existingGoal.lastEditedTime) {
-                        Log.d("NotionRepository", "Updating existing Goal: ${domainGoal.goalName}")
                         goalDao.updateGoal(domainGoal)
+                        goalsUpdated++
                     } else if (domainGoal.lastEditedTime != null && existingGoal.lastEditedTime == null) {
-                        Log.d("NotionRepository", "Updating Goal (API has timestamp, local doesn't): ${domainGoal.goalName}")
                         goalDao.updateGoal(domainGoal)
+                        goalsUpdated++ // Count as update if local timestamp was null
                     } else {
-                        Log.d("NotionRepository", "Skipping Goal (no change or local is newer): ${domainGoal.goalName}")
+                        // Item is skipped, no action needed
                     }
                 }
-                Log.d("NotionRepository", "Goals sync completed. Processed ${goalsResponse.body()?.results?.size ?: 0} items from Notion.")
 
                 // Handle Deletions for Goals
-                val localGoals = goalDao.getAllGoalsDirect() // Use new direct DAO method
+                val localGoals = goalDao.getAllGoalsDirect()
                 localGoals.forEach { localGoal ->
                     if (localGoal.id !in notionGoalIds) {
-                        Log.d("NotionRepository", "Deleting local Goal not found in Notion: ${localGoal.goalName} (ID: ${localGoal.id})")
                         goalDao.deleteGoalById(localGoal.id)
+                        goalsDeleted++
                     }
                 }
+                Log.d("NotionRepository", "Goals Sync: ${goalsResponse.body()?.results?.size ?: 0} from Notion. DB -> Inserted: $goalsInserted, Updated: $goalsUpdated, Deleted: $goalsDeleted")
 
             } else {
                 Log.e("NotionRepository", "Error fetching goals: ${goalsResponse.code()} - ${goalsResponse.message()}")
@@ -88,6 +91,10 @@ class NotionRepository @Inject constructor(
             }
 
             // --- Sync Plans ---
+            var plansInserted = 0
+            var plansUpdated = 0
+            var plansDeleted = 0
+
             val plansResponse = notionApiService.queryPlansDatabase(
                 databaseId = BuildConfig.NOTION_PLANS_DB_ID,
                 authToken = notionApiKey
@@ -96,33 +103,33 @@ class NotionRepository @Inject constructor(
             if (plansResponse.isSuccessful) {
                 plansResponse.body()?.results?.forEach { notionPlanPage ->
                     val domainPlan = notionPlanPage.toDomainPlan()
-                    notionPlanIds.add(domainPlan.id) // Collect IDs from Notion
+                    notionPlanIds.add(domainPlan.id)
                     val existingPlan = planDao.getPlanByIdDirect(domainPlan.id)
 
                     if (existingPlan == null) {
-                        Log.d("NotionRepository", "Inserting new Plan: ${domainPlan.planName}")
                         planDao.insertPlan(domainPlan)
+                        plansInserted++
                     } else if (domainPlan.lastEditedTime != null && existingPlan.lastEditedTime != null &&
                                domainPlan.lastEditedTime > existingPlan.lastEditedTime) {
-                        Log.d("NotionRepository", "Updating existing Plan: ${domainPlan.planName}")
                         planDao.updatePlan(domainPlan)
+                        plansUpdated++
                     } else if (domainPlan.lastEditedTime != null && existingPlan.lastEditedTime == null) {
-                        Log.d("NotionRepository", "Updating Plan (API has timestamp, local doesn't): ${domainPlan.planName}")
                         planDao.updatePlan(domainPlan)
+                        plansUpdated++
                     } else {
-                        Log.d("NotionRepository", "Skipping Plan (no change or local is newer): ${domainPlan.planName}")
+                        // Item is skipped, no action needed
                     }
                 }
-                Log.d("NotionRepository", "Plans sync completed. Processed ${plansResponse.body()?.results?.size ?: 0} items from Notion.")
 
                 // Handle Deletions for Plans
-                val localPlans = planDao.getAllPlansDirect() // Use new direct DAO method
+                val localPlans = planDao.getAllPlansDirect()
                 localPlans.forEach { localPlan ->
                     if (localPlan.id !in notionPlanIds) {
-                        Log.d("NotionRepository", "Deleting local Plan not found in Notion: ${localPlan.planName} (ID: ${localPlan.id})")
                         planDao.deletePlanById(localPlan.id)
+                        plansDeleted++
                     }
                 }
+                Log.d("NotionRepository", "Plans Sync: ${plansResponse.body()?.results?.size ?: 0} from Notion. DB -> Inserted: $plansInserted, Updated: $plansUpdated, Deleted: $plansDeleted")
 
             } else {
                 Log.e("NotionRepository", "Error fetching plans: ${plansResponse.code()} - ${plansResponse.message()}")
@@ -130,6 +137,10 @@ class NotionRepository @Inject constructor(
             }
 
             // --- Sync Tasks ---
+            var tasksInserted = 0
+            var tasksUpdated = 0
+            var tasksDeleted = 0
+
             val tasksResponse = notionApiService.queryTasksDatabase(
                 databaseId = BuildConfig.NOTION_TASKS_DB_ID,
                 authToken = notionApiKey
@@ -138,33 +149,33 @@ class NotionRepository @Inject constructor(
             if (tasksResponse.isSuccessful) {
                 tasksResponse.body()?.results?.forEach { notionTaskPage ->
                     val domainTask = notionTaskPage.toDomainTask()
-                    notionTaskIds.add(domainTask.id) // Collect IDs from Notion
+                    notionTaskIds.add(domainTask.id)
                     val existingTask = taskDao.getTaskByIdDirect(domainTask.id)
 
                     if (existingTask == null) {
-                        Log.d("NotionRepository", "Inserting new Task: ${domainTask.taskName}")
                         taskDao.insertTask(domainTask)
+                        tasksInserted++
                     } else if (domainTask.lastEditedTime != null && existingTask.lastEditedTime != null &&
                                domainTask.lastEditedTime > existingTask.lastEditedTime) {
-                        Log.d("NotionRepository", "Updating existing Task: ${domainTask.taskName}")
                         taskDao.updateTask(domainTask)
+                        tasksUpdated++
                     } else if (domainTask.lastEditedTime != null && existingTask.lastEditedTime == null) {
-                        Log.d("NotionRepository", "Updating Task (API has timestamp, local doesn't): ${domainTask.taskName}")
                         taskDao.updateTask(domainTask)
+                        tasksUpdated++
                     } else {
-                        Log.d("NotionRepository", "Skipping Task (no change or local is newer): ${domainTask.taskName}")
+                        // Item is skipped, no action needed
                     }
                 }
-                Log.d("NotionRepository", "Tasks sync completed. Processed ${tasksResponse.body()?.results?.size ?: 0} items from Notion.")
 
                 // Handle Deletions for Tasks
-                val localTasks = taskDao.getAllTasksDirect() // Use new direct DAO method
+                val localTasks = taskDao.getAllTasksDirect()
                 localTasks.forEach { localTask ->
                     if (localTask.id !in notionTaskIds) {
-                        Log.d("NotionRepository", "Deleting local Task not found in Notion: ${localTask.taskName} (ID: ${localTask.id})")
                         taskDao.deleteTaskById(localTask.id)
+                        tasksDeleted++
                     }
                 }
+                Log.d("NotionRepository", "Tasks Sync: ${tasksResponse.body()?.results?.size ?: 0} from Notion. DB -> Inserted: $tasksInserted, Updated: $tasksUpdated, Deleted: $tasksDeleted")
             } else {
                 Log.e("NotionRepository", "Error fetching tasks: ${tasksResponse.code()} - ${tasksResponse.message()}")
                 Log.e("NotionRepository", "Error body: ${tasksResponse.errorBody()?.string()}")

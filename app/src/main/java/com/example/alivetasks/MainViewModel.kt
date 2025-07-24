@@ -1,5 +1,6 @@
 package com.example.alivetasks
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alivetasks.data.model.Goal
@@ -7,8 +8,10 @@ import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -40,14 +43,30 @@ class MainViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
     init {
 //        refreshDataFromNotion()
     }
 
     fun refreshDataFromNotion() {
+        if (_isLoading.value) {
+            Log.d("MainViewModel", "Refresh already in progress, skipping.")
+            return // Prevent multiple simultaneous refreshes
+        }
         viewModelScope.launch {
-            notionRepository.refreshDataFromNotion()
-            // Consider adding error handling or loading state management here
+            _isLoading.value = true
+            Log.d("MainViewModel", "Starting data refresh from Notion...")
+            try {
+                notionRepository.refreshDataFromNotion()
+                Log.d("MainViewModel", "Data refresh from Notion successful.")
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error during data refresh from Notion", e)
+            } finally {
+                _isLoading.value = false
+                Log.d("MainViewModel", "Data refresh process finished.")
+            }
         }
     }
 }

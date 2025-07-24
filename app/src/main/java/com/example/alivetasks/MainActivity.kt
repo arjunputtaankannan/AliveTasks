@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size // Added for sizing the progress indicator
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator // Added for loading animation
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +45,7 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
-    @OptIn(ExperimentalMaterial3Api::class) // For TopAppBar and Scaffold
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -67,9 +69,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Trigger initial data refresh when the activity is created
-        // viewModel.refreshDataFromNotion() // Consider if you want this on every create, or just manual sync
-
         setContent {
             // It's good practice to wrap your UI in your app's theme.
             // If you have one, like AliveTasksTheme, uncomment the line below.
@@ -86,6 +85,7 @@ fun MainScreen(viewModel: MainViewModel) {
     val goals by viewModel.goals.collectAsState()
     val plans by viewModel.plans.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState() // Observe isLoading state
     val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
@@ -97,16 +97,26 @@ fun MainScreen(viewModel: MainViewModel) {
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ),
                 actions = {
-                    IconButton(onClick = {
-                        coroutineScope.launch {
-                            Log.d("MainScreen", "Sync icon clicked, refreshing data...")
-                            viewModel.refreshDataFromNotion()
-                        }
-                    }) {
-                        Icon(
-                            imageVector = Icons.Filled.Sync,
-                            contentDescription = "Refresh data from Notion"
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp, vertical = 8.dp) // Adjust padding as needed
+                                .size(24.dp), // Match icon size reasonably
+                            color = MaterialTheme.colorScheme.onPrimaryContainer // Match icon color
                         )
+                    } else {
+                        IconButton(onClick = {
+                            // No need to check isLoading here, ViewModel handles it
+                            coroutineScope.launch {
+                                Log.d("MainScreen", "Sync icon clicked, refreshing data...")
+                                viewModel.refreshDataFromNotion()
+                            }
+                        }) {
+                            Icon(
+                                imageVector = Icons.Filled.Sync,
+                                contentDescription = "Refresh data from Notion"
+                            )
+                        }
                     }
                 }
             )
@@ -115,14 +125,17 @@ fun MainScreen(viewModel: MainViewModel) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues) // Apply padding from Scaffold
-                .padding(16.dp), // Add some overall padding
+                .padding(paddingValues)
+                .padding(16.dp),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
             item { SectionTitle("Goals (${goals.size})") }
-            if (goals.isEmpty()) {
+            if (goals.isEmpty() && !isLoading) { // Also check isLoading for empty state
                 item { EmptyState("No goals found or loaded yet.") }
-            } else {
+            } else if (goals.isEmpty() && isLoading) {
+                item { EmptyState("Loading goals...")}
+            }
+            else {
                 items(goals, key = { it.id }) { goal ->
                     DataItemCard(title = goal.goalName, details = "Status: ${goal.status}")
                 }
@@ -130,10 +143,13 @@ fun MainScreen(viewModel: MainViewModel) {
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
             item { SectionTitle("Plans (${plans.size})") }
-            if (plans.isEmpty()) {
+            if (plans.isEmpty() && !isLoading) {
                 item { EmptyState("No plans found or loaded yet.") }
-            } else {
-                items(plans, key = { it.plan.id }) { planItem -> // planItem is PlanWithGoalName
+            } else if (plans.isEmpty() && isLoading) {
+                item { EmptyState("Loading plans...")}
+            }
+            else {
+                items(plans, key = { it.plan.id }) { planItem ->
                     DataItemCard(
                         title = planItem.plan.planName,
                         details = "Status: ${planItem.plan.status}\nGoal: ${planItem.goalName ?: "N/A"}"
@@ -143,10 +159,13 @@ fun MainScreen(viewModel: MainViewModel) {
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
             item { SectionTitle("Tasks (${tasks.size})") }
-            if (tasks.isEmpty()) {
+            if (tasks.isEmpty() && !isLoading) {
                 item { EmptyState("No tasks found or loaded yet.") }
-            } else {
-                items(tasks, key = { it.task.id }) { taskItem -> // taskItem is TaskWithRelatedNames
+            } else if (tasks.isEmpty() && isLoading) {
+                item { EmptyState("Loading tasks...")}
+            }
+            else {
+                items(tasks, key = { it.task.id }) { taskItem ->
                     val dueDateString = when {
                         taskItem.task.dueStartDate != null && taskItem.task.dueEndDate != null ->
                             "Start: ${taskItem.task.dueStartDate} - End: ${taskItem.task.dueEndDate}"
