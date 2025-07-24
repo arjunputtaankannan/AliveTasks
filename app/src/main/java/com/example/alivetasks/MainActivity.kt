@@ -8,7 +8,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-// import androidx.compose.foundation.layout.Row // Unused import
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,11 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-// import com.example.alivetasks.data.model.Task // Unused import: TaskWithRelatedNames is used for isTaskForToday
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -70,56 +65,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    viewModel.tasks.collect { tasksList ->
-                        Log.d("MainActivity", "Tasks collected: ${tasksList.size}")
-                    }
-                }
-                launch {
-                    viewModel.goals.collect { goalsList ->
-                        Log.d("MainActivity", "Goals collected: ${goalsList.size}")
-                    }
-                }
-                launch {
-                    viewModel.plans.collect { plansList ->
-                        Log.d("MainActivity", "Plans collected: ${plansList.size}")
-                    }
-                }
-            }
-        }
-
         setContent {
             MainScreen(viewModel = viewModel)
         }
     }
 }
 
-// Helper function to check if a task is for today
-fun isTaskForToday(task: TaskWithRelatedNames): Boolean {
-    val today = LocalDate.now()
-    val formatter = DateTimeFormatter.ISO_LOCAL_DATE
-
-    try {
-        val notionStartDateStr = task.task.dueStartDate?.takeIf { it.length >= 10 }?.substring(0, 10)
-        val notionEndDateStr = task.task.dueEndDate?.takeIf { it.length >= 10 }?.substring(0, 10)
-
-        if (notionStartDateStr != null && notionEndDateStr != null) {
-            val startDate = LocalDate.parse(notionStartDateStr, formatter)
-            val endDate = LocalDate.parse(notionEndDateStr, formatter)
-            return !startDate.isAfter(today) && !endDate.isBefore(today)
-        } else if (notionStartDateStr != null) {
-            val effectiveDate = LocalDate.parse(notionStartDateStr, formatter)
-            return today.isEqual(effectiveDate)
-        } else {
-            return false
-        }
-    } catch (e: DateTimeParseException) {
-        Log.e("isTaskForToday", "Error parsing date for task ID ${task.task.id}: ${task.task.taskName}, Start: ${task.task.dueStartDate}, End: ${task.task.dueEndDate}", e)
-        return false
+fun isTaskForToday(today: LocalDate, startDate: LocalDate?, endDate: LocalDate?): Boolean {
+    if (startDate != null && endDate != null) {
+        return !startDate.isAfter(today) && !endDate.isBefore(today)
+    } else if (startDate != null) {
+        return today.isEqual(startDate)
     }
+    return false
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,8 +91,24 @@ fun MainScreen(viewModel: MainViewModel) {
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
 
-    // Moved todayTasks calculation here, to the correct Composable scope
-    val todayTasks = remember(tasks) { tasks.filter(::isTaskForToday) }
+    val todayTasks = remember(tasks) {
+        val today = LocalDate.now()
+        val formatter = DateTimeFormatter.ISO_LOCAL_DATE
+        tasks.filter { taskWithNames ->
+            try {
+                val notionStartDateStr = taskWithNames.task.dueStartDate?.takeIf { it.length >= 10 }?.substring(0, 10)
+                val notionEndDateStr = taskWithNames.task.dueEndDate?.takeIf { it.length >= 10 }?.substring(0, 10)
+
+                val startDate = notionStartDateStr?.let { LocalDate.parse(it, formatter) }
+                val endDate = notionEndDateStr?.let { LocalDate.parse(it, formatter) }
+
+                isTaskForToday(today, startDate, endDate)
+            } catch (e: DateTimeParseException) {
+                Log.e("MainScreen.todayTasks", "Error parsing date for task ID ${taskWithNames.task.id}: ${taskWithNames.task.taskName}, Start: ${taskWithNames.task.dueStartDate}, End: ${taskWithNames.task.dueEndDate}", e)
+                false
+            }
+        }
+    }
 
     val drawerItems = listOf(
         DrawerItem(NotionRepository.ENTITY_HOME, "Home", Icons.Filled.Home),
@@ -147,7 +121,7 @@ fun MainScreen(viewModel: MainViewModel) {
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                modifier = Modifier.fillMaxWidth(0.6f), // Consider adjusting width if needed
+                modifier = Modifier.fillMaxWidth(0.6f),
                 drawerContainerColor = MaterialTheme.colorScheme.surface
             ) {
                 Spacer(Modifier.height(12.dp))
@@ -220,7 +194,7 @@ fun MainScreen(viewModel: MainViewModel) {
                             viewModel.triggerIncrementalSync(NotionRepository.ENTITY_TASKS)
                         }
                     }
-                    else -> { // Should ideally not happen if selectedEntityType is always one of the above
+                    else -> {
                         topAppBarTitle = "Alive Tasks"
                         topAppBarActionIcon = Icons.Filled.Sync
                         topAppBarActionDescription = "Trigger full sync from Notion"
@@ -249,39 +223,15 @@ fun MainScreen(viewModel: MainViewModel) {
                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
                     actions = {
-                        // Simplified loading indicator logic
                         if (isLoading) {
-                            if (selectedEntityType == NotionRepository.ENTITY_HOME && todayTasks.isEmpty()) {
-                                // Show loader on Home only if initial loading and no today tasks yet
-                                CircularProgressIndicator(
-                                    modifier = Modifier
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                        .size(24.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else if (selectedEntityType != NotionRepository.ENTITY_HOME) {
-                                // Show loader for non-home syncs when isLoading is true
-                                CircularProgressIndicator(
-                                    modifier = Modifier
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                        .size(24.dp),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                // For Home, if not loading or if todayTasks exist, show refresh icon
-                                IconButton(onClick = {
-                                    coroutineScope.launch { topAppBarAction() }
-                                }) {
-                                    Icon(
-                                        imageVector = topAppBarActionIcon,
-                                        contentDescription = topAppBarActionDescription
-                                    )
-                                }
-                            }
-                        } else { // Not loading, show refresh icon
-                            IconButton(onClick = {
-                                coroutineScope.launch { topAppBarAction() }
-                            }) {
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .size(24.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            IconButton(onClick = { topAppBarAction() }) {
                                 Icon(
                                     imageVector = topAppBarActionIcon,
                                     contentDescription = topAppBarActionDescription
@@ -290,14 +240,15 @@ fun MainScreen(viewModel: MainViewModel) {
                         }
                     }
                 )
-            }
+            },
+            containerColor = Color.White
         ) { paddingValues ->
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .padding(horizontal = 16.dp), // Overall horizontal padding for the list content
-                contentPadding = PaddingValues(bottom = 16.dp) // Padding at the bottom of the scrollable content
+                    .padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 when (selectedEntityType) {
                     NotionRepository.ENTITY_HOME -> {
@@ -317,7 +268,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                 val dueDateString = when {
                                     taskItem.task.dueStartDate?.takeIf { it.length >=10 }?.substring(0,10) != null && taskItem.task.dueEndDate?.takeIf { it.length >=10 }?.substring(0,10) != null ->
                                         "Start: ${taskItem.task.dueStartDate.substring(0,10)} - End: ${taskItem.task.dueEndDate.substring(0,10)}"
-                                    taskItem.task.dueStartDate?.takeIf { it.length >=10 }?.substring(0,10) != null -> // This implies dueEndDate is null, treated as single day task
+                                    taskItem.task.dueStartDate?.takeIf { it.length >=10 }?.substring(0,10) != null ->
                                         "Due: ${taskItem.task.dueStartDate.substring(0,10)}"
                                     else -> "N/A"
                                 }
@@ -361,7 +312,7 @@ fun MainScreen(viewModel: MainViewModel) {
                                 val dueDateString = when {
                                     taskItem.task.dueStartDate?.takeIf { it.length >=10 }?.substring(0,10) != null && taskItem.task.dueEndDate?.takeIf { it.length >=10 }?.substring(0,10) != null ->
                                         "Start: ${taskItem.task.dueStartDate.substring(0,10)} - End: ${taskItem.task.dueEndDate.substring(0,10)}"
-                                    taskItem.task.dueStartDate?.takeIf { it.length >=10 }?.substring(0,10) != null -> // This implies dueEndDate is null, treated as single day task
+                                    taskItem.task.dueStartDate?.takeIf { it.length >=10 }?.substring(0,10) != null ->
                                         "Due: ${taskItem.task.dueStartDate.substring(0,10)}"
                                     else -> "N/A"
                                 }
@@ -388,10 +339,10 @@ fun DataItemCard(title: String, details: String) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp), // Vertical space between cards
+            .padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) { // Padding inside the card
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(4.dp))
             Text(text = details, style = MaterialTheme.typography.bodySmall)
@@ -403,14 +354,14 @@ fun DataItemCard(title: String, details: String) {
 fun EmptyState(message: String) {
     Column(
         modifier = Modifier
-            .fillMaxSize() // Takes up all available space from LazyColumn item
-            .padding(16.dp), // Padding around the text
+            .fillMaxSize()
+            .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyMedium // Or another appropriate style
+            style = MaterialTheme.typography.bodyMedium
         )
     }
 }
