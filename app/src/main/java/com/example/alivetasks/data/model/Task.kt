@@ -20,5 +20,7 @@ data class Task(
     val status: String,
     val dueStartDate: String?, // Renamed from dueDate
     val dueEndDate: String?,   // New field for end date
-    val planId: String?       // Assuming a Task can exist without a Plan initially
+    val planId: String?,       // Assuming a Task can exist without a Plan initially
+    val createdTime: String?, // Added field
+    val lastEditedTime: String? // Added field
 )

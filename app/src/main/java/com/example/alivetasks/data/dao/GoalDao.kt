@@ -23,6 +23,9 @@ interface GoalDao {
     @Query("SELECT * FROM goals WHERE id = :goalId")
     fun getGoalById(goalId: String): Flow<Goal?>
 
+    @Query("SELECT * FROM goals WHERE id = :goalId") // New direct getter
+    suspend fun getGoalByIdDirect(goalId: String): Goal? // New direct getter
+
     @Query("SELECT * FROM goals ORDER BY goalName ASC")
     fun getAllGoals(): Flow<List<Goal>>
 

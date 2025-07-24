@@ -18,5 +18,7 @@ data class Plan(
     val id: String,
     val planName: String,
     val status: String,
-    val goalId: String? // Nullable if a plan can exist without a goal
+    val goalId: String?, // Nullable if a plan can exist without a goal
+    val createdTime: String?, // Added field
+    val lastEditedTime: String? // Added field
 )

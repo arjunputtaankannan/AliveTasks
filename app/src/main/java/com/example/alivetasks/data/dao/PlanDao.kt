@@ -6,7 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.notion.model.PlanWithGoalName // Updated import path
+import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -23,6 +23,9 @@ interface PlanDao {
 
     @Query("SELECT * FROM plans WHERE id = :planId")
     fun getPlanById(planId: String): Flow<Plan?>
+
+    @Query("SELECT * FROM plans WHERE id = :planId") // New direct getter
+    suspend fun getPlanByIdDirect(planId: String): Plan? // New direct getter
 
     @Query("SELECT * FROM plans WHERE goalId = :goalId ORDER BY planName ASC")
     fun getPlansByGoalId(goalId: String): Flow<List<Plan>>
@@ -53,3 +56,4 @@ interface PlanDao {
     @Query("DELETE FROM plans")
     suspend fun deleteAllPlans()
 }
+

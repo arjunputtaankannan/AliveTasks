@@ -24,6 +24,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :taskId")
     fun getTaskById(taskId: String): Flow<Task?>
 
+    @Query("SELECT * FROM tasks WHERE id = :taskId") // New direct getter
+    suspend fun getTaskByIdDirect(taskId: String): Task? // New direct getter
+
     @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
     fun getTasksByPlanId(planId: String): Flow<List<Task>>
 

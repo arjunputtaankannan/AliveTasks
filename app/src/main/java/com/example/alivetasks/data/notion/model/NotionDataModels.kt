@@ -95,6 +95,8 @@ data class NotionDateValue(
  */
 data class NotionGoalPage(
     val id: String,
+    @SerializedName("created_time") // Added
+    val createdTime: String,      // Added
     @SerializedName("last_edited_time")
     val lastEditedTime: String,
     val properties: NotionGoalProperties
@@ -106,7 +108,9 @@ data class NotionGoalPage(
         return com.example.alivetasks.data.model.Goal(
             id = this.id,
             goalName = this.properties.goalName.title.firstOrNull()?.text?.content ?: "Untitled Goal",
-            status = this.properties.status.status?.name ?: "Unknown"
+            status = this.properties.status.status?.name ?: "Unknown",
+            createdTime = this.createdTime, // Mapped
+            lastEditedTime = this.lastEditedTime // Mapped
         )
     }
 }
@@ -129,6 +133,8 @@ data class NotionGoalProperties(
  */
 data class NotionPlanPage(
     val id: String,
+    @SerializedName("created_time") // Added
+    val createdTime: String,      // Added
     @SerializedName("last_edited_time")
     val lastEditedTime: String,
     val properties: NotionPlanProperties
@@ -141,7 +147,9 @@ data class NotionPlanPage(
             id = this.id,
             planName = this.properties.planName.title.firstOrNull()?.text?.content ?: "Untitled Plan",
             status = this.properties.status.status?.name ?: "Unknown",
-            goalId = this.properties.goalRelation?.relation?.firstOrNull()?.id // Extract Goal ID
+            goalId = this.properties.goalRelation?.relation?.firstOrNull()?.id, // Extract Goal ID
+            createdTime = this.createdTime, // Mapped
+            lastEditedTime = this.lastEditedTime // Mapped
         )
     }
 }
@@ -167,6 +175,8 @@ data class NotionPlanProperties(
  */
 data class NotionTaskPage(
     val id: String,
+    @SerializedName("created_time") // Added
+    val createdTime: String,      // Added
     @SerializedName("last_edited_time")
     val lastEditedTime: String,
     val properties: NotionTaskProperties
@@ -181,7 +191,9 @@ data class NotionTaskPage(
             status = this.properties.status.status?.name ?: "Unknown",
             dueStartDate = this.properties.dueDate?.date?.start, // Mapped to dueStartDate
             dueEndDate = this.properties.dueDate?.date?.end,     // Mapped to dueEndDate
-            planId = this.properties.planRelation?.relation?.firstOrNull()?.id // Extract Plan ID
+            planId = this.properties.planRelation?.relation?.firstOrNull()?.id, // Extract Plan ID
+            createdTime = this.createdTime, // Mapped
+            lastEditedTime = this.lastEditedTime // Mapped
         )
     }
 }
