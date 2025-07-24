@@ -41,20 +41,13 @@ class MainViewModel @Inject constructor(
         )
 
     init {
-        // Trigger the refresh of data from Notion when the ViewModel is created.
-        // This will fetch from Notion and store in the local Room DB.
-        // The Flows above will then automatically emit the new data.
-        refreshAllData()
+//        refreshDataFromNotion()
     }
 
-    private fun refreshAllData() {
+    fun refreshDataFromNotion() {
         viewModelScope.launch {
             notionRepository.refreshDataFromNotion()
             // Consider adding error handling or loading state management here
         }
     }
-
-    // TODO: Implement more sophisticated sync logic (e.g., handling updates, deletions, conflicts).
-    // TODO: Implement functions for local database operations (add, update, delete)
-    //       that also queue changes for Notion if necessary.
 }

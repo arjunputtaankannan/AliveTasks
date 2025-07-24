@@ -3,34 +3,38 @@ package com.example.alivetasks
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent // Added
+import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Column // Added
-import androidx.compose.foundation.layout.PaddingValues // Added
-import androidx.compose.foundation.layout.Spacer // Added
-import androidx.compose.foundation.layout.fillMaxSize // Added
-import androidx.compose.foundation.layout.fillMaxWidth // Added for DataItemCard
-import androidx.compose.foundation.layout.height // Added
-import androidx.compose.foundation.layout.padding // Added
-import androidx.compose.foundation.lazy.LazyColumn // Added
-import androidx.compose.foundation.lazy.items // Added
-import androidx.compose.material3.Card // Added
-import androidx.compose.material3.CardDefaults // Added
-import androidx.compose.material3.ExperimentalMaterial3Api // Added
-import androidx.compose.material3.MaterialTheme // Added
-import androidx.compose.material3.Scaffold // Added
-import androidx.compose.material3.Text // Added
-import androidx.compose.material3.TopAppBar // Added
-import androidx.compose.material3.TopAppBarDefaults // Added
-import androidx.compose.runtime.Composable // Added
-import androidx.compose.runtime.collectAsState // Added
-import androidx.compose.runtime.getValue // Added
-import androidx.compose.ui.Modifier // Added
-import androidx.compose.ui.unit.dp // Added
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-// Import for PlanWithGoalName and TaskWithRelatedNames will come from ViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
@@ -48,10 +52,6 @@ class MainActivity : ComponentActivity() {
                 launch {
                     viewModel.tasks.collect { tasksList ->
                         Log.d("MainActivity", "Tasks collected: ${tasksList.size}")
-                        // Optionally log content of tasks to see new structure
-                        // tasksList.forEach { taskItem ->
-                        //     Log.d("MainActivity", "Task: ${taskItem.task.taskName}, Plan: ${taskItem.planName}, Goal: ${taskItem.goalName}")
-                        // }
                     }
                 }
                 launch {
@@ -62,14 +62,13 @@ class MainActivity : ComponentActivity() {
                 launch {
                     viewModel.plans.collect { plansList ->
                         Log.d("MainActivity", "Plans collected: ${plansList.size}")
-                        // Optionally log content of plans to see new structure
-                        // plansList.forEach { planItem ->
-                        //    Log.d("MainActivity", "Plan: ${planItem.plan.planName}, Goal: ${planItem.goalName}")
-                        // }
                     }
                 }
             }
         }
+
+        // Trigger initial data refresh when the activity is created
+        // viewModel.refreshDataFromNotion() // Consider if you want this on every create, or just manual sync
 
         setContent {
             // It's good practice to wrap your UI in your app's theme.
@@ -85,8 +84,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MainScreen(viewModel: MainViewModel) {
     val goals by viewModel.goals.collectAsState()
-    val plans by viewModel.plans.collectAsState() // This is now List<PlanWithGoalName>
-    val tasks by viewModel.tasks.collectAsState() // This is now List<TaskWithRelatedNames>
+    val plans by viewModel.plans.collectAsState()
+    val tasks by viewModel.tasks.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
@@ -95,7 +95,20 @@ fun MainScreen(viewModel: MainViewModel) {
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                ),
+                actions = {
+                    IconButton(onClick = {
+                        coroutineScope.launch {
+                            Log.d("MainScreen", "Sync icon clicked, refreshing data...")
+                            viewModel.refreshDataFromNotion()
+                        }
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Sync,
+                            contentDescription = "Refresh data from Notion"
+                        )
+                    }
+                }
             )
         }
     ) { paddingValues ->
@@ -110,7 +123,7 @@ fun MainScreen(viewModel: MainViewModel) {
             if (goals.isEmpty()) {
                 item { EmptyState("No goals found or loaded yet.") }
             } else {
-                items(goals, key = { it.id }) { goal -> // Goal structure remains the same
+                items(goals, key = { it.id }) { goal ->
                     DataItemCard(title = goal.goalName, details = "Status: ${goal.status}")
                 }
             }
