@@ -24,14 +24,17 @@ interface PlanDao {
     @Query("SELECT * FROM plans WHERE id = :planId")
     fun getPlanById(planId: String): Flow<Plan?>
 
-    @Query("SELECT * FROM plans WHERE id = :planId") // New direct getter
-    suspend fun getPlanByIdDirect(planId: String): Plan? // New direct getter
+    @Query("SELECT * FROM plans WHERE id = :planId")
+    suspend fun getPlanByIdDirect(planId: String): Plan?
 
     @Query("SELECT * FROM plans WHERE goalId = :goalId ORDER BY planName ASC")
     fun getPlansByGoalId(goalId: String): Flow<List<Plan>>
 
     @Query("SELECT * FROM plans ORDER BY planName ASC")
-    fun getAllPlans(): Flow<List<Plan>> // This will likely be replaced by the one below in ViewModel
+    fun getAllPlans(): Flow<List<Plan>>
+
+    @Query("SELECT * FROM plans ORDER BY planName ASC") // New direct getter for all plans
+    suspend fun getAllPlansDirect(): List<Plan> // New direct getter for all plans
 
     /**
      * Fetches all plans along with the name of their associated goal.
@@ -45,7 +48,7 @@ interface PlanDao {
         LEFT JOIN goals ON plans.goalId = goals.id 
         ORDER BY plans.planName ASC
     """)
-    fun getAllPlansWithGoalName(): Flow<List<PlanWithGoalName>> // New method
+    fun getAllPlansWithGoalName(): Flow<List<PlanWithGoalName>>
 
     @Query("DELETE FROM plans WHERE id = :planId")
     suspend fun deletePlanById(planId: String)

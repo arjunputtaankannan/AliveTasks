@@ -24,17 +24,20 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :taskId")
     fun getTaskById(taskId: String): Flow<Task?>
 
-    @Query("SELECT * FROM tasks WHERE id = :taskId") // New direct getter
-    suspend fun getTaskByIdDirect(taskId: String): Task? // New direct getter
+    @Query("SELECT * FROM tasks WHERE id = :taskId") 
+    suspend fun getTaskByIdDirect(taskId: String): Task? 
 
-    @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
+    @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueStartDate ASC") 
     fun getTasksByPlanId(planId: String): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE dueStartDate = :date ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
-    fun getTasksByDueDate(date: String): Flow<List<Task>> // Function name remains, but now queries by dueStartDate
+    @Query("SELECT * FROM tasks WHERE dueStartDate = :date ORDER BY dueStartDate ASC") 
+    fun getTasksByDueDate(date: String): Flow<List<Task>> 
 
-    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") // Changed dueDate to dueStartDate
-    fun getAllTasks(): Flow<List<Task>> // This will likely be replaced by the one below in ViewModel
+    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") 
+    fun getAllTasks(): Flow<List<Task>>
+
+    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") // New direct getter for all tasks
+    suspend fun getAllTasksDirect(): List<Task> // New direct getter for all tasks
 
     /**
      * Fetches all tasks along with the name of their associated plan and the goal name for that plan.
@@ -51,8 +54,8 @@ interface TaskDao {
         LEFT JOIN plans ON tasks.planId = plans.id
         LEFT JOIN goals ON plans.goalId = goals.id
         ORDER BY tasks.dueStartDate ASC 
-    """) // Changed tasks.dueDate to tasks.dueStartDate
-    fun getAllTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>> // New method
+    """) 
+    fun getAllTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>> 
 
     @Query("DELETE FROM tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: String)
