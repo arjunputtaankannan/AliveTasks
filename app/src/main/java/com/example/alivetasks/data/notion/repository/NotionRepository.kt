@@ -102,6 +102,11 @@ class NotionRepository @Inject constructor(
         return taskDao.getAllTasksWithRelatedNames()
     }
 
+    fun observeTodayTasks(today: String): Flow<List<TaskWithRelatedNames>> {
+        return taskDao.getTodayTasks(today)
+    }
+
+
     suspend fun fullSync() {
         withContext(Dispatchers.IO) { // Switch to IO dispatcher
             Log.d("NotionRepository", "Starting FULL data sync from Notion on ${Thread.currentThread().name}")
