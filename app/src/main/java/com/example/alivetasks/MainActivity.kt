@@ -25,16 +25,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-// import androidx.compose.ui.text.font.FontWeight // Not directly used in this file now
+import androidx.compose.ui.graphics.vector.ImageVector // Added import
 import androidx.compose.ui.unit.dp
-// import androidx.compose.ui.unit.sp // Not directly used in this file now
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.data.model.Goal // Added import
 import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.notion.model.PlanWithGoalName // Added import
+import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.theme.AliveTasksTheme
-import com.example.alivetasks.ui.theme.ThemePreference // Added import
+import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -70,19 +70,18 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
     val tasks by mainViewModel.tasks.collectAsStateWithLifecycle()
     val goals by mainViewModel.goals.collectAsStateWithLifecycle()
-    val plans by mainViewModel.plans.collectAsStateWithLifecycle() // Make sure this is used or remove
+    val plans by mainViewModel.plans.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
 
     val navigationItems = listOf(
-        NavigationDrawerItem("Home", Icons.Filled.Home, NotionRepository.ENTITY_HOME),
-        NavigationDrawerItem("Goals", Icons.Filled.Star, NotionRepository.ENTITY_GOALS),
-        NavigationDrawerItem("Plans", Icons.AutoMirrored.Filled.List, NotionRepository.ENTITY_PLANS),
-        NavigationDrawerItem("Tasks", Icons.Filled.CheckCircle, NotionRepository.ENTITY_TASKS),
-        NavigationDrawerItem("Settings", Icons.Filled.Settings, "settings_screen")
+        NavigationDrawerItemData("Home", Icons.Filled.Home, NotionRepository.ENTITY_HOME),
+        NavigationDrawerItemData("Goals", Icons.Filled.Star, NotionRepository.ENTITY_GOALS),
+        NavigationDrawerItemData("Plans", Icons.AutoMirrored.Filled.List, NotionRepository.ENTITY_PLANS),
+        NavigationDrawerItemData("Tasks", Icons.Filled.CheckCircle, NotionRepository.ENTITY_TASKS),
+        NavigationDrawerItemData("Settings", Icons.Filled.Settings, "settings_screen")
     )
 
     val currentScreenTitle = navigationItems.find { it.entityType == selectedEntityType }?.title ?: "Alive Tasks"
-    // val isContentScreen = selectedEntityType != "settings_screen" // Not used
 
     val topAppBarActionIcon = when(selectedEntityType) {
         NotionRepository.ENTITY_HOME -> Icons.Filled.Sync
@@ -90,8 +89,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
         else -> Icons.Filled.Refresh
     }
     val topAppBarActionDescription = when(selectedEntityType) {
-        NotionRepository.ENTITY_HOME -> "Full Sync" // Corrected description
-        "settings_screen" -> null // No description if no icon
+        NotionRepository.ENTITY_HOME -> "Full Sync"
+        "settings_screen" -> null
         else -> "Refresh"
     }
 
@@ -112,8 +111,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
         drawerContent = {
             ModalDrawerSheet(
                 modifier = Modifier.fillMaxWidth(0.75f),
-                drawerContainerColor = MaterialTheme.colorScheme.surface, // Explicitly set container color
-                drawerTonalElevation = 0.dp // Remove any tonal elevation
+                drawerContainerColor = MaterialTheme.colorScheme.surface,
+                drawerTonalElevation = 0.dp
             ) {
                 Spacer(modifier = Modifier.height(12.dp))
                 navigationItems.forEach { item ->
@@ -169,15 +168,15 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         }
                     )
                 },
-                content = { paddingValues -> // Added paddingValues
-                    Box(modifier = Modifier.padding(paddingValues)) { // Apply paddingValues
+                content = { paddingValues ->
+                    Box(modifier = Modifier.padding(paddingValues)) {
                         when (selectedEntityType) {
                             NotionRepository.ENTITY_HOME -> HomeScreenContent(tasks)
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
-                            NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans) // Ensure 'plans' is used
+                            NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
                             NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks)
                             "settings_screen" -> SettingsScreen(mainViewModel)
-                            else -> HomeScreenContent(tasks)
+                            else -> HomeScreenContent(tasks) // Default to Home Screen
                         }
                     }
                 }
@@ -186,9 +185,10 @@ fun MainScreen(mainViewModel: MainViewModel) {
     )
 }
 
-data class NavigationDrawerItem(
+// Renamed data class to avoid conflict with the composable, if any, and for clarity
+data class NavigationDrawerItemData(
     val title: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ImageVector,
     val entityType: String
 )
 
@@ -208,7 +208,7 @@ fun HomeScreenContent(tasks: List<TaskWithRelatedNames>) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("No tasks for today!", style = MaterialTheme. typography.headlineSmall)
+            Text("No tasks for today!", style = MaterialTheme.typography.headlineSmall)
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -220,16 +220,19 @@ fun HomeScreenContent(tasks: List<TaskWithRelatedNames>) {
 fun parseDate(dateString: String?): LocalDate? {
     if (dateString.isNullOrBlank()) return null
     return try {
-        LocalDate.parse(dateString.substring(0, 10))
+        LocalDate.parse(dateString.substring(0, 10)) // Assuming YYYY-MM-DD format
     } catch (e: DateTimeParseException) {
         Log.e("DateParsing", "Error parsing date: $dateString", e)
+        null
+    } catch (e: IndexOutOfBoundsException) {
+        Log.e("DateParsing", "Date string too short: $dateString", e)
         null
     }
 }
 
 fun isTaskForToday(today: LocalDate, startDate: LocalDate?, endDate: LocalDate?): Boolean {
     return startDate?.let {
-        val actualEndDate = endDate ?: it
+        val actualEndDate = endDate ?: it // If no end date, task is for the start date only
         !today.isBefore(it) && !today.isAfter(actualEndDate)
     } ?: false
 }
@@ -247,7 +250,7 @@ fun TaskItem(task: Task) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(task.taskName, style = MaterialTheme.typography.titleMedium)
+                Text(task.taskName ?: "Untitled Task", style = MaterialTheme.typography.titleMedium) // Added null safety
                 Spacer(modifier = Modifier.height(4.dp))
                 task.dueStartDate?.let {
                     val dateText = if (task.dueEndDate != null && task.dueEndDate != task.dueStartDate) {
@@ -265,13 +268,14 @@ fun TaskItem(task: Task) {
 fun formatDate(dateString: String?): String {
     return try {
         LocalDate.parse(dateString?.substring(0, 10)).format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
-    } catch (_: Exception) {
-        dateString ?: ""
+    } catch (e: Exception) { // Catching generic Exception for robustness with substring
+        Log.w("DateFormatting", "Could not format date string: $dateString", e)
+        dateString ?: "" // Fallback to original or empty string
     }
 }
 
 @Composable
-fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<com.example.alivetasks.data.model.Goal>) {
+fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<Goal>) { // Uses imported Goal
     if (goals.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -292,14 +296,14 @@ fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<com.example.ali
 }
 
 @Composable
-fun GoalItem(goal: com.example.alivetasks.data.model.Goal) {
+fun GoalItem(goal: Goal) { // Uses imported Goal
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(goal.goalName, style = MaterialTheme.typography.titleMedium)
+            Text(goal.goalName ?: "Unnamed Goal", style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -333,7 +337,7 @@ fun PlanItem(planWithGoalName: PlanWithGoalName) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(planWithGoalName.plan.planName, style = MaterialTheme.typography.titleMedium)
+            Text(planWithGoalName.plan.planName ?: "Unnamed Plan", style = MaterialTheme.typography.titleMedium)
             planWithGoalName.goalName?.let {
                 Text("Goal: $it", style = MaterialTheme.typography.bodySmall)
             }
@@ -388,7 +392,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     onClick = { mainViewModel.updateThemePreference(theme.value) }
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(theme.value, style = MaterialTheme.typography.bodyLarge) // Display the string value
+                Text(theme.value, style = MaterialTheme.typography.bodyLarge)
             }
         }
     }
