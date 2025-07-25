@@ -60,10 +60,6 @@ class MainViewModel @Inject constructor(
             initialValue = ThemePreference.SYSTEM.value
         )
 
-    init {
-        // triggerFullSync() // Consider if you want a full sync on init
-    }
-
     fun selectEntityType(entityType: String) {
         _selectedEntityType.value = entityType
         Log.d("MainViewModel", "Selected entity type: $entityType")

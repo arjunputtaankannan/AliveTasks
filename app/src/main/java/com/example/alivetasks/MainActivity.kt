@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
 
             AliveTasksTheme(
-                themePreferenceString = themePreference // CORRECTED PARAMETER NAME
+                themePreferenceString = themePreference
             ) {
                 MainScreen(mainViewModel = mainViewModel)
             }
@@ -247,7 +247,7 @@ fun TaskItem(task: Task) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(task.taskName ?: "Untitled Task", style = MaterialTheme.typography.titleMedium)
+                Text(task.taskName, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 task.dueStartDate?.let {
                     val dateText = if (task.dueEndDate != null && task.dueEndDate != task.dueStartDate) {
@@ -265,7 +265,7 @@ fun TaskItem(task: Task) {
 fun formatDate(dateString: String?): String {
     return try {
         LocalDate.parse(dateString?.substring(0, 10)).format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         dateString ?: ""
     }
 }
@@ -299,7 +299,7 @@ fun GoalItem(goal: com.example.alivetasks.data.model.Goal) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(goal.goalName ?: "Unnamed Goal", style = MaterialTheme.typography.titleMedium)
+            Text(goal.goalName, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -333,7 +333,7 @@ fun PlanItem(planWithGoalName: PlanWithGoalName) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(planWithGoalName.plan.planName ?: "Unnamed Plan", style = MaterialTheme.typography.titleMedium)
+            Text(planWithGoalName.plan.planName, style = MaterialTheme.typography.titleMedium)
             planWithGoalName.goalName?.let {
                 Text("Goal: $it", style = MaterialTheme.typography.bodySmall)
             }
