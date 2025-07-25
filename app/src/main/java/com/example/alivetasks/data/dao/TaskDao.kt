@@ -66,6 +66,21 @@ interface TaskDao {
     @Query("DELETE FROM tasks")
     suspend fun deleteAllTasks()
 
+    @Query("""
+        SELECT
+            tasks.*,
+            plans.planName AS planName,
+            goals.goalName AS goalName
+        FROM tasks
+        LEFT JOIN plans ON tasks.planId = plans.id
+        LEFT JOIN goals ON plans.goalId = goals.id
+        WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' 
+          AND tasks.dueStartDate <= :today 
+          AND :today <= COALESCE(tasks.dueEndDate, tasks.dueStartDate)
+        ORDER BY tasks.dueStartDate ASC
+    """)
+    fun getTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
+
     @Query("SELECT * FROM tasks WHERE dueStartDate <= :today AND (dueEndDate IS NULL OR dueEndDate >= :today)")
     fun getTodayTasks(today: String): Flow<List<TaskWithRelatedNames>>
 

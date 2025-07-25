@@ -102,6 +102,10 @@ class NotionRepository @Inject constructor(
         return taskDao.getAllTasksWithRelatedNames()
     }
 
+    fun observeTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> { // Renamed function
+        return taskDao.getTodayTasksWithRelatedNames(today)
+    }
+
     fun observeTodayTasks(today: String): Flow<List<TaskWithRelatedNames>> {
         return taskDao.getTodayTasks(today)
     }

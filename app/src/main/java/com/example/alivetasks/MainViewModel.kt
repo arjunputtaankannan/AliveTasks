@@ -10,15 +10,17 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers // Ensure this is imported
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first // Ensure this is imported
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.delay
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -26,8 +28,14 @@ class MainViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
-    // TASKS: For Home Screen (Today's Tasks) and the dedicated "All Tasks" screen.
-    // This flow is activated when MainScreen collects it. Room handles DB query on a background thread.
+    val todayTasks: StateFlow<List<TaskWithRelatedNames>> =
+        notionRepository.observeTodayTasksWithRelatedNames(LocalDate.now().toString())
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = emptyList()
+            )
+
     val tasks: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksWithRelatedNames()
         .stateIn(
             scope = viewModelScope,
@@ -35,8 +43,6 @@ class MainViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    // GOALS: For the dedicated "Goals" screen.
-    // Will be proactively loaded in the background by the init block.
     val goals: StateFlow<List<Goal>> = notionRepository.observeGoals()
         .stateIn(
             scope = viewModelScope,
@@ -44,8 +50,6 @@ class MainViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    // PLANS: For the dedicated "Plans" screen.
-    // Will be proactively loaded in the background by the init block.
     val plans: StateFlow<List<PlanWithGoalName>> = notionRepository.observePlansWithGoalName()
         .stateIn(
             scope = viewModelScope,
@@ -68,32 +72,38 @@ class MainViewModel @Inject constructor(
 
     init {
         Log.d("MainViewModel", "Initializing ViewModel.")
-        Log.d("MainViewModel", "Home screen (Tasks) will load when UI collects.")
-        Log.d("MainViewModel", "Starting background priming of Goals and Plans data from local DB...")
 
-        // Proactively load Goals data in the background.
-        // This does NOT block the main thread or the loading of 'tasks' for the home screen.
         viewModelScope.launch(Dispatchers.IO) {
+            delay(200)
             try {
                 Log.d("MainViewModel", "Background: Priming Goals data...")
                 goals.first() // Collects the first emission, triggering DB load into StateFlow's cache.
-                Log.d("MainViewModel", "Background: Goals data primed.")
             } catch (e: Exception) {
                 Log.w("MainViewModel", "Background: Exception while priming Goals data: ${e.message}", e)
             }
         }
 
-        // Proactively load Plans data in the background.
-        // This does NOT block the main thread or the loading of 'tasks' for the home screen.
         viewModelScope.launch(Dispatchers.IO) {
+            delay(400)
+
             try {
                 Log.d("MainViewModel", "Background: Priming Plans data...")
                 plans.first() // Collects the first emission, triggering DB load into StateFlow's cache.
-                Log.d("MainViewModel", "Background: Plans data primed.")
             } catch (e: Exception) {
                 Log.w("MainViewModel", "Background: Exception while priming Plans data: ${e.message}", e)
             }
         }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            delay(600)
+            try {
+                Log.d("MainViewModel", "Background: Optional priming of All Tasks data...")
+                tasks.first() // This will trigger the DB load for the 'tasks' StateFlow.
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Background: Exception while optionally priming All Tasks data: ${e.message}", e)
+            }
+        }
+
         Log.d("MainViewModel", "Background priming tasks for Goals and Plans have been launched.")
     }
 

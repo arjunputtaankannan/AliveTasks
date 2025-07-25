@@ -25,10 +25,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector // Added import
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.alivetasks.data.model.Goal // Added import
+import com.example.alivetasks.data.model.Goal
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
@@ -68,7 +68,9 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
     val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
-    val tasks by mainViewModel.tasks.collectAsStateWithLifecycle()
+
+    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle() // For Home Screen
+    val tasks by mainViewModel.tasks.collectAsStateWithLifecycle() // For "All Tasks" Screen
     val goals by mainViewModel.goals.collectAsStateWithLifecycle()
     val plans by mainViewModel.plans.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
@@ -97,7 +99,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val topAppBarAction: () -> Unit = {
         when (selectedEntityType) {
             NotionRepository.ENTITY_HOME -> {
-                Log.d("MainScreen", "Full Sync icon clicked from Home/Todo")
+                Log.d("MainScreen", "Full Sync icon clicked from Home screen")
                 mainViewModel.triggerFullSync()
             }
             NotionRepository.ENTITY_GOALS -> mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_GOALS)
@@ -171,12 +173,12 @@ fun MainScreen(mainViewModel: MainViewModel) {
                 content = { paddingValues ->
                     Box(modifier = Modifier.padding(paddingValues)) {
                         when (selectedEntityType) {
-                            NotionRepository.ENTITY_HOME -> HomeScreenContent(tasks)
+                            NotionRepository.ENTITY_HOME -> HomeScreenContent(todayTasks) // Use todayTasks
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
-                            NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks)
+                            NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks) // Use all tasks for "All Tasks" screen
                             "settings_screen" -> SettingsScreen(mainViewModel)
-                            else -> HomeScreenContent(tasks) // Default to Home Screen
+                            else -> HomeScreenContent(todayTasks) // Default to Home Screen with todayTasks
                         }
                     }
                 }
@@ -185,7 +187,6 @@ fun MainScreen(mainViewModel: MainViewModel) {
     )
 }
 
-// Renamed data class to avoid conflict with the composable, if any, and for clarity
 data class NavigationDrawerItemData(
     val title: String,
     val icon: ImageVector,
@@ -193,19 +194,11 @@ data class NavigationDrawerItemData(
 )
 
 @Composable
-fun HomeScreenContent(tasks: List<TaskWithRelatedNames>) {
-    val today = LocalDate.now()
-    val todayTasks = remember(tasks, today) {
-        tasks.filter {
-            val startDate = parseDate(it.task.dueStartDate)
-            val endDate = parseDate(it.task.dueEndDate)
-            isTaskForToday(today, startDate, endDate)
-        }
-    }
+fun HomeScreenContent(todayTasks: List<TaskWithRelatedNames>) {
     if (todayTasks.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("No tasks for today!", style = MaterialTheme.typography.headlineSmall)
@@ -230,12 +223,6 @@ fun parseDate(dateString: String?): LocalDate? {
     }
 }
 
-fun isTaskForToday(today: LocalDate, startDate: LocalDate?, endDate: LocalDate?): Boolean {
-    return startDate?.let {
-        val actualEndDate = endDate ?: it // If no end date, task is for the start date only
-        !today.isBefore(it) && !today.isAfter(actualEndDate)
-    } ?: false
-}
 
 @Composable
 fun TaskItem(task: Task) {
@@ -250,7 +237,7 @@ fun TaskItem(task: Task) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(task.taskName ?: "Untitled Task", style = MaterialTheme.typography.titleMedium) // Added null safety
+                Text(task.taskName ?: "Untitled Task", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 task.dueStartDate?.let {
                     val dateText = if (task.dueEndDate != null && task.dueEndDate != task.dueStartDate) {
@@ -268,14 +255,14 @@ fun TaskItem(task: Task) {
 fun formatDate(dateString: String?): String {
     return try {
         LocalDate.parse(dateString?.substring(0, 10)).format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
-    } catch (e: Exception) { // Catching generic Exception for robustness with substring
+    } catch (e: Exception) {
         Log.w("DateFormatting", "Could not format date string: $dateString", e)
-        dateString ?: "" // Fallback to original or empty string
+        dateString ?: ""
     }
 }
 
 @Composable
-fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<Goal>) { // Uses imported Goal
+fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<Goal>) {
     if (goals.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -296,7 +283,7 @@ fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<Goal>) { // Use
 }
 
 @Composable
-fun GoalItem(goal: Goal) { // Uses imported Goal
+fun GoalItem(goal: Goal) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
@@ -397,4 +384,3 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         }
     }
 }
-
