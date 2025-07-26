@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.model.Goal
 import com.example.alivetasks.data.model.Task
@@ -48,9 +49,14 @@ import java.time.format.DateTimeParseException
 class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
+//    private var keepSplashScreenOn by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+//        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+//        splashScreen.setKeepOnScreenCondition { keepSplashScreenOn }
+
         enableEdgeToEdge()
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
@@ -59,6 +65,9 @@ class MainActivity : ComponentActivity() {
                 themePreferenceString = themePreference
             ) {
                 MainScreen(mainViewModel = mainViewModel)
+//                LaunchedEffect(Unit) {
+//                    keepSplashScreenOn = false
+//                }
             }
         }
     }

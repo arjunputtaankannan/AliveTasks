@@ -10,17 +10,14 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
-import kotlinx.coroutines.delay
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -73,38 +70,33 @@ class MainViewModel @Inject constructor(
     init {
         Log.d("MainViewModel", "Initializing ViewModel.")
 
-        viewModelScope.launch(Dispatchers.IO) {
-            delay(200)
-            try {
-                Log.d("MainViewModel", "Background: Priming Goals data...")
-                goals.first() // Collects the first emission, triggering DB load into StateFlow's cache.
-            } catch (e: Exception) {
-                Log.w("MainViewModel", "Background: Exception while priming Goals data: ${e.message}", e)
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            delay(400)
-
-            try {
-                Log.d("MainViewModel", "Background: Priming Plans data...")
-                plans.first() // Collects the first emission, triggering DB load into StateFlow's cache.
-            } catch (e: Exception) {
-                Log.w("MainViewModel", "Background: Exception while priming Plans data: ${e.message}", e)
-            }
-        }
-
-        viewModelScope.launch(Dispatchers.IO) {
-            delay(600)
-            try {
-                Log.d("MainViewModel", "Background: Optional priming of All Tasks data...")
-                tasks.first() // This will trigger the DB load for the 'tasks' StateFlow.
-            } catch (e: Exception) {
-                Log.w("MainViewModel", "Background: Exception while optionally priming All Tasks data: ${e.message}", e)
-            }
-        }
-
-        Log.d("MainViewModel", "Background priming tasks for Goals and Plans have been launched.")
+//        viewModelScope.launch(Dispatchers.IO) {
+//            try {
+//                Log.d("MainViewModel", "Background: Priming Goals data...")
+//                goals.first() // Collects the first emission, triggering DB load into StateFlow's cache.
+//            } catch (e: Exception) {
+//                Log.w("MainViewModel", "Background: Exception while priming Goals data: ${e.message}", e)
+//            }
+//        }
+//
+//        viewModelScope.launch(Dispatchers.IO) {
+//            try {
+//                Log.d("MainViewModel", "Background: Priming Plans data...")
+//                plans.first() // Collects the first emission, triggering DB load into StateFlow's cache.
+//            } catch (e: Exception) {
+//                Log.w("MainViewModel", "Background: Exception while priming Plans data: ${e.message}", e)
+//            }
+//        }
+//
+//        viewModelScope.launch(Dispatchers.IO) {
+//            try {
+//                Log.d("MainViewModel", "Background: Optional priming of All Tasks data...")
+//                tasks.first() // This will trigger the DB load for the 'tasks' StateFlow.
+//            } catch (e: Exception) {
+//                Log.w("MainViewModel", "Background: Exception while optionally priming All Tasks data: ${e.message}", e)
+//            }
+//        }
+//        Log.d("MainViewModel", "Background priming tasks for Goals and Plans have been launched.")
     }
 
 

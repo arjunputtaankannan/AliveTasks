@@ -2,6 +2,7 @@ package com.example.alivetasks.data.model
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
+import androidx.room.Index // Import Index
 import androidx.room.PrimaryKey
 
 @Entity(
@@ -11,7 +12,10 @@ import androidx.room.PrimaryKey
         parentColumns = ["id"],
         childColumns = ["goalId"],
         onDelete = ForeignKey.CASCADE
-    )]
+    )],
+    indices = [ // Add index here
+        Index(value = ["goalId"])
+    ]
 )
 data class Plan(
     @PrimaryKey

@@ -91,6 +91,8 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences) // <-- ADDED HERE
 
+    implementation(libs.androidx.core.splashscreen)
+
     // Retrofit for networking
     implementation(libs.retrofit)
     implementation(libs.converter.gson)
