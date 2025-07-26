@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
@@ -26,7 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.model.Goal
 import com.example.alivetasks.data.model.Task
@@ -69,8 +72,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val coroutineScope = rememberCoroutineScope()
     val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
 
-    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle() // For Home Screen
-    val tasks by mainViewModel.tasks.collectAsStateWithLifecycle() // For "All Tasks" Screen
+    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
+    val tasks by mainViewModel.tasks.collectAsStateWithLifecycle()
     val goals by mainViewModel.goals.collectAsStateWithLifecycle()
     val plans by mainViewModel.plans.collectAsStateWithLifecycle()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
@@ -112,30 +115,87 @@ fun MainScreen(mainViewModel: MainViewModel) {
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet(
-                modifier = Modifier.fillMaxWidth(0.75f),
+                modifier = Modifier.fillMaxWidth(0.70f),
                 drawerContainerColor = MaterialTheme.colorScheme.surface,
                 drawerTonalElevation = 0.dp
             ) {
-                Spacer(modifier = Modifier.height(12.dp))
-                navigationItems.forEach { item ->
-                    NavigationDrawerItem(
-                        icon = { Icon(item.icon, contentDescription = item.title) },
-                        label = { Text(item.title) },
-                        selected = item.entityType == selectedEntityType,
-                        onClick = {
-                            coroutineScope.launch { drawerState.close() }
-                            mainViewModel.selectEntityType(item.entityType)
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            unselectedContainerColor = Color.Transparent,
-                            selectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurface,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurface
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 16.dp)
+//                        .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
+                ) {
+                    // User Info Section
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, bottom = 16.dp),
+                        horizontalAlignment = Alignment.Start
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AccountCircle,
+                            contentDescription = "User Avatar",
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.primary
                         )
-                    )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Arjun P K",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "arjun.pk@email.com",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(top = 8.dp)
+                    ) {
+                        items(navigationItems) { item ->
+                            NavigationDrawerItem(
+                                icon = { Icon(item.icon, contentDescription = item.title) },
+                                label = { Text(item.title, style = MaterialTheme.typography.labelLarge) },
+                                selected = item.entityType == selectedEntityType,
+                                onClick = {
+                                    coroutineScope.launch { drawerState.close() }
+                                    mainViewModel.selectEntityType(item.entityType)
+                                },
+//                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                colors = NavigationDrawerItemDefaults.colors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    unselectedContainerColor = Color.Transparent,
+                                    selectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            )
+                        }
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            // TODO: Implement Sign Out Logic
+                            coroutineScope.launch { drawerState.close() }
+                            Log.d("Drawer", "Sign out clicked")
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 5.dp,top = 16.dp, bottom = 8.dp, end = 5.dp)
+                    ) {
+                        Text("Sign out")
+                    }
                 }
             }
         },
@@ -173,12 +233,12 @@ fun MainScreen(mainViewModel: MainViewModel) {
                 content = { paddingValues ->
                     Box(modifier = Modifier.padding(paddingValues)) {
                         when (selectedEntityType) {
-                            NotionRepository.ENTITY_HOME -> HomeScreenContent(todayTasks) // Use todayTasks
+                            NotionRepository.ENTITY_HOME -> HomeScreenContent(todayTasks)
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
-                            NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks) // Use all tasks for "All Tasks" screen
+                            NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks)
                             "settings_screen" -> SettingsScreen(mainViewModel)
-                            else -> HomeScreenContent(todayTasks) // Default to Home Screen with todayTasks
+                            else -> HomeScreenContent(todayTasks)
                         }
                     }
                 }
@@ -213,7 +273,7 @@ fun HomeScreenContent(todayTasks: List<TaskWithRelatedNames>) {
 fun parseDate(dateString: String?): LocalDate? {
     if (dateString.isNullOrBlank()) return null
     return try {
-        LocalDate.parse(dateString.substring(0, 10)) // Assuming YYYY-MM-DD format
+        LocalDate.parse(dateString.substring(0, 10))
     } catch (e: DateTimeParseException) {
         Log.e("DateParsing", "Error parsing date: $dateString", e)
         null
@@ -222,7 +282,6 @@ fun parseDate(dateString: String?): LocalDate? {
         null
     }
 }
-
 
 @Composable
 fun TaskItem(task: Task) {
