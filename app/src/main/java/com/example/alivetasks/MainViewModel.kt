@@ -23,10 +23,16 @@ class MainViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
+    private val _tasksDue = MutableStateFlow<List<TaskWithRelatedNames>?>(null)
+    val tasksDue: StateFlow<List<TaskWithRelatedNames>?> = _tasksDue.asStateFlow()
+
     private val _todayTasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null)
     val todayTasks: StateFlow<List<TaskWithRelatedNames>?> = _todayTasks.asStateFlow()
 
-    private val _tasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null)
+    private val _upcomingTasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null)
+    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>?> = _upcomingTasks.asStateFlow()
+
+    private val _tasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null) // This is for the general "Tasks" screen
     val tasks: StateFlow<List<TaskWithRelatedNames>?> = _tasks.asStateFlow()
 
     private val _goals = MutableStateFlow<List<Goal>?>(null)
@@ -51,12 +57,16 @@ class MainViewModel @Inject constructor(
     fun loadInitialData() {
         viewModelScope.launch {
             val today = LocalDate.now().toString()
+            val deferredTasksDue = async { notionRepository.observeTasksDueWithRelatedNames(today).firstOrNull() }
             val deferredTodayTasks = async { notionRepository.observeTodayTasksWithRelatedNames(today).firstOrNull() }
-            val deferredTasks = async { notionRepository.observeTasksWithRelatedNames().firstOrNull() }
+            val deferredUpcomingTasks = async { notionRepository.observeUpcomingTasksWithRelatedNames(today).firstOrNull() }
+            val deferredTasks = async { notionRepository.observeTasksWithRelatedNames().firstOrNull() } // For the "Tasks" screen
             val deferredGoals = async { notionRepository.observeGoals().firstOrNull() }
             val deferredPlans = async { notionRepository.observePlansWithGoalName().firstOrNull() }
 
+            _tasksDue.value = deferredTasksDue.await()
             _todayTasks.value = deferredTodayTasks.await()
+            _upcomingTasks.value = deferredUpcomingTasks.await()
             _tasks.value = deferredTasks.await()
             _goals.value = deferredGoals.await()
             _plans.value = deferredPlans.await()
@@ -101,17 +111,29 @@ class MainViewModel @Inject constructor(
     }
     private suspend fun refreshCachedData() {
         val today = LocalDate.now().toString()
+        val deferredTasksDue = viewModelScope.async { notionRepository.observeTasksDueWithRelatedNames(today).firstOrNull() }
         val deferredTodayTasks = viewModelScope.async { notionRepository.observeTodayTasksWithRelatedNames(today).firstOrNull() }
-        val deferredTasks = viewModelScope.async { notionRepository.observeTasksWithRelatedNames().firstOrNull() }
+        val deferredUpcomingTasks = viewModelScope.async { notionRepository.observeUpcomingTasksWithRelatedNames(today).firstOrNull() }
+        val deferredTasks = viewModelScope.async { notionRepository.observeTasksWithRelatedNames().firstOrNull() } // For the "Tasks" screen
         val deferredGoals = viewModelScope.async { notionRepository.observeGoals().firstOrNull() }
         val deferredPlans = viewModelScope.async { notionRepository.observePlansWithGoalName().firstOrNull() }
 
         // Await all and assign
-        val results = awaitAll(deferredTodayTasks, deferredTasks, deferredGoals, deferredPlans)
-        _todayTasks.value = results[0] as? List<TaskWithRelatedNames>
-        _tasks.value = results[1] as? List<TaskWithRelatedNames>
-        _goals.value = results[2] as? List<Goal>
-        _plans.value = results[3] as? List<PlanWithGoalName>
+        // Note: The order in awaitAll matters for destructuring or indexing the results.
+        val results = awaitAll(
+            deferredTasksDue,
+            deferredTodayTasks,
+            deferredUpcomingTasks,
+            deferredTasks,
+            deferredGoals,
+            deferredPlans
+        )
+        _tasksDue.value = results[0] as? List<TaskWithRelatedNames>
+        _todayTasks.value = results[1] as? List<TaskWithRelatedNames>
+        _upcomingTasks.value = results[2] as? List<TaskWithRelatedNames>
+        _tasks.value = results[3] as? List<TaskWithRelatedNames>
+        _goals.value = results[4] as? List<Goal>
+        _plans.value = results[5] as? List<PlanWithGoalName>
     }
     fun updateThemePreference(themeValue: String) {
         viewModelScope.launch {

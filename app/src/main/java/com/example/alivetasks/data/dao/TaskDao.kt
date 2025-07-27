@@ -97,7 +97,12 @@ interface TaskDao {
         FROM tasks
         LEFT JOIN plans ON tasks.planId = plans.id
         LEFT JOIN goals ON plans.goalId = goals.id
-        WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' AND tasks.dueStartDate < :today
+        WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != ''
+          AND (
+            (tasks.dueEndDate IS NOT NULL AND tasks.dueEndDate != '' AND tasks.dueEndDate < :today)
+            OR
+            ((tasks.dueEndDate IS NULL OR tasks.dueEndDate = '') AND tasks.dueStartDate < :today)
+          )
           AND tasks.status != 'Done'
         ORDER BY tasks.dueStartDate ASC
     """)
