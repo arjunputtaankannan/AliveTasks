@@ -43,20 +43,15 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
-//    private var keepSplashScreenOn by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-//        val splashScreen = installSplashScreen()
+        installSplashScreen()
         super.onCreate(savedInstanceState)
-
-//        splashScreen.setKeepOnScreenCondition { keepSplashScreenOn }
-
         enableEdgeToEdge()
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
@@ -65,9 +60,6 @@ class MainActivity : ComponentActivity() {
                 themePreferenceString = themePreference
             ) {
                 MainScreen(mainViewModel = mainViewModel)
-//                LaunchedEffect(Unit) {
-//                    keepSplashScreenOn = false
-//                }
             }
         }
     }
@@ -132,9 +124,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxHeight()
                         .padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 16.dp)
-//                        .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
                 ) {
-                    // User Info Section
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -279,19 +269,6 @@ fun HomeScreenContent(todayTasks: List<TaskWithRelatedNames>) {
     }
 }
 
-fun parseDate(dateString: String?): LocalDate? {
-    if (dateString.isNullOrBlank()) return null
-    return try {
-        LocalDate.parse(dateString.substring(0, 10))
-    } catch (e: DateTimeParseException) {
-        Log.e("DateParsing", "Error parsing date: $dateString", e)
-        null
-    } catch (e: IndexOutOfBoundsException) {
-        Log.e("DateParsing", "Date string too short: $dateString", e)
-        null
-    }
-}
-
 @Composable
 fun TaskItem(task: Task) {
     Card(
@@ -305,7 +282,7 @@ fun TaskItem(task: Task) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(task.taskName ?: "Untitled Task", style = MaterialTheme.typography.titleMedium)
+                Text(task.taskName, style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(4.dp))
                 task.dueStartDate?.let {
                     val dateText = if (task.dueEndDate != null && task.dueEndDate != task.dueStartDate) {
@@ -358,7 +335,7 @@ fun GoalItem(goal: Goal) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(goal.goalName ?: "Unnamed Goal", style = MaterialTheme.typography.titleMedium)
+            Text(goal.goalName, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -392,7 +369,7 @@ fun PlanItem(planWithGoalName: PlanWithGoalName) {
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(planWithGoalName.plan.planName ?: "Unnamed Plan", style = MaterialTheme.typography.titleMedium)
+            Text(planWithGoalName.plan.planName, style = MaterialTheme.typography.titleMedium)
             planWithGoalName.goalName?.let {
                 Text("Goal: $it", style = MaterialTheme.typography.bodySmall)
             }

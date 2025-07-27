@@ -8,18 +8,12 @@ import com.example.alivetasks.data.dao.GoalDao
 import com.example.alivetasks.data.dao.PlanDao
 import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.service.NotionApiService
 import com.example.alivetasks.data.notion.service.NotionDatabaseQueryBody
-// Import the new filter types
 import com.example.alivetasks.data.notion.service.TimestampFilterDetails
 import com.example.alivetasks.data.notion.service.TimestampPageFilter
-// PropertyFilter might still be needed if other property-based filters are used elsewhere.
-// If not, it can be removed. For now, keeping it to be safe, but it's NOT used for last_edited_time.
-import com.example.alivetasks.data.notion.service.PropertyFilter 
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
@@ -28,12 +22,13 @@ import java.util.Locale
 import java.util.TimeZone
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.Dispatchers // Added import
-import kotlinx.coroutines.withContext // Added import
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.core.content.edit
 
 @Singleton
 class NotionRepository @Inject constructor(
-    @ApplicationContext private val context: Context, // Injected Context
+    @ApplicationContext private val context: Context,
     private val notionApiService: NotionApiService,
     private val goalDao: GoalDao,
     private val planDao: PlanDao,
@@ -41,10 +36,7 @@ class NotionRepository @Inject constructor(
 ) {
 
     private val notionApiKey = "Bearer ${BuildConfig.NOTION_API_KEY}"
-    // lastEditedTimePropertyName is NOT used for filter construction anymore,
-    // but kept here as it might be relevant for other logic or if Notion API changes.
-    // The actual string "last_edited_time" is now directly used in TimestampPageFilter.
-    private val lastEditedTimePropertyName = "last_edited_time" 
+    private val lastEditedTimePropertyName = "last_edited_time"
 
     companion object {
         private const val PREFS_NAME = "NotionSyncPrefs"
@@ -85,7 +77,7 @@ class NotionRepository @Inject constructor(
             ENTITY_TASKS -> KEY_LAST_SYNC_TIMESTAMP_TASKS
             else -> return
         }
-        sharedPreferences.edit().putString(key, timestamp).apply()
+        sharedPreferences.edit { putString(key, timestamp) }
     }
 
     // --- Flows to observe data from the local database ---
@@ -260,8 +252,8 @@ class NotionRepository @Inject constructor(
             val lastSync = getLastSyncTimestamp(entityType)
             val requestBody = if (lastSync != null) {
                 NotionDatabaseQueryBody(
-                    filter = TimestampPageFilter( // Use TimestampPageFilter for last_edited_time
-                        timestamp = "last_edited_time", // Specify the timestamp type
+                    filter = TimestampPageFilter( 
+                        timestamp = lastEditedTimePropertyName,
                         lastEditedTimeCondition = TimestampFilterDetails(after = lastSync)
                     )
                 )

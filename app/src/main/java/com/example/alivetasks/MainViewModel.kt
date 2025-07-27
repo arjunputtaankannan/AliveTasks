@@ -67,39 +67,6 @@ class MainViewModel @Inject constructor(
             initialValue = ThemePreference.SYSTEM.value
         )
 
-    init {
-        Log.d("MainViewModel", "Initializing ViewModel.")
-
-//        viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                Log.d("MainViewModel", "Background: Priming Goals data...")
-//                goals.first() // Collects the first emission, triggering DB load into StateFlow's cache.
-//            } catch (e: Exception) {
-//                Log.w("MainViewModel", "Background: Exception while priming Goals data: ${e.message}", e)
-//            }
-//        }
-//
-//        viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                Log.d("MainViewModel", "Background: Priming Plans data...")
-//                plans.first() // Collects the first emission, triggering DB load into StateFlow's cache.
-//            } catch (e: Exception) {
-//                Log.w("MainViewModel", "Background: Exception while priming Plans data: ${e.message}", e)
-//            }
-//        }
-//
-//        viewModelScope.launch(Dispatchers.IO) {
-//            try {
-//                Log.d("MainViewModel", "Background: Optional priming of All Tasks data...")
-//                tasks.first() // This will trigger the DB load for the 'tasks' StateFlow.
-//            } catch (e: Exception) {
-//                Log.w("MainViewModel", "Background: Exception while optionally priming All Tasks data: ${e.message}", e)
-//            }
-//        }
-//        Log.d("MainViewModel", "Background priming tasks for Goals and Plans have been launched.")
-    }
-
-
     fun selectEntityType(entityType: String) {
         _selectedEntityType.value = entityType
         Log.d("MainViewModel", "Selected entity type: $entityType")
