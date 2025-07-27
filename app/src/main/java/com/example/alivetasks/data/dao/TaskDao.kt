@@ -24,16 +24,16 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :taskId")
     fun getTaskById(taskId: String): Flow<Task?>
 
-    @Query("SELECT * FROM tasks WHERE id = :taskId") 
-    suspend fun getTaskByIdDirect(taskId: String): Task? 
+    @Query("SELECT * FROM tasks WHERE id = :taskId")
+    suspend fun getTaskByIdDirect(taskId: String): Task?
 
-    @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueStartDate ASC") 
+    @Query("SELECT * FROM tasks WHERE planId = :planId ORDER BY dueStartDate ASC")
     fun getTasksByPlanId(planId: String): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks WHERE dueStartDate = :date ORDER BY dueStartDate ASC") 
-    fun getTasksByDueDate(date: String): Flow<List<Task>> 
+    @Query("SELECT * FROM tasks WHERE dueStartDate = :date ORDER BY dueStartDate ASC")
+    fun getTasksByDueDate(date: String): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") 
+    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC")
     fun getAllTasks(): Flow<List<Task>>
 
     @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") // New direct getter for all tasks
@@ -54,8 +54,8 @@ interface TaskDao {
         LEFT JOIN plans ON tasks.planId = plans.id
         LEFT JOIN goals ON plans.goalId = goals.id
         ORDER BY tasks.dueStartDate ASC 
-    """) 
-    fun getAllTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>> 
+    """)
+    fun getAllTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>>
 
     @Query("DELETE FROM tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: String)
@@ -81,8 +81,44 @@ interface TaskDao {
     """)
     fun getTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
 
+    // Kept the original getTodayTasks for potential other usages, though the one above is more comprehensive for UI.
     @Query("SELECT * FROM tasks WHERE dueStartDate <= :today AND (dueEndDate IS NULL OR dueEndDate >= :today)")
     fun getTodayTasks(today: String): Flow<List<TaskWithRelatedNames>>
 
+    /**
+     * Fetches tasks that are due before today and are not marked as 'Done'.
+     * 'today' should be a string in 'YYYY-MM-DD' format.
+     */
+    @Query("""
+        SELECT
+            tasks.*,
+            plans.planName AS planName,
+            goals.goalName AS goalName
+        FROM tasks
+        LEFT JOIN plans ON tasks.planId = plans.id
+        LEFT JOIN goals ON plans.goalId = goals.id
+        WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' AND tasks.dueStartDate < :today
+          AND tasks.status != 'Done'
+        ORDER BY tasks.dueStartDate ASC
+    """)
+    fun getTasksDueWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
+
+    /**
+     * Fetches tasks that are upcoming (due after today) and are not marked as 'Done'.
+     * 'today' should be a string in 'YYYY-MM-DD' format.
+     */
+    @Query("""
+        SELECT
+            tasks.*,
+            plans.planName AS planName,
+            goals.goalName AS goalName
+        FROM tasks
+        LEFT JOIN plans ON tasks.planId = plans.id
+        LEFT JOIN goals ON plans.goalId = goals.id
+        WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' AND tasks.dueStartDate > :today
+          AND tasks.status != 'Done'
+        ORDER BY tasks.dueStartDate ASC
+    """)
+    fun getUpcomingTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
 }
 

@@ -40,6 +40,7 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
     private val mainViewModel: MainViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        installSplashScreen().setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
@@ -71,12 +72,16 @@ class MainActivity : ComponentActivity() {
 fun MainScreen(mainViewModel: MainViewModel) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
-    val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
 
-    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
-    val tasks by mainViewModel.tasks.collectAsStateWithLifecycle()
-    val goals by mainViewModel.goals.collectAsStateWithLifecycle()
-    val plans by mainViewModel.plans.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        mainViewModel.loadInitialData()
+    }
+
+    val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
+    val todayTasks = mainViewModel.todayTasks.collectAsStateWithLifecycle().value ?: emptyList()
+    val tasks = mainViewModel.tasks.collectAsStateWithLifecycle().value ?: emptyList()
+    val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
+    val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
 
     val navigationItems = listOf(
@@ -161,7 +166,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                             .weight(1f)
                             .padding(top = 8.dp)
                     ) {
-                        items(navigationItems) { item ->
+                        items(navigationItems, key = { it.entityType }) { item ->
                             NavigationDrawerItem(
                                 icon = { Icon(item.icon, contentDescription = item.title) },
                                 label = { Text(item.title, style = MaterialTheme.typography.labelLarge) },
@@ -264,7 +269,7 @@ fun HomeScreenContent(todayTasks: List<TaskWithRelatedNames>) {
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(todayTasks) { taskWithNames -> TaskItem(taskWithNames.task) }
+            items(todayTasks, key = { it.task.id }) { taskWithNames -> TaskItem(taskWithNames.task) }
         }
     }
 }
@@ -322,7 +327,7 @@ fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<Goal>) {
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(goals) { goal -> GoalItem(goal) }
+            items(goals, key = { it.id }) { goal -> GoalItem(goal) }
         }
     }
 }
@@ -356,7 +361,7 @@ fun PlansScreenContent(mainViewModel: MainViewModel, plans: List<PlanWithGoalNam
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(plans) { planWithGoalName -> PlanItem(planWithGoalName) }
+            items(plans, key = { it.plan.id }) { planWithGoalName -> PlanItem(planWithGoalName) }
         }
     }
 }
@@ -393,7 +398,7 @@ fun TasksScreenContent(mainViewModel: MainViewModel, tasks: List<TaskWithRelated
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(tasks) { taskWithNames -> TaskItem(taskWithNames.task) }
+            items(tasks, key = { it.task.id }) { taskWithNames -> TaskItem(taskWithNames.task) }
         }
     }
 }

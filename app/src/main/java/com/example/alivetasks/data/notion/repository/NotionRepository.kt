@@ -94,10 +94,23 @@ class NotionRepository @Inject constructor(
         return taskDao.getAllTasksWithRelatedNames()
     }
 
-    fun observeTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> { // Renamed function
+    fun observeTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> {
         return taskDao.getTodayTasksWithRelatedNames(today)
     }
 
+    fun observeTasksDueWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> {
+        return taskDao.getTasksDueWithRelatedNames(today)
+    }
+
+    fun observeUpcomingTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> {
+        return taskDao.getUpcomingTasksWithRelatedNames(today)
+    }
+
+    // This function seems to be a duplicate or an older version,
+    // ensure getTodayTasksWithRelatedNames is used if it's the more comprehensive one.
+    // If getTodayTasks is still needed for other purposes, it can remain.
+    // For clarity, I am leaving it as is based on the provided file,
+    // but typically you'd only have one primary function for "today's tasks" for UI.
     fun observeTodayTasks(today: String): Flow<List<TaskWithRelatedNames>> {
         return taskDao.getTodayTasks(today)
     }
@@ -116,7 +129,7 @@ class NotionRepository @Inject constructor(
                 val goalsResponse = notionApiService.queryGoalsDatabase(
                     databaseId = BuildConfig.NOTION_GOALS_DB_ID,
                     authToken = notionApiKey,
-                    body = requestBody 
+                    body = requestBody
                 )
                 val notionGoalIds = mutableSetOf<String>()
                 if (goalsResponse.isSuccessful) {
@@ -158,7 +171,7 @@ class NotionRepository @Inject constructor(
                 val plansResponse = notionApiService.queryPlansDatabase(
                     databaseId = BuildConfig.NOTION_PLANS_DB_ID,
                     authToken = notionApiKey,
-                    body = requestBody 
+                    body = requestBody
                 )
                 val notionPlanIds = mutableSetOf<String>()
                 if (plansResponse.isSuccessful) {
@@ -200,7 +213,7 @@ class NotionRepository @Inject constructor(
                 val tasksResponse = notionApiService.queryTasksDatabase(
                     databaseId = BuildConfig.NOTION_TASKS_DB_ID,
                     authToken = notionApiKey,
-                    body = requestBody 
+                    body = requestBody
                 )
                 val notionTaskIds = mutableSetOf<String>()
                 if (tasksResponse.isSuccessful) {
@@ -252,7 +265,7 @@ class NotionRepository @Inject constructor(
             val lastSync = getLastSyncTimestamp(entityType)
             val requestBody = if (lastSync != null) {
                 NotionDatabaseQueryBody(
-                    filter = TimestampPageFilter( 
+                    filter = TimestampPageFilter(
                         timestamp = lastEditedTimePropertyName,
                         lastEditedTimeCondition = TimestampFilterDetails(after = lastSync)
                     )
