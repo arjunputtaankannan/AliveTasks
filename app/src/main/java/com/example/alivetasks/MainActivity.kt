@@ -7,10 +7,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
@@ -40,7 +42,6 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -119,6 +120,10 @@ fun MainScreen(mainViewModel: MainViewModel) {
         }
     }
 
+    val onTaskStatusChangeLambda = { taskId: String, isDone: Boolean ->
+        mainViewModel.updateTaskStatus(taskId, isDone)
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -177,7 +182,6 @@ fun MainScreen(mainViewModel: MainViewModel) {
                                     coroutineScope.launch { drawerState.close() }
                                     mainViewModel.selectEntityType(item.entityType)
                                 },
-//                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                 colors = NavigationDrawerItemDefaults.colors(
                                     selectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                                     unselectedContainerColor = Color.Transparent,
@@ -242,16 +246,22 @@ fun MainScreen(mainViewModel: MainViewModel) {
                             NotionRepository.ENTITY_HOME -> HomeScreenContent(
                                 tasksDue = tasksDue,
                                 todayTasks = todayTasks,
-                                upcomingTasks = upcomingTasks
+                                upcomingTasks = upcomingTasks,
+                                onTaskStatusChange = onTaskStatusChangeLambda
                             )
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
-                            NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks)
+                            NotionRepository.ENTITY_TASKS -> TasksScreenContent(
+                                mainViewModel = mainViewModel, // mainViewModel still passed for now
+                                tasks = tasks,
+                                onTaskStatusChange = onTaskStatusChangeLambda
+                            )
                             "settings_screen" -> SettingsScreen(mainViewModel)
                             else -> HomeScreenContent(
                                 tasksDue = tasksDue,
                                 todayTasks = todayTasks,
-                                upcomingTasks = upcomingTasks
+                                upcomingTasks = upcomingTasks,
+                                onTaskStatusChange = onTaskStatusChangeLambda
                             )
                         }
                     }
@@ -271,25 +281,47 @@ data class NavigationDrawerItemData(
 fun HomeScreenContent(
     tasksDue: List<TaskWithRelatedNames>,
     todayTasks: List<TaskWithRelatedNames>,
-    upcomingTasks: List<TaskWithRelatedNames>
+    upcomingTasks: List<TaskWithRelatedNames>,
+    onTaskStatusChange: (String, Boolean) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
     ) {
-        if (!tasksDue.isEmpty()) {
+        if (tasksDue.isNotEmpty()) {
             item {
-                Text("Due", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Due",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(99.dp)
+                        )
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                )
                 Spacer(modifier = Modifier.height(8.dp))
             }
             items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
-                TaskItem(taskWithNames.task)
+                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
             }
         }
 
         item {
-            Text("Today's tasks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(16.dp)) // Added top margin
+            Text(
+                text = "Today's tasks",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(99.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
             Spacer(modifier = Modifier.height(8.dp))
         }
         if (todayTasks.isEmpty()) {
@@ -302,12 +334,23 @@ fun HomeScreenContent(
             }
         } else {
             items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
-                TaskItem(taskWithNames.task)
+                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
             }
         }
 
         item {
-            Text("Upcoming", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(16.dp)) // Added top margin
+            Text(
+                text = "Upcoming",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(99.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
             Spacer(modifier = Modifier.height(8.dp))
         }
         if (upcomingTasks.isEmpty()) {
@@ -320,36 +363,33 @@ fun HomeScreenContent(
             }
         } else {
             items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
-                TaskItem(taskWithNames.task)
+                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
             }
         }
     }
 }
 
 @Composable
-fun TaskItem(task: Task) {
+fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { /* TODO: Task click */ },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent) // MODIFIED LINE
     ) {
         Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(task.taskName, style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(4.dp))
-                task.dueStartDate?.let {
-                    val dateText = if (task.dueEndDate != null && task.dueEndDate != task.dueStartDate) {
-                        "${formatDate(it)} - ${formatDate(task.dueEndDate)}"
-                    } else {
-                        formatDate(it)
-                    }
-                    Text(dateText, style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            Checkbox(
+                checked = task.status == "Done",
+                onCheckedChange = { isChecked -> onTaskStatusChange(task.id, isChecked) }
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                task.taskName,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -435,7 +475,11 @@ fun PlanItem(planWithGoalName: PlanWithGoalName) {
 }
 
 @Composable
-fun TasksScreenContent(mainViewModel: MainViewModel, tasks: List<TaskWithRelatedNames>) {
+fun TasksScreenContent(
+    mainViewModel: MainViewModel, // Kept for now
+    tasks: List<TaskWithRelatedNames>,
+    onTaskStatusChange: (String, Boolean) -> Unit // Added lambda
+) {
     if (tasks.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -450,7 +494,9 @@ fun TasksScreenContent(mainViewModel: MainViewModel, tasks: List<TaskWithRelated
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(tasks, key = { it.task.id }) { taskWithNames -> TaskItem(taskWithNames.task) }
+            items(tasks, key = { it.task.id }) { taskWithNames ->
+                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange) // Pass lambda
+            }
         }
     }
 }

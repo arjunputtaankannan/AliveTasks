@@ -140,4 +140,18 @@ class MainViewModel @Inject constructor(
             settingsRepository.updateThemePreference(themeValue)
         }
     }
+
+    fun updateTaskStatus(taskId: String, isDone: Boolean) {
+        viewModelScope.launch {
+            val newStatus = if (isDone) "Done" else "In progress" // TODO: Consider more robust status management if needed
+            Log.d("MainViewModel", "Updating task $taskId status to $newStatus")
+            try {
+                notionRepository.updateTaskStatus(taskId, newStatus) // Changed from updateTaskStatusInDb
+                refreshCachedData() // Refresh data from local DB to update UI
+                Log.d("MainViewModel", "Task $taskId status update processed and data refreshed.")
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error processing task $taskId status update", e)
+            }
+        }
+    }
 }
