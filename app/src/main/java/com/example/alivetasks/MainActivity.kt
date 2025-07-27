@@ -260,7 +260,7 @@ fun HomeScreenContent(todayTasks: List<TaskWithRelatedNames>) {
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("No tasks for today!", style = MaterialTheme.typography.headlineSmall)
+            Text("No tasks for today!", style = MaterialTheme.typography.titleMedium)
         }
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
