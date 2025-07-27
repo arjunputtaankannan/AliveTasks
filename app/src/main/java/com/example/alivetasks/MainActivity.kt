@@ -78,7 +78,9 @@ fun MainScreen(mainViewModel: MainViewModel) {
     }
 
     val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
+    val tasksDue = mainViewModel.tasksDue.collectAsStateWithLifecycle().value ?: emptyList()
     val todayTasks = mainViewModel.todayTasks.collectAsStateWithLifecycle().value ?: emptyList()
+    val upcomingTasks = mainViewModel.upcomingTasks.collectAsStateWithLifecycle().value ?: emptyList()
     val tasks = mainViewModel.tasks.collectAsStateWithLifecycle().value ?: emptyList()
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
@@ -237,12 +239,20 @@ fun MainScreen(mainViewModel: MainViewModel) {
                 content = { paddingValues ->
                     Box(modifier = Modifier.padding(paddingValues)) {
                         when (selectedEntityType) {
-                            NotionRepository.ENTITY_HOME -> HomeScreenContent(todayTasks)
+                            NotionRepository.ENTITY_HOME -> HomeScreenContent(
+                                tasksDue = tasksDue,
+                                todayTasks = todayTasks,
+                                upcomingTasks = upcomingTasks
+                            )
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
                             NotionRepository.ENTITY_TASKS -> TasksScreenContent(mainViewModel, tasks)
                             "settings_screen" -> SettingsScreen(mainViewModel)
-                            else -> HomeScreenContent(todayTasks)
+                            else -> HomeScreenContent(
+                                tasksDue = tasksDue,
+                                todayTasks = todayTasks,
+                                upcomingTasks = upcomingTasks
+                            )
                         }
                     }
                 }
@@ -258,18 +268,60 @@ data class NavigationDrawerItemData(
 )
 
 @Composable
-fun HomeScreenContent(todayTasks: List<TaskWithRelatedNames>) {
-    if (todayTasks.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.Top,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("No tasks for today!", style = MaterialTheme.typography.titleMedium)
+fun HomeScreenContent(
+    tasksDue: List<TaskWithRelatedNames>,
+    todayTasks: List<TaskWithRelatedNames>,
+    upcomingTasks: List<TaskWithRelatedNames>
+) {
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+    ) {
+        if (!tasksDue.isEmpty()) {
+            item {
+                Text("Due", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
+                TaskItem(taskWithNames.task)
+            }
         }
-    } else {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(todayTasks, key = { it.task.id }) { taskWithNames -> TaskItem(taskWithNames.task) }
+
+        item {
+            Text("Today's tasks", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (todayTasks.isEmpty()) {
+            item {
+                Text(
+                    "No tasks scheduled for today!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+        } else {
+            items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
+                TaskItem(taskWithNames.task)
+            }
+        }
+
+        item {
+            Text("Upcoming", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (upcomingTasks.isEmpty()) {
+            item {
+                Text(
+                    "No upcoming tasks.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(start = 8.dp)
+                )
+            }
+        } else {
+            items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
+                TaskItem(taskWithNames.task)
+            }
         }
     }
 }
