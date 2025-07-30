@@ -31,6 +31,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -198,7 +199,6 @@ fun MainScreen(mainViewModel: MainViewModel) {
 
                     OutlinedButton(
                         onClick = {
-                            // TODO: Implement Sign Out Logic
                             coroutineScope.launch { drawerState.close() }
                             Log.d("Drawer", "Sign out clicked")
                         },
@@ -304,6 +304,7 @@ fun HomeScreenContent(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(99.dp)
                         )
+                        .clip(RoundedCornerShape(99.dp))
                         .clickable { dueExpanded = !dueExpanded }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
@@ -337,6 +338,7 @@ fun HomeScreenContent(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(99.dp)
                     )
+                    .clip(RoundedCornerShape(99.dp))
                     .clickable { todayExpanded = !todayExpanded }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
@@ -379,6 +381,7 @@ fun HomeScreenContent(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(99.dp)
                     )
+                    .clip(RoundedCornerShape(99.dp))
                     .clickable { upcomingExpanded = !upcomingExpanded }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
