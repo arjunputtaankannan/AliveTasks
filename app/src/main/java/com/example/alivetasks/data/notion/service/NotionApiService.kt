@@ -9,6 +9,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.Header
 import retrofit2.http.Headers
+import retrofit2.http.PATCH // Added for PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 
@@ -109,5 +110,49 @@ interface NotionApiService {
         @Body body: NotionDatabaseQueryBody // Type updated
     ): Response<NotionDatabaseQueryResponse<NotionTaskPage>>
 
-    // Future methods for creating/updating pages can be added here
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
+    @PATCH("v1/pages/{pageId}")
+    suspend fun updateTaskPageProperties(
+        @Path("pageId") pageId: String,
+        @Header("Authorization") authToken: String,
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: PagePropertiesUpdateRequest
+    ): Response<NotionTaskPage> // Assuming the response includes the updated page details
 }
+
+// --- Request Body Models for Notion Page Update (specifically for Select property) ---
+
+/**
+ * Represents the value for a "select" property option.
+ * @param name The name of the select option.
+ */
+data class SelectOptionUpdate(
+    val name: String
+)
+
+/**
+ * Represents the "select" property to be updated.
+ * @param select The select option details.
+ */
+data class SelectPropertyUpdate(
+    val select: SelectOptionUpdate
+)
+
+/**
+ * Contains the specific property to be updated. The key "status" matches your Notion property name.
+ * If you need to update other properties, you would add them here.
+ * For example:
+ * @SerializedName("Another Property") val anotherProperty: SomeOtherPropertyType? = null
+ */
+data class TaskStatusUpdatePayload(
+    @SerializedName("Status") // MODIFIED LINE: Changed "Status" to "status"
+    val status: SelectPropertyUpdate
+)
+
+/**
+ * Represents the main request body for updating page properties.
+ * @param properties The properties object containing the fields to update.
+ */
+data class PagePropertiesUpdateRequest(
+    val properties: TaskStatusUpdatePayload
+)
