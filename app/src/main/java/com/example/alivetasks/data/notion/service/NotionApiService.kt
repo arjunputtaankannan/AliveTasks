@@ -224,10 +224,26 @@ data class ParentDatabase(
     val databaseId: String
 )
 
+// --- Icon DTOs ---
+data class EmojiObject(
+    val emoji: String
+)
+
+data class ExternalFile(
+    val url: String
+)
+
+data class PageIcon(
+    val type: String, // "emoji" or "external"
+    val emoji: EmojiObject? = null,
+    val external: ExternalFile? = null
+)
+
 /**
  * Represents the main request body for creating a new page in Notion.
  */
 data class CreatePageRequest(
     val parent: ParentDatabase,
-    val properties: TaskPropertiesForCreate
+    val properties: TaskPropertiesForCreate,
+    val icon: PageIcon? = null
 )

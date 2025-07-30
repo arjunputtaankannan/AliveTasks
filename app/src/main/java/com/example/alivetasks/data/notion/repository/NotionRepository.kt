@@ -35,6 +35,8 @@ import com.example.alivetasks.data.notion.service.DateProperty // Added for crea
 import com.example.alivetasks.data.notion.service.DateDetails // Added for create task
 import com.example.alivetasks.data.notion.service.RelationProperty // Added for create task
 import com.example.alivetasks.data.notion.service.RelationId // Added for create task
+import com.example.alivetasks.data.notion.service.PageIcon // Added for default task icon
+import com.example.alivetasks.data.notion.service.ExternalFile // Added for default task icon
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
@@ -398,12 +400,19 @@ class NotionRepository @Inject constructor(
                 name = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name)))),
                 dueDate = DateProperty(date = DateDetails(start = dueDate, end = endDate)),
                 plan = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) },
-                status = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue)) // Changed this line
+                status = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue))
+            )
+
+            val defaultTaskIconUrl = "https://s3-us-west-2.amazonaws.com/public.notion-static.com/c3d61a89-d3fc-43ef-8bb2-b84602bdc511/check_(1).png"
+            val taskIcon = PageIcon(
+                type = "external",
+                external = ExternalFile(url = defaultTaskIconUrl)
             )
 
             val createPageRequest = CreatePageRequest(
                 parent = ParentDatabase(databaseId = BuildConfig.NOTION_TASKS_DB_ID),
-                properties = taskProperties
+                properties = taskProperties,
+                icon = taskIcon
             )
 
             try {
