@@ -17,12 +17,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked // Added import
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,8 +47,6 @@ import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -291,17 +293,27 @@ fun HomeScreenContent(
     ) {
         if (tasksDue.isNotEmpty()) {
             item {
-                Text(
-                    text = "Due",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .background(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(99.dp)
                         )
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                )
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ErrorOutline,
+                        contentDescription = "Due Tasks",
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Due",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Spacer(modifier = Modifier.height(8.dp))
             }
             items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
@@ -311,17 +323,27 @@ fun HomeScreenContent(
 
         item {
             Spacer(modifier = Modifier.height(16.dp)) // Added top margin
-            Text(
-                text = "Today's tasks",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(99.dp)
                     )
                     .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CheckCircleOutline,
+                    contentDescription = "Today's Tasks",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Today's tasks",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
         }
         if (todayTasks.isEmpty()) {
@@ -340,17 +362,27 @@ fun HomeScreenContent(
 
         item {
             Spacer(modifier = Modifier.height(16.dp)) // Added top margin
-            Text(
-                text = "Upcoming",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(99.dp)
                     )
                     .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Visibility,
+                    contentDescription = "Upcoming Tasks",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Upcoming",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
         }
         if (upcomingTasks.isEmpty()) {
@@ -371,19 +403,28 @@ fun HomeScreenContent(
 
 @Composable
 fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
+    val isDone = task.status == "Done"
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onTaskStatusChange(task.id, !isDone) },
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent) // MODIFIED LINE
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 0.dp), // Added some vertical padding
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Checkbox(
-                checked = task.status == "Done",
-                onCheckedChange = { isChecked -> onTaskStatusChange(task.id, isChecked) }
-            )
+            IconToggleButton(
+                checked = isDone,
+                onCheckedChange = { onTaskStatusChange(task.id, it) }
+            ) {
+                Icon(
+                    imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    contentDescription = if (isDone) "Mark as not done" else "Mark as done",
+                    tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 task.taskName,
