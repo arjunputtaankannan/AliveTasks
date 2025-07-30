@@ -18,9 +18,13 @@ import retrofit2.http.Path
 /**
  * Represents the details for a 'last_edited_time' or 'created_time' filter condition.
  * @param after ISO 8601 date string.
+ * @param onOrAfter ISO 8601 date string. // MODIFIED: Added onOrAfter
  */
 data class TimestampFilterDetails( // Renamed from LastEditedTimeFilterDetails for broader use
-    val after: String
+    @SerializedName("after") // Ensure GSON uses the correct field name
+    val after: String? = null, // MODIFIED: Made nullable
+    @SerializedName("on_or_after") // Ensure GSON uses the correct field name for Notion API
+    val onOrAfter: String? = null // MODIFIED: Added new field
 )
 
 // Sealed class to represent different types of filters Notion API accepts

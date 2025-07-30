@@ -22,7 +22,7 @@ import com.example.alivetasks.data.notion.service.PagePropertiesUpdateRequest
 import com.example.alivetasks.data.notion.service.SelectOptionUpdate
 import com.example.alivetasks.data.notion.service.SelectPropertyUpdate
 import com.example.alivetasks.data.notion.service.TaskStatusUpdatePayload
-import com.example.alivetasks.data.notion.service.TimestampFilterDetails
+import com.example.alivetasks.data.notion.service.TimestampFilterDetails // Now correctly used
 import com.example.alivetasks.data.notion.service.TimestampPageFilter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -67,7 +67,6 @@ class NotionRepository @Inject constructor(
     }
 
     private fun getIso8601Timestamp(): String {
-        // Changed to include milliseconds for higher precision
         val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         sdf.timeZone = TimeZone.getTimeZone("UTC")
         return sdf.format(Date())
@@ -247,17 +246,17 @@ class NotionRepository @Inject constructor(
     /**
      * Performs an incremental sync for the specified entity type (Goals, Plans, or Tasks).
      * Fetches only items from Notion that have been created or edited since the last sync.
-     * Also handles deletion of local items if they are no longer present in Notion (by comparing against a full fetch if necessary - currently not doing this for incremental, assumes Notion is source of truth for new/updated)
      */
     suspend fun sync(entityType: String) {
         withContext(Dispatchers.IO) {
             Log.d("NotionRepository", "Starting INCREMENTAL sync for $entityType from Notion on ${Thread.currentThread().name}")
 
             val lastSync = getLastSyncTimestamp(entityType)
-            val filter = lastSync?.let {
+            val filter = lastSync?.let { timestamp ->
                 TimestampPageFilter(
                     timestamp = lastEditedTimePropertyName, // "last_edited_time"
-                    lastEditedTimeCondition = TimestampFilterDetails(after = it)
+                    // MODIFIED HERE: Use TimestampFilterDetails with onOrAfter
+                    lastEditedTimeCondition = TimestampFilterDetails(onOrAfter = timestamp)
                 )
             }
             // If filter is null (no last sync timestamp), this will behave like a full sync for this entity.
@@ -267,9 +266,6 @@ class NotionRepository @Inject constructor(
             var itemsFetched = 0
             var itemsInserted = 0
             var itemsUpdated = 0
-            // Deletion logic for incremental sync is more complex if we only fetch changes.
-            // For now, this incremental sync mainly handles new/updated items.
-            // A robust deletion strategy might require fetching all current IDs from Notion for the entity type.
 
             try {
                 when (entityType) {
@@ -283,13 +279,12 @@ class NotionRepository @Inject constructor(
                                 if (existingGoal == null) {
                                     goalDao.insertGoal(domainGoal)
                                     itemsInserted++
-                                } else if (domainGoal.lastEditedTime != null && (existingGoal.lastEditedTime == null || domainGoal.lastEditedTime > existingGoal.lastEditedTime)) {
+                                } else if (domainGoal.lastEditedTime != null &&
+                                           (existingGoal.lastEditedTime == null || domainGoal.lastEditedTime >= existingGoal.lastEditedTime)) { // Condition remains >=
                                     goalDao.updateGoal(domainGoal)
                                     itemsUpdated++
                                 }
                             }
-                            // Note: Incremental sync doesn't delete items not found in the delta.
-                            // Deletion usually happens in full sync or requires fetching all current IDs.
                             updateLastSyncTimestamp(ENTITY_GOALS, currentTimestamp)
                         } else {
                             Log.e("NotionRepository", "Error fetching goals (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}")
@@ -306,7 +301,8 @@ class NotionRepository @Inject constructor(
                                 if (existingPlan == null) {
                                     planDao.insertPlan(domainPlan)
                                     itemsInserted++
-                                } else if (domainPlan.lastEditedTime != null && (existingPlan.lastEditedTime == null || domainPlan.lastEditedTime > existingPlan.lastEditedTime)) {
+                                } else if (domainPlan.lastEditedTime != null &&
+                                           (existingPlan.lastEditedTime == null || domainPlan.lastEditedTime >= existingPlan.lastEditedTime)) { // Condition remains >=
                                     planDao.updatePlan(domainPlan)
                                     itemsUpdated++
                                 }
@@ -327,7 +323,8 @@ class NotionRepository @Inject constructor(
                                 if (existingTask == null) {
                                     taskDao.insertTask(domainTask)
                                     itemsInserted++
-                                } else if (domainTask.lastEditedTime != null && (existingTask.lastEditedTime == null || domainTask.lastEditedTime > existingTask.lastEditedTime)) {
+                                } else if (domainTask.lastEditedTime != null &&
+                                           (existingTask.lastEditedTime == null || domainTask.lastEditedTime >= existingTask.lastEditedTime)) { // Condition remains >=
                                     taskDao.updateTask(domainTask)
                                     itemsUpdated++
                                 }
@@ -368,10 +365,7 @@ class NotionRepository @Inject constructor(
                 )
                 if (response.isSuccessful) {
                     Log.i("NotionRepository", "Successfully updated task $taskId status to '$newStatus' in Notion.")
-                    // Optionally, update local DB immediately or wait for next sync cycle
-                    // For now, we rely on the calling ViewModel to refresh data which triggers DB observers
                     response.body()?.let {
-                        // If the response contains the updated page, we can update the local DB directly
                         val updatedTaskDomain = it.toDomainTask()
                         taskDao.updateTask(updatedTaskDomain)
                         Log.d("NotionRepository", "Local task $taskId updated after Notion status change.")
