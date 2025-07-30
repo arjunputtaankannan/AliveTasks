@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked // Added import
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -254,7 +254,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
                             NotionRepository.ENTITY_TASKS -> TasksScreenContent(
-                                mainViewModel = mainViewModel, // mainViewModel still passed for now
+                                mainViewModel = mainViewModel,
                                 tasks = tasks,
                                 onTaskStatusChange = onTaskStatusChangeLambda
                             )
@@ -286,6 +286,10 @@ fun HomeScreenContent(
     upcomingTasks: List<TaskWithRelatedNames>,
     onTaskStatusChange: (String, Boolean) -> Unit
 ) {
+    var dueExpanded by remember { mutableStateOf(true) }
+    var todayExpanded by remember { mutableStateOf(true) }
+    var upcomingExpanded by remember { mutableStateOf(true) }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -300,6 +304,7 @@ fun HomeScreenContent(
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             shape = RoundedCornerShape(99.dp)
                         )
+                        .clickable { dueExpanded = !dueExpanded }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Icon(
@@ -311,18 +316,20 @@ fun HomeScreenContent(
                     Text(
                         text = "Due",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
-                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+            if (dueExpanded) {
+                items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
+                    TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                }
             }
         }
 
         item {
-            Spacer(modifier = Modifier.height(16.dp)) // Added top margin
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -330,6 +337,7 @@ fun HomeScreenContent(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(99.dp)
                     )
+                    .clickable { todayExpanded = !todayExpanded }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Icon(
@@ -341,27 +349,29 @@ fun HomeScreenContent(
                 Text(
                     text = "Today's tasks",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Bold
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
-        if (todayTasks.isEmpty()) {
-            item {
-                Text(
-                    "No tasks scheduled for today!",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        } else {
-            items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
-                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+        if (todayExpanded) {
+            if (todayTasks.isEmpty()) {
+                item {
+                    Text(
+                        "No tasks scheduled for today!",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            } else {
+                items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
+                    TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                }
             }
         }
 
         item {
-            Spacer(modifier = Modifier.height(16.dp)) // Added top margin
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -369,6 +379,7 @@ fun HomeScreenContent(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         shape = RoundedCornerShape(99.dp)
                     )
+                    .clickable { upcomingExpanded = !upcomingExpanded }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Icon(
@@ -380,22 +391,24 @@ fun HomeScreenContent(
                 Text(
                     text = "Upcoming",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Bold
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
         }
-        if (upcomingTasks.isEmpty()) {
-            item {
-                Text(
-                    "No upcoming tasks.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        } else {
-            items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
-                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+        if (upcomingExpanded) {
+            if (upcomingTasks.isEmpty()) {
+                item {
+                    Text(
+                        "No upcoming tasks.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            } else {
+                items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
+                    TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                }
             }
         }
     }
@@ -412,7 +425,7 @@ fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 0.dp), // Added some vertical padding
+            modifier = Modifier.fillMaxWidth().padding(vertical = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconToggleButton(
@@ -508,9 +521,9 @@ fun PlanItem(planWithGoalName: PlanWithGoalName) {
 
 @Composable
 fun TasksScreenContent(
-    mainViewModel: MainViewModel, // Kept for now
+    mainViewModel: MainViewModel,
     tasks: List<TaskWithRelatedNames>,
-    onTaskStatusChange: (String, Boolean) -> Unit // Added lambda
+    onTaskStatusChange: (String, Boolean) -> Unit
 ) {
     if (tasks.isEmpty()) {
         Column(
@@ -527,7 +540,7 @@ fun TasksScreenContent(
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             items(tasks, key = { it.task.id }) { taskWithNames ->
-                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange) // Pass lambda
+                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
             }
         }
     }
