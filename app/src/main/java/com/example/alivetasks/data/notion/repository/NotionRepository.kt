@@ -352,7 +352,7 @@ class NotionRepository @Inject constructor(
             val payload = PagePropertiesUpdateRequest(
                 properties = TaskStatusUpdatePayload(
                     status = SelectPropertyUpdate(
-                        select = SelectOptionUpdate(name = newStatus)
+                        status = SelectOptionUpdate(name = newStatus)
                     )
                 )
             )

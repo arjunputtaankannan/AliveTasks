@@ -124,7 +124,7 @@ interface NotionApiService {
     ): Response<NotionTaskPage> // Assuming the response includes the updated page details
 }
 
-// --- Request Body Models for Notion Page Update (specifically for Select property) ---
+// --- Request Body Models for Notion Page Update ---
 
 /**
  * Represents the value for a "select" property option.
@@ -135,21 +135,21 @@ data class SelectOptionUpdate(
 )
 
 /**
- * Represents the "select" property to be updated.
- * @param select The select option details.
+ * Represents the "status" property to be updated.
+ * @param status The status option details.
  */
 data class SelectPropertyUpdate(
-    val select: SelectOptionUpdate
+    val status: SelectOptionUpdate
 )
 
 /**
- * Contains the specific property to be updated. The key "status" matches your Notion property name.
+ * Contains the specific property to be updated. The key "Status" matches your Notion property name.
  * If you need to update other properties, you would add them here.
  * For example:
  * @SerializedName("Another Property") val anotherProperty: SomeOtherPropertyType? = null
  */
 data class TaskStatusUpdatePayload(
-    @SerializedName("Status") // MODIFIED LINE: Changed "Status" to "status"
+    @SerializedName("Status")
     val status: SelectPropertyUpdate
 )
 
