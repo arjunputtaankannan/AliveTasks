@@ -11,7 +11,6 @@ import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -71,7 +70,6 @@ class MainViewModel @Inject constructor(
             _goals.value = deferredGoals.await()
             _plans.value = deferredPlans.await()
 
-            // Optional: Kick off background sync
             triggerFullSync()
         }
     }
@@ -118,22 +116,12 @@ class MainViewModel @Inject constructor(
         val deferredGoals = viewModelScope.async { notionRepository.observeGoals().firstOrNull() }
         val deferredPlans = viewModelScope.async { notionRepository.observePlansWithGoalName().firstOrNull() }
 
-        // Await all and assign
-        // Note: The order in awaitAll matters for destructuring or indexing the results.
-        val results = awaitAll(
-            deferredTasksDue,
-            deferredTodayTasks,
-            deferredUpcomingTasks,
-            deferredTasks,
-            deferredGoals,
-            deferredPlans
-        )
-        _tasksDue.value = results[0] as? List<TaskWithRelatedNames>
-        _todayTasks.value = results[1] as? List<TaskWithRelatedNames>
-        _upcomingTasks.value = results[2] as? List<TaskWithRelatedNames>
-        _tasks.value = results[3] as? List<TaskWithRelatedNames>
-        _goals.value = results[4] as? List<Goal>
-        _plans.value = results[5] as? List<PlanWithGoalName>
+        _tasksDue.value = deferredTasksDue.await()
+        _todayTasks.value = deferredTodayTasks.await()
+        _upcomingTasks.value = deferredUpcomingTasks.await()
+        _tasks.value = deferredTasks.await()
+        _goals.value = deferredGoals.await()
+        _plans.value = deferredPlans.await()
     }
     fun updateThemePreference(themeValue: String) {
         viewModelScope.launch {

@@ -394,15 +394,6 @@ fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
     }
 }
 
-fun formatDate(dateString: String?): String {
-    return try {
-        LocalDate.parse(dateString?.substring(0, 10)).format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
-    } catch (e: Exception) {
-        Log.w("DateFormatting", "Could not format date string: $dateString", e)
-        dateString ?: ""
-    }
-}
-
 @Composable
 fun GoalsScreenContent(mainViewModel: MainViewModel, goals: List<Goal>) {
     if (goals.isEmpty()) {
