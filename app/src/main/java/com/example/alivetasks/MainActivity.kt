@@ -16,8 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday // Added for DatePicker
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.Clear // Added for clearing end date
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
@@ -34,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +52,33 @@ import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+object DateUtils {
+    private const val UTC_TIMEZONE = "UTC"
+    private val sdfOutput = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone(UTC_TIMEZONE)
+    }
+    private val sdfDisplay = SimpleDateFormat("MMM dd, yyyy", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone(UTC_TIMEZONE) // Display in UTC or convert to local if needed
+    }
+
+    fun getTodayMillis(): Long {
+        return Calendar.getInstance().timeInMillis
+    }
+
+    fun formatMillisToUTCString(milliseconds: Long?): String? {
+        return milliseconds?.let { sdfOutput.format(Date(it)) }
+    }
+
+    fun formatMillisToDisplayDate(milliseconds: Long?): String {
+        return milliseconds?.let { sdfDisplay.format(Date(it)) } ?: "Not set"
+    }
+}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -89,6 +120,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
+
+    var showAddTaskDialog by remember { mutableStateOf(false) }
 
     val navigationItems = listOf(
         NavigationDrawerItemData("Home", Icons.Filled.Home, NotionRepository.ENTITY_HOME),
@@ -249,7 +282,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
                                 tasksDue = tasksDue,
                                 todayTasks = todayTasks,
                                 upcomingTasks = upcomingTasks,
-                                onTaskStatusChange = onTaskStatusChangeLambda
+                                onTaskStatusChange = onTaskStatusChangeLambda,
+                                onShowAddTaskDialogChange = { showAddTaskDialog = it }
                             )
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
@@ -263,7 +297,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
                                 tasksDue = tasksDue,
                                 todayTasks = todayTasks,
                                 upcomingTasks = upcomingTasks,
-                                onTaskStatusChange = onTaskStatusChangeLambda
+                                onTaskStatusChange = onTaskStatusChangeLambda,
+                                onShowAddTaskDialogChange = { showAddTaskDialog = it }
                             )
                         }
                     }
@@ -271,6 +306,19 @@ fun MainScreen(mainViewModel: MainViewModel) {
             )
         }
     )
+
+    if (showAddTaskDialog) {
+        AddTaskDialog(
+            onDismissRequest = { showAddTaskDialog = false },
+            onSaveTask = { name, dueDate, endDate, planId ->
+                // TODO: Call ViewModel to save task
+                Log.d("AddTaskDialog", "Save: Name=$name, Due=$dueDate, End=$endDate, PlanID=$planId")
+                mainViewModel.createTask(name, dueDate, endDate, planId)
+                showAddTaskDialog = false
+            },
+            plans = plans
+        )
+    }
 }
 
 data class NavigationDrawerItemData(
@@ -284,19 +332,55 @@ fun HomeScreenContent(
     tasksDue: List<TaskWithRelatedNames>,
     todayTasks: List<TaskWithRelatedNames>,
     upcomingTasks: List<TaskWithRelatedNames>,
-    onTaskStatusChange: (String, Boolean) -> Unit
+    onTaskStatusChange: (String, Boolean) -> Unit,
+    onShowAddTaskDialogChange: (Boolean) -> Unit
 ) {
     var dueExpanded by remember { mutableStateOf(true) }
     var todayExpanded by remember { mutableStateOf(true) }
     var upcomingExpanded by remember { mutableStateOf(true) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-    ) {
-        if (tasksDue.isNotEmpty()) {
+    Box(modifier = Modifier.fillMaxSize()) { // FAB needs a Box parent
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+        ) {
+            if (tasksDue.isNotEmpty()) {
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(99.dp)
+                            )
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable { dueExpanded = !dueExpanded }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = "Due Tasks",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Due",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                if (dueExpanded) {
+                    items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
+                        TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                    }
+                }
+            }
+
             item {
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -305,117 +389,270 @@ fun HomeScreenContent(
                             shape = RoundedCornerShape(99.dp)
                         )
                         .clip(RoundedCornerShape(99.dp))
-                        .clickable { dueExpanded = !dueExpanded }
+                        .clickable { todayExpanded = !todayExpanded }
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.ErrorOutline,
-                        contentDescription = "Due Tasks",
+                        imageVector = Icons.Filled.CheckCircleOutline,
+                        contentDescription = "Today\'s Tasks",
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Due",
+                        text = "Today\'s tasks",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            if (dueExpanded) {
-                items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
-                    TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+            if (todayExpanded) {
+                if (todayTasks.isEmpty()) {
+                    item {
+                        Text(
+                            "No tasks scheduled for today!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                } else {
+                    items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
+                        TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                    }
                 }
             }
-        }
 
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(99.dp)
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .background(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(99.dp)
+                        )
+                        .clip(RoundedCornerShape(99.dp))
+                        .clickable { upcomingExpanded = !upcomingExpanded }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Visibility,
+                        contentDescription = "Upcoming Tasks",
+                        modifier = Modifier.size(18.dp)
                     )
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable { todayExpanded = !todayExpanded }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircleOutline,
-                    contentDescription = "Today's Tasks",
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Today's tasks",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        if (todayExpanded) {
-            if (todayTasks.isEmpty()) {
-                item {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "No tasks scheduled for today!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 8.dp)
+                        text = "Upcoming",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
                 }
-            } else {
-                items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
-                    TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (upcomingExpanded) {
+                if (upcomingTasks.isEmpty()) {
+                    item {
+                        Text(
+                            "No upcoming tasks.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                } else {
+                    items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
+                        TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                    }
                 }
             }
+            // Spacer to prevent FAB from overlapping last item
+            item { Spacer(modifier = Modifier.height(80.dp)) }
         }
-
-        item {
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(99.dp)
-                    )
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable { upcomingExpanded = !upcomingExpanded }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Visibility,
-                    contentDescription = "Upcoming Tasks",
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Upcoming",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        if (upcomingExpanded) {
-            if (upcomingTasks.isEmpty()) {
-                item {
-                    Text(
-                        "No upcoming tasks.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                }
-            } else {
-                items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
-                    TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
-                }
-            }
+        FloatingActionButton(
+            onClick = { onShowAddTaskDialogChange(true) },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(16.dp)
+        ) {
+            Icon(Icons.Filled.Add, "Add new task")
         }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddTaskDialog(
+    onDismissRequest: () -> Unit,
+    onSaveTask: (name: String, dueDate: String, endDate: String?, planId: String?) -> Unit,
+    plans: List<PlanWithGoalName>
+) {
+    var taskName by remember { mutableStateOf("") }
+    var taskNameError by remember { mutableStateOf<String?>(null) }
+
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    val initialStartDateMillis = DateUtils.getTodayMillis()
+    var selectedStartDateMillis by remember { mutableStateOf(initialStartDateMillis) }
+
+    var showEndDatePicker by remember { mutableStateOf(false) }
+    var selectedEndDateMillis by remember { mutableStateOf<Long?>(null) }
+
+    var isPlanDropdownExpanded by remember { mutableStateOf(false) }
+    var selectedPlan by remember { mutableStateOf<PlanWithGoalName?>(null) }
+
+    val context = LocalContext.current
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text("Add New Task") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = taskName,
+                    onValueChange = { taskName = it; taskNameError = null },
+                    label = { Text("Task Name") },
+                    singleLine = true,
+                    isError = taskNameError != null,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (taskNameError != null) {
+                    Text(taskNameError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+
+                // Start Date Picker
+                Text("Due Start Date", style = MaterialTheme.typography.labelMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = DateUtils.formatMillisToDisplayDate(selectedStartDateMillis),
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { showStartDatePicker = true }) {
+                        Icon(Icons.Filled.CalendarToday, contentDescription = "Select Start Date")
+                    }
+                }
+
+                if (showStartDatePicker) {
+                    val datePickerState = rememberDatePickerState(
+                        initialSelectedDateMillis = selectedStartDateMillis,
+                        selectableDates = object : SelectableDates {}
+                    )
+                    DatePickerDialog(
+                        onDismissRequest = { showStartDatePicker = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                datePickerState.selectedDateMillis?.let { selectedStartDateMillis = it }
+                                showStartDatePicker = false
+                            }) { Text("OK") }
+                        },
+                        dismissButton = { TextButton(onClick = { showStartDatePicker = false }) { Text("Cancel") } }
+                    ) {
+                        DatePicker(state = datePickerState)
+                    }
+                }
+
+                // End Date Picker
+                Text("Due End Date (Optional)", style = MaterialTheme.typography.labelMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = DateUtils.formatMillisToDisplayDate(selectedEndDateMillis),
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (selectedEndDateMillis != null) {
+                        IconButton(onClick = { selectedEndDateMillis = null }) {
+                            Icon(Icons.Filled.Clear, contentDescription = "Clear End Date")
+                        }
+                    }
+                    IconButton(onClick = { showEndDatePicker = true }) {
+                        Icon(Icons.Filled.CalendarToday, contentDescription = "Select End Date")
+                    }
+                }
+
+                if (showEndDatePicker) {
+                    val datePickerState = rememberDatePickerState(
+                        initialSelectedDateMillis = selectedEndDateMillis ?: DateUtils.getTodayMillis(),
+                        selectableDates = object : SelectableDates {}
+                    )
+                    DatePickerDialog(
+                        onDismissRequest = { showEndDatePicker = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                selectedEndDateMillis = datePickerState.selectedDateMillis
+                                showEndDatePicker = false
+                            }) { Text("OK") }
+                        },
+                        dismissButton = { TextButton(onClick = { showEndDatePicker = false }) { Text("Cancel") } }
+                    ) {
+                        DatePicker(state = datePickerState)
+                    }
+                }
+
+                // Plan Dropdown
+                Text("Plan (Optional)", style = MaterialTheme.typography.labelMedium)
+                ExposedDropdownMenuBox(
+                    expanded = isPlanDropdownExpanded,
+                    onExpandedChange = { isPlanDropdownExpanded = !isPlanDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = selectedPlan?.plan?.planName ?: "None",
+                        onValueChange = { },
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isPlanDropdownExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = isPlanDropdownExpanded,
+                        onDismissRequest = { isPlanDropdownExpanded = false },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("None") },
+                            onClick = {
+                                selectedPlan = null
+                                isPlanDropdownExpanded = false
+                            }
+                        )
+                        plans.forEach { planWithGoalName ->
+                            DropdownMenuItem(
+                                text = { Text(planWithGoalName.plan.planName) },
+                                onClick = {
+                                    selectedPlan = planWithGoalName
+                                    isPlanDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (taskName.isBlank()) {
+                        taskNameError = "Task name cannot be empty"
+                    } else {
+                        taskNameError = null
+                        val startDateString = DateUtils.formatMillisToUTCString(selectedStartDateMillis)
+                        val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
+                        if (startDateString != null) { // Ensure start date is always set
+                           onSaveTask(taskName, startDateString, endDateString, selectedPlan?.plan?.id)
+                        } else {
+                            // Should not happen as start date is initialized
+                            Log.e("AddTaskDialog", "Start date is null, this should not happen")
+                        }
+                    }
+                }
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
 
 @Composable
 fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {

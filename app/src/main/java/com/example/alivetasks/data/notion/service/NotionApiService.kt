@@ -122,6 +122,14 @@ interface NotionApiService {
         @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
         @Body body: PagePropertiesUpdateRequest
     ): Response<NotionTaskPage> // Assuming the response includes the updated page details
+
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
+    @POST("v1/pages")
+    suspend fun createTaskPage(
+        @Header("Authorization") authToken: String,
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: CreatePageRequest
+    ): Response<NotionTaskPage>
 }
 
 // --- Request Body Models for Notion Page Update ---
@@ -159,4 +167,67 @@ data class TaskStatusUpdatePayload(
  */
 data class PagePropertiesUpdateRequest(
     val properties: TaskStatusUpdatePayload
+)
+
+// --- Request Body Models for Notion Page Create ---
+
+data class TextData(
+    val content: String,
+    val link: String? = null // Optional: for future use if text can be a link
+)
+
+data class RichTextObject(
+    val type: String = "text", // Default to "text" as it's the most common for titles
+    val text: TextData
+    // Could add other types like 'mention', 'equation' if needed for title
+)
+
+data class TitleProperty(
+    val title: List<RichTextObject> // Changed from List<TextPropertyContent>
+)
+
+data class DateDetails(
+    val start: String,
+    val end: String? = null,
+    @SerializedName("time_zone") val timeZone: String? = null // Notion API recommends including time_zone if time is included
+)
+
+data class DateProperty(
+    val date: DateDetails?
+)
+
+data class RelationId(
+    val id: String
+)
+
+data class RelationProperty(
+    val relation: List<RelationId>
+)
+
+/**
+ * Properties for creating a new task page.
+ * Note: Property names ("Name", "Due Date", "Plan", "Status") must match your Notion database schema exactly.
+ */
+data class TaskPropertiesForCreate(
+    @SerializedName("Task Name") 
+    val name: TitleProperty,
+    @SerializedName("Due Date") // Assuming the date property is named "Due Date"
+    val dueDate: DateProperty,
+    @SerializedName("Plans") // Assuming the relation property for Plan is named "Plans"
+    val plan: RelationProperty? = null, // Optional property
+    @SerializedName("Status") // Assuming the select property for Status is named "Status"
+    val status: SelectPropertyUpdate // Changed from SelectOptionUpdate
+)
+
+data class ParentDatabase(
+    @SerializedName("database_id")
+    val databaseId: String
+)
+
+/**
+ * Represents the main request body for creating a new page in Notion.
+ */
+data class CreatePageRequest(
+    val parent: ParentDatabase,
+    val properties: TaskPropertiesForCreate
 )

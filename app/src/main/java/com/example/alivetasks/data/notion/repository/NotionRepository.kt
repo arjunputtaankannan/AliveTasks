@@ -22,8 +22,19 @@ import com.example.alivetasks.data.notion.service.PagePropertiesUpdateRequest
 import com.example.alivetasks.data.notion.service.SelectOptionUpdate
 import com.example.alivetasks.data.notion.service.SelectPropertyUpdate
 import com.example.alivetasks.data.notion.service.TaskStatusUpdatePayload
-import com.example.alivetasks.data.notion.service.TimestampFilterDetails // Now correctly used
+import com.example.alivetasks.data.notion.service.TimestampFilterDetails
 import com.example.alivetasks.data.notion.service.TimestampPageFilter
+import com.example.alivetasks.data.notion.service.CreatePageRequest // Added for create task
+import com.example.alivetasks.data.notion.service.ParentDatabase // Added for create task
+import com.example.alivetasks.data.notion.service.TaskPropertiesForCreate // Added for create task
+import com.example.alivetasks.data.notion.service.TitleProperty // Added for create task
+// import com.example.alivetasks.data.notion.service.TextPropertyContent // Removed
+import com.example.alivetasks.data.notion.service.RichTextObject // Added
+import com.example.alivetasks.data.notion.service.TextData // Added
+import com.example.alivetasks.data.notion.service.DateProperty // Added for create task
+import com.example.alivetasks.data.notion.service.DateDetails // Added for create task
+import com.example.alivetasks.data.notion.service.RelationProperty // Added for create task
+import com.example.alivetasks.data.notion.service.RelationId // Added for create task
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
@@ -115,10 +126,6 @@ class NotionRepository @Inject constructor(
 
     fun observeUpcomingTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> {
         return taskDao.getUpcomingTasksWithRelatedNames(today)
-    }
-
-    fun observeTodayTasks(today: String): Flow<List<TaskWithRelatedNames>> {
-        return taskDao.getTodayTasks(today)
     }
 
     /**
@@ -378,6 +385,48 @@ class NotionRepository @Inject constructor(
             } catch (e: Exception) {
                 Log.e("NotionRepository", "Exception while updating task $taskId status in Notion", e)
                 throw e // Re-throw to be caught by ViewModel
+            }
+        }
+    }
+
+
+    suspend fun createTask(name: String, dueDate: String, endDate: String?, planId: String?, statusValue: String) {
+        withContext(Dispatchers.IO) {
+            Log.d("NotionRepository", "Creating task '$name' in Notion with status '$statusValue'.")
+
+            val taskProperties = TaskPropertiesForCreate(
+                name = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name)))),
+                dueDate = DateProperty(date = DateDetails(start = dueDate, end = endDate)),
+                plan = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) },
+                status = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue)) // Changed this line
+            )
+
+            val createPageRequest = CreatePageRequest(
+                parent = ParentDatabase(databaseId = BuildConfig.NOTION_TASKS_DB_ID),
+                properties = taskProperties
+            )
+
+            try {
+                val response = notionApiService.createTaskPage(notionApiKey, body = createPageRequest)
+                if (response.isSuccessful) {
+                    response.body()?.let {
+                        val newTask = it.toDomainTask()
+                        taskDao.insertTask(newTask) // Insert into local DB
+                        Log.d("NotionRepository", "Task '$name' created successfully in Notion and local DB. ID: ${newTask.id}")
+                        // Trigger an incremental sync for tasks to ensure consistency and update last sync time
+                        sync(ENTITY_TASKS)
+                    } ?: run {
+                        Log.e("NotionRepository", "Error creating task '$name': Response body was null despite success code.")
+                    }
+                } else {
+                    Log.e("NotionRepository", "Error creating task '$name' in Notion: ${response.code()} - ${response.errorBody()?.string()}")
+                    // Propagate the error or handle it more gracefully if needed by the ViewModel
+                    throw Exception("Failed to create task in Notion: ${response.code()} - ${response.errorBody()?.string()}")
+                }
+            } catch (e: Exception) {
+                Log.e("NotionRepository", "Exception creating task '$name' in Notion", e)
+                // Propagate the error or handle it more gracefully
+                throw e
             }
         }
     }

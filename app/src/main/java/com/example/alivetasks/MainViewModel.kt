@@ -134,11 +134,29 @@ class MainViewModel @Inject constructor(
             val newStatus = if (isDone) "Done" else "In progress" // TODO: Consider more robust status management if needed
             Log.d("MainViewModel", "Updating task $taskId status to $newStatus")
             try {
-                notionRepository.updateTaskStatus(taskId, newStatus) // Changed from updateTaskStatusInDb
+                notionRepository.updateTaskStatus(taskId, newStatus)
                 refreshCachedData() // Refresh data from local DB to update UI
                 Log.d("MainViewModel", "Task $taskId status update processed and data refreshed.")
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error processing task $taskId status update", e)
+            }
+        }
+    }
+
+    fun createTask(name: String, dueDate: String, endDate: String?, planId: String?) {
+        viewModelScope.launch {
+            _isLoading.value = true // Indicate loading state
+            Log.d("MainViewModel", "Attempting to create task: Name='$name', Due='$dueDate', End='$endDate', PlanID='$planId'")
+            try {
+                // NotionRepository.createTask will handle both Notion API call and local DB insertion
+                notionRepository.createTask(name, dueDate, endDate, planId, "Not started")
+                Log.d("MainViewModel", "Task creation successful for: $name")
+                refreshCachedData() // Refresh local data from DB to update UI
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error creating task '$name'", e)
+                // Optionally, you could expose an error StateFlow to the UI here
+            } finally {
+                _isLoading.value = false
             }
         }
     }
