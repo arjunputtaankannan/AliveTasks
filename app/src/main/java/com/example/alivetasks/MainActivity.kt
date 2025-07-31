@@ -508,7 +508,6 @@ fun AddTaskDialog(
                 .padding(0.dp),
             shape = RoundedCornerShape(25.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp
         ) {
             Column(
                 modifier = Modifier
