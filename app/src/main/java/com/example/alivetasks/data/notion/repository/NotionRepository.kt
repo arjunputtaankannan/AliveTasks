@@ -392,13 +392,13 @@ class NotionRepository @Inject constructor(
     }
 
 
-    suspend fun createTask(name: String, dueDate: String, endDate: String?, planId: String?, statusValue: String) {
+    suspend fun createTask(name: String, startDate: String?, endDate: String?, planId: String?, statusValue: String) {
         withContext(Dispatchers.IO) {
-            Log.d("NotionRepository", "Creating task '$name' in Notion with status '$statusValue'.")
+            Log.d("NotionRepository", "Creating task '$name' in Notion with status '$statusValue'. Start: $startDate, End: $endDate")
 
             val taskProperties = TaskPropertiesForCreate(
                 name = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name)))),
-                dueDate = DateProperty(date = DateDetails(start = dueDate, end = endDate)),
+                startDate = DateProperty(date = startDate?.let { DateDetails(start = it, end = endDate) }),
                 plan = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) },
                 status = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue))
             )

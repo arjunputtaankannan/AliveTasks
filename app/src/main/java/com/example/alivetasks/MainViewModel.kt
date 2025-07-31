@@ -143,13 +143,13 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun createTask(name: String, dueDate: String, endDate: String?, planId: String?) {
+    fun createTask(name: String, startDate: String?, endDate: String?, planId: String?) {
         viewModelScope.launch {
             _isLoading.value = true // Indicate loading state
-            Log.d("MainViewModel", "Attempting to create task: Name='$name', Due='$dueDate', End='$endDate', PlanID='$planId'")
+            Log.d("MainViewModel", "Attempting to create task: Name='$name', Start='$startDate', End='$endDate', PlanID='$planId'")
             try {
                 // NotionRepository.createTask will handle both Notion API call and local DB insertion
-                notionRepository.createTask(name, dueDate, endDate, planId, "Not started")
+                notionRepository.createTask(name, startDate, endDate, planId, "Not started")
                 Log.d("MainViewModel", "Task creation successful for: $name")
                 refreshCachedData() // Refresh local data from DB to update UI
             } catch (e: Exception) {

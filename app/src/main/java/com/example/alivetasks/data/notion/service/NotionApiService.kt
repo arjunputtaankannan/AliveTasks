@@ -212,7 +212,7 @@ data class TaskPropertiesForCreate(
     @SerializedName("Task Name") 
     val name: TitleProperty,
     @SerializedName("Due Date") // Assuming the date property is named "Due Date"
-    val dueDate: DateProperty,
+    val startDate: DateProperty, // Changed from dueDate to startDate
     @SerializedName("Plans") // Assuming the relation property for Plan is named "Plans"
     val plan: RelationProperty? = null, // Optional property
     @SerializedName("Status") // Assuming the select property for Status is named "Status"
