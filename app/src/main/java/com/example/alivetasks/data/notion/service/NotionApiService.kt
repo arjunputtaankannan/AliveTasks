@@ -120,7 +120,7 @@ interface NotionApiService {
         @Path("pageId") pageId: String,
         @Header("Authorization") authToken: String,
         @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
-        @Body body: PagePropertiesUpdateRequest
+        @Body body: GeneralPagePropertiesUpdateRequest // MODIFIED HERE
     ): Response<NotionTaskPage> // Assuming the response includes the updated page details
 
     @Headers("Content-Type: $CONTENT_TYPE_JSON")
@@ -156,17 +156,33 @@ data class SelectPropertyUpdate(
  * For example:
  * @SerializedName("Another Property") val anotherProperty: SomeOtherPropertyType? = null
  */
-data class TaskStatusUpdatePayload(
+data class TaskStatusUpdatePayload( // This class might be reused by TaskGeneralUpdatePayload or become part of it
     @SerializedName("Status")
     val status: SelectPropertyUpdate
+)
+
+/**
+ * Properties for updating an existing task page.
+ * Property names must match your Notion database schema exactly.
+ * All properties are optional, allowing for partial updates.
+ */
+data class TaskGeneralUpdatePayload(
+    @SerializedName("Task Name")
+    val name: TitleProperty? = null,
+    @SerializedName("Due Date")
+    val startDate: DateProperty? = null,
+    @SerializedName("Plans")
+    val plan: RelationProperty? = null,
+    @SerializedName("Status")
+    val status: SelectPropertyUpdate? = null
 )
 
 /**
  * Represents the main request body for updating page properties.
  * @param properties The properties object containing the fields to update.
  */
-data class PagePropertiesUpdateRequest(
-    val properties: TaskStatusUpdatePayload
+data class GeneralPagePropertiesUpdateRequest( // RENAMED from PagePropertiesUpdateRequest
+    val properties: TaskGeneralUpdatePayload // MODIFIED to use new payload
 )
 
 // --- Request Body Models for Notion Page Create ---

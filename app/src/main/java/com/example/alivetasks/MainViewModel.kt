@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alivetasks.data.model.Goal
+import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
@@ -133,12 +134,15 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             val newStatus = if (isDone) "Done" else "In progress" // TODO: Consider more robust status management if needed
             Log.d("MainViewModel", "Updating task $taskId status to $newStatus")
+            _isLoading.value = true
             try {
                 notionRepository.updateTaskStatus(taskId, newStatus)
                 refreshCachedData() // Refresh data from local DB to update UI
                 Log.d("MainViewModel", "Task $taskId status update processed and data refreshed.")
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error processing task $taskId status update", e)
+            } finally {
+                _isLoading.value = false
             }
         }
     }
@@ -154,7 +158,27 @@ class MainViewModel @Inject constructor(
                 refreshCachedData() // Refresh local data from DB to update UI
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error creating task '$name'", e)
-                // Optionally, you could expose an error StateFlow to the UI here
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun updateTask(taskToUpdate: Task, newName: String, newStartDate: String?, newEndDate: String?, newPlanId: String?) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            Log.d("MainViewModel", "Attempting to update task: ID='${taskToUpdate.id}', Name='$newName', Start='$newStartDate', End='$newEndDate', PlanID='$newPlanId'")
+            try {
+                // Status is not directly updatable here through this edit function,
+                // it's handled by updateTaskStatus or defaults in Notion.
+                // We pass the existing status of the task to the repository.
+                val status = taskToUpdate.status ?: "Not started" // Default if not set
+
+                notionRepository.updateTask(taskToUpdate.id, newName, newStartDate, newEndDate, newPlanId, status)
+                Log.d("MainViewModel", "Task update successful for: $newName")
+                refreshCachedData()
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error updating task '${taskToUpdate.id}'", e)
             } finally {
                 _isLoading.value = false
             }

@@ -61,6 +61,7 @@ import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
+import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -86,6 +87,16 @@ object DateUtils {
 
     fun formatMillisToDisplayDate(milliseconds: Long?): String {
         return milliseconds?.let { sdfDisplay.format(Date(it)) } ?: "Not set"
+    }
+
+    fun parseUTCStringToMillis(dateString: String?): Long? {
+        if (dateString == null) return null
+        return try {
+            sdfOutput.parse(dateString)?.time
+        } catch (e: ParseException) {
+            Log.e("DateUtils", "Error parsing date string: $dateString", e)
+            null
+        }
     }
 }
 
@@ -130,7 +141,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
 
-    var showAddTaskDialog by remember { mutableStateOf(false) }
+    var showTaskDialog by remember { mutableStateOf(false) }
+    var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
 
     val navigationItems = listOf(
         NavigationDrawerItemData("Home", Icons.Filled.Home, NotionRepository.ENTITY_HOME),
@@ -167,6 +179,11 @@ fun MainScreen(mainViewModel: MainViewModel) {
 
     val onTaskStatusChangeLambda = { taskId: String, isDone: Boolean ->
         mainViewModel.updateTaskStatus(taskId, isDone)
+    }
+
+    val onEditTaskLambda = { task: TaskWithRelatedNames ->
+        taskToEdit = task
+        showTaskDialog = true
     }
 
     ModalNavigationDrawer(
@@ -293,14 +310,19 @@ fun MainScreen(mainViewModel: MainViewModel) {
                                 todayTasks = todayTasks,
                                 upcomingTasks = upcomingTasks,
                                 onTaskStatusChange = onTaskStatusChangeLambda,
-                                onShowAddTaskDialogChange = { showAddTaskDialog = it }
+                                onEditTask = onEditTaskLambda,
+                                onShowAddTaskDialogChange = {
+                                    taskToEdit = null // Ensure it's for adding
+                                    showTaskDialog = it
+                                }
                             )
                             NotionRepository.ENTITY_GOALS -> GoalsScreenContent(mainViewModel, goals)
                             NotionRepository.ENTITY_PLANS -> PlansScreenContent(mainViewModel, plans)
                             NotionRepository.ENTITY_TASKS -> TasksScreenContent(
                                 mainViewModel = mainViewModel,
                                 tasks = tasks,
-                                onTaskStatusChange = onTaskStatusChangeLambda
+                                onTaskStatusChange = onTaskStatusChangeLambda,
+                                onEditTask = onEditTaskLambda
                             )
                             "settings_screen" -> SettingsScreen(mainViewModel)
                             else -> HomeScreenContent(
@@ -309,7 +331,11 @@ fun MainScreen(mainViewModel: MainViewModel) {
                                 todayTasks = todayTasks,
                                 upcomingTasks = upcomingTasks,
                                 onTaskStatusChange = onTaskStatusChangeLambda,
-                                onShowAddTaskDialogChange = { showAddTaskDialog = it }
+                                onEditTask = onEditTaskLambda,
+                                onShowAddTaskDialogChange = {
+                                    taskToEdit = null
+                                    showTaskDialog = it
+                                }
                             )
                         }
                     }
@@ -318,12 +344,17 @@ fun MainScreen(mainViewModel: MainViewModel) {
         }
     )
 
-    if (showAddTaskDialog) {
-        AddTaskDialog(
-            onDismissRequest = { showAddTaskDialog = false },
-            onSaveTask = { name, startDate, endDate, planId -> // Changed dueDate to startDate
-                mainViewModel.createTask(name, startDate, endDate, planId) // Changed dueDate to startDate
-                showAddTaskDialog = false
+    if (showTaskDialog) {
+        TaskDialog(
+            taskToEdit = taskToEdit,
+            onDismissRequest = { showTaskDialog = false },
+            onSave = { originalTask, name, startDate, endDate, planId ->
+                if (originalTask == null) { // Creating new task
+                    mainViewModel.createTask(name, startDate, endDate, planId)
+                } else { // Editing existing task
+                    mainViewModel.updateTask(originalTask, name, startDate, endDate, planId)
+                }
+                showTaskDialog = false
             },
             plans = plans
         )
@@ -343,6 +374,7 @@ fun HomeScreenContent(
     todayTasks: List<TaskWithRelatedNames>,
     upcomingTasks: List<TaskWithRelatedNames>,
     onTaskStatusChange: (String, Boolean) -> Unit,
+    onEditTask: (TaskWithRelatedNames) -> Unit,
     onShowAddTaskDialogChange: (Boolean) -> Unit
 ) {
     var dueExpanded by remember { mutableStateOf(true) }
@@ -410,7 +442,7 @@ fun HomeScreenContent(
                 }
                 if (dueExpanded) {
                     items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
-                        TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                        TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
                     }
                 }
             }
@@ -453,7 +485,7 @@ fun HomeScreenContent(
                     }
                 } else {
                     items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
-                        TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                        TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
                     }
                 }
                 // Inline Add Task UI for Today's Tasks
@@ -557,7 +589,7 @@ fun HomeScreenContent(
                     }
                 } else {
                     items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
-                        TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                        TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
                     }
                 }
             }
@@ -565,7 +597,7 @@ fun HomeScreenContent(
             item { Spacer(modifier = Modifier.height(80.dp)) }
         }
         FloatingActionButton(
-            onClick = { onShowAddTaskDialogChange(true) },
+            onClick = { onShowAddTaskDialogChange(true) }, // This will set taskToEdit = null via MainScreen
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
@@ -579,24 +611,34 @@ fun HomeScreenContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddTaskDialog(
+fun TaskDialog(
+    taskToEdit: TaskWithRelatedNames?,
     onDismissRequest: () -> Unit,
-    onSaveTask: (name: String, startDate: String?, endDate: String?, planId: String?) -> Unit, // Changed dueDate to startDate
+    onSave: (originalTask: Task?, name: String, startDate: String?, endDate: String?, planId: String?) -> Unit,
     plans: List<PlanWithGoalName>
 ) {
-    var taskName by remember { mutableStateOf("") }
+    var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: "") }
     var taskNameError by remember { mutableStateOf<String?>(null) }
 
     var showStartDatePicker by remember { mutableStateOf(false) }
-    var selectedStartDateMillis by remember { mutableStateOf<Long?>(null) } // Changed to Long? and default null
+    var selectedStartDateMillis by remember { mutableStateOf(DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueStartDate)) }
 
     var showEndDatePicker by remember { mutableStateOf(false) }
-    var selectedEndDateMillis by remember { mutableStateOf<Long?>(null) }
+    var selectedEndDateMillis by remember { mutableStateOf(DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueEndDate)) }
 
     var isPlanDropdownExpanded by remember { mutableStateOf(false) }
-    var selectedPlan by remember { mutableStateOf<PlanWithGoalName?>(null) }
+    var selectedPlan by remember {
+        mutableStateOf(
+            if (taskToEdit?.task?.planId != null) {
+                plans.find { it.plan.id == taskToEdit.task.planId }
+            } else {
+                null
+            }
+        )
+    }
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
+    val dialogTitle = if (taskToEdit == null) "Add Task" else "Edit Task"
 
     Dialog(onDismissRequest = onDismissRequest) {
         Surface(
@@ -613,7 +655,7 @@ fun AddTaskDialog(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Add Task", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                Text(dialogTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
 
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -770,8 +812,12 @@ fun AddTaskDialog(
 
                     if (showEndDatePicker) {
                         val datePickerState = rememberDatePickerState(
-                            initialSelectedDateMillis = selectedEndDateMillis ?: DateUtils.getTodayMillis(),
-                            selectableDates = object : SelectableDates {}
+                            initialSelectedDateMillis = selectedEndDateMillis ?: selectedStartDateMillis ?: DateUtils.getTodayMillis(), // Sensible default for end date
+                            selectableDates = object : SelectableDates {
+                                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                                    return selectedStartDateMillis == null || utcTimeMillis >= selectedStartDateMillis!!
+                                }
+                            }
                         )
                         DatePickerDialog(
                             onDismissRequest = { showEndDatePicker = false },
@@ -825,7 +871,6 @@ fun AddTaskDialog(
                             modifier = Modifier
                                 .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                 .fillMaxWidth(),
-//                                .heightIn(max = 48.dp),
                             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -890,7 +935,7 @@ fun AddTaskDialog(
                                 taskNameError = null
                                 val startDateString = DateUtils.formatMillisToUTCString(selectedStartDateMillis)
                                 val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
-                                onSaveTask(taskName, startDateString, endDateString, selectedPlan?.plan?.id)
+                                onSave(taskToEdit?.task, taskName.trim(), startDateString, endDateString, selectedPlan?.plan?.id)
                             }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
@@ -901,17 +946,21 @@ fun AddTaskDialog(
             }
         }
     }
-
 }
 
 
 @Composable
-fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
+fun TaskItem(
+    taskWithNames: TaskWithRelatedNames,
+    onTaskStatusChange: (String, Boolean) -> Unit,
+    onEditClick: (TaskWithRelatedNames) -> Unit
+) {
+    val task = taskWithNames.task
     val isDone = task.status == "Done"
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onTaskStatusChange(task.id, !isDone) },
+            .clickable { onEditClick(taskWithNames) }, // Click on Card to edit
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
@@ -921,7 +970,7 @@ fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
         ) {
             IconToggleButton(
                 checked = isDone,
-                onCheckedChange = { onTaskStatusChange(task.id, it) }
+                onCheckedChange = { onTaskStatusChange(task.id, it) } // ToggleButton handles status change
             ) {
                 Icon(
                     imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
@@ -930,11 +979,19 @@ fun TaskItem(task: Task, onTaskStatusChange: (String, Boolean) -> Unit) {
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                task.taskName,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    task.taskName,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                taskWithNames.planName?.let {
+                     Text(
+                        "Plan: $it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
@@ -1014,7 +1071,8 @@ fun PlanItem(planWithGoalName: PlanWithGoalName) {
 fun TasksScreenContent(
     mainViewModel: MainViewModel,
     tasks: List<TaskWithRelatedNames>,
-    onTaskStatusChange: (String, Boolean) -> Unit
+    onTaskStatusChange: (String, Boolean) -> Unit,
+    onEditTask: (TaskWithRelatedNames) -> Unit
 ) {
     if (tasks.isEmpty()) {
         Column(
@@ -1031,7 +1089,11 @@ fun TasksScreenContent(
     } else {
         LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
             items(tasks, key = { it.task.id }) { taskWithNames ->
-                TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                TaskItem(
+                    taskWithNames = taskWithNames,
+                    onTaskStatusChange = onTaskStatusChange,
+                    onEditClick = onEditTask
+                )
             }
         }
     }

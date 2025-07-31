@@ -18,25 +18,26 @@ import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.service.NotionApiService
 import com.example.alivetasks.data.notion.service.NotionDatabaseQueryBody
-import com.example.alivetasks.data.notion.service.PagePropertiesUpdateRequest
+// import com.example.alivetasks.data.notion.service.PagePropertiesUpdateRequest // Removed
+import com.example.alivetasks.data.notion.service.GeneralPagePropertiesUpdateRequest // ADDED
+import com.example.alivetasks.data.notion.service.TaskGeneralUpdatePayload // ADDED
 import com.example.alivetasks.data.notion.service.SelectOptionUpdate
 import com.example.alivetasks.data.notion.service.SelectPropertyUpdate
-import com.example.alivetasks.data.notion.service.TaskStatusUpdatePayload
+// import com.example.alivetasks.data.notion.service.TaskStatusUpdatePayload // Will be part of TaskGeneralUpdatePayload implicitly
 import com.example.alivetasks.data.notion.service.TimestampFilterDetails
 import com.example.alivetasks.data.notion.service.TimestampPageFilter
-import com.example.alivetasks.data.notion.service.CreatePageRequest // Added for create task
-import com.example.alivetasks.data.notion.service.ParentDatabase // Added for create task
-import com.example.alivetasks.data.notion.service.TaskPropertiesForCreate // Added for create task
-import com.example.alivetasks.data.notion.service.TitleProperty // Added for create task
-// import com.example.alivetasks.data.notion.service.TextPropertyContent // Removed
-import com.example.alivetasks.data.notion.service.RichTextObject // Added
-import com.example.alivetasks.data.notion.service.TextData // Added
-import com.example.alivetasks.data.notion.service.DateProperty // Added for create task
-import com.example.alivetasks.data.notion.service.DateDetails // Added for create task
-import com.example.alivetasks.data.notion.service.RelationProperty // Added for create task
-import com.example.alivetasks.data.notion.service.RelationId // Added for create task
-import com.example.alivetasks.data.notion.service.PageIcon // Added for default task icon
-import com.example.alivetasks.data.notion.service.ExternalFile // Added for default task icon
+import com.example.alivetasks.data.notion.service.CreatePageRequest
+import com.example.alivetasks.data.notion.service.ParentDatabase
+import com.example.alivetasks.data.notion.service.TaskPropertiesForCreate
+import com.example.alivetasks.data.notion.service.TitleProperty
+import com.example.alivetasks.data.notion.service.RichTextObject
+import com.example.alivetasks.data.notion.service.TextData
+import com.example.alivetasks.data.notion.service.DateProperty
+import com.example.alivetasks.data.notion.service.DateDetails
+import com.example.alivetasks.data.notion.service.RelationProperty
+import com.example.alivetasks.data.notion.service.RelationId
+import com.example.alivetasks.data.notion.service.PageIcon
+import com.example.alivetasks.data.notion.service.ExternalFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
@@ -68,7 +69,6 @@ class NotionRepository @Inject constructor(
         private const val KEY_LAST_SYNC_TIMESTAMP_PLANS = "lastSyncTimestamp_plans"
         private const val KEY_LAST_SYNC_TIMESTAMP_TASKS = "lastSyncTimestamp_tasks"
 
-        // For entity types, could also use an Enum
         const val ENTITY_HOME = "home"
         const val ENTITY_GOALS = "goals"
         const val ENTITY_PLANS = "plans"
@@ -130,10 +130,6 @@ class NotionRepository @Inject constructor(
         return taskDao.getUpcomingTasksWithRelatedNames(today)
     }
 
-    /**
-     * Generic function to sync a specific entity type (Goal, Plan, Task) from Notion to the local database.
-     * Handles fetching from Notion, comparing last edited times, inserting, updating, and deleting.
-     */
     private suspend fun <N : Any, D : Any> syncEntityType(
         entityName: String,
         fetchNotionData: suspend () -> Response<NotionDatabaseQueryResponse<N>>,
@@ -157,7 +153,7 @@ class NotionRepository @Inject constructor(
             fetchNotionData()
         } catch (e: Exception) {
             Log.e("NotionRepository", "Exception fetching $entityName (full sync): ${e.message}", e)
-            return // Stop sync for this entity if fetching fails
+            return
         }
 
         if (response.isSuccessful) {
@@ -173,7 +169,6 @@ class NotionRepository @Inject constructor(
                     itemsInserted++
                 } else {
                     val existingLastEditedTime = getItemLastEditedTime(existingItem)
-                    // Update if Notion's item is newer, or if local item has no timestamp (e.g., legacy data)
                     if (notionLastEditedTime != null && (existingLastEditedTime == null || notionLastEditedTime > existingLastEditedTime)) {
                         updateLocalItem(domainItem)
                         itemsUpdated++
@@ -199,10 +194,8 @@ class NotionRepository @Inject constructor(
     suspend fun fullSync() {
         withContext(Dispatchers.IO) {
             Log.d("NotionRepository", "Starting FULL data sync from Notion on ${Thread.currentThread().name}")
+            val requestBody = NotionDatabaseQueryBody(filter = null)
 
-            val requestBody = NotionDatabaseQueryBody(filter = null) // No filter for full sync
-
-            // Sync Goals
             syncEntityType<NotionGoalPage, Goal>(
                 entityName = "Goals",
                 fetchNotionData = { notionApiService.queryGoalsDatabase(BuildConfig.NOTION_GOALS_DB_ID, notionApiKey, body = requestBody) },
@@ -215,8 +208,6 @@ class NotionRepository @Inject constructor(
                 getItemId = { it.id },
                 getItemLastEditedTime = { it.lastEditedTime }
             )
-
-            // Sync Plans
             syncEntityType<NotionPlanPage, Plan>(
                 entityName = "Plans",
                 fetchNotionData = { notionApiService.queryPlansDatabase(BuildConfig.NOTION_PLANS_DB_ID, notionApiKey, body = requestBody) },
@@ -229,8 +220,6 @@ class NotionRepository @Inject constructor(
                 getItemId = { it.id },
                 getItemLastEditedTime = { it.lastEditedTime }
             )
-
-            // Sync Tasks
             syncEntityType<NotionTaskPage, Task>(
                 entityName = "Tasks",
                 fetchNotionData = { notionApiService.queryTasksDatabase(BuildConfig.NOTION_TASKS_DB_ID, notionApiKey, body = requestBody) },
@@ -251,27 +240,18 @@ class NotionRepository @Inject constructor(
         }
     }
 
-
-    /**
-     * Performs an incremental sync for the specified entity type (Goals, Plans, or Tasks).
-     * Fetches only items from Notion that have been created or edited since the last sync.
-     */
     suspend fun sync(entityType: String) {
         withContext(Dispatchers.IO) {
             Log.d("NotionRepository", "Starting INCREMENTAL sync for $entityType from Notion on ${Thread.currentThread().name}")
-
             val lastSync = getLastSyncTimestamp(entityType)
             val filter = lastSync?.let { timestamp ->
                 TimestampPageFilter(
-                    timestamp = lastEditedTimePropertyName, // "last_edited_time"
-                    // MODIFIED HERE: Use TimestampFilterDetails with onOrAfter
+                    timestamp = lastEditedTimePropertyName,
                     lastEditedTimeCondition = TimestampFilterDetails(onOrAfter = timestamp)
                 )
             }
-            // If filter is null (no last sync timestamp), this will behave like a full sync for this entity.
             val requestBody = NotionDatabaseQueryBody(filter = filter)
-            val currentTimestamp = getIso8601Timestamp() // Get timestamp before API call
-
+            val currentTimestamp = getIso8601Timestamp()
             var itemsFetched = 0
             var itemsInserted = 0
             var itemsUpdated = 0
@@ -286,40 +266,34 @@ class NotionRepository @Inject constructor(
                                 val domainGoal = notionGoalPage.toDomainGoal()
                                 val existingGoal = goalDao.getGoalByIdDirect(domainGoal.id)
                                 if (existingGoal == null) {
-                                    goalDao.insertGoal(domainGoal)
-                                    itemsInserted++
+                                    goalDao.insertGoal(domainGoal); itemsInserted++
                                 } else if (domainGoal.lastEditedTime != null &&
-                                           (existingGoal.lastEditedTime == null || domainGoal.lastEditedTime >= existingGoal.lastEditedTime)) { // Condition remains >=
-                                    goalDao.updateGoal(domainGoal)
-                                    itemsUpdated++
+                                           (existingGoal.lastEditedTime == null || domainGoal.lastEditedTime >= existingGoal.lastEditedTime)) {
+                                    goalDao.updateGoal(domainGoal); itemsUpdated++
                                 }
                             }
                             updateLastSyncTimestamp(ENTITY_GOALS, currentTimestamp)
                         } else {
-                            Log.e("NotionRepository", "Error fetching goals (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}")
-                            return@withContext
+                            Log.e("NotionRepository", "Error fetching goals (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}"); return@withContext
                         }
                     }
                     ENTITY_PLANS -> {
-                        val response = notionApiService.queryPlansDatabase(BuildConfig.NOTION_PLANS_DB_ID, notionApiKey, body = requestBody)
+                         val response = notionApiService.queryPlansDatabase(BuildConfig.NOTION_PLANS_DB_ID, notionApiKey, body = requestBody)
                         if (response.isSuccessful) {
                             itemsFetched = response.body()?.results?.size ?: 0
                             response.body()?.results?.forEach { notionPlanPage ->
                                 val domainPlan = notionPlanPage.toDomainPlan()
                                 val existingPlan = planDao.getPlanByIdDirect(domainPlan.id)
                                 if (existingPlan == null) {
-                                    planDao.insertPlan(domainPlan)
-                                    itemsInserted++
+                                    planDao.insertPlan(domainPlan); itemsInserted++
                                 } else if (domainPlan.lastEditedTime != null &&
-                                           (existingPlan.lastEditedTime == null || domainPlan.lastEditedTime >= existingPlan.lastEditedTime)) { // Condition remains >=
-                                    planDao.updatePlan(domainPlan)
-                                    itemsUpdated++
+                                           (existingPlan.lastEditedTime == null || domainPlan.lastEditedTime >= existingPlan.lastEditedTime)) {
+                                    planDao.updatePlan(domainPlan); itemsUpdated++
                                 }
                             }
                             updateLastSyncTimestamp(ENTITY_PLANS, currentTimestamp)
                         } else {
-                            Log.e("NotionRepository", "Error fetching plans (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}")
-                            return@withContext
+                            Log.e("NotionRepository", "Error fetching plans (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}"); return@withContext
                         }
                     }
                     ENTITY_TASKS -> {
@@ -330,24 +304,18 @@ class NotionRepository @Inject constructor(
                                 val domainTask = notionTaskPage.toDomainTask()
                                 val existingTask = taskDao.getTaskByIdDirect(domainTask.id)
                                 if (existingTask == null) {
-                                    taskDao.insertTask(domainTask)
-                                    itemsInserted++
+                                    taskDao.insertTask(domainTask); itemsInserted++
                                 } else if (domainTask.lastEditedTime != null &&
-                                           (existingTask.lastEditedTime == null || domainTask.lastEditedTime >= existingTask.lastEditedTime)) { // Condition remains >=
-                                    taskDao.updateTask(domainTask)
-                                    itemsUpdated++
+                                           (existingTask.lastEditedTime == null || domainTask.lastEditedTime >= existingTask.lastEditedTime)) {
+                                    taskDao.updateTask(domainTask); itemsUpdated++
                                 }
                             }
                             updateLastSyncTimestamp(ENTITY_TASKS, currentTimestamp)
                         } else {
-                            Log.e("NotionRepository", "Error fetching tasks (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}")
-                            return@withContext
+                            Log.e("NotionRepository", "Error fetching tasks (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}"); return@withContext
                         }
                     }
-                    else -> {
-                        Log.w("NotionRepository", "Unknown entity type for sync: $entityType")
-                        return@withContext
-                    }
+                    else -> { Log.w("NotionRepository", "Unknown entity type for sync: $entityType"); return@withContext }
                 }
                 Log.d("NotionRepository", "$entityType Incremental Sync: $itemsFetched from Notion. DB -> Inserted: $itemsInserted, Updated: $itemsUpdated. Last sync timestamp updated to $currentTimestamp.")
             } catch (e: Exception) {
@@ -358,35 +326,80 @@ class NotionRepository @Inject constructor(
 
     suspend fun updateTaskStatus(taskId: String, newStatus: String) {
         withContext(Dispatchers.IO) {
-            val payload = PagePropertiesUpdateRequest(
-                properties = TaskStatusUpdatePayload(
-                    status = SelectPropertyUpdate(
-                        status = SelectOptionUpdate(name = newStatus)
-                    )
-                )
+            val propertiesPayload = TaskGeneralUpdatePayload(
+                status = SelectPropertyUpdate(status = SelectOptionUpdate(name = newStatus))
             )
+            val request = GeneralPagePropertiesUpdateRequest(properties = propertiesPayload)
+
             try {
                 Log.d("NotionRepository", "Attempting to update task $taskId to status '$newStatus' in Notion.")
                 val response = notionApiService.updateTaskPageProperties(
                     pageId = taskId,
                     authToken = notionApiKey,
-                    body = payload
+                    body = request
                 )
                 if (response.isSuccessful) {
                     Log.i("NotionRepository", "Successfully updated task $taskId status to '$newStatus' in Notion.")
                     response.body()?.let {
                         val updatedTaskDomain = it.toDomainTask()
-                        taskDao.updateTask(updatedTaskDomain)
+                        taskDao.updateTask(updatedTaskDomain) // Update local DB
                         Log.d("NotionRepository", "Local task $taskId updated after Notion status change.")
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error updating task $taskId in Notion: ${response.code()} - ${response.message()}. Error body: $errorBody")
+                    Log.e("NotionRepository", "Error updating task $taskId status in Notion: ${response.code()} - ${response.message()}. Error body: $errorBody")
                     throw Exception("Failed to update task $taskId status in Notion. Code: ${response.code()}, Message: ${response.message()}, Body: $errorBody")
                 }
             } catch (e: Exception) {
                 Log.e("NotionRepository", "Exception while updating task $taskId status in Notion", e)
-                throw e // Re-throw to be caught by ViewModel
+                throw e
+            }
+        }
+    }
+
+    suspend fun updateTask(taskId: String, name: String, startDate: String?, endDate: String?, planId: String?, statusValue: String) {
+        withContext(Dispatchers.IO) {
+            Log.d("NotionRepository", "Updating task '$name' (ID: $taskId) in Notion. Start: $startDate, End: $endDate, Plan: $planId, Status: $statusValue")
+
+            val titleProperty = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name))))
+            val dateProperty = startDate?.let { DateProperty(date = DateDetails(start = it, end = endDate)) }
+            val planRelationProperty = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) }
+            val statusProperty = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue))
+
+            val taskProperties = TaskGeneralUpdatePayload(
+                name = titleProperty,
+                startDate = dateProperty,
+                plan = planRelationProperty,
+                status = statusProperty
+            )
+
+            val request = GeneralPagePropertiesUpdateRequest(properties = taskProperties)
+
+            try {
+                val response = notionApiService.updateTaskPageProperties(
+                    pageId = taskId,
+                    authToken = notionApiKey,
+                    body = request
+                )
+                if (response.isSuccessful) {
+                    response.body()?.let {
+                        val updatedTask = it.toDomainTask()
+                        taskDao.updateTask(updatedTask) // Update local DB
+                        Log.d("NotionRepository", "Task '$name' (ID: $taskId) updated successfully in Notion and local DB.")
+                        // Consider if incremental sync for tasks is needed here, or if local update is sufficient
+                        // For now, relying on the local update from response.
+                    } ?: run {
+                        Log.e("NotionRepository", "Error updating task '$name' (ID: $taskId): Response body was null despite success code.")
+                         throw Exception("Failed to update task in Notion (null response body): ${response.code()}")
+                    }
+                } else {
+                    val errorBody = response.errorBody()?.string()
+                    Log.e("NotionRepository", "Error updating task '$name' (ID: $taskId) in Notion: ${response.code()} - $errorBody")
+                    throw Exception("Failed to update task in Notion: ${response.code()} - $errorBody")
+                }
+            } catch (e: Exception) {
+                Log.e("NotionRepository", "Exception updating task '$name' (ID: $taskId) in Notion", e)
+                throw e
             }
         }
     }
@@ -420,21 +433,20 @@ class NotionRepository @Inject constructor(
                 if (response.isSuccessful) {
                     response.body()?.let {
                         val newTask = it.toDomainTask()
-                        taskDao.insertTask(newTask) // Insert into local DB
+                        taskDao.insertTask(newTask)
                         Log.d("NotionRepository", "Task '$name' created successfully in Notion and local DB. ID: ${newTask.id}")
-                        // Trigger an incremental sync for tasks to ensure consistency and update last sync time
                         sync(ENTITY_TASKS)
                     } ?: run {
                         Log.e("NotionRepository", "Error creating task '$name': Response body was null despite success code.")
+                         throw Exception("Failed to create task in Notion (null response body): ${response.code()}")
                     }
                 } else {
-                    Log.e("NotionRepository", "Error creating task '$name' in Notion: ${response.code()} - ${response.errorBody()?.string()}")
-                    // Propagate the error or handle it more gracefully if needed by the ViewModel
-                    throw Exception("Failed to create task in Notion: ${response.code()} - ${response.errorBody()?.string()}")
+                    val errorBody = response.errorBody()?.string()
+                    Log.e("NotionRepository", "Error creating task '$name' in Notion: ${response.code()} - $errorBody")
+                    throw Exception("Failed to create task in Notion: ${response.code()} - $errorBody")
                 }
             } catch (e: Exception) {
                 Log.e("NotionRepository", "Exception creating task '$name' in Notion", e)
-                // Propagate the error or handle it more gracefully
                 throw e
             }
         }
