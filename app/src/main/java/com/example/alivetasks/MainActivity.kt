@@ -13,11 +13,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircleOutline
 // import androidx.compose.material.icons.filled.CalendarToday // Removed
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Clear
@@ -35,10 +39,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -280,6 +288,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                     Box(modifier = Modifier.padding(paddingValues)) {
                         when (selectedEntityType) {
                             NotionRepository.ENTITY_HOME -> HomeScreenContent(
+                                mainViewModel = mainViewModel,
                                 tasksDue = tasksDue,
                                 todayTasks = todayTasks,
                                 upcomingTasks = upcomingTasks,
@@ -295,6 +304,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                             )
                             "settings_screen" -> SettingsScreen(mainViewModel)
                             else -> HomeScreenContent(
+                                mainViewModel = mainViewModel,
                                 tasksDue = tasksDue,
                                 todayTasks = todayTasks,
                                 upcomingTasks = upcomingTasks,
@@ -328,6 +338,7 @@ data class NavigationDrawerItemData(
 
 @Composable
 fun HomeScreenContent(
+    mainViewModel: MainViewModel,
     tasksDue: List<TaskWithRelatedNames>,
     todayTasks: List<TaskWithRelatedNames>,
     upcomingTasks: List<TaskWithRelatedNames>,
@@ -337,6 +348,32 @@ fun HomeScreenContent(
     var dueExpanded by remember { mutableStateOf(true) }
     var todayExpanded by remember { mutableStateOf(true) }
     var upcomingExpanded by remember { mutableStateOf(true) }
+
+    var showInlineTodayTaskEntry by remember { mutableStateOf(false) }
+    var newTodayTaskName by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(showInlineTodayTaskEntry) {
+        if (showInlineTodayTaskEntry) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    val saveTodayTaskAction = {
+        if (newTodayTaskName.isNotBlank()) {
+            val todayDateString = DateUtils.formatMillisToUTCString(DateUtils.getTodayMillis())
+            mainViewModel.createTask(
+                name = newTodayTaskName.trim(),
+                startDate = todayDateString,
+                endDate = null,
+                planId = null
+            )
+            newTodayTaskName = ""
+            showInlineTodayTaskEntry = false
+            keyboardController?.hide()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) { // FAB needs a Box parent
         LazyColumn(
@@ -417,6 +454,67 @@ fun HomeScreenContent(
                 } else {
                     items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
                         TaskItem(taskWithNames.task, onTaskStatusChange = onTaskStatusChange)
+                    }
+                }
+                // Inline Add Task UI for Today's Tasks
+                item {
+                    if (!showInlineTodayTaskEntry) {
+                        TextButton(
+                            onClick = { showInlineTodayTaskEntry = true },
+                            modifier = Modifier
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Filled.AddCircleOutline,
+                                    contentDescription = "Add task for today",
+                                    modifier = Modifier.size(32.dp).padding(end = 8.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text("Add New")
+                            }
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                Icons.Outlined.RadioButtonUnchecked,
+                                contentDescription = "New task",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                            )
+                            OutlinedTextField(
+                                value = newTodayTaskName,
+                                onValueChange = { newTodayTaskName = it },
+                                placeholder = { Text("Enter task name...") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { saveTodayTaskAction() }),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(focusRequester),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    cursorColor = MaterialTheme.colorScheme.primary,
+                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            )
+                            IconButton(onClick = saveTodayTaskAction) {
+                                Icon(Icons.Filled.Check, contentDescription = "Save Task")
+                            }
+                            IconButton(onClick = {
+                                newTodayTaskName = ""
+                                showInlineTodayTaskEntry = false
+                                keyboardController?.hide()
+                            }) {
+                                Icon(Icons.Filled.Clear, contentDescription = "Cancel")
+                            }
+                        }
                     }
                 }
             }
