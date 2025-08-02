@@ -20,7 +20,6 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
-// import androidx.compose.material.icons.filled.CalendarToday // Removed
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
@@ -75,7 +74,7 @@ object DateUtils {
         timeZone = TimeZone.getTimeZone(UTC_TIMEZONE)
     }
     private val sdfDisplay = SimpleDateFormat("MMM dd, yyyy", Locale.US).apply {
-        timeZone = TimeZone.getDefault() // Display in local timezone
+        timeZone = TimeZone.getDefault()
     }
 
     fun getTodayMillis(): Long {
@@ -313,7 +312,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                                 onTaskStatusChange = onTaskStatusChangeLambda,
                                 onEditTask = onEditTaskLambda,
                                 onShowAddTaskDialogChange = {
-                                    taskToEdit = null // Ensure it's for adding
+                                    taskToEdit = null
                                     showTaskDialog = it
                                 }
                             )
@@ -350,9 +349,9 @@ fun MainScreen(mainViewModel: MainViewModel) {
             taskToEdit = taskToEdit,
             onDismissRequest = { showTaskDialog = false },
             onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
-                if (originalTask == null) { // Creating new task
+                if (originalTask == null) {
                     mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
-                } else { // Editing existing task
+                } else {
                     taskToEdit?.let {
                         mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
                     }
@@ -412,7 +411,7 @@ fun HomeScreenContent(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) { // FAB needs a Box parent
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -493,7 +492,6 @@ fun HomeScreenContent(
                         TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
                     }
                 }
-                // Inline Add Task UI for Today's Tasks
                 item {
                     if (!showInlineTodayTaskEntry) {
                         TextButton(
@@ -598,11 +596,10 @@ fun HomeScreenContent(
                     }
                 }
             }
-            // Spacer to prevent FAB from overlapping last item
             item { Spacer(modifier = Modifier.height(80.dp)) }
         }
         FloatingActionButton(
-            onClick = { onShowAddTaskDialogChange(true) }, // This will set taskToEdit = null via MainScreen
+            onClick = { onShowAddTaskDialogChange(true) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),
@@ -711,7 +708,7 @@ fun TaskDialog(
                         value = taskDescription,
                         onValueChange = { taskDescription = it },
                         label = { Text("Description") },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp), // Allow multiple lines
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
                         maxLines = 5,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -843,7 +840,7 @@ fun TaskDialog(
 
                     if (showEndDatePicker) {
                         val datePickerState = rememberDatePickerState(
-                            initialSelectedDateMillis = selectedEndDateMillis ?: selectedStartDateMillis ?: DateUtils.getTodayMillis(), // Sensible default for end date
+                            initialSelectedDateMillis = selectedEndDateMillis ?: selectedStartDateMillis ?: DateUtils.getTodayMillis(),
                             selectableDates = object : SelectableDates {
                                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                                     return selectedStartDateMillis == null || utcTimeMillis >= selectedStartDateMillis!!
@@ -946,7 +943,6 @@ fun TaskDialog(
                         }
                     }
 
-                    // Priority Dropdown
                     Text("Priority", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ExposedDropdownMenuBox(
                         expanded = isPriorityDropdownExpanded,
@@ -982,7 +978,7 @@ fun TaskDialog(
                             onDismissRequest = { isPriorityDropdownExpanded = false },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface) // Ensure dropdown background matches
+                                .background(MaterialTheme.colorScheme.surface)
                         ) {
                             priorityOptions.forEach { priority ->
                                 DropdownMenuItem(
@@ -1043,7 +1039,7 @@ fun TaskItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onEditClick(taskWithNames) }, // Click on Card to edit
+            .clickable { onEditClick(taskWithNames) },
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
@@ -1053,7 +1049,7 @@ fun TaskItem(
         ) {
             IconToggleButton(
                 checked = isDone,
-                onCheckedChange = { onTaskStatusChange(task.id, it) } // ToggleButton handles status change
+                onCheckedChange = { onTaskStatusChange(task.id, it) }
             ) {
                 Icon(
                     imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
@@ -1085,7 +1081,7 @@ fun TaskItem(
                 }
                  task.taskDescription?.let { description ->
                     Text(
-                        "Desc: ${description.take(50)}${if (description.length > 50) "..." else ""}", // Example snippet
+                        "Desc: ${description.take(50)}${if (description.length > 50) "..." else ""}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

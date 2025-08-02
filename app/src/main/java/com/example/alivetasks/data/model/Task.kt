@@ -2,7 +2,7 @@ package com.example.alivetasks.data.model
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
-import androidx.room.Index // Import Index
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(
@@ -13,7 +13,7 @@ import androidx.room.PrimaryKey
         childColumns = ["planId"],
         onDelete = ForeignKey.CASCADE
     )],
-    indices = [ // Add indices here
+    indices = [
         Index(value = ["planId"]),
         Index(value = ["dueStartDate"]),
         Index(value = ["dueEndDate"])
@@ -29,6 +29,6 @@ data class Task(
     val planId: String?,
     val createdTime: String?,
     val lastEditedTime: String?,
-    val taskDescription: String?, // Added
-    val priority: String?        // Added
+    val taskDescription: String?,
+    val priority: String?
 )

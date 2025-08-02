@@ -32,7 +32,7 @@ class MainViewModel @Inject constructor(
     private val _upcomingTasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null)
     val upcomingTasks: StateFlow<List<TaskWithRelatedNames>?> = _upcomingTasks.asStateFlow()
 
-    private val _tasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null) // This is for the general "Tasks" screen
+    private val _tasks = MutableStateFlow<List<TaskWithRelatedNames>?>(null)
     val tasks: StateFlow<List<TaskWithRelatedNames>?> = _tasks.asStateFlow()
 
     private val _goals = MutableStateFlow<List<Goal>?>(null)
@@ -60,7 +60,7 @@ class MainViewModel @Inject constructor(
             val deferredTasksDue = async { notionRepository.observeTasksDueWithRelatedNames(today).firstOrNull() }
             val deferredTodayTasks = async { notionRepository.observeTodayTasksWithRelatedNames(today).firstOrNull() }
             val deferredUpcomingTasks = async { notionRepository.observeUpcomingTasksWithRelatedNames(today).firstOrNull() }
-            val deferredTasks = async { notionRepository.observeTasksWithRelatedNames().firstOrNull() } // For the "Tasks" screen
+            val deferredTasks = async { notionRepository.observeTasksWithRelatedNames().firstOrNull() }
             val deferredGoals = async { notionRepository.observeGoals().firstOrNull() }
             val deferredPlans = async { notionRepository.observePlansWithGoalName().firstOrNull() }
 
@@ -89,7 +89,7 @@ class MainViewModel @Inject constructor(
             try {
                 syncAction()
                 Log.d("MainViewModel", "$operationName from Notion successful.")
-                refreshCachedData() // refresh flows from Room
+                refreshCachedData()
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error during $operationName from Notion", e)
             } finally {
@@ -113,7 +113,7 @@ class MainViewModel @Inject constructor(
         val deferredTasksDue = viewModelScope.async { notionRepository.observeTasksDueWithRelatedNames(today).firstOrNull() }
         val deferredTodayTasks = viewModelScope.async { notionRepository.observeTodayTasksWithRelatedNames(today).firstOrNull() }
         val deferredUpcomingTasks = viewModelScope.async { notionRepository.observeUpcomingTasksWithRelatedNames(today).firstOrNull() }
-        val deferredTasks = viewModelScope.async { notionRepository.observeTasksWithRelatedNames().firstOrNull() } // For the "Tasks" screen
+        val deferredTasks = viewModelScope.async { notionRepository.observeTasksWithRelatedNames().firstOrNull() }
         val deferredGoals = viewModelScope.async { notionRepository.observeGoals().firstOrNull() }
         val deferredPlans = viewModelScope.async { notionRepository.observePlansWithGoalName().firstOrNull() }
 
@@ -132,12 +132,12 @@ class MainViewModel @Inject constructor(
 
     fun updateTaskStatus(taskId: String, isDone: Boolean) {
         viewModelScope.launch {
-            val newStatus = if (isDone) "Done" else "In progress" // TODO: Consider more robust status management if needed
+            val newStatus = if (isDone) "Done" else "In progress"
             Log.d("MainViewModel", "Updating task $taskId status to $newStatus")
             _isLoading.value = true
             try {
                 notionRepository.updateTaskStatus(taskId, newStatus)
-                refreshCachedData() // Refresh data from local DB to update UI
+                refreshCachedData()
                 Log.d("MainViewModel", "Task $taskId status update processed and data refreshed.")
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error processing task $taskId status update", e)
@@ -149,13 +149,12 @@ class MainViewModel @Inject constructor(
 
     fun createTask(name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) {
         viewModelScope.launch {
-            _isLoading.value = true // Indicate loading state
+            _isLoading.value = true
             Log.d("MainViewModel", "Attempting to create task: Name='$name', Description='$description', Start='$startDate', End='$endDate', PlanID='$planId', Priority='$priority'")
             try {
-                // NotionRepository.createTask will handle both Notion API call and local DB insertion
                 notionRepository.createTask(name, description, startDate, endDate, planId, "Not started", priority)
                 Log.d("MainViewModel", "Task creation successful for: $name")
-                refreshCachedData() // Refresh local data from DB to update UI
+                refreshCachedData()
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error creating task '$name'", e)
             } finally {
@@ -169,10 +168,7 @@ class MainViewModel @Inject constructor(
             _isLoading.value = true
             Log.d("MainViewModel", "Attempting to update task: ID='${taskToUpdate.id}', Name='$newName', Description='$newDescription', Start='$newStartDate', End='$newEndDate', PlanID='$newPlanId', Priority='$newPriority'")
             try {
-                // Status is not directly updatable here through this edit function,
-                // it's handled by updateTaskStatus or defaults in Notion.
-                // We pass the existing status of the task to the repository.
-                val status = taskToUpdate.status ?: "Not started" // Default if not set
+                val status = taskToUpdate.status ?: "Not started"
 
                 notionRepository.updateTask(taskId = taskToUpdate.id, name = newName, description = newDescription, startDate = newStartDate, endDate = newEndDate, planId = newPlanId, statusValue = status, priorityValue = newPriority)
                 Log.d("MainViewModel", "Task update successful for: $newName")

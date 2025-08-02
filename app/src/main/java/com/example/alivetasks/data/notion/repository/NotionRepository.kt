@@ -18,8 +18,8 @@ import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.service.NotionApiService
 import com.example.alivetasks.data.notion.service.NotionDatabaseQueryBody
-import com.example.alivetasks.data.notion.service.GeneralPagePropertiesUpdateRequest // ADDED
-import com.example.alivetasks.data.notion.service.TaskGeneralUpdatePayload // ADDED
+import com.example.alivetasks.data.notion.service.GeneralPagePropertiesUpdateRequest
+import com.example.alivetasks.data.notion.service.TaskGeneralUpdatePayload
 import com.example.alivetasks.data.notion.service.SelectOptionUpdate
 import com.example.alivetasks.data.notion.service.SelectPropertyUpdate
 import com.example.alivetasks.data.notion.service.TimestampFilterDetails
@@ -103,7 +103,6 @@ class NotionRepository @Inject constructor(
         sharedPreferences.edit { putString(key, timestamp) }
     }
 
-    // --- Flows to observe data from the local database ---
 
     fun observeGoals(): Flow<List<Goal>> {
         return goalDao.getAllGoals()
@@ -341,7 +340,7 @@ class NotionRepository @Inject constructor(
                     Log.i("NotionRepository", "Successfully updated task $taskId status to '$newStatus' in Notion.")
                     response.body()?.let {
                         val updatedTaskDomain = it.toDomainTask()
-                        taskDao.updateTask(updatedTaskDomain) // Update local DB
+                        taskDao.updateTask(updatedTaskDomain)
                         Log.d("NotionRepository", "Local task $taskId updated after Notion status change.")
                     }
                 } else {
@@ -367,7 +366,6 @@ class NotionRepository @Inject constructor(
             val dateProperty = startDate?.let { DateProperty(date = DateDetails(start = it, end = endDate)) }
             val planRelationProperty = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) }
             val statusProperty = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue))
-            // Corrected handling for priority: if priorityValue is null, priorityForPayload will be null.
             val priorityForPayload = priorityValue?.let { SelectPropertyUpdate(select = SelectOptionUpdate(name = it)) }
 
             val taskProperties = TaskGeneralUpdatePayload(
@@ -376,7 +374,7 @@ class NotionRepository @Inject constructor(
                 startDate = dateProperty,
                 plan = planRelationProperty,
                 status = statusProperty,
-                priority = priorityForPayload // Use the corrected variable
+                priority = priorityForPayload
             )
 
             val request = GeneralPagePropertiesUpdateRequest(properties = taskProperties)
@@ -390,7 +388,7 @@ class NotionRepository @Inject constructor(
                 if (response.isSuccessful) {
                     response.body()?.let {
                         val updatedTask = it.toDomainTask()
-                        taskDao.updateTask(updatedTask) // Update local DB
+                        taskDao.updateTask(updatedTask)
                         Log.d("NotionRepository", "Task '$name' (ID: $taskId) updated successfully in Notion and local DB.")
                     } ?: run {
                         Log.e("NotionRepository", "Error updating task '$name' (ID: $taskId): Response body was null despite success code.")
@@ -421,7 +419,6 @@ class NotionRepository @Inject constructor(
                 startDate = DateProperty(date = startDate?.let { DateDetails(start = it, end = endDate) }),
                 plan = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) },
                 status = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue)),
-                // Corrected handling for priority: if priorityValue is null, the priority field itself will be null.
                 priority = priorityValue?.let { SelectPropertyUpdate(select = SelectOptionUpdate(name = it)) }
             )
 
@@ -444,10 +441,6 @@ class NotionRepository @Inject constructor(
                         val newTask = it.toDomainTask()
                         taskDao.insertTask(newTask)
                         Log.d("NotionRepository", "Task '$name' created successfully in Notion and local DB. ID: ${newTask.id}")
-                        // Consider if incremental sync for tasks is needed here.
-                        // For now, let's assume a full sync or targeted refresh might be better handled by the ViewModel after creation.
-                        // Or, more simply, just add to local DB and let the next scheduled/triggered sync pick it up if there are discrepancies.
-                        // Adding an incremental sync here to ensure the latest last_edited_time is fetched.
                         sync(ENTITY_TASKS)
                     } ?: run {
                         Log.e("NotionRepository", "Error creating task '$name': Response body was null despite success code.")

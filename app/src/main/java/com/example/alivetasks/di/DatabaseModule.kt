@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.dao.GoalDao
-import com.example.alivetasks.data.dao.PlanDao // Added import for PlanDao
+import com.example.alivetasks.data.dao.PlanDao
 import com.example.alivetasks.data.dao.TaskDao
 import dagger.Module
 import dagger.Provides
@@ -38,7 +38,7 @@ object DatabaseModule {
     }
 
     @Provides
-    fun providePlanDao(appDatabase: AppDatabase): PlanDao { // Added provider for PlanDao
-        return appDatabase.planDao() // Assumes planDao() method exists in AppDatabase
+    fun providePlanDao(appDatabase: AppDatabase): PlanDao {
+        return appDatabase.planDao()
     }
 }

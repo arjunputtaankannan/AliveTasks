@@ -6,7 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames // Added import
+import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -36,15 +36,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC")
     fun getAllTasks(): Flow<List<Task>>
 
-    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC") // New direct getter for all tasks
-    suspend fun getAllTasksDirect(): List<Task> // New direct getter for all tasks
+    @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC")
+    suspend fun getAllTasksDirect(): List<Task>
 
-    /**
-     * Fetches all tasks along with the name of their associated plan and the goal name for that plan.
-     * Tasks without a plan (planId is NULL) will still be included,
-     * as will plans without a goal (goalId is NULL).
-     * In these cases, the respective names (planName, goalName) will be NULL.
-     */
     @Query("""
         SELECT 
             tasks.*, 
@@ -81,14 +75,9 @@ interface TaskDao {
     """)
     fun getTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
 
-    // Kept the original getTodayTasks for potential other usages, though the one above is more comprehensive for UI.
     @Query("SELECT * FROM tasks WHERE dueStartDate <= :today AND (dueEndDate IS NULL OR dueEndDate >= :today)")
     fun getTodayTasks(today: String): Flow<List<TaskWithRelatedNames>>
 
-    /**
-     * Fetches tasks that are due before today and are not marked as 'Done'.
-     * 'today' should be a string in 'YYYY-MM-DD' format.
-     */
     @Query("""
         SELECT
             tasks.*,
@@ -108,10 +97,6 @@ interface TaskDao {
     """)
     fun getTasksDueWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
 
-    /**
-     * Fetches tasks that are upcoming (due after today) and are not marked as 'Done'.
-     * 'today' should be a string in 'YYYY-MM-DD' format.
-     */
     @Query("""
         SELECT
             tasks.*,

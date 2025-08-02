@@ -29,8 +29,6 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "alive_tasks_database"
                 )
-                // Optional: Add migrations if you change the schema later
-                // .addMigrations(MIGRATION_1_2)
                 .build()
                 INSTANCE = instance
                 instance

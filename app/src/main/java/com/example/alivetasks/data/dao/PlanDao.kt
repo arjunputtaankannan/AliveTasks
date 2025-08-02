@@ -33,13 +33,9 @@ interface PlanDao {
     @Query("SELECT * FROM plans ORDER BY planName ASC")
     fun getAllPlans(): Flow<List<Plan>>
 
-    @Query("SELECT * FROM plans ORDER BY planName ASC") // New direct getter for all plans
-    suspend fun getAllPlansDirect(): List<Plan> // New direct getter for all plans
+    @Query("SELECT * FROM plans ORDER BY planName ASC")
+    suspend fun getAllPlansDirect(): List<Plan>
 
-    /**
-     * Fetches all plans along with the name of their associated goal.
-     * Plans without a goal (goalId is NULL) will still be included, but goalName will be NULL.
-     */
     @Query("""
         SELECT 
             plans.*, 

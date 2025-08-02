@@ -1,6 +1,6 @@
 package com.example.alivetasks.di
 
-import com.example.alivetasks.BuildConfig // Ensure this import is present
+import com.example.alivetasks.BuildConfig
 import com.example.alivetasks.data.notion.service.NotionApiService
 import dagger.Module
 import dagger.Provides
@@ -22,15 +22,14 @@ object NetworkModule {
     @Singleton
     fun provideOkHttpClient(): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) { // This line requires BuildConfig
-                HttpLoggingInterceptor.Level.BODY // Log request and response bodies in debug builds
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
             } else {
-                HttpLoggingInterceptor.Level.NONE // Don't log in release builds
+                HttpLoggingInterceptor.Level.NONE
             }
         }
         return OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
-            // Add other interceptors here if needed (e.g., for adding common headers, auth)
             .build()
     }
 

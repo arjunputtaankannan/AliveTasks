@@ -11,7 +11,6 @@ val PureBlack = Color(0xFF000000)
 val OffBlack = Color(0xFF121212)
 val Charcoal = Color(0xFF212121)
 
-// Light Theme Specific
 val LightPrimary = Charcoal
 val LightOnPrimary = PureWhite
 val LightSecondary = DarkGray
@@ -23,7 +22,6 @@ val LightOnBackground = PureBlack
 val LightSurfaceVariant = OffWhite
 val LightOnSurfaceVariant = PureBlack
 
-// Dark Theme Specific
 val DarkPrimary = LightGray
 val DarkOnPrimary = PureBlack
 val DarkSecondary = MediumGray

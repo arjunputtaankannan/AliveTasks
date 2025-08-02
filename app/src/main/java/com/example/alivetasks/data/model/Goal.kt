@@ -9,6 +9,6 @@ data class Goal(
     val id: String,
     val goalName: String,
     val status: String,
-    val createdTime: String?, // Added field
-    val lastEditedTime: String? // Added field
+    val createdTime: String?,
+    val lastEditedTime: String?
 )

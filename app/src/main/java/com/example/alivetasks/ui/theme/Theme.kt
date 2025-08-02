@@ -63,7 +63,6 @@ fun AliveTasksTheme(
         ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
 
-    // Optional: Set system bar colors to match the theme
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     val view = LocalView.current
@@ -72,9 +71,6 @@ fun AliveTasksTheme(
             val window = (view.context as android.app.Activity).window
             window.statusBarColor = colorScheme.background.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
-            // For Navigation Bar, Material3 typically uses surface color or transparent
-            // window.navigationBarColor = colorScheme.surface.toArgb() // Or specific color
-            // WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
