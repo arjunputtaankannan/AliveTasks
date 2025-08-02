@@ -643,7 +643,7 @@ fun TaskDialog(
         )
     }
 
-    val priorityOptions = listOf("Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate","None")
+    val priorityOptions = listOf("Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate")
     var selectedPriority by remember { mutableStateOf(taskToEdit?.task?.priority ?: "None") }
     var isPriorityDropdownExpanded by remember { mutableStateOf(false) }
     val configuration = LocalConfiguration.current
