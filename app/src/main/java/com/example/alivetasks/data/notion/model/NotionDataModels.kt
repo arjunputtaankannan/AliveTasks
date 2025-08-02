@@ -88,6 +88,21 @@ data class NotionDateValue(
     val end: String?
 )
 
+/**
+ * Represents a Notion "rich_text" property.
+ */
+data class NotionRichTextProperty(
+    @SerializedName("rich_text")
+    val richText: List<NotionRichTextEntry> = emptyList()
+)
+
+/**
+ * Represents a Notion "select" property.
+ */
+data class NotionSelectProperty(
+    val select: NotionSelectOption?
+)
+
 // --- Goal Specific Data Structures ---
 
 /**
@@ -193,7 +208,9 @@ data class NotionTaskPage(
             dueEndDate = this.properties.dueDate?.date?.end,     // Mapped to dueEndDate
             planId = this.properties.planRelation?.relation?.firstOrNull()?.id, // Extract Plan ID
             createdTime = this.createdTime, // Mapped
-            lastEditedTime = this.lastEditedTime // Mapped
+            lastEditedTime = this.lastEditedTime,
+            taskDescription = this.properties.taskDescription?.richText?.firstOrNull()?.plainText,
+            priority = this.properties.priority?.select?.name
         )
     }
 }
@@ -208,6 +225,10 @@ data class NotionTaskProperties(
     val status: NotionStatusProperty,
     @SerializedName("Due Date") // This name must match the Notion property name
     val dueDate: NotionDateProperty?,
-    @SerializedName("Plans") // Assuming the relation property in Notion is named "Plans"
-    val planRelation: NotionRelationProperty? // Added Plan relation property
+    @SerializedName("Plans")
+    val planRelation: NotionRelationProperty?,
+    @SerializedName("Task Description")
+    val taskDescription: NotionRichTextProperty?,
+    @SerializedName("Priority")
+    val priority: NotionSelectProperty?
 )

@@ -143,11 +143,12 @@ data class SelectOptionUpdate(
 )
 
 /**
- * Represents the "status" property to be updated.
- * @param status The status option details.
+ * Represents the "status" or "select" property to be updated.
+ * For "status", the key in the payload is "status". For a generic "select" property, it's "select".
  */
 data class SelectPropertyUpdate(
-    val status: SelectOptionUpdate
+    val status: SelectOptionUpdate? = null, // Used for Status property
+    val select: SelectOptionUpdate? = null  // Used for general Select properties like Priority
 )
 
 /**
@@ -162,6 +163,14 @@ data class TaskStatusUpdatePayload( // This class might be reused by TaskGeneral
 )
 
 /**
+ * Represents a rich text property payload for Notion API.
+ */
+data class RichTextProperty(
+    @SerializedName("rich_text")
+    val richText: List<RichTextObject>
+)
+
+/**
  * Properties for updating an existing task page.
  * Property names must match your Notion database schema exactly.
  * All properties are optional, allowing for partial updates.
@@ -169,12 +178,16 @@ data class TaskStatusUpdatePayload( // This class might be reused by TaskGeneral
 data class TaskGeneralUpdatePayload(
     @SerializedName("Task Name")
     val name: TitleProperty? = null,
+    @SerializedName("Task Description")
+    val description: RichTextProperty? = null, // ADDED
     @SerializedName("Due Date")
     val startDate: DateProperty? = null,
     @SerializedName("Plans")
     val plan: RelationProperty? = null,
     @SerializedName("Status")
-    val status: SelectPropertyUpdate? = null
+    val status: SelectPropertyUpdate? = null,
+    @SerializedName("Priority")
+    val priority: SelectPropertyUpdate? = null // ADDED
 )
 
 /**
@@ -222,17 +235,21 @@ data class RelationProperty(
 
 /**
  * Properties for creating a new task page.
- * Note: Property names ("Name", "Due Date", "Plan", "Status") must match your Notion database schema exactly.
+ * Note: Property names ("Task Name", "Due Date", "Plan", "Status", "Task Description", "Priority") must match your Notion database schema exactly.
  */
 data class TaskPropertiesForCreate(
-    @SerializedName("Task Name") 
+    @SerializedName("Task Name")
     val name: TitleProperty,
+    @SerializedName("Task Description")
+    val description: RichTextProperty? = null, // ADDED
     @SerializedName("Due Date") // Assuming the date property is named "Due Date"
-    val startDate: DateProperty, // Changed from dueDate to startDate
+    val startDate: DateProperty?, // Changed from dueDate to startDate, made nullable
     @SerializedName("Plans") // Assuming the relation property for Plan is named "Plans"
     val plan: RelationProperty? = null, // Optional property
     @SerializedName("Status") // Assuming the select property for Status is named "Status"
-    val status: SelectPropertyUpdate // Changed from SelectOptionUpdate
+    val status: SelectPropertyUpdate, // Changed from SelectOptionUpdate
+    @SerializedName("Priority")
+    val priority: SelectPropertyUpdate? = null // ADDED
 )
 
 data class ParentDatabase(

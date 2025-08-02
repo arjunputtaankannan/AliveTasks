@@ -147,13 +147,13 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun createTask(name: String, startDate: String?, endDate: String?, planId: String?) {
+    fun createTask(name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) {
         viewModelScope.launch {
             _isLoading.value = true // Indicate loading state
-            Log.d("MainViewModel", "Attempting to create task: Name='$name', Start='$startDate', End='$endDate', PlanID='$planId'")
+            Log.d("MainViewModel", "Attempting to create task: Name='$name', Description='$description', Start='$startDate', End='$endDate', PlanID='$planId', Priority='$priority'")
             try {
                 // NotionRepository.createTask will handle both Notion API call and local DB insertion
-                notionRepository.createTask(name, startDate, endDate, planId, "Not started")
+                notionRepository.createTask(name, description, startDate, endDate, planId, "Not started", priority)
                 Log.d("MainViewModel", "Task creation successful for: $name")
                 refreshCachedData() // Refresh local data from DB to update UI
             } catch (e: Exception) {
@@ -164,17 +164,17 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun updateTask(taskToUpdate: Task, newName: String, newStartDate: String?, newEndDate: String?, newPlanId: String?) {
+    fun updateTask(taskToUpdate: Task, newName: String, newDescription: String?, newStartDate: String?, newEndDate: String?, newPlanId: String?, newPriority: String?) {
         viewModelScope.launch {
             _isLoading.value = true
-            Log.d("MainViewModel", "Attempting to update task: ID='${taskToUpdate.id}', Name='$newName', Start='$newStartDate', End='$newEndDate', PlanID='$newPlanId'")
+            Log.d("MainViewModel", "Attempting to update task: ID='${taskToUpdate.id}', Name='$newName', Description='$newDescription', Start='$newStartDate', End='$newEndDate', PlanID='$newPlanId', Priority='$newPriority'")
             try {
                 // Status is not directly updatable here through this edit function,
                 // it's handled by updateTaskStatus or defaults in Notion.
                 // We pass the existing status of the task to the repository.
                 val status = taskToUpdate.status ?: "Not started" // Default if not set
 
-                notionRepository.updateTask(taskToUpdate.id, newName, newStartDate, newEndDate, newPlanId, status)
+                notionRepository.updateTask(taskId = taskToUpdate.id, name = newName, description = newDescription, startDate = newStartDate, endDate = newEndDate, planId = newPlanId, statusValue = status, priorityValue = newPriority)
                 Log.d("MainViewModel", "Task update successful for: $newName")
                 refreshCachedData()
             } catch (e: Exception) {

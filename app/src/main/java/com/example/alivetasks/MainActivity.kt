@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -348,11 +349,13 @@ fun MainScreen(mainViewModel: MainViewModel) {
         TaskDialog(
             taskToEdit = taskToEdit,
             onDismissRequest = { showTaskDialog = false },
-            onSave = { originalTask, name, startDate, endDate, planId ->
+            onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
                 if (originalTask == null) { // Creating new task
-                    mainViewModel.createTask(name, startDate, endDate, planId)
+                    mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
                 } else { // Editing existing task
-                    mainViewModel.updateTask(originalTask, name, startDate, endDate, planId)
+                    taskToEdit?.let {
+                        mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
+                    }
                 }
                 showTaskDialog = false
             },
@@ -397,9 +400,11 @@ fun HomeScreenContent(
             val todayDateString = DateUtils.formatMillisToUTCString(DateUtils.getTodayMillis())
             mainViewModel.createTask(
                 name = newTodayTaskName.trim(),
+                description = null,
                 startDate = todayDateString,
                 endDate = null,
-                planId = null
+                planId = null,
+                priority = null
             )
             newTodayTaskName = ""
             showInlineTodayTaskEntry = false
@@ -614,10 +619,11 @@ fun HomeScreenContent(
 fun TaskDialog(
     taskToEdit: TaskWithRelatedNames?,
     onDismissRequest: () -> Unit,
-    onSave: (originalTask: Task?, name: String, startDate: String?, endDate: String?, planId: String?) -> Unit,
+    onSave: (originalTask: Task?, name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) -> Unit,
     plans: List<PlanWithGoalName>
 ) {
     var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: "") }
+    var taskDescription by remember { mutableStateOf(taskToEdit?.task?.taskDescription ?: "") }
     var taskNameError by remember { mutableStateOf<String?>(null) }
 
     var showStartDatePicker by remember { mutableStateOf(false) }
@@ -636,6 +642,10 @@ fun TaskDialog(
             }
         )
     }
+
+    val priorityOptions = listOf("Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate","None")
+    var selectedPriority by remember { mutableStateOf(taskToEdit?.task?.priority ?: "None") }
+    var isPriorityDropdownExpanded by remember { mutableStateOf(false) }
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
     val dialogTitle = if (taskToEdit == null) "Add Task" else "Edit Task"
@@ -696,6 +706,27 @@ fun TaskDialog(
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
+
+                    OutlinedTextField(
+                        value = taskDescription,
+                        onValueChange = { taskDescription = it },
+                        label = { Text("Description") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp), // Allow multiple lines
+                        maxLines = 5,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                            focusedBorderColor = Color.Transparent,
+                            unfocusedBorderColor = Color.Transparent,
+                            disabledBorderColor = Color.Transparent,
+                            focusedLabelColor = MaterialTheme.colorScheme.primary,
+                            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            cursorColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -914,6 +945,56 @@ fun TaskDialog(
                             }
                         }
                     }
+
+                    // Priority Dropdown
+                    Text("Priority", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ExposedDropdownMenuBox(
+                        expanded = isPriorityDropdownExpanded,
+                        onExpandedChange = { isPriorityDropdownExpanded = !isPriorityDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedTextField(
+                            value = selectedPriority,
+                            onValueChange = {},
+                            readOnly = true,
+                            singleLine = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isPriorityDropdownExpanded) },
+                            modifier = Modifier
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                .fillMaxWidth(),
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                disabledBorderColor = Color.Transparent,
+                                focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
+                                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        ExposedDropdownMenu(
+                            expanded = isPriorityDropdownExpanded,
+                            onDismissRequest = { isPriorityDropdownExpanded = false },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surface) // Ensure dropdown background matches
+                        ) {
+                            priorityOptions.forEach { priority ->
+                                DropdownMenuItem(
+                                    text = { Text(priority, color = MaterialTheme.colorScheme.onSurface) },
+                                    onClick = {
+                                        selectedPriority = priority
+                                        isPriorityDropdownExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Row(
@@ -935,7 +1016,9 @@ fun TaskDialog(
                                 taskNameError = null
                                 val startDateString = DateUtils.formatMillisToUTCString(selectedStartDateMillis)
                                 val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
-                                onSave(taskToEdit?.task, taskName.trim(), startDateString, endDateString, selectedPlan?.plan?.id)
+                                val finalDescription = if (taskDescription.isBlank()) null else taskDescription.trim()
+                                val finalPriority = if (selectedPriority == "None") null else selectedPriority
+                                onSave(taskToEdit?.task, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.plan?.id, finalPriority)
                             }
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
@@ -984,6 +1067,15 @@ fun TaskItem(
                     task.taskName,
                     style = MaterialTheme.typography.titleMedium
                 )
+                task.priority?.let { priority ->
+                    if (priority != "None") {
+                        Text(
+                            "Priority: $priority",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 taskWithNames.planName?.let {
                      Text(
                         "Plan: $it",
@@ -991,6 +1083,15 @@ fun TaskItem(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                 task.taskDescription?.let { description ->
+                    Text(
+                        "Desc: ${description.take(50)}${if (description.length > 50) "..." else ""}", // Example snippet
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                 }
             }
         }
     }

@@ -28,5 +28,7 @@ data class Task(
     val dueEndDate: String?,
     val planId: String?,
     val createdTime: String?,
-    val lastEditedTime: String?
+    val lastEditedTime: String?,
+    val taskDescription: String?, // Added
+    val priority: String?        // Added
 )
