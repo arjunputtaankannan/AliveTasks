@@ -52,7 +52,7 @@ import retrofit2.Response
 
 @Singleton
 class NotionRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val notionApiService: NotionApiService,
     private val goalDao: GoalDao,
     private val planDao: PlanDao,

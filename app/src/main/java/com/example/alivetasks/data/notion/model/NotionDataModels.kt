@@ -1,5 +1,10 @@
 package com.example.alivetasks.data.notion.model
 
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import com.example.alivetasks.data.model.Goal
+import com.example.alivetasks.data.model.Plan
+import com.example.alivetasks.data.model.Task
 import com.google.gson.annotations.SerializedName
 
 
@@ -69,8 +74,8 @@ data class NotionGoalPage(
     val lastEditedTime: String,
     val properties: NotionGoalProperties
 ) {
-    fun toDomainGoal(): com.example.alivetasks.data.model.Goal {
-        return com.example.alivetasks.data.model.Goal(
+    fun toDomainGoal(): Goal {
+        return Goal(
             id = this.id,
             goalName = this.properties.goalName.title.firstOrNull()?.text?.content ?: "Untitled Goal",
             status = this.properties.status.status?.name ?: "Unknown",
@@ -96,8 +101,8 @@ data class NotionPlanPage(
     val lastEditedTime: String,
     val properties: NotionPlanProperties
 ) {
-    fun toDomainPlan(): com.example.alivetasks.data.model.Plan {
-        return com.example.alivetasks.data.model.Plan(
+    fun toDomainPlan(): Plan {
+        return Plan(
             id = this.id,
             planName = this.properties.planName.title.firstOrNull()?.text?.content ?: "Untitled Plan",
             status = this.properties.status.status?.name ?: "Unknown",
@@ -128,8 +133,8 @@ data class NotionTaskPage(
     val lastEditedTime: String,
     val properties: NotionTaskProperties
 ) {
-    fun toDomainTask(): com.example.alivetasks.data.model.Task {
-        return com.example.alivetasks.data.model.Task(
+    fun toDomainTask(): Task {
+        return Task(
             id = this.id,
             taskName = this.properties.taskName.title.firstOrNull()?.text?.content ?: "Untitled Task",
             status = this.properties.status.status?.name ?: "Unknown",
@@ -157,4 +162,23 @@ data class NotionTaskProperties(
     val taskDescription: NotionRichTextProperty?,
     @SerializedName("Priority")
     val priority: NotionSelectProperty?
+)
+
+data class PlanWithGoalName(
+    @Embedded
+    val plan: Plan,
+
+    @ColumnInfo(name = "goalName")
+    val goalName: String?
+)
+
+data class TaskWithRelatedNames(
+    @Embedded
+    val task: Task,
+
+    @ColumnInfo(name = "planName")
+    val planName: String?,
+
+    @ColumnInfo(name = "goalName")
+    val goalName: String?
 )

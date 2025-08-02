@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.RoomWarnings
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +40,7 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY dueStartDate ASC")
     suspend fun getAllTasksDirect(): List<Task>
 
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
     @Query("""
         SELECT 
             tasks.*, 
@@ -60,6 +62,7 @@ interface TaskDao {
     @Query("DELETE FROM tasks")
     suspend fun deleteAllTasks()
 
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
     @Query("""
         SELECT
             tasks.*,
@@ -75,9 +78,11 @@ interface TaskDao {
     """)
     fun getTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
 
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
     @Query("SELECT * FROM tasks WHERE dueStartDate <= :today AND (dueEndDate IS NULL OR dueEndDate >= :today)")
     fun getTodayTasks(today: String): Flow<List<TaskWithRelatedNames>>
 
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
     @Query("""
         SELECT
             tasks.*,
@@ -97,6 +102,7 @@ interface TaskDao {
     """)
     fun getTasksDueWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>>
 
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
     @Query("""
         SELECT
             tasks.*,
