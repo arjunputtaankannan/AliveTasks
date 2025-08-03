@@ -55,7 +55,7 @@ class MainViewModel @Inject constructor(
     private val _isSyncingPlans = mutableStateOf(false)
     val isSyncingPlans: State<Boolean> = _isSyncingPlans
 
-    private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_HOME)
+    private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_TASKS)
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
 
     val themePreference: StateFlow<String> = settingsRepository.themePreferenceFlow
@@ -63,6 +63,13 @@ class MainViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
+        )
+
+    val lastSyncTime: StateFlow<Long?> = settingsRepository.lastSyncTimeFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = null
         )
 
     fun loadInitialData() {
@@ -100,6 +107,7 @@ class MainViewModel @Inject constructor(
             try {
                 syncAction()
                 Log.d("MainViewModel", "$operationName from Notion successful.")
+                settingsRepository.updateLastSyncTime(System.currentTimeMillis())
                 refreshCachedData()
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error during $operationName from Notion", e)
@@ -114,23 +122,47 @@ class MainViewModel @Inject constructor(
             notionRepository.fullSync()
         }
     }
-    fun triggerIncrementalSync(entityType: String) {
+
+    fun triggerFullSyncGoals() {
         viewModelScope.launch {
-            when (entityType) {
-                NotionRepository.ENTITY_GOALS -> _isSyncingGoals.value = true
-                NotionRepository.ENTITY_TASKS -> _isSyncingTasks.value = true
-                NotionRepository.ENTITY_PLANS -> _isSyncingPlans.value = true
+            _isSyncingGoals.value = true
+            performSyncOperation("Full sync for Goals") {
+                notionRepository.fullSyncGoals()
             }
-            performSyncOperation("Incremental sync for $entityType") {
-                notionRepository.sync(entityType)
-            }
-            when (entityType) {
-                NotionRepository.ENTITY_GOALS -> _isSyncingGoals.value = false
-                NotionRepository.ENTITY_TASKS -> _isSyncingTasks.value = false
-                NotionRepository.ENTITY_PLANS -> _isSyncingPlans.value = false
-            }
+            _isSyncingGoals.value = false
         }
     }
+
+    fun triggerFullSyncPlans() {
+        viewModelScope.launch {
+            _isSyncingPlans.value = true
+            performSyncOperation("Full sync for Plans") {
+                notionRepository.fullSyncPlans()
+            }
+            _isSyncingPlans.value = false
+        }
+    }
+
+    fun triggerFullSyncTasks() {
+        viewModelScope.launch {
+            _isSyncingTasks.value = true
+            performSyncOperation("Full sync for Tasks") {
+                notionRepository.fullSyncTasks()
+            }
+            _isSyncingTasks.value = false
+        }
+    }
+
+    fun triggerIncrementalSyncTasks() {
+        viewModelScope.launch {
+            _isSyncingTasks.value = true
+            performSyncOperation("Incremental sync for Tasks") {
+                notionRepository.incrementalSyncTasks()
+            }
+            _isSyncingTasks.value = false
+        }
+    }
+
     private suspend fun refreshCachedData() {
         val today = LocalDate.now().toString()
         val deferredTasksDue = viewModelScope.async { notionRepository.observeTasksDueWithRelatedNames(today).firstOrNull() }

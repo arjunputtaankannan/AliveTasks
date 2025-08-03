@@ -238,9 +238,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val currentScreenTitle = bottomNavScreenItems.find { it.screenRoute == selectedEntityType }?.title ?: "Alive Tasks"
 
     val topAppBarActionIcon = when(selectedEntityType) {
-        NotionRepository.ENTITY_HOME -> Icons.Filled.Sync
         "settings_screen" -> null
-        else -> Icons.Filled.Refresh
+        else -> Icons.Filled.Sync
     }
     val topAppBarActionDescription = when(selectedEntityType) {
         NotionRepository.ENTITY_HOME -> "Full Sync"
@@ -254,9 +253,9 @@ fun MainScreen(mainViewModel: MainViewModel) {
                 Log.d("MainScreen", "Full Sync icon clicked from Home screen")
                 mainViewModel.triggerFullSync()
             }
-            NotionRepository.ENTITY_GOALS -> mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_GOALS)
-            NotionRepository.ENTITY_PLANS -> mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_PLANS)
-            NotionRepository.ENTITY_TASKS -> mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_TASKS)
+            NotionRepository.ENTITY_GOALS -> mainViewModel.triggerFullSyncGoals()
+            NotionRepository.ENTITY_PLANS -> mainViewModel.triggerFullSyncPlans()
+            NotionRepository.ENTITY_TASKS -> mainViewModel.triggerFullSyncTasks()
         }
     }
 

@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
-import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.TaskItem
 import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
@@ -31,7 +30,7 @@ fun TasksScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         SwipeRefresh(
             state = swipeRefreshState,
-            onRefresh = { mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_TASKS) }
+            onRefresh = { mainViewModel.triggerFullSyncTasks() }
         ) {
             if (tasks.isEmpty()) {
                 Box(
@@ -48,7 +47,7 @@ fun TasksScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Button(
                             onClick = {
-                                mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_TASKS)
+                                mainViewModel.triggerFullSyncTasks()
                             }
                         ) {
                             Text("Refresh All Tasks")

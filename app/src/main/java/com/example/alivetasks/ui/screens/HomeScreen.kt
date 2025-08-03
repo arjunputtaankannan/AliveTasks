@@ -78,8 +78,8 @@ fun HomeScreen(
     var newTodayTaskName by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isLoading by mainViewModel.isLoading.collectAsState()
-    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isLoading)
+    val isSyncingTasks by mainViewModel.isSyncingTasks
+    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
 
     LaunchedEffect(showInlineTodayTaskEntry) {
         if (showInlineTodayTaskEntry) {
@@ -105,7 +105,7 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        SwipeRefresh(state = swipeRefreshState, onRefresh = { mainViewModel.triggerFullSync() }) {
+        SwipeRefresh(state = swipeRefreshState, onRefresh = { mainViewModel.triggerIncrementalSyncTasks() }) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(

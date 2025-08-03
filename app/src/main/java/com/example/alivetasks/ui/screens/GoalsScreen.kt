@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.GoalItem
 import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
@@ -25,7 +24,7 @@ fun GoalsScreen(
 
     SwipeRefresh(
         state = swipeRefreshState,
-        onRefresh = { mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_GOALS) }
+        onRefresh = { mainViewModel.triggerFullSyncGoals() }
     ) {
         if (goals.isEmpty()) {
             Box(
@@ -41,7 +40,7 @@ fun GoalsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(onClick = {
-                        mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_GOALS)
+                        mainViewModel.triggerFullSyncGoals()
                     }) {
                         Text("Refresh Goals")
                     }
@@ -52,8 +51,8 @@ fun GoalsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(vertical = 6.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 12.dp)
             ) {
                 items(goals, key = { it.id }) { goal ->
                     GoalItem(goal)

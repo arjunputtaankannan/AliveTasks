@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.PlanItem
 import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
@@ -25,7 +24,7 @@ fun PlansScreen(
 
     SwipeRefresh(
         state = swipeRefreshState,
-        onRefresh = { mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_PLANS) }
+        onRefresh = { mainViewModel.triggerFullSyncPlans() }
     ) {
         if (plans.isEmpty()) {
             Box(
@@ -42,7 +41,7 @@ fun PlansScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = {
-                            mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_PLANS)
+                            mainViewModel.triggerFullSyncPlans()
                         }
                     ) {
                         Text("Refresh Plans")

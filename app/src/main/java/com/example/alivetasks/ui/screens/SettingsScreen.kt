@@ -1,13 +1,13 @@
 package com.example.alivetasks.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -19,11 +19,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.ui.theme.ThemePreference
+import java.text.SimpleDateFormat
+import java.util.*
 
 @Composable
 fun SettingsScreen(mainViewModel: MainViewModel) {
     val currentTheme by mainViewModel.themePreference.collectAsStateWithLifecycle()
     val themeOptions = listOf(ThemePreference.LIGHT, ThemePreference.DARK, ThemePreference.SYSTEM)
+    val lastSyncTime by mainViewModel.lastSyncTime.collectAsStateWithLifecycle()
 
     Column(
         modifier = Modifier
@@ -55,6 +58,50 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Sync,
+                        contentDescription = "Sync Icon",
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "Full Sync",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Perform a full synchronization with your Notion database. This will update all your tasks, goals, and plans.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = { mainViewModel.triggerFullSync() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Sync Now")
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                lastSyncTime?.let {
+                    val formattedTime =
+                        SimpleDateFormat("MMM dd, yyyy, hh:mm:ss a", Locale.getDefault()).format(
+                            Date(it)
+                        )
+                    Text(
+                        text = "Last synced: $formattedTime",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
     }
 }
-

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.alivetasks.ui.theme.ThemePreference
@@ -21,6 +22,7 @@ class SettingsRepository @Inject constructor(
 ) {
     private object PreferencesKeys {
         val APP_THEME = stringPreferencesKey("app_theme")
+        val LAST_SYNC_TIME = longPreferencesKey("last_sync_time")
     }
 
     val themePreferenceFlow: Flow<String> = context.dataStore.data
@@ -28,9 +30,20 @@ class SettingsRepository @Inject constructor(
             preferences[PreferencesKeys.APP_THEME] ?: ThemePreference.SYSTEM.value
         }
 
+    val lastSyncTimeFlow: Flow<Long?> = context.dataStore.data
+        .map { preferences ->
+            preferences[PreferencesKeys.LAST_SYNC_TIME]
+        }
+
     suspend fun updateThemePreference(themePreference: String) {
         context.dataStore.edit { preferences ->
             preferences[PreferencesKeys.APP_THEME] = themePreference
+        }
+    }
+
+    suspend fun updateLastSyncTime(time: Long) {
+        context.dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LAST_SYNC_TIME] = time
         }
     }
 }
