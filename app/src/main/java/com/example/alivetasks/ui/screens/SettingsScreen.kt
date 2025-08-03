@@ -26,28 +26,35 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     val themeOptions = listOf(ThemePreference.LIGHT, ThemePreference.DARK, ThemePreference.SYSTEM)
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(16.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 24.dp)
     ) {
         Text(
-            "Set App Theme",
+            text = "Set App Theme",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(bottom = 16.dp)
         )
+
         themeOptions.forEach { theme ->
             Row(
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
                     .clickable { mainViewModel.updateThemePreference(theme.value) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 RadioButton(
                     selected = (currentTheme == theme.value),
-                    onClick = { mainViewModel.updateThemePreference(theme.value) }
+                    onClick = null // handled by Row click
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(theme.value, style = MaterialTheme.typography.bodyLarge)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = theme.value,
+                    style = MaterialTheme.typography.bodyLarge
+                )
             }
         }
     }
 }
+

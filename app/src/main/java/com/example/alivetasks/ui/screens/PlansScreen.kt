@@ -14,22 +14,43 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.PlanItem
 
 @Composable
-fun PlansScreen(mainViewModel: MainViewModel, plans: List<PlanWithGoalName>) {
+fun PlansScreen(
+    mainViewModel: MainViewModel,
+    plans: List<PlanWithGoalName>
+) {
     if (plans.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text("No plans found.", style = MaterialTheme.typography.headlineSmall)
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = { mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_PLANS) }) {
-                Text("Refresh Plans")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "No plans found.",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_PLANS)
+                    }
+                ) {
+                    Text("Refresh Plans")
+                }
             }
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(plans, key = { it.plan.id }) { planWithGoalName -> PlanItem(planWithGoalName) }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 12.dp)
+        ) {
+            items(plans, key = { it.plan.id }) { planWithGoalName ->
+                PlanItem(planWithGoalName)
+            }
         }
     }
 }

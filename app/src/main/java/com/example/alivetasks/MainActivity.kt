@@ -7,46 +7,69 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.CheckBox // Added
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Checklist // Added
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank // Added
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircleOutline
-import androidx.compose.material.icons.outlined.ChecklistRtl // Added
-import androidx.compose.material.icons.outlined.Home // Added
-import androidx.compose.material.icons.outlined.Settings // Added
+import androidx.compose.material.icons.outlined.ChecklistRtl
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.StarRate
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar // Added
-import androidx.compose.material3.NavigationBarItem // Added
-import androidx.compose.material3.NavigationBarItemDefaults // Added
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.surfaceColorAtElevation // Added
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -128,62 +151,57 @@ data class BottomNavigationItem(
 )
 
 @Composable
-fun AppBottomNavigationBar(selectedEntityType: String, onEntityTypeSelected: (String) -> Unit) {
+fun AppBottomNavigationBar(
+    selectedEntityType: String,
+    onEntityTypeSelected: (String) -> Unit
+) {
     val items = listOf(
-        BottomNavigationItem(
-            title = "Home",
-            selectedIcon = Icons.Filled.Home,
-            unselectedIcon = Icons.Outlined.Home,
-            screenRoute = NotionRepository.ENTITY_HOME
-        ),
-        BottomNavigationItem(
-            title = "Tasks",
-            selectedIcon = Icons.Filled.CheckCircle, // Or Icons.Filled.CheckCircle
-            unselectedIcon = Icons.Outlined.CheckCircleOutline, // Or Icons.Outlined.CheckCircleOutline
-            screenRoute = NotionRepository.ENTITY_TASKS
-        ),
-        BottomNavigationItem(
-            title = "Plans",
-            selectedIcon = Icons.Filled.Checklist, // Or Icons.AutoMirrored.Filled.List
-            unselectedIcon = Icons.Outlined.ChecklistRtl, // Or Icons.AutoMirrored.Outlined.List
-            screenRoute = NotionRepository.ENTITY_PLANS
-        ),
-        BottomNavigationItem(
-            title = "Goals",
-            selectedIcon = Icons.Filled.Star, // Changed to Star for differentiation
-            unselectedIcon = Icons.Outlined.StarRate, // Changed to Outlined.StarRate
-            screenRoute = NotionRepository.ENTITY_GOALS
-        ),
-        BottomNavigationItem(
-            title = "Settings",
-            selectedIcon = Icons.Filled.Settings,
-            unselectedIcon = Icons.Outlined.Settings,
-            screenRoute = "settings_screen" // Adjusted for consistency
-        )
+        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
+        BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, NotionRepository.ENTITY_TASKS),
+        BottomNavigationItem("Plans", Icons.Filled.Checklist, Icons.Outlined.ChecklistRtl, NotionRepository.ENTITY_PLANS),
+        BottomNavigationItem("Goals", Icons.Filled.Star, Icons.Outlined.StarRate, NotionRepository.ENTITY_GOALS),
+        BottomNavigationItem("Settings", Icons.Default.AccountCircle, Icons.Outlined.AccountCircle, "settings_screen")
     )
-
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        items.forEach { item ->
-            NavigationBarItem(
-                icon = {
+    Column {
+        HorizontalDivider(
+            thickness = 0.2.dp,
+            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(70.dp)
+                .background(MaterialTheme.colorScheme.surface),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEach { item ->
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onEntityTypeSelected(item.screenRoute) }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        imageVector = if (selectedEntityType == item.screenRoute) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.title
+                        imageVector = if (selectedEntityType == item.screenRoute)
+                            item.selectedIcon
+                        else item.unselectedIcon,
+                        contentDescription = null,
+                        tint = if (selectedEntityType == item.screenRoute)
+                            Color.White
+                        else Color.Gray,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .offset(y = (-11).dp)
                     )
-                },
-                label = { Text(item.title) },
-                selected = selectedEntityType == item.screenRoute,
-                onClick = { onEntityTypeSelected(item.screenRoute) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    indicatorColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-                )
-            )
+                }
+            }
         }
     }
 }
@@ -209,12 +227,11 @@ fun MainScreen(mainViewModel: MainViewModel) {
     var showTaskDialog by remember { mutableStateOf(false) }
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
 
-    // This list is used for determining the current screen title
     val bottomNavScreenItems = listOf(
         BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
         BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, NotionRepository.ENTITY_TASKS),
         BottomNavigationItem("Plans", Icons.Filled.Checklist, Icons.Outlined.ChecklistRtl, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.Star, Icons.Outlined.StarBorder, NotionRepository.ENTITY_GOALS), // Added Icons.Outlined.StarBorder
+        BottomNavigationItem("Goals", Icons.Filled.Star, Icons.Outlined.StarBorder, NotionRepository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
 
@@ -268,13 +285,17 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         topAppBarActionIcon?.let { icon ->
                             IconButton(onClick = { topAppBarAction() }) {
                                 Icon(
+                                    modifier = Modifier.size(24.dp),
                                     imageVector = icon,
                                     contentDescription = topAppBarActionDescription
                                 )
                             }
                         }
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             )
         },
         bottomBar = {
@@ -286,7 +307,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
             )
         },
         content = { paddingValues ->
-            Box(modifier = Modifier.padding(paddingValues)) {
+            Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                 when (selectedEntityType) {
                     NotionRepository.ENTITY_HOME -> HomeScreen(
                         mainViewModel = mainViewModel,
@@ -309,7 +330,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         onEditTask = onEditTaskLambda
                     )
                     "settings_screen" -> SettingsScreen(mainViewModel)
-                    else -> HomeScreen( // Default screen
+                    else -> HomeScreen( 
                         mainViewModel = mainViewModel,
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
@@ -344,4 +365,3 @@ fun MainScreen(mainViewModel: MainViewModel) {
         )
     }
 }
-// Removed NavigationDrawerItemData data class

@@ -21,19 +21,35 @@ fun TasksScreen(
     onEditTask: (TaskWithRelatedNames) -> Unit
 ) {
     if (tasks.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp), // Only horizontal padding
+            contentAlignment = Alignment.Center
         ) {
-            Text("No tasks found.", style = MaterialTheme.typography.headlineSmall)
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = { mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_TASKS) }) {
-                Text("Refresh All Tasks")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "No tasks found.",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_TASKS)
+                    }
+                ) {
+                    Text("Refresh All Tasks")
+                }
             }
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp), // No vertical padding here
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 12.dp) // Controlled spacing top/bottom
+        ) {
             items(tasks, key = { it.task.id }) { taskWithNames ->
                 TaskItem(
                     taskWithNames = taskWithNames,

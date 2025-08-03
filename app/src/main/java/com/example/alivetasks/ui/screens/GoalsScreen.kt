@@ -14,22 +14,42 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.GoalItem
 
 @Composable
-fun GoalsScreen(mainViewModel: MainViewModel, goals: List<Goal>) {
+fun GoalsScreen(
+    mainViewModel: MainViewModel,
+    goals: List<Goal>
+) {
     if (goals.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Text("No goals found.", style = MaterialTheme.typography.headlineSmall)
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(onClick = { mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_GOALS) }) {
-                Text("Refresh Goals")
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "No goals found.",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = {
+                    mainViewModel.triggerIncrementalSync(NotionRepository.ENTITY_GOALS)
+                }) {
+                    Text("Refresh Goals")
+                }
             }
         }
     } else {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            items(goals, key = { it.id }) { goal -> GoalItem(goal) }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(vertical = 12.dp)
+        ) {
+            items(goals, key = { it.id }) { goal ->
+                GoalItem(goal)
+            }
         }
     }
 }
+
