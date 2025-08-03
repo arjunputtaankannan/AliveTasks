@@ -80,6 +80,7 @@ fun HomeScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val isSyncingTasks by mainViewModel.isSyncingTasks
     val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
+    val tasksDuePresent = tasksDue.isNotEmpty()
 
     LaunchedEffect(showInlineTodayTaskEntry) {
         if (showInlineTodayTaskEntry) {
@@ -115,7 +116,7 @@ fun HomeScreen(
                     end = 16.dp
                 ),
             ) {
-                if (tasksDue.isNotEmpty()) {
+                if (tasksDuePresent) {
                     item {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -150,7 +151,9 @@ fun HomeScreen(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (tasksDuePresent) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
