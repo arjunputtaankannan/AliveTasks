@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +57,8 @@ import com.example.alivetasks.DateUtils
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.TaskItem
+import com.google.accompanist.swiperefresh.SwipeRefresh
+import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
 
 @Composable
 fun HomeScreen(
@@ -75,6 +78,8 @@ fun HomeScreen(
     var newTodayTaskName by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val isLoading by mainViewModel.isLoading.collectAsState()
+    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isLoading)
 
     LaunchedEffect(showInlineTodayTaskEntry) {
         if (showInlineTodayTaskEntry) {
@@ -100,17 +105,52 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = 8.dp,
-                bottom = 72.dp,
-                start = 16.dp,
-                end = 16.dp
-            ),
-        ) {
-            if (tasksDue.isNotEmpty()) {
+        SwipeRefresh(state = swipeRefreshState, onRefresh = { mainViewModel.triggerFullSync() }) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = 8.dp,
+                    bottom = 72.dp,
+                    start = 16.dp,
+                    end = 16.dp
+                ),
+            ) {
+                if (tasksDue.isNotEmpty()) {
+                    item {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(99.dp)
+                                )
+                                .clip(RoundedCornerShape(99.dp))
+                                .clickable { dueExpanded = !dueExpanded }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ErrorOutline,
+                                contentDescription = "Due Tasks",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Due",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (dueExpanded) {
+                        items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
+                            TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                        }
+                    }
+                }
+
                 item {
+                    Spacer(modifier = Modifier.height(16.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -119,172 +159,139 @@ fun HomeScreen(
                                 shape = RoundedCornerShape(99.dp)
                             )
                             .clip(RoundedCornerShape(99.dp))
-                            .clickable { dueExpanded = !dueExpanded }
+                            .clickable { todayExpanded = !todayExpanded }
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.ErrorOutline,
-                            contentDescription = "Due Tasks",
+                            imageVector = Icons.Filled.CheckCircleOutline,
+                            contentDescription = "Today's Tasks",
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Due",
+                            text = "Today's tasks",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                if (dueExpanded) {
-                    items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
-                        TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
-                    }
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(99.dp)
-                        )
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { todayExpanded = !todayExpanded }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircleOutline,
-                        contentDescription = "Today's Tasks",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Today's tasks",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            if (todayExpanded) {
-                if (todayTasks.isEmpty()) {
-                    item {
-                        Text(
-                            "No tasks scheduled for today!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    }
-                } else {
-                    items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
-                        TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
-                    }
-                }
-                item {
-                    if (!showInlineTodayTaskEntry) {
-                        TextButton(
-                            onClick = { showInlineTodayTaskEntry = true },
-                            modifier = Modifier
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Filled.AddCircleOutline,
-                                    contentDescription = "Add task for today",
-                                    modifier = Modifier.size(32.dp).padding(end = 8.dp)
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text("Add New")
-                            }
+                if (todayExpanded) {
+                    if (todayTasks.isEmpty()) {
+                        item {
+                            Text(
+                                "No tasks scheduled for today!",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
                         }
                     } else {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                Icons.Outlined.RadioButtonUnchecked,
-                                contentDescription = "New task",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 12.dp, end = 4.dp)
-                            )
-                            OutlinedTextField(
-                                value = newTodayTaskName,
-                                onValueChange = { newTodayTaskName = it },
-                                placeholder = { Text("Enter task name...") },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                keyboardActions = KeyboardActions(onDone = { saveTodayTaskAction() }),
+                        items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
+                            TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                        }
+                    }
+                    item {
+                        if (!showInlineTodayTaskEntry) {
+                            TextButton(
+                                onClick = { showInlineTodayTaskEntry = true },
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .focusRequester(focusRequester),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Color.Transparent,
-                                    unfocusedBorderColor = Color.Transparent,
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    cursorColor = MaterialTheme.colorScheme.primary,
-                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                                )
-                            )
-                            IconButton(onClick = saveTodayTaskAction) {
-                                Icon(Icons.Filled.Check, contentDescription = "Save Task")
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Filled.AddCircleOutline,
+                                        contentDescription = "Add task for today",
+                                        modifier = Modifier.size(32.dp).padding(end = 8.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("Add New")
+                                }
                             }
-                            IconButton(onClick = {
-                                newTodayTaskName = ""
-                                showInlineTodayTaskEntry = false
-                                keyboardController?.hide()
-                            }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Cancel")
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    Icons.Outlined.RadioButtonUnchecked,
+                                    contentDescription = "New task",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 12.dp, end = 4.dp)
+                                )
+                                OutlinedTextField(
+                                    value = newTodayTaskName,
+                                    onValueChange = { newTodayTaskName = it },
+                                    placeholder = { Text("Enter task name...") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    keyboardActions = KeyboardActions(onDone = { saveTodayTaskAction() }),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .focusRequester(focusRequester),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Color.Transparent,
+                                        unfocusedBorderColor = Color.Transparent,
+                                        focusedContainerColor = Color.Transparent,
+                                        unfocusedContainerColor = Color.Transparent,
+                                        cursorColor = MaterialTheme.colorScheme.primary,
+                                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                                    )
+                                )
+                                IconButton(onClick = saveTodayTaskAction) {
+                                    Icon(Icons.Filled.Check, contentDescription = "Save Task")
+                                }
+                                IconButton(onClick = {
+                                    newTodayTaskName = ""
+                                    showInlineTodayTaskEntry = false
+                                    keyboardController?.hide()
+                                }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = "Cancel")
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            item {
-                Spacer(modifier = Modifier.height(16.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .background(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(99.dp)
+                item {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(99.dp)
+                            )
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable { upcomingExpanded = !upcomingExpanded }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Visibility,
+                            contentDescription = "Upcoming Tasks",
+                            modifier = Modifier.size(18.dp)
                         )
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { upcomingExpanded = !upcomingExpanded }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Visibility,
-                        contentDescription = "Upcoming Tasks",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Upcoming",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            if (upcomingExpanded) {
-                if (upcomingTasks.isEmpty()) {
-                    item {
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            "No upcoming tasks.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(start = 8.dp)
+                            text = "Upcoming",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                } else {
-                    items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
-                        TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                if (upcomingExpanded) {
+                    if (upcomingTasks.isEmpty()) {
+                        item {
+                            Text(
+                                "No upcoming tasks.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = 8.dp)
+                            )
+                        }
+                    } else {
+                        items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
+                            TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                        }
                     }
                 }
             }

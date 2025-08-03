@@ -74,18 +74,15 @@ dependencies {
     coreLibraryDesugaring(libs.android.desugarJdkLibs)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
-
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences)
-
     implementation(libs.androidx.core.splashscreen)
-
     implementation(libs.retrofit)
     implementation(libs.converter.gson)
-    implementation(libs.logging.interceptor) 
+    implementation(libs.logging.interceptor)
+    implementation(libs.accompanist.swiperefresh)
 }

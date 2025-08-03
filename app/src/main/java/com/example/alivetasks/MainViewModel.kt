@@ -1,6 +1,8 @@
 package com.example.alivetasks
 
 import android.util.Log
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alivetasks.data.model.Goal
@@ -43,6 +45,15 @@ class MainViewModel @Inject constructor(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _isSyncingGoals = mutableStateOf(false)
+    val isSyncingGoals: State<Boolean> = _isSyncingGoals
+
+    private val _isSyncingTasks = mutableStateOf(false)
+    val isSyncingTasks: State<Boolean> = _isSyncingTasks
+
+    private val _isSyncingPlans = mutableStateOf(false)
+    val isSyncingPlans: State<Boolean> = _isSyncingPlans
 
     private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_HOME)
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
@@ -104,8 +115,20 @@ class MainViewModel @Inject constructor(
         }
     }
     fun triggerIncrementalSync(entityType: String) {
-        performSyncOperation("Incremental sync for $entityType") {
-            notionRepository.sync(entityType)
+        viewModelScope.launch {
+            when (entityType) {
+                NotionRepository.ENTITY_GOALS -> _isSyncingGoals.value = true
+                NotionRepository.ENTITY_TASKS -> _isSyncingTasks.value = true
+                NotionRepository.ENTITY_PLANS -> _isSyncingPlans.value = true
+            }
+            performSyncOperation("Incremental sync for $entityType") {
+                notionRepository.sync(entityType)
+            }
+            when (entityType) {
+                NotionRepository.ENTITY_GOALS -> _isSyncingGoals.value = false
+                NotionRepository.ENTITY_TASKS -> _isSyncingTasks.value = false
+                NotionRepository.ENTITY_PLANS -> _isSyncingPlans.value = false
+            }
         }
     }
     private suspend fun refreshCachedData() {
