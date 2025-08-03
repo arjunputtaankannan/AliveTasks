@@ -29,15 +29,14 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material.icons.outlined.StarRate
+import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -145,7 +144,7 @@ fun AppBottomNavigationBar(
         BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
         BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, NotionRepository.ENTITY_TASKS),
         BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.Star, Icons.Outlined.StarRate, NotionRepository.ENTITY_GOALS),
+        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Default.AccountCircle, Icons.Outlined.AccountCircle, "settings_screen")
     )
     Column {
@@ -214,7 +213,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
         BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
         BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, NotionRepository.ENTITY_TASKS),
         BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.Star, Icons.Outlined.StarBorder, NotionRepository.ENTITY_GOALS),
+        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
 
