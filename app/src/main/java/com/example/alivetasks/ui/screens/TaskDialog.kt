@@ -62,7 +62,7 @@ fun TaskDialog(
                 .wrapContentHeight()
                 .padding(0.dp),
             shape = RoundedCornerShape(25.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp), // Inverted color
         ) {
             Column(
                 modifier = Modifier
@@ -89,9 +89,9 @@ fun TaskDialog(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                            focusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                            disabledContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
                             focusedBorderColor = Color.Transparent,
                             unfocusedBorderColor = Color.Transparent,
                             disabledBorderColor = Color.Transparent,
@@ -121,9 +121,9 @@ fun TaskDialog(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                            focusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                            disabledContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
                             focusedBorderColor = Color.Transparent,
                             unfocusedBorderColor = Color.Transparent,
                             disabledBorderColor = Color.Transparent,
@@ -142,8 +142,8 @@ fun TaskDialog(
                                     .fillMaxWidth()
                                     .clickable { showStartDatePicker = true },
                                 shape = RoundedCornerShape(8.dp),
-                                tonalElevation = 1.dp,
-                                color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+                                tonalElevation = 0.dp, // Adjusted elevation if needed with new bg
+                                color = MaterialTheme.colorScheme.surface // Inverted color
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -177,8 +177,8 @@ fun TaskDialog(
                                     .fillMaxWidth()
                                     .clickable { showEndDatePicker = true },
                                 shape = RoundedCornerShape(8.dp),
-                                tonalElevation = 1.dp,
-                                color = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+                                tonalElevation = 0.dp, // Adjusted elevation if needed with new bg
+                                color = MaterialTheme.colorScheme.surface // Inverted color
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -225,12 +225,12 @@ fun TaskDialog(
                                     Text("Cancel")
                                 }
                             },
-                            colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                            colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)) // Dialog BG
                         ) {
                             DatePicker(
                                 state = datePickerState,
                                 colors = DatePickerDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp), // Content BG for DatePicker
                                     titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     headlineContentColor = MaterialTheme.colorScheme.onSurface,
                                     weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -270,12 +270,12 @@ fun TaskDialog(
                                     Text("Cancel")
                                 }
                             },
-                            colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface)
+                            colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)) // Dialog BG
                         ) {
                             DatePicker(
                                 state = datePickerState,
                                 colors = DatePickerDefaults.colors(
-                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp), // Content BG for DatePicker
                                     titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     headlineContentColor = MaterialTheme.colorScheme.onSurface,
                                     weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -310,9 +310,9 @@ fun TaskDialog(
                             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                                focusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                                disabledContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
                                 disabledBorderColor = Color.Transparent,
@@ -329,7 +329,7 @@ fun TaskDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = screenHeight * 0.35f)
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)) // Inverted color
                         ) {
                             DropdownMenuItem(
                                 text = { Text("None", color = MaterialTheme.colorScheme.onSurface) },
@@ -369,9 +369,9 @@ fun TaskDialog(
                             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                                focusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
+                                disabledContainerColor = MaterialTheme.colorScheme.surface, // Inverted color
                                 focusedBorderColor = Color.Transparent,
                                 unfocusedBorderColor = Color.Transparent,
                                 disabledBorderColor = Color.Transparent,
@@ -386,7 +386,7 @@ fun TaskDialog(
                             onDismissRequest = { isPriorityDropdownExpanded = false },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)) // Inverted color
                         ) {
                             priorityOptions.forEach { priority ->
                                 DropdownMenuItem(

@@ -327,7 +327,11 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         mainViewModel = mainViewModel,
                         tasks = tasks,
                         onTaskStatusChange = onTaskStatusChangeLambda,
-                        onEditTask = onEditTaskLambda
+                        onEditTask = onEditTaskLambda,
+                        onAddTaskClicked = {
+                            taskToEdit = null
+                            showTaskDialog = true
+                        }
                     )
                     "settings_screen" -> SettingsScreen(mainViewModel)
                     else -> HomeScreen( 
