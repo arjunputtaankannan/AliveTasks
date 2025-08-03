@@ -304,6 +304,10 @@ fun MainScreen(mainViewModel: MainViewModel) {
                 }
                 showTaskDialog = false
             },
+            onDelete = { taskId ->
+                mainViewModel.deleteTask(taskId)
+                showTaskDialog = false
+            },
             plans = plans
         )
     }

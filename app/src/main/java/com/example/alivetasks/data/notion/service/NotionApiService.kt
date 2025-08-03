@@ -87,7 +87,21 @@ interface NotionApiService {
         @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
         @Body body: CreatePageRequest
     ): Response<NotionTaskPage>
+
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
+    @PATCH("v1/pages/{pageId}")
+    suspend fun archivePage(
+        @Path("pageId") pageId: String,
+        @Header("Authorization") authToken: String,
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: ArchivePageRequest
+    ): Response<Unit> 
 }
+
+data class ArchivePageRequest(
+    val archived: Boolean = true
+)
+
 data class SelectOptionUpdate(
     val name: String
 )

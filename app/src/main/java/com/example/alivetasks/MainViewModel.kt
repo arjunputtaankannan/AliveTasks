@@ -89,7 +89,6 @@ class MainViewModel @Inject constructor(
             _goals.value = deferredGoals.await()
             _plans.value = deferredPlans.await()
 
-//            triggerFullSync()
         }
     }
     fun selectEntityType(entityType: String) {
@@ -230,6 +229,22 @@ class MainViewModel @Inject constructor(
                 refreshCachedData()
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error updating task '${taskToUpdate.id}'", e)
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            Log.d("MainViewModel", "Attempting to delete task: ID='$taskId'")
+            try {
+                notionRepository.deleteTask(taskId)
+                Log.d("MainViewModel", "Task deletion successful for: $taskId")
+                refreshCachedData()
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error deleting task '$taskId'", e)
             } finally {
                 _isLoading.value = false
             }

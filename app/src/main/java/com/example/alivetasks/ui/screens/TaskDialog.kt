@@ -25,6 +25,7 @@ fun TaskDialog(
     taskToEdit: TaskWithRelatedNames?,
     onDismissRequest: () -> Unit,
     onSave: (originalTask: Task?, name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) -> Unit,
+    onDelete: (String) -> Unit, 
     plans: List<PlanWithGoalName>
 ) {
     var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: "") }
@@ -403,31 +404,47 @@ fun TaskDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.SpaceBetween, 
+                    verticalAlignment = Alignment.CenterVertically 
                 ) {
-                    TextButton(
-                        onClick = onDismissRequest,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text("Cancel")
+                    if (taskToEdit != null) {
+                        TextButton(
+                            onClick = { 
+                                onDelete(taskToEdit.task.id)
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Delete")
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(
-                        onClick = {
-                            if (taskName.isBlank()) {
-                                taskNameError = "Task name cannot be empty"
-                            } else {
-                                taskNameError = null
-                                val startDateString = DateUtils.formatMillisToUTCString(selectedStartDateMillis)
-                                val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
-                                val finalDescription = if (taskDescription.isBlank()) null else taskDescription.trim()
-                                val finalPriority = if (selectedPriority == "None") null else selectedPriority
-                                onSave(taskToEdit?.task, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.plan?.id, finalPriority)
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text("Save")
+                    
+                    Row {
+                        TextButton(
+                            onClick = onDismissRequest,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text("Cancel")
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(
+                            onClick = {
+                                if (taskName.isBlank()) {
+                                    taskNameError = "Task name cannot be empty"
+                                } else {
+                                    taskNameError = null
+                                    val startDateString = DateUtils.formatMillisToUTCString(selectedStartDateMillis)
+                                    val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
+                                    val finalDescription = if (taskDescription.isBlank()) null else taskDescription.trim()
+                                    val finalPriority = if (selectedPriority == "None") null else selectedPriority
+                                    onSave(taskToEdit?.task, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.plan?.id, finalPriority)
+                                }
+                            },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text("Save")
+                        }
                     }
                 }
             }
