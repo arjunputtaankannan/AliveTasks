@@ -55,7 +55,7 @@ class MainViewModel @Inject constructor(
     private val _isSyncingPlans = mutableStateOf(false)
     val isSyncingPlans: State<Boolean> = _isSyncingPlans
 
-    private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_TASKS)
+    private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_HOME)
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
 
     val themePreference: StateFlow<String> = settingsRepository.themePreferenceFlow
@@ -89,7 +89,7 @@ class MainViewModel @Inject constructor(
             _goals.value = deferredGoals.await()
             _plans.value = deferredPlans.await()
 
-            triggerFullSync()
+//            triggerFullSync()
         }
     }
     fun selectEntityType(entityType: String) {
