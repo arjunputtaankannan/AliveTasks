@@ -23,21 +23,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.Goal
+import com.example.alivetasks.data.model.Task 
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+// TaskWithRelatedNames is no longer directly used by TaskItem parameters
 
 @Composable
 fun TaskItem(
-    taskWithNames: TaskWithRelatedNames,
-    onTaskStatusChange: (String, Boolean) -> Unit,
-    onEditClick: (TaskWithRelatedNames) -> Unit
+    task: Task,
+    planName: String?,
+    onTaskStatusChange: (taskId: String, isDone: Boolean) -> Unit,
+    onEditRequest: () -> Unit
 ) {
-    val task = taskWithNames.task
     val isDone = task.status == "Done"
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onEditClick(taskWithNames) },
+            .clickable { onEditRequest() },
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
@@ -70,7 +71,7 @@ fun TaskItem(
                         )
                     }
                 }
-                taskWithNames.planName?.let {
+                planName?.let {
                      Text(
                         "Plan: $it",
                         style = MaterialTheme.typography.bodySmall,

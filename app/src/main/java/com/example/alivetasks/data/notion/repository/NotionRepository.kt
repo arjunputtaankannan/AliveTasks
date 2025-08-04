@@ -302,9 +302,10 @@ class NotionRepository @Inject constructor(
                 throw Exception("Task $taskId not found locally, cannot update status.")
             }
 
-            val locallyUpdatedTask = currentTask.copy(status = newStatus, lastEditedTime = getIso8601Timestamp())
+            val optimisticLastEditedTime = getIso8601Timestamp()
+            val locallyUpdatedTask = currentTask.copy(status = newStatus, lastEditedTime = optimisticLastEditedTime)
             taskDao.updateTask(locallyUpdatedTask)
-            Log.d("NotionRepository", "Local task $taskId status updated to '$newStatus'. Syncing with Notion.")
+            Log.d("NotionRepository", "Local task $taskId status updated to '$newStatus' (optimistic lastEditedTime: $optimisticLastEditedTime). Syncing with Notion.")
 
             val propertiesPayload = TaskGeneralUpdatePayload(
                 status = SelectPropertyUpdate(status = SelectOptionUpdate(name = newStatus))
@@ -318,21 +319,24 @@ class NotionRepository @Inject constructor(
                     body = request
                 )
                 if (response.isSuccessful) {
-                    response.body()?.let {
-                        val notionConfirmedTask = it.toDomainTask()
-                        taskDao.updateTask(notionConfirmedTask) 
-                        Log.i("NotionRepository", "Successfully synced task $taskId status to '$newStatus' with Notion. Local DB updated with Notion response.")
+                    response.body()?.let { notionPage ->
+                        val notionConfirmedTask = notionPage.toDomainTask()
+                        Log.d("NotionRepository", "Notion response for $taskId: status='${notionConfirmedTask.status}', notionLastEditedTime='${notionConfirmedTask.lastEditedTime}'")
+                        taskDao.updateTask(notionConfirmedTask)
+                        Log.i("NotionRepository", "Successfully synced task $taskId status to '${notionConfirmedTask.status}' with Notion. Local DB updated with Notion response.")
                     } ?: run {
-                        Log.w("NotionRepository", "Notion status update for $taskId successful, but response body was null. Local DB might have stale lastEditedTime.")
+                        Log.w("NotionRepository", "Notion status update for $taskId successful, but response body was null. Local DB reflects optimistic update with lastEditedTime: $optimisticLastEditedTime.")
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error updating task $taskId status in Notion: ${response.code()} - ${response.message()}. Error body: $errorBody. Local change persists.")
-                    throw Exception("Failed to update task $taskId status in Notion (Code: ${response.code()}). Local change was applied.")
+                    Log.e("NotionRepository", "Error updating task $taskId status in Notion: ${response.code()} - ${response.message()}. Error body: $errorBody. Local change (optimistic) persists.")
+                    throw Exception("Failed to update task $taskId status in Notion (Code: ${response.code()}). Local change was applied with lastEditedTime: $optimisticLastEditedTime.")
                 }
             } catch (e: Exception) {
-                Log.e("NotionRepository", "Exception while syncing task $taskId status update to Notion: ${e.message}. Local change persists.", e)
-                throw e 
+                if (!e.message.orEmpty().contains("Failed to update task")) { 
+                    Log.e("NotionRepository", "Exception while syncing task $taskId status update to Notion: ${e.message}. Local change (optimistic) persists.", e)
+                }
+                throw e
             }
         }
     }
@@ -346,6 +350,7 @@ class NotionRepository @Inject constructor(
                 throw Exception("Task $taskId not found locally, cannot update.")
             }
 
+            val optimisticLastEditedTime = getIso8601Timestamp()
             val locallyUpdatedTask = currentTask.copy(
                 taskName = name,
                 taskDescription = description,
@@ -354,10 +359,10 @@ class NotionRepository @Inject constructor(
                 planId = planId,
                 status = statusValue,
                 priority = priorityValue,
-                lastEditedTime = getIso8601Timestamp()
+                lastEditedTime = optimisticLastEditedTime
             )
             taskDao.updateTask(locallyUpdatedTask)
-            Log.d("NotionRepository", "Local task '$name' (ID: $taskId) updated. Syncing with Notion.")
+            Log.d("NotionRepository", "Local task '$name' (ID: $taskId) updated (optimistic lastEditedTime: $optimisticLastEditedTime). Syncing with Notion.")
 
             val titleProperty = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name))))
             val descriptionProperty = description?.let {
@@ -385,20 +390,23 @@ class NotionRepository @Inject constructor(
                     body = request
                 )
                 if (response.isSuccessful) {
-                    response.body()?.let {
-                        val updatedTask = it.toDomainTask()
-                        taskDao.updateTask(updatedTask)
-                        Log.d("NotionRepository", "Task '$name' (ID: $taskId) updated successfully in Notion and local DB.")
+                    response.body()?.let { notionPage ->
+                        val updatedTaskFromNotion = notionPage.toDomainTask()
+                         Log.d("NotionRepository", "Notion response for updateTask $taskId: notionLastEditedTime='${updatedTaskFromNotion.lastEditedTime}'")
+                        taskDao.updateTask(updatedTaskFromNotion)
+                        Log.d("NotionRepository", "Task '$name' (ID: $taskId) updated successfully in Notion and local DB with Notion's data.")
                     } ?: run {
-                         Log.w("NotionRepository", "Notion update for task '$name' (ID: $taskId) successful, but response body was null. Local DB might have stale lastEditedTime.")
+                         Log.w("NotionRepository", "Notion update for task '$name' (ID: $taskId) successful, but response body was null. Local DB reflects optimistic update with lastEditedTime: $optimisticLastEditedTime.")
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error updating task '$name' (ID: $taskId) in Notion: ${response.code()} - $errorBody. Local change persists.")
-                    throw Exception("Failed to update task '$name' (ID: $taskId) in Notion (Code: ${response.code()}). Local change was applied.")
+                    Log.e("NotionRepository", "Error updating task '$name' (ID: $taskId) in Notion: ${response.code()} - $errorBody. Local change (optimistic) persists.")
+                    throw Exception("Failed to update task '$name' (ID: $taskId) in Notion (Code: ${response.code()}). Local change was applied with lastEditedTime: $optimisticLastEditedTime.")
                 }
             } catch (e: Exception) {
-                Log.e("NotionRepository", "Exception syncing task '$name' (ID: $taskId) update to Notion: ${e.message}. Local change persists.", e)
+                 if (!e.message.orEmpty().contains("Failed to update task")) {
+                    Log.e("NotionRepository", "Exception syncing task '$name' (ID: $taskId) update to Notion: ${e.message}. Local change (optimistic) persists.", e)
+                 }
                 throw e 
             }
         }
@@ -413,7 +421,7 @@ class NotionRepository @Inject constructor(
                 description = description?.let {
                     if (it.isNotEmpty()) RichTextProperty(richText = listOf(RichTextObject(text = TextData(content = it)))) else null
                 },
-                startDate = DateProperty(date = startDate?.let { DateDetails(start = it, end = endDate) }),
+                startDate = startDate?.let { DateProperty(date = DateDetails(start = it, end = endDate)) },
                 plan = planId?.let { RelationProperty(relation = listOf(RelationId(id = it))) },
                 status = SelectPropertyUpdate(status = SelectOptionUpdate(name = statusValue)),
                 priority = priorityValue?.let { SelectPropertyUpdate(select = SelectOptionUpdate(name = it)) }

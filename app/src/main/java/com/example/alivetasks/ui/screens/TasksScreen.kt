@@ -73,9 +73,10 @@ fun TasksScreen(
                 } else if (tasks.isNotEmpty()) {
                     items(tasks, key = { it.task.id }) { taskWithNames ->
                         TaskItem(
-                            taskWithNames = taskWithNames,
+                            task = taskWithNames.task,
+                            planName = taskWithNames.planName,
                             onTaskStatusChange = onTaskStatusChange,
-                            onEditClick = onEditTask
+                            onEditRequest = { onEditTask(taskWithNames) }
                         )
                     }
                 }

@@ -145,7 +145,12 @@ fun HomeScreen(
                     }
                     if (dueExpanded) {
                         items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
-                            TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                            TaskItem(
+                                task = taskWithNames.task,
+                                planName = taskWithNames.planName,
+                                onTaskStatusChange = onTaskStatusChange, 
+                                onEditRequest = { onEditTask(taskWithNames) }
+                            )
                         }
                     }
                 }
@@ -180,7 +185,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
                 if (todayExpanded) {
-                    if (todayTasks.isEmpty()) {
+                    if (todayTasks.isEmpty() && !showInlineTodayTaskEntry) {
                         item {
                             Text(
                                 "No tasks scheduled for today!",
@@ -188,9 +193,14 @@ fun HomeScreen(
                                 modifier = Modifier.padding(start = 8.dp)
                             )
                         }
-                    } else {
+                    } else if (todayTasks.isNotEmpty()){
                         items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
-                            TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                            TaskItem(
+                                task = taskWithNames.task,
+                                planName = taskWithNames.planName,
+                                onTaskStatusChange = onTaskStatusChange, 
+                                onEditRequest = { onEditTask(taskWithNames) }
+                            )
                         }
                     }
                     item {
@@ -293,7 +303,12 @@ fun HomeScreen(
                         }
                     } else {
                         items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
-                            TaskItem(taskWithNames, onTaskStatusChange = onTaskStatusChange, onEditClick = onEditTask)
+                            TaskItem(
+                                task = taskWithNames.task,
+                                planName = taskWithNames.planName,
+                                onTaskStatusChange = onTaskStatusChange, 
+                                onEditRequest = { onEditTask(taskWithNames) }
+                            )
                         }
                     }
                 }
