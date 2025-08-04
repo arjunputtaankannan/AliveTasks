@@ -33,7 +33,7 @@ fun TaskDialog(
     var taskNameError by remember { mutableStateOf<String?>(null) }
 
     var showStartDatePicker by remember { mutableStateOf(false) }
-    var selectedStartDateMillis by remember { mutableStateOf(DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueStartDate)) }
+    var selectedStartDateMillis by remember { mutableStateOf(if (taskToEdit == null) DateUtils.getTodayMillis() else DateUtils.parseUTCStringToMillis(taskToEdit.task.dueStartDate)) }
 
     var showEndDatePicker by remember { mutableStateOf(false) }
     var selectedEndDateMillis by remember { mutableStateOf(DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueEndDate)) }
