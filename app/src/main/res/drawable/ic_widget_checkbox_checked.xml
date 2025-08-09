@@ -1,0 +1,13 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/widget_text_color"/>
+            <corners android:radius="4dp"/>
+        </shape>
+    </item>
+    <item android:drawable="@drawable/ic_checkmark_for_widget"
+          android:width="20dp"
+          android:height="20dp"
+          android:gravity="center"
+          android:tint="@color/widget_background"/>
+</layer-list>

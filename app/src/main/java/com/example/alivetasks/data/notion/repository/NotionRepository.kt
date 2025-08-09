@@ -1,9 +1,13 @@
 package com.example.alivetasks.data.notion.repository
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.util.Log
 import com.example.alivetasks.BuildConfig
+import com.example.alivetasks.R
 import com.example.alivetasks.data.dao.GoalDao
 import com.example.alivetasks.data.dao.PlanDao
 import com.example.alivetasks.data.dao.TaskDao
@@ -38,6 +42,7 @@ import com.example.alivetasks.data.notion.service.RelationId
 import com.example.alivetasks.data.notion.service.PageIcon
 import com.example.alivetasks.data.notion.service.ExternalFile
 import com.example.alivetasks.data.notion.service.ArchivePageRequest
+import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
@@ -77,6 +82,23 @@ class NotionRepository @Inject constructor(
 
     private val sharedPreferences: SharedPreferences by lazy {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun notifyWidgetDataChanged() {
+        val appWidgetManager = AppWidgetManager.getInstance(context)
+        val componentName = ComponentName(context, TaskWidgetProvider::class.java)
+        val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        if (appWidgetIds.isNotEmpty()) {
+            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
+            for (appWidgetId in appWidgetIds) {
+                val resetUIIntent = Intent(context, TaskWidgetProvider::class.java).apply {
+                    action = TaskWidgetProvider.ACTION_RESET_REFRESH_UI
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                    component = componentName
+                }
+                context.sendBroadcast(resetUIIntent)
+            }
+        }
     }
 
     private fun getIso8601Timestamp(): String {
@@ -201,6 +223,7 @@ class NotionRepository @Inject constructor(
             updateLastSyncTimestamp(ENTITY_PLANS, currentTimestamp)
             updateLastSyncTimestamp(ENTITY_TASKS, currentTimestamp)
             Log.d("NotionRepository", "Full sync completed. Updated all last sync timestamps to $currentTimestamp")
+            notifyWidgetDataChanged()
         }
     }
 
@@ -267,6 +290,7 @@ class NotionRepository @Inject constructor(
             var itemsFetched = 0
             var itemsInserted = 0
             var itemsUpdated = 0
+            var dataChanged = false
 
             try {
                 val response = notionApiService.queryTasksDatabase(BuildConfig.NOTION_TASKS_DB_ID, notionApiKey, body = requestBody)
@@ -276,10 +300,10 @@ class NotionRepository @Inject constructor(
                         val domainTask = notionTaskPage.toDomainTask()
                         val existingTask = taskDao.getTaskByIdDirect(domainTask.id)
                         if (existingTask == null) {
-                            taskDao.insertTask(domainTask); itemsInserted++
+                            taskDao.insertTask(domainTask); itemsInserted++; dataChanged = true
                         } else if (domainTask.lastEditedTime != null &&
                                    (existingTask.lastEditedTime == null || domainTask.lastEditedTime >= existingTask.lastEditedTime)) {
-                            taskDao.updateTask(domainTask); itemsUpdated++
+                            taskDao.updateTask(domainTask); itemsUpdated++; dataChanged = true
                         }
                     }
                     updateLastSyncTimestamp(ENTITY_TASKS, currentTimestamp)
@@ -287,6 +311,7 @@ class NotionRepository @Inject constructor(
                     Log.e("NotionRepository", "Error fetching tasks (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}"); return@withContext
                 }
                 Log.d("NotionRepository", "Tasks Incremental Sync: $itemsFetched from Notion. DB -> Inserted: $itemsInserted, Updated: $itemsUpdated. Last sync timestamp updated to $currentTimestamp.")
+                if (dataChanged) notifyWidgetDataChanged()
             } catch (e: Exception) {
                 Log.e("NotionRepository", "Exception during incremental sync for tasks: ${e.message}", e)
             }
@@ -305,6 +330,7 @@ class NotionRepository @Inject constructor(
             val optimisticLastEditedTime = getIso8601Timestamp()
             val locallyUpdatedTask = currentTask.copy(status = newStatus, lastEditedTime = optimisticLastEditedTime)
             taskDao.updateTask(locallyUpdatedTask)
+            notifyWidgetDataChanged()
             Log.d("NotionRepository", "Local task $taskId status updated to '$newStatus' (optimistic lastEditedTime: $optimisticLastEditedTime). Syncing with Notion.")
 
             val propertiesPayload = TaskGeneralUpdatePayload(
@@ -323,6 +349,7 @@ class NotionRepository @Inject constructor(
                         val notionConfirmedTask = notionPage.toDomainTask()
                         Log.d("NotionRepository", "Notion response for $taskId: status='${notionConfirmedTask.status}', notionLastEditedTime='${notionConfirmedTask.lastEditedTime}'")
                         taskDao.updateTask(notionConfirmedTask)
+                        notifyWidgetDataChanged() 
                         Log.i("NotionRepository", "Successfully synced task $taskId status to '${notionConfirmedTask.status}' with Notion. Local DB updated with Notion response.")
                     } ?: run {
                         Log.w("NotionRepository", "Notion status update for $taskId successful, but response body was null. Local DB reflects optimistic update with lastEditedTime: $optimisticLastEditedTime.")
@@ -362,6 +389,7 @@ class NotionRepository @Inject constructor(
                 lastEditedTime = optimisticLastEditedTime
             )
             taskDao.updateTask(locallyUpdatedTask)
+            notifyWidgetDataChanged()
             Log.d("NotionRepository", "Local task '$name' (ID: $taskId) updated (optimistic lastEditedTime: $optimisticLastEditedTime). Syncing with Notion.")
 
             val titleProperty = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name))))
@@ -394,6 +422,7 @@ class NotionRepository @Inject constructor(
                         val updatedTaskFromNotion = notionPage.toDomainTask()
                          Log.d("NotionRepository", "Notion response for updateTask $taskId: notionLastEditedTime='${updatedTaskFromNotion.lastEditedTime}'")
                         taskDao.updateTask(updatedTaskFromNotion)
+                        notifyWidgetDataChanged()
                         Log.d("NotionRepository", "Task '$name' (ID: $taskId) updated successfully in Notion and local DB with Notion's data.")
                     } ?: run {
                          Log.w("NotionRepository", "Notion update for task '$name' (ID: $taskId) successful, but response body was null. Local DB reflects optimistic update with lastEditedTime: $optimisticLastEditedTime.")
@@ -445,6 +474,7 @@ class NotionRepository @Inject constructor(
                     response.body()?.let {
                         val newTaskDomain = it.toDomainTask()
                         taskDao.insertTask(newTaskDomain)
+                        notifyWidgetDataChanged()
                         Log.d("NotionRepository", "Task '$name' created successfully in Notion and inserted into local DB. ID: ${newTaskDomain.id}")
                         return@withContext newTaskDomain
                     } ?: run {
@@ -474,6 +504,7 @@ class NotionRepository @Inject constructor(
             }
 
             taskDao.deleteTaskById(taskId)
+            notifyWidgetDataChanged()
             Log.d("NotionRepository", "Local task $taskId deleted. Syncing deletion with Notion (archiving page).")
 
             try {
