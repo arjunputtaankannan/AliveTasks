@@ -1,97 +1,405 @@
 package com.example.alivetasks.ui.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.TaskItem
 import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
+import com.example.alivetasks.DateUtils
+import com.example.alivetasks.GroupByOption
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TasksScreen(
     mainViewModel: MainViewModel,
-    tasks: List<TaskWithRelatedNames>,
+    groupedTasks: Map<String, List<TaskWithRelatedNames>>,
+    plans: List<PlanWithGoalName>,
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddTaskClicked: () -> Unit
 ) {
     val isSyncingTasks = mainViewModel.isSyncingTasks.value
     val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
+    var showFilterDialog by remember { mutableStateOf(false) }
+    var showGroupByMenu by remember { mutableStateOf(false) }
+    val currentGroupByOption by mainViewModel.groupByOption.collectAsState()
+    val groupByOptions = remember { GroupByOption.entries.toTypedArray() }
+    val expandedStateMap = remember { mutableStateMapOf<String, Boolean>() }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        SwipeRefresh(
-            state = swipeRefreshState,
-            onRefresh = { mainViewModel.triggerFullSyncTasks() },
-            modifier = Modifier.fillMaxSize()
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = if (tasks.isNotEmpty()) PaddingValues(
-                    top = 8.dp,
-                    bottom = 72.dp, 
-                    start = 16.dp,
-                    end = 16.dp
-                ) else PaddingValues(0.dp),
-                verticalArrangement = if (tasks.isNotEmpty()) Arrangement.spacedBy(12.dp) else Arrangement.Center,
-                horizontalAlignment = if (tasks.isEmpty()) Alignment.CenterHorizontally else Alignment.Start
-            ) {
-                if (tasks.isEmpty() && !isSyncingTasks) {
-                    item {
-                        Column(
-                            modifier = Modifier
-                                .fillParentMaxSize()
-                                .padding(horizontal = 32.dp, vertical = 64.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Tasks") },
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                actions = {
+                    IconButton(onClick = { showFilterDialog = true }) {
+                        Icon(Icons.Filled.FilterList, contentDescription = "Filter Tasks")
+                    }
+                    Box {
+                        IconButton(onClick = { showGroupByMenu = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = "Group By")
+                        }
+                        DropdownMenu(
+                            expanded = showGroupByMenu,
+                            onDismissRequest = { showGroupByMenu = false }
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Inbox,
-                                contentDescription = "No tasks",
-                                modifier = Modifier.size(64.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "No tasks found.\nPull down to refresh or add a new task.",
-                                style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            groupByOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }) },
+                                    onClick = {
+                                        mainViewModel.setGroupByOption(option)
+                                        showGroupByMenu = false
+                                    },
+                                    trailingIcon = if (currentGroupByOption == option) {
+                                        {
+                                            Icon(
+                                                Icons.Filled.Check,
+                                                contentDescription = "Selected",
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else null
+                                )
+                            }
                         }
                     }
-                } else if (tasks.isNotEmpty()) {
-                    items(tasks, key = { it.task.id }) { taskWithNames ->
-                        TaskItem(
-                            task = taskWithNames.task,
-                            planName = taskWithNames.planName,
-                            onTaskStatusChange = onTaskStatusChange,
-                            onEditRequest = { onEditTask(taskWithNames) }
+                }
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddTaskClicked,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                Icon(Icons.Filled.Add, "Add task")
+            }
+        }
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+            SwipeRefresh(
+                state = swipeRefreshState,
+                onRefresh = { mainViewModel.triggerFullSyncTasks() },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                if (groupedTasks.isEmpty() && !isSyncingTasks) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp, vertical = 64.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Inbox,
+                            contentDescription = "No tasks",
+                            modifier = Modifier.size(64.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                         )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "No tasks found.\nPull down to refresh or add a new task.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = 8.dp,
+                            bottom = 72.dp, 
+                            start = 16.dp,
+                            end = 16.dp
+                        ),
+                    ) {
+                        groupedTasks.forEach { (groupTitle, tasksInGroup) ->
+                            if (tasksInGroup.isNotEmpty()) {
+                                if (currentGroupByOption != GroupByOption.NONE) {
+                                    expandedStateMap.putIfAbsent(groupTitle, true) 
+                                    stickyHeader {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
+                                                .clickable { expandedStateMap[groupTitle] = !(expandedStateMap[groupTitle] ?: true) }
+                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = groupTitle,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            Icon(
+                                                imageVector = if (expandedStateMap[groupTitle] == true) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                                contentDescription = if (expandedStateMap[groupTitle] == true) "Collapse" else "Expand",
+                                            )
+                                        }
+                                    }
+                                }
+                                if (currentGroupByOption == GroupByOption.NONE || expandedStateMap[groupTitle] == true) {
+                                    items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
+                                        TaskItem(
+                                            task = taskWithNames.task,
+                                            planName = taskWithNames.planName,
+                                            onTaskStatusChange = onTaskStatusChange,
+                                            onEditRequest = { onEditTask(taskWithNames) },
+                                        )
+                                    }
+                                }
+                                if (currentGroupByOption != GroupByOption.NONE && groupedTasks.size > 1 && groupTitle != groupedTasks.keys.last()) {
+                                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
 
-        FloatingActionButton(
-            onClick = onAddTaskClicked,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface
-        ) {
-            Icon(Icons.Filled.Add, "Add task")
+    if (showFilterDialog) {
+        FilterDialog(
+            plans = plans,
+            currentFilterStartDate = mainViewModel.filterStartDate.collectAsState().value,
+            currentFilterEndDate = mainViewModel.filterEndDate.collectAsState().value,
+            currentFilterStatus = mainViewModel.filterStatus.collectAsState().value,
+            currentFilterPriority = mainViewModel.filterPriority.collectAsState().value,
+            currentFilterPlanId = mainViewModel.filterPlanId.collectAsState().value,
+            onDismissRequest = { showFilterDialog = false },
+            onApplyFilters = {
+                startDate, endDate, status, priority, planId ->
+                mainViewModel.setFilterDateRange(startDate, endDate)
+                mainViewModel.setFilterStatus(status)
+                mainViewModel.setFilterPriority(priority)
+                mainViewModel.setFilterPlanId(planId)
+                showFilterDialog = false
+            },
+            onClearFilters = {
+                mainViewModel.clearTaskFilters()
+                showFilterDialog = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FilterDialog(
+    plans: List<PlanWithGoalName>,
+    currentFilterStartDate: Long?,
+    currentFilterEndDate: Long?,
+    currentFilterStatus: String?,
+    currentFilterPriority: String?,
+    currentFilterPlanId: String?,
+    onDismissRequest: () -> Unit,
+    onApplyFilters: (startDate: Long?, endDate: Long?, status: String?, priority: String?, planId: String?) -> Unit,
+    onClearFilters: () -> Unit
+) {
+    var selectedStartDateMillis by remember { mutableStateOf(currentFilterStartDate) }
+    var selectedEndDateMillis by remember { mutableStateOf(currentFilterEndDate) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var datePickerTargetIsStart by remember { mutableStateOf(true) }
+
+    var status by remember { mutableStateOf(currentFilterStatus ?: "Any") }
+    var priority by remember { mutableStateOf(currentFilterPriority ?: "Any") }
+    var selectedPlanId by remember { mutableStateOf(currentFilterPlanId ?: "Any") }
+
+    val statusOptions = remember { listOf("Any", "Not started", "In progress", "Done") }
+    val priorityOptions = remember { listOf("Any", "Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None") }
+    val planOptions = remember(plans) { listOf("Any", "None") + plans.map { it.plan.planName } }
+    val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.planName to it.plan.id } }
+    val planIdToDisplayMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.id to it.plan.planName } }
+
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text("Filter Tasks") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Date Range", style = MaterialTheme.typography.labelMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                datePickerTargetIsStart = true
+                                showDatePicker = true
+                            }
+                    ) {
+                        OutlinedTextField(
+                            value = DateUtils.formatMillisToDisplayDate(selectedStartDateMillis),
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Start Date") },
+                            trailingIcon = {
+                                if (selectedStartDateMillis != null) {
+                                    IconButton(onClick = { selectedStartDateMillis = null }) {
+                                        Icon(Icons.Filled.Clear, "Clear Start Date")
+                                    }
+                                }
+                            },
+                            colors = TextFieldDefaults.colors(
+                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                disabledIndicatorColor = MaterialTheme.colorScheme.outline,
+                                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledContainerColor = Color.Transparent
+                            )
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                datePickerTargetIsStart = false
+                                showDatePicker = true
+                            }
+                    ) {
+                        OutlinedTextField(
+                            value = DateUtils.formatMillisToDisplayDate(selectedEndDateMillis),
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = false,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("End Date") },
+                            trailingIcon = {
+                                if (selectedEndDateMillis != null) {
+                                    IconButton(onClick = { selectedEndDateMillis = null }) {
+                                        Icon(Icons.Filled.Clear, "Clear End Date")
+                                    }
+                                }
+                            },
+                            colors = TextFieldDefaults.colors(
+                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                                disabledIndicatorColor = MaterialTheme.colorScheme.outline,
+                                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledContainerColor = Color.Transparent
+                            )
+                        )
+                    }
+                }
+
+                if (showDatePicker) {
+                    val initialSelectedDate = if(datePickerTargetIsStart) selectedStartDateMillis else selectedEndDateMillis
+                    val datePickerState = rememberDatePickerState(
+                        initialSelectedDateMillis = initialSelectedDate ?: DateUtils.getTodayMillis(),
+                        yearRange = (2020..2030)
+                    )
+                    DatePickerDialog(
+                        onDismissRequest = { showDatePicker = false },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val pickedDateMillis = datePickerState.selectedDateMillis
+                                if (datePickerTargetIsStart) {
+                                    selectedStartDateMillis = pickedDateMillis
+                                } else {
+                                    selectedEndDateMillis = pickedDateMillis
+                                }
+                                showDatePicker = false
+                            }) { Text("OK") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                        }
+                    ) {
+                        DatePicker(state = datePickerState)
+                    }
+                }
+
+                Text("Status", style = MaterialTheme.typography.labelMedium)
+                FilterDropdown(options = statusOptions, selectedOption = status, onOptionSelected = { status = it })
+
+                Text("Priority", style = MaterialTheme.typography.labelMedium)
+                FilterDropdown(options = priorityOptions, selectedOption = priority, onOptionSelected = { priority = it })
+
+                Text("Plan", style = MaterialTheme.typography.labelMedium)
+                FilterDropdown(
+                    options = planOptions,
+                    selectedOption = planIdToDisplayMap[selectedPlanId] ?: "Any",
+                    onOptionSelected = { selectedPlanId = planDisplayToIdMap[it] ?: "Any" }
+                )
+            }
+        },
+        confirmButton = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    onClearFilters()
+                    onDismissRequest()
+                }) {
+                    Text("Clear")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(onClick = onDismissRequest) {
+                    Text("Cancel")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(onClick = {
+                    val finalStatus = if (status == "Any") null else status
+                    val finalPriority = if (priority == "Any") null else priority
+                    val finalPlanId = if (selectedPlanId == "Any" || selectedPlanId == "None") null else selectedPlanId
+                    
+                    onApplyFilters(selectedStartDateMillis, selectedEndDateMillis, finalStatus, finalPriority, finalPlanId)
+                }) {
+                    Text("Apply")
+                }
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FilterDropdown(options: List<String>, selectedOption: String, onOptionSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
+        OutlinedTextField(
+            value = selectedOption,
+            onValueChange = {},
+            readOnly = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.menuAnchor().fillMaxWidth()
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = {
+                        onOptionSelected(option)
+                        expanded = false
+                    }
+                )
+            }
         }
     }
 }

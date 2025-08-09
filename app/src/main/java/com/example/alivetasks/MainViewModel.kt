@@ -13,11 +13,22 @@ import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
+import com.example.alivetasks.DateUtils
+import java.text.ParseException
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
+enum class GroupByOption {
+    NONE, DATE, PLAN, STATUS, PRIORITY
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val notionRepository: NotionRepository,
@@ -41,19 +52,19 @@ class MainViewModel @Inject constructor(
 
     private val currentDateFlow = MutableStateFlow(LocalDate.now().toString())
 
-    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest {
-        date -> notionRepository.observeTasksDueWithRelatedNames(date)
+    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest { date ->
+        notionRepository.observeTasksDueWithRelatedNames(date)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest {
-        date -> notionRepository.observeTodayTasksWithRelatedNames(date)
+    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest { date ->
+        notionRepository.observeTodayTasksWithRelatedNames(date)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest {
-        date -> notionRepository.observeUpcomingTasksWithRelatedNames(date)
+    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest { date ->
+        notionRepository.observeUpcomingTasksWithRelatedNames(date)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val tasks: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksWithRelatedNames()
+    private val _allTasks: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksWithRelatedNames()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val goals: StateFlow<List<Goal>> = notionRepository.observeGoals()
@@ -76,6 +87,94 @@ class MainViewModel @Inject constructor(
             initialValue = null
         )
 
+    private val _filterStartDate = MutableStateFlow<Long?>(null)
+    val filterStartDate: StateFlow<Long?> = _filterStartDate.asStateFlow()
+
+    private val _filterEndDate = MutableStateFlow<Long?>(null)
+    val filterEndDate: StateFlow<Long?> = _filterEndDate.asStateFlow()
+
+    private val _filterStatus = MutableStateFlow<String?>(null)
+    val filterStatus: StateFlow<String?> = _filterStatus.asStateFlow()
+
+    private val _filterPriority = MutableStateFlow<String?>(null)
+    val filterPriority: StateFlow<String?> = _filterPriority.asStateFlow()
+
+    private val _filterPlanId = MutableStateFlow<String?>(null)
+    val filterPlanId: StateFlow<String?> = _filterPlanId.asStateFlow()
+
+    private val _groupByOption = MutableStateFlow(GroupByOption.NONE)
+    val groupByOption: StateFlow<GroupByOption> = _groupByOption.asStateFlow()
+
+    val groupedAndFilteredTasks: StateFlow<Map<String, List<TaskWithRelatedNames>>> = combine(
+        _allTasks, _filterStartDate, _filterEndDate, _filterStatus, _filterPriority, _filterPlanId, _groupByOption
+    ) { flows ->
+        @Suppress("UNCHECKED_CAST")
+        val tasks = flows[0] as List<TaskWithRelatedNames>
+        @Suppress("UNCHECKED_CAST")
+        val startDate = flows[1] as Long?
+        @Suppress("UNCHECKED_CAST")
+        val endDate = flows[2] as Long?
+        @Suppress("UNCHECKED_CAST")
+        val status = flows[3] as String?
+        @Suppress("UNCHECKED_CAST")
+        val priority = flows[4] as String?
+        @Suppress("UNCHECKED_CAST")
+        val planId = flows[5] as String?
+        @Suppress("UNCHECKED_CAST")
+        val groupBy = flows[6] as GroupByOption
+
+        val filtered = tasks.filter { taskWithNames ->
+            val task = taskWithNames.task
+            val taskStartDateMillis = DateUtils.parseUTCStringToMillis(task.dueStartDate)
+            val taskEndDateMillis = DateUtils.parseUTCStringToMillis(task.dueEndDate)
+
+            val matchesDate = when {
+                startDate != null && endDate != null ->
+                    (taskStartDateMillis != null && taskStartDateMillis >= startDate && taskStartDateMillis <= endDate) ||
+                            (taskEndDateMillis != null && taskEndDateMillis >= startDate && taskEndDateMillis <= endDate) ||
+                            (taskStartDateMillis != null && taskEndDateMillis != null && taskStartDateMillis < startDate && taskEndDateMillis > endDate)
+                startDate != null -> (taskStartDateMillis != null && taskStartDateMillis >= startDate) || (taskEndDateMillis != null && taskEndDateMillis >= startDate)
+                endDate != null -> (taskStartDateMillis != null && taskStartDateMillis <= endDate) || (taskEndDateMillis != null && taskEndDateMillis <= endDate)
+                else -> true
+            }
+            val matchesStatus = status == null || task.status == status
+            val matchesPriority = priority == null || task.priority == priority
+            val matchesPlan = planId == null || task.planId == planId
+            matchesDate && matchesStatus && matchesPriority && matchesPlan
+        }
+
+        when (groupBy) {
+            GroupByOption.NONE -> mapOf("All Tasks" to filtered.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) })
+            GroupByOption.DATE -> filtered.groupBy { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it.task.dueStartDate)) }
+                .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+                .toSortedMap(compareByDescending { displayDateKey ->
+                    if (displayDateKey == "Not set") {
+                        Long.MAX_VALUE
+                    } else {
+                        val parser = SimpleDateFormat("MMM dd, yyyy", Locale.US).apply {
+                            timeZone = TimeZone.getDefault()
+                        }
+                        try {
+                            parser.parse(displayDateKey)?.time ?: Long.MIN_VALUE
+                        } catch (e: ParseException) {
+                            Log.e("MainViewModel", "Error parsing display date key for sorting: $displayDateKey", e)
+                            Long.MIN_VALUE
+                        }
+                    }
+                })
+            GroupByOption.PLAN -> filtered.groupBy { it.planName ?: "No Plan" }
+                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+                 .toSortedMap()
+            GroupByOption.STATUS -> filtered.groupBy { it.task.status ?: "No Status" }
+                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+                 .toSortedMap()
+            GroupByOption.PRIORITY -> filtered.groupBy { it.task.priority ?: "No Priority" }
+                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+                 .toSortedMap()
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
+
+
     fun loadInitialData() {
         viewModelScope.launch {
             currentDateFlow.value = LocalDate.now().toString()
@@ -84,7 +183,36 @@ class MainViewModel @Inject constructor(
 
     fun selectEntityType(entityType: String) {
         _selectedEntityType.value = entityType
-        Log.d("MainViewModel", "Selected entity type: $entityType")
+    }
+
+    fun setFilterDateRange(startDateMillis: Long?, endDateMillis: Long?) {
+        _filterStartDate.value = startDateMillis
+        _filterEndDate.value = endDateMillis
+    }
+
+    fun setFilterStatus(status: String?) {
+        _filterStatus.value = status
+    }
+
+    fun setFilterPriority(priority: String?) {
+        _filterPriority.value = priority
+    }
+
+    fun setFilterPlanId(planId: String?) {
+        _filterPlanId.value = planId
+    }
+
+    fun clearTaskFilters() {
+        _filterStartDate.value = null
+        _filterEndDate.value = null
+        _filterStatus.value = null
+        _filterPriority.value = null
+        _filterPlanId.value = null
+        _groupByOption.value = GroupByOption.NONE
+    }
+
+    fun setGroupByOption(option: GroupByOption) {
+        _groupByOption.value = option
     }
 
     private suspend fun executeOperation(operationName: String, action: suspend () -> Unit) {
@@ -219,8 +347,6 @@ class MainViewModel @Inject constructor(
     fun updateTaskStatus(taskId: String, isDone: Boolean) {
         val operationDescription = "Update task status for $taskId"
         viewModelScope.launch {
-            // Not using global _isLoading for this, as it's a quick operation
-            // and multiple statuses can be updated concurrently without UI blocking.
             Log.d("MainViewModel", "Starting $operationDescription operation.")
             val newStatus = if (isDone) "Done" else "In progress"
             executeOperation(operationDescription) {

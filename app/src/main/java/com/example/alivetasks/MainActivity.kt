@@ -202,7 +202,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
     val tasksDue = mainViewModel.tasksDue.collectAsStateWithLifecycle().value ?: emptyList()
     val todayTasks = mainViewModel.todayTasks.collectAsStateWithLifecycle().value ?: emptyList()
     val upcomingTasks = mainViewModel.upcomingTasks.collectAsStateWithLifecycle().value ?: emptyList()
-    val tasks = mainViewModel.tasks.collectAsStateWithLifecycle().value ?: emptyList()
+
+    val groupedAndFilteredTasks by mainViewModel.groupedAndFilteredTasks.collectAsStateWithLifecycle()
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
 
@@ -230,12 +231,14 @@ fun MainScreen(mainViewModel: MainViewModel) {
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(currentScreenTitle) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+            if (selectedEntityType != NotionRepository.ENTITY_TASKS) {
+                 TopAppBar(
+                    title = { Text(currentScreenTitle) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
-            )
+            }
         },
         bottomBar = {
             AppBottomNavigationBar(
@@ -264,7 +267,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
                     NotionRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
                     NotionRepository.ENTITY_TASKS -> TasksScreen(
                         mainViewModel = mainViewModel,
-                        tasks = tasks,
+                        groupedTasks = groupedAndFilteredTasks,
+                        plans = plans,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onAddTaskClicked = {
@@ -273,7 +277,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         }
                     )
                     "settings_screen" -> SettingsScreen(mainViewModel)
-                    else -> HomeScreen( 
+                    else -> HomeScreen(
                         mainViewModel = mainViewModel,
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
