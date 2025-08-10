@@ -87,7 +87,7 @@ class TaskRemoteViewsFactory(private val context: Context) : RemoteViewsService.
             if (task.status == "Done") {
                 rv.setTextColor(R.id.task_title, Color.GRAY)
                 rv.setInt(R.id.task_title, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG)
-                rv.setInt(R.id.task_check, "setColorFilter", Color.argb(180, 128, 128, 128))
+                rv.setFloat(R.id.task_check, "setAlpha", 0.4f)
             } else {
                 rv.setInt(R.id.task_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
                 if (isDueOrOverdue) {
@@ -95,7 +95,8 @@ class TaskRemoteViewsFactory(private val context: Context) : RemoteViewsService.
                 } else {
                     rv.setTextColor(R.id.task_title, context.getColor(R.color.widget_text_color))
                 }
-                rv.setInt(R.id.task_check, "setColorFilter", 0)
+                rv.setInt(R.id.task_check, "setColorFilter", 0) // Clear any color filter
+                rv.setFloat(R.id.task_check, "setAlpha", 1.0f) // Ensure full opacity
             }
 
             val intent = Intent().apply {
