@@ -3,5 +3,6 @@
     <color name="splash_screen_background">#FFFFFFFF</color>
     <color name="widget_background">#FFFFFF</color>
     <color name="widget_text_color">#000000</color>
+    <color name="widget_text_color_dimmed">#80000000</color>
     <color name="widget_check_color">#FFFFFF</color>
 </resources>
