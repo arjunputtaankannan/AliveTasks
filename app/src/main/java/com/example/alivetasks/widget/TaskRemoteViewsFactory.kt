@@ -24,6 +24,17 @@ class TaskRemoteViewsFactory(private val context: Context) : RemoteViewsService.
     override fun onCreate() {
     }
 
+    private fun getPriorityOrder(priority: String?): Int {
+        return when (priority) {
+            "Must Do" -> 0
+            "Should Do" -> 1
+            "Nice to Do" -> 2
+            "Delegate" -> 3
+            "Eliminate" -> 4
+            else -> 5
+        }
+    }
+
     override fun onDataSetChanged() {
         try {
             val db = AppDatabase.getDatabase(context)
@@ -45,7 +56,10 @@ class TaskRemoteViewsFactory(private val context: Context) : RemoteViewsService.
                 }
             }
             
-displayTasks = combinedTasksMap.values.sortedWith(compareBy { it.taskItem.task.status == "Done" })
+displayTasks = combinedTasksMap.values.sortedWith(
+                compareBy<TaskDisplayInfo> { it.taskItem.task.status == "Done" }
+                    .thenBy { getPriorityOrder(it.taskItem.task.priority) }
+            )
 
         } catch (e: Exception) {
             Log.e(tag, "Error in onDataSetChanged: ${e.message}", e)
