@@ -1,6 +1,3 @@
-import java.util.Properties
-import java.io.FileInputStream
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -9,12 +6,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-
-val localProperties = Properties()
-val localPropertiesFile = rootProject.file("local.properties")
-if (localPropertiesFile.exists()) {
-    localProperties.load(FileInputStream(localPropertiesFile))
-}
 android {
     namespace = "com.example.alivetasks"
     compileSdk = 36
@@ -27,11 +18,6 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        buildConfigField("String", "NOTION_API_KEY", "\"${localProperties.getProperty("notion.apiKey")}\"")
-        buildConfigField("String", "NOTION_GOALS_DB_ID", "\"${localProperties.getProperty("notion.goalsDbId")}\"")
-        buildConfigField("String", "NOTION_PLANS_DB_ID", "\"${localProperties.getProperty("notion.plansDbId")}\"")
-        buildConfigField("String", "NOTION_TASKS_DB_ID", "\"${localProperties.getProperty("notion.tasksDbId")}\"")
     }
     buildTypes {
         release {
@@ -51,7 +37,7 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
+        buildConfig = true 
     }
 }
 
@@ -76,10 +62,11 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.datastore.preferences) 
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.retrofit)
     implementation(libs.converter.gson)

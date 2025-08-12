@@ -10,6 +10,7 @@ import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
+import com.example.alivetasks.data.notion.service.NotionDatabaseListItem
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -80,7 +81,7 @@ class MainViewModel @Inject constructor(
             initialValue = ThemePreference.SYSTEM.value
         )
 
-    val lastSyncTime: StateFlow<Long?> = settingsRepository.lastSyncTimeFlow
+    val lastSyncTime: StateFlow<Long?> = settingsRepository.lastSettingsFullSyncTimeFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
@@ -104,6 +105,9 @@ class MainViewModel @Inject constructor(
 
     private val _groupByOption = MutableStateFlow(GroupByOption.NONE)
     val groupByOption: StateFlow<GroupByOption> = _groupByOption.asStateFlow()
+
+    private val _notionApiToken = MutableStateFlow(notionRepository.getNotionApiToken())
+    val notionApiToken: StateFlow<String?> = _notionApiToken.asStateFlow()
 
     val groupedAndFilteredTasks: StateFlow<Map<String, List<TaskWithRelatedNames>>> = combine(
         _allTasks, _filterStartDate, _filterEndDate, _filterStatus, _filterPriority, _filterPlanId, _groupByOption
@@ -174,15 +178,107 @@ class MainViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
 
+    private val _isNotionTokenAvailable = MutableStateFlow(notionRepository.isTokenAvailable())
+    val isNotionTokenAvailable: StateFlow<Boolean> = _isNotionTokenAvailable.asStateFlow()
+
+    private val _availableDatabases = MutableStateFlow<List<NotionDatabaseListItem>>(emptyList())
+    val availableDatabases: StateFlow<List<NotionDatabaseListItem>> = _availableDatabases.asStateFlow()
+
+    val goalsDatabaseId: StateFlow<String?> = notionRepository.goalsDatabaseId
+    val plansDatabaseId: StateFlow<String?> = notionRepository.plansDatabaseId
+    val tasksDatabaseId: StateFlow<String?> = notionRepository.tasksDatabaseId
+
+    private val _areAllDatabasesConfigured = MutableStateFlow(notionRepository.areAllDatabasesConfigured())
+    val areAllDatabasesConfigured: StateFlow<Boolean> = _areAllDatabasesConfigured.asStateFlow()
+
+
+    init {
+        _notionApiToken.value = notionRepository.getNotionApiToken()
+        _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
+        viewModelScope.launch {
+            notionRepository.goalsDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
+        }
+        viewModelScope.launch {
+            notionRepository.plansDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
+        }
+        viewModelScope.launch {
+            notionRepository.tasksDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
+        }
+    }
 
     fun loadInitialData() {
         viewModelScope.launch {
             currentDateFlow.value = LocalDate.now().toString()
+            _notionApiToken.value = notionRepository.getNotionApiToken()
+            _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
+            _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+            if (_isNotionTokenAvailable.value) {
+                fetchAvailableDatabases()
+            }
         }
     }
 
     fun selectEntityType(entityType: String) {
         _selectedEntityType.value = entityType
+    }
+
+    fun setNotionApiToken(token: String?) {
+        val oldToken = _notionApiToken.value
+        notionRepository.setNotionApiToken(token)
+        _notionApiToken.value = notionRepository.getNotionApiToken()
+        _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
+        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+
+        viewModelScope.launch { 
+            if (_notionApiToken.value != null && _notionApiToken.value != oldToken) {
+                fetchAvailableDatabases() 
+            } else if (_notionApiToken.value == null && oldToken != null) { 
+                _isLoading.value = true
+                _availableDatabases.value = emptyList()
+                settingsRepository.clearLastSettingsFullSyncTime()
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun fetchAvailableDatabases() {
+        viewModelScope.launch {
+            if (!_isNotionTokenAvailable.value) {
+                _availableDatabases.value = emptyList()
+                return@launch
+            }
+            _isLoading.value = true
+            try {
+                val response = notionRepository.listDatabases()
+                if (response.isSuccessful) {
+                    _availableDatabases.value = response.body()?.results ?: emptyList()
+                } else {
+                    _availableDatabases.value = emptyList()
+                    val errorBody = response.errorBody()?.string()
+                    Log.e("MainViewModel", "Error fetching databases: ${response.code()} - ${response.message()} - Error Body: $errorBody")
+                }
+            } catch (e: Exception) {
+                _availableDatabases.value = emptyList()
+                Log.e("MainViewModel", "Exception fetching databases", e)
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
+    fun setGoalsDatabase(id: String?) {
+        notionRepository.setGoalsDatabaseId(id)
+        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+    }
+
+    fun setPlansDatabase(id: String?) {
+        notionRepository.setPlansDatabaseId(id)
+        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+    }
+
+    fun setTasksDatabase(id: String?) {
+        notionRepository.setTasksDatabaseId(id)
+        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
     }
 
     fun setFilterDateRange(startDateMillis: Long?, endDateMillis: Long?) {
@@ -216,6 +312,14 @@ class MainViewModel @Inject constructor(
     }
 
     private suspend fun executeOperation(operationName: String, action: suspend () -> Unit) {
+        if (!_isNotionTokenAvailable.value) {
+            Log.w("MainViewModel", "Skipping $operationName: Notion API Token not available.")
+            return
+        }
+        if (!_areAllDatabasesConfigured.value) {
+            Log.w("MainViewModel", "Skipping $operationName: Databases not configured.")
+            return
+        }
         Log.d("MainViewModel", "Executing $operationName...")
         try {
             action()
@@ -232,13 +336,17 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
+                return@launch
+            }
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
             try {
                 executeOperation(operationDescription) {
                     notionRepository.fullSync()
                 }
-                settingsRepository.updateLastSyncTime(System.currentTimeMillis())
+                settingsRepository.updateLastSettingsFullSyncTime(System.currentTimeMillis())
             } finally {
                 _isLoading.value = false
                 Log.d("MainViewModel", "$operationDescription operation finished.")
@@ -253,6 +361,10 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+             if (!_isNotionTokenAvailable.value || notionRepository.goalsDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Goals DB not configured.")
+                return@launch
+            }
             _isSyncingGoals.value = true
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
@@ -260,7 +372,6 @@ class MainViewModel @Inject constructor(
                 executeOperation(operationDescription) {
                     notionRepository.fullSyncGoals()
                 }
-                settingsRepository.updateLastSyncTime(System.currentTimeMillis())
             } finally {
                 _isLoading.value = false
                 _isSyncingGoals.value = false
@@ -276,6 +387,10 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+            if (!_isNotionTokenAvailable.value || notionRepository.plansDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Plans DB not configured.")
+                return@launch
+            }
             _isSyncingPlans.value = true
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
@@ -283,7 +398,6 @@ class MainViewModel @Inject constructor(
                 executeOperation(operationDescription) {
                     notionRepository.fullSyncPlans()
                 }
-                settingsRepository.updateLastSyncTime(System.currentTimeMillis())
             } finally {
                 _isLoading.value = false
                 _isSyncingPlans.value = false
@@ -299,6 +413,10 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+             if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
+                return@launch
+            }
             _isSyncingTasks.value = true
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
@@ -306,7 +424,6 @@ class MainViewModel @Inject constructor(
                 executeOperation(operationDescription) {
                     notionRepository.fullSyncTasks()
                 }
-                settingsRepository.updateLastSyncTime(System.currentTimeMillis())
             } finally {
                 _isLoading.value = false
                 _isSyncingTasks.value = false
@@ -322,6 +439,10 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+             if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
+                return@launch
+            }
             _isSyncingTasks.value = true
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
@@ -329,7 +450,6 @@ class MainViewModel @Inject constructor(
                 executeOperation(operationDescription) {
                     notionRepository.incrementalSyncTasks()
                 }
-                settingsRepository.updateLastSyncTime(System.currentTimeMillis())
             } finally {
                 _isLoading.value = false
                 _isSyncingTasks.value = false
@@ -363,6 +483,10 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
+                return@launch
+            }
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
             try {
@@ -381,6 +505,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             if (_isLoading.value) {
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
+                return@launch
+            }
+            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
                 return@launch
             }
             _isLoading.value = true
@@ -404,6 +532,10 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
+            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
+                return@launch
+            }
             _isLoading.value = true
             Log.d("MainViewModel", "Starting $operationDescription operation.")
             try {
@@ -416,6 +548,4 @@ class MainViewModel @Inject constructor(
             }
         }
     }
-
-
 }

@@ -38,6 +38,55 @@ data class NotionDatabaseQueryBody(
     val filter: NotionFilterType? = null,
 )
 
+
+data class NotionDatabaseTitle(
+    val type: String,
+    val text: TextData?,
+    @SerializedName("plain_text")
+    val plainText: String
+)
+
+data class NotionDatabaseListItem( // This class is used for results in NotionSearchResponse as well
+    val id: String,
+    val title: List<NotionDatabaseTitle> // Notion search results for databases have this structure
+)
+
+// Original response for GET /v1/databases - kept for reference if needed elsewhere or for NotionRepository mapping target
+data class NotionDatabasesListResponse(
+    val results: List<NotionDatabaseListItem>,
+    @SerializedName("next_cursor")
+    val nextCursor: String?,
+    @SerializedName("has_more")
+    val hasMore: Boolean
+)
+
+// --- Data classes for POST /v1/search ---
+data class SearchFilter(
+    val value: String,     // e.g., "database"
+    val property: String // e.g., "object"
+)
+
+data class NotionSearchRequestBody(
+    val query: String? = null,
+    val filter: SearchFilter,
+    @SerializedName("page_size")
+    val pageSize: Int? = null,
+    @SerializedName("start_cursor")
+    val startCursor: String? = null
+)
+
+data class NotionSearchResponse(
+    val results: List<NotionDatabaseListItem>, // Assuming GSON maps database objects from search to this
+    @SerializedName("next_cursor")
+    val nextCursor: String?,
+    @SerializedName("has_more")
+    val hasMore: Boolean,
+    val type: String, // "list"
+    @SerializedName("object") // The search response itself has an "object": "list" field
+    val responseObject: String // Should be "list"
+)
+// --- End of data classes for POST /v1/search ---
+
 interface NotionApiService {
     companion object {
         const val NOTION_API_VERSION = "2022-06-28"
@@ -95,7 +144,15 @@ interface NotionApiService {
         @Header("Authorization") authToken: String,
         @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
         @Body body: ArchivePageRequest
-    ): Response<Unit> 
+    ): Response<Unit>
+
+    @Headers("Content-Type: $CONTENT_TYPE_JSON")
+    @POST("v1/search")
+    suspend fun searchForDatabases(
+        @Header("Authorization") authToken: String,
+        @Header("Notion-Version") notionVersion: String = NOTION_API_VERSION,
+        @Body body: NotionSearchRequestBody
+    ): Response<NotionSearchResponse>
 }
 
 data class ArchivePageRequest(

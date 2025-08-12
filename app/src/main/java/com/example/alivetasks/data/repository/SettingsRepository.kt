@@ -22,7 +22,7 @@ class SettingsRepository @Inject constructor(
 ) {
     private object PreferencesKeys {
         val APP_THEME = stringPreferencesKey("app_theme")
-        val LAST_SYNC_TIME = longPreferencesKey("last_sync_time")
+        val LAST_SETTINGS_FULL_SYNC_TIMESTAMP = longPreferencesKey("last_settings_full_sync_timestamp")
     }
 
     val themePreferenceFlow: Flow<String> = context.dataStore.data
@@ -30,9 +30,9 @@ class SettingsRepository @Inject constructor(
             preferences[PreferencesKeys.APP_THEME] ?: ThemePreference.SYSTEM.value
         }
 
-    val lastSyncTimeFlow: Flow<Long?> = context.dataStore.data
+    val lastSettingsFullSyncTimeFlow: Flow<Long?> = context.dataStore.data
         .map { preferences ->
-            preferences[PreferencesKeys.LAST_SYNC_TIME]
+            preferences[PreferencesKeys.LAST_SETTINGS_FULL_SYNC_TIMESTAMP]
         }
 
     suspend fun updateThemePreference(themePreference: String) {
@@ -41,9 +41,15 @@ class SettingsRepository @Inject constructor(
         }
     }
 
-    suspend fun updateLastSyncTime(time: Long) {
+    suspend fun updateLastSettingsFullSyncTime(time: Long) {
         context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.LAST_SYNC_TIME] = time
+            preferences[PreferencesKeys.LAST_SETTINGS_FULL_SYNC_TIMESTAMP] = time
+        }
+    }
+
+    suspend fun clearLastSettingsFullSyncTime() {
+        context.dataStore.edit {
+            it.remove(PreferencesKeys.LAST_SETTINGS_FULL_SYNC_TIMESTAMP)
         }
     }
 }
