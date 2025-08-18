@@ -227,6 +227,7 @@ fun MainScreen(
     val tasksDue = mainViewModel.tasksDue.collectAsStateWithLifecycle().value ?: emptyList()
     val todayTasks = mainViewModel.todayTasks.collectAsStateWithLifecycle().value ?: emptyList()
     val upcomingTasks = mainViewModel.upcomingTasks.collectAsStateWithLifecycle().value ?: emptyList()
+    val tasksNoDueDate = mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle().value ?: emptyList()
 
     val groupedAndFilteredTasks by mainViewModel.groupedAndFilteredTasks.collectAsStateWithLifecycle()
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
@@ -293,6 +294,7 @@ fun MainScreen(
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
                         upcomingTasks = upcomingTasks,
+                        tasksNoDueDate = tasksNoDueDate,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onShowAddTaskDialogChange = {
@@ -321,6 +323,7 @@ fun MainScreen(
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
                         upcomingTasks = upcomingTasks,
+                        tasksNoDueDate = tasksNoDueDate,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onShowAddTaskDialogChange = {

@@ -119,7 +119,6 @@ class NotionRepository @Inject constructor(
             remove(KEY_LAST_SYNC_TIMESTAMP_PLANS)
             remove(KEY_LAST_SYNC_TIMESTAMP_TASKS)
         }
-        Log.d("NotionRepository", "All individual entity sync timestamps cleared.")
     }
 
     fun setNotionApiToken(token: String?) {
@@ -130,7 +129,6 @@ class NotionRepository @Inject constructor(
             sharedPreferences.edit { remove(KEY_USER_NOTION_TOKEN) }
             clearAllDatabaseIds()
             clearAllSyncTimestamps()
-            Log.d("NotionRepository", "Notion API Token cleared (input was null, empty, or whitespace).")
         } else {
             var potentialBearerToken = trimmedToken
             if (!trimmedToken.startsWith("Bearer ", ignoreCase = true)) {
@@ -144,11 +142,9 @@ class NotionRepository @Inject constructor(
                 sharedPreferences.edit { remove(KEY_USER_NOTION_TOKEN) }
                 clearAllDatabaseIds()
                 clearAllSyncTimestamps()
-                Log.d("NotionRepository", "Notion API Token cleared (token was effectively 'Bearer ' followed by blanks).")
             } else {
                 userProvidedNotionApiKey = "Bearer $actualTokenValue"
                 sharedPreferences.edit { putString(KEY_USER_NOTION_TOKEN, userProvidedNotionApiKey) }
-                Log.d("NotionRepository", "Notion API Token set.")
             }
         }
     }
@@ -180,7 +176,6 @@ class NotionRepository @Inject constructor(
         setGoalsDatabaseId(null)
         setPlansDatabaseId(null)
         setTasksDatabaseId(null)
-        Log.d("NotionRepository", "All database IDs cleared.")
     }
 
     fun areAllDatabasesConfigured(): Boolean {
@@ -191,7 +186,6 @@ class NotionRepository @Inject constructor(
 
     private fun getAuthToken(): String? {
         if (!isTokenAvailable()) {
-            Log.w("NotionRepository", "Notion API token is not available. API calls will fail.")
         }
         return userProvidedNotionApiKey
     }
@@ -199,7 +193,6 @@ class NotionRepository @Inject constructor(
     suspend fun listDatabases(): Response<NotionDatabasesListResponse> {
         val token = getAuthToken()
         if (token == null) {
-            Log.e("NotionRepository", "Cannot list databases: Auth token is missing.")
             return Response.error(
                 401, 
                 ResponseBody.create(
@@ -291,6 +284,10 @@ class NotionRepository @Inject constructor(
         return taskDao.getAllTasksWithRelatedNames()
     }
 
+    fun observeTasksNoDueDateWithRelatedNames(): Flow<List<TaskWithRelatedNames>> {
+        return taskDao.observeTasksNoDueDateWithRelatedNames()
+    }
+
     fun observeTodayTasksWithRelatedNames(today: String): Flow<List<TaskWithRelatedNames>> {
         return taskDao.getTodayTasksWithRelatedNames(today)
     }
@@ -318,11 +315,9 @@ class NotionRepository @Inject constructor(
     ) {
         val token = getAuthToken()
         if (token == null) {
-            Log.e("NotionRepository", "Cannot perform full sync for $entityName: Auth token is missing.")
             return
         }
         if (databaseId.isNullOrBlank()) {
-            Log.e("NotionRepository", "Cannot perform full sync for $entityName: Database ID is not configured.")
             return
         }
 
@@ -331,12 +326,10 @@ class NotionRepository @Inject constructor(
         var itemsDeleted = 0
         val notionItemIds = mutableSetOf<String>()
 
-        Log.d("NotionRepository", "Starting full sync for $entityName...")
 
         val response = try {
             fetchNotionData(token, databaseId)
         } catch (e: Exception) {
-            Log.e("NotionRepository", "Exception fetching $entityName (full sync): ${e.message}", e)
             return
         }
 
@@ -368,20 +361,15 @@ class NotionRepository @Inject constructor(
                     itemsDeleted++
                 }
             }
-            Log.d("NotionRepository", "$entityName Full Sync: ${response.body()?.results?.size ?: 0} from Notion. DB -> Inserted: $itemsInserted, Updated: $itemsUpdated, Deleted: $itemsDeleted")
         } else {
-            Log.e("NotionRepository", "Error fetching $entityName (full sync): ${response.code()} - ${response.message()}")
-            Log.e("NotionRepository", "Error body (full sync): ${response.errorBody()?.string()}")
         }
     }
 
     suspend fun fullSync() {
         withContext(Dispatchers.IO) {
             if (!isTokenAvailable() || !areAllDatabasesConfigured()) {
-                Log.w("NotionRepository", "Full sync skipped: Notion API token or DB IDs not available/configured.")
                 return@withContext
             }
-            Log.d("NotionRepository", "Starting FULL data sync from Notion on ${Thread.currentThread().name}")
             fullSyncGoals()
             fullSyncPlans()
             fullSyncTasks()
@@ -389,7 +377,6 @@ class NotionRepository @Inject constructor(
             updateLastSyncTimestamp(ENTITY_GOALS, currentTimestamp)
             updateLastSyncTimestamp(ENTITY_PLANS, currentTimestamp)
             updateLastSyncTimestamp(ENTITY_TASKS, currentTimestamp)
-            Log.d("NotionRepository", "Full sync completed. Updated all last sync timestamps to $currentTimestamp")
             notifyWidgetDataChanged()
         }
     }
@@ -450,10 +437,8 @@ class NotionRepository @Inject constructor(
             val token = getAuthToken()
             val tasksDbId = _tasksDatabaseId.value
             if (token == null || tasksDbId.isNullOrBlank()) {
-                Log.w("NotionRepository", "Incremental sync for tasks skipped: Auth token or Tasks DB ID is missing.")
                 return@withContext
             }
-            Log.d("NotionRepository", "Starting INCREMENTAL sync for tasks from Notion on ${Thread.currentThread().name}")
             val lastSync = getLastSyncTimestamp(ENTITY_TASKS)
             val filter = lastSync?.let {
                 timestamp ->
@@ -485,12 +470,10 @@ class NotionRepository @Inject constructor(
                     }
                     updateLastSyncTimestamp(ENTITY_TASKS, currentTimestamp)
                 } else {
-                    Log.e("NotionRepository", "Error fetching tasks (incremental): ${response.code()} - ${response.message()} - ${response.errorBody()?.string()}"); return@withContext
+                    return@withContext
                 }
-                Log.d("NotionRepository", "Tasks Incremental Sync: $itemsFetched from Notion. DB -> Inserted: $itemsInserted, Updated: $itemsUpdated. Last sync timestamp updated to $currentTimestamp.")
                 if (dataChanged) notifyWidgetDataChanged()
             } catch (e: Exception) {
-                Log.e("NotionRepository", "Exception during incremental sync for tasks: ${e.message}", e)
             }
         }
     }
@@ -499,13 +482,10 @@ class NotionRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             val token = getAuthToken()
             if (token == null) {
-                Log.e("NotionRepository", "Cannot update task status for $taskId: Auth token is missing.")
                 throw Exception("Notion API token not set. Please configure it in settings.")
             }
-            Log.d("NotionRepository", "Attempting to update task $taskId to status '$newStatus'. Local first.")
             val currentTask = taskDao.getTaskByIdDirect(taskId)
             if (currentTask == null) {
-                Log.e("NotionRepository", "Task $taskId not found in local DB for status update.")
                 throw Exception("Task $taskId not found locally, cannot update status.")
             }
 
@@ -513,7 +493,6 @@ class NotionRepository @Inject constructor(
             val locallyUpdatedTask = currentTask.copy(status = newStatus, lastEditedTime = optimisticLastEditedTime)
             taskDao.updateTask(locallyUpdatedTask)
             notifyWidgetDataChanged()
-            Log.d("NotionRepository", "Local task $taskId status updated to '$newStatus' (optimistic lastEditedTime: $optimisticLastEditedTime). Syncing with Notion.")
 
             val propertiesPayload = TaskGeneralUpdatePayload(
                 status = SelectPropertyUpdate(status = SelectOptionUpdate(name = newStatus))
@@ -529,21 +508,16 @@ class NotionRepository @Inject constructor(
                 if (response.isSuccessful) {
                     response.body()?.let { notionPage ->
                         val notionConfirmedTask = notionPage.toDomainTask()
-                        Log.d("NotionRepository", "Notion response for $taskId: status='${notionConfirmedTask.status}', notionLastEditedTime='${notionConfirmedTask.lastEditedTime}'")
                         taskDao.updateTask(notionConfirmedTask)
                         notifyWidgetDataChanged() 
-                        Log.i("NotionRepository", "Successfully synced task $taskId status to '${notionConfirmedTask.status}' with Notion. Local DB updated with Notion response.")
                     } ?: run {
-                        Log.w("NotionRepository", "Notion status update for $taskId successful, but response body was null. Local DB reflects optimistic update with lastEditedTime: $optimisticLastEditedTime.")
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error updating task $taskId status in Notion: ${response.code()} - ${response.message()}. Error body: $errorBody. Local change (optimistic) persists.")
                     throw Exception("Failed to update task $taskId status in Notion (Code: ${response.code()}). Local change was applied with lastEditedTime: $optimisticLastEditedTime.")
                 }
             } catch (e: Exception) {
                 if (!e.message.orEmpty().contains("Failed to update task")) { 
-                    Log.e("NotionRepository", "Exception while syncing task $taskId status update to Notion: ${e.message}. Local change (optimistic) persists.", e)
                 }
                 throw e
             }
@@ -554,13 +528,10 @@ class NotionRepository @Inject constructor(
         withContext(Dispatchers.IO) {
              val token = getAuthToken()
             if (token == null) {
-                Log.e("NotionRepository", "Cannot update task '$name' (ID: $taskId): Auth token is missing.")
                 throw Exception("Notion API token not set. Please configure it in settings.")
             }
-            Log.d("NotionRepository", "Updating task '$name' (ID: $taskId). Local first. Plan: $planId")
             val currentTask = taskDao.getTaskByIdDirect(taskId)
             if (currentTask == null) {
-                Log.e("NotionRepository", "Task $taskId not found in local DB for update.")
                 throw Exception("Task $taskId not found locally, cannot update.")
             }
 
@@ -577,7 +548,6 @@ class NotionRepository @Inject constructor(
             )
             taskDao.updateTask(locallyUpdatedTask)
             notifyWidgetDataChanged()
-            Log.d("NotionRepository", "Local task '$name' (ID: $taskId) updated (optimistic lastEditedTime: $optimisticLastEditedTime). Syncing with Notion.")
 
             val titleProperty = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name))))
             val descriptionProperty = description?.let {
@@ -607,21 +577,16 @@ class NotionRepository @Inject constructor(
                 if (response.isSuccessful) {
                     response.body()?.let { notionPage ->
                         val updatedTaskFromNotion = notionPage.toDomainTask()
-                         Log.d("NotionRepository", "Notion response for updateTask $taskId: notionLastEditedTime='${updatedTaskFromNotion.lastEditedTime}'")
                         taskDao.updateTask(updatedTaskFromNotion)
                         notifyWidgetDataChanged()
-                        Log.d("NotionRepository", "Task '$name' (ID: $taskId) updated successfully in Notion and local DB with Notion's data.")
                     } ?: run {
-                         Log.w("NotionRepository", "Notion update for task '$name' (ID: $taskId) successful, but response body was null. Local DB reflects optimistic update with lastEditedTime: $optimisticLastEditedTime.")
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error updating task '$name' (ID: $taskId) in Notion: ${response.code()} - $errorBody. Local change (optimistic) persists.")
                     throw Exception("Failed to update task '$name' (ID: $taskId) in Notion (Code: ${response.code()}). Local change was applied with lastEditedTime: $optimisticLastEditedTime.")
                 }
             } catch (e: Exception) {
                  if (!e.message.orEmpty().contains("Failed to update task")) {
-                    Log.e("NotionRepository", "Exception syncing task '$name' (ID: $taskId) update to Notion: ${e.message}. Local change (optimistic) persists.", e)
                  }
                 throw e 
             }
@@ -633,10 +598,8 @@ class NotionRepository @Inject constructor(
             val token = getAuthToken()
             val tasksDbId = _tasksDatabaseId.value
             if (token == null || tasksDbId.isNullOrBlank()) {
-                Log.e("NotionRepository", "Cannot create task '$name': Auth token or Tasks DB ID is missing.")
                 throw Exception("Notion API token or Tasks Database ID not set. Please configure it in settings.")
             }
-            Log.d("NotionRepository", "Creating task '$name' in Notion first. Plan: $planId")
 
             val taskPropertiesForCreate = TaskPropertiesForCreate(
                 name = TitleProperty(title = listOf(RichTextObject(text = TextData(content = name)))),
@@ -668,19 +631,15 @@ class NotionRepository @Inject constructor(
                         val newTaskDomain = it.toDomainTask()
                         taskDao.insertTask(newTaskDomain)
                         notifyWidgetDataChanged()
-                        Log.d("NotionRepository", "Task '$name' created successfully in Notion and inserted into local DB. ID: ${newTaskDomain.id}")
                         return@withContext newTaskDomain
                     } ?: run {
-                        Log.e("NotionRepository", "Error creating task '$name': Notion response body was null despite success code.")
                         throw Exception("Failed to create task '$name' in Notion (null response body): ${response.code()}")
                     }
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error creating task '$name' in Notion: ${response.code()} - $errorBody")
                     throw Exception("Failed to create task '$name' in Notion: ${response.code()} - $errorBody")
                 }
             } catch (e: Exception) {
-                Log.e("NotionRepository", "Exception creating task '$name' in Notion: ${e.message}", e)
                 throw e
             }
         }
@@ -690,20 +649,15 @@ class NotionRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             val token = getAuthToken()
             
-            Log.d("NotionRepository", "Attempting to delete task $taskId. Local first.")
-            
             val taskToDelete = taskDao.getTaskByIdDirect(taskId)
             if (taskToDelete == null) {
-                Log.w("NotionRepository", "Task $taskId not found in local DB. Cannot delete.")
                 return@withContext 
             }
 
             taskDao.deleteTaskById(taskId)
             notifyWidgetDataChanged()
-            Log.d("NotionRepository", "Local task $taskId deleted. Syncing deletion with Notion (archiving page).")
 
             if (token == null) { 
-                Log.e("NotionRepository", "Skipping Notion archive for task $taskId because auth token is missing. Local task was deleted.")
                 return@withContext
             }
 
@@ -714,14 +668,11 @@ class NotionRepository @Inject constructor(
                     body = ArchivePageRequest(archived = true) 
                 )
                 if (response.isSuccessful) {
-                    Log.i("NotionRepository", "Successfully archived task $taskId in Notion.")
                 } else {
                     val errorBody = response.errorBody()?.string()
-                    Log.e("NotionRepository", "Error archiving task $taskId in Notion: ${response.code()} - ${response.message()}. Error body: $errorBody. Local deletion persists.")
                     throw Exception("Failed to archive task $taskId in Notion (Code: ${response.code()}). Local task was deleted.")
                 }
             } catch (e: Exception) {
-                Log.e("NotionRepository", "Exception while archiving task $taskId in Notion: ${e.message}. Local task was deleted.", e)
                 throw e
             }
         }

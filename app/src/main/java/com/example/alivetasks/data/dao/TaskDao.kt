@@ -53,6 +53,10 @@ interface TaskDao {
     """)
     fun getAllTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>>
 
+    @SuppressWarnings(RoomWarnings.QUERY_MISMATCH)
+    @Query("SELECT tasks.*, plans.planName AS planName, goals.goalName AS goalName FROM tasks LEFT JOIN plans ON tasks.planId = plans.id LEFT JOIN goals ON plans.goalId = goals.id WHERE tasks.dueStartDate IS NULL OR tasks.dueStartDate = '' ORDER BY tasks.createdTime DESC")
+    fun observeTasksNoDueDateWithRelatedNames(): Flow<List<TaskWithRelatedNames>>
+
     @Query("DELETE FROM tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: String)
 

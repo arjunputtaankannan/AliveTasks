@@ -18,13 +18,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +46,7 @@ fun HomeScreen(
     tasksDue: List<TaskWithRelatedNames>,
     todayTasks: List<TaskWithRelatedNames>,
     upcomingTasks: List<TaskWithRelatedNames>,
+    tasksNoDueDate: List<TaskWithRelatedNames>,
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onShowAddTaskDialogChange: (Boolean) -> Unit
@@ -53,6 +54,7 @@ fun HomeScreen(
     var dueExpanded by remember { mutableStateOf(true) }
     var todayExpanded by remember { mutableStateOf(true) }
     var upcomingExpanded by remember { mutableStateOf(true) }
+    var noDueDateExpanded by remember { mutableStateOf(true) }
 
     val isSyncingTasks by mainViewModel.isSyncingTasks
     val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
@@ -200,6 +202,46 @@ fun HomeScreen(
                                 task = taskWithNames.task,
                                 planName = taskWithNames.planName,
                                 onTaskStatusChange = onTaskStatusChange, 
+                                onEditRequest = { onEditTask(taskWithNames) }
+                            )
+                        }
+                    }
+                }
+
+                if (tasksNoDueDate.isNotEmpty()) {
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .background(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(99.dp)
+                                )
+                                .clip(RoundedCornerShape(99.dp))
+                                .clickable { noDueDateExpanded = !noDueDateExpanded }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Inbox,
+                                contentDescription = "No Due Date Tasks",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "No Due",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    if (noDueDateExpanded) {
+                        items(tasksNoDueDate, key = { "no_due-${it.task.id}" }) { taskWithNames ->
+                            TaskItem(
+                                task = taskWithNames.task,
+                                planName = taskWithNames.planName,
+                                onTaskStatusChange = onTaskStatusChange,
                                 onEditRequest = { onEditTask(taskWithNames) }
                             )
                         }

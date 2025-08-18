@@ -65,6 +65,9 @@ class MainViewModel @Inject constructor(
         notionRepository.observeUpcomingTasksWithRelatedNames(date)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val tasksNoDueDate: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksNoDueDateWithRelatedNames()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     private val _allTasks: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksWithRelatedNames()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
