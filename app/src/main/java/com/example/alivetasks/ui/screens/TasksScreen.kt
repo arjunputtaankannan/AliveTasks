@@ -56,6 +56,11 @@ fun TasksScreen(
             TopAppBar(
                 title = { Text("Tasks") },
                 windowInsets = WindowInsets(0, 0, 0, 0),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ),
                 actions = {
                     IconButton(onClick = { showFilterDialog = true }) {
                         Icon(Icons.Filled.FilterList, contentDescription = "Filter Tasks")
@@ -66,7 +71,8 @@ fun TasksScreen(
                         }
                         DropdownMenu(
                             expanded = showGroupByMenu,
-                            onDismissRequest = { showGroupByMenu = false }
+                            onDismissRequest = { showGroupByMenu = false },
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
                         ) {
                             groupByOptions.forEach { option ->
                                 DropdownMenuItem(
@@ -241,7 +247,7 @@ fun FilterDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text("Filter Tasks") },
+        title = { Text("Filter Tasks", style = MaterialTheme.typography.headlineSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Date Range", style = MaterialTheme.typography.labelMedium)
@@ -268,8 +274,9 @@ fun FilterDialog(
                                     }
                                 }
                             },
-                            colors = OutlinedTextFieldDefaults.colors(
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                 disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                                 disabledBorderColor = MaterialTheme.colorScheme.outline,
                                 disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -299,12 +306,12 @@ fun FilterDialog(
                                     }
                                 }
                             },
-                            colors = TextFieldDefaults.colors(
-                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                                disabledIndicatorColor = MaterialTheme.colorScheme.outline,
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                                disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                                disabledBorderColor = MaterialTheme.colorScheme.outline,
                                 disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledContainerColor = Color.Transparent
+                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
@@ -331,9 +338,25 @@ fun FilterDialog(
                         },
                         dismissButton = {
                             TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-                        }
+                        },
+                        colors = DatePickerDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                        )
                     ) {
-                        DatePicker(state = datePickerState)
+                        DatePicker(
+                            state = datePickerState,
+                            colors = DatePickerDefaults.colors(
+                                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                                titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                headlineContentColor = MaterialTheme.colorScheme.onSurface,
+                                weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                dayContentColor = MaterialTheme.colorScheme.onSurface,
+                                selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
+                                selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+                                todayContentColor = MaterialTheme.colorScheme.primary,
+                                todayDateBorderColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
                     }
                 }
 
@@ -374,7 +397,8 @@ fun FilterDialog(
                     Text("Apply")
                 }
             }
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
     )
 }
 
@@ -388,9 +412,27 @@ fun FilterDropdown(options: List<String>, selectedOption: String, onOptionSelect
             onValueChange = {},
             readOnly = true,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth()
+            modifier = Modifier.menuAnchor().fillMaxWidth(),
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
+                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                focusedLabelColor = MaterialTheme.colorScheme.primary, 
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(
+            expanded = expanded, 
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
+        ) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option) },
