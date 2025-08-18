@@ -83,7 +83,6 @@ class TaskWidgetProvider : AppWidgetProvider() {
 
             val addTaskIntent = Intent(context, MainActivity::class.java).apply {
                 action = ACTION_ADD_TASK
-                // Optionally, add extras to indicate the source or prefill data
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
             }
             val addTaskPendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -93,11 +92,11 @@ class TaskWidgetProvider : AppWidgetProvider() {
             }
             val addTaskPendingIntent = PendingIntent.getActivity(
                 context,
-                appWidgetId + 3, // Ensure unique request code
+                appWidgetId + 3, 
                 addTaskIntent,
                 addTaskPendingIntentFlags
             )
-            views.setOnClickPendingIntent(R.id.btn_add_task, addTaskPendingIntent)
+            views.setOnClickPendingIntent(R.id.btn_add_task_fab, addTaskPendingIntent)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
