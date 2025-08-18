@@ -153,7 +153,7 @@ fun TasksScreen(
                                                 )
                                                 .clip(RoundedCornerShape(99.dp))
                                                 .clickable { expandedStateMap[groupTitle] = !(expandedStateMap[groupTitle] ?: true) }
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                .padding(horizontal = 12.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
