@@ -6,13 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.*
@@ -20,7 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
@@ -141,29 +142,29 @@ fun TasksScreen(
                         groupedTasks.forEach { (groupTitle, tasksInGroup) ->
                             if (tasksInGroup.isNotEmpty()) {
                                 if (currentGroupByOption != GroupByOption.NONE) {
-                                    expandedStateMap.putIfAbsent(groupTitle, true) 
-                                    stickyHeader {
+                                    expandedStateMap.putIfAbsent(groupTitle, true)
+                                    item {
                                         Row(
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f))
+                                                .padding(vertical = 4.dp) 
+                                                .background(
+                                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                                    shape = RoundedCornerShape(99.dp)
+                                                )
+                                                .clip(RoundedCornerShape(99.dp))
                                                 .clickable { expandedStateMap[groupTitle] = !(expandedStateMap[groupTitle] ?: true) }
-                                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                                .padding(horizontal = 8.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
                                                 text = groupTitle,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Icon(
-                                                imageVector = if (expandedStateMap[groupTitle] == true) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                                                contentDescription = if (expandedStateMap[groupTitle] == true) "Collapse" else "Expand",
+                                                fontWeight = FontWeight.Bold
                                             )
                                         }
                                     }
                                 }
-                                if (currentGroupByOption == GroupByOption.NONE || expandedStateMap[groupTitle] == true) {
+                                if (currentGroupByOption == GroupByOption.NONE || (expandedStateMap[groupTitle] == true)) {
                                     items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
                                         TaskItem(
                                             task = taskWithNames.task,
