@@ -204,6 +204,26 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             notionRepository.tasksDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
         }
+        viewModelScope.launch {
+            settingsRepository.filterStartDateFlow.collect { _filterStartDate.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterEndDateFlow.collect { _filterEndDate.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterStatusFlow.collect { _filterStatus.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterPriorityFlow.collect { _filterPriority.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterPlanIdFlow.collect { _filterPlanId.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.groupByOptionFlow.collect { groupByOptionString ->
+                _groupByOption.value = groupByOptionString?.let { GroupByOption.valueOf(it) } ?: GroupByOption.NONE
+            }
+        }
     }
 
     fun loadInitialData() {
@@ -236,6 +256,7 @@ class MainViewModel @Inject constructor(
                 _isLoading.value = true
                 _availableDatabases.value = emptyList()
                 settingsRepository.clearLastSettingsFullSyncTime()
+                settingsRepository.clearAllTaskFiltersAndGroupBy()
                 _isLoading.value = false
             }
         }
@@ -284,18 +305,31 @@ class MainViewModel @Inject constructor(
     fun setFilterDateRange(startDateMillis: Long?, endDateMillis: Long?) {
         _filterStartDate.value = startDateMillis
         _filterEndDate.value = endDateMillis
+        viewModelScope.launch {
+            settingsRepository.updateFilterStartDate(startDateMillis)
+            settingsRepository.updateFilterEndDate(endDateMillis)
+        }
     }
 
     fun setFilterStatus(status: String?) {
         _filterStatus.value = status
+        viewModelScope.launch {
+            settingsRepository.updateFilterStatus(status)
+        }
     }
 
     fun setFilterPriority(priority: String?) {
         _filterPriority.value = priority
+        viewModelScope.launch {
+            settingsRepository.updateFilterPriority(priority)
+        }
     }
 
     fun setFilterPlanId(planId: String?) {
         _filterPlanId.value = planId
+        viewModelScope.launch {
+            settingsRepository.updateFilterPlanId(planId)
+        }
     }
 
     fun clearTaskFilters() {
@@ -305,10 +339,16 @@ class MainViewModel @Inject constructor(
         _filterPriority.value = null
         _filterPlanId.value = null
         _groupByOption.value = GroupByOption.NONE
+        viewModelScope.launch {
+            settingsRepository.clearAllTaskFiltersAndGroupBy()
+        }
     }
 
     fun setGroupByOption(option: GroupByOption) {
         _groupByOption.value = option
+        viewModelScope.launch {
+            settingsRepository.updateGroupByOption(option.name)
+        }
     }
 
     private suspend fun executeOperation(operationName: String, action: suspend () -> Unit) {

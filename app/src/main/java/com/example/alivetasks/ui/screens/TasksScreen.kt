@@ -268,12 +268,11 @@ fun FilterDialog(
                                     }
                                 }
                             },
-                            colors = TextFieldDefaults.colors(
-                                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                                disabledIndicatorColor = MaterialTheme.colorScheme.outline,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                disabledBorderColor = MaterialTheme.colorScheme.outline,
                                 disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledContainerColor = Color.Transparent
+                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                     }
