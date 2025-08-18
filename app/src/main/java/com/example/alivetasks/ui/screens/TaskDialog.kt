@@ -27,17 +27,34 @@ fun TaskDialog(
     onDismissRequest: () -> Unit,
     onSave: (originalTask: Task?, name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) -> Unit,
     onDelete: (String) -> Unit, 
-    plans: List<PlanWithGoalName>
+    plans: List<PlanWithGoalName>,
+    isAddTaskFromWidget: Boolean = false
 ) {
     var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: "") }
     var taskDescription by remember { mutableStateOf(taskToEdit?.task?.taskDescription ?: "") }
     var taskNameError by remember { mutableStateOf<String?>(null) }
 
     var showStartDatePicker by remember { mutableStateOf(false) }
-    var selectedStartDateMillis by remember { mutableStateOf(if (taskToEdit == null) DateUtils.getTodayMillis() else DateUtils.parseUTCStringToMillis(taskToEdit.task.dueStartDate)) }
+    var selectedStartDateMillis by remember {
+        mutableStateOf(
+            if (taskToEdit == null && isAddTaskFromWidget) {
+                DateUtils.getTodayMillis()
+            } else {
+                DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueStartDate)
+            }
+        )
+    }
 
     var showEndDatePicker by remember { mutableStateOf(false) }
-    var selectedEndDateMillis by remember { mutableStateOf(DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueEndDate)) }
+    var selectedEndDateMillis by remember { 
+        mutableStateOf(
+            if (taskToEdit == null && isAddTaskFromWidget) {
+                null 
+            } else {
+                DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueEndDate)
+            }
+        )
+    }
 
     var isPlanDropdownExpanded by remember { mutableStateOf(false) }
     var selectedPlan by remember {

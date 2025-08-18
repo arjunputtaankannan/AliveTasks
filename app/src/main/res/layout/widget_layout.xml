@@ -25,7 +25,20 @@
             android:layout_alignParentStart="true"
             android:layout_centerVertical="true"/>
 
+        <ImageButton
+            android:id="@+id/btn_add_task"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_toStartOf="@id/layout_refresh"
+            android:layout_centerVertical="true"
+            android:layout_marginEnd="8dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:src="@android:drawable/ic_input_add"
+            android:tint="@color/widget_text_color_dimmed"
+            android:contentDescription="@string/add_task_description"/>
+
         <FrameLayout
+            android:id="@+id/layout_refresh"
             android:layout_width="24dp"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"

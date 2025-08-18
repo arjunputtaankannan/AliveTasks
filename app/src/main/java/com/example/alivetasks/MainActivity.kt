@@ -1,6 +1,7 @@
 package com.example.alivetasks
 
 import android.annotation.SuppressLint
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
@@ -67,6 +68,7 @@ import com.example.alivetasks.ui.screens.SettingsScreen
 import com.example.alivetasks.ui.screens.TaskDialog
 import com.example.alivetasks.ui.screens.TasksScreen
 import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -111,18 +113,37 @@ object DateUtils {
 class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
+    private var initialAction: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleIntent(intent)
+
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
 
             AliveTasksTheme(
                 themePreferenceString = themePreference
             ) {
-                MainScreen(mainViewModel = mainViewModel)
+                MainScreen(
+                    mainViewModel = mainViewModel,
+                    initialAction = initialAction,
+                    clearInitialAction = { initialAction = null } )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent?.let {
+            if (it.action == TaskWidgetProvider.ACTION_ADD_TASK) {
+                initialAction = TaskWidgetProvider.ACTION_ADD_TASK
             }
         }
     }
@@ -193,7 +214,11 @@ fun AppBottomNavigationBar(
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(mainViewModel: MainViewModel) {
+fun MainScreen(
+    mainViewModel: MainViewModel,
+    initialAction: String?,
+    clearInitialAction: () -> Unit
+) {
     LaunchedEffect(Unit) {
         mainViewModel.loadInitialData()
     }
@@ -209,6 +234,17 @@ fun MainScreen(mainViewModel: MainViewModel) {
 
     var showTaskDialog by remember { mutableStateOf(false) }
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
+    var isAddTaskFromWidget by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialAction) {
+        if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
+            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME) 
+            taskToEdit = null
+            isAddTaskFromWidget = true
+            showTaskDialog = true
+            clearInitialAction()
+        }
+    }
 
     val bottomNavScreenItems = listOf(
         BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
@@ -225,6 +261,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
     }
 
     val onEditTaskLambda = { task: TaskWithRelatedNames ->
+        isAddTaskFromWidget = false
         taskToEdit = task
         showTaskDialog = true
     }
@@ -259,6 +296,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onShowAddTaskDialogChange = {
+                            isAddTaskFromWidget = false
                             taskToEdit = null
                             showTaskDialog = it
                         }
@@ -272,6 +310,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onAddTaskClicked = {
+                            isAddTaskFromWidget = false
                             taskToEdit = null
                             showTaskDialog = true
                         }
@@ -285,6 +324,7 @@ fun MainScreen(mainViewModel: MainViewModel) {
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onShowAddTaskDialogChange = {
+                            isAddTaskFromWidget = false
                             taskToEdit = null
                             showTaskDialog = it
                         }
@@ -312,7 +352,8 @@ fun MainScreen(mainViewModel: MainViewModel) {
                 mainViewModel.deleteTask(taskId)
                 showTaskDialog = false
             },
-            plans = plans
+            plans = plans,
+            isAddTaskFromWidget = isAddTaskFromWidget
         )
     }
 }

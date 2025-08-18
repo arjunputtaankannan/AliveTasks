@@ -19,6 +19,7 @@ class TaskWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_MANUAL_REFRESH = "com.example.alivetasks.widget.ACTION_MANUAL_REFRESH"
         const val ACTION_RESET_REFRESH_UI = "com.example.alivetasks.widget.ACTION_RESET_REFRESH_UI"
+        const val ACTION_ADD_TASK = "com.example.alivetasks.widget.ACTION_ADD_TASK"
         private const val REFRESH_DELAY_MS = 300L
     }
 
@@ -79,6 +80,24 @@ class TaskWidgetProvider : AppWidgetProvider() {
                 openAppPendingIntentFlags
             )
             views.setOnClickPendingIntent(R.id.tv_widget_title, openAppPendingIntent)
+
+            val addTaskIntent = Intent(context, MainActivity::class.java).apply {
+                action = ACTION_ADD_TASK
+                // Optionally, add extras to indicate the source or prefill data
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            val addTaskPendingIntentFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val addTaskPendingIntent = PendingIntent.getActivity(
+                context,
+                appWidgetId + 3, // Ensure unique request code
+                addTaskIntent,
+                addTaskPendingIntentFlags
+            )
+            views.setOnClickPendingIntent(R.id.btn_add_task, addTaskPendingIntent)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
