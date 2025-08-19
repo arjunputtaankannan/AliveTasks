@@ -83,50 +83,61 @@ fun TasksScreen(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ),
-                actions = {
-                    IconButton(onClick = { showFilterSheet = true }) {
-                        Icon(Icons.Filled.FilterList, contentDescription = "Filter Tasks")
-                    }
-                    Box {
-                        IconButton(onClick = { showGroupByMenu = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Group By")
-                        }
-                        DropdownMenu(
-                            expanded = showGroupByMenu,
-                            onDismissRequest = { showGroupByMenu = false },
-                            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
-                        ) {
-                            groupByOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }) },
-                                    onClick = {
-                                        mainViewModel.setGroupByOption(option)
-                                        showGroupByMenu = false
-                                    },
-                                    trailingIcon = if (currentGroupByOption == option) {
-                                        {
-                                            Icon(
-                                                Icons.Filled.Check,
-                                                contentDescription = "Selected",
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    } else null
-                                )
-                            }
-                        }
-                    }
-                }
+                )
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddTaskClicked,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(Icons.Filled.Add, "Add task")
+                Box {
+                    SmallFloatingActionButton(
+                        onClick = { showGroupByMenu = true },
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ) {
+                        Icon(Icons.Filled.MoreVert, "Group By")
+                    }
+                    DropdownMenu(
+                        expanded = showGroupByMenu,
+                        onDismissRequest = { showGroupByMenu = false },
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
+                    ) {
+                        groupByOptions.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }) },
+                                onClick = {
+                                    mainViewModel.setGroupByOption(option)
+                                    showGroupByMenu = false
+                                },
+                                trailingIcon = if (currentGroupByOption == option) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = "Selected",
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                } else null
+                            )
+                        }
+                    }
+                }
+                SmallFloatingActionButton(
+                    onClick = { showFilterSheet = true },
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Icon(Icons.Filled.FilterList, "Filter Tasks")
+                }
+                FloatingActionButton(
+                    onClick = onAddTaskClicked,
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ) {
+                    Icon(Icons.Filled.Add, "Add task")
+                }
             }
         }
     ) { paddingValues ->
@@ -283,7 +294,7 @@ fun FilterBottomSheetContent(
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
             .imePadding()
-            .heightIn(max = screenHeight * 0.8f) // Prevent sheet from being too tall
+            .heightIn(max = screenHeight * 0.8f) 
     ) {
         Text(
             "Filter Tasks", 
