@@ -1,9 +1,11 @@
 package com.example.alivetasks.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -436,7 +438,8 @@ fun DatabaseSelectionSheetContent(
             "Select Notion Databases",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 20.dp).align(Alignment.CenterHorizontally)
+            modifier = Modifier.padding(bottom = 20.dp),
+            color = MaterialTheme.colorScheme.onSurface
         )
 
         Column(
@@ -469,13 +472,20 @@ fun DatabaseSelectionSheetContent(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onDismissRequest) {
+            OutlinedButton(
+                 onClick = onDismissRequest,
+                 shape = RoundedCornerShape(12.dp),
+                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+            ) {
                 Text("Cancel")
             }
             Spacer(modifier = Modifier.width(12.dp))
             Button(
                 onClick = { onSave(tempGoalsDbId, tempPlansDbId, tempTasksDbId) },
-                enabled = !isLoading || availableDatabases.isNotEmpty()
+                enabled = !isLoading || availableDatabases.isNotEmpty(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
             ) {
                 Text("Save")
             }
@@ -508,6 +518,7 @@ fun DatabaseSelector(
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
+            shape = RoundedCornerShape(12.dp),
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -527,7 +538,7 @@ fun DatabaseSelector(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
+            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
         ) {
             databases.forEach { database ->
                 DropdownMenuItem(

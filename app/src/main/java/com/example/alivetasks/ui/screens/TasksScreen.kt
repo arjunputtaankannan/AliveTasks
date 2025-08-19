@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -297,7 +298,8 @@ fun FilterBottomSheetContent(
             "Filter Tasks", 
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 20.dp).align(Alignment.CenterHorizontally)
+            modifier = Modifier.padding(bottom = 20.dp),
+            color = MaterialTheme.colorScheme.onSurface
         )
         Column(
             modifier = Modifier
@@ -322,6 +324,7 @@ fun FilterBottomSheetContent(
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Start Date") },
+                        shape = RoundedCornerShape(12.dp),
                         trailingIcon = {
                             if (selectedStartDateMillis != null) {
                                 IconButton(onClick = { selectedStartDateMillis = null }) {
@@ -353,6 +356,7 @@ fun FilterBottomSheetContent(
                         enabled = false,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("End Date") },
+                        shape = RoundedCornerShape(12.dp),
                         trailingIcon = {
                             if (selectedEndDateMillis != null) {
                                 IconButton(onClick = { selectedEndDateMillis = null }) {
@@ -435,23 +439,34 @@ fun FilterBottomSheetContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(onClick = {
-                onClearFilters()
-                onDismissRequest()
-            }) {
+            OutlinedButton(
+                onClick = onClearFilters, 
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
                 Text("Clear")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)){
-                TextButton(onClick = onDismissRequest) {
+                OutlinedButton(
+                     onClick = onDismissRequest,
+                     shape = RoundedCornerShape(12.dp),
+                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                ) {
                     Text("Cancel")
                 }
-                Button(onClick = {
-                    val finalStatus = if (status == "Any") null else status
-                    val finalPriority = if (priority == "Any") null else priority
-                    val finalPlanId = if (selectedPlanId == "Any") null else if (selectedPlanId == "None") "None" else selectedPlanId
-                    
-                    onApplyFilters(selectedStartDateMillis, selectedEndDateMillis, finalStatus, finalPriority, finalPlanId)
-                }) {
+                Button(
+                    onClick = {
+                        val finalStatus = if (status == "Any") null else status
+                        val finalPriority = if (priority == "Any") null else priority
+                        val finalPlanId = if (selectedPlanId == "Any") null else if (selectedPlanId == "None") "None" else selectedPlanId
+                        
+                        onApplyFilters(selectedStartDateMillis, selectedEndDateMillis, finalStatus, finalPriority, finalPlanId)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+                ) {
                     Text("Apply")
                 }
             }
@@ -468,8 +483,10 @@ fun FilterDropdown(options: List<String>, selectedOption: String, onOptionSelect
             value = selectedOption,
             onValueChange = {},
             readOnly = true,
+            label = null, 
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.menuAnchor().fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
