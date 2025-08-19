@@ -6,7 +6,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -21,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -32,6 +35,7 @@ import com.google.accompanist.swiperefresh.SwipeRefresh
 import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
 import com.example.alivetasks.DateUtils
 import com.example.alivetasks.GroupByOption
+import android.util.Log
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -45,11 +49,30 @@ fun TasksScreen(
 ) {
     val isSyncingTasks = mainViewModel.isSyncingTasks.value
     val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
-    var showFilterDialog by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showGroupByMenu by remember { mutableStateOf(false) }
     val currentGroupByOption by mainViewModel.groupByOption.collectAsState()
     val groupByOptions = remember { GroupByOption.entries.toTypedArray() }
     val expandedStateMap = remember { mutableStateMapOf<String, Boolean>() }
+
+    LaunchedEffect(showFilterSheet, filterSheetState) {
+        if (showFilterSheet) {
+            try {
+                filterSheetState.show()
+            } catch (e: Exception) {
+                Log.e("TasksScreen", "Error calling filterSheetState.show()", e)
+            }
+        } else {
+            if (filterSheetState.isVisible) {
+                try {
+                    filterSheetState.hide()
+                } catch (e: Exception) {
+                    Log.e("TasksScreen", "Error calling filterSheetState.hide()", e)
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -62,7 +85,7 @@ fun TasksScreen(
                     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 ),
                 actions = {
-                    IconButton(onClick = { showFilterDialog = true }) {
+                    IconButton(onClick = { showFilterSheet = true }) {
                         Icon(Icons.Filled.FilterList, contentDescription = "Filter Tasks")
                     }
                     Box {
@@ -191,34 +214,41 @@ fun TasksScreen(
         }
     }
 
-    if (showFilterDialog) {
-        FilterDialog(
-            plans = plans,
-            currentFilterStartDate = mainViewModel.filterStartDate.collectAsState().value,
-            currentFilterEndDate = mainViewModel.filterEndDate.collectAsState().value,
-            currentFilterStatus = mainViewModel.filterStatus.collectAsState().value,
-            currentFilterPriority = mainViewModel.filterPriority.collectAsState().value,
-            currentFilterPlanId = mainViewModel.filterPlanId.collectAsState().value,
-            onDismissRequest = { showFilterDialog = false },
-            onApplyFilters = {
-                startDate, endDate, status, priority, planId ->
-                mainViewModel.setFilterDateRange(startDate, endDate)
-                mainViewModel.setFilterStatus(status)
-                mainViewModel.setFilterPriority(priority)
-                mainViewModel.setFilterPlanId(planId)
-                showFilterDialog = false
-            },
-            onClearFilters = {
-                mainViewModel.clearTaskFilters()
-                showFilterDialog = false
-            }
-        )
+    if (showFilterSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showFilterSheet = false },
+            sheetState = filterSheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            dragHandle = null
+        ) {
+            FilterBottomSheetContent(
+                plans = plans,
+                currentFilterStartDate = mainViewModel.filterStartDate.collectAsState().value,
+                currentFilterEndDate = mainViewModel.filterEndDate.collectAsState().value,
+                currentFilterStatus = mainViewModel.filterStatus.collectAsState().value,
+                currentFilterPriority = mainViewModel.filterPriority.collectAsState().value,
+                currentFilterPlanId = mainViewModel.filterPlanId.collectAsState().value,
+                onDismissRequest = { showFilterSheet = false },
+                onApplyFilters = {
+                    startDate, endDate, status, priority, planId ->
+                    mainViewModel.setFilterDateRange(startDate, endDate)
+                    mainViewModel.setFilterStatus(status)
+                    mainViewModel.setFilterPriority(priority)
+                    mainViewModel.setFilterPlanId(planId)
+                    showFilterSheet = false
+                },
+                onClearFilters = {
+                    mainViewModel.clearTaskFilters()
+                    showFilterSheet = false
+                }
+            )
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterDialog(
+fun FilterBottomSheetContent(
     plans: List<PlanWithGoalName>,
     currentFilterStartDate: Long?,
     currentFilterEndDate: Long?,
@@ -243,163 +273,182 @@ fun FilterDialog(
     val planOptions = remember(plans) { listOf("Any", "None") + plans.map { it.plan.planName } }
     val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.planName to it.plan.id } }
     val planIdToDisplayMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.id to it.plan.planName } }
+    val scrollState = rememberScrollState()
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
 
-
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = { Text("Filter Tasks", style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Date Range", style = MaterialTheme.typography.labelMedium)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                datePickerTargetIsStart = true
-                                showDatePicker = true
-                            }
-                    ) {
-                        OutlinedTextField(
-                            value = DateUtils.formatMillisToDisplayDate(selectedStartDateMillis),
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Start Date") },
-                            trailingIcon = {
-                                if (selectedStartDateMillis != null) {
-                                    IconButton(onClick = { selectedStartDateMillis = null }) {
-                                        Icon(Icons.Filled.Clear, "Clear Start Date")
-                                    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
+            .imePadding()
+            .heightIn(max = screenHeight * 0.8f) // Prevent sheet from being too tall
+    ) {
+        Text(
+            "Filter Tasks", 
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 20.dp).align(Alignment.CenterHorizontally)
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(16.dp) 
+        ) {
+            Text("Date Range", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            datePickerTargetIsStart = true
+                            showDatePicker = true
+                        }
+                ) {
+                    OutlinedTextField(
+                        value = DateUtils.formatMillisToDisplayDate(selectedStartDateMillis),
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Start Date") },
+                        trailingIcon = {
+                            if (selectedStartDateMillis != null) {
+                                IconButton(onClick = { selectedStartDateMillis = null }) {
+                                    Icon(Icons.Filled.Clear, "Clear Start Date")
                                 }
-                            },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                                disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable {
-                                datePickerTargetIsStart = false
-                                showDatePicker = true
                             }
-                    ) {
-                        OutlinedTextField(
-                            value = DateUtils.formatMillisToDisplayDate(selectedEndDateMillis),
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("End Date") },
-                            trailingIcon = {
-                                if (selectedEndDateMillis != null) {
-                                    IconButton(onClick = { selectedEndDateMillis = null }) {
-                                        Icon(Icons.Filled.Clear, "Clear End Date")
-                                    }
-                                }
-                            },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                                disabledTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                            disabledBorderColor = MaterialTheme.colorScheme.outline,
+                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-
-                if (showDatePicker) {
-                    val initialSelectedDate = if(datePickerTargetIsStart) selectedStartDateMillis else selectedEndDateMillis
-                    val datePickerState = rememberDatePickerState(
-                        initialSelectedDateMillis = initialSelectedDate ?: DateUtils.getTodayMillis(),
-                        yearRange = (2020..2030)
                     )
-                    DatePickerDialog(
-                        onDismissRequest = { showDatePicker = false },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                val pickedDateMillis = datePickerState.selectedDateMillis
-                                if (datePickerTargetIsStart) {
-                                    selectedStartDateMillis = pickedDateMillis
-                                } else {
-                                    selectedEndDateMillis = pickedDateMillis
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            datePickerTargetIsStart = false
+                            showDatePicker = true
+                        }
+                ) {
+                    OutlinedTextField(
+                        value = DateUtils.formatMillisToDisplayDate(selectedEndDateMillis),
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("End Date") },
+                        trailingIcon = {
+                            if (selectedEndDateMillis != null) {
+                                IconButton(onClick = { selectedEndDateMillis = null }) {
+                                    Icon(Icons.Filled.Clear, "Clear End Date")
                                 }
-                                showDatePicker = false
-                            }) { Text("OK") }
+                            }
                         },
-                        dismissButton = {
-                            TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-                        },
-                        colors = DatePickerDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                            disabledBorderColor = MaterialTheme.colorScheme.outline,
+                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    ) {
-                        DatePicker(
-                            state = datePickerState,
-                            colors = DatePickerDefaults.colors(
-                                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                                titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                headlineContentColor = MaterialTheme.colorScheme.onSurface,
-                                weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                dayContentColor = MaterialTheme.colorScheme.onSurface,
-                                selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
-                                selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                                todayContentColor = MaterialTheme.colorScheme.primary,
-                                todayDateBorderColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
+                    )
                 }
-
-                Text("Status", style = MaterialTheme.typography.labelMedium)
-                FilterDropdown(options = statusOptions, selectedOption = status, onOptionSelected = { status = it })
-
-                Text("Priority", style = MaterialTheme.typography.labelMedium)
-                FilterDropdown(options = priorityOptions, selectedOption = priority, onOptionSelected = { priority = it })
-
-                Text("Plan", style = MaterialTheme.typography.labelMedium)
-                FilterDropdown(
-                    options = planOptions,
-                    selectedOption = planIdToDisplayMap[selectedPlanId] ?: "Any",
-                    onOptionSelected = { selectedPlanId = planDisplayToIdMap[it] ?: "Any" }
-                )
             }
-        },
-        confirmButton = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = {
-                    onClearFilters()
-                    onDismissRequest()
-                }) {
-                    Text("Clear")
+
+            if (showDatePicker) {
+                val initialSelectedDate = if(datePickerTargetIsStart) selectedStartDateMillis else selectedEndDateMillis
+                val datePickerState = rememberDatePickerState(
+                    initialSelectedDateMillis = initialSelectedDate ?: DateUtils.getTodayMillis(),
+                    yearRange = (2020..2030)
+                )
+                DatePickerDialog(
+                    onDismissRequest = { showDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val pickedDateMillis = datePickerState.selectedDateMillis
+                            if (datePickerTargetIsStart) {
+                                selectedStartDateMillis = pickedDateMillis
+                            } else {
+                                selectedEndDateMillis = pickedDateMillis
+                            }
+                            showDatePicker = false
+                        }) { Text("OK") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+                    },
+                    colors = DatePickerDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                    )
+                ) {
+                    DatePicker(
+                        state = datePickerState,
+                        colors = DatePickerDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                            titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            headlineContentColor = MaterialTheme.colorScheme.onSurface,
+                            weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            dayContentColor = MaterialTheme.colorScheme.onSurface,
+                            selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
+                            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+                            todayContentColor = MaterialTheme.colorScheme.primary,
+                            todayDateBorderColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            Text("Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            FilterDropdown(options = statusOptions, selectedOption = status, onOptionSelected = { status = it })
+
+            Text("Priority", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            FilterDropdown(options = priorityOptions, selectedOption = priority, onOptionSelected = { priority = it })
+
+            Text("Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            FilterDropdown(
+                options = planOptions,
+                selectedOption = planIdToDisplayMap[selectedPlanId] ?: "Any",
+                onOptionSelected = { selectedPlanId = planDisplayToIdMap[it] ?: "Any" }
+            )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(onClick = {
+                onClearFilters()
+                onDismissRequest()
+            }) {
+                Text("Clear")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)){
                 TextButton(onClick = onDismissRequest) {
                     Text("Cancel")
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = {
+                Button(onClick = {
                     val finalStatus = if (status == "Any") null else status
                     val finalPriority = if (priority == "Any") null else priority
-                    val finalPlanId = if (selectedPlanId == "Any" || selectedPlanId == "None") null else selectedPlanId
+                    val finalPlanId = if (selectedPlanId == "Any") null else if (selectedPlanId == "None") "None" else selectedPlanId
                     
                     onApplyFilters(selectedStartDateMillis, selectedEndDateMillis, finalStatus, finalPriority, finalPlanId)
                 }) {
                     Text("Apply")
                 }
             }
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -431,7 +480,7 @@ fun FilterDropdown(options: List<String>, selectedOption: String, onOptionSelect
         ExposedDropdownMenu(
             expanded = expanded, 
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)).fillMaxWidth()
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
