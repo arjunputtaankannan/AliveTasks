@@ -307,7 +307,6 @@ fun FilterBottomSheetContent(
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(16.dp) 
         ) {
-            Text("Date Range", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier
@@ -418,14 +417,10 @@ fun FilterBottomSheetContent(
                 }
             }
 
-            Text("Status", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            FilterDropdown(options = statusOptions, selectedOption = status, onOptionSelected = { status = it })
-
-            Text("Priority", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            FilterDropdown(options = priorityOptions, selectedOption = priority, onOptionSelected = { priority = it })
-
-            Text("Plan", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            FilterDropdown(label = "Status", options = statusOptions, selectedOption = status, onOptionSelected = { status = it })
+            FilterDropdown(label = "Priority", options = priorityOptions, selectedOption = priority, onOptionSelected = { priority = it })
             FilterDropdown(
+                label = "Plan",
                 options = planOptions,
                 selectedOption = planIdToDisplayMap[selectedPlanId] ?: "Any",
                 onOptionSelected = { selectedPlanId = planDisplayToIdMap[it] ?: "Any" }
@@ -476,14 +471,14 @@ fun FilterBottomSheetContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterDropdown(options: List<String>, selectedOption: String, onOptionSelected: (String) -> Unit) {
+fun FilterDropdown(label: String, options: List<String>, selectedOption: String, onOptionSelected: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
         OutlinedTextField(
             value = selectedOption,
             onValueChange = {},
             readOnly = true,
-            label = null, 
+            label = { Text(label) }, 
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.menuAnchor().fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
