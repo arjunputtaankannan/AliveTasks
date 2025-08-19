@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -538,7 +539,7 @@ fun DatabaseSelector(
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true)
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true).clip(RoundedCornerShape(12.dp))
         ) {
             databases.forEach { database ->
                 DropdownMenuItem(
@@ -547,6 +548,7 @@ fun DatabaseSelector(
                         onDatabaseSelected(database)
                         expanded = false
                     },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
             }
@@ -557,6 +559,7 @@ fun DatabaseSelector(
                         onDatabaseSelected(null)
                         expanded = false
                     },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
             }

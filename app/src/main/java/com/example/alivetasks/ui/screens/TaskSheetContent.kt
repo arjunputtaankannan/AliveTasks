@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -470,12 +471,14 @@ private fun SheetDropdownMenu(
             modifier = Modifier
                 .exposedDropdownSize(true)
                 .heightIn(max = maxDropdownHeight)
-                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)),
+                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
+                .clip(RoundedCornerShape(12.dp)),
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option) },
                     onClick = { onOptionSelected(option) },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
                     colors = MenuDefaults.itemColors(
                         textColor = MaterialTheme.colorScheme.onSurface,
                         leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,

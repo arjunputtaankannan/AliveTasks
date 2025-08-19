@@ -103,7 +103,7 @@ fun TasksScreen(
                     DropdownMenu(
                         expanded = showGroupByMenu,
                         onDismissRequest = { showGroupByMenu = false },
-                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).clip(RoundedCornerShape(12.dp))
                     ) {
                         groupByOptions.forEach { option ->
                             DropdownMenuItem(
@@ -112,6 +112,7 @@ fun TasksScreen(
                                     mainViewModel.setGroupByOption(option)
                                     showGroupByMenu = false
                                 },
+                                modifier = Modifier.clip(RoundedCornerShape(12.dp)),
                                 trailingIcon = if (currentGroupByOption == option) {
                                     {
                                         Icon(
@@ -500,7 +501,7 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
         ExposedDropdownMenu(
             expanded = expanded, 
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true)
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true).clip(RoundedCornerShape(12.dp))
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
@@ -508,7 +509,8 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
                     onClick = {
                         onOptionSelected(option)
                         expanded = false
-                    }
+                    },
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
                 )
             }
         }
