@@ -103,7 +103,7 @@ fun TasksScreen(
                     DropdownMenu(
                         expanded = showGroupByMenu,
                         onDismissRequest = { showGroupByMenu = false },
-                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp))
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
                     ) {
                         groupByOptions.forEach { option ->
                             DropdownMenuItem(
@@ -500,7 +500,7 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
         ExposedDropdownMenu(
             expanded = expanded, 
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)).fillMaxWidth()
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true)
         ) {
             options.forEach { option ->
                 DropdownMenuItem(

@@ -468,9 +468,9 @@ private fun SheetDropdownMenu(
             expanded = expanded,
             onDismissRequest = { onExpandedChange(false) },
             modifier = Modifier
-                .fillMaxWidth()
+                .exposedDropdownSize(true)
                 .heightIn(max = maxDropdownHeight)
-                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)),
+                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)),
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
