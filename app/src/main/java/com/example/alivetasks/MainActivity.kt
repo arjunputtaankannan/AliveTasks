@@ -244,9 +244,6 @@ fun MainScreen(
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp
-
     LaunchedEffect(initialAction) {
         if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
             mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME) 
@@ -370,28 +367,26 @@ fun MainScreen(
             containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
             dragHandle = null
         ) {
-            Box(modifier = Modifier.fillMaxWidth().height(screenHeight * 0.80f)) {
-                TaskSheetContent(
-                    taskToEdit = taskToEdit,
-                    onDismissRequest = { dismissSheetCallback() },
-                    onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
-                        if (originalTask == null) {
-                            mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
-                        } else {
-                            taskToEdit?.let {
-                                mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
-                            }
+            TaskSheetContent(
+                taskToEdit = taskToEdit,
+                onDismissRequest = { dismissSheetCallback() },
+                onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
+                    if (originalTask == null) {
+                        mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
+                    } else {
+                        taskToEdit?.let {
+                            mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
                         }
-                        showBottomSheet = false
-                    },
-                    onDelete = { taskId ->
-                        mainViewModel.deleteTask(taskId)
-                        showBottomSheet = false
-                    },
-                    plans = plans,
-                    isAddTaskFromWidget = isAddTaskFromWidget
-                )
-            }
+                    }
+                    showBottomSheet = false
+                },
+                onDelete = { taskId ->
+                    mainViewModel.deleteTask(taskId)
+                    showBottomSheet = false
+                },
+                plans = plans,
+                isAddTaskFromWidget = isAddTaskFromWidget
+            )
         }
     }
 }
