@@ -118,13 +118,13 @@ object DateUtils {
 class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
-    private var initialAction: String? = null
+    private var initialActionState by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIntent(intent)
+        handleIntent(intent) 
 
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
@@ -134,21 +134,22 @@ class MainActivity : ComponentActivity() {
             ) {
                 MainScreen(
                     mainViewModel = mainViewModel,
-                    initialAction = initialAction,
-                    clearInitialAction = { initialAction = null } )
+                    initialAction = initialActionState,
+                    clearInitialAction = { initialActionState = null })
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent) 
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
         intent?.let {
             if (it.action == TaskWidgetProvider.ACTION_ADD_TASK) {
-                initialAction = TaskWidgetProvider.ACTION_ADD_TASK
+                this.initialActionState = TaskWidgetProvider.ACTION_ADD_TASK
             }
         }
     }
@@ -248,17 +249,11 @@ fun MainScreen(
 
     LaunchedEffect(initialAction) {
         if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
-            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME)
+            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME) 
             taskToEdit = null
             isAddTaskFromWidget = true
             showBottomSheet = true
             clearInitialAction()
-        }
-    }
-
-    LaunchedEffect(sheetState.isVisible) {
-        if (!sheetState.isVisible && showBottomSheet) {
-            showBottomSheet = false
         }
     }
 
@@ -283,9 +278,14 @@ fun MainScreen(
     }
     
     val onAddTaskLambda = { 
-        isAddTaskFromWidget = false
-        taskToEdit = null
-        showBottomSheet = true
+        if (showBottomSheet && isAddTaskFromWidget) {
+            taskToEdit = null 
+            isAddTaskFromWidget = false 
+        } else {
+            isAddTaskFromWidget = false
+            taskToEdit = null
+            showBottomSheet = true
+        }
     }
 
     Scaffold(
