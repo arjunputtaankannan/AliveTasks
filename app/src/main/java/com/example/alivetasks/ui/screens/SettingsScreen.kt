@@ -26,15 +26,18 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,9 +49,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -61,6 +66,7 @@ import com.example.alivetasks.data.notion.service.NotionDatabaseListItem
 import com.example.alivetasks.ui.theme.ThemePreference
 import java.text.SimpleDateFormat
 import java.util.*
+import android.util.Log
 
 @Composable
 fun NotionApiTokenInfoDialog(onDismissRequest: () -> Unit) {
@@ -133,30 +139,56 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     val plansDbId by mainViewModel.plansDatabaseId.collectAsStateWithLifecycle()
     val tasksDbId by mainViewModel.tasksDatabaseId.collectAsStateWithLifecycle()
 
-    var showDatabaseDialog by remember { mutableStateOf(false) }
+    var showDatabaseSheet by remember { mutableStateOf(false) }
+    val databaseSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(isTokenAvailable, Unit) {
         if (isTokenAvailable && availableDatabases.isEmpty() && !isLoadingOverall) {
             mainViewModel.fetchAvailableDatabases()
         }
     }
+    
+    LaunchedEffect(showDatabaseSheet, databaseSheetState) {
+        if (showDatabaseSheet) {
+            try {
+                databaseSheetState.show()
+            } catch (e: Exception) {
+                Log.e("SettingsScreen", "Error calling databaseSheetState.show()", e)
+            }
+        } else {
+            if (databaseSheetState.isVisible) {
+                try {
+                    databaseSheetState.hide()
+                } catch (e: Exception) {
+                    Log.e("SettingsScreen", "Error calling databaseSheetState.hide()", e)
+                }
+            }
+        }
+    }
 
-    if (showDatabaseDialog && isTokenAvailable) {
-        NotionDatabaseSelectionDialog(
-            availableDatabases = availableDatabases,
-            currentGoalsDbId = goalsDbId,
-            currentPlansDbId = plansDbId,
-            currentTasksDbId = tasksDbId,
-            onDismissRequest = { showDatabaseDialog = false },
-            onSave = { goals, plans, tasks ->
-                mainViewModel.setGoalsDatabase(goals)
-                mainViewModel.setPlansDatabase(plans)
-                mainViewModel.setTasksDatabase(tasks)
-                showDatabaseDialog = false
-            },
-            isLoading = isLoadingOverall && availableDatabases.isEmpty(),
-            onFetchDatabases = { mainViewModel.fetchAvailableDatabases() }
-        )
+    if (showDatabaseSheet && isTokenAvailable) {
+        ModalBottomSheet(
+            onDismissRequest = { showDatabaseSheet = false },
+            sheetState = databaseSheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            dragHandle = null
+        ) {
+            DatabaseSelectionSheetContent(
+                availableDatabases = availableDatabases,
+                currentGoalsDbId = goalsDbId,
+                currentPlansDbId = plansDbId,
+                currentTasksDbId = tasksDbId,
+                onDismissRequest = { showDatabaseSheet = false },
+                onSave = { goals, plans, tasks ->
+                    mainViewModel.setGoalsDatabase(goals)
+                    mainViewModel.setPlansDatabase(plans)
+                    mainViewModel.setTasksDatabase(tasks)
+                    showDatabaseSheet = false
+                },
+                isLoading = isLoadingOverall && availableDatabases.isEmpty(),
+                onFetchDatabases = { mainViewModel.fetchAvailableDatabases() }
+            )
+        }
     }
 
     Column(
@@ -285,7 +317,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
 
                 if (isTokenAvailable) {
                     OutlinedButton(
-                        onClick = { showDatabaseDialog = true },
+                        onClick = { showDatabaseSheet = true },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = isTokenAvailable
                     ) {
@@ -378,7 +410,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NotionDatabaseSelectionDialog(
+fun DatabaseSelectionSheetContent(
     availableDatabases: List<NotionDatabaseListItem>,
     currentGoalsDbId: String?,
     currentPlansDbId: String?,
@@ -391,45 +423,67 @@ fun NotionDatabaseSelectionDialog(
     var tempGoalsDbId by remember { mutableStateOf(currentGoalsDbId) }
     var tempPlansDbId by remember { mutableStateOf(currentPlansDbId) }
     var tempTasksDbId by remember { mutableStateOf(currentTasksDbId) }
+    val scrollState = rememberScrollState()
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
 
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = { Text("Select Notion Databases", style = MaterialTheme.typography.headlineSmall) },
-        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (isLoading && availableDatabases.isEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator()
-                    }
-                    Text("Fetching databases...", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
-                } else if (availableDatabases.isEmpty() && !isLoading) {
-                    Text("No databases found or failed to fetch. Ensure your token is correct and try fetching again.", style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = onFetchDatabases, modifier = Modifier.fillMaxWidth()) {
-                        Text("Retry Fetching Databases")
-                    }
-                } else {
-                    DatabaseSelector(availableDatabases, tempGoalsDbId, "Goals Database") { db -> tempGoalsDbId = db?.id }
-                    DatabaseSelector(availableDatabases, tempPlansDbId, "Plans Database") { db -> tempPlansDbId = db?.id }
-                    DatabaseSelector(availableDatabases, tempTasksDbId, "Tasks Database") { db -> tempTasksDbId = db?.id }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
+            .imePadding()
+            .heightIn(max = screenHeight * 0.8f)
+    ) {
+        Text(
+            "Select Notion Databases",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(bottom = 20.dp).align(Alignment.CenterHorizontally)
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scrollState),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (isLoading && availableDatabases.isEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    CircularProgressIndicator()
                 }
+                Text("Fetching databases...", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top=8.dp))
+            } else if (availableDatabases.isEmpty() && !isLoading) {
+                Text("No databases found or failed to fetch. Ensure your token is correct and try fetching again.", style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onFetchDatabases, modifier = Modifier.fillMaxWidth().padding(top=8.dp)) {
+                    Text("Retry Fetching Databases")
+                }
+            } else {
+                DatabaseSelector(availableDatabases, tempGoalsDbId, "Goals Database") { db -> tempGoalsDbId = db?.id }
+                DatabaseSelector(availableDatabases, tempPlansDbId, "Plans Database") { db -> tempPlansDbId = db?.id }
+                DatabaseSelector(availableDatabases, tempTasksDbId, "Tasks Database") { db -> tempTasksDbId = db?.id }
             }
-        },
-        confirmButton = {
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onDismissRequest) {
+                Text("Cancel")
+            }
+            Spacer(modifier = Modifier.width(12.dp))
             Button(
                 onClick = { onSave(tempGoalsDbId, tempPlansDbId, tempTasksDbId) },
                 enabled = !isLoading || availableDatabases.isNotEmpty()
             ) {
                 Text("Save")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismissRequest) {
-                Text("Cancel")
-            }
-        },
-        modifier = Modifier.fillMaxWidth(0.95f)
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -457,7 +511,20 @@ fun DatabaseSelector(
             trailingIcon = {
                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
             },
-            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
+                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                focusedLabelColor = MaterialTheme.colorScheme.primary, 
+                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            ),
             modifier = Modifier.menuAnchor().fillMaxWidth()
         )
         ExposedDropdownMenu(

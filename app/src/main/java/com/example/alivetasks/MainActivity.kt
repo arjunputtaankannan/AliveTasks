@@ -172,7 +172,7 @@ fun AppBottomNavigationBar(
         BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, NotionRepository.ENTITY_TASKS),
         BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
         BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
-        BottomNavigationItem("Settings", Icons.Default.AccountCircle, Icons.Outlined.AccountCircle, "settings_screen")
+        BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
     Column {
         HorizontalDivider(
@@ -256,6 +256,28 @@ fun MainScreen(
             clearInitialAction()
         }
     }
+    
+    LaunchedEffect(showBottomSheet, sheetState) {
+        if (showBottomSheet) {
+            try {
+                sheetState.show()
+            } catch (e: Exception) {
+                Log.e("MainScreen", "Error calling sheetState.show()", e)
+            }
+        } else {
+            if (sheetState.isVisible) {
+                 try {
+                    sheetState.hide()
+                 } catch (e: Exception) {
+                    Log.e("MainScreen", "Error calling sheetState.hide()", e)
+                 }
+            }
+        }
+    }
+
+    val dismissSheetCallback = {
+        showBottomSheet = false
+    }
 
     val bottomNavScreenItems = listOf(
         BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
@@ -278,14 +300,9 @@ fun MainScreen(
     }
     
     val onAddTaskLambda = { 
-        if (showBottomSheet && isAddTaskFromWidget) {
-            taskToEdit = null 
-            isAddTaskFromWidget = false 
-        } else {
-            isAddTaskFromWidget = false
-            taskToEdit = null
-            showBottomSheet = true
-        }
+        isAddTaskFromWidget = false
+        taskToEdit = null
+        showBottomSheet = true
     }
 
     Scaffold(
@@ -348,7 +365,7 @@ fun MainScreen(
 
     if (showBottomSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showBottomSheet = false },
+            onDismissRequest = { dismissSheetCallback() },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
             dragHandle = null
@@ -356,7 +373,7 @@ fun MainScreen(
             Box(modifier = Modifier.fillMaxWidth().height(screenHeight * 0.80f)) {
                 TaskSheetContent(
                     taskToEdit = taskToEdit,
-                    onDismissRequest = { showBottomSheet = false },
+                    onDismissRequest = { dismissSheetCallback() },
                     onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
                         if (originalTask == null) {
                             mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
