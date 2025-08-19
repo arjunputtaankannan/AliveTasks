@@ -8,12 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -150,9 +147,7 @@ fun TaskSheetContent(
                 onValueChange = { taskDescription = it },
                 label = { Text("Description") },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 100.dp),
-                leadingIcon = { Icon(Icons.Filled.Notes, contentDescription = "Description", tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    .fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 maxLines = 5,
                 colors = OutlinedTextFieldDefaults.colors(
@@ -178,16 +173,14 @@ fun TaskSheetContent(
                     label = "Start Date",
                     dateMillis = selectedStartDateMillis,
                     onClick = { showStartDatePicker = true },
-                    onClearDate = { selectedStartDateMillis = null },
-                    icon = Icons.Filled.CalendarToday
+                    onClearDate = { selectedStartDateMillis = null }
                 )
                 ClickableDateDisplay(
                     modifier = Modifier.weight(1f),
                     label = "End Date",
                     dateMillis = selectedEndDateMillis,
                     onClick = { showEndDatePicker = true },
-                    onClearDate = { selectedEndDateMillis = null },
-                    icon = Icons.Filled.EditCalendar
+                    onClearDate = { selectedEndDateMillis = null }
                 )
             }
 
@@ -385,8 +378,7 @@ private fun ClickableDateDisplay(
     label: String,
     dateMillis: Long?,
     onClick: () -> Unit,
-    onClearDate: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector
+    onClearDate: () -> Unit
 ) {
     Box(modifier = modifier.clickable(onClick = onClick)) {
         OutlinedTextField(
@@ -395,7 +387,6 @@ private fun ClickableDateDisplay(
             readOnly = true,
             enabled = false, 
             label = { Text(label) },
-            leadingIcon = { Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             trailingIcon = {
                 if (dateMillis != null) {
                     IconButton(onClick = onClearDate) {
