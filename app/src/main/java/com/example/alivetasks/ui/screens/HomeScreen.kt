@@ -49,7 +49,7 @@ fun HomeScreen(
     tasksNoDueDate: List<TaskWithRelatedNames>,
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
-    onShowAddTaskDialogChange: (Boolean) -> Unit
+    onShowTaskBottomSheetChange: (Boolean) -> Unit
 ) {
     var dueExpanded by remember { mutableStateOf(true) }
     var todayExpanded by remember { mutableStateOf(true) }
@@ -250,7 +250,7 @@ fun HomeScreen(
             }
         }
         FloatingActionButton(
-            onClick = { onShowAddTaskDialogChange(true) },
+            onClick = { onShowTaskBottomSheetChange(true) },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp),

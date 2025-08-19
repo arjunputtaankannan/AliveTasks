@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,10 +43,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,7 +70,7 @@ import com.example.alivetasks.ui.screens.GoalsScreen
 import com.example.alivetasks.ui.screens.HomeScreen
 import com.example.alivetasks.ui.screens.PlansScreen
 import com.example.alivetasks.ui.screens.SettingsScreen
-import com.example.alivetasks.ui.screens.TaskDialog
+import com.example.alivetasks.ui.screens.TaskSheetContent
 import com.example.alivetasks.ui.screens.TasksScreen
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.TaskWidgetProvider
@@ -233,17 +238,27 @@ fun MainScreen(
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
 
-    var showTaskDialog by remember { mutableStateOf(false) }
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
+    var showBottomSheet by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val configuration = LocalConfiguration.current
+    val screenHeight = configuration.screenHeightDp.dp
 
     LaunchedEffect(initialAction) {
         if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
-            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME) 
+            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME)
             taskToEdit = null
             isAddTaskFromWidget = true
-            showTaskDialog = true
+            showBottomSheet = true
             clearInitialAction()
+        }
+    }
+
+    LaunchedEffect(sheetState.isVisible) {
+        if (!sheetState.isVisible && showBottomSheet) {
+            showBottomSheet = false
         }
     }
 
@@ -264,7 +279,13 @@ fun MainScreen(
     val onEditTaskLambda = { task: TaskWithRelatedNames ->
         isAddTaskFromWidget = false
         taskToEdit = task
-        showTaskDialog = true
+        showBottomSheet = true
+    }
+    
+    val onAddTaskLambda = { 
+        isAddTaskFromWidget = false
+        taskToEdit = null
+        showBottomSheet = true
     }
 
     Scaffold(
@@ -297,11 +318,7 @@ fun MainScreen(
                         tasksNoDueDate = tasksNoDueDate,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onShowAddTaskDialogChange = {
-                            isAddTaskFromWidget = false
-                            taskToEdit = null
-                            showTaskDialog = it
-                        }
+                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() }
                     )
                     NotionRepository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
                     NotionRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
@@ -311,11 +328,7 @@ fun MainScreen(
                         plans = plans,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onAddTaskClicked = {
-                            isAddTaskFromWidget = false
-                            taskToEdit = null
-                            showTaskDialog = true
-                        }
+                        onAddTaskClicked = onAddTaskLambda
                     )
                     "settings_screen" -> SettingsScreen(mainViewModel)
                     else -> HomeScreen(
@@ -326,37 +339,42 @@ fun MainScreen(
                         tasksNoDueDate = tasksNoDueDate,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onShowAddTaskDialogChange = {
-                            isAddTaskFromWidget = false
-                            taskToEdit = null
-                            showTaskDialog = it
-                        }
+                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() }
                     )
                 }
             }
         }
     )
 
-    if (showTaskDialog) {
-        TaskDialog(
-            taskToEdit = taskToEdit,
-            onDismissRequest = { showTaskDialog = false },
-            onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
-                if (originalTask == null) {
-                    mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
-                } else {
-                    taskToEdit?.let {
-                        mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
-                    }
-                }
-                showTaskDialog = false
-            },
-            onDelete = { taskId ->
-                mainViewModel.deleteTask(taskId)
-                showTaskDialog = false
-            },
-            plans = plans,
-            isAddTaskFromWidget = isAddTaskFromWidget
-        )
+    if (showBottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showBottomSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            dragHandle = null
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().height(screenHeight * 0.80f)) {
+                TaskSheetContent(
+                    taskToEdit = taskToEdit,
+                    onDismissRequest = { showBottomSheet = false },
+                    onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
+                        if (originalTask == null) {
+                            mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
+                        } else {
+                            taskToEdit?.let {
+                                mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
+                            }
+                        }
+                        showBottomSheet = false
+                    },
+                    onDelete = { taskId ->
+                        mainViewModel.deleteTask(taskId)
+                        showBottomSheet = false
+                    },
+                    plans = plans,
+                    isAddTaskFromWidget = isAddTaskFromWidget
+                )
+            }
+        }
     }
 }
