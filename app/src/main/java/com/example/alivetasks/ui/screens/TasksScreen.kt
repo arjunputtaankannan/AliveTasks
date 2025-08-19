@@ -285,8 +285,6 @@ fun FilterBottomSheetContent(
     val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.planName to it.plan.id } }
     val planIdToDisplayMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.id to it.plan.planName } }
     val scrollState = rememberScrollState()
-    val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp
 
     Column(
         modifier = Modifier
@@ -294,7 +292,6 @@ fun FilterBottomSheetContent(
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
             .imePadding()
-            .heightIn(max = screenHeight * 0.8f) 
     ) {
         Text(
             "Filter Tasks", 
@@ -304,7 +301,7 @@ fun FilterBottomSheetContent(
         )
         Column(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false) 
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(16.dp) 
         ) {

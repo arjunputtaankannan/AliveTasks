@@ -424,8 +424,6 @@ fun DatabaseSelectionSheetContent(
     var tempPlansDbId by remember { mutableStateOf(currentPlansDbId) }
     var tempTasksDbId by remember { mutableStateOf(currentTasksDbId) }
     val scrollState = rememberScrollState()
-    val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp
 
     Column(
         modifier = Modifier
@@ -433,7 +431,6 @@ fun DatabaseSelectionSheetContent(
             .navigationBarsPadding()
             .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
             .imePadding()
-            .heightIn(max = screenHeight * 0.8f)
     ) {
         Text(
             "Select Notion Databases",
@@ -444,7 +441,7 @@ fun DatabaseSelectionSheetContent(
 
         Column(
             modifier = Modifier
-                .weight(1f)
+                .weight(1f, fill = false)
                 .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
