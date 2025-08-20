@@ -22,6 +22,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".widget.SingularNoteInputActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false"
+            android:windowSoftInputMode="stateVisible|adjustResize" />
+
         <receiver android:name=".widget.TaskWidgetProvider"
             android:exported="true">
             <intent-filter>
@@ -36,12 +42,28 @@
             android:name=".widget.TaskWidgetService"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
+        <service
+            android:name=".widget.NoteWidgetScrollService"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
         <receiver
             android:name=".widget.TaskWidgetReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.example.alivetasks.widget.ACTION_TOGGLE_TASK_STATUS" />
             </intent-filter>
+        </receiver>
+
+        <receiver android:name=".widget.NoteWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.alivetasks.widget.ACTION_NOTE_UPDATED" />
+                <action android:name="com.example.alivetasks.widget.ACTION_LAUNCH_INPUT_ACTIVITY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/note_widget_info" />
         </receiver>
 
     </application>
