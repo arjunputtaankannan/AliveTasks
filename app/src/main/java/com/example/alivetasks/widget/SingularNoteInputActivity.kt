@@ -2,6 +2,8 @@ package com.example.alivetasks.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -12,12 +14,14 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageButton
+import android.widget.Toast
 import com.example.alivetasks.R
 
 class SingularNoteInputActivity : Activity() {
 
     private lateinit var noteEditText: EditText
     private lateinit var clearNoteButton: ImageButton
+    private lateinit var copyNoteButton: ImageButton
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,6 +39,7 @@ class SingularNoteInputActivity : Activity() {
 
         noteEditText = findViewById(R.id.singular_note_edit_text)
         clearNoteButton = findViewById(R.id.clear_note_button)
+        copyNoteButton = findViewById(R.id.copy_note_button)
         loadNote()
 
         noteEditText.setOnEditorActionListener { _, actionId, _ ->
@@ -52,18 +57,32 @@ class SingularNoteInputActivity : Activity() {
             noteEditText.setText("")
         }
 
+        copyNoteButton.setOnClickListener {
+            val textToCopy = noteEditText.text.toString()
+            if (textToCopy.isNotEmpty()) {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = ClipData.newPlainText("Copied Note", textToCopy)
+                clipboard.setPrimaryClip(clip)
+                Toast.makeText(this, "Note copied to clipboard", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         noteEditText.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                clearNoteButton.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
+                val isEmpty = s.isNullOrEmpty()
+                clearNoteButton.visibility = if (isEmpty) View.GONE else View.VISIBLE
+                copyNoteButton.visibility = if (isEmpty) View.GONE else View.VISIBLE 
             }
         })
 
         if (savedInstanceState == null) {
             showKeyboard()
         }
-        clearNoteButton.visibility = if (noteEditText.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        val initialTextIsEmpty = noteEditText.text.isNullOrEmpty()
+        clearNoteButton.visibility = if (initialTextIsEmpty) View.GONE else View.VISIBLE
+        copyNoteButton.visibility = if (initialTextIsEmpty) View.GONE else View.VISIBLE 
     }
 
     override fun onResume() {
