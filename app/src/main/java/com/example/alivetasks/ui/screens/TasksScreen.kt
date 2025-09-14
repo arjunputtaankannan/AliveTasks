@@ -210,9 +210,8 @@ fun TasksScreen(
                                     items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
                                         TaskItem(
                                             task = taskWithNames.task,
-                                            planName = taskWithNames.planName,
                                             onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) },
+                                            onEditRequest = { onEditTask(taskWithNames) }
                                         )
                                     }
                                 }

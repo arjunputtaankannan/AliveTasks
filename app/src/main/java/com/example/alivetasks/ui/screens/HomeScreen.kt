@@ -102,7 +102,6 @@ fun HomeScreen(
                         items(tasksDue, key = { "due-${it.task.id}" }) { taskWithNames ->
                             TaskItem(
                                 task = taskWithNames.task,
-                                planName = taskWithNames.planName,
                                 onTaskStatusChange = onTaskStatusChange, 
                                 onEditRequest = { onEditTask(taskWithNames) }
                             )
@@ -152,7 +151,6 @@ fun HomeScreen(
                         items(todayTasks, key = { "today-${it.task.id}" }) { taskWithNames ->
                             TaskItem(
                                 task = taskWithNames.task,
-                                planName = taskWithNames.planName,
                                 onTaskStatusChange = onTaskStatusChange, 
                                 onEditRequest = { onEditTask(taskWithNames) }
                             )
@@ -200,7 +198,6 @@ fun HomeScreen(
                         items(upcomingTasks, key = { "upcoming-${it.task.id}" }) { taskWithNames ->
                             TaskItem(
                                 task = taskWithNames.task,
-                                planName = taskWithNames.planName,
                                 onTaskStatusChange = onTaskStatusChange, 
                                 onEditRequest = { onEditTask(taskWithNames) }
                             )
@@ -240,7 +237,6 @@ fun HomeScreen(
                         items(tasksNoDueDate, key = { "no_due-${it.task.id}" }) { taskWithNames ->
                             TaskItem(
                                 task = taskWithNames.task,
-                                planName = taskWithNames.planName,
                                 onTaskStatusChange = onTaskStatusChange,
                                 onEditRequest = { onEditTask(taskWithNames) }
                             )

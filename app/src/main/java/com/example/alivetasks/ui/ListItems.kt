@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -20,17 +24,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Task 
+import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
-// TaskWithRelatedNames is no longer directly used by TaskItem parameters
+
+@Composable
+fun getPriorityStyle(priorityName: String): Pair<Color, Color> {
+    return when (priorityName) {
+        "Must Do" -> Pair(Color(0xFFE57373), Color.Black)       // Lighter Red, Black text
+        "Should Do" -> Pair(Color(0xFFF3DDCB), Color.Black)     // Lighter Orange, Black text
+        "Nice to Do" -> Pair(Color(0xFF90CAF9), Color.DarkGray)    // Lighter Blue, Black text
+        "Delegate" -> Pair(Color(0xFF616161), Color.White)      // Lighter Gray, Black text
+        "Eliminate" -> Pair(Color(0xFF616161), Color.White)     // Lighter Gray, Black text
+        else -> Pair(Color(0xFF616161), Color.White)            // Lighter Gray, Black text (Default)
+    }
+}
 
 @Composable
 fun TaskItem(
     task: Task,
-    planName: String?,
     onTaskStatusChange: (taskId: String, isDone: Boolean) -> Unit,
     onEditRequest: () -> Unit
 ) {
@@ -38,55 +56,86 @@ fun TaskItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(bottom = 8.dp)
             .clickable { onEditRequest() },
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 0.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconToggleButton(
-                checked = isDone,
-                onCheckedChange = { onTaskStatusChange(task.id, it) }
+        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) { // Keeping existing padding from user's last version
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically 
             ) {
-                Icon(
-                    imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    contentDescription = if (isDone) "Mark as not done" else "Mark as done",
-                    tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    task.taskName,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                task.priority?.let { priority ->
-                    if (priority != "None") {
+                IconToggleButton(
+                    checked = isDone,
+                    onCheckedChange = { onTaskStatusChange(task.id, it) }
+                ) {
+                    Icon(
+                        imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = if (isDone) "Mark as not done" else "Mark as done",
+                        tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(2.dp))
+
+                val taskName = task.taskName
+                val priorityValue = task.priority?.takeIf { it != "None" }
+
+                val annotatedString = buildAnnotatedString {
+                    append(taskName)
+                    priorityValue?.let {
+                        append(" ") 
+                        appendInlineContent("priorityTag", "[$it]")
+                    }
+                }
+
+                val inlineContent = mutableMapOf<String, InlineTextContent>()
+                priorityValue?.let { prioVal ->
+                    val (backgroundColor, textColor) = getPriorityStyle(prioVal)
+                    val tagStyle = MaterialTheme.typography.bodySmall
+                    val density = LocalDensity.current
+
+                    val horizontalPaddingDp = 6.dp
+                    val verticalPaddingDp = 2.dp
+                    
+                    val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
+
+                    // Calculate placeholder height 
+                    val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4) // Adjusted calculation based on previous iterations
+                    val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
+
+                    // Calculate placeholder width (heuristic)
+                    val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f 
+                    val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3) // Adjusted calculation
+                    val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
+
+                    inlineContent["priorityTag"] = InlineTextContent(
+                        placeholder = Placeholder(
+                            width = placeholderWidthSp,
+                            height = placeholderHeightSp,
+                            placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter // Kept from user's last version
+                        )
+                    ) {
                         Text(
-                            "Priority: $priority",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = prioVal,
+                            style = tagStyle,
+                            color = textColor,
+                            modifier = Modifier
+                                .background(
+                                    color = backgroundColor,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = horizontalPaddingDp, vertical = verticalPaddingDp)
                         )
                     }
                 }
-                planName?.let {
-                     Text(
-                        "Plan: $it",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                 task.taskDescription?.let { description ->
-                    Text(
-                        "Desc: ${description.take(50)}${if (description.length > 50) "..." else ""}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                 }
+
+                Text(
+                    text = annotatedString,
+                    style = MaterialTheme.typography.titleMedium,
+                    inlineContent = inlineContent
+                )
             }
         }
     }
@@ -95,12 +144,17 @@ fun TaskItem(
 @Composable
 fun GoalItem(goal: Goal) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(goal.goalName, style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                goal.goalName,
+                style = MaterialTheme.typography.titleMedium
+            )
         }
     }
 }
@@ -108,14 +162,22 @@ fun GoalItem(goal: Goal) {
 @Composable
 fun PlanItem(planWithGoalName: PlanWithGoalName) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(planWithGoalName.plan.planName, style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                planWithGoalName.plan.planName,
+                style = MaterialTheme.typography.titleMedium
+            )
             planWithGoalName.goalName?.let {
-                Text("Goal: $it", style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Goal: $it",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
     }
