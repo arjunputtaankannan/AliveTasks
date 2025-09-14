@@ -37,12 +37,12 @@ import com.example.alivetasks.data.notion.model.PlanWithGoalName
 @Composable
 fun getPriorityStyle(priorityName: String): Pair<Color, Color> {
     return when (priorityName) {
-        "Must Do" -> Pair(Color(0xFFE57373), Color.Black)       // Lighter Red, Black text
-        "Should Do" -> Pair(Color(0xFFF3DDCB), Color.Black)     // Lighter Orange, Black text
-        "Nice to Do" -> Pair(Color(0xFF90CAF9), Color.DarkGray)    // Lighter Blue, Black text
-        "Delegate" -> Pair(Color(0xFF616161), Color.White)      // Lighter Gray, Black text
-        "Eliminate" -> Pair(Color(0xFF616161), Color.White)     // Lighter Gray, Black text
-        else -> Pair(Color(0xFF616161), Color.White)            // Lighter Gray, Black text (Default)
+        "Must Do" -> Pair(Color(0xFFE57373), Color.Black)
+        "Should Do" -> Pair(Color(0xFFF3DDCB), Color.Black)
+        "Nice to Do" -> Pair(Color(0xFF90CAF9), Color.DarkGray)
+        "Delegate" -> Pair(Color(0xFF616161), Color.White)
+        "Eliminate" -> Pair(Color(0xFF616161), Color.White)
+        else -> Pair(Color(0xFF616161), Color.White)
     }
 }
 
@@ -62,7 +62,7 @@ fun TaskItem(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) { // Keeping existing padding from user's last version
+        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically 
@@ -85,7 +85,7 @@ fun TaskItem(
                 val annotatedString = buildAnnotatedString {
                     append(taskName)
                     priorityValue?.let {
-                        append(" ") 
+                        append("  ")
                         appendInlineContent("priorityTag", "[$it]")
                     }
                 }
@@ -100,21 +100,17 @@ fun TaskItem(
                     val verticalPaddingDp = 2.dp
                     
                     val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
-
-                    // Calculate placeholder height 
-                    val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4) // Adjusted calculation based on previous iterations
+                    val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4)
                     val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
-
-                    // Calculate placeholder width (heuristic)
                     val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f 
-                    val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3) // Adjusted calculation
+                    val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3)
                     val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
 
                     inlineContent["priorityTag"] = InlineTextContent(
                         placeholder = Placeholder(
                             width = placeholderWidthSp,
                             height = placeholderHeightSp,
-                            placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter // Kept from user's last version
+                            placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
                         )
                     ) {
                         Text(
