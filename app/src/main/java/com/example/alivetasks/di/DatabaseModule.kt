@@ -1,11 +1,12 @@
 package com.example.alivetasks.di
 
 import android.content.Context
-import androidx.room.Room
+import androidx.room.Room // Keep this import if you ever need direct builder access for other things
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.dao.GoalDao
 import com.example.alivetasks.data.dao.PlanDao
 import com.example.alivetasks.data.dao.TaskDao
+import com.example.alivetasks.data.dao.HabitDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,11 +21,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext appContext: Context): AppDatabase {
-        return Room.databaseBuilder(
-            appContext,
-            AppDatabase::class.java,
-            "alive_tasks_database"
-        ).build()
+        // Use the getDatabase method from AppDatabase which includes migrations
+        return AppDatabase.getDatabase(appContext)
     }
 
     @Provides
@@ -40,5 +38,10 @@ object DatabaseModule {
     @Provides
     fun providePlanDao(appDatabase: AppDatabase): PlanDao {
         return appDatabase.planDao()
+    }
+
+    @Provides
+    fun provideHabitDao(appDatabase: AppDatabase): HabitDao {
+        return appDatabase.habitDao()
     }
 }

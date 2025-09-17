@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alivetasks.data.model.Goal
+import com.example.alivetasks.data.model.Habit // Added Habit import
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
@@ -24,6 +25,7 @@ import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID // Added UUID import
 
 enum class GroupByOption {
     NONE, DATE, PLAN, STATUS, PRIORITY
@@ -75,6 +77,10 @@ class MainViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val plans: StateFlow<List<PlanWithGoalName>> = notionRepository.observePlansWithGoalName()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    // Added Habits StateFlow
+    val habits: StateFlow<List<Habit>> = notionRepository.observeHabits()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val themePreference: StateFlow<String> = settingsRepository.themePreferenceFlow
@@ -231,7 +237,7 @@ class MainViewModel @Inject constructor(
 
     fun loadInitialData() {
         viewModelScope.launch {
-            currentDateFlow.value = LocalDate.now().toString()
+            currentDateFlow.value = LocalDate.now().toString() // Ensure this is the format expected by your date utils
             _notionApiToken.value = notionRepository.getNotionApiToken()
             _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
             _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
@@ -355,13 +361,25 @@ class MainViewModel @Inject constructor(
     }
 
     private suspend fun executeOperation(operationName: String, action: suspend () -> Unit) {
-        if (!_isNotionTokenAvailable.value) {
-            Log.w("MainViewModel", "Skipping $operationName: Notion API Token not available.")
-            return
-        }
-        if (!_areAllDatabasesConfigured.value) {
-            Log.w("MainViewModel", "Skipping $operationName: Databases not configured.")
-            return
+        // For Notion specific operations, keep the checks
+        if (operationName.contains("Notion", ignoreCase = true) || 
+            operationName.startsWith("Full sync") || 
+            operationName.startsWith("Incremental sync") ||
+            operationName.contains("task", ignoreCase = true)) { // Assuming task operations are Notion related
+            if (!_isNotionTokenAvailable.value) {
+                Log.w("MainViewModel", "Skipping $operationName: Notion API Token not available.")
+                // Potentially show a user-facing error or guidance
+                return
+            }
+            if (operationName != "Update task status" && // Status update can happen without full DB config for optimistic update
+                !operationName.startsWith("Create task") && // Create task might also be attempted optimistically or with specific checks
+                !operationName.startsWith("Update task") &&
+                !operationName.startsWith("Delete task") &&
+                !_areAllDatabasesConfigured.value) {
+                Log.w("MainViewModel", "Skipping $operationName: Databases not configured.")
+                // Potentially show a user-facing error or guidance
+                return
+            }
         }
         Log.d("MainViewModel", "Executing $operationName...")
         try {
@@ -369,6 +387,7 @@ class MainViewModel @Inject constructor(
             Log.d("MainViewModel", "$operationName execution successful.")
         } catch (e: Exception) {
             Log.e("MainViewModel", "Error executing $operationName", e)
+            // Potentially show a user-facing error or guidance based on exception type
         }
     }
 
@@ -526,8 +545,9 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
-            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
+             // Specific check for create task
+            if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
                 return@launch
             }
             _isLoading.value = true
@@ -550,8 +570,8 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
-            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
+            if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
                 return@launch
             }
             _isLoading.value = true
@@ -575,8 +595,8 @@ class MainViewModel @Inject constructor(
                 Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
                 return@launch
             }
-            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
+            if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
+                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
                 return@launch
             }
             _isLoading.value = true
@@ -589,6 +609,56 @@ class MainViewModel @Inject constructor(
                 _isLoading.value = false
                 Log.d("MainViewModel", "$operationDescription operation finished.")
             }
+        }
+    }
+
+    // Habit specific methods
+    fun insertHabit(habitName: String) {
+        if (habitName.isBlank()) {
+            Log.w("MainViewModel", "Skipping insertHabit: Habit name is blank.")
+            return
+        }
+        val operationDescription = "Insert habit '$habitName'"
+        viewModelScope.launch {
+            Log.d("MainViewModel", "Starting $operationDescription operation.")
+            val newHabit = Habit(id = UUID.randomUUID().toString(), name = habitName)
+            executeOperation(operationDescription) { // Removed Notion checks for local op
+                notionRepository.insertHabit(newHabit)
+            }
+            Log.d("MainViewModel", "$operationDescription operation finished.")
+        }
+    }
+
+    fun updateHabit(habit: Habit) {
+        val operationDescription = "Update habit '${habit.name}' (ID: ${habit.id})"
+        viewModelScope.launch {
+            Log.d("MainViewModel", "Starting $operationDescription operation.")
+            executeOperation(operationDescription) { // Removed Notion checks for local op
+                notionRepository.updateHabit(habit)
+            }
+            Log.d("MainViewModel", "$operationDescription operation finished.")
+        }
+    }
+
+    fun deleteHabit(habit: Habit) { // Added deleteHabit function
+        val operationDescription = "Delete habit '${habit.name}' (ID: ${habit.id})"
+        viewModelScope.launch {
+            Log.d("MainViewModel", "Starting $operationDescription operation.")
+            executeOperation(operationDescription) { // Removed Notion checks for local op
+                notionRepository.deleteHabit(habit)
+            }
+            Log.d("MainViewModel", "$operationDescription operation finished.")
+        }
+    }
+
+    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) { // Renamed from markHabitAsDoneToday
+        val operationDescription = "Mark habit $habitId as ${if (isDone) "done" else "not done"} for today"
+        viewModelScope.launch {
+            Log.d("MainViewModel", "Starting $operationDescription operation.")
+            executeOperation(operationDescription) { // Removed Notion checks for local op
+                notionRepository.updateHabitCompletionStatus(habitId, isDone)
+            }
+            Log.d("MainViewModel", "$operationDescription operation finished.")
         }
     }
 }

@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.data.model.Habit // Added import
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.repository.NotionRepository
 import com.example.alivetasks.ui.screens.GoalsScreen
@@ -238,6 +239,7 @@ fun MainScreen(
     val groupedAndFilteredTasks by mainViewModel.groupedAndFilteredTasks.collectAsStateWithLifecycle()
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
+    val habits by mainViewModel.habits.collectAsStateWithLifecycle() // Collect habits
 
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
@@ -326,13 +328,15 @@ fun MainScreen(
                 when (selectedEntityType) {
                     NotionRepository.ENTITY_HOME -> HomeScreen(
                         mainViewModel = mainViewModel,
+                        habits = habits, 
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
                         upcomingTasks = upcomingTasks,
                         tasksNoDueDate = tasksNoDueDate,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() }
+                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
+                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus // Fixed this line
                     )
                     NotionRepository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
                     NotionRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
@@ -347,13 +351,15 @@ fun MainScreen(
                     "settings_screen" -> SettingsScreen(mainViewModel)
                     else -> HomeScreen(
                         mainViewModel = mainViewModel,
+                        habits = habits, 
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
                         upcomingTasks = upcomingTasks,
                         tasksNoDueDate = tasksNoDueDate,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() }
+                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
+                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus // And also here for the default case
                     )
                 }
             }

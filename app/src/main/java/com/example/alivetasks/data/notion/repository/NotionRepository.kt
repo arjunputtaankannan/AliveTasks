@@ -10,9 +10,11 @@ import com.example.alivetasks.R
 import com.example.alivetasks.data.dao.GoalDao
 import com.example.alivetasks.data.dao.PlanDao
 import com.example.alivetasks.data.dao.TaskDao
+import com.example.alivetasks.data.dao.HabitDao
 import com.example.alivetasks.data.model.Goal
 import com.example.alivetasks.data.model.Plan
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.notion.model.NotionDatabaseQueryResponse
 import com.example.alivetasks.data.notion.model.NotionGoalPage
 import com.example.alivetasks.data.notion.model.NotionPlanPage
@@ -20,6 +22,7 @@ import com.example.alivetasks.data.notion.model.NotionTaskPage
 import com.example.alivetasks.data.notion.model.PlanWithGoalName
 import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
 import com.example.alivetasks.data.notion.service.NotionApiService
+// ... other service imports ...
 import com.example.alivetasks.data.notion.service.NotionDatabaseListItem
 import com.example.alivetasks.data.notion.service.NotionDatabasesListResponse
 import com.example.alivetasks.data.notion.service.NotionDatabaseQueryBody
@@ -53,6 +56,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.text.SimpleDateFormat
+import java.util.Calendar // Added for date manipulation
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -71,7 +75,8 @@ class NotionRepository @Inject constructor(
     private val notionApiService: NotionApiService,
     private val goalDao: GoalDao,
     private val planDao: PlanDao,
-    private val taskDao: TaskDao
+    private val taskDao: TaskDao,
+    private val habitDao: HabitDao
 ) {
 
     private var userProvidedNotionApiKey: String? = null
@@ -111,6 +116,25 @@ class NotionRepository @Inject constructor(
         _goalsDatabaseId.value = sharedPreferences.getString(KEY_GOALS_DB_ID, null)
         _plansDatabaseId.value = sharedPreferences.getString(KEY_PLANS_DB_ID, null)
         _tasksDatabaseId.value = sharedPreferences.getString(KEY_TASKS_DB_ID, null)
+    }
+    
+    private fun getCurrentDateString(): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        return sdf.format(Date())
+    }
+
+    private fun getYesterdayDateString(): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val calendar = Calendar.getInstance()
+        calendar.add(Calendar.DATE, -1)
+        return sdf.format(calendar.time)
+    }
+
+    private fun getTomorrowDateString(): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val calendar = Calendar.getInstance()
+        calendar.add(Calendar.DATE, 1)
+        return sdf.format(calendar.time)
     }
 
     private fun clearAllSyncTimestamps() {
@@ -300,6 +324,78 @@ class NotionRepository @Inject constructor(
         return taskDao.getUpcomingTasksWithRelatedNames(today)
     }
 
+    // Habit specific methods (Local DB only)
+    fun observeHabits(): Flow<List<Habit>> {
+        return habitDao.getAllHabits()
+    }
+
+    suspend fun insertHabit(habit: Habit) {
+        withContext(Dispatchers.IO) {
+            habitDao.insertHabit(habit)
+        }
+    }
+
+    suspend fun updateHabit(habit: Habit) {
+        withContext(Dispatchers.IO) {
+            habitDao.updateHabit(habit)
+        }
+    }
+
+    suspend fun deleteHabit(habit: Habit) { // Added deleteHabit function
+        withContext(Dispatchers.IO) {
+            habitDao.deleteHabit(habit)
+        }
+    }
+
+    suspend fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) {
+        withContext(Dispatchers.IO) {
+            val habit = habitDao.getHabitByIdDirect(habitId) ?: return@withContext
+            val today = getCurrentDateString()
+            val yesterday = getYesterdayDateString()
+
+            val updatedHabit = if (isDone) {
+                // Mark as done
+                if (habit.lastCompletionDate == today) {
+                    return@withContext // Already marked as done today, no change
+                }
+                val newStreak = if (habit.lastCompletionDate == yesterday) habit.streak + 1 else 1
+                val newMaximumStreak = if (newStreak > habit.maximumStreak) newStreak else habit.maximumStreak
+                habit.copy(
+                    streak = newStreak,
+                    maximumStreak = newMaximumStreak,
+                    lastCompletionDate = today
+                )
+            } else {
+                // Unmark as done (only if it was marked done *today*)
+                if (habit.lastCompletionDate == today) {
+                    // If unmarking today's completion, revert streak based on yesterday's status
+                    // This logic assumes we don't allow unmarking for past dates through this method.
+                    // More complex historical unmarking would need more info (e.g., date to unmark).
+                    val previousDayHabitState = habitDao.getHabitByIdDirect(habitId) // Re-fetch to be safe, though current habit should be fine
+                    val newStreak = if (previousDayHabitState != null && previousDayHabitState.lastCompletionDate == yesterday) {
+                         // If it was done yesterday, the streak before today was (current streak - 1)
+                         // If current streak is 1, it becomes 0. Otherwise, it decrements.
+                         if (habit.streak > 1) habit.streak -1 else 0
+                    } else {
+                        // If it wasn't done yesterday, or no prior state, unmarking today means streak is 0
+                        0
+                    }
+                    // Max streak doesn't decrease when unmarking.
+                    habit.copy(
+                        streak = newStreak,
+                        lastCompletionDate = if (newStreak > 0) yesterday else null // If streak becomes 0, no valid lastCompletionDate
+                    )
+                } else {
+                    // Not marked as done today, so unmarking has no effect on today's status
+                    return@withContext
+                }
+            }
+            habitDao.updateHabit(updatedHabit)
+        }
+    }
+
+
+    // ... fullSyncEntityType and other sync methods remain the same ...
     private suspend fun <N : Any, D : Any> fullSyncEntityType(
         databaseId: String?,
         entityName: String,
