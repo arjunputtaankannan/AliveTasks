@@ -21,23 +21,24 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.DateUtils
-import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.model.PlanWithGoalName // Corrected import
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
+import com.example.alivetasks.data.Plan
+import com.example.alivetasks.data.Task
+// import com.example.alivetasks.data.model.PlanWithGoalName // Removed import
+// import com.example.alivetasks.data.model.TaskWithRelatedNames // Removed import
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskSheetContent(
-    taskToEdit: TaskWithRelatedNames?,
+    taskToEdit: Task?,
     onDismissRequest: () -> Unit,
     onSave: (originalTask: Task?, name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) -> Unit,
     onDelete: (String) -> Unit,
-    plans: List<PlanWithGoalName>,
+    plans: List<Plan>,
     isAddTaskFromWidget: Boolean = false
 ) {
-    var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: "") }
-    var taskDescription by remember { mutableStateOf(taskToEdit?.task?.taskDescription ?: "") }
+    var taskName by remember { mutableStateOf(taskToEdit?.taskName ?: "") }
+    var taskDescription by remember { mutableStateOf(taskToEdit?.taskDescription ?: "") }
     var taskNameError by remember { mutableStateOf<String?>(null) }
 
     var showStartDatePicker by remember { mutableStateOf(false) }
@@ -46,7 +47,7 @@ fun TaskSheetContent(
             if (taskToEdit == null && isAddTaskFromWidget) {
                 DateUtils.getTodayMillis()
             } else {
-                DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueStartDate)
+                DateUtils.parseUTCStringToMillis(taskToEdit?.dueStartDate)
             }
         )
     }
@@ -57,7 +58,7 @@ fun TaskSheetContent(
             if (taskToEdit == null && isAddTaskFromWidget) {
                 null
             } else {
-                DateUtils.parseUTCStringToMillis(taskToEdit?.task?.dueEndDate)
+                DateUtils.parseUTCStringToMillis(taskToEdit?.dueEndDate)
             }
         )
     }
@@ -65,8 +66,8 @@ fun TaskSheetContent(
     var isPlanDropdownExpanded by remember { mutableStateOf(false) }
     var selectedPlan by remember {
         mutableStateOf(
-            if (taskToEdit?.task?.planId != null) {
-                plans.find { it.plan.id == taskToEdit.task.planId }
+            if (taskToEdit?.planId != null) {
+                plans.find { it.id == taskToEdit.planId }
             } else {
                 null
             }
@@ -74,7 +75,7 @@ fun TaskSheetContent(
     }
 
     val priorityOptions = listOf("Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None")
-    var selectedPriority by remember { mutableStateOf(taskToEdit?.task?.priority ?: "None") }
+    var selectedPriority by remember { mutableStateOf(taskToEdit?.priority ?: "None") }
     var isPriorityDropdownExpanded by remember { mutableStateOf(false) }
 
     val configuration = LocalConfiguration.current
@@ -188,11 +189,11 @@ fun TaskSheetContent(
                 label = "Plan",
                 expanded = isPlanDropdownExpanded,
                 onExpandedChange = { isPlanDropdownExpanded = it },
-                selectedValue = selectedPlan?.plan?.planName ?: "None",
-                options = listOf("None") + plans.map { it.plan.planName },
+                selectedValue = selectedPlan?.planName ?: "None", // Changed access
+                options = listOf("None") + plans.map { it.planName }, // Changed access
                 onOptionSelected = {
                     if (it == "None") selectedPlan = null
-                    else selectedPlan = plans.find { p -> p.plan.planName == it }
+                    else selectedPlan = plans.find { p -> p.planName == it } // Changed access
                     isPlanDropdownExpanded = false
                 },
                 leadingIcon = Icons.Filled.PlaylistAddCheck,
@@ -223,7 +224,7 @@ fun TaskSheetContent(
         ) {
             if (taskToEdit != null) {
                 OutlinedButton(
-                    onClick = { onDelete(taskToEdit.task.id) },
+                    onClick = { onDelete(taskToEdit.id) }, // Changed access
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -252,7 +253,7 @@ fun TaskSheetContent(
                             val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
                             val finalDescription = if (taskDescription.isBlank()) null else taskDescription.trim()
                             val finalPriority = if (selectedPriority == "None") null else selectedPriority
-                            onSave(taskToEdit?.task, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.plan?.id, finalPriority)
+                            onSave(taskToEdit, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.id, finalPriority) // Changed originalTask and selectedPlan access
                         }
                     },
                     shape = RoundedCornerShape(12.dp),

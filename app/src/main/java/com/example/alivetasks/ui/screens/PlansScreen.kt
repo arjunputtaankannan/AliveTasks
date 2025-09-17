@@ -12,14 +12,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.data.model.PlanWithGoalName // Corrected import
+import com.example.alivetasks.data.Plan
 import com.example.alivetasks.ui.PlanItem
 // SwipeRefresh imports removed
 
 @Composable
 fun PlansScreen(
     mainViewModel: MainViewModel, // mainViewModel is kept if other local data-related states are needed in the future
-    plans: List<PlanWithGoalName>
+    plans: List<Plan> // Changed type
 ) {
     // SwipeRefresh related states and logic removed
 
@@ -54,8 +54,8 @@ fun PlansScreen(
                 }
             }
         } else {
-            items(plans, key = { it.plan.id }) { planWithGoalName ->
-                PlanItem(planWithGoalName)
+            items(plans, key = { it.id }) { plan -> // Changed key and lambda parameter
+                PlanItem(plan) // Changed argument
             }
         }
     }

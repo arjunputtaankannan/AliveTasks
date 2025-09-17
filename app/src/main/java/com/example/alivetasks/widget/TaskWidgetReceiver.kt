@@ -6,7 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.alivetasks.R
-import com.example.alivetasks.data.repository.LocalDataRepository
+import com.example.alivetasks.data.Repository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +17,7 @@ import javax.inject.Inject
 class TaskWidgetReceiver : BroadcastReceiver() {
 
     @Inject
-    lateinit var localDataRepository: LocalDataRepository
+    lateinit var localDataRepository: Repository
 
     companion object {
         const val ACTION_TOGGLE_TASK_STATUS = "com.example.alivetasks.widget.ACTION_TOGGLE_TASK_STATUS"
@@ -32,7 +32,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
             val shouldBeMarkedDone = intent.getBooleanExtra(EXTRA_IS_DONE, false)
 
             CoroutineScope(Dispatchers.IO).launch {
-                val newStatus = if (shouldBeMarkedDone) LocalDataRepository.STATUS_DONE else LocalDataRepository.STATUS_TODO
+                val newStatus = if (shouldBeMarkedDone) Repository.STATUS_DONE else Repository.STATUS_TODO
                 try {
                     localDataRepository.updateTaskStatus(taskId, newStatus)
                 } catch (e: Exception) {

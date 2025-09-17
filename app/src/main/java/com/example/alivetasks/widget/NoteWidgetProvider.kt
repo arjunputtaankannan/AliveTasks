@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import com.example.alivetasks.R
+import androidx.core.net.toUri
 
 class NoteWidgetProvider : AppWidgetProvider() {
 
@@ -20,7 +21,7 @@ class NoteWidgetProvider : AppWidgetProvider() {
 
             val serviceIntent = Intent(context, NoteWidgetScrollService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+                data = toUri(Intent.URI_INTENT_SCHEME).toUri()
             }
             views.setRemoteAdapter(R.id.widget_note_list_view, serviceIntent)
             views.setEmptyView(R.id.widget_note_list_view, R.id.widget_note_list_view) 

@@ -6,16 +6,9 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.alivetasks.data.dao.GoalDao
-import com.example.alivetasks.data.dao.PlanDao
-import com.example.alivetasks.data.dao.TaskDao
-import com.example.alivetasks.data.dao.HabitDao
-import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.model.Habit
+// Removed old DAO imports
 
-@Database(entities = [Goal::class, Plan::class, Task::class, Habit::class], version = 4, exportSchema = true) // Incremented version to 4
+@Database(entities = [Goal::class, Plan::class, Task::class, Habit::class], version = 4, exportSchema = false) // exportSchema set to false
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun goalDao(): GoalDao
@@ -49,7 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "alive_tasks_database"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4) // Add the new migration
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 .build()
                 INSTANCE = instance
                 instance

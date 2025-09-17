@@ -10,11 +10,11 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
+import com.example.alivetasks.data.Task // Changed import
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 
-internal data class TaskDisplayInfo(val taskItem: TaskWithRelatedNames, val sourceType: String)
+internal data class TaskDisplayInfo(val taskItem: Task, val sourceType: String) // Changed type
 
 class TaskRemoteViewsFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
 
@@ -41,24 +41,24 @@ class TaskRemoteViewsFactory(private val context: Context) : RemoteViewsService.
             val dao = db.taskDao()
             val today = LocalDate.now().toString()
 
-            val todayRawTasks = runBlocking { dao.getTodayTasksWithRelatedNamesDirect(today) }
-            val dueRawTasks = runBlocking { dao.getTasksDueWithRelatedNamesDirect(today) }
+            val todayRawTasks = runBlocking { dao.getTodayTasksForWidget(today) } // Renamed
+            val dueRawTasks = runBlocking { dao.getTasksDueForWidget(today) }     // Renamed
 
             val combinedTasksMap = mutableMapOf<String, TaskDisplayInfo>()
 
             dueRawTasks.forEach {
-                combinedTasksMap[it.task.id] = TaskDisplayInfo(it, "due")
+                combinedTasksMap[it.id] = TaskDisplayInfo(it, "due") // Adjusted access
             }
 
             todayRawTasks.forEach {
-                if (!combinedTasksMap.containsKey(it.task.id)) {
-                    combinedTasksMap[it.task.id] = TaskDisplayInfo(it, "today")
+                if (!combinedTasksMap.containsKey(it.id)) {
+                    combinedTasksMap[it.id] = TaskDisplayInfo(it, "today") // Adjusted access
                 }
             }
             
 displayTasks = combinedTasksMap.values.sortedWith(
-                compareBy<TaskDisplayInfo> { it.taskItem.task.status == "Done" }
-                    .thenBy { getPriorityOrder(it.taskItem.task.priority) }
+                compareBy<TaskDisplayInfo> { it.taskItem.status == "Done" } // Adjusted access
+                    .thenBy { getPriorityOrder(it.taskItem.priority) } // Adjusted access
             )
 
         } catch (e: Exception) {
@@ -89,7 +89,7 @@ displayTasks = combinedTasksMap.values.sortedWith(
                  }
             }
             val taskDisplayInfo = displayTasks[position]
-            val task = taskDisplayInfo.taskItem.task
+            val task = taskDisplayInfo.taskItem // Adjusted access
             val rv = RemoteViews(context.packageName, R.layout.widget_task_item)
             rv.setTextViewText(R.id.task_title, task.taskName)
 
@@ -138,7 +138,7 @@ displayTasks = combinedTasksMap.values.sortedWith(
 
     override fun getItemId(position: Int): Long {
          try {
-            return displayTasks.getOrNull(position)?.taskItem?.task?.id?.hashCode()?.toLong() ?: position.toLong()
+            return displayTasks.getOrNull(position)?.taskItem?.id?.hashCode()?.toLong() ?: position.toLong() // Adjusted access
         } catch (e: Exception) {
             Log.e(tag, "Error in getItemId for position $position: ${e.message}", e)
             return position.toLong() 

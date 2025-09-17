@@ -2,24 +2,17 @@ package com.example.alivetasks.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked // Already in ListItems
+import androidx.compose.material.icons.filled.Star // For HabitItem
+import androidx.compose.material.icons.filled.WorkspacePremium // For HabitItem
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,11 +22,16 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.model.PlanWithGoalName // Corrected import
+import androidx.compose.ui.unit.sp // For HabitItem
+import com.example.alivetasks.data.Task
+import com.example.alivetasks.data.Goal // Added for GoalItem
+import com.example.alivetasks.data.Plan // Added for PlanItem
+import com.example.alivetasks.data.Habit // Added for HabitItem
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+// --- Existing content from ListItems.kt ---
 @Composable
 fun getPriorityStyle(priorityName: String): Pair<Color, Color> {
     return when (priorityName) {
@@ -60,12 +58,11 @@ fun TaskItem(
             .clickable { onEditRequest() },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-//        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically 
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 IconToggleButton(
                     checked = isDone,
@@ -102,7 +99,7 @@ fun TaskItem(
                     val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
                     val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4)
                     val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
-                    val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f 
+                    val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f
                     val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3)
                     val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
 
@@ -144,7 +141,6 @@ fun GoalItem(goal: Goal) {
             .fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-//        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
@@ -156,24 +152,114 @@ fun GoalItem(goal: Goal) {
 }
 
 @Composable
-fun PlanItem(planWithGoalName: PlanWithGoalName) {
+fun PlanItem(plan: Plan) {
     Card(
         modifier = Modifier
             .fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-//        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
-                planWithGoalName.plan.planName,
+                plan.planName,
                 style = MaterialTheme.typography.titleMedium
             )
-            planWithGoalName.goalName?.let {
+            plan.goalName?.let {
                 Text(
                     "Goal: $it",
                     style = MaterialTheme.typography.bodySmall
                 )
+            }
+        }
+    }
+}
+
+
+// Helper function to get current date as YYYY-MM-DD string
+private fun getCurrentDateString(): String {
+    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    return sdf.format(Date())
+}
+
+// Helper to determine if the habit was completed today
+private fun isHabitDoneToday(habit: Habit): Boolean {
+    return habit.lastCompletionDate == getCurrentDateString()
+}
+
+@Composable
+fun HabitItem(
+    habit: Habit,
+    onEditHabit: (Habit) -> Unit,
+    onToggleCompletion: (habitId: String, isDone: Boolean) -> Unit
+) {
+    val doneToday = isHabitDoneToday(habit)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clickable { onEditHabit(habit) },
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = { onToggleCompletion(habit.id, !doneToday) },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = if (doneToday) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                    contentDescription = if (doneToday) "Mark as not done" else "Mark as done",
+                    tint = if (doneToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = habit.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = "Current Streak",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${habit.streak}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 12.sp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        Icons.Filled.WorkspacePremium,
+                        contentDescription = "Max Streak",
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${habit.maximumStreak}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
     }

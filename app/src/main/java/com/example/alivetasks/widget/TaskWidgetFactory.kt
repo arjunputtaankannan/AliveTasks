@@ -5,12 +5,12 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
+import com.example.alivetasks.data.Task // Changed import
 import java.time.LocalDate
 
 class TaskWidgetFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
 
-    private var tasks: List<TaskWithRelatedNames> = emptyList()
+    private var tasks: List<Task> = emptyList() // Changed type
     private var isLoading = true
 
     override fun onCreate() {
@@ -23,15 +23,15 @@ class TaskWidgetFactory(private val context: Context) : RemoteViewsService.Remot
             val db = AppDatabase.getDatabase(context)
             val dao = db.taskDao()
             val today = LocalDate.now().toString()
-            // Assuming getTodayTasksWithRelatedNamesDirect and getTasksDueWithRelatedNamesDirect are suspend functions
+            // Assuming getTodayTasksForWidget and getTasksDueForWidget are suspend functions
             // This factory is not run on a coroutine scope by default, so direct blocking calls might be problematic.
             // For now, let's assume they are either not suspend or handled appropriately elsewhere.
-            val todayTasks = dao.getTodayTasksWithRelatedNamesDirect(today)
-            val dueTasks = dao.getTasksDueWithRelatedNamesDirect(today)
+            val todayTasks = dao.getTodayTasksForWidget(today) // Renamed
+            val dueTasks = dao.getTasksDueForWidget(today)     // Renamed
 
-            val map = linkedMapOf<String, TaskWithRelatedNames>()
-            for (t in todayTasks) map[t.task.id] = t
-            for (t in dueTasks) if (!map.containsKey(t.task.id)) map[t.task.id] = t
+            val map = linkedMapOf<String, Task>() // Changed type
+            for (t in todayTasks) map[t.id] = t      // Changed to t.id and t
+            for (t in dueTasks) if (!map.containsKey(t.id)) map[t.id] = t // Changed to t.id and t
             tasks = map.values.toList()
         } catch (e: Exception) {
             // In case of an error, ensure tasks list is cleared or handled appropriately
@@ -67,11 +67,11 @@ class TaskWidgetFactory(private val context: Context) : RemoteViewsService.Remot
             return rv
         }
 
-        val taskWithNames = tasks[position]
-        rv.setTextViewText(R.id.task_title, taskWithNames.task.taskName)
+        val task = tasks[position] // Changed variable name and type
+        rv.setTextViewText(R.id.task_title, task.taskName) // Changed to task.taskName
         // Configure other elements for the normal task display
         // For example: rv.setViewVisibility(R.id.task_checkbox, View.VISIBLE);
-        // rv.setBoolean(R.id.task_checkbox, "setChecked", taskWithNames.task.status == "Done");
+        // rv.setBoolean(R.id.task_checkbox, "setChecked", task.status == "Done");
         return rv
     }
 
@@ -94,8 +94,7 @@ class TaskWidgetFactory(private val context: Context) : RemoteViewsService.Remot
         }
         if (position < tasks.size) {
             // Assuming task.id is a String. Using its hashCode as a Long ID.
-            // If task.id is already a Long, use that directly for better stability.
-            return tasks[position].task.id.hashCode().toLong()
+            return tasks[position].id.hashCode().toLong() // Changed to tasks[position].id
         }
         return position.toLong() // Fallback, less ideal but needed for safety
     }

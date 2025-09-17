@@ -3,7 +3,6 @@ package com.example.alivetasks.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items // Import items for LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -25,13 +23,11 @@ import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.Delete // Added for delete icon
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,23 +47,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.data.model.Habit
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
+import com.example.alivetasks.data.Habit
+import com.example.alivetasks.data.Task // Changed import
+// import com.example.alivetasks.data.model.TaskWithRelatedNames // Removed import
 import com.example.alivetasks.ui.HabitItem // Import HabitItem
 import com.example.alivetasks.ui.TaskItem
-// import com.google.accompanist.swiperefresh.SwipeRefresh // Removed
-// import com.google.accompanist.swiperefresh.rememberSwipeRefreshState // Removed
 
 @Composable
 fun HomeScreen(
     mainViewModel: MainViewModel,
     habits: List<Habit>,
-    tasksDue: List<TaskWithRelatedNames>,
-    todayTasks: List<TaskWithRelatedNames>,
-    upcomingTasks: List<TaskWithRelatedNames>,
-    tasksNoDueDate: List<TaskWithRelatedNames>,
+    tasksDue: List<Task>,
+    todayTasks: List<Task>,
+    upcomingTasks: List<Task>,
+    tasksNoDueDate: List<Task>,
     onTaskStatusChange: (String, Boolean) -> Unit,
-    onEditTask: (TaskWithRelatedNames) -> Unit,
+    onEditTask: (Task) -> Unit,
     onShowTaskBottomSheetChange: (Boolean) -> Unit,
     onMarkHabitStatusChange: (String, Boolean) -> Unit
 ) {
@@ -83,8 +78,6 @@ fun HomeScreen(
     var habitToEdit by remember { mutableStateOf<Habit?>(null) }
     var editingHabitName by rememberSaveable { mutableStateOf("") }
 
-    // val isSyncingTasks by mainViewModel.isSyncingTasks // Removed
-    // val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks) // Removed
     val tasksDuePresent = tasksDue.isNotEmpty()
 
     if (showAddHabitDialog) {
@@ -130,7 +123,6 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // SwipeRefresh removed
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -248,11 +240,11 @@ fun HomeScreen(
                             }
                             if (dueExpanded) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                tasksDue.forEach { taskWithNames ->
+                                tasksDue.forEach { task -> // Changed variable name and usage
                                     TaskItem(
-                                        task = taskWithNames.task,
+                                        task = task, // Direct usage
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(taskWithNames) }
+                                        onEditRequest = { onEditTask(task) } // Direct usage
                                     )
                                 }
                             }
@@ -303,11 +295,11 @@ fun HomeScreen(
                                     modifier = Modifier.padding(start = 8.dp, top = 8.dp)
                                 )
                             } else {
-                                todayTasks.forEach { taskWithNames ->
+                                todayTasks.forEach { task -> // Changed variable name and usage
                                     TaskItem(
-                                        task = taskWithNames.task,
+                                        task = task, // Direct usage
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(taskWithNames) }
+                                        onEditRequest = { onEditTask(task) } // Direct usage
                                     )
                                 }
                             }
@@ -358,11 +350,11 @@ fun HomeScreen(
                                     modifier = Modifier.padding(start = 8.dp, top = 8.dp)
                                 )
                             } else {
-                                upcomingTasks.forEach { taskWithNames ->
+                                upcomingTasks.forEach { task -> // Changed variable name and usage
                                     TaskItem(
-                                        task = taskWithNames.task,
+                                        task = task, // Direct usage
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(taskWithNames) }
+                                        onEditRequest = { onEditTask(task) } // Direct usage
                                     )
                                 }
                             }
@@ -407,11 +399,11 @@ fun HomeScreen(
                             }
                             if (noDueDateExpanded) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                tasksNoDueDate.forEach { taskWithNames ->
+                                tasksNoDueDate.forEach { task -> // Changed variable name and usage
                                     TaskItem(
-                                        task = taskWithNames.task,
+                                        task = task, // Direct usage
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(taskWithNames) }
+                                        onEditRequest = { onEditTask(task) } // Direct usage
                                     )
                                 }
                             }

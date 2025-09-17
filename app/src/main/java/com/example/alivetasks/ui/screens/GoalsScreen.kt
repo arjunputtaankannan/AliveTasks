@@ -12,7 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.data.model.Goal
+import com.example.alivetasks.data.Goal
 import com.example.alivetasks.ui.GoalItem
 // import com.google.accompanist.swiperefresh.SwipeRefresh // Removed
 // import com.google.accompanist.swiperefresh.rememberSwipeRefreshState // Removed

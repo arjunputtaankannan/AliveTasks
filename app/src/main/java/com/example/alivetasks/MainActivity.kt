@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,13 +26,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Home
@@ -60,13 +57,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.alivetasks.data.model.Habit
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
-import com.example.alivetasks.data.repository.LocalDataRepository // Updated import
+import com.example.alivetasks.data.Repository
+import com.example.alivetasks.data.Task // Changed import
 import com.example.alivetasks.ui.screens.GoalsScreen
 import com.example.alivetasks.ui.screens.HomeScreen
 import com.example.alivetasks.ui.screens.PlansScreen
@@ -169,10 +164,10 @@ fun AppBottomNavigationBar(
     onEntityTypeSelected: (String) -> Unit
 ) {
     val items = listOf(
-        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, LocalDataRepository.ENTITY_HOME),
-        BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, LocalDataRepository.ENTITY_TASKS),
-        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, LocalDataRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, LocalDataRepository.ENTITY_GOALS),
+        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, Repository.ENTITY_HOME),
+        BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, Repository.ENTITY_TASKS),
+        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, Repository.ENTITY_PLANS),
+        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, Repository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
     Column {
@@ -241,14 +236,14 @@ fun MainScreen(
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
     val habits by mainViewModel.habits.collectAsStateWithLifecycle()
 
-    var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
+    var taskToEdit by remember { mutableStateOf<Task?>(null) } // Changed type
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
     var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(initialAction) {
         if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
-            mainViewModel.selectEntityType(LocalDataRepository.ENTITY_HOME)
+            mainViewModel.selectEntityType(Repository.ENTITY_HOME)
             taskToEdit = null
             isAddTaskFromWidget = true
             showBottomSheet = true
@@ -279,10 +274,10 @@ fun MainScreen(
     }
 
     val bottomNavScreenItems = listOf(
-        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, LocalDataRepository.ENTITY_HOME),
-        BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, LocalDataRepository.ENTITY_TASKS),
-        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, LocalDataRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, LocalDataRepository.ENTITY_GOALS),
+        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, Repository.ENTITY_HOME),
+        BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, Repository.ENTITY_TASKS),
+        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, Repository.ENTITY_PLANS),
+        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, Repository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
 
@@ -292,7 +287,7 @@ fun MainScreen(
         mainViewModel.updateTaskStatus(taskId, isDone)
     }
 
-    val onEditTaskLambda = { task: TaskWithRelatedNames ->
+    val onEditTaskLambda = { task: Task -> // Changed type
         isAddTaskFromWidget = false
         taskToEdit = task
         showBottomSheet = true
@@ -306,7 +301,7 @@ fun MainScreen(
 
     Scaffold(
         topBar = {
-            if (selectedEntityType != LocalDataRepository.ENTITY_TASKS) {
+            if (selectedEntityType != Repository.ENTITY_TASKS) {
                  TopAppBar(
                     title = { Text(currentScreenTitle) },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -326,7 +321,7 @@ fun MainScreen(
         content = { paddingValues ->
             Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                 when (selectedEntityType) {
-                    LocalDataRepository.ENTITY_HOME -> HomeScreen(
+                    Repository.ENTITY_HOME -> HomeScreen(
                         mainViewModel = mainViewModel,
                         habits = habits,
                         tasksDue = tasksDue,
@@ -338,9 +333,9 @@ fun MainScreen(
                         onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
                         onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus
                     )
-                    LocalDataRepository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
-                    LocalDataRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
-                    LocalDataRepository.ENTITY_TASKS -> TasksScreen(
+                    Repository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
+                    Repository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
+                    Repository.ENTITY_TASKS -> TasksScreen(
                         mainViewModel = mainViewModel,
                         groupedTasks = groupedAndFilteredTasks,
                         plans = plans,
@@ -374,7 +369,7 @@ fun MainScreen(
             dragHandle = null
         ) {
             TaskSheetContent(
-                taskToEdit = taskToEdit,
+                taskToEdit = taskToEdit, // Type is now Task?
                 onDismissRequest = { dismissSheetCallback() },
                 onSave = { originalTask, name, description, startDateString, endDateString, planId, priority ->
                     val startDateMillis = DateUtils.parseUTCStringToMillis(startDateString)
@@ -382,7 +377,6 @@ fun MainScreen(
                     if (originalTask == null) {
                         mainViewModel.createTask(name, description, startDateMillis, endDateMillis, planId, priority)
                     } else {
-                        // taskToEdit?.task should be the originalTask, ensure it's non-null if originalTask is non-null
                         mainViewModel.updateTask(originalTask, name, description, startDateMillis, endDateMillis, planId, priority)
                     }
                     showBottomSheet = false

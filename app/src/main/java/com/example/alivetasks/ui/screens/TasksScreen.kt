@@ -19,32 +19,30 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.data.model.PlanWithGoalName // Updated import
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
+import com.example.alivetasks.data.Task // Changed import
 import com.example.alivetasks.ui.TaskItem
 // import com.google.accompanist.swiperefresh.SwipeRefresh // Removed
 // import com.google.accompanist.swiperefresh.rememberSwipeRefreshState // Removed
 import com.example.alivetasks.DateUtils
 import com.example.alivetasks.GroupByOption
 import android.util.Log
+import com.example.alivetasks.data.Plan
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TasksScreen(
     mainViewModel: MainViewModel,
-    groupedTasks: Map<String, List<TaskWithRelatedNames>>,
-    plans: List<PlanWithGoalName>,
+    groupedTasks: Map<String, List<Task>>, // Changed type
+    plans: List<Plan>, // Changed type
     onTaskStatusChange: (String, Boolean) -> Unit,
-    onEditTask: (TaskWithRelatedNames) -> Unit,
+    onEditTask: (Task) -> Unit, // Changed type
     onAddTaskClicked: () -> Unit
 ) {
     // val isSyncingTasks = mainViewModel.isSyncingTasks.value // Removed
@@ -202,11 +200,11 @@ fun TasksScreen(
                                 }
                             }
                             if (currentGroupByOption == GroupByOption.NONE || (expandedStateMap[groupTitle] == true)) {
-                                items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
+                                items(tasksInGroup, key = { it.id }) { task -> // Changed key and lambda param
                                     TaskItem(
-                                        task = taskWithNames.task,
+                                        task = task, // Changed argument
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(taskWithNames) }
+                                        onEditRequest = { onEditTask(task) } // Changed argument
                                     )
                                 }
                             }
@@ -255,7 +253,7 @@ fun TasksScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterBottomSheetContent(
-    plans: List<PlanWithGoalName>,
+    plans: List<Plan>, // Changed type
     currentFilterStartDate: Long?,
     currentFilterEndDate: Long?,
     currentFilterStatus: String?,
@@ -276,9 +274,9 @@ fun FilterBottomSheetContent(
 
     val statusOptions = remember { listOf("Any", "To-Do", "In Progress", "Done") } // Updated status options to match LocalDataRepository
     val priorityOptions = remember { listOf("Any", "Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None") }
-    val planOptions = remember(plans) { listOf("Any", "None") + plans.map { it.plan.planName } }
-    val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.planName to it.plan.id } }
-    val planIdToDisplayMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.id to it.plan.planName } }
+    val planOptions = remember(plans) { listOf("Any", "None") + plans.map { it.planName } } // Changed access
+    val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.planName to it.id } } // Changed access
+    val planIdToDisplayMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.id to it.planName } } // Changed access
     val scrollState = rememberScrollState()
 
     Column(

@@ -1,20 +1,11 @@
-package com.example.alivetasks.data.repository
+package com.example.alivetasks.data // Changed package
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.alivetasks.R
-import com.example.alivetasks.data.dao.GoalDao
-import com.example.alivetasks.data.dao.PlanDao
-import com.example.alivetasks.data.dao.TaskDao
-import com.example.alivetasks.data.dao.HabitDao
-import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.model.Habit
-import com.example.alivetasks.data.model.PlanWithGoalName
-import com.example.alivetasks.data.model.TaskWithRelatedNames
+// Removed old DAO imports, they are in the same package now
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -29,12 +20,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Singleton
-class LocalDataRepository @Inject constructor(
+class Repository @Inject constructor( // Changed class name
     @param:ApplicationContext private val context: Context,
-    private val goalDao: GoalDao,
-    private val planDao: PlanDao,
-    private val taskDao: TaskDao,
-    private val habitDao: HabitDao
+    private val goalDao: GoalDao, // Will resolve from the same 'data' package
+    private val planDao: PlanDao, // Will resolve from the same 'data' package
+    private val taskDao: TaskDao, // Will resolve from the same 'data' package
+    private val habitDao: HabitDao // Will resolve from the same 'data' package
 ) {
 
     companion object {
@@ -91,7 +82,7 @@ class LocalDataRepository @Inject constructor(
         return goalDao.getAllGoals()
     }
 
-    fun observePlansWithGoalName(): Flow<List<PlanWithGoalName>> {
+    fun observePlansWithGoalName(): Flow<List<Plan>> {
         return planDao.getAllPlansWithGoalName()
     }
 
@@ -99,29 +90,29 @@ class LocalDataRepository @Inject constructor(
         return planDao.getAllPlans()
     }
 
-    fun observeTasksWithRelatedNames(): Flow<List<TaskWithRelatedNames>> {
-        return taskDao.getAllTasksWithRelatedNames()
+    fun observeAllTasks(): Flow<List<Task>> {
+        return taskDao.observeAllTasks()
     }
 
-    fun observeTasksNoDueDateWithRelatedNames(): Flow<List<TaskWithRelatedNames>> {
-        return taskDao.observeTasksNoDueDateWithRelatedNames()
+    fun observeTasksNoDueDate(): Flow<List<Task>> {
+        return taskDao.observeTasksNoDueDate()
     }
 
-    fun observeTodayTasksWithRelatedNames(todayMillis: Long): Flow<List<TaskWithRelatedNames>> {
-        return taskDao.getTodayTasksWithRelatedNames(
+    fun observeTodayTasks(todayMillis: Long): Flow<List<Task>> {
+        return taskDao.observeTodayTasks(
             SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(todayMillis))
         )
     }
 
-    fun observeTasksDueWithRelatedNames(todayMillis: Long): Flow<List<TaskWithRelatedNames>> {
-         return taskDao.getTasksDueWithRelatedNames(
+    fun observeTasksDue(todayMillis: Long): Flow<List<Task>> {
+         return taskDao.observeTasksDue(
             SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(todayMillis))
         )
     }
 
-    fun observeUpcomingTasksWithRelatedNames(todayMillis: Long): Flow<List<TaskWithRelatedNames>> {
+    fun observeUpcomingTasks(todayMillis: Long): Flow<List<Task>> {
         val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(todayMillis))
-        return taskDao.getUpcomingTasksWithRelatedNames(todayStr)
+        return taskDao.observeUpcomingTasks(todayStr)
     }
 
     // --- Habit Functions (Local DB) ---
@@ -144,7 +135,7 @@ class LocalDataRepository @Inject constructor(
 
     suspend fun updateHabit(habit: Habit) {
         withContext(Dispatchers.IO) {
-            habitDao.updateHabit(habit) // lastUpdatedTime removed as it's not in Habit.kt
+            habitDao.updateHabit(habit)
         }
     }
 
@@ -170,7 +161,6 @@ class LocalDataRepository @Inject constructor(
                     streak = newStreak,
                     maximumStreak = newMaximumStreak,
                     lastCompletionDate = today
-                    // lastUpdatedTime removed
                 )
             } else {
                 if (habit.lastCompletionDate == today) {
@@ -180,9 +170,8 @@ class LocalDataRepository @Inject constructor(
                         Pair(0, null)
                     }
                     habit.copy(
-                        streak = revertedStreak, 
+                        streak = revertedStreak,
                         lastCompletionDate = revertedLastCompletionDate
-                        // lastUpdatedTime removed
                     )
                 } else {
                     return@withContext
@@ -221,7 +210,7 @@ class LocalDataRepository @Inject constructor(
         statusValue: String, priorityValue: String?
     ) {
         withContext(Dispatchers.IO) {
-            val currentTask = taskDao.getTaskByIdDirect(taskId) ?: return@withContext
+            val currentTask = taskDao.getTaskById(taskId) ?: return@withContext
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             val updatedTask = currentTask.copy(
                 taskName = name,
@@ -240,7 +229,7 @@ class LocalDataRepository @Inject constructor(
 
     suspend fun updateTaskStatus(taskId: String, newStatus: String) {
         withContext(Dispatchers.IO) {
-            val task = taskDao.getTaskByIdDirect(taskId)
+            val task = taskDao.getTaskById(taskId)
             if (task != null) {
                 val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
                 val updatedTask = task.copy(
@@ -267,9 +256,8 @@ class LocalDataRepository @Inject constructor(
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             val newGoal = Goal(
                 id = UUID.randomUUID().toString(),
-                goalName = goalNameParam, // Use goalNameParam for clarity
-                // description = goalDescription, // Goal.kt does not have 'description', only 'goalName'
-                status = STATUS_IN_PROGRESS, // Added default status as Goal.kt requires it
+                goalName = goalNameParam,
+                status = STATUS_IN_PROGRESS,
                 createdTime = isoFormatter.format(Date(currentTime)),
                 lastEditedTime = isoFormatter.format(Date(currentTime))
             )
@@ -303,9 +291,8 @@ class LocalDataRepository @Inject constructor(
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             val newPlan = Plan(
                 id = UUID.randomUUID().toString(),
-                planName = planNameParam, // Use planNameParam for clarity
-                // description = planDescription, // Plan.kt does not have 'description', only 'planName'
-                status = STATUS_IN_PROGRESS, // Added default status as Plan.kt requires it
+                planName = planNameParam,
+                status = STATUS_IN_PROGRESS,
                 goalId = goalId,
                 createdTime = isoFormatter.format(Date(currentTime)),
                 lastEditedTime = isoFormatter.format(Date(currentTime))
@@ -328,7 +315,7 @@ class LocalDataRepository @Inject constructor(
 
     suspend fun deletePlan(planId: String) {
         withContext(Dispatchers.IO) {
-            taskDao.deleteTasksByPlanId(planId) // Ensure TaskDao has this method
+            taskDao.deleteTasksByPlanId(planId)
             planDao.deletePlanById(planId)
             notifyWidgetDataChanged()
         }

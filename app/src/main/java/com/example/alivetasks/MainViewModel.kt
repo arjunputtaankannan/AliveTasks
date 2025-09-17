@@ -3,21 +3,18 @@ package com.example.alivetasks
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Habit
-import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.model.PlanWithGoalName // Updated import
-import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
-import com.example.alivetasks.data.repository.LocalDataRepository
-import com.example.alivetasks.data.repository.SettingsRepository
+import com.example.alivetasks.data.Task
+import com.example.alivetasks.data.Goal // Assuming Goal is used directly or through Repository
+import com.example.alivetasks.data.Plan // Assuming Plan is used directly or through Repository
+import com.example.alivetasks.data.Habit // Assuming Habit is used directly or through Repository
+import com.example.alivetasks.data.Repository // Updated import
+import com.example.alivetasks.data.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.example.alivetasks.DateUtils
 import java.text.ParseException
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -31,40 +28,40 @@ enum class GroupByOption {
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val localDataRepository: LocalDataRepository,
+    private val localDataRepository: Repository, // Updated type
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _selectedEntityType = MutableStateFlow(LocalDataRepository.ENTITY_HOME)
+    private val _selectedEntityType = MutableStateFlow(Repository.ENTITY_HOME) // Updated static access
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
 
     private val currentDateMillisFlow = MutableStateFlow(DateUtils.getTodayMillis())
 
-    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = currentDateMillisFlow.flatMapLatest { dateMillis ->
-        localDataRepository.observeTasksDueWithRelatedNames(dateMillis)
+    val tasksDue: StateFlow<List<Task>> = currentDateMillisFlow.flatMapLatest { dateMillis ->
+        localDataRepository.observeTasksDue(dateMillis)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateMillisFlow.flatMapLatest { dateMillis ->
-        localDataRepository.observeTodayTasksWithRelatedNames(dateMillis)
+    val todayTasks: StateFlow<List<Task>> = currentDateMillisFlow.flatMapLatest { dateMillis ->
+        localDataRepository.observeTodayTasks(dateMillis)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateMillisFlow.flatMapLatest { dateMillis ->
-        localDataRepository.observeUpcomingTasksWithRelatedNames(dateMillis)
+    val upcomingTasks: StateFlow<List<Task>> = currentDateMillisFlow.flatMapLatest { dateMillis ->
+        localDataRepository.observeUpcomingTasks(dateMillis)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val tasksNoDueDate: StateFlow<List<TaskWithRelatedNames>> = localDataRepository.observeTasksNoDueDateWithRelatedNames()
+    val tasksNoDueDate: StateFlow<List<Task>> = localDataRepository.observeTasksNoDueDate()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    private val _allTasks: StateFlow<List<TaskWithRelatedNames>> = localDataRepository.observeTasksWithRelatedNames()
+    private val _allTasks: StateFlow<List<Task>> = localDataRepository.observeAllTasks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val goals: StateFlow<List<Goal>> = localDataRepository.observeGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val plans: StateFlow<List<PlanWithGoalName>> = localDataRepository.observePlansWithGoalName()
+    val plans: StateFlow<List<Plan>> = localDataRepository.observePlansWithGoalName()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val allPlansRaw: StateFlow<List<Plan>> = localDataRepository.observePlans()
@@ -98,11 +95,11 @@ class MainViewModel @Inject constructor(
     private val _groupByOption = MutableStateFlow(GroupByOption.NONE)
     val groupByOption: StateFlow<GroupByOption> = _groupByOption.asStateFlow()
 
-    val groupedAndFilteredTasks: StateFlow<Map<String, List<TaskWithRelatedNames>>> = combine(
+    val groupedAndFilteredTasks: StateFlow<Map<String, List<Task>>> = combine(
         _allTasks, _filterStartDate, _filterEndDate, _filterStatus, _filterPriority, _filterPlanId, _groupByOption
     ) { flows ->
         @Suppress("UNCHECKED_CAST")
-        val tasks = flows[0] as List<TaskWithRelatedNames>
+        val tasks = flows[0] as List<Task>
         @Suppress("UNCHECKED_CAST")
         val startDate = flows[1] as Long?
         @Suppress("UNCHECKED_CAST")
@@ -116,8 +113,7 @@ class MainViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val groupBy = flows[6] as GroupByOption
 
-        val filtered = tasks.filter { taskWithNames ->
-            val task = taskWithNames.task
+        val filtered = tasks.filter { task ->
             val taskStartDateMillis = DateUtils.parseUTCStringToMillis(task.dueStartDate)
             val taskEndDateMillis = DateUtils.parseUTCStringToMillis(task.dueEndDate)
 
@@ -137,9 +133,9 @@ class MainViewModel @Inject constructor(
         }
 
         when (groupBy) {
-            GroupByOption.NONE -> mapOf("All Tasks" to filtered.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) })
-            GroupByOption.DATE -> filtered.groupBy { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it.task.dueStartDate)) }
-                .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+            GroupByOption.NONE -> mapOf("All Tasks" to filtered.sortedByDescending { DateUtils.parseUTCStringToMillis(it.dueStartDate ?: it.createdTime) })
+            GroupByOption.DATE -> filtered.groupBy { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it.dueStartDate)) }
+                .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.dueStartDate ?: it.createdTime) }}
                 .toSortedMap(compareByDescending { displayDateKey ->
                     if (displayDateKey == "Not set") {
                         Long.MAX_VALUE
@@ -156,13 +152,13 @@ class MainViewModel @Inject constructor(
                     }
                 })
             GroupByOption.PLAN -> filtered.groupBy { it.planName ?: "No Plan" }
-                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.dueStartDate ?: it.createdTime) }}
                  .toSortedMap()
-            GroupByOption.STATUS -> filtered.groupBy { it.task.status ?: "No Status" }
-                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+            GroupByOption.STATUS -> filtered.groupBy { it.status ?: "No Status" }
+                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.dueStartDate ?: it.createdTime) }}
                  .toSortedMap()
-            GroupByOption.PRIORITY -> filtered.groupBy { it.task.priority ?: "No Priority" }
-                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+            GroupByOption.PRIORITY -> filtered.groupBy { it.priority ?: "No Priority" }
+                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.dueStartDate ?: it.createdTime) }}
                  .toSortedMap()
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
@@ -264,7 +260,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val newStatus = if (isDone) LocalDataRepository.STATUS_DONE else LocalDataRepository.STATUS_IN_PROGRESS
+                val newStatus = if (isDone) Repository.STATUS_DONE else Repository.STATUS_IN_PROGRESS // Updated static access
                 localDataRepository.updateTaskStatus(taskId, newStatus)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error updating task status for $taskId", e)
@@ -278,8 +274,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                // Ensure default status is set if not provided by UI explicitly
-                localDataRepository.createTask(name, description, startDateMillis, endDateMillis, planId, LocalDataRepository.STATUS_TODO, priority)
+                localDataRepository.createTask(name, description, startDateMillis, endDateMillis, planId, Repository.STATUS_TODO, priority) // Updated static access
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error creating task '$name'", e)
             } finally {
@@ -299,7 +294,7 @@ class MainViewModel @Inject constructor(
                     startDateMillis = newStartDateMillis,
                     endDateMillis = newEndDateMillis,
                     planId = newPlanId,
-                    statusValue = taskToUpdate.status, // Status should be from existing task or a new one if changed
+                    statusValue = taskToUpdate.status,
                     priorityValue = newPriority
                 )
             } catch (e: Exception) {
