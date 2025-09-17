@@ -85,7 +85,7 @@ fun HomeScreen(
                                 .padding(bottom = 16.dp),
                             shape = RoundedCornerShape(20.dp),
                             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
+                            border = BorderStroke(0.1.dp, Color(0xFFE57373))
                         ) {
                             Column(modifier = Modifier.padding(all = 16.dp)) {
                                 Row(
