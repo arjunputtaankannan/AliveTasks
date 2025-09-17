@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Goal
 import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
+import com.example.alivetasks.data.model.PlanWithGoalName // Corrected import
 
 @Composable
 fun getPriorityStyle(priorityName: String): Pair<Color, Color> {

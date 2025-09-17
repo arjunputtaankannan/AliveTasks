@@ -10,7 +10,7 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
 import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 

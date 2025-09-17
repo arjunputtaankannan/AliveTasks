@@ -6,7 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
+import com.example.alivetasks.data.model.PlanWithGoalName // Updated import
 import kotlinx.coroutines.flow.Flow
 
 @Dao

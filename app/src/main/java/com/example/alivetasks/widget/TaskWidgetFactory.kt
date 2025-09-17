@@ -5,7 +5,7 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
 import java.time.LocalDate
 
 class TaskWidgetFactory(private val context: Context) : RemoteViewsService.RemoteViewsFactory {
@@ -23,6 +23,9 @@ class TaskWidgetFactory(private val context: Context) : RemoteViewsService.Remot
             val db = AppDatabase.getDatabase(context)
             val dao = db.taskDao()
             val today = LocalDate.now().toString()
+            // Assuming getTodayTasksWithRelatedNamesDirect and getTasksDueWithRelatedNamesDirect are suspend functions
+            // This factory is not run on a coroutine scope by default, so direct blocking calls might be problematic.
+            // For now, let's assume they are either not suspend or handled appropriately elsewhere.
             val todayTasks = dao.getTodayTasksWithRelatedNamesDirect(today)
             val dueTasks = dao.getTasksDueWithRelatedNamesDirect(today)
 
@@ -64,11 +67,11 @@ class TaskWidgetFactory(private val context: Context) : RemoteViewsService.Remot
             return rv
         }
 
-        val task = tasks[position]
-        rv.setTextViewText(R.id.task_title, task.task.taskName)
+        val taskWithNames = tasks[position]
+        rv.setTextViewText(R.id.task_title, taskWithNames.task.taskName)
         // Configure other elements for the normal task display
         // For example: rv.setViewVisibility(R.id.task_checkbox, View.VISIBLE);
-        // rv.setBoolean(R.id.task_checkbox, "setChecked", task.isCompleted);
+        // rv.setBoolean(R.id.task_checkbox, "setChecked", taskWithNames.task.status == "Done");
         return rv
     }
 

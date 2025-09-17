@@ -22,8 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.DateUtils
 import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.PlanWithGoalName // Corrected import
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -28,11 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.PlanWithGoalName // Updated import
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
 import com.example.alivetasks.ui.TaskItem
-import com.google.accompanist.swiperefresh.SwipeRefresh
-import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
+// import com.google.accompanist.swiperefresh.SwipeRefresh // Removed
+// import com.google.accompanist.swiperefresh.rememberSwipeRefreshState // Removed
 import com.example.alivetasks.DateUtils
 import com.example.alivetasks.GroupByOption
 import android.util.Log
@@ -47,8 +47,8 @@ fun TasksScreen(
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddTaskClicked: () -> Unit
 ) {
-    val isSyncingTasks = mainViewModel.isSyncingTasks.value
-    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
+    // val isSyncingTasks = mainViewModel.isSyncingTasks.value // Removed
+    // val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks) // Removed
     var showFilterSheet by remember { mutableStateOf(false) }
     val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showGroupByMenu by remember { mutableStateOf(false) }
@@ -143,80 +143,75 @@ fun TasksScreen(
         }
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            SwipeRefresh(
-                state = swipeRefreshState,
-                onRefresh = { mainViewModel.triggerFullSyncTasks() },
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (groupedTasks.isEmpty() && !isSyncingTasks) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 32.dp, vertical = 64.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Inbox,
-                            contentDescription = "No tasks",
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "No tasks found.\nPull down to refresh or add a new task.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            top = 8.dp,
-                            bottom = 72.dp, 
-                            start = 16.dp,
-                            end = 16.dp
-                        ),
-                    ) {
-                        groupedTasks.forEach { (groupTitle, tasksInGroup) ->
-                            if (tasksInGroup.isNotEmpty()) {
-                                if (currentGroupByOption != GroupByOption.NONE) {
-                                    expandedStateMap.putIfAbsent(groupTitle, true)
-                                    item {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(vertical = 4.dp) 
-                                                .background(
-                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                    shape = RoundedCornerShape(99.dp)
-                                                )
-                                                .clip(RoundedCornerShape(99.dp))
-                                                .clickable { expandedStateMap[groupTitle] = !(expandedStateMap[groupTitle] ?: true) }
-                                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = groupTitle,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
+            // SwipeRefresh removed
+            if (groupedTasks.isEmpty()) { // Simplified condition
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp, vertical = 64.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Inbox,
+                        contentDescription = "No tasks",
+                        modifier = Modifier.size(64.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "No tasks found.\nAdd a new task or adjust your filters.", // Updated text
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        top = 8.dp,
+                        bottom = 72.dp,
+                        start = 16.dp,
+                        end = 16.dp
+                    ),
+                ) {
+                    groupedTasks.forEach { (groupTitle, tasksInGroup) ->
+                        if (tasksInGroup.isNotEmpty()) {
+                            if (currentGroupByOption != GroupByOption.NONE) {
+                                expandedStateMap.putIfAbsent(groupTitle, true)
+                                item {
+                                    Row(
+                                        modifier = Modifier
+                                            .padding(vertical = 4.dp)
+                                            .background(
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                shape = RoundedCornerShape(99.dp)
                                             )
-                                        }
-                                    }
-                                }
-                                if (currentGroupByOption == GroupByOption.NONE || (expandedStateMap[groupTitle] == true)) {
-                                    items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
-                                        TaskItem(
-                                            task = taskWithNames.task,
-                                            onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) }
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .clickable { expandedStateMap[groupTitle] = !(expandedStateMap[groupTitle] ?: true) }
+                                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = groupTitle,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
-                                if (currentGroupByOption != GroupByOption.NONE && groupedTasks.size > 1 && groupTitle != groupedTasks.keys.last()) {
-                                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                            }
+                            if (currentGroupByOption == GroupByOption.NONE || (expandedStateMap[groupTitle] == true)) {
+                                items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
+                                    TaskItem(
+                                        task = taskWithNames.task,
+                                        onTaskStatusChange = onTaskStatusChange,
+                                        onEditRequest = { onEditTask(taskWithNames) }
+                                    )
                                 }
+                            }
+                            if (currentGroupByOption != GroupByOption.NONE && groupedTasks.size > 1 && groupTitle != groupedTasks.keys.last()) {
+                                item { Spacer(modifier = Modifier.height(16.dp)) }
                             }
                         }
                     }
@@ -279,7 +274,7 @@ fun FilterBottomSheetContent(
     var priority by remember { mutableStateOf(currentFilterPriority ?: "Any") }
     var selectedPlanId by remember { mutableStateOf(currentFilterPlanId ?: "Any") }
 
-    val statusOptions = remember { listOf("Any", "Not started", "In progress", "Done") }
+    val statusOptions = remember { listOf("Any", "To-Do", "In Progress", "Done") } // Updated status options to match LocalDataRepository
     val priorityOptions = remember { listOf("Any", "Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None") }
     val planOptions = remember(plans) { listOf("Any", "None") + plans.map { it.plan.planName } }
     val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.planName to it.plan.id } }
@@ -294,7 +289,7 @@ fun FilterBottomSheetContent(
             .imePadding()
     ) {
         Text(
-            "Filter Tasks", 
+            "Filter Tasks",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(bottom = 20.dp),
@@ -302,9 +297,9 @@ fun FilterBottomSheetContent(
         )
         Column(
             modifier = Modifier
-                .weight(1f, fill = false) 
+                .weight(1f, fill = false)
                 .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(16.dp) 
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
@@ -434,7 +429,7 @@ fun FilterBottomSheetContent(
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(
-                onClick = onClearFilters, 
+                onClick = onClearFilters,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -455,7 +450,7 @@ fun FilterBottomSheetContent(
                         val finalStatus = if (status == "Any") null else status
                         val finalPriority = if (priority == "Any") null else priority
                         val finalPlanId = if (selectedPlanId == "Any") null else if (selectedPlanId == "None") "None" else selectedPlanId
-                        
+
                         onApplyFilters(selectedStartDateMillis, selectedEndDateMillis, finalStatus, finalPriority, finalPlanId)
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -477,7 +472,7 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
             value = selectedOption,
             onValueChange = {},
             readOnly = true,
-            label = { Text(label) }, 
+            label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.menuAnchor().fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -492,12 +487,12 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
                 disabledBorderColor = MaterialTheme.colorScheme.outline,
                 focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
                 unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedLabelColor = MaterialTheme.colorScheme.primary, 
+                focusedLabelColor = MaterialTheme.colorScheme.primary,
                 unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
             )
         )
         ExposedDropdownMenu(
-            expanded = expanded, 
+            expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true).clip(RoundedCornerShape(12.dp))
         ) {

@@ -1,51 +1,22 @@
 package com.example.alivetasks.di
 
-import com.example.alivetasks.BuildConfig
-import com.example.alivetasks.data.notion.service.NotionApiService
+// import com.example.alivetasks.BuildConfig // No longer needed if OkHttpClient is removed
+// import com.example.alivetasks.data.notion.service.NotionApiService // Removed
 import dagger.Module
-import dagger.Provides
+// import dagger.Provides // No longer needed if all @Provides are removed
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
-import javax.inject.Singleton
+// import okhttp3.OkHttpClient // Removed
+// import okhttp3.logging.HttpLoggingInterceptor // Removed
+// import retrofit2.Retrofit // Removed
+// import retrofit2.converter.gson.GsonConverterFactory // Removed
+// import javax.inject.Singleton // No longer needed if all @Singleton @Provides are removed
 
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    private const val NOTION_BASE_URL = "https://api.notion.com/"
+    // All Notion-related providers have been removed.
+    // This module can be deleted if it no longer provides any dependencies.
 
-    @Provides
-    @Singleton
-    fun provideOkHttpClient(): OkHttpClient {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
-        return OkHttpClient.Builder()
-            .addInterceptor(loggingInterceptor)
-            .build()
-    }
-
-    @Provides
-    @Singleton
-    fun provideRetrofit(okHttpClient: OkHttpClient): Retrofit {
-        return Retrofit.Builder()
-            .baseUrl(NOTION_BASE_URL)
-            .client(okHttpClient)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-    }
-
-    @Provides
-    @Singleton
-    fun provideNotionApiService(retrofit: Retrofit): NotionApiService {
-        return retrofit.create(NotionApiService::class.java)
-    }
 }

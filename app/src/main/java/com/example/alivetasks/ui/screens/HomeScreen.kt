@@ -52,11 +52,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Habit
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
 import com.example.alivetasks.ui.HabitItem // Import HabitItem
 import com.example.alivetasks.ui.TaskItem
-import com.google.accompanist.swiperefresh.SwipeRefresh
-import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
+// import com.google.accompanist.swiperefresh.SwipeRefresh // Removed
+// import com.google.accompanist.swiperefresh.rememberSwipeRefreshState // Removed
 
 @Composable
 fun HomeScreen(
@@ -83,8 +83,8 @@ fun HomeScreen(
     var habitToEdit by remember { mutableStateOf<Habit?>(null) }
     var editingHabitName by rememberSaveable { mutableStateOf("") }
 
-    val isSyncingTasks by mainViewModel.isSyncingTasks
-    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
+    // val isSyncingTasks by mainViewModel.isSyncingTasks // Removed
+    // val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks) // Removed
     val tasksDuePresent = tasksDue.isNotEmpty()
 
     if (showAddHabitDialog) {
@@ -130,137 +130,89 @@ fun HomeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        SwipeRefresh(state = swipeRefreshState, onRefresh = { mainViewModel.triggerIncrementalSyncTasks() }) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = 8.dp,
-                    bottom = 72.dp, 
-                    start = 16.dp,
-                    end = 16.dp
-                ),
-            ) {
-                item {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 16.dp),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) { // Adjusted padding here
+        // SwipeRefresh removed
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                top = 8.dp,
+                bottom = 72.dp, 
+                start = 16.dp,
+                end = 16.dp
+            ),
+        ) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) { 
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(
+                                        color = Color.Transparent,
+                                        shape = RoundedCornerShape(99.dp)
+                                    )
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .clickable { habitsExpanded = !habitsExpanded }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .background(
-                                            color = Color.Transparent,
-                                            shape = RoundedCornerShape(99.dp)
-                                        )
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .clickable { habitsExpanded = !habitsExpanded }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Star,
-                                        contentDescription = "Habits",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Habits",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                IconButton(onClick = { showAddHabitDialog = true }) { 
-                                    Icon(
-                                        imageVector = Icons.Filled.AddCircleOutline,
-                                        contentDescription = "Add Habit",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Filled.Star,
+                                    contentDescription = "Habits",
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Habits",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
-                            if (habitsExpanded) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                if (habits.isEmpty()) {
-                                    Text(
-                                        "No habits yet. Tap '+' to add one!",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                            IconButton(onClick = { showAddHabitDialog = true }) { 
+                                Icon(
+                                    imageVector = Icons.Filled.AddCircleOutline,
+                                    contentDescription = "Add Habit",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        if (habitsExpanded) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (habits.isEmpty()) {
+                                Text(
+                                    "No habits yet. Tap '+' to add one!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                                )
+                            } else {
+                                habits.forEach { habit -> 
+                                    HabitItem(
+                                        habit = habit,
+                                        onEditHabit = { selectedHabit ->
+                                            habitToEdit = selectedHabit
+                                            editingHabitName = selectedHabit.name
+                                            showEditHabitDialog = true
+                                        },
+                                        onToggleCompletion = onMarkHabitStatusChange
                                     )
-                                } else {
-                                    habits.forEach { habit -> 
-                                        HabitItem(
-                                            habit = habit,
-                                            onEditHabit = { selectedHabit ->
-                                                habitToEdit = selectedHabit
-                                                editingHabitName = selectedHabit.name
-                                                showEditHabitDialog = true
-                                            },
-                                            onToggleCompletion = onMarkHabitStatusChange
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
 
-                if (tasksDuePresent) {
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                            border = BorderStroke(0.1.dp, Color(0xFFE57373))
-                        ) {
-                            Column(modifier = Modifier.padding(all = 16.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .background(
-                                            color = Color.Transparent,
-                                            shape = RoundedCornerShape(99.dp)
-                                        )
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .clickable { dueExpanded = !dueExpanded }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.ErrorOutline,
-                                        contentDescription = "Due Tasks",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "Due",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                if (dueExpanded) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    tasksDue.forEach { taskWithNames ->
-                                        TaskItem(
-                                            task = taskWithNames.task,
-                                            onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                
+            if (tasksDuePresent) {
                 item {
                     Card(
                         modifier = Modifier
@@ -268,7 +220,7 @@ fun HomeScreen(
                             .padding(bottom = 16.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
+                        border = BorderStroke(0.1.dp, Color(0xFFE57373))
                     ) {
                         Column(modifier = Modifier.padding(all = 16.dp)) {
                             Row(
@@ -279,141 +231,188 @@ fun HomeScreen(
                                         shape = RoundedCornerShape(99.dp)
                                     )
                                     .clip(RoundedCornerShape(99.dp))
-                                    .clickable { todayExpanded = !todayExpanded }
+                                    .clickable { dueExpanded = !dueExpanded }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.CheckCircleOutline,
-                                    contentDescription = "Today's Tasks",
+                                    imageVector = Icons.Filled.ErrorOutline,
+                                    contentDescription = "Due Tasks",
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Today's tasks",
+                                    text = "Due",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            if (todayExpanded) {
+                            if (dueExpanded) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                if (todayTasks.isEmpty()) {
-                                    Text(
-                                        "No tasks scheduled for today!",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                                tasksDue.forEach { taskWithNames ->
+                                    TaskItem(
+                                        task = taskWithNames.task,
+                                        onTaskStatusChange = onTaskStatusChange,
+                                        onEditRequest = { onEditTask(taskWithNames) }
                                     )
-                                } else {
-                                    todayTasks.forEach { taskWithNames ->
-                                        TaskItem(
-                                            task = taskWithNames.task,
-                                            onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) }
-                                        )
-                                    }
                                 }
                             }
                         }
                     }
                 }
+            }
+            
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(all = 16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .background(
+                                    color = Color.Transparent,
+                                    shape = RoundedCornerShape(99.dp)
+                                )
+                                .clip(RoundedCornerShape(99.dp))
+                                .clickable { todayExpanded = !todayExpanded }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircleOutline,
+                                contentDescription = "Today's Tasks",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Today's tasks",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (todayExpanded) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (todayTasks.isEmpty()) {
+                                Text(
+                                    "No tasks scheduled for today!",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                                )
+                            } else {
+                                todayTasks.forEach { taskWithNames ->
+                                    TaskItem(
+                                        task = taskWithNames.task,
+                                        onTaskStatusChange = onTaskStatusChange,
+                                        onEditRequest = { onEditTask(taskWithNames) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
+                ) {
+                    Column(modifier = Modifier.padding(all = 16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .background(
+                                    color = Color.Transparent,
+                                    shape = RoundedCornerShape(99.dp)
+                                )
+                                .clip(RoundedCornerShape(99.dp))
+                                .clickable { upcomingExpanded = !upcomingExpanded }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Visibility,
+                                contentDescription = "Upcoming Tasks",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Upcoming",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (upcomingExpanded) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            if (upcomingTasks.isEmpty()) {
+                                Text(
+                                    "No upcoming tasks.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                                )
+                            } else {
+                                upcomingTasks.forEach { taskWithNames ->
+                                    TaskItem(
+                                        task = taskWithNames.task,
+                                        onTaskStatusChange = onTaskStatusChange,
+                                        onEditRequest = { onEditTask(taskWithNames) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (tasksNoDueDate.isNotEmpty()) {
                 item {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.surfaceVariant)
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
                     ) {
                         Column(modifier = Modifier.padding(all = 16.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .background(
-                                        color = Color.Transparent,
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
                                         shape = RoundedCornerShape(99.dp)
                                     )
                                     .clip(RoundedCornerShape(99.dp))
-                                    .clickable { upcomingExpanded = !upcomingExpanded }
+                                    .clickable { noDueDateExpanded = !noDueDateExpanded }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Filled.Visibility,
-                                    contentDescription = "Upcoming Tasks",
+                                    imageVector = Icons.Filled.Inbox,
+                                    contentDescription = "No Due Date Tasks",
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "Upcoming",
+                                    text = "No Due Date",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
-                            if (upcomingExpanded) {
+                            if (noDueDateExpanded) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                if (upcomingTasks.isEmpty()) {
-                                    Text(
-                                        "No upcoming tasks.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(start = 8.dp, top = 8.dp)
+                                tasksNoDueDate.forEach { taskWithNames ->
+                                    TaskItem(
+                                        task = taskWithNames.task,
+                                        onTaskStatusChange = onTaskStatusChange,
+                                        onEditRequest = { onEditTask(taskWithNames) }
                                     )
-                                } else {
-                                    upcomingTasks.forEach { taskWithNames ->
-                                        TaskItem(
-                                            task = taskWithNames.task,
-                                            onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (tasksNoDueDate.isNotEmpty()) {
-                    item {
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 16.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Column(modifier = Modifier.padding(all = 16.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .background(
-                                            color = MaterialTheme.colorScheme.surfaceVariant,
-                                            shape = RoundedCornerShape(99.dp)
-                                        )
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .clickable { noDueDateExpanded = !noDueDateExpanded }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Inbox,
-                                        contentDescription = "No Due Date Tasks",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "No Due Date",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                if (noDueDateExpanded) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    tasksNoDueDate.forEach { taskWithNames ->
-                                        TaskItem(
-                                            task = taskWithNames.task,
-                                            onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) }
-                                        )
-                                    }
                                 }
                             }
                         }

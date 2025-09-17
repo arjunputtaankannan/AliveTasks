@@ -3,8 +3,8 @@ package com.example.alivetasks.ui.screens
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.PlanWithGoalName // Corrected import
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Corrected import
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

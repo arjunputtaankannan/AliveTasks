@@ -64,9 +64,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.alivetasks.data.model.Habit // Added import
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
-import com.example.alivetasks.data.notion.repository.NotionRepository
+import com.example.alivetasks.data.model.Habit
+import com.example.alivetasks.data.model.TaskWithRelatedNames // Updated import
+import com.example.alivetasks.data.repository.LocalDataRepository // Updated import
 import com.example.alivetasks.ui.screens.GoalsScreen
 import com.example.alivetasks.ui.screens.HomeScreen
 import com.example.alivetasks.ui.screens.PlansScreen
@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIntent(intent) 
+        handleIntent(intent)
 
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
@@ -143,7 +143,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent) 
+        setIntent(intent)
         handleIntent(intent)
     }
 
@@ -169,10 +169,10 @@ fun AppBottomNavigationBar(
     onEntityTypeSelected: (String) -> Unit
 ) {
     val items = listOf(
-        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
-        BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, NotionRepository.ENTITY_TASKS),
-        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
+        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, LocalDataRepository.ENTITY_HOME),
+        BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, LocalDataRepository.ENTITY_TASKS),
+        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, LocalDataRepository.ENTITY_PLANS),
+        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, LocalDataRepository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
     Column {
@@ -239,7 +239,7 @@ fun MainScreen(
     val groupedAndFilteredTasks by mainViewModel.groupedAndFilteredTasks.collectAsStateWithLifecycle()
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
-    val habits by mainViewModel.habits.collectAsStateWithLifecycle() // Collect habits
+    val habits by mainViewModel.habits.collectAsStateWithLifecycle()
 
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
@@ -248,14 +248,14 @@ fun MainScreen(
 
     LaunchedEffect(initialAction) {
         if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
-            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME) 
+            mainViewModel.selectEntityType(LocalDataRepository.ENTITY_HOME)
             taskToEdit = null
             isAddTaskFromWidget = true
             showBottomSheet = true
             clearInitialAction()
         }
     }
-    
+
     LaunchedEffect(showBottomSheet, sheetState) {
         if (showBottomSheet) {
             try {
@@ -279,10 +279,10 @@ fun MainScreen(
     }
 
     val bottomNavScreenItems = listOf(
-        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
-        BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, NotionRepository.ENTITY_TASKS),
-        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
+        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, LocalDataRepository.ENTITY_HOME),
+        BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, LocalDataRepository.ENTITY_TASKS),
+        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, LocalDataRepository.ENTITY_PLANS),
+        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, LocalDataRepository.ENTITY_GOALS),
         BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
     )
 
@@ -297,7 +297,7 @@ fun MainScreen(
         taskToEdit = task
         showBottomSheet = true
     }
-    
+
     val onAddTaskLambda = { 
         isAddTaskFromWidget = false
         taskToEdit = null
@@ -306,7 +306,7 @@ fun MainScreen(
 
     Scaffold(
         topBar = {
-            if (selectedEntityType != NotionRepository.ENTITY_TASKS) {
+            if (selectedEntityType != LocalDataRepository.ENTITY_TASKS) {
                  TopAppBar(
                     title = { Text(currentScreenTitle) },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -318,17 +318,17 @@ fun MainScreen(
         bottomBar = {
             AppBottomNavigationBar(
                 selectedEntityType = selectedEntityType,
-                onEntityTypeSelected = { route ->
-                    mainViewModel.selectEntityType(route)
+                onEntityTypeSelected = {
+                    mainViewModel.selectEntityType(it)
                 }
             )
         },
         content = { paddingValues ->
             Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
                 when (selectedEntityType) {
-                    NotionRepository.ENTITY_HOME -> HomeScreen(
+                    LocalDataRepository.ENTITY_HOME -> HomeScreen(
                         mainViewModel = mainViewModel,
-                        habits = habits, 
+                        habits = habits,
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
                         upcomingTasks = upcomingTasks,
@@ -336,11 +336,11 @@ fun MainScreen(
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
-                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus // Fixed this line
+                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus
                     )
-                    NotionRepository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
-                    NotionRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
-                    NotionRepository.ENTITY_TASKS -> TasksScreen(
+                    LocalDataRepository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
+                    LocalDataRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
+                    LocalDataRepository.ENTITY_TASKS -> TasksScreen(
                         mainViewModel = mainViewModel,
                         groupedTasks = groupedAndFilteredTasks,
                         plans = plans,
@@ -351,7 +351,7 @@ fun MainScreen(
                     "settings_screen" -> SettingsScreen(mainViewModel)
                     else -> HomeScreen(
                         mainViewModel = mainViewModel,
-                        habits = habits, 
+                        habits = habits,
                         tasksDue = tasksDue,
                         todayTasks = todayTasks,
                         upcomingTasks = upcomingTasks,
@@ -359,7 +359,7 @@ fun MainScreen(
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
-                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus // And also here for the default case
+                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus
                     )
                 }
             }
@@ -376,13 +376,14 @@ fun MainScreen(
             TaskSheetContent(
                 taskToEdit = taskToEdit,
                 onDismissRequest = { dismissSheetCallback() },
-                onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
+                onSave = { originalTask, name, description, startDateString, endDateString, planId, priority ->
+                    val startDateMillis = DateUtils.parseUTCStringToMillis(startDateString)
+                    val endDateMillis = DateUtils.parseUTCStringToMillis(endDateString)
                     if (originalTask == null) {
-                        mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
+                        mainViewModel.createTask(name, description, startDateMillis, endDateMillis, planId, priority)
                     } else {
-                        taskToEdit?.let {
-                            mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
-                        }
+                        // taskToEdit?.task should be the originalTask, ensure it's non-null if originalTask is non-null
+                        mainViewModel.updateTask(originalTask, name, description, startDateMillis, endDateMillis, planId, priority)
                     }
                     showBottomSheet = false
                 },
