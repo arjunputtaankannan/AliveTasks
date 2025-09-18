@@ -10,9 +10,13 @@ data class Goal(
     @PrimaryKey
     val id: String,
     val goalName: String,
+    val description: String? = null,
+    val startDate: String? = null, // Added field
+    val endDate: String? = null,   // Added field
+    val priority: String? = null,  // Added field
     val status: String,
     val createdTime: String?,
-    val lastEditedTime: String? // This field is being restored
+    val lastEditedTime: String?
 )
 
 @Entity(tableName = "habits")
@@ -40,6 +44,10 @@ data class Plan(
     @PrimaryKey
     val id: String,
     val planName: String,
+    val description: String? = null,
+    val startDate: String? = null, // Added field
+    val endDate: String? = null,   // Added field
+    val priority: String? = null,  // Added field
     val status: String,
     val goalId: String?,
     val createdTime: String?,

@@ -4,10 +4,10 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alivetasks.data.Task
-import com.example.alivetasks.data.Goal // Assuming Goal is used directly or through Repository
-import com.example.alivetasks.data.Plan // Assuming Plan is used directly or through Repository
-import com.example.alivetasks.data.Habit // Assuming Habit is used directly or through Repository
-import com.example.alivetasks.data.Repository // Updated import
+import com.example.alivetasks.data.Goal
+import com.example.alivetasks.data.Plan
+import com.example.alivetasks.data.Habit
+import com.example.alivetasks.data.Repository
 import com.example.alivetasks.data.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,14 +28,14 @@ enum class GroupByOption {
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val localDataRepository: Repository, // Updated type
+    private val localDataRepository: Repository,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
-    private val _selectedEntityType = MutableStateFlow(Repository.ENTITY_HOME) // Updated static access
+    private val _selectedEntityType = MutableStateFlow(Repository.ENTITY_HOME)
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
 
     private val currentDateMillisFlow = MutableStateFlow(DateUtils.getTodayMillis())
@@ -260,7 +260,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                val newStatus = if (isDone) Repository.STATUS_DONE else Repository.STATUS_IN_PROGRESS // Updated static access
+                val newStatus = if (isDone) Repository.STATUS_DONE else Repository.STATUS_IN_PROGRESS
                 localDataRepository.updateTaskStatus(taskId, newStatus)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error updating task status for $taskId", e)
@@ -274,7 +274,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                localDataRepository.createTask(name, description, startDateMillis, endDateMillis, planId, Repository.STATUS_TODO, priority) // Updated static access
+                localDataRepository.createTask(name, description, startDateMillis, endDateMillis, planId, Repository.STATUS_TODO, priority)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error creating task '$name'", e)
             } finally {
