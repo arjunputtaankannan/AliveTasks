@@ -8,9 +8,9 @@ import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.RadioButtonUnchecked // Already in ListItems
-import androidx.compose.material.icons.filled.Star // For HabitItem
-import androidx.compose.material.icons.filled.WorkspacePremium // For HabitItem
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -21,15 +21,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp // For HabitItem
+import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.Task
-import com.example.alivetasks.data.Habit // Added for HabitItem
+import com.example.alivetasks.data.Habit
+import com.example.alivetasks.data.Goal
+import com.example.alivetasks.data.Plan
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// --- Existing content from ListItems.kt ---
 @Composable
 fun getPriorityStyle(priorityName: String): Pair<Color, Color> {
     return when (priorityName) {
@@ -125,13 +127,183 @@ fun TaskItem(
                 Text(
                     text = annotatedString,
                     style = MaterialTheme.typography.titleMedium,
-                    inlineContent = inlineContent
+                    inlineContent = inlineContent,
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
     }
 }
 
+@Composable
+fun GoalItem(goal: Goal, onClick: (Goal) -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick(goal) }
+            .padding(vertical = 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp) 
+                .fillMaxWidth()
+        ) {
+            val itemName = goal.goalName
+            val priorityValue = goal.priority?.takeIf { it.isNotBlank() && it != "None" }
+
+            val annotatedTitleString = buildAnnotatedString {
+                append(itemName)
+                priorityValue?.let {
+                    append("  ")
+                    appendInlineContent("priorityTag", "[$it]")
+                }
+            }
+
+            val inlineContent = mutableMapOf<String, InlineTextContent>()
+            priorityValue?.let { prioVal ->
+                val (backgroundColor, textColor) = getPriorityStyle(prioVal)
+                val tagStyle = MaterialTheme.typography.bodySmall
+                val density = LocalDensity.current
+                val horizontalPaddingDp = 6.dp
+                val verticalPaddingDp = 2.dp
+                val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
+                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 2)
+                val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
+                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.65f
+                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 2)
+                val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
+
+                inlineContent["priorityTag"] = InlineTextContent(
+                    placeholder = Placeholder(
+                        width = placeholderWidthSp,
+                        height = placeholderHeightSp,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                    )
+                ) {
+                    Text(
+                        text = prioVal,
+                        style = tagStyle,
+                        color = textColor,
+                        modifier = Modifier
+                            .background(
+                                color = backgroundColor,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = horizontalPaddingDp, vertical = verticalPaddingDp)
+                    )
+                }
+            }
+
+            Text(
+                text = annotatedTitleString,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                inlineContent = inlineContent
+            )
+            goal.description?.let {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun PlanItem(plan: Plan, onClick: (Plan) -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick(plan) }
+            .padding(vertical = 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth()
+        ) {
+            val itemName = plan.planName
+            val priorityValue = plan.priority?.takeIf { it.isNotBlank() && it != "None" }
+
+            val annotatedTitleString = buildAnnotatedString {
+                append(itemName)
+                priorityValue?.let {
+                    append("  ")
+                    appendInlineContent("priorityTag", "[$it]")
+                }
+            }
+            val inlineContent = mutableMapOf<String, InlineTextContent>()
+            priorityValue?.let { prioVal ->
+                val (backgroundColor, textColor) = getPriorityStyle(prioVal)
+                val tagStyle = MaterialTheme.typography.bodySmall
+                val density = LocalDensity.current
+                val horizontalPaddingDp = 6.dp
+                val verticalPaddingDp = 2.dp
+                val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
+                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 2)
+                val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
+                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.65f
+                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 2)
+                val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
+
+                inlineContent["priorityTag"] = InlineTextContent(
+                    placeholder = Placeholder(
+                        width = placeholderWidthSp,
+                        height = placeholderHeightSp,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                    )
+                ) {
+                    Text(
+                        text = prioVal,
+                        style = tagStyle,
+                        color = textColor,
+                        modifier = Modifier
+                            .background(
+                                color = backgroundColor,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = horizontalPaddingDp, vertical = verticalPaddingDp)
+                    )
+                }
+            }
+
+            Text(
+                text = annotatedTitleString,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                inlineContent = inlineContent
+            )
+            plan.description?.let {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            plan.goalName?.takeIf { it.isNotBlank() }?.let { goalName ->
+                 Spacer(modifier = Modifier.height(4.dp))
+                 Text(
+                     text = "Goal: $goalName",
+                     style = MaterialTheme.typography.bodySmall,
+                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                     modifier = Modifier.padding(top = 4.dp)
+                 )
+            }
+        }
+    }
+}
 
 // Helper function to get current date as YYYY-MM-DD string
 private fun getCurrentDateString(): String {

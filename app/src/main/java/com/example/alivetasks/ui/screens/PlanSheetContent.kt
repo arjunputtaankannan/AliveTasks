@@ -59,7 +59,7 @@ fun PlanSheetContent(
         )
     }
 
-    val priorityOptions = listOf("High", "Medium", "Low", "None") // Adjusted priority options for Plan/Goal
+    val priorityOptions = listOf("Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None")
     var selectedPriority by remember { mutableStateOf(planToEdit?.priority ?: "None") }
     var isPriorityDropdownExpanded by remember { mutableStateOf(false) }
 

@@ -45,7 +45,7 @@ fun GoalSheetContent(
         mutableStateOf(DateUtils.parseUTCStringToMillis(goalToEdit?.endDate))
     }
 
-    val priorityOptions = listOf("High", "Medium", "Low", "None") // Consistent priority options
+    val priorityOptions = listOf("Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None")
     var selectedPriority by remember { mutableStateOf(goalToEdit?.priority ?: "None") }
     var isPriorityDropdownExpanded by remember { mutableStateOf(false) }
 
