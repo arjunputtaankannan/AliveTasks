@@ -385,8 +385,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                // Temporary: Call with existing repository signature
-                localDataRepository.createGoal(name, description)
+                localDataRepository.createGoal(name, description, startDateMillis, endDateMillis, priority, Repository.STATUS_TODO)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error creating goal '$name'", e)
             } finally {
@@ -399,16 +398,15 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                // Temporary: Create Goal object and call existing repository signature
-                val updatedGoal = originalGoal.copy(
-                    goalName = newName,
+                localDataRepository.updateGoal(
+                    goalId = originalGoal.id,
+                    name = newName,
                     description = newDescription,
-                    startDate = DateUtils.formatMillisToUTCString(newStartDateMillis),
-                    endDate = DateUtils.formatMillisToUTCString(newEndDateMillis),
+                    startDateMillis = newStartDateMillis,
+                    endDateMillis = newEndDateMillis,
                     priority = newPriority,
-                    status = originalGoal.status // Keep original status
+                    status = originalGoal.status // Status is preserved
                 )
-                localDataRepository.updateGoal(updatedGoal)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error updating goal '${originalGoal.id}'", e)
             } finally {
@@ -439,8 +437,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                // Temporary: Call with existing repository signature
-                localDataRepository.createPlan(name, description, goalId)
+                localDataRepository.createPlan(name, description, startDateMillis, endDateMillis, priority, Repository.STATUS_TODO, goalId)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error creating plan '$name'", e)
             } finally {
@@ -453,17 +450,16 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                // Temporary: Create Plan object and call existing repository signature
-                val updatedPlan = originalPlan.copy(
-                    planName = newName,
+                localDataRepository.updatePlan(
+                    planId = originalPlan.id,
+                    name = newName,
                     description = newDescription,
-                    startDate = DateUtils.formatMillisToUTCString(newStartDateMillis),
-                    endDate = DateUtils.formatMillisToUTCString(newEndDateMillis),
+                    startDateMillis = newStartDateMillis,
+                    endDateMillis = newEndDateMillis,
                     priority = newPriority,
-                    status = originalPlan.status, // Keep original status
+                    status = originalPlan.status, // Status is preserved
                     goalId = newGoalId
                 )
-                localDataRepository.updatePlan(updatedPlan)
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error updating plan '${originalPlan.id}'", e)
             } finally {

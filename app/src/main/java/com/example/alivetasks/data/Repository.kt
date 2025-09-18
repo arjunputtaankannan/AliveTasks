@@ -186,12 +186,13 @@ class Repository @Inject constructor( // Changed class name
         return withContext(Dispatchers.IO) {
             val currentTime = getCurrentTimestamp()
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val newTask = Task(
                 id = UUID.randomUUID().toString(),
                 taskName = name,
                 taskDescription = description,
-                dueStartDate = startDateMillis?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) },
-                dueEndDate = endDateMillis?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) },
+                dueStartDate = startDateMillis?.let { dateFormatter.format(Date(it)) },
+                dueEndDate = endDateMillis?.let { dateFormatter.format(Date(it)) },
                 planId = planId,
                 status = status,
                 priority = priority,
@@ -212,11 +213,12 @@ class Repository @Inject constructor( // Changed class name
         withContext(Dispatchers.IO) {
             val currentTask = taskDao.getTaskById(taskId) ?: return@withContext
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val updatedTask = currentTask.copy(
                 taskName = name,
                 taskDescription = description,
-                dueStartDate = startDateMillis?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) },
-                dueEndDate = endDateMillis?.let { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(it)) },
+                dueStartDate = startDateMillis?.let { dateFormatter.format(Date(it)) },
+                dueEndDate = endDateMillis?.let { dateFormatter.format(Date(it)) },
                 planId = planId,
                 status = statusValue,
                 priority = priorityValue,
@@ -250,14 +252,19 @@ class Repository @Inject constructor( // Changed class name
     }
 
     // --- Goal Functions (Local DB) ---
-    suspend fun createGoal(goalNameParam: String, goalDescription: String?): Goal {
+    suspend fun createGoal(name: String, description: String?, startDateMillis: Long?, endDateMillis: Long?, priority: String?, status: String): Goal {
          return withContext(Dispatchers.IO) {
             val currentTime = getCurrentTimestamp()
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val newGoal = Goal(
                 id = UUID.randomUUID().toString(),
-                goalName = goalNameParam,
-                status = STATUS_IN_PROGRESS,
+                goalName = name,
+                description = description,
+                startDate = startDateMillis?.let { dateFormatter.format(Date(it)) },
+                endDate = endDateMillis?.let { dateFormatter.format(Date(it)) },
+                priority = priority,
+                status = status,
                 createdTime = isoFormatter.format(Date(currentTime)),
                 lastEditedTime = isoFormatter.format(Date(currentTime))
             )
@@ -266,14 +273,21 @@ class Repository @Inject constructor( // Changed class name
         }
     }
 
-    suspend fun updateGoal(goal: Goal) {
+    suspend fun updateGoal(goalId: String, name: String, description: String?, startDateMillis: Long?, endDateMillis: Long?, priority: String?, status: String) {
         withContext(Dispatchers.IO) {
+            val currentGoal = goalDao.getGoalByIdDirect(goalId) ?: return@withContext // Or handle error
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
-            goalDao.updateGoal(
-                goal.copy(
-                    lastEditedTime = isoFormatter.format(Date(getCurrentTimestamp()))
-                )
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val updatedGoal = currentGoal.copy(
+                goalName = name,
+                description = description,
+                startDate = startDateMillis?.let { dateFormatter.format(Date(it)) },
+                endDate = endDateMillis?.let { dateFormatter.format(Date(it)) },
+                priority = priority,
+                status = status,
+                lastEditedTime = isoFormatter.format(Date(getCurrentTimestamp()))
             )
+            goalDao.updateGoal(updatedGoal)
         }
     }
 
@@ -285,14 +299,19 @@ class Repository @Inject constructor( // Changed class name
     }
 
     // --- Plan Functions (Local DB) ---
-    suspend fun createPlan(planNameParam: String, planDescription: String?, goalId: String?): Plan {
+    suspend fun createPlan(name: String, description: String?, startDateMillis: Long?, endDateMillis: Long?, priority: String?, status: String, goalId: String?): Plan {
         return withContext(Dispatchers.IO) {
             val currentTime = getCurrentTimestamp()
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val newPlan = Plan(
                 id = UUID.randomUUID().toString(),
-                planName = planNameParam,
-                status = STATUS_IN_PROGRESS,
+                planName = name,
+                description = description,
+                startDate = startDateMillis?.let { dateFormatter.format(Date(it)) },
+                endDate = endDateMillis?.let { dateFormatter.format(Date(it)) },
+                priority = priority,
+                status = status,
                 goalId = goalId,
                 createdTime = isoFormatter.format(Date(currentTime)),
                 lastEditedTime = isoFormatter.format(Date(currentTime))
@@ -302,14 +321,22 @@ class Repository @Inject constructor( // Changed class name
         }
     }
 
-    suspend fun updatePlan(plan: Plan) {
+    suspend fun updatePlan(planId: String, name: String, description: String?, startDateMillis: Long?, endDateMillis: Long?, priority: String?, status: String, goalId: String?) {
          withContext(Dispatchers.IO) {
+            val currentPlan = planDao.getPlanByIdDirect(planId) ?: return@withContext // Or handle error
             val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
-            planDao.updatePlan(
-                plan.copy(
-                    lastEditedTime = isoFormatter.format(Date(getCurrentTimestamp()))
-                )
+            val dateFormatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val updatedPlan = currentPlan.copy(
+                planName = name,
+                description = description,
+                startDate = startDateMillis?.let { dateFormatter.format(Date(it)) },
+                endDate = endDateMillis?.let { dateFormatter.format(Date(it)) },
+                priority = priority,
+                status = status,
+                goalId = goalId,
+                lastEditedTime = isoFormatter.format(Date(getCurrentTimestamp()))
             )
+            planDao.updatePlan(updatedPlan)
         }
     }
 
