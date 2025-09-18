@@ -77,7 +77,7 @@ fun TaskItem(
                 Spacer(modifier = Modifier.width(2.dp))
 
                 val taskName = task.taskName
-                val priorityValue = task.priority?.takeIf { it != "None" }
+                val priorityValue = task.priority?.takeIf { it.isNotBlank() && it != "None" }
 
                 val annotatedString = buildAnnotatedString {
                     append(taskName)
@@ -166,13 +166,16 @@ fun GoalItem(goal: Goal, onClick: (Goal) -> Unit) {
                 val (backgroundColor, textColor) = getPriorityStyle(prioVal)
                 val tagStyle = MaterialTheme.typography.bodySmall
                 val density = LocalDensity.current
-                val horizontalPaddingDp = 6.dp
-                val verticalPaddingDp = 2.dp
+
+                val horizontalPaddingDp = 6.dp // Consistent with TaskItem
+                val verticalPaddingDp = 2.dp   // Consistent with TaskItem
+                
                 val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
-                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 2)
+                // Consistent calculation for placeholder height and width
+                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4)
                 val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
-                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.65f
-                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 2)
+                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f // Consistent multiplier
+                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3)
                 val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
 
                 inlineContent["priorityTag"] = InlineTextContent(
@@ -246,13 +249,16 @@ fun PlanItem(plan: Plan, onClick: (Plan) -> Unit) {
                 val (backgroundColor, textColor) = getPriorityStyle(prioVal)
                 val tagStyle = MaterialTheme.typography.bodySmall
                 val density = LocalDensity.current
-                val horizontalPaddingDp = 6.dp
-                val verticalPaddingDp = 2.dp
+
+                val horizontalPaddingDp = 6.dp // Consistent with TaskItem
+                val verticalPaddingDp = 2.dp   // Consistent with TaskItem
+                
                 val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
-                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 2)
+                // Consistent calculation for placeholder height and width
+                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4)
                 val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
-                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.65f
-                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 2)
+                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f // Consistent multiplier
+                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3)
                 val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
 
                 inlineContent["priorityTag"] = InlineTextContent(
