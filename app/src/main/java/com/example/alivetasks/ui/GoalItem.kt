@@ -19,7 +19,7 @@ fun GoalItem(goal: Goal, onClick: (Goal) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            // .clickable { onClick(goal) } // Removed from Card
+            .clickable { onClick(goal) } // Added back to Card
             .padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -33,17 +33,16 @@ fun GoalItem(goal: Goal, onClick: (Goal) -> Unit) {
                 text = goal.goalName,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.clickable { onClick(goal) } // Clickable goalName Text
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+                // Removed clickable modifier from here
             )
             goal.description?.let {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clickable { onClick(goal) } // Clickable description Text
+                    modifier = Modifier.padding(top = 4.dp)
+                    // Removed clickable modifier from here
                 )
             }
             // You can add more details like dates, priority etc.
