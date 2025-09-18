@@ -24,8 +24,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp // For HabitItem
 import com.example.alivetasks.data.Task
-import com.example.alivetasks.data.Goal // Added for GoalItem
-import com.example.alivetasks.data.Plan // Added for PlanItem
 import com.example.alivetasks.data.Habit // Added for HabitItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -128,46 +126,6 @@ fun TaskItem(
                     text = annotatedString,
                     style = MaterialTheme.typography.titleMedium,
                     inlineContent = inlineContent
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun GoalItem(goal: Goal) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                goal.goalName,
-                style = MaterialTheme.typography.titleMedium
-            )
-        }
-    }
-}
-
-@Composable
-fun PlanItem(plan: Plan) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(
-                plan.planName,
-                style = MaterialTheme.typography.titleMedium
-            )
-            plan.goalName?.let {
-                Text(
-                    "Goal: $it",
-                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
