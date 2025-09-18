@@ -22,7 +22,7 @@ fun GoalsScreen(
     mainViewModel: MainViewModel, 
     goals: List<Goal>,
     onAddGoalClicked: () -> Unit,
-    onEditGoalClicked: (Goal) -> Unit // Added to be passed to GoalItem
+    onEditGoalClicked: (Goal) -> Unit
 ) {
     Scaffold(
         floatingActionButton = {
@@ -35,39 +35,45 @@ fun GoalsScreen(
             }
         }
     ) { paddingValues ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(paddingValues),
-            contentPadding = if (goals.isNotEmpty()) PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp + 72.dp /* for FAB */) else PaddingValues(0.dp),
-            verticalArrangement = if (goals.isNotEmpty()) Arrangement.spacedBy(12.dp) else Arrangement.Center,
-            horizontalAlignment = if (goals.isEmpty()) Alignment.CenterHorizontally else Alignment.Start
-        ) {
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) { // Match TasksScreen structure
             if (goals.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillParentMaxSize()
-                            .padding(horizontal = 32.dp, vertical = 64.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Inbox,
-                            contentDescription = "No goals",
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = "No goals found. Click the + button to add one!",
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize() // Match TasksScreen
+                        .padding(horizontal = 32.dp, vertical = 64.dp), // Match TasksScreen
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Inbox,
+                        contentDescription = "No goals", // Consistent
+                        modifier = Modifier.size(64.dp), // Consistent
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) // Consistent
+                    )
+                    Spacer(modifier = Modifier.height(16.dp)) // Consistent
+                    Text(
+                        text = "No goals found.\nClick the + button to add one!", // Updated text to match TasksScreen style
+                        style = MaterialTheme.typography.bodyLarge, // Consistent
+                        textAlign = TextAlign.Center, // Consistent
+                        color = MaterialTheme.colorScheme.onSurfaceVariant // Consistent
+                    )
                 }
             } else {
-                items(goals, key = { it.id }) { goal ->
-                    GoalItem(goal = goal, onClick = { onEditGoalClicked(goal) })
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues( // Match TasksScreen
+                        top = 8.dp,
+                        bottom = 72.dp, // For FAB consistency
+                        start = 16.dp,
+                        end = 16.dp
+                    )
+                    // Removed verticalArrangement and horizontalAlignment to rely on item padding and defaults
+                ) {
+                    items(goals, key = { it.id }) { goal ->
+                        GoalItem(goal = goal, onClick = { onEditGoalClicked(goal) })
+                        // GoalItem has Modifier.padding(vertical = 4.dp) on its Card,
+                        // resulting in 8dp spacing between items, similar to TaskItem's bottom padding.
+                    }
                 }
             }
         }
