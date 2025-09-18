@@ -17,6 +17,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.text.ParseException
 import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -294,7 +296,7 @@ class MainViewModel @Inject constructor(
                     startDateMillis = newStartDateMillis,
                     endDateMillis = newEndDateMillis,
                     planId = newPlanId,
-                    statusValue = taskToUpdate.status,
+                    statusValue = taskToUpdate.status, // Status is preserved from the original task
                     priorityValue = newPriority
                 )
             } catch (e: Exception) {
@@ -374,30 +376,41 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun createGoal(goalName: String, goalDescription: String?) {
-        if (goalName.isBlank()) {
+    // Goal CRUD operations
+    fun createGoal(name: String, description: String?, startDateMillis: Long?, endDateMillis: Long?, priority: String?) {
+        if (name.isBlank()) {
             Log.w("MainViewModel", "Skipping createGoal: Goal name is blank.")
             return
         }
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                localDataRepository.createGoal(goalName, goalDescription)
+                // Temporary: Call with existing repository signature
+                localDataRepository.createGoal(name, description)
             } catch (e: Exception) {
-                Log.e("MainViewModel", "Error creating goal '$goalName'", e)
+                Log.e("MainViewModel", "Error creating goal '$name'", e)
             } finally {
                 _isLoading.value = false
             }
         }
     }
 
-    fun updateGoal(goal: Goal) {
+    fun updateGoal(originalGoal: Goal, newName: String, newDescription: String?, newStartDateMillis: Long?, newEndDateMillis: Long?, newPriority: String?) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                localDataRepository.updateGoal(goal)
+                // Temporary: Create Goal object and call existing repository signature
+                val updatedGoal = originalGoal.copy(
+                    goalName = newName,
+                    description = newDescription,
+                    startDate = DateUtils.formatMillisToUTCString(newStartDateMillis),
+                    endDate = DateUtils.formatMillisToUTCString(newEndDateMillis),
+                    priority = newPriority,
+                    status = originalGoal.status // Keep original status
+                )
+                localDataRepository.updateGoal(updatedGoal)
             } catch (e: Exception) {
-                Log.e("MainViewModel", "Error updating goal '${goal.goalName}'", e)
+                Log.e("MainViewModel", "Error updating goal '${originalGoal.id}'", e)
             } finally {
                 _isLoading.value = false
             }
@@ -417,30 +430,42 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun createPlan(planName: String, planDescription: String?, goalId: String?) {
-        if (planName.isBlank()) {
+    // Plan CRUD operations
+    fun createPlan(name: String, description: String?, startDateMillis: Long?, endDateMillis: Long?, priority: String?, goalId: String?) {
+        if (name.isBlank()) {
             Log.w("MainViewModel", "Skipping createPlan: Plan name is blank.")
             return
         }
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                localDataRepository.createPlan(planName, planDescription, goalId)
+                // Temporary: Call with existing repository signature
+                localDataRepository.createPlan(name, description, goalId)
             } catch (e: Exception) {
-                Log.e("MainViewModel", "Error creating plan '$planName'", e)
+                Log.e("MainViewModel", "Error creating plan '$name'", e)
             } finally {
                 _isLoading.value = false
             }
         }
     }
 
-    fun updatePlan(plan: Plan) {
+    fun updatePlan(originalPlan: Plan, newName: String, newDescription: String?, newStartDateMillis: Long?, newEndDateMillis: Long?, newPriority: String?, newGoalId: String?) {
         viewModelScope.launch {
             _isLoading.value = true
             try {
-                localDataRepository.updatePlan(plan)
+                // Temporary: Create Plan object and call existing repository signature
+                val updatedPlan = originalPlan.copy(
+                    planName = newName,
+                    description = newDescription,
+                    startDate = DateUtils.formatMillisToUTCString(newStartDateMillis),
+                    endDate = DateUtils.formatMillisToUTCString(newEndDateMillis),
+                    priority = newPriority,
+                    status = originalPlan.status, // Keep original status
+                    goalId = newGoalId
+                )
+                localDataRepository.updatePlan(updatedPlan)
             } catch (e: Exception) {
-                Log.e("MainViewModel", "Error updating plan '${plan.planName}'", e)
+                Log.e("MainViewModel", "Error updating plan '${originalPlan.id}'", e)
             } finally {
                 _isLoading.value = false
             }

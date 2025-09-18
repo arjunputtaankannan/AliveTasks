@@ -61,9 +61,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.Repository
-import com.example.alivetasks.data.Task // Changed import
+import com.example.alivetasks.data.Task
+import com.example.alivetasks.data.Plan // Added import
+import com.example.alivetasks.data.Goal // Added import
 import com.example.alivetasks.ui.screens.GoalsScreen
 import com.example.alivetasks.ui.screens.HomeScreen
+import com.example.alivetasks.ui.screens.PlanSheetContent // Added import
+import com.example.alivetasks.ui.screens.GoalSheetContent // Added import
 import com.example.alivetasks.ui.screens.PlansScreen
 import com.example.alivetasks.ui.screens.SettingsScreen
 import com.example.alivetasks.ui.screens.TaskSheetContent
@@ -212,6 +216,11 @@ fun AppBottomNavigationBar(
     }
 }
 
+object SheetType {
+    const val TASK = "TASK"
+    const val PLAN = "PLAN"
+    const val GOAL = "GOAL"
+}
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -234,29 +243,35 @@ fun MainScreen(
     val groupedAndFilteredTasks by mainViewModel.groupedAndFilteredTasks.collectAsStateWithLifecycle()
     val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
     val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
+    val allGoalsForPlanSheet = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList() // For PlanSheet's goal dropdown
     val habits by mainViewModel.habits.collectAsStateWithLifecycle()
 
-    var taskToEdit by remember { mutableStateOf<Task?>(null) } // Changed type
+    var taskToEdit by remember { mutableStateOf<Task?>(null) }
+    var planToEdit by remember { mutableStateOf<Plan?>(null) }
+    var goalToEdit by remember { mutableStateOf<Goal?>(null) }
+
+    var activeSheetType by remember { mutableStateOf<String?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
-    var showBottomSheet by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(initialAction) {
         if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
             mainViewModel.selectEntityType(Repository.ENTITY_HOME)
             taskToEdit = null
+            planToEdit = null
+            goalToEdit = null
             isAddTaskFromWidget = true
-            showBottomSheet = true
+            activeSheetType = SheetType.TASK
             clearInitialAction()
         }
     }
 
-    LaunchedEffect(showBottomSheet, sheetState) {
-        if (showBottomSheet) {
+    LaunchedEffect(activeSheetType, sheetState) {
+        if (activeSheetType != null) {
             try {
                 sheetState.show()
             } catch (e: Exception) {
-                Log.e("MainScreen", "Error calling sheetState.show()", e)
+                Log.e("MainScreen", "Error calling sheetState.show() for $activeSheetType", e)
             }
         } else {
             if (sheetState.isVisible) {
@@ -270,7 +285,7 @@ fun MainScreen(
     }
 
     val dismissSheetCallback = {
-        showBottomSheet = false
+        activeSheetType = null
     }
 
     val bottomNavScreenItems = listOf(
@@ -287,21 +302,54 @@ fun MainScreen(
         mainViewModel.updateTaskStatus(taskId, isDone)
     }
 
-    val onEditTaskLambda = { task: Task -> // Changed type
+    val onEditTaskLambda = { task: Task ->
         isAddTaskFromWidget = false
         taskToEdit = task
-        showBottomSheet = true
+        planToEdit = null
+        goalToEdit = null
+        activeSheetType = SheetType.TASK
     }
 
-    val onAddTaskLambda = { 
+    val onAddTaskLambda = {
         isAddTaskFromWidget = false
         taskToEdit = null
-        showBottomSheet = true
+        planToEdit = null
+        goalToEdit = null
+        activeSheetType = SheetType.TASK
     }
+
+    val onEditPlanLambda = { plan: Plan ->
+        planToEdit = plan
+        taskToEdit = null
+        goalToEdit = null
+        activeSheetType = SheetType.PLAN
+    }
+
+    val onAddPlanLambda = {
+        planToEdit = null
+        taskToEdit = null
+        goalToEdit = null
+        activeSheetType = SheetType.PLAN
+    }
+
+    val onEditGoalLambda = { goal: Goal ->
+        goalToEdit = goal
+        taskToEdit = null
+        planToEdit = null
+        activeSheetType = SheetType.GOAL
+    }
+
+    val onAddGoalLambda = {
+        goalToEdit = null
+        taskToEdit = null
+        planToEdit = null
+        activeSheetType = SheetType.GOAL
+    }
+
 
     Scaffold(
         topBar = {
-            if (selectedEntityType != Repository.ENTITY_TASKS) {
+            if (selectedEntityType != Repository.ENTITY_TASKS) { // Tasks screen has its own filter bar
                  TopAppBar(
                     title = { Text(currentScreenTitle) },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -332,19 +380,30 @@ fun MainScreen(
                         onEditTask = onEditTaskLambda,
                         onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
                         onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus
+                        // Add onAddPlan, onEditPlan, onAddGoal, onEditGoal when FABs are added to HomeScreen
                     )
-                    Repository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
-                    Repository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
+                    Repository.ENTITY_GOALS -> GoalsScreen(
+                        mainViewModel = mainViewModel,
+                        goals = goals,
+                        onAddGoalClicked = onAddGoalLambda,
+                        onEditGoalClicked = onEditGoalLambda
+                    )
+                    Repository.ENTITY_PLANS -> PlansScreen(
+                        mainViewModel = mainViewModel,
+                        plans = plans,
+                        onAddPlanClicked = onAddPlanLambda,
+                        onEditPlanClicked = onEditPlanLambda
+                    )
                     Repository.ENTITY_TASKS -> TasksScreen(
                         mainViewModel = mainViewModel,
                         groupedTasks = groupedAndFilteredTasks,
-                        plans = plans,
+                        plans = plans, // This is allPlansRaw from ViewModel, used for filter
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onAddTaskClicked = onAddTaskLambda
                     )
                     "settings_screen" -> SettingsScreen(mainViewModel)
-                    else -> HomeScreen(
+                    else -> HomeScreen( // Default to Home
                         mainViewModel = mainViewModel,
                         habits = habits,
                         tasksDue = tasksDue,
@@ -361,33 +420,72 @@ fun MainScreen(
         }
     )
 
-    if (showBottomSheet) {
+    if (activeSheetType != null) {
         ModalBottomSheet(
             onDismissRequest = { dismissSheetCallback() },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
             dragHandle = null
         ) {
-            TaskSheetContent(
-                taskToEdit = taskToEdit, // Type is now Task?
-                onDismissRequest = { dismissSheetCallback() },
-                onSave = { originalTask, name, description, startDateString, endDateString, planId, priority ->
-                    val startDateMillis = DateUtils.parseUTCStringToMillis(startDateString)
-                    val endDateMillis = DateUtils.parseUTCStringToMillis(endDateString)
-                    if (originalTask == null) {
-                        mainViewModel.createTask(name, description, startDateMillis, endDateMillis, planId, priority)
-                    } else {
-                        mainViewModel.updateTask(originalTask, name, description, startDateMillis, endDateMillis, planId, priority)
+            when (activeSheetType) {
+                SheetType.TASK -> TaskSheetContent(
+                    taskToEdit = taskToEdit,
+                    onDismissRequest = { dismissSheetCallback() },
+                    onSave = { originalTask, name, description, startDateString, endDateString, planId, priority ->
+                        val startDateMillis = DateUtils.parseUTCStringToMillis(startDateString)
+                        val endDateMillis = DateUtils.parseUTCStringToMillis(endDateString)
+                        if (originalTask == null) {
+                            mainViewModel.createTask(name, description, startDateMillis, endDateMillis, planId, priority)
+                        } else {
+                            mainViewModel.updateTask(originalTask, name, description, startDateMillis, endDateMillis, planId, priority)
+                        }
+                        activeSheetType = null
+                    },
+                    onDelete = { taskId ->
+                        mainViewModel.deleteTask(taskId)
+                        activeSheetType = null
+                    },
+                    plans = mainViewModel.allPlansRaw.collectAsStateWithLifecycle().value ?: emptyList(), // Use raw plans for dropdown
+                    isAddTaskFromWidget = isAddTaskFromWidget
+                )
+                SheetType.PLAN -> PlanSheetContent(
+                    planToEdit = planToEdit,
+                    onDismissRequest = { dismissSheetCallback() },
+                    onSave = { originalPlan, name, description, startDateString, endDateString, priority, goalId ->
+                        val startDateMillis = DateUtils.parseUTCStringToMillis(startDateString)
+                        val endDateMillis = DateUtils.parseUTCStringToMillis(endDateString)
+                        if (originalPlan == null) {
+                            mainViewModel.createPlan(name, description, startDateMillis, endDateMillis, priority, goalId)
+                        } else {
+                            mainViewModel.updatePlan(originalPlan, name, description, startDateMillis, endDateMillis, priority, goalId)
+                        }
+                        activeSheetType = null
+                    },
+                    onDelete = { planId ->
+                        mainViewModel.deletePlan(planId)
+                        activeSheetType = null
+                    },
+                    goals = allGoalsForPlanSheet
+                )
+                SheetType.GOAL -> GoalSheetContent(
+                    goalToEdit = goalToEdit,
+                    onDismissRequest = { dismissSheetCallback() },
+                    onSave = { originalGoal, name, description, startDateString, endDateString, priority ->
+                        val startDateMillis = DateUtils.parseUTCStringToMillis(startDateString)
+                        val endDateMillis = DateUtils.parseUTCStringToMillis(endDateString)
+                        if (originalGoal == null) {
+                            mainViewModel.createGoal(name, description, startDateMillis, endDateMillis, priority)
+                        } else {
+                            mainViewModel.updateGoal(originalGoal, name, description, startDateMillis, endDateMillis, priority)
+                        }
+                        activeSheetType = null
+                    },
+                    onDelete = { goalId ->
+                        mainViewModel.deleteGoal(goalId)
+                        activeSheetType = null
                     }
-                    showBottomSheet = false
-                },
-                onDelete = { taskId ->
-                    mainViewModel.deleteTask(taskId)
-                    showBottomSheet = false
-                },
-                plans = plans,
-                isAddTaskFromWidget = isAddTaskFromWidget
-            )
+                )
+            }
         }
     }
 }
