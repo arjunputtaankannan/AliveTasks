@@ -79,7 +79,7 @@ fun TaskSheetContent(
     var isPriorityDropdownExpanded by remember { mutableStateOf(false) }
 
     val configuration = LocalConfiguration.current
-    val screenHeight = configuration.screenHeightDp.dp 
+    val screenHeight = configuration.screenHeightDp.dp
     val dialogTitle = if (taskToEdit == null) "Add New Task" else "Edit Task"
     val scrollState = rememberScrollState()
 
@@ -117,8 +117,8 @@ fun TaskSheetContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                     focusedLabelColor = MaterialTheme.colorScheme.primary,
                     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     cursorColor = MaterialTheme.colorScheme.primary,
@@ -152,8 +152,8 @@ fun TaskSheetContent(
                 shape = RoundedCornerShape(12.dp),
                 maxLines = 5,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                     focusedLabelColor = MaterialTheme.colorScheme.primary,
                     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     cursorColor = MaterialTheme.colorScheme.primary,
@@ -402,9 +402,9 @@ private fun ClickableDateDisplay(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                disabledBorderColor = MaterialTheme.colorScheme.outline, 
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), 
                 focusedLabelColor = MaterialTheme.colorScheme.primary,
                 unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant, 
@@ -453,9 +453,9 @@ private fun SheetDropdownMenu(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                 focusedLabelColor = MaterialTheme.colorScheme.primary,
                 unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,

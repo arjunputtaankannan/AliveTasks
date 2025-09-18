@@ -102,8 +102,8 @@ fun PlanSheetContent(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                     focusedLabelColor = MaterialTheme.colorScheme.primary,
                     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     cursorColor = MaterialTheme.colorScheme.primary,
@@ -131,14 +131,14 @@ fun PlanSheetContent(
             OutlinedTextField(
                 value = planDescription,
                 onValueChange = { planDescription = it },
-                label = { Text("Description (Optional)") },
+                label = { Text("Description") },
                 modifier = Modifier
                     .fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 maxLines = 5,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                     focusedLabelColor = MaterialTheme.colorScheme.primary,
                     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     cursorColor = MaterialTheme.colorScheme.primary,
@@ -357,10 +357,6 @@ fun PlanSheetContent(
     }
 }
 
-// ClickableDateDisplay and SheetDropdownMenu are expected to be in their own file or a shared UI components file.
-// For brevity, I'm assuming they are accessible. If not, I can include their code from TaskSheetContent.kt.
-// For this step, I will include them to make the file self-contained as requested by "same code" principle.
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ClickableDateDisplay(
@@ -391,9 +387,9 @@ private fun ClickableDateDisplay(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                 focusedLabelColor = MaterialTheme.colorScheme.primary,
                 unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -442,9 +438,9 @@ private fun SheetDropdownMenu(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
+                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                 focusedLabelColor = MaterialTheme.colorScheme.primary,
                 unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 focusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
