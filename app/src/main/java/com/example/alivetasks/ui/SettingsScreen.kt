@@ -1,4 +1,4 @@
-package com.example.alivetasks.ui.screens
+package com.example.alivetasks.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*

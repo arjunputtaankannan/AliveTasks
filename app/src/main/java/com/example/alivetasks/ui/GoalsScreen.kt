@@ -1,27 +1,203 @@
-package com.example.alivetasks.ui.screens
+package com.example.alivetasks.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.DateUtils
+import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.Goal
+import com.example.alivetasks.getPriorityStyle
 import java.util.Calendar
+
+
+@Composable
+fun GoalItem(goal: Goal, onClick: (Goal) -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick(goal) }
+            .padding(vertical = 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth()
+        ) {
+            val itemName = goal.goalName
+            val priorityValue = goal.priority?.takeIf { it.isNotBlank() && it != "None" }
+
+            val annotatedTitleString = buildAnnotatedString {
+                append(itemName)
+                priorityValue?.let {
+                    append("  ")
+                    appendInlineContent("priorityTag", "[$it]")
+                }
+            }
+
+            val inlineContent = mutableMapOf<String, InlineTextContent>()
+            priorityValue?.let { prioVal ->
+                val (backgroundColor, textColor) = getPriorityStyle(prioVal) // Now uses imported getPriorityStyle
+                val tagStyle = MaterialTheme.typography.bodySmall
+                val density = LocalDensity.current
+
+                val horizontalPaddingDp = 6.dp
+                val verticalPaddingDp = 2.dp
+
+                val tagFontSizeInDp = with(density) { tagStyle.fontSize.toDp() }
+                val placeholderHeightDp = tagFontSizeInDp + (verticalPaddingDp * 4)
+                val placeholderHeightSp = with(density) { placeholderHeightDp.toSp() }
+                val estimatedTextWidthDp = tagFontSizeInDp * prioVal.length * 0.7f
+                val placeholderWidthDp = estimatedTextWidthDp + (horizontalPaddingDp * 3)
+                val placeholderWidthSp = with(density) { placeholderWidthDp.toSp() }
+
+                inlineContent["priorityTag"] = InlineTextContent(
+                    placeholder = Placeholder(
+                        width = placeholderWidthSp,
+                        height = placeholderHeightSp,
+                        placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                    )
+                ) {
+                    Text(
+                        text = prioVal,
+                        style = tagStyle,
+                        color = textColor,
+                        modifier = Modifier
+                            .background(
+                                color = backgroundColor,
+                                shape = RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = horizontalPaddingDp, vertical = verticalPaddingDp)
+                    )
+                }
+            }
+
+            Text(
+                text = annotatedTitleString,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                inlineContent = inlineContent
+            )
+            goal.description?.let {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GoalsScreen(
+    mainViewModel: MainViewModel, 
+    goals: List<Goal>,
+    onAddGoalClicked: () -> Unit,
+    onEditGoalClicked: (Goal) -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Goals") },
+                windowInsets = WindowInsets(0,0,0,0), // Consistent with TasksScreen
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                )
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddGoalClicked,
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                Icon(Icons.Filled.Add, "Add new goal")
+            }
+        }
+    ) { paddingValues ->
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) { 
+            if (goals.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize() 
+                        .padding(horizontal = 32.dp, vertical = 64.dp), 
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Inbox,
+                        contentDescription = "No goals", 
+                        modifier = Modifier.size(64.dp), 
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) 
+                    )
+                    Spacer(modifier = Modifier.height(16.dp)) 
+                    Text(
+                        text = "No goals found.\nClick the + button to add one!", 
+                        style = MaterialTheme.typography.bodyLarge, 
+                        textAlign = TextAlign.Center, 
+                        color = MaterialTheme.colorScheme.onSurfaceVariant 
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues( 
+                        top = 8.dp,
+                        bottom = 72.dp, 
+                        start = 16.dp,
+                        end = 16.dp
+                    )
+                ) {
+                    items(goals, key = { it.id }) { goal ->
+                        GoalItem(goal = goal, onClick = { onEditGoalClicked(goal) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -192,10 +368,10 @@ fun GoalSheetContent(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
-                     onClick = onDismissRequest,
-                     shape = RoundedCornerShape(12.dp),
-                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                    onClick = onDismissRequest,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Text("Cancel")
                 }
@@ -277,7 +453,7 @@ fun GoalSheetContent(
                 override fun isSelectableDate(utcTimeMillis: Long): Boolean {
                     return selectedStartDateMillis == null || utcTimeMillis >= selectedStartDateMillis!!
                 }
-                 override fun isSelectableYear(year: Int): Boolean {
+                override fun isSelectableYear(year: Int): Boolean {
                     val currentYear = Calendar.getInstance().get(Calendar.YEAR)
                     return year in (currentYear - 100)..(currentYear + 100)
                 }
@@ -384,8 +560,8 @@ private fun SheetDropdownMenu(
     selectedValue: String,
     options: List<String>,
     onOptionSelected: (String) -> Unit,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector,
-    maxDropdownHeight: androidx.compose.ui.unit.Dp
+    leadingIcon: ImageVector,
+    maxDropdownHeight: Dp
 ) {
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -441,7 +617,7 @@ private fun SheetDropdownMenu(
                         leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         disabledTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                        )
+                    )
                 )
             }
         }

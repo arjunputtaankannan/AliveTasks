@@ -64,14 +64,14 @@ import com.example.alivetasks.data.Repository
 import com.example.alivetasks.data.Task
 import com.example.alivetasks.data.Plan // Added import
 import com.example.alivetasks.data.Goal // Added import
-import com.example.alivetasks.ui.screens.GoalsScreen
-import com.example.alivetasks.ui.screens.HomeScreen
-import com.example.alivetasks.ui.screens.PlanSheetContent // Added import
-import com.example.alivetasks.ui.screens.GoalSheetContent // Added import
-import com.example.alivetasks.ui.screens.PlansScreen
-import com.example.alivetasks.ui.screens.SettingsScreen
-import com.example.alivetasks.ui.screens.TaskSheetContent
-import com.example.alivetasks.ui.screens.TasksScreen
+import com.example.alivetasks.ui.GoalsScreen
+import com.example.alivetasks.ui.HomeScreen
+import com.example.alivetasks.ui.PlanSheetContent // Added import
+import com.example.alivetasks.ui.GoalSheetContent // Added import
+import com.example.alivetasks.ui.PlansScreen
+import com.example.alivetasks.ui.SettingsScreen
+import com.example.alivetasks.ui.TaskSheetContent
+import com.example.alivetasks.ui.TasksScreen
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
