@@ -349,7 +349,7 @@ fun MainScreen(
 
     Scaffold(
         topBar = {
-            if (selectedEntityType != Repository.ENTITY_TASKS) { // Tasks screen has its own filter bar
+            if (selectedEntityType == Repository.ENTITY_HOME || selectedEntityType == "settings_screen") { 
                  TopAppBar(
                     title = { Text(currentScreenTitle) },
                     colors = TopAppBarDefaults.topAppBarColors(

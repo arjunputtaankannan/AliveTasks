@@ -25,6 +25,16 @@ fun PlansScreen(
     onEditPlanClicked: (Plan) -> Unit
 ) {
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Plans") },
+                windowInsets = WindowInsets(0,0,0,0), // Consistent with TasksScreen
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                )
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onAddPlanClicked,
@@ -35,44 +45,41 @@ fun PlansScreen(
             }
         }
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) { // Match TasksScreen structure
+        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) { 
             if (plans.isEmpty()) {
                 Column(
                     modifier = Modifier
-                        .fillMaxSize() // Match TasksScreen
-                        .padding(horizontal = 32.dp, vertical = 64.dp), // Match TasksScreen
+                        .fillMaxSize() 
+                        .padding(horizontal = 32.dp, vertical = 64.dp), 
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Inbox,
-                        contentDescription = "No plans", // Consistent
-                        modifier = Modifier.size(64.dp), // Consistent
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) // Consistent
+                        contentDescription = "No plans", 
+                        modifier = Modifier.size(64.dp), 
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f) 
                     )
-                    Spacer(modifier = Modifier.height(16.dp)) // Consistent
+                    Spacer(modifier = Modifier.height(16.dp)) 
                     Text(
-                        text = "No plans found.\nClick the + button to add one!", // Updated text
-                        style = MaterialTheme.typography.bodyLarge, // Consistent
-                        textAlign = TextAlign.Center, // Consistent
-                        color = MaterialTheme.colorScheme.onSurfaceVariant // Consistent
+                        text = "No plans found.\nClick the + button to add one!", 
+                        style = MaterialTheme.typography.bodyLarge, 
+                        textAlign = TextAlign.Center, 
+                        color = MaterialTheme.colorScheme.onSurfaceVariant 
                     )
                 }
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues( // Match TasksScreen
+                    contentPadding = PaddingValues( 
                         top = 8.dp,
-                        bottom = 72.dp, // For FAB consistency
+                        bottom = 72.dp, 
                         start = 16.dp,
                         end = 16.dp
                     )
-                    // Removed verticalArrangement and horizontalAlignment
                 ) {
                     items(plans, key = { it.id }) { plan ->
                         PlanItem(plan = plan, onClick = { onEditPlanClicked(plan) })
-                        // PlanItem has Modifier.padding(vertical = 4.dp) on its Card,
-                        // resulting in 8dp spacing between items.
                     }
                 }
             }
