@@ -4,7 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme // Added import
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color // Ensured import
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,10 +48,11 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
-import com.example.alivetasks.ui.theme.Charcoal // Added import
-import com.example.alivetasks.ui.theme.LightGray // Added import
-import com.example.alivetasks.ui.theme.MenuBackgroundDark // Added import
-import com.example.alivetasks.ui.theme.OffWhite // Added import
+import com.example.alivetasks.ui.theme.Charcoal
+import com.example.alivetasks.ui.theme.LightGray
+import com.example.alivetasks.ui.theme.MenuBackgroundDark
+import com.example.alivetasks.ui.theme.OffWhite
+// import androidx.compose.material3.surfaceColorAtElevation // Should no longer be needed for TextField containers
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -58,7 +60,7 @@ import java.util.Calendar
 fun TasksScreen(
     mainViewModel: MainViewModel,
     groupedTasks: Map<String, List<Task>>,
-    plans: List<Plan>, // This 'plans' is for FilterBottomSheetContent
+    plans: List<Plan>,
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (Task) -> Unit,
     onAddTaskClicked: () -> Unit
@@ -109,7 +111,7 @@ fun TasksScreen(
                         expanded = showGroupByMenu,
                         onDismissRequest = { showGroupByMenu = false },
                         modifier = Modifier
-                            .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // Updated
+                            .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray)
                             .clip(RoundedCornerShape(12.dp))
                     ) {
                         groupByOptions.forEach { option ->
@@ -231,7 +233,7 @@ fun TasksScreen(
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },
             sheetState = filterSheetState,
-            containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
+            containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite,
             dragHandle = null
         ) {
             FilterBottomSheetContent(
@@ -334,7 +336,7 @@ fun FilterBottomSheetContent(
                         },
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                             disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                            disabledContainerColor = Color.Transparent, // Updated
                             disabledBorderColor = MaterialTheme.colorScheme.outline,
                             disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -366,7 +368,7 @@ fun FilterBottomSheetContent(
                         },
                         colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                             disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                            disabledContainerColor = Color.Transparent, // Updated
                             disabledBorderColor = MaterialTheme.colorScheme.outline,
                             disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
@@ -398,13 +400,13 @@ fun FilterBottomSheetContent(
                         TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
                     },
                     colors = DatePickerDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                        containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite // Updated
                     )
                 ) {
                     DatePicker(
                         state = datePickerState,
                         colors = DatePickerDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                            containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
                             titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             headlineContentColor = MaterialTheme.colorScheme.onSurface,
                             weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -486,9 +488,9 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedContainerColor = Color.Transparent, // Updated
+                unfocusedContainerColor = Color.Transparent, // Updated
+                disabledContainerColor = Color.Transparent, // Updated
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                 disabledBorderColor = MaterialTheme.colorScheme.outline,
@@ -502,7 +504,7 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
             expanded = expanded,
             onDismissRequest = { expanded = false },
             modifier = Modifier
-                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // CORRECTED HERE
+                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray)
                 .exposedDropdownSize(true)
                 .clip(RoundedCornerShape(12.dp))
         ) {
@@ -712,10 +714,10 @@ fun TaskSheetContent(
                     errorCursorColor = MaterialTheme.colorScheme.error,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    errorContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                    focusedContainerColor = Color.Transparent, // Updated
+                    unfocusedContainerColor = Color.Transparent, // Updated
+                    disabledContainerColor = Color.Transparent, // Updated
+                    errorContainerColor = Color.Transparent // Updated
                 )
             )
 
@@ -744,9 +746,9 @@ fun TaskSheetContent(
                     cursorColor = MaterialTheme.colorScheme.primary,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                    focusedContainerColor = Color.Transparent, // Updated
+                    unfocusedContainerColor = Color.Transparent, // Updated
+                    disabledContainerColor = Color.Transparent // Updated
                 )
             )
 
@@ -774,11 +776,11 @@ fun TaskSheetContent(
                 label = "Plan",
                 expanded = isPlanDropdownExpanded,
                 onExpandedChange = { isPlanDropdownExpanded = it },
-                selectedValue = selectedPlan?.planName ?: "None", // Changed access
-                options = listOf("None") + plans.map { it.planName }, // Changed access
+                selectedValue = selectedPlan?.planName ?: "None",
+                options = listOf("None") + plans.map { it.planName },
                 onOptionSelected = {
                     if (it == "None") selectedPlan = null
-                    else selectedPlan = plans.find { p -> p.planName == it } // Changed access
+                    else selectedPlan = plans.find { p -> p.planName == it }
                     isPlanDropdownExpanded = false
                 },
                 leadingIcon = Icons.Filled.PlaylistAddCheck,
@@ -809,7 +811,7 @@ fun TaskSheetContent(
         ) {
             if (taskToEdit != null) {
                 OutlinedButton(
-                    onClick = { onDelete(taskToEdit.id) }, // Changed access
+                    onClick = { onDelete(taskToEdit.id) },
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -838,7 +840,7 @@ fun TaskSheetContent(
                             val endDateString = DateUtils.formatMillisToUTCString(selectedEndDateMillis)
                             val finalDescription = if (taskDescription.isBlank()) null else taskDescription.trim()
                             val finalPriority = if (selectedPriority == "None") null else selectedPriority
-                            onSave(taskToEdit, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.id, finalPriority) // Changed originalTask and selectedPlan access
+                            onSave(taskToEdit, taskName.trim(), finalDescription, startDateString, endDateString, selectedPlan?.id, finalPriority)
                         }
                     },
                     shape = RoundedCornerShape(12.dp),
@@ -873,13 +875,13 @@ fun TaskSheetContent(
                 ) { Text("Cancel") }
             },
             colors = DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
             )
         ) {
             DatePicker(
                 state = datePickerState,
                 colors = DatePickerDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
                     titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     headlineContentColor = MaterialTheme.colorScheme.onSurface,
                     weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -930,13 +932,13 @@ fun TaskSheetContent(
                 ) { Text("Cancel") }
             },
             colors = DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
             )
         ) {
             DatePicker(
                 state = datePickerState,
                 colors = DatePickerDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
                     titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     headlineContentColor = MaterialTheme.colorScheme.onSurface,
                     weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -984,9 +986,9 @@ private fun ClickableDateDisplay(
             shape = RoundedCornerShape(12.dp),
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedContainerColor = Color.Transparent, // Updated
+                unfocusedContainerColor = Color.Transparent, // Updated
+                disabledContainerColor = Color.Transparent, // Updated
                 focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
                 disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
@@ -1035,9 +1037,9 @@ private fun SheetDropdownMenu(
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedContainerColor = Color.Transparent, // Updated
+                unfocusedContainerColor = Color.Transparent, // Updated
+                disabledContainerColor = Color.Transparent, // Updated
                 focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
                 disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
@@ -1057,7 +1059,7 @@ private fun SheetDropdownMenu(
             modifier = Modifier
                 .exposedDropdownSize(true)
                 .heightIn(max = maxDropdownHeight)
-                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // CORRECTED HERE
+                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray)
                 .clip(RoundedCornerShape(12.dp)),
         ) {
             options.forEach { option ->

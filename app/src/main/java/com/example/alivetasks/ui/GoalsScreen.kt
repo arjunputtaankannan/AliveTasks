@@ -3,7 +3,7 @@ package com.example.alivetasks.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme // Added import
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color // Ensured import
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -41,10 +42,11 @@ import com.example.alivetasks.DateUtils
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.Goal
 import com.example.alivetasks.getPriorityStyle
-import com.example.alivetasks.ui.theme.Charcoal // Added import
-import com.example.alivetasks.ui.theme.LightGray // Added import
-import com.example.alivetasks.ui.theme.MenuBackgroundDark // Added import
-import com.example.alivetasks.ui.theme.OffWhite // Added import
+import com.example.alivetasks.ui.theme.Charcoal
+import com.example.alivetasks.ui.theme.LightGray
+import com.example.alivetasks.ui.theme.MenuBackgroundDark
+import com.example.alivetasks.ui.theme.OffWhite
+// import androidx.compose.material3.surfaceColorAtElevation // No longer needed for OutlinedTextField containers here
 import java.util.Calendar
 
 
@@ -76,7 +78,7 @@ fun GoalItem(goal: Goal, onClick: (Goal) -> Unit) {
 
             val inlineContent = mutableMapOf<String, InlineTextContent>()
             priorityValue?.let { prioVal ->
-                val (backgroundColor, textColor) = getPriorityStyle(prioVal) // Now uses imported getPriorityStyle
+                val (backgroundColor, textColor) = getPriorityStyle(prioVal)
                 val tagStyle = MaterialTheme.typography.bodySmall
                 val density = LocalDensity.current
 
@@ -143,7 +145,7 @@ fun GoalsScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Goals") },
-                windowInsets = WindowInsets(0,0,0,0), // Consistent with TasksScreen
+                windowInsets = WindowInsets(0,0,0,0),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
@@ -279,10 +281,10 @@ fun GoalSheetContent(
                     errorCursorColor = MaterialTheme.colorScheme.error,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    errorContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                    focusedContainerColor = Color.Transparent, // Updated
+                    unfocusedContainerColor = Color.Transparent, // Updated
+                    disabledContainerColor = Color.Transparent, // Updated
+                    errorContainerColor = Color.Transparent // Updated
                 )
             )
 
@@ -311,9 +313,9 @@ fun GoalSheetContent(
                     cursorColor = MaterialTheme.colorScheme.primary,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                    disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                    focusedContainerColor = Color.Transparent, // Updated
+                    unfocusedContainerColor = Color.Transparent, // Updated
+                    disabledContainerColor = Color.Transparent // Updated
                 )
             )
 
@@ -536,9 +538,9 @@ private fun ClickableDateDisplay(
             shape = RoundedCornerShape(12.dp),
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedContainerColor = Color.Transparent, // Updated
+                unfocusedContainerColor = Color.Transparent, // Updated
+                disabledContainerColor = Color.Transparent, // Updated
                 focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
                 disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
@@ -587,9 +589,9 @@ private fun SheetDropdownMenu(
             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                 focusedTextColor = MaterialTheme.colorScheme.onSurface,
                 unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                focusedContainerColor = Color.Transparent, // Updated
+                unfocusedContainerColor = Color.Transparent, // Updated
+                disabledContainerColor = Color.Transparent, // Updated
                 focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                 unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
                 disabledBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
@@ -609,7 +611,7 @@ private fun SheetDropdownMenu(
             modifier = Modifier
                 .exposedDropdownSize(true)
                 .heightIn(max = maxDropdownHeight)
-                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // Updated
+                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray)
                 .clip(RoundedCornerShape(12.dp)),
         ) {
             options.forEach { option ->
