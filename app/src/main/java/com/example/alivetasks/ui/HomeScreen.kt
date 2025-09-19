@@ -378,7 +378,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
                     ) {
@@ -387,9 +387,9 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .background(
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(99.dp)
+                                        color = Color.Transparent,
                                     )
+
                                     .clip(RoundedCornerShape(99.dp))
                                     .clickable { noDueDateExpanded = !noDueDateExpanded }
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
@@ -565,13 +565,14 @@ fun HabitItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(bottom = 8.dp)
             .clickable { onEditHabit(habit) },
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )
     ) {
+        Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -630,5 +631,6 @@ fun HabitItem(
                 }
             }
         }
+            }
     }
 }
