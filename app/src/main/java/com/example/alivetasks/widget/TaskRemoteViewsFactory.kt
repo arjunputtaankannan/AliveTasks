@@ -115,9 +115,9 @@ displayTasks = combinedTasksMap.values.sortedWith(
             }
 
             val intent = Intent().apply {
-                action = TaskWidgetReceiver.ACTION_TOGGLE_TASK_STATUS
-                putExtra(TaskWidgetReceiver.EXTRA_TASK_ID, task.id)
-                putExtra(TaskWidgetReceiver.EXTRA_IS_DONE, task.status != "Done")
+                action = TaskWidgetProvider.ACTION_TOGGLE_TASK_STATUS
+                putExtra(TaskWidgetProvider.EXTRA_TASK_ID, task.id)
+                putExtra(TaskWidgetProvider.EXTRA_IS_DONE, task.status != "Done")
             }
             rv.setOnClickFillInIntent(R.id.task_check, intent)
 
