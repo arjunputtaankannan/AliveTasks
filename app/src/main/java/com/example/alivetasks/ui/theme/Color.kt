@@ -11,6 +11,22 @@ val PureBlack = Color(0xFF000000)
 val OffBlack = Color(0xFF121212)
 val Charcoal = Color(0xFF212121)
 
+val TransparentBlack50 = Color(0x80000000)
+val ErrorRed = Color(0xFFE57373) // This was from XML, potentially different from Material error
+val DimmedGray = Color(0xFF9AA0A6)
+val FabBackgroundGray = Color(0xFF585755)
+val WidgetBackgroundDark = Color(0xFF232428)
+val MenuBackgroundDark = Color(0xFF2C2C2C) // Added for DropdownMenu in dark theme
+
+// New Material Error Colors
+val MaterialErrorLight = Color(0xFFB00020)
+val MaterialErrorDark = Color(0xFFCF6679)
+
+// Priority Tag Colors
+val PriorityShouldDoBackground = Color(0xFFF3DDCB)
+val PriorityNiceToDocBackground = Color(0xFF90CAF9)
+val PriorityDelegateEliminateBackground = Color(0xFF616161)
+
 val LightPrimary = Charcoal
 val LightOnPrimary = PureWhite
 val LightSecondary = DarkGray

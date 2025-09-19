@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme // Added import
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.surfaceColorAtElevation
+// import androidx.compose.material3.surfaceColorAtElevation // No longer needed for this specific change here
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,6 +74,8 @@ import com.example.alivetasks.ui.SettingsScreen
 import com.example.alivetasks.ui.TaskSheetContent
 import com.example.alivetasks.ui.TasksScreen
 import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.ui.theme.Charcoal // Added import
+import com.example.alivetasks.ui.theme.OffWhite // Added import
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.ParseException
@@ -424,7 +427,7 @@ fun MainScreen(
         ModalBottomSheet(
             onDismissRequest = { dismissSheetCallback() },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
             dragHandle = null
         ) {
             when (activeSheetType) {

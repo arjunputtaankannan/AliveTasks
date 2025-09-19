@@ -3,6 +3,7 @@ package com.example.alivetasks.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme // Added import
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +41,10 @@ import com.example.alivetasks.DateUtils
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.Goal
 import com.example.alivetasks.getPriorityStyle
+import com.example.alivetasks.ui.theme.Charcoal // Added import
+import com.example.alivetasks.ui.theme.LightGray // Added import
+import com.example.alivetasks.ui.theme.MenuBackgroundDark // Added import
+import com.example.alivetasks.ui.theme.OffWhite // Added import
 import java.util.Calendar
 
 
@@ -420,13 +425,13 @@ fun GoalSheetContent(
                 ) { Text("Cancel") }
             },
             colors = DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
             )
         ) {
             DatePicker(
                 state = datePickerState,
                 colors = DatePickerDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
                     titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     headlineContentColor = MaterialTheme.colorScheme.onSurface,
                     weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -477,13 +482,13 @@ fun GoalSheetContent(
                 ) { Text("Cancel") }
             },
             colors = DatePickerDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
             )
         ) {
             DatePicker(
                 state = datePickerState,
                 colors = DatePickerDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
                     titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     headlineContentColor = MaterialTheme.colorScheme.onSurface,
                     weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -604,7 +609,7 @@ private fun SheetDropdownMenu(
             modifier = Modifier
                 .exposedDropdownSize(true)
                 .heightIn(max = maxDropdownHeight)
-                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
+                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // Updated
                 .clip(RoundedCornerShape(12.dp)),
         ) {
             options.forEach { option ->

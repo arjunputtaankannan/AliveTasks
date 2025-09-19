@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme // Added import
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,9 +47,11 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.PlaylistAddCheck
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
+import com.example.alivetasks.ui.theme.Charcoal // Added import
+import com.example.alivetasks.ui.theme.LightGray // Added import
+import com.example.alivetasks.ui.theme.MenuBackgroundDark // Added import
+import com.example.alivetasks.ui.theme.OffWhite // Added import
 import java.util.Calendar
-
-
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -105,7 +108,9 @@ fun TasksScreen(
                     DropdownMenu(
                         expanded = showGroupByMenu,
                         onDismissRequest = { showGroupByMenu = false },
-                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier
+                            .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // Updated
+                            .clip(RoundedCornerShape(12.dp))
                     ) {
                         groupByOptions.forEach { option ->
                             DropdownMenuItem(
@@ -226,7 +231,7 @@ fun TasksScreen(
         ModalBottomSheet(
             onDismissRequest = { showFilterSheet = false },
             sheetState = filterSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+            containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite, // Updated
             dragHandle = null
         ) {
             FilterBottomSheetContent(
@@ -496,7 +501,10 @@ fun FilterDropdown(label: String, options: List<String>, selectedOption: String,
         ExposedDropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true).clip(RoundedCornerShape(12.dp))
+            modifier = Modifier
+                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // CORRECTED HERE
+                .exposedDropdownSize(true)
+                .clip(RoundedCornerShape(12.dp))
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
@@ -1015,7 +1023,7 @@ private fun SheetDropdownMenu(
     ) {
         OutlinedTextField(
             value = selectedValue,
-            onValueChange = {},
+            onValueChange = { },
             readOnly = true,
             label = { Text(label) },
             leadingIcon = { Icon(leadingIcon, contentDescription = label, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
@@ -1049,7 +1057,7 @@ private fun SheetDropdownMenu(
             modifier = Modifier
                 .exposedDropdownSize(true)
                 .heightIn(max = maxDropdownHeight)
-                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp))
+                .background(if (isSystemInDarkTheme()) MenuBackgroundDark else LightGray) // CORRECTED HERE
                 .clip(RoundedCornerShape(12.dp)),
         ) {
             options.forEach { option ->

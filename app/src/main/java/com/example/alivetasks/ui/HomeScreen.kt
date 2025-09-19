@@ -3,6 +3,7 @@ package com.example.alivetasks.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,9 +36,11 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField // Changed import
+import androidx.compose.material3.OutlinedTextFieldDefaults // Added import
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
+import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.Habit
-import com.example.alivetasks.data.Task // Changed import
+import com.example.alivetasks.data.Task
+import com.example.alivetasks.ui.theme.Charcoal
+import com.example.alivetasks.ui.theme.OffWhite
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -217,7 +222,7 @@ fun HomeScreen(
                             .padding(bottom = 16.dp),
                         shape = RoundedCornerShape(20.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                        border = BorderStroke(0.1.dp, Color(0xFFE57373))
+                        border = BorderStroke(0.1.dp, MaterialTheme.colorScheme.error)
                     ) {
                         Column(modifier = Modifier.padding(all = 16.dp)) {
                             Row(
@@ -245,11 +250,11 @@ fun HomeScreen(
                             }
                             if (dueExpanded) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                tasksDue.forEach { task -> // Changed variable name and usage
+                                tasksDue.forEach { task ->
                                     TaskItem(
-                                        task = task, // Direct usage
+                                        task = task,
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(task) } // Direct usage
+                                        onEditRequest = { onEditTask(task) }
                                     )
                                 }
                             }
@@ -300,11 +305,11 @@ fun HomeScreen(
                                     modifier = Modifier.padding(start = 8.dp, top = 8.dp)
                                 )
                             } else {
-                                todayTasks.forEach { task -> // Changed variable name and usage
+                                todayTasks.forEach { task ->
                                     TaskItem(
-                                        task = task, // Direct usage
+                                        task = task,
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(task) } // Direct usage
+                                        onEditRequest = { onEditTask(task) }
                                     )
                                 }
                             }
@@ -355,11 +360,11 @@ fun HomeScreen(
                                     modifier = Modifier.padding(start = 8.dp, top = 8.dp)
                                 )
                             } else {
-                                upcomingTasks.forEach { task -> // Changed variable name and usage
+                                upcomingTasks.forEach { task ->
                                     TaskItem(
-                                        task = task, // Direct usage
+                                        task = task,
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(task) } // Direct usage
+                                        onEditRequest = { onEditTask(task) }
                                     )
                                 }
                             }
@@ -404,11 +409,11 @@ fun HomeScreen(
                             }
                             if (noDueDateExpanded) {
                                 Spacer(modifier = Modifier.height(8.dp))
-                                tasksNoDueDate.forEach { task -> // Changed variable name and usage
+                                tasksNoDueDate.forEach { task ->
                                     TaskItem(
-                                        task = task, // Direct usage
+                                        task = task,
                                         onTaskStatusChange = onTaskStatusChange,
-                                        onEditRequest = { onEditTask(task) } // Direct usage
+                                        onEditRequest = { onEditTask(task) }
                                     )
                                 }
                             }
@@ -442,12 +447,29 @@ fun AddHabitDialog(
         onDismissRequest = onDismissRequest,
         title = { Text("Add New Habit") },
         text = {
-            TextField(
+            OutlinedTextField(
                 value = habitName,
                 onValueChange = onHabitNameChange,
                 label = { Text("Habit Name") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    cursorColor = MaterialTheme.colorScheme.primary,
+                    errorBorderColor = MaterialTheme.colorScheme.error,
+                    errorLabelColor = MaterialTheme.colorScheme.error,
+                    errorCursorColor = MaterialTheme.colorScheme.error,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                    errorContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                )
             )
         },
         confirmButton = {
@@ -459,7 +481,8 @@ fun AddHabitDialog(
             TextButton(onClick = onDismissRequest) {
                 Text("Cancel")
             }
-        }
+        },
+        containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite
     )
 }
 
@@ -477,12 +500,29 @@ fun EditHabitDialog(
         title = { Text("Edit Habit") },
         text = {
             Column {
-                TextField(
+                OutlinedTextField(
                     value = editedName,
                     onValueChange = onNameChange,
                     label = { Text("Habit Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        cursorColor = MaterialTheme.colorScheme.primary,
+                        errorBorderColor = MaterialTheme.colorScheme.error,
+                        errorLabelColor = MaterialTheme.colorScheme.error,
+                        errorCursorColor = MaterialTheme.colorScheme.error,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
+                        errorContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
+                    )
                 )
             }
         },
@@ -501,7 +541,8 @@ fun EditHabitDialog(
                     Text("Cancel")
                 }
             }
-        }
+        },
+        containerColor = if (isSystemInDarkTheme()) Charcoal else OffWhite
     )
 }
 
@@ -592,4 +633,3 @@ fun HabitItem(
         }
     }
 }
-
