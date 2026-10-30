@@ -107,6 +107,9 @@ interface NoteDao {
     @Query("UPDATE notes SET isPinned = :isPinned, lastEditedTime = :editedTime WHERE id = :noteId")
     suspend fun updatePinStatus(noteId: String, isPinned: Boolean, editedTime: Long = System.currentTimeMillis())
 
+    @Query("UPDATE notes SET isEncrypted = :isEncrypted, lastEditedTime = :editedTime WHERE id = :noteId")
+    suspend fun updateEncryptionStatus(noteId: String, isEncrypted: Boolean, editedTime: Long = System.currentTimeMillis())
+
     @Query("DELETE FROM notes WHERE id = :noteId")
     suspend fun deleteNoteById(noteId: String)
 

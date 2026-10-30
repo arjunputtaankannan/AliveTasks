@@ -1,6 +1,9 @@
 package com.example.alivetasks.ui.screens
 
+import android.net.Uri
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Add
@@ -26,8 +30,10 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.outlined.CheckCircleOutline
@@ -39,6 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +91,28 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     var showCustomHexDialog by remember { mutableStateOf(false) }
     var restoreJsonInput by remember { mutableStateOf("") }
     var isProcessingExport by remember { mutableStateOf(false) }
+
+    var showExportVaultDialog by remember { mutableStateOf(false) }
+    var showRestoreVaultDialog by remember { mutableStateOf(false) }
+    var vaultPassphraseInput by remember { mutableStateOf("") }
+    var vaultBytesToRestore by remember { mutableStateOf<ByteArray?>(null) }
+    var vaultErrorMessage by remember { mutableStateOf<String?>(null) }
+
+    val vaultFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                if (bytes != null) {
+                    vaultBytesToRestore = bytes
+                    vaultPassphraseInput = ""
+                    vaultErrorMessage = null
+                    showRestoreVaultDialog = true
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Error reading file: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val todayDateStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
 
@@ -340,6 +370,73 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Custom Hex", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+            }
+        }
+
+        // --- ZERO-KNOWLEDGE ENCRYPTED CLOUD VAULT (.alivevault) ---
+        Text(
+            text = "ENCRYPTED CLOUD VAULT (.alivevault)",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Security,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Zero-Knowledge Database Backup",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        )
+                        Text(
+                            text = "AES-256-GCM encrypted binary vault. Unreadable by Google Drive, Dropbox, or any other app.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+
+                Button(
+                    onClick = {
+                        vaultPassphraseInput = ""
+                        vaultErrorMessage = null
+                        showExportVaultDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Export Encrypted Cloud Vault (.alivevault)")
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        vaultFilePicker.launch("*/*")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Restore from Encrypted Vault (.alivevault)")
                 }
             }
         }
@@ -859,6 +956,159 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
             confirmButton = {
                 TextButton(onClick = { showLaunchTabDialog = false }) {
                     Text("Close")
+                }
+            }
+        )
+    }
+
+    // Export Encrypted Cloud Vault Dialog
+    if (showExportVaultDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportVaultDialog = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Export Encrypted Cloud Vault", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Choose a Master Passphrase to encrypt your entire database with AES-256-GCM. You will need this passphrase to restore your data on any device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    OutlinedTextField(
+                        value = vaultPassphraseInput,
+                        onValueChange = {
+                            vaultPassphraseInput = it
+                            vaultErrorMessage = null
+                        },
+                        label = { Text("Master Passphrase") },
+                        placeholder = { Text("Enter passphrase") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (vaultErrorMessage != null) {
+                        Text(
+                            text = vaultErrorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (vaultPassphraseInput.length < 4) {
+                            vaultErrorMessage = "Passphrase must be at least 4 characters"
+                        } else {
+                            coroutineScope.launch {
+                                try {
+                                    val (file, fileName) = mainViewModel.exportEncryptedVault(vaultPassphraseInput)
+                                    showExportVaultDialog = false
+                                    Toast.makeText(context, "Encrypted vault created: $fileName", Toast.LENGTH_LONG).show()
+                                    if (file != null) {
+                                        mainViewModel.shareVaultFile(file)
+                                    }
+                                } catch (e: Exception) {
+                                    vaultErrorMessage = "Export failed: ${e.message}"
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text("Encrypt & Export")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExportVaultDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Restore Encrypted Cloud Vault Dialog
+    if (showRestoreVaultDialog && vaultBytesToRestore != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showRestoreVaultDialog = false
+                vaultBytesToRestore = null
+            },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Decrypt & Restore Vault", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Enter the Master Passphrase used when creating this .alivevault backup to authenticate and restore all database contents.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+
+                    OutlinedTextField(
+                        value = vaultPassphraseInput,
+                        onValueChange = {
+                            vaultPassphraseInput = it
+                            vaultErrorMessage = null
+                        },
+                        label = { Text("Master Passphrase") },
+                        placeholder = { Text("Enter passphrase") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (vaultErrorMessage != null) {
+                        Text(
+                            text = vaultErrorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (vaultPassphraseInput.isBlank()) {
+                            vaultErrorMessage = "Passphrase cannot be empty"
+                        } else {
+                            coroutineScope.launch {
+                                try {
+                                    val resultMsg = mainViewModel.restoreFromEncryptedVault(
+                                        vaultBytesToRestore!!,
+                                        vaultPassphraseInput
+                                    )
+                                    showRestoreVaultDialog = false
+                                    vaultBytesToRestore = null
+                                    Toast.makeText(context, resultMsg, Toast.LENGTH_LONG).show()
+                                } catch (e: Exception) {
+                                    vaultErrorMessage = "Decryption failed: Incorrect passphrase or corrupted vault file"
+                                }
+                            }
+                        }
+                    }
+                ) {
+                    Text("Decrypt & Restore")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRestoreVaultDialog = false
+                    vaultBytesToRestore = null
+                }) {
+                    Text("Cancel")
                 }
             }
         )

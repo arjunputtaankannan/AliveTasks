@@ -53,44 +53,64 @@ fun ProjectsScreen(
     onTaskStatusChange: (taskId: String, isDone: Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddNewTaskForProject: (projectId: String) -> Unit,
-    onAddNewNoteForProject: (projectId: String) -> Unit
+    onAddNewNoteForProject: (projectId: String) -> Unit,
+    initialAddProject: Boolean = false,
+    onAddProjectHandled: () -> Unit = {}
 ) {
     var showProjectDialog by remember { mutableStateOf(false) }
     var projectToEdit by remember { mutableStateOf<Project?>(null) }
     var expandedProjectId by remember { mutableStateOf<String?>(null) }
 
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    projectToEdit = null
-                    showProjectDialog = true
-                },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Project")
-            }
+    LaunchedEffect(initialAddProject) {
+        if (initialAddProject) {
+            projectToEdit = null
+            showProjectDialog = true
+            onAddProjectHandled()
         }
-    ) { paddingValues ->
+    }
+
+    Scaffold { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
-            Text(
-                text = "Projects & Hub",
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-            )
-            Text(
-                text = "Organize tasks and notes by project",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Projects & Hub",
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = "Organize tasks and notes by project",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+
+                FilledTonalButton(
+                    onClick = {
+                        projectToEdit = null
+                        showProjectDialog = true
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "New",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
+                }
+            }
 
             if (projectsWithStats.isEmpty()) {
                 Box(

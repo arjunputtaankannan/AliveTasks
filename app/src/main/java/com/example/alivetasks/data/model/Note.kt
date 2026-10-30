@@ -37,6 +37,7 @@ data class Note(
     val taskId: String? = null,
     val colorHex: String? = null,
     val isPinned: Boolean = false,
+    val isEncrypted: Boolean = false,
     val createdTime: Long = System.currentTimeMillis(),
     val lastEditedTime: Long = System.currentTimeMillis(),
     val reminderTimeMillis: Long? = null,

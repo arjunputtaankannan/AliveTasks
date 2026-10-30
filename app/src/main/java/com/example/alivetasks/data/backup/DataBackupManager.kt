@@ -69,6 +69,8 @@ class DataBackupManager @Inject constructor(
                     put("dueEndDate", t.dueEndDate ?: "")
                     put("projectId", t.projectId ?: "")
                     put("subtasksJson", t.subtasksJson ?: "")
+                    put("startTime", t.startTime ?: "")
+                    put("endTime", t.endTime ?: "")
                     put("createdTime", t.createdTime)
                     put("lastEditedTime", t.lastEditedTime)
                 })
@@ -85,6 +87,7 @@ class DataBackupManager @Inject constructor(
                     put("taskId", n.taskId ?: "")
                     put("colorHex", n.colorHex ?: "")
                     put("isPinned", n.isPinned)
+                    put("isEncrypted", n.isEncrypted)
                     put("createdTime", n.createdTime)
                     put("lastEditedTime", n.lastEditedTime)
                 })
@@ -148,7 +151,9 @@ class DataBackupManager @Inject constructor(
                         projectId = obj.optString("projectId").ifBlank { null },
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis()),
-                        subtasksJson = obj.optString("subtasksJson").ifBlank { null }
+                        subtasksJson = obj.optString("subtasksJson").ifBlank { null },
+                        startTime = obj.optString("startTime").ifBlank { null },
+                        endTime = obj.optString("endTime").ifBlank { null }
                     )
                 )
             }
@@ -165,6 +170,7 @@ class DataBackupManager @Inject constructor(
                         taskId = obj.optString("taskId").ifBlank { null },
                         colorHex = obj.optString("colorHex").ifBlank { null },
                         isPinned = obj.optBoolean("isPinned", false),
+                        isEncrypted = obj.optBoolean("isEncrypted", false),
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis())
                     )
@@ -319,6 +325,58 @@ class DataBackupManager @Inject constructor(
         } catch (e: Exception) {
             Log.e("DataBackupManager", "Error saving file $fileName", e)
             null
+        }
+    }
+
+    private fun saveBytesToDownloads(fileName: String, bytes: ByteArray): File? {
+        return try {
+            val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, fileName)
+            FileOutputStream(file).use { fos ->
+                fos.write(bytes)
+            }
+            file
+        } catch (e: Exception) {
+            Log.e("DataBackupManager", "Error saving binary file $fileName", e)
+            null
+        }
+    }
+
+    // --- 5. ZERO-KNOWLEDGE ENCRYPTED VAULT (.alivevault) ---
+    suspend fun exportEncryptedVault(passphrase: String): Pair<File?, String> = withContext(Dispatchers.IO) {
+        val (jsonString, _) = exportBackupJson()
+        val encryptedBytes = com.example.alivetasks.data.crypto.VaultCryptoManager.encryptVaultPayload(jsonString, passphrase)
+        val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val fileName = "AliveTasks_Vault_$timeStamp.alivevault"
+        val file = saveBytesToDownloads(fileName, encryptedBytes)
+        Pair(file, fileName)
+    }
+
+    suspend fun restoreFromEncryptedVault(vaultBytes: ByteArray, passphrase: String): String = withContext(Dispatchers.IO) {
+        val decryptedJson = com.example.alivetasks.data.crypto.VaultCryptoManager.decryptVaultPayload(vaultBytes, passphrase)
+        restoreFromJson(decryptedJson)
+    }
+
+    fun shareVaultFile(file: File) {
+        try {
+            val uri: Uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "application/octet-stream"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "AliveTasks Encrypted Vault: ${file.name}")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            context.startActivity(Intent.createChooser(intent, "Save / Upload Cloud Vault via").apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            })
+        } catch (e: Exception) {
+            Log.e("DataBackupManager", "Error sharing vault file", e)
         }
     }
 

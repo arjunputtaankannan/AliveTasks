@@ -27,14 +27,23 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.example.alivetasks.data.crypto.VaultCryptoManager
 import android.content.Intent
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.focus.FocusRequester
@@ -90,6 +99,7 @@ fun NotesScreen(
     onAutoFocusHandled: () -> Unit = {},
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> }
 ) {
+    val context = LocalContext.current
     val searchQuery by mainViewModel.noteSearchQuery.collectAsStateWithLifecycle()
     val notes by mainViewModel.notes.collectAsStateWithLifecycle()
 
@@ -97,6 +107,25 @@ fun NotesScreen(
     var noteToEdit by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
     var showNoteEditor by remember { mutableStateOf(initialAddNote) }
     val quickAddFocusRequester = remember { FocusRequester() }
+
+    var unlockedNoteIds by remember { mutableStateOf(setOf<String>()) }
+    var noteToUnlock by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
+    var showUnlockPinDialog by remember { mutableStateOf(false) }
+    var showSetPinDialog by remember { mutableStateOf(false) }
+
+    val handleNoteClick = { noteWithRelated: NoteWithRelatedNames ->
+        if (noteWithRelated.note.isEncrypted && !unlockedNoteIds.contains(noteWithRelated.note.id)) {
+            noteToUnlock = noteWithRelated
+            if (!VaultCryptoManager.isVaultPinSet(context)) {
+                showSetPinDialog = true
+            } else {
+                showUnlockPinDialog = true
+            }
+        } else {
+            noteToEdit = noteWithRelated
+            showNoteEditor = true
+        }
+    }
 
     LaunchedEffect(autoFocusQuickAdd) {
         if (autoFocusQuickAdd) {
@@ -134,9 +163,9 @@ fun NotesScreen(
             projects = projects,
             allTasks = allTasks,
             onBack = { showNoteEditor = false },
-            onSave = { title, content, projId, taskId, colorHex, isPinned, reminderTimeMillis, reminderMode ->
+            onSave = { title, content, projId, taskId, colorHex, isPinned, reminderTimeMillis, reminderMode, isEncrypted ->
                 if (noteToEdit == null) {
-                    mainViewModel.createNote(title, content, projId, taskId, colorHex, reminderTimeMillis, reminderMode)
+                    mainViewModel.createNote(title, content, projId, taskId, colorHex, reminderTimeMillis, reminderMode, isEncrypted)
                 } else {
                     mainViewModel.updateNote(
                         noteToEdit!!.note.copy(
@@ -147,7 +176,8 @@ fun NotesScreen(
                             colorHex = colorHex,
                             isPinned = isPinned,
                             reminderTimeMillis = reminderTimeMillis,
-                            reminderMode = reminderMode
+                            reminderMode = reminderMode,
+                            isEncrypted = isEncrypted
                         )
                     )
                 }
@@ -264,10 +294,7 @@ fun NotesScreen(
                                 NoteCardItem(
                                     noteWithRelated = noteWithRelated,
                                     onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                    onClick = {
-                                        noteToEdit = noteWithRelated
-                                        showNoteEditor = true
-                                    }
+                                    onClick = { handleNoteClick(noteWithRelated) }
                                 )
                             }
                         }
@@ -287,10 +314,7 @@ fun NotesScreen(
                                 NoteCardItem(
                                     noteWithRelated = noteWithRelated,
                                     onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                    onClick = {
-                                        noteToEdit = noteWithRelated
-                                        showNoteEditor = true
-                                    }
+                                    onClick = { handleNoteClick(noteWithRelated) }
                                 )
                             }
                         }
@@ -312,6 +336,41 @@ fun NotesScreen(
                 )
             }
         }
+
+        if (showSetPinDialog) {
+            SetVaultPinDialog(
+                onDismiss = {
+                    showSetPinDialog = false
+                    noteToUnlock = null
+                },
+                onPinSet = {
+                    showSetPinDialog = false
+                    noteToUnlock?.let {
+                        unlockedNoteIds = unlockedNoteIds + it.note.id
+                        noteToEdit = it
+                        showNoteEditor = true
+                        noteToUnlock = null
+                    }
+                }
+            )
+        }
+
+        if (showUnlockPinDialog && noteToUnlock != null) {
+            UnlockVaultPinDialog(
+                noteTitle = noteToUnlock!!.note.title,
+                onDismiss = {
+                    showUnlockPinDialog = false
+                    noteToUnlock = null
+                },
+                onUnlocked = {
+                    unlockedNoteIds = unlockedNoteIds + noteToUnlock!!.note.id
+                    noteToEdit = noteToUnlock
+                    showNoteEditor = true
+                    showUnlockPinDialog = false
+                    noteToUnlock = null
+                }
+            )
+        }
     }
 }
 
@@ -325,13 +384,23 @@ fun FullScreenNoteEditor(
     projects: List<Project>,
     allTasks: List<TaskWithRelatedNames>,
     onBack: () -> Unit,
-    onSave: (title: String, content: String, projectId: String?, taskId: String?, colorHex: String?, isPinned: Boolean, reminderTimeMillis: Long?, reminderMode: String) -> Unit,
+    onSave: (title: String, content: String, projectId: String?, taskId: String?, colorHex: String?, isPinned: Boolean, reminderTimeMillis: Long?, reminderMode: String, isEncrypted: Boolean) -> Unit,
     onDelete: (String) -> Unit
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
+    var isEncrypted by remember { mutableStateOf(noteToEdit?.note?.isEncrypted ?: false) }
     var title by remember { mutableStateOf(noteToEdit?.note?.title ?: "") }
-    var content by remember { mutableStateOf(noteToEdit?.note?.content ?: "") }
+    var content by remember {
+        mutableStateOf(
+            if (noteToEdit?.note?.isEncrypted == true) {
+                VaultCryptoManager.decryptNoteContent(noteToEdit.note.content)
+            } else {
+                noteToEdit?.note?.content ?: ""
+            }
+        )
+    }
+    var showSetPinDialogInEditor by remember { mutableStateOf(false) }
     var selectedProjectId by remember { mutableStateOf(noteToEdit?.note?.projectId) }
     var selectedTaskId by remember { mutableStateOf(noteToEdit?.note?.taskId) }
     var selectedColorHex by remember { mutableStateOf(noteToEdit?.note?.colorHex) }
@@ -651,8 +720,10 @@ fun FullScreenNoteEditor(
                                 text = selectedProj?.name ?: "Personal Note",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                    fontSize = 16.sp
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             val dateDisplay = remember(noteToEdit) {
                                 val ts = noteToEdit?.note?.createdTime ?: System.currentTimeMillis()
@@ -661,7 +732,8 @@ fun FullScreenNoteEditor(
                             Text(
                                 text = dateDisplay,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1
                             )
                         }
                     } else {
@@ -678,7 +750,7 @@ fun FullScreenNoteEditor(
                 },
                 actions = {
                     if (isReadOnly) {
-                        // 1. Text-To-Speech Listen Button
+                        // 1. Text-To-Speech Listen Button (Clear Active / Inactive states)
                         IconButton(onClick = {
                             if (isSpeaking) {
                                 ttsEngine?.stop()
@@ -703,83 +775,217 @@ fun FullScreenNoteEditor(
                             }
                         }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Listen to Note",
+                                imageVector = if (isSpeaking) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                contentDescription = if (isSpeaking) "Stop Reading" else "Listen to Note",
                                 tint = if (isSpeaking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
-                        // 2. Copy Note Button
-                        IconButton(onClick = {
-                            val copyText = if (title.isNotBlank()) "$title\n\n$content" else content
-                            clipboardManager.setText(AnnotatedString(copyText))
-                            Toast.makeText(context, "Note copied to clipboard", Toast.LENGTH_SHORT).show()
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copy Note",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // 3. Share Note Button
-                        IconButton(onClick = {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, title)
-                                putExtra(Intent.EXTRA_TEXT, if (title.isNotBlank()) "$title\n\n$content" else content)
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Note via"))
-                        }) {
-                            Icon(
-                                imageVector = Icons.Default.Share,
-                                contentDescription = "Share Note",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // Reminder Button (Dynamic Icon based on mode)
-                    IconButton(onClick = { showReminderDialog = true }) {
-                        Icon(
-                            imageVector = when (reminderMode) {
-                                ReminderManager.MODE_CALL -> Icons.Default.Call
-                                else -> Icons.Default.Notifications
-                            },
-                            contentDescription = "Set Reminder / Alarm",
-                            tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        )
-                    }
-
-                    IconButton(onClick = { isPinned = !isPinned }) {
-                        Icon(
-                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = "Pin Note",
-                            tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        )
-                    }
-
-                    if (noteToEdit != null) {
-                        IconButton(onClick = { onDelete(noteToEdit.note.id) }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = "Delete Note",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-
-                    if (isReadOnly) {
-                        Button(
+                        // 2. Compact Edit Button
+                        FilledTonalButton(
                             onClick = { isReadOnly = false },
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.padding(end = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 4.dp)
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit")
+                            Text("Edit", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                        }
+
+                        // 3. Overflow 3-Dots Menu (Prevents TopAppBar collapsing on mobile)
+                        var showMoreMenu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { showMoreMenu = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "More Note Options",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = showMoreMenu,
+                                onDismissRequest = { showMoreMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (isPinned) "Unpin Note" else "Pin Note") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                            contentDescription = null,
+                                            tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {
+                                        isPinned = !isPinned
+                                        showMoreMenu = false
+                                    }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(if (isEncrypted) "Unlock (Decrypt Note)" else "Lock Note (Encrypt AES-256)") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isEncrypted) Icons.Default.LockOpen else Icons.Default.Lock,
+                                            contentDescription = null,
+                                            tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {
+                                        if (!isEncrypted) {
+                                            if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                                showSetPinDialogInEditor = true
+                                            } else {
+                                                isEncrypted = true
+                                                val cipher = VaultCryptoManager.encryptNoteContent(content.trim())
+                                                onSave(
+                                                    title.trim(),
+                                                    cipher,
+                                                    selectedProjectId,
+                                                    selectedTaskId,
+                                                    selectedColorHex,
+                                                    isPinned,
+                                                    reminderTimeMillis,
+                                                    reminderMode,
+                                                    true
+                                                )
+                                                Toast.makeText(context, "Note is now locked & encrypted!", Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            isEncrypted = false
+                                            onSave(
+                                                title.trim(),
+                                                content.trim(),
+                                                selectedProjectId,
+                                                selectedTaskId,
+                                                selectedColorHex,
+                                                isPinned,
+                                                reminderTimeMillis,
+                                                reminderMode,
+                                                false
+                                            )
+                                            Toast.makeText(context, "Note lock removed", Toast.LENGTH_SHORT).show()
+                                        }
+                                        showMoreMenu = false
+                                    }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(if (reminderTimeMillis != null) "Edit Reminder" else "Set Reminder") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = when (reminderMode) {
+                                                ReminderManager.MODE_CALL -> Icons.Default.Call
+                                                else -> Icons.Default.Notifications
+                                            },
+                                            contentDescription = null,
+                                            tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {
+                                        showReminderDialog = true
+                                        showMoreMenu = false
+                                    }
+                                )
+
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                                DropdownMenuItem(
+                                    text = { Text("Copy Note") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        val copyText = if (title.isNotBlank()) "$title\n\n$content" else content
+                                        clipboardManager.setText(AnnotatedString(copyText))
+                                        Toast.makeText(context, "Note copied to clipboard", Toast.LENGTH_SHORT).show()
+                                        showMoreMenu = false
+                                    }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text("Share Note") },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Share, contentDescription = null)
+                                    },
+                                    onClick = {
+                                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_SUBJECT, title)
+                                            putExtra(Intent.EXTRA_TEXT, if (title.isNotBlank()) "$title\n\n$content" else content)
+                                        }
+                                        context.startActivity(Intent.createChooser(shareIntent, "Share Note via"))
+                                        showMoreMenu = false
+                                    }
+                                )
+
+                                if (noteToEdit != null) {
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Note", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                        },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            onDelete(noteToEdit.note.id)
+                                        }
+                                    )
+                                }
+                            }
                         }
                     } else {
+                        // Edit Mode Actions
+                        IconButton(onClick = {
+                            if (!isEncrypted) {
+                                if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                    showSetPinDialogInEditor = true
+                                } else {
+                                    isEncrypted = true
+                                    Toast.makeText(context, "Note will be encrypted with AES-256 on save", Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                isEncrypted = false
+                                Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (isEncrypted) Icons.Filled.Lock else Icons.Outlined.Lock,
+                                contentDescription = if (isEncrypted) "Encrypted Note" else "Lock Note",
+                                tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        IconButton(onClick = { showReminderDialog = true }) {
+                            Icon(
+                                imageVector = when (reminderMode) {
+                                    ReminderManager.MODE_CALL -> Icons.Default.Call
+                                    else -> Icons.Default.Notifications
+                                },
+                                contentDescription = "Set Reminder",
+                                tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        IconButton(onClick = { isPinned = !isPinned }) {
+                            Icon(
+                                imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = "Pin Note",
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            )
+                        }
+
+                        if (noteToEdit != null) {
+                            IconButton(onClick = { onDelete(noteToEdit.note.id) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Delete Note",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+
                         Button(
                             onClick = {
                                 val finalReminderTime = when (selectedPreset) {
@@ -789,15 +995,21 @@ fun FullScreenNoteEditor(
                                     "tonight" -> tonight8Pm
                                     else -> reminderTimeMillis
                                 }
+                                val finalContent = if (isEncrypted) {
+                                    VaultCryptoManager.encryptNoteContent(content.trim())
+                                } else {
+                                    content.trim()
+                                }
                                 onSave(
                                     title.trim(),
-                                    content.trim(),
+                                    finalContent,
                                     selectedProjectId,
                                     selectedTaskId,
                                     selectedColorHex,
                                     isPinned,
                                     finalReminderTime,
-                                    reminderMode
+                                    reminderMode,
+                                    isEncrypted
                                 )
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -830,6 +1042,47 @@ fun FullScreenNoteEditor(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                     ) {
+                        // Active Text-To-Speech Speaking Banner
+                        if (isSpeaking) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp)
+                                    .clickable {
+                                        ttsEngine?.stop()
+                                        isSpeaking = false
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Reading note aloud...",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                    Text(
+                                        text = "Stop",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+
                         if (title.isNotBlank()) {
                             Text(
                                 text = title,
@@ -848,6 +1101,7 @@ fun FullScreenNoteEditor(
                         val wordCount = remember(content) {
                             if (content.isBlank()) 0 else content.trim().split("\\s+".toRegex()).size
                         }
+                        val readTimeMin = remember(wordCount) { (wordCount / 180).coerceAtLeast(1) }
                         val charCount = remember(content) { content.length }
                         val selectedProj = projects.find { it.id == selectedProjectId }
                         val selectedTask = allTasks.find { it.task.id == selectedTaskId }
@@ -864,7 +1118,7 @@ fun FullScreenNoteEditor(
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                             ) {
                                 Text(
-                                    text = "📊 $wordCount words • $charCount chars",
+                                    text = "📊 $wordCount words • ${readTimeMin}m read",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.outline,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -898,6 +1152,26 @@ fun FullScreenNoteEditor(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                }
+                            }
+
+                            if (isEncrypted) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(
+                                            text = "Encrypted",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
                                 }
                             }
 
@@ -949,6 +1223,34 @@ fun FullScreenNoteEditor(
                     }
                 }
             } else {
+                if (isEncrypted) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "End-to-End Encrypted (AES-256-GCM) • Private & Secure",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+
                 // Note Title (Large Frameless Input)
                 TextField(
                     value = title,
@@ -1174,8 +1476,85 @@ fun FullScreenNoteEditor(
                             }
                         }
                     }
+
+                    // Lock & Encrypt Toggle Card (Modern Discovery)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isEncrypted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (!isEncrypted) {
+                                    if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                        showSetPinDialogInEditor = true
+                                    } else {
+                                        isEncrypted = true
+                                        Toast.makeText(context, "Note will be encrypted on save", Toast.LENGTH_SHORT).show()
+                                    }
+                                } else {
+                                    isEncrypted = false
+                                    Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = if (isEncrypted) Icons.Filled.Lock else Icons.Outlined.Lock,
+                                    contentDescription = null,
+                                    tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = if (isEncrypted) "Lock Enabled (AES-256-GCM)" else "Encrypt & Lock Note",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (isEncrypted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (isEncrypted) "Protected with hardware-backed key & vault PIN" else "Protect passwords or confidential details",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = isEncrypted,
+                                onCheckedChange = { checked ->
+                                    if (checked) {
+                                        if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                            showSetPinDialogInEditor = true
+                                        } else {
+                                            isEncrypted = true
+                                        }
+                                    } else {
+                                        isEncrypted = false
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
+        }
+
+        if (showSetPinDialogInEditor) {
+            SetVaultPinDialog(
+                onDismiss = { showSetPinDialogInEditor = false },
+                onPinSet = {
+                    showSetPinDialogInEditor = false
+                    isEncrypted = true
+                    Toast.makeText(context, "Note will be encrypted on save", Toast.LENGTH_SHORT).show()
+                }
+            )
         }
     }
 }
@@ -1305,4 +1684,158 @@ private fun QuickAddNoteInputBar(
             }
         }
     }
+}
+
+@Composable
+fun SetVaultPinDialog(
+    onDismiss: () -> Unit,
+    onPinSet: () -> Unit
+) {
+    val context = LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Set Vault PIN", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Create a 4-digit PIN to secure and encrypt your private notes with AES-256-GCM.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) { pin = it; errorText = null } },
+                    label = { Text("Enter 4-digit PIN") },
+                    placeholder = { Text("••••") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) { confirmPin = it; errorText = null } },
+                    label = { Text("Confirm PIN") },
+                    placeholder = { Text("••••") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (errorText != null) {
+                    Text(
+                        text = errorText!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (pin.length < 4) {
+                        errorText = "PIN must be at least 4 digits"
+                    } else if (pin != confirmPin) {
+                        errorText = "PINs do not match"
+                    } else {
+                        VaultCryptoManager.setVaultPin(context, pin)
+                        Toast.makeText(context, "Vault PIN created successfully!", Toast.LENGTH_SHORT).show()
+                        onPinSet()
+                    }
+                }
+            ) {
+                Text("Set PIN & Continue")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun UnlockVaultPinDialog(
+    noteTitle: String,
+    onDismiss: () -> Unit,
+    onUnlocked: () -> Unit
+) {
+    val context = LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Unlock Encrypted Note", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "This note \"${if (noteTitle.isBlank()) "Untitled Note" else noteTitle}\" is protected with AES-256-GCM encryption. Enter your Vault PIN to unlock.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        if (it.length <= 6 && it.all { c -> c.isDigit() }) {
+                            pin = it
+                            errorText = null
+                        }
+                    },
+                    label = { Text("Vault PIN") },
+                    placeholder = { Text("••••") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                if (errorText != null) {
+                    Text(
+                        text = errorText!!,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (VaultCryptoManager.verifyVaultPin(context, pin)) {
+                        onUnlocked()
+                    } else {
+                        errorText = "Incorrect Vault PIN. Please try again."
+                    }
+                }
+            ) {
+                Text("Unlock")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }

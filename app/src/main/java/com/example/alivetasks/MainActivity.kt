@@ -299,8 +299,8 @@ fun AppBottomBar(
         BottomNavTab("Todos", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, MainViewModel.ENTITY_TODOS)
     )
     val rightItems = listOf(
-        BottomNavTab("Notes", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, MainViewModel.ENTITY_NOTES),
-        BottomNavTab("Calendar", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth, MainViewModel.ENTITY_CALENDAR)
+        BottomNavTab("Projects", Icons.Filled.Folder, Icons.Outlined.Folder, MainViewModel.ENTITY_PROJECTS),
+        BottomNavTab("Notes", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, MainViewModel.ENTITY_NOTES)
     )
 
     val cradleShape = remember { BottomBarCradleShape() }
@@ -353,7 +353,7 @@ fun AppBottomBar(
                 // Spacer gap in navbar for cradle & plus button
                 Spacer(modifier = Modifier.width(72.dp))
 
-                // Right tabs: Notes, Calendar
+                // Right tabs: Projects, Notes
                 rightItems.forEach { item ->
                     BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
                 }
@@ -452,9 +452,12 @@ fun MainScreen(
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var presetProjectIdForNewTask by remember { mutableStateOf<String?>(null) }
     var presetDateForNewTask by remember { mutableStateOf<String?>(null) }
+    var presetStartTimeForNewTask by remember { mutableStateOf<String?>(null) }
+    var presetEndTimeForNewTask by remember { mutableStateOf<String?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
     var showTaskBottomSheet by remember { mutableStateOf(false) }
     var initialAddNoteForNotesScreen by remember { mutableStateOf(false) }
+    var initialAddProjectForProjectsScreen by remember { mutableStateOf(false) }
     var autoFocusQuickTask by remember { mutableStateOf(false) }
     var autoFocusQuickNote by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -495,6 +498,8 @@ fun MainScreen(
         taskToEdit = task
         presetProjectIdForNewTask = task.task.projectId
         presetDateForNewTask = task.task.dueStartDate
+        presetStartTimeForNewTask = task.task.startTime
+        presetEndTimeForNewTask = task.task.endTime
         showTaskBottomSheet = true
     }
 
@@ -503,6 +508,8 @@ fun MainScreen(
         taskToEdit = null
         presetProjectIdForNewTask = null
         presetDateForNewTask = null
+        presetStartTimeForNewTask = null
+        presetEndTimeForNewTask = null
         showTaskBottomSheet = true
     }
 
@@ -519,6 +526,9 @@ fun MainScreen(
                         when (selectedRoute) {
                             MainViewModel.ENTITY_NOTES -> {
                                 initialAddNoteForNotesScreen = true
+                            }
+                            MainViewModel.ENTITY_PROJECTS -> {
+                                initialAddProjectForProjectsScreen = true
                             }
                             else -> {
                                 onAddTaskLambda()
@@ -547,6 +557,17 @@ fun MainScreen(
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
                         onAddTaskClicked = onAddTaskLambda,
+                        onAddNewTaskForDate = { date, hourStr ->
+                            taskToEdit = null
+                            presetDateForNewTask = date.toString()
+                            presetProjectIdForNewTask = null
+                            presetStartTimeForNewTask = hourStr
+                            presetEndTimeForNewTask = hourStr?.let {
+                                val h = it.split(":")[0].toIntOrNull() ?: 9
+                                "%02d:00".format((h + 1).coerceAtMost(23))
+                            }
+                            showTaskBottomSheet = true
+                        },
                         autoFocusQuickAdd = autoFocusQuickTask,
                         onAutoFocusHandled = { autoFocusQuickTask = false },
                         onQuickAddStateChanged = { hasText, submitAction ->
@@ -556,10 +577,15 @@ fun MainScreen(
                     )
                     MainViewModel.ENTITY_CALENDAR -> CalendarScreen(
                         mainViewModel = mainViewModel,
-                        onAddNewTaskForDate = { date ->
+                        onAddNewTaskForDate = { date, hourStr ->
                             taskToEdit = null
                             presetDateForNewTask = date.toString()
                             presetProjectIdForNewTask = null
+                            presetStartTimeForNewTask = hourStr
+                            presetEndTimeForNewTask = hourStr?.let {
+                                val h = it.split(":")[0].toIntOrNull() ?: 9
+                                "%02d:00".format((h + 1).coerceAtMost(23))
+                            }
                             showTaskBottomSheet = true
                         },
                         onEditTask = onEditTaskLambda
@@ -593,7 +619,9 @@ fun MainScreen(
                         onAddNewNoteForProject = { projId ->
                             mainViewModel.createNote("New Note", "", projectId = projId)
                             mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
-                        }
+                        },
+                        initialAddProject = initialAddProjectForProjectsScreen,
+                        onAddProjectHandled = { initialAddProjectForProjectsScreen = false }
                     )
                     MainViewModel.ENTITY_SETTINGS -> SettingsScreen(mainViewModel)
                     else -> HomeScreen(
@@ -618,13 +646,13 @@ fun MainScreen(
             TaskSheetContent(
                 taskToEdit = taskToEdit,
                 onDismissRequest = { showTaskBottomSheet = false },
-                onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode ->
+                onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime ->
                     val finalProjectId = projectId ?: presetProjectIdForNewTask
                     val finalStartDate = startDate
                     if (originalTask == null) {
-                        mainViewModel.createTask(name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode)
+                        mainViewModel.createTask(name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime)
                     } else {
-                        mainViewModel.updateTask(originalTask, name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode)
+                        mainViewModel.updateTask(originalTask, name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime)
                     }
                     showTaskBottomSheet = false
                 },
@@ -635,7 +663,9 @@ fun MainScreen(
                 projects = projects,
                 isAddTaskFromWidget = isAddTaskFromWidget,
                 presetDateString = presetDateForNewTask,
-                presetProjectId = presetProjectIdForNewTask
+                presetProjectId = presetProjectIdForNewTask,
+                presetStartTime = presetStartTimeForNewTask,
+                presetEndTime = presetEndTimeForNewTask
             )
         }
     }

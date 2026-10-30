@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.PushPin
@@ -282,13 +283,27 @@ fun NoteCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = if (note.title.isBlank()) "Untitled Note" else note.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
-                )
+                ) {
+                    if (note.isEncrypted) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Encrypted Note",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(17.dp)
+                        )
+                    }
+                    Text(
+                        text = if (note.title.isBlank()) "Untitled Note" else note.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 IconButton(
                     onClick = { onTogglePin(note.id, !note.isPinned) },
@@ -303,7 +318,23 @@ fun NoteCardItem(
                 }
             }
 
-            if (note.content.isNotBlank()) {
+            if (note.isEncrypted) {
+                Column(modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)) {
+                    Text(
+                        text = "••••••••••••••••••••••••",
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            letterSpacing = 2.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Text(
+                        text = "🔒 Encrypted with AES-256-GCM • Tap to unlock",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                    )
+                }
+            } else if (note.content.isNotBlank()) {
                 Text(
                     text = note.content,
                     style = MaterialTheme.typography.bodyMedium,

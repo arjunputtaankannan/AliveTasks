@@ -34,7 +34,7 @@ enum class GroupByOption {
 }
 
 enum class CalendarViewMode {
-    AGENDA, FULL_WEEK, MONTH_GRID
+    AGENDA, FULL_WEEK, MONTH_GRID, TIMELINE
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -137,6 +137,7 @@ class MainViewModel @Inject constructor(
             when (modeStr) {
                 "AGENDA" -> CalendarViewMode.AGENDA
                 "FULL_WEEK", "WORK_WEEK" -> CalendarViewMode.FULL_WEEK
+                "TIMELINE" -> CalendarViewMode.TIMELINE
                 else -> CalendarViewMode.MONTH_GRID
             }
         }
@@ -251,6 +252,12 @@ class MainViewModel @Inject constructor(
     suspend fun exportReadableText(): Pair<String, File?> = dataBackupManager.exportReadableText()
 
     suspend fun exportTasksCsv(): Pair<String, File?> = dataBackupManager.exportTasksCsv()
+
+    suspend fun exportEncryptedVault(passphrase: String): Pair<File?, String> = dataBackupManager.exportEncryptedVault(passphrase)
+
+    suspend fun restoreFromEncryptedVault(vaultBytes: ByteArray, passphrase: String): String = dataBackupManager.restoreFromEncryptedVault(vaultBytes, passphrase)
+
+    fun shareVaultFile(file: File) = dataBackupManager.shareVaultFile(file)
 
     fun shareExport(title: String, content: String) = dataBackupManager.shareText(title, content)
 
@@ -391,6 +398,8 @@ class MainViewModel @Inject constructor(
         subtasksJson: String? = null,
         reminderTimeMillis: Long? = null,
         reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
+        startTime: String? = null,
+        endTime: String? = null,
         status: String = "Not started"
     ) {
         viewModelScope.launch {
@@ -404,6 +413,8 @@ class MainViewModel @Inject constructor(
                 subtasksJson = subtasksJson,
                 reminderTimeMillis = reminderTimeMillis,
                 reminderMode = reminderMode,
+                startTime = startTime,
+                endTime = endTime,
                 status = status
             )
         }
@@ -419,7 +430,9 @@ class MainViewModel @Inject constructor(
         newPriority: String?,
         newSubtasksJson: String? = null,
         reminderTimeMillis: Long? = null,
-        reminderMode: String = taskToUpdate.reminderMode
+        reminderMode: String = taskToUpdate.reminderMode,
+        startTime: String? = taskToUpdate.startTime,
+        endTime: String? = taskToUpdate.endTime
     ) {
         viewModelScope.launch {
             appRepository.updateTask(
@@ -433,7 +446,9 @@ class MainViewModel @Inject constructor(
                 priority = newPriority ?: taskToUpdate.priority,
                 subtasksJson = newSubtasksJson ?: taskToUpdate.subtasksJson,
                 reminderTimeMillis = reminderTimeMillis,
-                reminderMode = reminderMode
+                reminderMode = reminderMode,
+                startTime = startTime,
+                endTime = endTime
             )
         }
     }
@@ -508,10 +523,11 @@ class MainViewModel @Inject constructor(
         taskId: String? = null,
         colorHex: String? = null,
         reminderTimeMillis: Long? = null,
-        reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION
+        reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
+        isEncrypted: Boolean = false
     ) {
         viewModelScope.launch {
-            appRepository.createNote(title, content, projectId, taskId, colorHex, reminderTimeMillis, reminderMode)
+            appRepository.createNote(title, content, projectId, taskId, colorHex, reminderTimeMillis, reminderMode, isEncrypted)
         }
     }
 
@@ -524,6 +540,12 @@ class MainViewModel @Inject constructor(
     fun toggleNotePinned(noteId: String, isPinned: Boolean) {
         viewModelScope.launch {
             appRepository.toggleNotePinned(noteId, isPinned)
+        }
+    }
+
+    fun toggleNoteEncrypted(noteId: String, isEncrypted: Boolean) {
+        viewModelScope.launch {
+            appRepository.toggleNoteEncrypted(noteId, isEncrypted)
         }
     }
 

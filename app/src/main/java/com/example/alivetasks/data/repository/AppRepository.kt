@@ -97,6 +97,8 @@ class AppRepository @Inject constructor(
         subtasksJson: String? = null,
         reminderTimeMillis: Long? = null,
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
+        startTime: String? = null,
+        endTime: String? = null,
         status: String = "Not started"
     ): Task {
         val task = Task(
@@ -113,7 +115,9 @@ class AppRepository @Inject constructor(
             subtasksJson = subtasksJson,
             reminderTimeMillis = reminderTimeMillis,
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
-            reminderMode = reminderMode
+            reminderMode = reminderMode,
+            startTime = startTime,
+            endTime = endTime
         )
         withContext(Dispatchers.IO) {
             taskDao.insertTask(task)
@@ -152,7 +156,9 @@ class AppRepository @Inject constructor(
         priority: String?,
         subtasksJson: String? = null,
         reminderTimeMillis: Long? = null,
-        reminderMode: String = ReminderManager.MODE_NOTIFICATION
+        reminderMode: String = ReminderManager.MODE_NOTIFICATION,
+        startTime: String? = null,
+        endTime: String? = null
     ) = withContext(Dispatchers.IO) {
         val existing = taskDao.getTaskByIdDirect(taskId)
         val updated = Task(
@@ -169,7 +175,9 @@ class AppRepository @Inject constructor(
             subtasksJson = subtasksJson ?: existing?.subtasksJson,
             reminderTimeMillis = reminderTimeMillis,
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
-            reminderMode = reminderMode
+            reminderMode = reminderMode,
+            startTime = startTime,
+            endTime = endTime
         )
         taskDao.updateTask(updated)
 
@@ -241,7 +249,8 @@ class AppRepository @Inject constructor(
         taskId: String? = null,
         colorHex: String? = null,
         reminderTimeMillis: Long? = null,
-        reminderMode: String = ReminderManager.MODE_NOTIFICATION
+        reminderMode: String = ReminderManager.MODE_NOTIFICATION,
+        isEncrypted: Boolean = false
     ): Note {
         val note = Note(
             id = UUID.randomUUID().toString(),
@@ -251,6 +260,7 @@ class AppRepository @Inject constructor(
             taskId = taskId,
             colorHex = colorHex,
             isPinned = false,
+            isEncrypted = isEncrypted,
             createdTime = System.currentTimeMillis(),
             lastEditedTime = System.currentTimeMillis(),
             reminderTimeMillis = reminderTimeMillis,
@@ -311,6 +321,11 @@ class AppRepository @Inject constructor(
 
     suspend fun toggleNotePinned(noteId: String, isPinned: Boolean) = withContext(Dispatchers.IO) {
         noteDao.updatePinStatus(noteId, isPinned, System.currentTimeMillis())
+    }
+
+    suspend fun toggleNoteEncrypted(noteId: String, isEncrypted: Boolean) = withContext(Dispatchers.IO) {
+        noteDao.updateEncryptionStatus(noteId, isEncrypted, System.currentTimeMillis())
+        notifyNoteWidgetsChanged()
     }
 
     suspend fun deleteNote(noteId: String) = withContext(Dispatchers.IO) {

@@ -16,7 +16,10 @@ data class ParsedTaskResult(
     val priorityBadge: String?,
     val projectBadge: String?,
     val reminderTimeMillis: Long? = null,
-    val reminderBadge: String? = null
+    val reminderBadge: String? = null,
+    val startTime: String? = null,
+    val endTime: String? = null,
+    val timeBadge: String? = null
 )
 
 object TaskNaturalLanguageParser {
@@ -84,7 +87,7 @@ object TaskNaturalLanguageParser {
 
         val inHoursRegex = Regex("""\bin\s+(\d+)\s*(hour|hr|hours|hrs)\b""", RegexOption.IGNORE_CASE)
         val inMinsRegex = Regex("""\bin\s+(\d+)\s*(min|mins|minute|minutes)\b""", RegexOption.IGNORE_CASE)
-        val atTimeRegex = Regex("""\bat\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b""", RegexOption.IGNORE_CASE)
+        val atTimeRegex = Regex("""\bat\s+(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b""", RegexOption.IGNORE_CASE)
 
         val inHoursMatch = inHoursRegex.find(workingText)
         val inMinsMatch = inMinsRegex.find(workingText)
@@ -118,6 +121,46 @@ object TaskNaturalLanguageParser {
             val displayMin = if (min == 0) "" else ":%02d".format(min)
             reminderBadge = "⏰ At $hour$displayMin $ampm"
             workingText = workingText.replace(atTimeMatch.value, "").trim()
+        }
+
+        // 3b. Parse Schedule Time Blocks (e.g. "09:15-11:15", "9am - 11am", "14:00-15:30")
+        var detectedStartTime: String? = null
+        var detectedEndTime: String? = null
+        var timeBadge: String? = null
+
+        val range24Regex = Regex("""\b(\d{1,2})[:.](\d{2})\s*(?:-|–|to)\s*(\d{1,2})[:.](\d{2})\b""")
+        val range12Regex = Regex("""\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\s*(?:-|–|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b""", RegexOption.IGNORE_CASE)
+
+        val match24 = range24Regex.find(workingText)
+        val match12 = range12Regex.find(workingText)
+
+        if (match24 != null) {
+            val h1 = match24.groupValues[1].toIntOrNull() ?: 9
+            val m1 = match24.groupValues[2].toIntOrNull() ?: 0
+            val h2 = match24.groupValues[3].toIntOrNull() ?: (h1 + 1)
+            val m2 = match24.groupValues[4].toIntOrNull() ?: 0
+            detectedStartTime = "%02d:%02d".format(h1, m1)
+            detectedEndTime = "%02d:%02d".format(h2, m2)
+            timeBadge = "⏱ $detectedStartTime–$detectedEndTime"
+            workingText = workingText.replace(match24.value, "").trim()
+        } else if (match12 != null) {
+            val h1Raw = match12.groupValues[1].toIntOrNull() ?: 9
+            val m1Raw = match12.groupValues[2].ifEmpty { "0" }.toIntOrNull() ?: 0
+            val ampm1 = match12.groupValues[3].lowercase(Locale.getDefault())
+
+            val h2Raw = match12.groupValues[4].toIntOrNull() ?: 10
+            val m2Raw = match12.groupValues[5].ifEmpty { "0" }.toIntOrNull() ?: 0
+            val ampm2 = match12.groupValues[6].lowercase(Locale.getDefault())
+
+            var h1 = h1Raw % 12
+            if (ampm1 == "pm") h1 += 12
+            var h2 = h2Raw % 12
+            if (ampm2 == "pm") h2 += 12
+
+            detectedStartTime = "%02d:%02d".format(h1, m1Raw)
+            detectedEndTime = "%02d:%02d".format(h2, m2Raw)
+            timeBadge = "⏱ $detectedStartTime–$detectedEndTime"
+            workingText = workingText.replace(match12.value, "").trim()
         }
 
         // 4. Parse Dates (relative words)
@@ -181,7 +224,10 @@ object TaskNaturalLanguageParser {
             priorityBadge = priorityBadge,
             projectBadge = projectBadge,
             reminderTimeMillis = detectedReminderMillis,
-            reminderBadge = reminderBadge
+            reminderBadge = reminderBadge,
+            startTime = detectedStartTime,
+            endTime = detectedEndTime,
+            timeBadge = timeBadge
         )
     }
 }

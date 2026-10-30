@@ -18,14 +18,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -56,7 +63,7 @@ enum class TaskQuickFilter {
 }
 
 enum class TasksLayoutMode {
-    LIST, EISENHOWER, KANBAN
+    LIST, EISENHOWER, KANBAN, CALENDAR
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -67,6 +74,7 @@ fun TasksScreen(
     onTaskStatusChange: (taskId: String, isDone: Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddTaskClicked: () -> Unit,
+    onAddNewTaskForDate: ((LocalDate, String?) -> Unit)? = null,
     autoFocusQuickAdd: Boolean = false,
     onAutoFocusHandled: () -> Unit = {},
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> }
@@ -90,6 +98,8 @@ fun TasksScreen(
     }
 
     var selectedProjectIdFilter by remember { mutableStateOf<String?>(null) }
+    var isSearchActive by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     val quickAddFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(autoFocusQuickAdd) {
@@ -108,7 +118,7 @@ fun TasksScreen(
     val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
     val overdueTasks by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
 
-    val currentTasks = remember(quickFilter, selectedProjectIdFilter, allTasks, todayTasks, upcomingTasks, tasksNoDueDate) {
+    val currentTasks = remember(quickFilter, selectedProjectIdFilter, searchQuery, allTasks, todayTasks, upcomingTasks, tasksNoDueDate) {
         val baseList = when (quickFilter) {
             TaskQuickFilter.ALL -> allTasks.filter { it.task.status != "Done" }
             TaskQuickFilter.TODAY -> todayTasks.filter { it.task.status != "Done" }
@@ -116,15 +126,55 @@ fun TasksScreen(
             TaskQuickFilter.NO_DATE -> tasksNoDueDate.filter { it.task.status != "Done" }
             TaskQuickFilter.COMPLETED -> allTasks.filter { it.task.status == "Done" }
         }
-        if (selectedProjectIdFilter == null) {
+        val projectFiltered = if (selectedProjectIdFilter == null) {
             baseList
         } else {
             baseList.filter { it.task.projectId == selectedProjectIdFilter }
         }
+        if (searchQuery.isBlank()) {
+            projectFiltered
+        } else {
+            val q = searchQuery.trim()
+            projectFiltered.filter { item ->
+                item.task.taskName.contains(q, ignoreCase = true) ||
+                        (item.task.taskDescription?.contains(q, ignoreCase = true) == true) ||
+                        (item.projectName?.contains(q, ignoreCase = true) == true)
+            }
+        }
+    }
+
+    val filteredAllTasks = remember(allTasks, searchQuery, selectedProjectIdFilter) {
+        var list = allTasks
+        if (selectedProjectIdFilter != null) {
+            list = list.filter { it.task.projectId == selectedProjectIdFilter }
+        }
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.trim()
+            list = list.filter { item ->
+                item.task.taskName.contains(q, ignoreCase = true) ||
+                        (item.task.taskDescription?.contains(q, ignoreCase = true) == true) ||
+                        (item.projectName?.contains(q, ignoreCase = true) == true)
+            }
+        }
+        list
     }
 
     val (totalCount, doneCount) = remember(allTasks) {
         Pair(allTasks.size, allTasks.count { it.task.status == "Done" })
+    }
+
+    if (layoutMode == TasksLayoutMode.CALENDAR) {
+        CalendarScreen(
+            mainViewModel = mainViewModel,
+            onAddNewTaskForDate = { date, hourStr ->
+                onAddNewTaskForDate?.invoke(date, hourStr) ?: onAddTaskClicked()
+            },
+            onEditTask = onEditTask,
+            onSwitchToTasksList = {
+                mainViewModel.updateTodosLayoutMode(TasksLayoutMode.LIST.name)
+            }
+        )
+        return
     }
 
     Scaffold { paddingValues ->
@@ -134,7 +184,7 @@ fun TasksScreen(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
-            // Header Row: Screen Title & 3-Dot Layout Switcher Menu
+            // Header Row: Screen Title, Search, View Switcher & Add Task Action
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -142,26 +192,120 @@ fun TasksScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = when (layoutMode) {
                             TasksLayoutMode.LIST -> "Tasks"
-                            TasksLayoutMode.EISENHOWER -> "Eisenhower Matrix"
-                            TasksLayoutMode.KANBAN -> "Kanban Board"
+                            TasksLayoutMode.EISENHOWER -> "Matrix"
+                            TasksLayoutMode.KANBAN -> "Kanban"
+                            TasksLayoutMode.CALENDAR -> "Calendar"
                         },
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                     )
-                    Text(
-                        text = "${currentTasks.size} tasks active",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                    ) {
+                        Text(
+                            text = "${currentTasks.size}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
                 }
 
-                TasksViewMenu(
-                    currentMode = layoutMode,
-                    onSelectMode = { mainViewModel.updateTodosLayoutMode(it.name) }
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    IconButton(
+                        onClick = {
+                            isSearchActive = !isSearchActive
+                            if (!isSearchActive) searchQuery = ""
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isSearchActive) Icons.Default.Close else Icons.Default.Search,
+                            contentDescription = if (isSearchActive) "Close Search" else "Search Tasks",
+                            tint = if (isSearchActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    TasksViewMenu(
+                        currentMode = layoutMode,
+                        onSelectMode = { mainViewModel.updateTodosLayoutMode(it.name) }
+                    )
+                }
+            }
+
+            // Real-Time Search Bar (Smoothly expands)
+            AnimatedVisibility(
+                visible = isSearchActive,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        TextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = {
+                                Text(
+                                    "Search tasks or notes...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear search",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             // Overdue Tasks Warning Banner (Things 3 / Todoist style)
@@ -223,12 +367,16 @@ fun TasksScreen(
                     .fillMaxWidth()
             ) {
                 when (layoutMode) {
+                    TasksLayoutMode.CALENDAR -> {
+                        // Handled above before Scaffold
+                    }
                     TasksLayoutMode.EISENHOWER -> {
                         EisenhowerMatrixView(
-                            allTasks = allTasks,
+                            allTasks = filteredAllTasks,
                             onStatusToggle = onTaskStatusChange,
                             onEditTask = onEditTask,
                             onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                            onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) },
                             onAddNewTaskForPriority = { prio, isToday ->
                                 mainViewModel.createTask(
                                     name = "New Task",
@@ -244,7 +392,7 @@ fun TasksScreen(
 
                     TasksLayoutMode.KANBAN -> {
                         KanbanContentView(
-                            allTasks = allTasks,
+                            allTasks = filteredAllTasks,
                             onStatusChange = { taskId, newStatus ->
                                 mainViewModel.updateTaskStatusDirect(taskId, newStatus)
                             },
@@ -265,65 +413,186 @@ fun TasksScreen(
 
                     TasksLayoutMode.LIST -> {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            // Smart Filter Chips (FlowRow wraps pills so they fit cleanly)
-                            FlowRow(
+                            // Unified Sleek Horizontal Filter Bar (Replaces 3 stacked chip rows)
+                            LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FilterChip(
-                                    selected = quickFilter == TaskQuickFilter.ALL,
-                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.ALL.name) },
-                                    label = { Text("Active (${allTasks.count { it.task.status != "Done" }})") }
-                                )
-                                FilterChip(
-                                    selected = quickFilter == TaskQuickFilter.TODAY,
-                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.TODAY.name) },
-                                    label = { Text("Today (${todayTasks.count { it.task.status != "Done" }})") }
-                                )
-                                FilterChip(
-                                    selected = quickFilter == TaskQuickFilter.UPCOMING,
-                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.UPCOMING.name) },
-                                    label = { Text("Upcoming (${upcomingTasks.count { it.task.status != "Done" }})") }
-                                )
-                                FilterChip(
-                                    selected = quickFilter == TaskQuickFilter.NO_DATE,
-                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.NO_DATE.name) },
-                                    label = { Text("Inbox (${tasksNoDueDate.count { it.task.status != "Done" }})") }
-                                )
-                                FilterChip(
-                                    selected = quickFilter == TaskQuickFilter.COMPLETED,
-                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.COMPLETED.name) },
-                                    label = { Text("Done ($doneCount)") }
-                                )
-                            }
+                                // 1. Projects Dropdown Filter Pill
+                                item {
+                                    var projectMenuExpanded by remember { mutableStateOf(false) }
+                                    val selectedProject = projects.find { it.id == selectedProjectIdFilter }
 
-                            // Project Filter Chips (FlowRow wraps project pills)
-                            if (projects.isNotEmpty()) {
-                                FlowRow(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    FilterChip(
-                                        selected = selectedProjectIdFilter == null,
-                                        onClick = { selectedProjectIdFilter = null },
-                                        label = { Text("All Projects") }
-                                    )
-                                    projects.forEach { project ->
-                                        FilterChip(
-                                            selected = selectedProjectIdFilter == project.id,
-                                            onClick = {
-                                                selectedProjectIdFilter =
-                                                    if (selectedProjectIdFilter == project.id) null else project.id
-                                            },
-                                            label = { Text(project.name) }
-                                        )
+                                    Box {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (selectedProject != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selectedProject != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                            ),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { projectMenuExpanded = true }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                if (selectedProject != null) {
+                                                    val projColor = selectedProject.colorHex?.let {
+                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { MaterialTheme.colorScheme.primary }
+                                                    } ?: MaterialTheme.colorScheme.primary
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .background(projColor, CircleShape)
+                                                    )
+                                                    Text(
+                                                        text = selectedProject.name,
+                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Clear Project Filter",
+                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier
+                                                            .size(14.dp)
+                                                            .clickable { selectedProjectIdFilter = null }
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Folder,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                    Text(
+                                                        text = "All Projects",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                    Icon(
+                                                        imageVector = Icons.Default.ArrowDropDown,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        DropdownMenu(
+                                            expanded = projectMenuExpanded,
+                                            onDismissRequest = { projectMenuExpanded = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("All Projects", fontWeight = if (selectedProjectIdFilter == null) FontWeight.Bold else FontWeight.Normal) },
+                                                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                trailingIcon = if (selectedProjectIdFilter == null) {
+                                                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                                                } else null,
+                                                onClick = {
+                                                    selectedProjectIdFilter = null
+                                                    projectMenuExpanded = false
+                                                }
+                                            )
+
+                                            if (projects.isNotEmpty()) {
+                                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                                projects.forEach { proj ->
+                                                    val projColor = proj.colorHex?.let {
+                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { MaterialTheme.colorScheme.primary }
+                                                    } ?: MaterialTheme.colorScheme.primary
+
+                                                    DropdownMenuItem(
+                                                        text = { Text(proj.name, fontWeight = if (selectedProjectIdFilter == proj.id) FontWeight.Bold else FontWeight.Normal) },
+                                                        leadingIcon = {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(12.dp)
+                                                                    .background(projColor, CircleShape)
+                                                            )
+                                                        },
+                                                        trailingIcon = if (selectedProjectIdFilter == proj.id) {
+                                                            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                                                        } else null,
+                                                        onClick = {
+                                                            selectedProjectIdFilter = proj.id
+                                                            projectMenuExpanded = false
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
+                                }
+
+                                // 2. Subtle Divider
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .height(20.dp)
+                                            .width(1.dp)
+                                            .background(MaterialTheme.colorScheme.outlineVariant)
+                                    )
+                                }
+
+                                // 3. Status Filters: Active, Today, Upcoming, Inbox, Done
+                                item {
+                                    val activeCount = allTasks.count { it.task.status != "Done" }
+                                    FilterChip(
+                                        selected = quickFilter == TaskQuickFilter.ALL,
+                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.ALL.name) },
+                                        label = { Text("⚡ Active ($activeCount)") },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                }
+
+                                item {
+                                    val todayCount = todayTasks.count { it.task.status != "Done" }
+                                    FilterChip(
+                                        selected = quickFilter == TaskQuickFilter.TODAY,
+                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.TODAY.name) },
+                                        label = { Text("☀️ Today ($todayCount)") },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                }
+
+                                item {
+                                    val upcomingCount = upcomingTasks.count { it.task.status != "Done" }
+                                    FilterChip(
+                                        selected = quickFilter == TaskQuickFilter.UPCOMING,
+                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.UPCOMING.name) },
+                                        label = { Text("📅 Upcoming ($upcomingCount)") },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                }
+
+                                item {
+                                    val inboxCount = tasksNoDueDate.count { it.task.status != "Done" }
+                                    FilterChip(
+                                        selected = quickFilter == TaskQuickFilter.NO_DATE,
+                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.NO_DATE.name) },
+                                        label = { Text("📥 Inbox ($inboxCount)") },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
+                                }
+
+                                item {
+                                    FilterChip(
+                                        selected = quickFilter == TaskQuickFilter.COMPLETED,
+                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.COMPLETED.name) },
+                                        label = { Text("✅ Done ($doneCount)") },
+                                        shape = RoundedCornerShape(12.dp)
+                                    )
                                 }
                             }
 
@@ -413,8 +682,46 @@ private fun TasksViewMenu(
     var expanded by remember { mutableStateOf(false) }
 
     Box {
-        IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Default.MoreVert, contentDescription = "Switch Layout")
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { expanded = true }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = when (currentMode) {
+                        TasksLayoutMode.LIST -> Icons.AutoMirrored.Filled.List
+                        TasksLayoutMode.EISENHOWER -> Icons.Default.GridView
+                        TasksLayoutMode.KANBAN -> Icons.Default.TableChart
+                        TasksLayoutMode.CALENDAR -> Icons.Default.CalendarMonth
+                    },
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = when (currentMode) {
+                        TasksLayoutMode.LIST -> "List"
+                        TasksLayoutMode.EISENHOWER -> "Matrix"
+                        TasksLayoutMode.KANBAN -> "Kanban"
+                        TasksLayoutMode.CALENDAR -> "Calendar"
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = "Switch Layout",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
         }
 
         DropdownMenu(
@@ -471,6 +778,24 @@ private fun TasksViewMenu(
                 } else null,
                 onClick = {
                     onSelectMode(TasksLayoutMode.KANBAN)
+                    expanded = false
+                }
+            )
+
+            DropdownMenuItem(
+                text = { Text("Calendar View") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.CalendarMonth,
+                        contentDescription = null,
+                        tint = if (currentMode == TasksLayoutMode.CALENDAR) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = if (currentMode == TasksLayoutMode.CALENDAR) {
+                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                } else null,
+                onClick = {
+                    onSelectMode(TasksLayoutMode.CALENDAR)
                     expanded = false
                 }
             )
@@ -849,6 +1174,7 @@ private fun EisenhowerMatrixView(
     onStatusToggle: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onStartFocus: (TaskWithRelatedNames) -> Unit,
+    onToggleSubtask: (String, String) -> Unit,
     onAddNewTaskForPriority: (priority: String, isToday: Boolean) -> Unit
 ) {
     val todayStr = remember { LocalDate.now().toString() }
@@ -886,88 +1212,171 @@ private fun EisenhowerMatrixView(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            EisenhowerQuadrantCard(
-                title = "Q1: DO FIRST",
-                bracketSubtitle = "(Urgent & Important)",
-                subtitle = "High priority due today or overdue",
-                accentColor = Color(0xFFEF4444),
-                tasks = q1Tasks,
-                onStatusToggle = onStatusToggle,
-                onEditTask = onEditTask,
-                onStartFocus = onStartFocus,
-                onAdd = { onAddNewTaskForPriority("High", true) }
-            )
+    var selectedQuadrantFilter by remember { mutableStateOf<Int?>(null) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Sleek horizontal quadrant switcher bar
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            item {
+                FilterChip(
+                    selected = selectedQuadrantFilter == null,
+                    onClick = { selectedQuadrantFilter = null },
+                    label = { Text("⚡ All (${activeTasks.size})") },
+                    shape = RoundedCornerShape(12.dp)
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedQuadrantFilter == 1,
+                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 1) null else 1 },
+                    label = { Text("🔥 Do First (${q1Tasks.size})") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFFEF4444).copy(alpha = 0.2f),
+                        selectedLabelColor = Color(0xFFEF4444)
+                    )
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedQuadrantFilter == 2,
+                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 2) null else 2 },
+                    label = { Text("⭐ Schedule (${q2Tasks.size})") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.primary
+                    )
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedQuadrantFilter == 3,
+                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 3) null else 3 },
+                    label = { Text("⚡ Delegate (${q3Tasks.size})") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFFF59E0B).copy(alpha = 0.2f),
+                        selectedLabelColor = Color(0xFFF59E0B)
+                    )
+                )
+            }
+            item {
+                FilterChip(
+                    selected = selectedQuadrantFilter == 4,
+                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 4) null else 4 },
+                    label = { Text("📦 Backlog (${q4Tasks.size})") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF64748B).copy(alpha = 0.2f),
+                        selectedLabelColor = Color(0xFF64748B)
+                    )
+                )
+            }
         }
-        item {
-            EisenhowerQuadrantCard(
-                title = "Q2: SCHEDULE",
-                bracketSubtitle = "(Important, Not Urgent)",
-                subtitle = "High/Medium priority for upcoming focus",
-                accentColor = MaterialTheme.colorScheme.primary,
-                tasks = q2Tasks,
-                onStatusToggle = onStatusToggle,
-                onEditTask = onEditTask,
-                onStartFocus = onStartFocus,
-                onAdd = { onAddNewTaskForPriority("High", false) }
-            )
-        }
-        item {
-            EisenhowerQuadrantCard(
-                title = "Q3: DELEGATE / QUICK",
-                bracketSubtitle = "(Urgent, Not Important)",
-                subtitle = "Low priority due today",
-                accentColor = Color(0xFFF59E0B),
-                tasks = q3Tasks,
-                onStatusToggle = onStatusToggle,
-                onEditTask = onEditTask,
-                onStartFocus = onStartFocus,
-                onAdd = { onAddNewTaskForPriority("Low", true) }
-            )
-        }
-        item {
-            EisenhowerQuadrantCard(
-                title = "Q4: BACKLOG",
-                bracketSubtitle = "(Not Urgent, Not Important)",
-                subtitle = "Low priority ideas or drop items",
-                accentColor = Color(0xFF64748B),
-                tasks = q4Tasks,
-                onStatusToggle = onStatusToggle,
-                onEditTask = onEditTask,
-                onStartFocus = onStartFocus,
-                onAdd = { onAddNewTaskForPriority("Low", false) }
-            )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 1) {
+                item {
+                    EisenhowerQuadrantCard(
+                        emoji = "🔥",
+                        title = "Do First",
+                        subtitle = "Urgent & Important",
+                        accentColor = Color(0xFFEF4444),
+                        tasks = q1Tasks,
+                        onStatusToggle = onStatusToggle,
+                        onEditTask = onEditTask,
+                        onStartFocus = onStartFocus,
+                        onToggleSubtask = onToggleSubtask,
+                        onAdd = { onAddNewTaskForPriority("High", true) }
+                    )
+                }
+            }
+            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 2) {
+                item {
+                    EisenhowerQuadrantCard(
+                        emoji = "⭐",
+                        title = "Schedule",
+                        subtitle = "Important, Not Urgent",
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        tasks = q2Tasks,
+                        onStatusToggle = onStatusToggle,
+                        onEditTask = onEditTask,
+                        onStartFocus = onStartFocus,
+                        onToggleSubtask = onToggleSubtask,
+                        onAdd = { onAddNewTaskForPriority("High", false) }
+                    )
+                }
+            }
+            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 3) {
+                item {
+                    EisenhowerQuadrantCard(
+                        emoji = "⚡",
+                        title = "Delegate / Quick",
+                        subtitle = "Urgent, Not Important",
+                        accentColor = Color(0xFFF59E0B),
+                        tasks = q3Tasks,
+                        onStatusToggle = onStatusToggle,
+                        onEditTask = onEditTask,
+                        onStartFocus = onStartFocus,
+                        onToggleSubtask = onToggleSubtask,
+                        onAdd = { onAddNewTaskForPriority("Low", true) }
+                    )
+                }
+            }
+            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 4) {
+                item {
+                    EisenhowerQuadrantCard(
+                        emoji = "📦",
+                        title = "Backlog",
+                        subtitle = "Not Urgent, Not Important",
+                        accentColor = Color(0xFF64748B),
+                        tasks = q4Tasks,
+                        onStatusToggle = onStatusToggle,
+                        onEditTask = onEditTask,
+                        onStartFocus = onStartFocus,
+                        onToggleSubtask = onToggleSubtask,
+                        onAdd = { onAddNewTaskForPriority("Low", false) }
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
 private fun EisenhowerQuadrantCard(
+    emoji: String,
     title: String,
-    bracketSubtitle: String,
     subtitle: String,
     accentColor: Color,
     tasks: List<TaskWithRelatedNames>,
     onStatusToggle: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onStartFocus: (TaskWithRelatedNames) -> Unit,
+    onToggleSubtask: (String, String) -> Unit,
     onAdd: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -975,34 +1384,48 @@ private fun EisenhowerQuadrantCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
-                    )
-                    Text(
-                        text = bracketSubtitle,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = accentColor.copy(alpha = 0.85f)
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.outline
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = accentColor.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = emoji,
+                            fontSize = 18.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Column {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = accentColor
+                        )
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = accentColor.copy(alpha = 0.15f)
                     ) {
                         Text(
-                            text = "${tasks.size} tasks",
+                            text = "${tasks.size}",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = accentColor,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
 
@@ -1018,12 +1441,25 @@ private fun EisenhowerQuadrantCard(
             }
 
             if (tasks.isEmpty()) {
-                Text(
-                    text = "No tasks in this quadrant",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp, horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "🎉 All caught up in this quadrant!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tasks.forEach { taskItem ->
@@ -1031,7 +1467,8 @@ private fun EisenhowerQuadrantCard(
                             taskWithProject = taskItem,
                             onStatusToggle = onStatusToggle,
                             onClick = { onEditTask(taskItem) },
-                            onStartFocus = onStartFocus
+                            onStartFocus = onStartFocus,
+                            onToggleSubtask = onToggleSubtask
                         )
                     }
                 }
@@ -1072,41 +1509,41 @@ private fun QuickAddTaskInputBar(
         onQuickAddStateChanged(quickAddText.isNotBlank(), submitTask)
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "quickTaskPulse")
-    val arrowOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "arrowFloat"
-    )
-
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         border = if (quickAddText.isNotBlank()) BorderStroke(
             1.5.dp,
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
         ) else null
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Icon(
+                    imageVector = Icons.Default.AddCircleOutline,
+                    contentDescription = null,
+                    tint = if (quickAddText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier
+                        .padding(start = 6.dp)
+                        .size(20.dp)
+                )
+
                 TextField(
                     value = quickAddText,
                     onValueChange = { quickAddText = it },
                     placeholder = {
                         Text(
-                            "Quick add task... (e.g. Call client tomorrow p1 #Work)",
+                            "Add a task... (e.g. Call client tomorrow p1 #Work)",
                             style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.outline),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1125,46 +1562,85 @@ private fun QuickAddTaskInputBar(
                         unfocusedIndicatorColor = Color.Transparent
                     ),
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .weight(1f)
                         .focusRequester(focusRequester)
                 )
+
+                AnimatedVisibility(
+                    visible = quickAddText.isNotBlank(),
+                    enter = fadeIn(animationSpec = tween(100)) + scaleIn(initialScale = 0.6f, animationSpec = tween(100)),
+                    exit = fadeOut(animationSpec = tween(80)) + scaleOut(targetScale = 0.6f, animationSpec = tween(80)),
+                    modifier = Modifier.clip(CircleShape)
+                ) {
+                    FilledIconButton(
+                        onClick = submitTask,
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = "Submit task",
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
 
-            AnimatedVisibility(
-                visible = quickAddText.isNotBlank(),
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
+            // NLP Smart Parsed Attributes Preview
+            if (quickAddText.isNotBlank() && (nlpResult.dueDate != null || nlpResult.priority != null || nlpResult.projectId != null || nlpResult.reminderTimeMillis != null)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    horizontalArrangement = Arrangement.Center,
+                        .padding(start = 8.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .offset(y = arrowOffset.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Tap (+) below or press Enter to add task",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .offset(y = arrowOffset.dp)
-                    )
+                    nlpResult.dueDate?.let { due ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "📅 $due",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    nlpResult.priority?.let { prio ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "🚩 $prio",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    nlpResult.projectId?.let { pId ->
+                        val pName = projects.find { it.id == pId }?.name ?: "Project"
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = "📁 $pName",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
