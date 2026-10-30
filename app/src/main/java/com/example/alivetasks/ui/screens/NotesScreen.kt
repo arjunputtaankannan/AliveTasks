@@ -2,6 +2,7 @@ package com.example.alivetasks.ui.screens
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -87,6 +101,34 @@ val NOTE_COLORS = listOf(
     Pair("Coral", "#FECDD3")
 )
 
+data class DayPillItem(
+    val id: String,
+    val dayName: String,
+    val dayNumber: String,
+    val subLabel: String,
+    val startMillis: Long?
+)
+
+fun Modifier.dashedBorder(
+    width: androidx.compose.ui.unit.Dp,
+    color: Color,
+    cornerRadius: androidx.compose.ui.unit.Dp,
+    dashLength: androidx.compose.ui.unit.Dp = 7.dp,
+    gapLength: androidx.compose.ui.unit.Dp = 5.dp
+): Modifier = this.drawBehind {
+    val stroke = Stroke(
+        width = width.toPx(),
+        pathEffect = PathEffect.dashPathEffect(
+            floatArrayOf(dashLength.toPx(), gapLength.toPx()), 0f
+        )
+    )
+    drawRoundRect(
+        color = color,
+        style = stroke,
+        cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotesScreen(
@@ -106,6 +148,7 @@ fun NotesScreen(
     var selectedProjectIdFilter by remember { mutableStateOf<String?>(null) }
     var noteToEdit by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
     var showNoteEditor by remember { mutableStateOf(initialAddNote) }
+    var isGridView by remember { mutableStateOf(false) }
     val quickAddFocusRequester = remember { FocusRequester() }
 
     var unlockedNoteIds by remember { mutableStateOf(setOf<String>()) }
@@ -145,12 +188,71 @@ fun NotesScreen(
         }
     }
 
-    val filteredNotes = remember(notes, selectedProjectIdFilter) {
-        if (selectedProjectIdFilter == null) {
-            notes
-        } else {
-            notes.filter { it.note.projectId == selectedProjectIdFilter }
+    var selectedDayStartMillis by remember { mutableStateOf<Long?>(null) }
+    val currentMonthYear = remember {
+        SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date())
+    }
+
+    val weekDays = remember(notes) {
+        val list = mutableListOf<DayPillItem>()
+        val cal = Calendar.getInstance()
+        cal.firstDayOfWeek = Calendar.MONDAY
+        cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+
+        // All pill
+        list.add(
+            DayPillItem(
+                id = "all",
+                dayName = "All",
+                dayNumber = "${notes.size}",
+                subLabel = if (notes.size == 1) "1 note" else "${notes.size} notes",
+                startMillis = null
+            )
+        )
+
+        for (i in 0 until 7) {
+            val startMillis = cal.timeInMillis
+            val endMillis = startMillis + 86_400_000L - 1L
+            val dayName = SimpleDateFormat("EEE", Locale.getDefault()).format(cal.time)
+            val dayNumber = SimpleDateFormat("d", Locale.getDefault()).format(cal.time)
+            val count = notes.count { it.note.lastEditedTime in startMillis..endMillis }
+            val countLabel = if (count == 1) "1 note" else "$count notes"
+
+            list.add(
+                DayPillItem(
+                    id = "day_$i",
+                    dayName = dayName,
+                    dayNumber = dayNumber,
+                    subLabel = countLabel,
+                    startMillis = startMillis
+                )
+            )
+            cal.add(Calendar.DAY_OF_MONTH, 1)
         }
+        list
+    }
+
+    val filteredNotes = remember(notes, selectedProjectIdFilter, selectedDayStartMillis, searchQuery) {
+        var result = notes
+        if (selectedProjectIdFilter != null) {
+            result = result.filter { it.note.projectId == selectedProjectIdFilter }
+        }
+        if (selectedDayStartMillis != null) {
+            val endOfDay = selectedDayStartMillis!! + 86_400_000L - 1L
+            result = result.filter { it.note.lastEditedTime in selectedDayStartMillis!!..endOfDay }
+        }
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.trim().lowercase()
+            result = result.filter {
+                it.note.title.lowercase().contains(q) || it.note.content.lowercase().contains(q) ||
+                        it.projectName?.lowercase()?.contains(q) == true
+            }
+        }
+        result
     }
 
     val pinnedNotes = remember(filteredNotes) { filteredNotes.filter { it.note.isPinned } }
@@ -189,150 +291,475 @@ fun NotesScreen(
             }
         )
     } else {
+        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-                // Search Bar
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { mainViewModel.setSearchQuery(it) },
-                    placeholder = { Text("Search notes...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { mainViewModel.setSearchQuery("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 4.dp),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp)
+            // Modern Editorial Header (modeled directly on reference)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Notes",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 30.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = MaterialTheme.colorScheme.onBackground
                 )
 
-                // Project Filter Chips Row (if projects exist)
-                if (projects.isNotEmpty()) {
-                    LazyRow(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Month / Date Capsule Chip (like "Sep 2026" in reference)
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (isDark) Color(0xFF26252C) else Color.White,
+                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)),
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .height(38.dp)
+                            .clickable {
+                                selectedDayStartMillis = null // Reset day filter to All
+                                selectedProjectIdFilter = null
+                            }
                     ) {
-                        item {
-                            FilterChip(
-                                selected = selectedProjectIdFilter == null,
-                                onClick = { selectedProjectIdFilter = null },
-                                label = { Text("All Notes") }
-                            )
-                        }
-                        items(projects, key = { it.id }) { proj ->
-                            FilterChip(
-                                selected = selectedProjectIdFilter == proj.id,
-                                onClick = {
-                                    selectedProjectIdFilter =
-                                        if (selectedProjectIdFilter == proj.id) null else proj.id
-                                },
-                                label = { Text(proj.name) }
-                            )
-                        }
-                    }
-                }
-
-                if (filteredNotes.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Description,
+                                imageVector = ModernIcons.RoundedCalendar,
                                 contentDescription = null,
-                                modifier = Modifier.size(56.dp),
-                                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = if (searchQuery.isNotEmpty()) "No notes match your search" else "No notes yet",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Text(
-                                text = "Tap + to write a note",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                text = currentMonthYear,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(bottom = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (pinnedNotes.isNotEmpty()) {
-                            item {
-                                Text(
-                                    text = "PINNED",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                                )
-                            }
-                            items(pinnedNotes, key = { it.note.id }) { noteWithRelated ->
-                                NoteCardItem(
-                                    noteWithRelated = noteWithRelated,
-                                    onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                    onClick = { handleNoteClick(noteWithRelated) }
-                                )
-                            }
-                        }
 
-                        if (unpinnedNotes.isNotEmpty()) {
-                            if (pinnedNotes.isNotEmpty()) {
-                                item {
-                                    Text(
-                                        text = "OTHERS",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
-                                    )
+                    // Grid vs Timeline Toggle Button (Solid rounded button like reference!)
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (isDark) Color(0xFF383742) else Color(0xFF1B1A1F),
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clickable { isGridView = !isGridView }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isGridView) Icons.Filled.ViewList else Icons.Filled.GridView,
+                                contentDescription = "Toggle Grid or Timeline View",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Horizontal Week Strip (Signature Vertical Capsules from reference)
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                items(weekDays, key = { it.id }) { item ->
+                    val isSelected = (item.startMillis == null && selectedDayStartMillis == null) ||
+                            (item.startMillis != null && item.startMillis == selectedDayStartMillis)
+
+                    val pillBg = if (isSelected) {
+                        if (isDark) Color(0xFFF3F3F5) else Color(0xFF1B1A1F)
+                    } else {
+                        if (isDark) Color(0xFF26252C) else Color.White
+                    }
+
+                    val pillBorder = if (isSelected) null else {
+                        BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
+                    }
+
+                    val topTextColor = if (isSelected) {
+                        if (isDark) Color(0xFF5A5862) else Color.White.copy(alpha = 0.70f)
+                    } else {
+                        MaterialTheme.colorScheme.outline
+                    }
+
+                    val centerNumberColor = if (isSelected) {
+                        if (isDark) Color(0xFF151418) else Color.White
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+
+                    val bottomBadgeBg = if (isSelected) {
+                        if (isDark) Color(0xFF151418).copy(alpha = 0.12f) else Color.White.copy(alpha = 0.18f)
+                    } else {
+                        Color.Transparent
+                    }
+
+                    val bottomBadgeTextColor = if (isSelected) {
+                        if (isDark) Color(0xFF151418) else Color.White
+                    } else {
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .width(58.dp)
+                            .height(84.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .clickable {
+                                selectedDayStartMillis = if (item.startMillis == null || selectedDayStartMillis == item.startMillis) {
+                                    null
+                                } else {
+                                    item.startMillis
                                 }
-                            }
-                            items(unpinnedNotes, key = { it.note.id }) { noteWithRelated ->
-                                NoteCardItem(
-                                    noteWithRelated = noteWithRelated,
-                                    onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                    onClick = { handleNoteClick(noteWithRelated) }
+                            },
+                        shape = RoundedCornerShape(22.dp),
+                        color = pillBg,
+                        border = pillBorder,
+                        shadowElevation = if (isDark || isSelected) 0.dp else 1.dp
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = item.dayName,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
+                                color = topTextColor
+                            )
+
+                            Text(
+                                text = item.dayNumber,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp
+                                ),
+                                color = centerNumberColor
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = bottomBadgeBg
+                            ) {
+                                Text(
+                                    text = item.subLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontSize = 9.sp
+                                    ),
+                                    color = bottomBadgeTextColor,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
                 }
+            }
 
-                // Quick Add Note Input Bar (Unified with Bottom Navbar Plus Button)
-                QuickAddNoteInputBar(
-                    selectedProjectId = selectedProjectIdFilter,
-                    focusRequester = quickAddFocusRequester,
-                    onQuickAddStateChanged = onQuickAddStateChanged,
-                    onAddNote = { title, projId ->
-                        mainViewModel.createNote(
-                            title = title,
-                            content = "",
-                            projectId = projId
+            // Modern Pill Search Bar
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = if (isDark) Color(0xFF26252C) else Color.White,
+                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)),
+                shadowElevation = if (isDark) 0.dp else 1.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search thoughts, ideas, links...",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { mainViewModel.setSearchQuery(it) },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 13.5.sp
+                            ),
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                )
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { mainViewModel.setSearchQuery("") },
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear search",
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
             }
+
+            // Project Filter Chips Row (if projects exist)
+            if (projects.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        val isSelected = selectedProjectIdFilter == null
+                        val chipBg = if (isSelected) {
+                            if (isDark) Color.White else Color(0xFF1B1A1F)
+                        } else {
+                            if (isDark) Color(0xFF26252C) else Color.White
+                        }
+                        val chipTextColor = if (isSelected) {
+                            if (isDark) Color(0xFF151418) else Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = chipBg,
+                            border = if (isSelected) null else BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .clickable { selectedProjectIdFilter = null }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "All Projects",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = chipTextColor
+                                )
+                            }
+                        }
+                    }
+                    items(projects, key = { it.id }) { proj ->
+                        val isSelected = selectedProjectIdFilter == proj.id
+                        val chipBg = if (isSelected) {
+                            if (isDark) Color.White else Color(0xFF1B1A1F)
+                        } else {
+                            if (isDark) Color(0xFF26252C) else Color.White
+                        }
+                        val chipTextColor = if (isSelected) {
+                            if (isDark) Color(0xFF151418) else Color.White
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        val count = notes.count { it.note.projectId == proj.id }
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = chipBg,
+                            border = if (isSelected) null else BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .clickable {
+                                    selectedProjectIdFilter = if (selectedProjectIdFilter == proj.id) null else proj.id
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "📁 ${proj.name} ($count)",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = chipTextColor
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            // Notes Content: Empty State, Staggered Grid, or Timeline
+            if (filteredNotes.isEmpty()) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        DashedOpenSlotCard(
+                            onClick = {
+                                noteToEdit = null
+                                showNoteEditor = true
+                            }
+                        )
+                    }
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 36.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes for this date",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Tap the open slot or ✨ button to capture a thought",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (isGridView) {
+                // 2-Column Staggered Grid (Fixed: clean, compact, non-wrapping cards!)
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(2),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalItemSpacing = 8.dp
+                ) {
+                    item(span = StaggeredGridItemSpan.FullLine) {
+                        DashedOpenSlotCard(
+                            showGutter = false,
+                            onClick = {
+                                noteToEdit = null
+                                showNoteEditor = true
+                            }
+                        )
+                    }
+
+                    if (pinnedNotes.isNotEmpty()) {
+                        item(span = StaggeredGridItemSpan.FullLine) {
+                            Text(
+                                text = "PINNED (${pinnedNotes.size})",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                            )
+                        }
+                        items(pinnedNotes, key = { it.note.id }) { noteWithRelated ->
+                            NoteCardItem(
+                                noteWithRelated = noteWithRelated,
+                                onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
+                                onClick = { handleNoteClick(noteWithRelated) }
+                            )
+                        }
+                    }
+
+                    if (unpinnedNotes.isNotEmpty()) {
+                        if (pinnedNotes.isNotEmpty()) {
+                            item(span = StaggeredGridItemSpan.FullLine) {
+                                Text(
+                                    text = "ALL NOTES (${unpinnedNotes.size})",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.outline,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                )
+                            }
+                        }
+                        items(unpinnedNotes, key = { it.note.id }) { noteWithRelated ->
+                            NoteCardItem(
+                                noteWithRelated = noteWithRelated,
+                                onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
+                                onClick = { handleNoteClick(noteWithRelated) }
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Primary Timeline View (Matching user's reference mockup!)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item {
+                        DashedOpenSlotCard(
+                            onClick = {
+                                noteToEdit = null
+                                showNoteEditor = true
+                            }
+                        )
+                    }
+
+                    items(filteredNotes, key = { it.note.id }) { noteWithRelated ->
+                        TimelineNoteRow(
+                            noteWithRelated = noteWithRelated,
+                            onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
+                            onClick = { handleNoteClick(noteWithRelated) }
+                        )
+                    }
+                }
+            }
+        }
 
         if (showSetPinDialog) {
             SetVaultPinDialog(
@@ -367,6 +794,348 @@ fun NotesScreen(
                     noteToUnlock = null
                 }
             )
+        }
+    }
+}
+
+@Composable
+fun DashedOpenSlotCard(
+    modifier: Modifier = Modifier,
+    showGutter: Boolean = true,
+    onClick: () -> Unit
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showGutter) {
+            Box(
+                modifier = Modifier
+                    .width(52.dp)
+                    .padding(end = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "•",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .dashedBorder(
+                    width = 1.dp,
+                    color = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.18f),
+                    cornerRadius = 20.dp,
+                    dashLength = 7.dp,
+                    gapLength = 5.dp
+                )
+                .clip(RoundedCornerShape(20.dp))
+                .clickable { onClick() },
+            shape = RoundedCornerShape(20.dp),
+            color = Color.Transparent
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "Open slot, tap to write a note",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.5.sp
+                    ),
+                    color = MaterialTheme.colorScheme.outline
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TimelineNoteRow(
+    noteWithRelated: NoteWithRelatedNames,
+    onTogglePin: (String, Boolean) -> Unit,
+    onClick: () -> Unit
+) {
+    val note = noteWithRelated.note
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    val timeLabel = remember(note.lastEditedTime) {
+        val now = System.currentTimeMillis()
+        val diff = now - note.lastEditedTime
+        when {
+            diff < 60_000L -> "NOW"
+            diff < 86_400_000L && android.text.format.DateUtils.isToday(note.lastEditedTime) -> {
+                val sdf = SimpleDateFormat("h:mm\na", Locale.getDefault())
+                sdf.format(Date(note.lastEditedTime))
+            }
+            else -> {
+                val sdf = SimpleDateFormat("MMM d\nh:mm a", Locale.getDefault())
+                sdf.format(Date(note.lastEditedTime))
+            }
+        }
+    }
+
+    val noteColorParsed = remember(note.colorHex) {
+        if (note.colorHex != null) {
+            try { Color(android.graphics.Color.parseColor(note.colorHex)) } catch (e: Exception) { null }
+        } else null
+    }
+
+    val cardBg = remember(noteColorParsed, isDark) {
+        if (noteColorParsed != null) {
+            if (isDark) noteColorParsed.copy(alpha = 0.14f) else noteColorParsed.copy(alpha = 0.18f)
+        } else {
+            if (isDark) Color(0xFF26252C) else Color(0xFFFFFFFF)
+        }
+    }
+
+    val cardBorder = remember(noteColorParsed, isDark) {
+        if (noteColorParsed != null) {
+            noteColorParsed.copy(alpha = if (isDark) 0.35f else 0.45f)
+        } else {
+            if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            modifier = Modifier
+                .width(52.dp)
+                .padding(top = 13.dp, end = 6.dp)
+        ) {
+            Text(
+                text = timeLabel,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp
+                ),
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
+            )
+        }
+
+        Surface(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(22.dp))
+                .clickable { onClick() },
+            shape = RoundedCornerShape(22.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, cardBorder),
+            shadowElevation = if (isDark) 0.dp else 1.5.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = when {
+                            note.isEncrypted -> Color(0xFF3B82F6).copy(alpha = 0.14f)
+                            noteWithRelated.taskName != null -> Color(0xFF10B981).copy(alpha = 0.14f)
+                            note.reminderTimeMillis != null -> Color(0xFFF59E0B).copy(alpha = 0.14f)
+                            else -> if (isDark) Color(0xFF35343D) else Color(0xFFF1EDE8)
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = when {
+                                    note.isEncrypted -> Icons.Default.Lock
+                                    noteWithRelated.taskName != null -> Icons.Default.Check
+                                    note.reminderTimeMillis != null -> Icons.Default.Notifications
+                                    else -> Icons.Default.Description
+                                },
+                                contentDescription = null,
+                                tint = when {
+                                    note.isEncrypted -> Color(0xFF60A5FA)
+                                    noteWithRelated.taskName != null -> Color(0xFF34D399)
+                                    note.reminderTimeMillis != null -> Color(0xFFFBBF24)
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (note.title.isBlank()) "Untitled Note" else note.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.5.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val subtitleText = when {
+                            note.isEncrypted -> "Encrypted secure note"
+                            noteWithRelated.projectName != null && note.content.isNotBlank() ->
+                                "${noteWithRelated.projectName} · ${note.content.replace('\n', ' ')}"
+                            noteWithRelated.projectName != null -> noteWithRelated.projectName
+                            note.content.isNotBlank() -> note.content.replace('\n', ' ')
+                            else -> "Empty note"
+                        }
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp
+                            ),
+                            color = MaterialTheme.colorScheme.outline,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    IconButton(
+                        onClick = { onTogglePin(note.id, !note.isPinned) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = if (note.isPinned) "Unpin Note" else "Pin Note",
+                            tint = if (note.isPinned) Color(0xFFF59E0B) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        if (note.isPinned) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) Color(0xFF452E1B) else Color(0xFFFEF3C7)
+                            ) {
+                                Text(
+                                    text = "📌 Pinned",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = if (isDark) Color(0xFFFDE68A) else Color(0xFFB45309),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        if (note.isEncrypted) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) Color(0xFF1E293B) else Color(0xFF1E293B)
+                            ) {
+                                Text(
+                                    text = "🔒 Vault",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        if (note.reminderTimeMillis != null) {
+                            val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
+                            ) {
+                                Text(
+                                    text = "⏰ $timeStr",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = if (isDark) Color(0xFF93C5FD) else Color(0xFF0369A1),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+
+                        if (noteWithRelated.projectName != null) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                            ) {
+                                Text(
+                                    text = "📁 ${noteWithRelated.projectName}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    noteWithRelated.projectName?.let { projName ->
+                        val initials = projName.take(2).uppercase()
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isDark) Color(0xFF383742) else Color(0xFFE8E4DF),
+                            modifier = Modifier.size(24.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = initials,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

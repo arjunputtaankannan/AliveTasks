@@ -4,7 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
@@ -250,9 +253,20 @@ fun NoteCardItem(
     onClick: () -> Unit
 ) {
     val note = noteWithRelated.note
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
     val dateDisplay = remember(note.lastEditedTime) {
-        val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
-        sdf.format(Date(note.lastEditedTime))
+        val now = System.currentTimeMillis()
+        val diff = now - note.lastEditedTime
+        when {
+            diff < 60_000L -> "Just now"
+            diff < 3600_000L -> "${diff / 60_000L}m ago"
+            diff < 86400_000L -> "${diff / 3600_000L}h ago"
+            else -> {
+                val sdf = SimpleDateFormat("MMM d", Locale.getDefault())
+                sdf.format(Date(note.lastEditedTime))
+            }
+        }
     }
 
     val noteColorParsed = remember(note.colorHex) {
@@ -261,151 +275,222 @@ fun NoteCardItem(
         } else null
     }
 
-    Card(
+    val cardBg = remember(noteColorParsed, isDark) {
+        if (noteColorParsed != null) {
+            if (isDark) noteColorParsed.copy(alpha = 0.12f) else noteColorParsed.copy(alpha = 0.20f)
+        } else {
+            if (isDark) Color(0xFF242329) else Color(0xFFFFFFFF)
+        }
+    }
+
+    val cardBorder = remember(noteColorParsed, isDark) {
+        if (noteColorParsed != null) {
+            noteColorParsed.copy(alpha = if (isDark) 0.35f else 0.45f)
+        } else {
+            if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+        }
+    }
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = noteColorParsed?.copy(alpha = 0.22f) ?: MaterialTheme.colorScheme.surface
-        ),
-        border = noteColorParsed?.let { androidx.compose.foundation.BorderStroke(1.dp, it.copy(alpha = 0.45f)) },
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(18.dp),
+        color = cardBg,
+        border = BorderStroke(1.dp, cardBorder),
+        shadowElevation = if (isDark) 0.dp else 2.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp)
+                .padding(horizontal = 14.dp, vertical = 13.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (note.isEncrypted) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Encrypted Note",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .size(17.dp)
-                        )
-                    }
-                    Text(
-                        text = if (note.title.isBlank()) "Untitled Note" else note.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                IconButton(
-                    onClick = { onTogglePin(note.id, !note.isPinned) },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                        contentDescription = "Pin",
-                        tint = if (note.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            if (note.isEncrypted) {
-                Column(modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)) {
-                    Text(
-                        text = "••••••••••••••••••••••••",
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            letterSpacing = 2.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    Text(
-                        text = "🔒 Encrypted with AES-256-GCM • Tap to unlock",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                    )
-                }
-            } else if (note.content.isNotBlank()) {
-                Text(
-                    text = note.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
-                )
-            }
-
+            // Header Row: Title & Pin Action
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f, fill = false)
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    noteWithRelated.projectName?.let { projName ->
+                    if (noteColorParsed != null) {
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 8.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(noteColorParsed)
+                        )
+                    }
+
+                    if (note.isEncrypted) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                            modifier = Modifier.padding(end = 6.dp)
                         ) {
-                            Text(
-                                text = "📁 $projName",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Encrypted Note",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .padding(3.dp)
+                                    .size(12.dp)
                             )
                         }
                     }
 
-                    noteWithRelated.taskName?.let { taskName ->
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                        ) {
-                            Text(
-                                text = "✓ $taskName",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    Text(
+                        text = if (note.title.isBlank()) "Untitled Note" else note.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-                    note.reminderTimeMillis?.let { reminderTime ->
-                        val timeStr = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(reminderTime))
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                        ) {
-                            Text(
-                                text = "⏰ $timeStr",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+                Surface(
+                    shape = CircleShape,
+                    color = if (note.isPinned) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    } else {
+                        Color.Transparent
+                    },
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    IconButton(
+                        onClick = { onTogglePin(note.id, !note.isPinned) },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Icon(
+                            imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                            contentDescription = if (note.isPinned) "Unpin Note" else "Pin Note",
+                            tint = if (note.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 }
+            }
+
+            // Body preview
+            if (note.isEncrypted) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isDark) Color(0x18FFFFFF) else Color(0x0C000000),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "Encrypted Vault",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            } else if (note.content.isNotBlank()) {
+                Text(
+                    text = note.content,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 5.dp, bottom = 10.dp)
+                )
+            } else {
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            // Footer Row: Clean status badge + Date (never overflows in grid or list)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val badgeText = when {
+                    note.reminderTimeMillis != null -> {
+                        val isToday = android.text.format.DateUtils.isToday(note.reminderTimeMillis!!)
+                        if (isToday) {
+                            "⏰ " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                        } else {
+                            "⏰ " + SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                        }
+                    }
+                    noteWithRelated.projectName != null -> "📁 " + noteWithRelated.projectName
+                    noteWithRelated.taskName != null -> "✓ " + noteWithRelated.taskName
+                    else -> null
+                }
+
+                if (badgeText != null) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (note.reminderTimeMillis != null) {
+                            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                        },
+                        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 10.5.sp
+                            ),
+                            color = if (note.reminderTimeMillis != null) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
 
                 Text(
                     text = dateDisplay,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 10.5.sp
+                    ),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.8f),
+                    maxLines = 1
                 )
             }
         }
