@@ -1,6 +1,10 @@
 package com.example.alivetasks.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
@@ -25,7 +30,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,24 +92,35 @@ fun HomeScreen(
         if (userName.isNotBlank()) "$timeGreeting, $userName $emoji" else "$timeGreeting $emoji"
     }
 
-    val activeTodayTasks = remember(todayTasks, tasksDue, allTasks) {
-        val combined = (tasksDue + todayTasks).distinctBy { it.task.id }
-        if (combined.isNotEmpty()) combined else allTasks.filter { it.task.status != "Done" }.take(5)
+    // Strictly Today's Tasks (scheduled for or spanning today)
+    val allScheduledTodayTasks = remember(todayTasks, allTasks, todayDateStr) {
+        (todayTasks + allTasks.filter { it.task.dueStartDate == todayDateStr }).distinctBy { it.task.id }
+    }
+    val todayCompletedTasks = remember(allScheduledTodayTasks) {
+        allScheduledTodayTasks.count { it.task.status == "Done" }
+    }
+    val todayTotalTasks = allScheduledTodayTasks.size
+
+    val activeTodayTasks = remember(allScheduledTodayTasks, allTasks) {
+        val active = allScheduledTodayTasks.filter { it.task.status != "Done" }
+        if (active.isNotEmpty()) active else allTasks.filter { it.task.status != "Done" }.take(5)
     }
 
     val habitsDoneToday = remember(habits, todayDateStr) {
         habits.count { it.lastCompletionDate == todayDateStr }
     }
 
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
+    val bestHabitStreak = remember(habits) {
+        habits.maxOfOrNull { it.streak } ?: 0
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
             // Header: Greeting, Date, Settings Shortcut
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -152,6 +173,17 @@ fun HomeScreen(
                     }
                 }
             }
+
+            // Daily Summary Module (Overall circle progress on left, tasks & habits breakdown on right)
+            DailySummaryCard(
+                todayCompletedTasks = todayCompletedTasks,
+                todayTotalTasks = todayTotalTasks,
+                habitsDoneToday = habitsDoneToday,
+                totalHabits = habits.size,
+                overdueCount = overdueTasks.size,
+                bestStreak = bestHabitStreak,
+                onNavigateToTasks = { onNavigateToTab(MainViewModel.ENTITY_TODOS) }
+            )
 
             // Overdue Tasks Warning Banner
             if (overdueTasks.isNotEmpty()) {
@@ -537,7 +569,6 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(60.dp))
         }
-    }
 
     if (showAddHabitDialog) {
         var habitName by remember { mutableStateOf("") }
@@ -572,5 +603,374 @@ fun HomeScreen(
                 }
             }
         )
+    }
+}
+
+// -------------------------------------------------------------
+// DAILY SUMMARY MODULE: Circular Progress Ring + Tasks & Habits
+// -------------------------------------------------------------
+@Composable
+private fun DailySummaryCard(
+    todayCompletedTasks: Int,
+    todayTotalTasks: Int,
+    habitsDoneToday: Int,
+    totalHabits: Int,
+    overdueCount: Int,
+    bestStreak: Int,
+    onNavigateToTasks: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val totalItems = todayTotalTasks + totalHabits
+    val completedItems = todayCompletedTasks + habitsDoneToday
+    val overallProgress = if (totalItems > 0) {
+        (completedItems.toFloat() / totalItems.toFloat()).coerceIn(0f, 1f)
+    } else 1f
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = overallProgress,
+        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+        label = "daily_summary_progress"
+    )
+
+    val overallPercent = (animatedProgress * 100).toInt()
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val tertiaryColor = MaterialTheme.colorScheme.tertiary
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+
+    val (statusText, statusBgColor, statusTextColor) = when {
+        totalItems == 0 -> Triple(
+            "All Clear ✨",
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        overallProgress >= 1f -> Triple(
+            "All Done! 🎉",
+            Color(0xFF4CAF50).copy(alpha = 0.15f),
+            Color(0xFF4CAF50)
+        )
+        overallProgress >= 0.7f -> Triple(
+            "Almost There! ⚡",
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+            MaterialTheme.colorScheme.primary
+        )
+        overallProgress >= 0.35f -> Triple(
+            "In Progress 🚀",
+            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+            MaterialTheme.colorScheme.secondary
+        )
+        else -> Triple(
+            "Starting Out 💪",
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // LEFT SIDE: Big Circular Progress Ring
+            Box(
+                modifier = Modifier.size(92.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(5.dp)
+                ) {
+                    val strokeWidth = 8.5.dp.toPx()
+                    val diameter = size.minDimension - strokeWidth
+                    val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+                    val arcSize = Size(diameter, diameter)
+
+                    // Background Track
+                    drawArc(
+                        color = trackColor,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                    )
+
+                    // Foreground Progress Arc with smooth gradient
+                    if (animatedProgress > 0f) {
+                        drawArc(
+                            brush = Brush.linearGradient(
+                                colors = listOf(primaryColor, tertiaryColor)
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = 360f * animatedProgress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        )
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "$overallPercent%",
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 20.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Completed",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 9.sp
+                        ),
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+
+            // RIGHT SIDE: Tasks 5/6, Habits, and All Others
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                // Header Row: "Daily Summary" + dynamic status chip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Daily Summary",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = statusBgColor
+                    ) {
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = statusTextColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f),
+                    thickness = 0.8.dp
+                )
+
+                // 1. Tasks Row: "Tasks 5/6"
+                val taskPct = if (todayTotalTasks > 0) (todayCompletedTasks * 100 / todayTotalTasks) else 100
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onNavigateToTasks() }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = primaryColor,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Tasks",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "$todayCompletedTasks/$todayTotalTasks",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                        ) {
+                            Text(
+                                text = "$taskPct%",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                color = primaryColor,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 2. Habits Row: "Habits 3/3"
+                val habitPct = if (totalHabits > 0) (habitsDoneToday * 100 / totalHabits) else 100
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = Color(0xFFFF6D00),
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Text(
+                            text = "Habits",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "$habitsDoneToday/$totalHabits",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFFF6D00).copy(alpha = 0.15f)
+                        ) {
+                            Text(
+                                text = "$habitPct%",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                color = Color(0xFFFF6D00),
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                            )
+                        }
+                    }
+                }
+
+                // 3. All Others Row: Overdue or Remaining items + streak
+                val pendingTotal = (todayTotalTasks - todayCompletedTasks).coerceAtLeast(0) + (totalHabits - habitsDoneToday).coerceAtLeast(0)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (overdueCount > 0) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = "Overdue",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            )
+                        }
+                        Text(
+                            text = "$overdueCount pending",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        )
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = "Remaining",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (pendingTotal > 0) "$pendingTotal to go" else "All clear ✓",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (pendingTotal > 0) MaterialTheme.colorScheme.onSurface else Color(0xFF4CAF50)
+                                )
+                            )
+                            if (bestStreak > 0) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color(0xFFFF6D00).copy(alpha = 0.12f)
+                                ) {
+                                    Text(
+                                        text = "${bestStreak}d streak 🔥",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.5.sp
+                                        ),
+                                        color = Color(0xFFFF6D00),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

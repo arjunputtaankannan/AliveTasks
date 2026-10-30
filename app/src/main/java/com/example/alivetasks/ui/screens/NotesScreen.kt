@@ -189,13 +189,11 @@ fun NotesScreen(
             }
         )
     } else {
-        Scaffold { paddingValues ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
-                    .padding(horizontal = 16.dp)
-            ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp)
+        ) {
                 // Search Bar
                 OutlinedTextField(
                     value = searchQuery,
@@ -335,7 +333,6 @@ fun NotesScreen(
                     }
                 )
             }
-        }
 
         if (showSetPinDialog) {
             SetVaultPinDialog(
@@ -710,8 +707,10 @@ fun FullScreenNoteEditor(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = {
                     if (isReadOnly) {
                         val selectedProj = projects.find { it.id == selectedProjectId }
@@ -739,7 +738,9 @@ fun FullScreenNoteEditor(
                     } else {
                         Text(
                             text = if (noteToEdit == null) "New Note" else "Edit Note",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 },
@@ -936,38 +937,7 @@ fun FullScreenNoteEditor(
                             }
                         }
                     } else {
-                        // Edit Mode Actions
-                        IconButton(onClick = {
-                            if (!isEncrypted) {
-                                if (!VaultCryptoManager.isVaultPinSet(context)) {
-                                    showSetPinDialogInEditor = true
-                                } else {
-                                    isEncrypted = true
-                                    Toast.makeText(context, "Note will be encrypted with AES-256 on save", Toast.LENGTH_SHORT).show()
-                                }
-                            } else {
-                                isEncrypted = false
-                                Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
-                            }
-                        }) {
-                            Icon(
-                                imageVector = if (isEncrypted) Icons.Filled.Lock else Icons.Outlined.Lock,
-                                contentDescription = if (isEncrypted) "Encrypted Note" else "Lock Note",
-                                tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            )
-                        }
-
-                        IconButton(onClick = { showReminderDialog = true }) {
-                            Icon(
-                                imageVector = when (reminderMode) {
-                                    ReminderManager.MODE_CALL -> Icons.Default.Call
-                                    else -> Icons.Default.Notifications
-                                },
-                                contentDescription = "Set Reminder",
-                                tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            )
-                        }
-
+                        // Edit Mode Actions: Pin, Overflow More menu, Save
                         IconButton(onClick = { isPinned = !isPinned }) {
                             Icon(
                                 imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
@@ -976,13 +946,76 @@ fun FullScreenNoteEditor(
                             )
                         }
 
-                        if (noteToEdit != null) {
-                            IconButton(onClick = { onDelete(noteToEdit.note.id) }) {
+                        var showEditMoreMenu by remember { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { showEditMoreMenu = true }) {
                                 Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete Note",
-                                    tint = MaterialTheme.colorScheme.error
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "More Note Options",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+
+                            DropdownMenu(
+                                expanded = showEditMoreMenu,
+                                onDismissRequest = { showEditMoreMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (isEncrypted) "Remove Lock" else "Encrypt & Lock") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isEncrypted) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                                            contentDescription = null,
+                                            tint = if (isEncrypted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    onClick = {
+                                        if (!isEncrypted) {
+                                            if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                                showSetPinDialogInEditor = true
+                                            } else {
+                                                isEncrypted = true
+                                                Toast.makeText(context, "Note will be encrypted with AES-256 on save", Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            isEncrypted = false
+                                            Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
+                                        }
+                                        showEditMoreMenu = false
+                                    }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text(if (reminderTimeMillis != null) "Edit Reminder" else "Set Reminder") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = when (reminderMode) {
+                                                ReminderManager.MODE_CALL -> Icons.Default.Call
+                                                else -> Icons.Default.Notifications
+                                            },
+                                            contentDescription = null,
+                                            tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {
+                                        showReminderDialog = true
+                                        showEditMoreMenu = false
+                                    }
+                                )
+
+                                if (noteToEdit != null) {
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                    DropdownMenuItem(
+                                        text = { Text("Delete Note", color = MaterialTheme.colorScheme.error) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                        },
+                                        onClick = {
+                                            showEditMoreMenu = false
+                                            onDelete(noteToEdit.note.id)
+                                        }
+                                    )
+                                }
                             }
                         }
 

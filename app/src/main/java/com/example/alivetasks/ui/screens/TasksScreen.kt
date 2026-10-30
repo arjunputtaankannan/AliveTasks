@@ -177,13 +177,11 @@ fun TasksScreen(
         return
     }
 
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+    ) {
             // Header Row: Screen Title, Search, View Switcher & Add Task Action
             Row(
                 modifier = Modifier
@@ -668,7 +666,6 @@ fun TasksScreen(
                 }
             )
         }
-    }
 }
 
 // -------------------------------------------------------------

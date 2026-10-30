@@ -106,12 +106,9 @@ fun CalendarScreen(
         (0..42).map { start.plusDays(it.toLong()) }
     }
 
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
             // Dynamic Navigation Header
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -440,7 +437,6 @@ fun CalendarScreen(
                 }
             }
         }
-    }
 }
 
 @Composable

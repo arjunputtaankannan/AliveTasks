@@ -69,13 +69,11 @@ fun ProjectsScreen(
         }
     }
 
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-        ) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+    ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -184,7 +182,6 @@ fun ProjectsScreen(
                 }
             }
         }
-    }
 
     if (showProjectDialog) {
         ProjectDialog(
