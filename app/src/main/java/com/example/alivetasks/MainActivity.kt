@@ -30,6 +30,17 @@ import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material.icons.outlined.FolderSpecial
+import androidx.compose.material.icons.filled.FolderSpecial
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -209,84 +220,6 @@ data class BottomNavTab(
     val route: String
 )
 
-class BottomBarCradleShape(
-    private val cradleRadius: androidx.compose.ui.unit.Dp = 36.dp,
-    private val cradleDepth: androidx.compose.ui.unit.Dp = 64.dp,
-    private val filletRadius: androidx.compose.ui.unit.Dp = 24.dp,
-    private val roundedCornerRadius: androidx.compose.ui.unit.Dp = 24.dp
-) : androidx.compose.ui.graphics.Shape {
-    override fun createOutline(
-        size: androidx.compose.ui.geometry.Size,
-        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
-        density: androidx.compose.ui.unit.Density
-    ): androidx.compose.ui.graphics.Outline {
-        val path = androidx.compose.ui.graphics.Path().apply {
-            with(density) {
-                val r = cradleRadius.toPx()
-                val depth = cradleDepth.toPx()
-                val f = filletRadius.toPx()
-                val cr = roundedCornerRadius.toPx()
-                val cx = size.width / 2f
-
-                // Top-left rounded corner
-                moveTo(0f, cr)
-                quadraticTo(0f, 0f, cr, 0f)
-
-                // Flat top line to start of fillet
-                val notchStart = cx - r - f
-                val notchEnd = cx + r + f
-                lineTo(notchStart, 0f)
-
-                // Butter-smooth outward-flared cradle:
-                val j1X = cx - r
-                val j1Y = depth * 0.55f
-                val vx = 0.25f * f
-                val vy = 0.35f * depth
-
-                // 1. Fillet curve down and outward (leaning towards opposite side)
-                cubicTo(
-                    notchStart + f * 0.45f, 0f,
-                    j1X - vx, j1Y - vy,
-                    j1X, j1Y
-                )
-
-                // 2a. Left scoop to cradle bottom
-                cubicTo(
-                    j1X + vx * 0.7f, j1Y + vy * 0.7f,
-                    cx - r * 0.45f, depth,
-                    cx, depth
-                )
-
-                // 2b. Right scoop from cradle bottom
-                val j2X = cx + r
-                val j2Y = j1Y
-                cubicTo(
-                    cx + r * 0.45f, depth,
-                    j2X - vx * 0.7f, j2Y + vy * 0.7f,
-                    j2X, j2Y
-                )
-
-                // 3. Fillet curve up and outward to right flat line
-                cubicTo(
-                    j2X + vx, j2Y - vy,
-                    notchEnd - f * 0.45f, 0f,
-                    notchEnd, 0f
-                )
-
-                // Flat top line to top-right corner
-                lineTo(size.width - cr, 0f)
-                quadraticTo(size.width, 0f, size.width, cr)
-
-                // Right, bottom, left edges
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
-                close()
-            }
-        }
-        return androidx.compose.ui.graphics.Outline.Generic(path)
-    }
-}
-
 @Composable
 fun AppBottomBar(
     selectedRoute: String,
@@ -295,21 +228,19 @@ fun AppBottomBar(
     onAddClick: () -> Unit
 ) {
     val leftItems = listOf(
-        BottomNavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, MainViewModel.ENTITY_HOME),
-        BottomNavTab("Todos", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, MainViewModel.ENTITY_TODOS)
+        BottomNavTab("Home", Icons.Filled.GridView, Icons.Outlined.GridView, MainViewModel.ENTITY_HOME),
+        BottomNavTab("Todos", Icons.Filled.TaskAlt, Icons.Outlined.TaskAlt, MainViewModel.ENTITY_TODOS)
     )
     val rightItems = listOf(
-        BottomNavTab("Projects", Icons.Filled.Folder, Icons.Outlined.Folder, MainViewModel.ENTITY_PROJECTS),
-        BottomNavTab("Notes", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, MainViewModel.ENTITY_NOTES)
+        BottomNavTab("Projects", Icons.Filled.FolderSpecial, Icons.Outlined.FolderSpecial, MainViewModel.ENTITY_PROJECTS),
+        BottomNavTab("Notes", Icons.Filled.Description, Icons.Outlined.Description, MainViewModel.ENTITY_NOTES)
     )
-
-    val cradleShape = remember { BottomBarCradleShape() }
 
     val infiniteTransition = rememberInfiniteTransition(label = "fabPulse")
     val fabPulseScale by if (isQuickInputActive) {
         infiniteTransition.animateFloat(
             initialValue = 1.0f,
-            targetValue = 1.10f,
+            targetValue = 1.12f,
             animationSpec = infiniteRepeatable(
                 animation = tween(550, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
@@ -323,64 +254,91 @@ fun AppBottomBar(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .wrapContentHeight(),
-        contentAlignment = Alignment.TopCenter
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        // Notched Navigation Bar Surface
+        // Floating Glass Island Capsule
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = cradleShape,
-            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(68.dp),
+            shape = RoundedCornerShape(34.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+            tonalElevation = 8.dp,
+            shadowElevation = 16.dp,
             border = androidx.compose.foundation.BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-            ),
-            shadowElevation = 8.dp
+                width = 1.2.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
+                    )
+                )
+            )
         ) {
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .height(68.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+                            )
+                        )
+                    )
             ) {
-                // Left tabs: Home, Todos
-                leftItems.forEach { item ->
-                    BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
-                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Left 2 items: Home, Todos
+                    leftItems.forEach { item ->
+                        BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
+                    }
 
-                // Spacer gap in navbar for cradle & plus button
-                Spacer(modifier = Modifier.width(72.dp))
+                    // Gap in center for Action Pill
+                    Spacer(modifier = Modifier.width(58.dp))
 
-                // Right tabs: Projects, Notes
-                rightItems.forEach { item ->
-                    BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
+                    // Right 2 items: Projects, Notes
+                    rightItems.forEach { item ->
+                        BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
+                    }
                 }
             }
         }
 
-        // Center Plus Button: nestled comfortably inside cradle, strictly below the navbar top line
-        FloatingActionButton(
-            onClick = onAddClick,
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = if (isQuickInputActive) 10.dp else 4.dp,
-                pressedElevation = 12.dp
-            ),
+        // Integrated Glass Action Button in Center
+        Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = 6.dp)
+                .align(Alignment.Center)
                 .scale(fabPulseScale)
-                .size(56.dp)
+                .size(52.dp)
+                .clip(CircleShape)
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary,
+                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.9f)
+                        )
+                    )
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onAddClick
+                ),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Add",
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(28.dp)
             )
         }
     }
@@ -392,10 +350,30 @@ private fun BottomNavTabItem(
     isSelected: Boolean,
     onRouteSelected: (String) -> Unit
 ) {
+    val animatedBgAlpha by animateFloatAsState(
+        targetValue = if (isSelected) 0.18f else 0.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "tabBgAlpha"
+    )
+
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.12f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "tabIconScale"
+    )
+
     Box(
         modifier = Modifier
-            .size(54.dp)
-            .clip(CircleShape)
+            .height(50.dp)
+            .width(62.dp)
+            .clip(RoundedCornerShape(25.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = animatedBgAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -410,14 +388,19 @@ private fun BottomNavTabItem(
             Icon(
                 imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                 contentDescription = item.title,
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier
+                    .scale(iconScale)
+                    .size(22.dp)
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    fontSize = 10.sp
+                ),
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
         }
     }
