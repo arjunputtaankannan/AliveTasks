@@ -315,4 +315,113 @@ object ModernIcons {
             }
         }.build()
     }
+
+    /**
+     * Modern 4-Point Sparkle / AI Star (smart universal creation symbol)
+     */
+    val Sparkle: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Sparkle",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 3.2f)
+                curveTo(12f, 8.2f, 15.8f, 12f, 20.8f, 12f)
+                curveTo(15.8f, 12f, 12f, 15.8f, 12f, 20.8f)
+                curveTo(12f, 15.8f, 8.2f, 12f, 3.2f, 12f)
+                curveTo(8.2f, 12f, 12f, 8.2f, 12f, 3.2f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Stylus / Pen Nib (Things 3 / Craft style task & thought creation)
+     */
+    val PenNib: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "PenNib",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(17.8f, 3.8f)
+                curveTo(18.6f, 3f, 19.9f, 3f, 20.7f, 3.8f)
+                curveTo(21.5f, 4.6f, 21.5f, 5.9f, 20.7f, 6.7f)
+                lineTo(8.5f, 18.9f)
+                lineTo(3.8f, 20.2f)
+                lineTo(5.1f, 15.5f)
+                close()
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(14.8f, 6.8f); lineTo(17.7f, 9.7f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Quick Capture Bolt (Lightning action)
+     */
+    val Zap: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Zap",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(13f, 2.8f)
+                lineTo(4.5f, 13f)
+                lineTo(11.5f, 13f)
+                lineTo(10.5f, 21.2f)
+                lineTo(19.5f, 11f)
+                lineTo(12.5f, 11f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * Sculpted 6-Point Starburst / Asterisk (Arc Browser / Raycast style)
+     */
+    val Asterisk: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Asterisk",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 4f); lineTo(12f, 20f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round) {
+                moveTo(5.07f, 8f); lineTo(18.93f, 16f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round) {
+                moveTo(5.07f, 16f); lineTo(18.93f, 8f)
+            }
+        }.build()
+    }
 }

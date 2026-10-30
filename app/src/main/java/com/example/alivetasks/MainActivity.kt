@@ -318,12 +318,18 @@ fun AppBottomBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 navItems.forEach { item ->
-                    BottomNavTabItem(item, selectedRoute == item.route, isDarkTheme, onRouteSelected)
+                    BottomNavTabItem(
+                        item = item,
+                        isSelected = selectedRoute == item.route,
+                        isDarkTheme = isDarkTheme,
+                        dockTiltAngle = animatedTilt,
+                        onRouteSelected = onRouteSelected
+                    )
                 }
             }
         }
 
-        // Floating Action Button (+) outside right next to the bar
+        // Floating Action Button outside right next to the bar
         Surface(
             modifier = Modifier
                 .size(52.dp)
@@ -348,8 +354,8 @@ fun AppBottomBar(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = ModernIcons.RoundedPlus,
-                    contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Add",
+                    imageVector = ModernIcons.Sparkle,
+                    contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Action",
                     tint = if (isQuickInputActive) MaterialTheme.colorScheme.onPrimary else if (isDarkTheme) Color.White else Color(0xFF19191C),
                     modifier = Modifier.size(24.dp)
                 )
@@ -363,8 +369,24 @@ private fun BottomNavTabItem(
     item: BottomNavTab,
     isSelected: Boolean,
     isDarkTheme: Boolean,
+    dockTiltAngle: Float,
     onRouteSelected: (String) -> Unit
 ) {
+    // Physical weight drop squish effect: compresses vertically, expands horizontally on impact!
+    val squishAnim = remember { Animatable(1f) }
+    LaunchedEffect(isSelected) {
+        if (isSelected) {
+            squishAnim.snapTo(0.82f)
+            squishAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.42f,
+                    stiffness = 280f
+                )
+            )
+        }
+    }
+
     val activePillColor = if (isDarkTheme) {
         Color.White
     } else {
@@ -373,7 +395,7 @@ private fun BottomNavTabItem(
 
     val animatedPillColor by animateColorAsState(
         targetValue = if (isSelected) activePillColor else Color.Transparent,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = tween(durationMillis = 200),
         label = "tabPillBg"
     )
 
@@ -391,23 +413,50 @@ private fun BottomNavTabItem(
 
     val animatedIconColor by animateColorAsState(
         targetValue = if (isSelected) activeIconTint else inactiveIconTint,
-        animationSpec = tween(durationMillis = 220),
+        animationSpec = tween(durationMillis = 200),
         label = "tabIconTint"
     )
 
-    val iconScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.06f else 1.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "tabIconScale"
+    // Dynamic morphing pill: expands into a weighted pebble capsule when selected
+    val pillWidth by animateDpAsState(
+        targetValue = if (isSelected) 48.dp else 42.dp,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
+        label = "pillWidth"
     )
+    val pillHeight by animateDpAsState(
+        targetValue = if (isSelected) 40.dp else 42.dp,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
+        label = "pillHeight"
+    )
+
+    // Dynamic weighted droplet shape: pools toward the downward tilt direction
+    val pillShape = remember(isSelected, dockTiltAngle) {
+        if (!isSelected) {
+            RoundedCornerShape(21.dp)
+        } else if (dockTiltAngle < -0.5f) {
+            // Weighted left: droplet pools into lower-left corner
+            RoundedCornerShape(topStart = 16.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 26.dp)
+        } else if (dockTiltAngle > 0.5f) {
+            // Weighted right: droplet pools into lower-right corner
+            RoundedCornerShape(topStart = 22.dp, topEnd = 16.dp, bottomEnd = 26.dp, bottomStart = 22.dp)
+        } else {
+            RoundedCornerShape(20.dp)
+        }
+    }
+
+    // Counter-gravity pendulum angle: icon stays upright against the tilted bar
+    val iconCounterTilt = if (isSelected) (-dockTiltAngle * 0.70f) else 0f
 
     Box(
         modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .size(width = pillWidth, height = pillHeight)
+            .graphicsLayer {
+                // Physical weight squish and downward impact dip
+                scaleX = if (isSelected) (1f + (1f - squishAnim.value) * 1.35f) else 1f
+                scaleY = squishAnim.value
+                translationY = if (isSelected) ((1f - squishAnim.value) * 6.dp.toPx()) else 0f
+            }
+            .clip(pillShape)
             .background(animatedPillColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -421,8 +470,11 @@ private fun BottomNavTabItem(
             contentDescription = item.title,
             tint = animatedIconColor,
             modifier = Modifier
-                .scale(iconScale)
                 .size(22.dp)
+                .graphicsLayer {
+                    // Suspended plumb-bob counter-rotation
+                    rotationZ = iconCounterTilt
+                }
         )
     }
 }
