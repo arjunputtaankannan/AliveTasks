@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.luminance
@@ -229,6 +229,7 @@ fun AppBottomBar(
     selectedRoute: String,
     onRouteSelected: (String) -> Unit,
     isQuickInputActive: Boolean = false,
+    animationsEnabled: Boolean = true,
     onAddClick: () -> Unit
 ) {
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -241,25 +242,31 @@ fun AppBottomBar(
     )
 
     // Physics weight / seesaw tilt effect: active item weighs down its side of the bar
-    val targetTilt = when (selectedRoute) {
-        MainViewModel.ENTITY_HOME -> -3.4f     // Heavy left tilt
-        MainViewModel.ENTITY_TODOS -> -1.1f    // Subtle left tilt
-        MainViewModel.ENTITY_PROJECTS -> 1.1f  // Subtle right tilt
-        MainViewModel.ENTITY_NOTES -> 3.4f     // Heavy right tilt
-        else -> 0f
+    val targetTilt = if (animationsEnabled) {
+        when (selectedRoute) {
+            MainViewModel.ENTITY_HOME -> -3.4f     // Heavy left tilt
+            MainViewModel.ENTITY_TODOS -> -1.1f    // Subtle left tilt
+            MainViewModel.ENTITY_PROJECTS -> 1.1f  // Subtle right tilt
+            MainViewModel.ENTITY_NOTES -> 3.4f     // Heavy right tilt
+            else -> 0f
+        }
+    } else 0f
+
+    val animatedTilt by if (animationsEnabled) {
+        animateFloatAsState(
+            targetValue = targetTilt,
+            animationSpec = spring(
+                dampingRatio = 0.48f, // Bouncy spring that physically oscillates like a seesaw when weight changes!
+                stiffness = 260f
+            ),
+            label = "dockTilt"
+        )
+    } else {
+        rememberUpdatedState(0f)
     }
 
-    val animatedTilt by animateFloatAsState(
-        targetValue = targetTilt,
-        animationSpec = spring(
-            dampingRatio = 0.48f, // Bouncy spring that physically oscillates like a seesaw when weight changes!
-            stiffness = 260f
-        ),
-        label = "dockTilt"
-    )
-
     val infiniteTransition = rememberInfiniteTransition(label = "fabPulse")
-    val fabPulseScale by if (isQuickInputActive) {
+    val fabPulseScale by if (animationsEnabled && isQuickInputActive) {
         infiniteTransition.animateFloat(
             initialValue = 1.0f,
             targetValue = 1.14f,
@@ -323,6 +330,7 @@ fun AppBottomBar(
                         isSelected = selectedRoute == item.route,
                         isDarkTheme = isDarkTheme,
                         dockTiltAngle = animatedTilt,
+                        animationsEnabled = animationsEnabled,
                         onRouteSelected = onRouteSelected
                     )
                 }
@@ -370,12 +378,13 @@ private fun BottomNavTabItem(
     isSelected: Boolean,
     isDarkTheme: Boolean,
     dockTiltAngle: Float,
+    animationsEnabled: Boolean = true,
     onRouteSelected: (String) -> Unit
 ) {
     // Physical weight drop squish effect: compresses vertically, expands horizontally on impact!
     val squishAnim = remember { Animatable(1f) }
-    LaunchedEffect(isSelected) {
-        if (isSelected) {
+    LaunchedEffect(isSelected, animationsEnabled) {
+        if (isSelected && animationsEnabled) {
             squishAnim.snapTo(0.82f)
             squishAnim.animateTo(
                 targetValue = 1f,
@@ -384,6 +393,8 @@ private fun BottomNavTabItem(
                     stiffness = 280f
                 )
             )
+        } else {
+            squishAnim.snapTo(1f)
         }
     }
 
@@ -395,7 +406,7 @@ private fun BottomNavTabItem(
 
     val animatedPillColor by animateColorAsState(
         targetValue = if (isSelected) activePillColor else Color.Transparent,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = if (animationsEnabled) tween(durationMillis = 200) else snap(),
         label = "tabPillBg"
     )
 
@@ -413,26 +424,26 @@ private fun BottomNavTabItem(
 
     val animatedIconColor by animateColorAsState(
         targetValue = if (isSelected) activeIconTint else inactiveIconTint,
-        animationSpec = tween(durationMillis = 200),
+        animationSpec = if (animationsEnabled) tween(durationMillis = 200) else snap(),
         label = "tabIconTint"
     )
 
     // Dynamic morphing pill: expands into a weighted pebble capsule when selected
     val pillWidth by animateDpAsState(
         targetValue = if (isSelected) 48.dp else 42.dp,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
+        animationSpec = if (animationsEnabled) spring(dampingRatio = 0.55f, stiffness = 320f) else snap(),
         label = "pillWidth"
     )
     val pillHeight by animateDpAsState(
         targetValue = if (isSelected) 40.dp else 42.dp,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 320f),
+        animationSpec = if (animationsEnabled) spring(dampingRatio = 0.55f, stiffness = 320f) else snap(),
         label = "pillHeight"
     )
 
     // Dynamic weighted droplet shape: pools toward the downward tilt direction
-    val pillShape = remember(isSelected, dockTiltAngle) {
-        if (!isSelected) {
-            RoundedCornerShape(21.dp)
+    val pillShape = remember(isSelected, dockTiltAngle, animationsEnabled) {
+        if (!isSelected || !animationsEnabled) {
+            RoundedCornerShape(20.dp)
         } else if (dockTiltAngle < -0.5f) {
             // Weighted left: droplet pools into lower-left corner
             RoundedCornerShape(topStart = 16.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 26.dp)
@@ -445,16 +456,16 @@ private fun BottomNavTabItem(
     }
 
     // Counter-gravity pendulum angle: icon stays upright against the tilted bar
-    val iconCounterTilt = if (isSelected) (-dockTiltAngle * 0.70f) else 0f
+    val iconCounterTilt = if (animationsEnabled && isSelected) (-dockTiltAngle * 0.70f) else 0f
 
     Box(
         modifier = Modifier
             .size(width = pillWidth, height = pillHeight)
             .graphicsLayer {
                 // Physical weight squish and downward impact dip
-                scaleX = if (isSelected) (1f + (1f - squishAnim.value) * 1.35f) else 1f
-                scaleY = squishAnim.value
-                translationY = if (isSelected) ((1f - squishAnim.value) * 6.dp.toPx()) else 0f
+                scaleX = if (animationsEnabled && isSelected) (1f + (1f - squishAnim.value) * 1.35f) else 1f
+                scaleY = if (animationsEnabled && isSelected) squishAnim.value else 1f
+                translationY = if (animationsEnabled && isSelected) ((1f - squishAnim.value) * 6.dp.toPx()) else 0f
             }
             .clip(pillShape)
             .background(animatedPillColor)
@@ -497,6 +508,8 @@ fun MainScreen(
     val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
     val allNotes by mainViewModel.notes.collectAsStateWithLifecycle()
     val hasPromptedName by mainViewModel.hasPromptedName.collectAsStateWithLifecycle()
+    val isNoteEditorOpen by mainViewModel.isNoteEditorOpen.collectAsStateWithLifecycle()
+    val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
     var showNameDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(hasPromptedName) {
@@ -665,7 +678,21 @@ fun MainScreen(
                 }
 
                 // Modern Floating Dock Overlay (Pure compact pill floating above content)
-                Box(
+                // Automatically hides when FullScreenNoteEditor / Read Mode is open!
+                AnimatedVisibility(
+                    visible = !isNoteEditorOpen,
+                    enter = if (uiAnimationsEnabled) {
+                        slideInVertically(
+                            initialOffsetY = { it },
+                            animationSpec = spring(dampingRatio = 0.75f, stiffness = 300f)
+                        ) + fadeIn(animationSpec = tween(180))
+                    } else EnterTransition.None,
+                    exit = if (uiAnimationsEnabled) {
+                        slideOutVertically(
+                            targetOffsetY = { it },
+                            animationSpec = tween(durationMillis = 180)
+                        ) + fadeOut(animationSpec = tween(150))
+                    } else ExitTransition.None,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -675,6 +702,7 @@ fun MainScreen(
                         selectedRoute = selectedRoute,
                         onRouteSelected = { route -> mainViewModel.selectEntityType(route) },
                         isQuickInputActive = isQuickInputActive,
+                        animationsEnabled = uiAnimationsEnabled,
                         onAddClick = {
                             if (isQuickInputActive && quickAddSubmitAction != null) {
                                 quickAddSubmitAction?.invoke()

@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.foundation.rememberScrollState
@@ -147,9 +148,21 @@ fun NotesScreen(
 
     var selectedProjectIdFilter by remember { mutableStateOf<String?>(null) }
     var noteToEdit by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
+    val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
     var showNoteEditor by remember { mutableStateOf(initialAddNote) }
     var isGridView by remember { mutableStateOf(false) }
     val quickAddFocusRequester = remember { FocusRequester() }
+
+    // Sync note editor open state with MainViewModel so floating bottom dock is hidden!
+    LaunchedEffect(showNoteEditor) {
+        mainViewModel.setNoteEditorOpen(showNoteEditor)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            mainViewModel.setNoteEditorOpen(false)
+        }
+    }
 
     var unlockedNoteIds by remember { mutableStateOf(setOf<String>()) }
     var noteToUnlock by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
@@ -419,10 +432,20 @@ fun NotesScreen(
                         MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
                     }
 
+                    val pillScale by animateFloatAsState(
+                        targetValue = if (isSelected && uiAnimationsEnabled) 1.05f else 1.0f,
+                        animationSpec = spring(dampingRatio = 0.52f, stiffness = 320f),
+                        label = "weekPillScale"
+                    )
+
                     Surface(
                         modifier = Modifier
                             .width(58.dp)
                             .height(84.dp)
+                            .graphicsLayer {
+                                scaleX = pillScale
+                                scaleY = pillScale
+                            }
                             .clip(RoundedCornerShape(22.dp))
                             .clickable {
                                 selectedDayStartMillis = if (item.startMillis == null || selectedDayStartMillis == item.startMillis) {
@@ -625,137 +648,153 @@ fun NotesScreen(
                 Spacer(modifier = Modifier.height(6.dp))
             }
 
-            // Notes Content: Empty State, Staggered Grid, or Timeline
-            if (filteredNotes.isEmpty()) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 8.dp, bottom = 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    item {
-                        DashedOpenSlotCard(
-                            onClick = {
-                                noteToEdit = null
-                                showNoteEditor = true
-                            }
-                        )
+            // Notes Content: Empty State, Staggered Grid, or Timeline with dynamic AnimatedContent transition
+            AnimatedContent(
+                targetState = isGridView,
+                transitionSpec = {
+                    if (uiAnimationsEnabled) {
+                        (fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)))
+                            .togetherWith(fadeOut(animationSpec = tween(180)) + scaleOut(targetScale = 1.02f, animationSpec = tween(180)))
+                    } else {
+                        EnterTransition.None.togetherWith(ExitTransition.None)
                     }
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 36.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                },
+                label = "notesViewModeSwitch",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) { targetIsGrid ->
+                if (filteredNotes.isEmpty()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 110.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        item {
+                            DashedOpenSlotCard(
+                                onClick = {
+                                    noteToEdit = null
+                                    showNoteEditor = true
+                                }
+                            )
+                        }
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 36.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes for this date",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Tap the open slot or ✨ button to capture a thought",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline
-                                )
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes for this date",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Tap the open slot or ✨ button to capture a thought",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.outline
+                                    )
+                                }
                             }
                         }
                     }
-                }
-            } else if (isGridView) {
-                // 2-Column Staggered Grid (Fixed: clean, compact, non-wrapping cards!)
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalItemSpacing = 8.dp
-                ) {
-                    item(span = StaggeredGridItemSpan.FullLine) {
-                        DashedOpenSlotCard(
-                            showGutter = false,
-                            onClick = {
-                                noteToEdit = null
-                                showNoteEditor = true
-                            }
-                        )
-                    }
-
-                    if (pinnedNotes.isNotEmpty()) {
+                } else if (targetIsGrid) {
+                    // 2-Column Staggered Grid (Fixed: clean, compact, non-wrapping cards!)
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Fixed(2),
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalItemSpacing = 8.dp
+                    ) {
                         item(span = StaggeredGridItemSpan.FullLine) {
-                            Text(
-                                text = "PINNED (${pinnedNotes.size})",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                            DashedOpenSlotCard(
+                                showGutter = false,
+                                onClick = {
+                                    noteToEdit = null
+                                    showNoteEditor = true
+                                }
                             )
                         }
-                        items(pinnedNotes, key = { it.note.id }) { noteWithRelated ->
-                            NoteCardItem(
-                                noteWithRelated = noteWithRelated,
-                                onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                onClick = { handleNoteClick(noteWithRelated) }
-                            )
-                        }
-                    }
 
-                    if (unpinnedNotes.isNotEmpty()) {
                         if (pinnedNotes.isNotEmpty()) {
                             item(span = StaggeredGridItemSpan.FullLine) {
                                 Text(
-                                    text = "ALL NOTES (${unpinnedNotes.size})",
+                                    text = "PINNED (${pinnedNotes.size})",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(pinnedNotes, key = { it.note.id }) { noteWithRelated ->
+                                Box(modifier = if (uiAnimationsEnabled) Modifier.animateItem() else Modifier) {
+                                    NoteCardItem(
+                                        noteWithRelated = noteWithRelated,
+                                        onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
+                                        onClick = { handleNoteClick(noteWithRelated) }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (unpinnedNotes.isNotEmpty()) {
+                            if (pinnedNotes.isNotEmpty()) {
+                                item(span = StaggeredGridItemSpan.FullLine) {
+                                    Text(
+                                        text = "ALL NOTES (${unpinnedNotes.size})",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 1.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.outline,
+                                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                    )
+                                }
+                            }
+                            items(unpinnedNotes, key = { it.note.id }) { noteWithRelated ->
+                                Box(modifier = if (uiAnimationsEnabled) Modifier.animateItem() else Modifier) {
+                                    NoteCardItem(
+                                        noteWithRelated = noteWithRelated,
+                                        onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
+                                        onClick = { handleNoteClick(noteWithRelated) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Primary Timeline View (Matching user's reference mockup!)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        item {
+                            DashedOpenSlotCard(
+                                onClick = {
+                                    noteToEdit = null
+                                    showNoteEditor = true
+                                }
+                            )
+                        }
+
+                        items(filteredNotes, key = { it.note.id }) { noteWithRelated ->
+                            Box(modifier = if (uiAnimationsEnabled) Modifier.animateItem() else Modifier) {
+                                TimelineNoteRow(
+                                    noteWithRelated = noteWithRelated,
+                                    onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
+                                    onClick = { handleNoteClick(noteWithRelated) }
                                 )
                             }
                         }
-                        items(unpinnedNotes, key = { it.note.id }) { noteWithRelated ->
-                            NoteCardItem(
-                                noteWithRelated = noteWithRelated,
-                                onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                onClick = { handleNoteClick(noteWithRelated) }
-                            )
-                        }
-                    }
-                }
-            } else {
-                // Primary Timeline View (Matching user's reference mockup!)
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    item {
-                        DashedOpenSlotCard(
-                            onClick = {
-                                noteToEdit = null
-                                showNoteEditor = true
-                            }
-                        )
-                    }
-
-                    items(filteredNotes, key = { it.note.id }) { noteWithRelated ->
-                        TimelineNoteRow(
-                            noteWithRelated = noteWithRelated,
-                            onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                            onClick = { handleNoteClick(noteWithRelated) }
-                        )
                     }
                 }
             }
@@ -1155,9 +1194,9 @@ fun FullScreenNoteEditor(
 ) {
     BackHandler { onBack() }
     val context = LocalContext.current
-    var isEncrypted by remember { mutableStateOf(noteToEdit?.note?.isEncrypted ?: false) }
-    var title by remember { mutableStateOf(noteToEdit?.note?.title ?: "") }
-    var content by remember {
+    var isEncrypted by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.isEncrypted ?: false) }
+    var title by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.title ?: "") }
+    var content by remember(noteToEdit?.note?.id) {
         mutableStateOf(
             if (noteToEdit?.note?.isEncrypted == true) {
                 VaultCryptoManager.decryptNoteContent(noteToEdit.note.content)
@@ -1167,17 +1206,17 @@ fun FullScreenNoteEditor(
         )
     }
     var showSetPinDialogInEditor by remember { mutableStateOf(false) }
-    var selectedProjectId by remember { mutableStateOf(noteToEdit?.note?.projectId) }
-    var selectedTaskId by remember { mutableStateOf(noteToEdit?.note?.taskId) }
-    var selectedColorHex by remember { mutableStateOf(noteToEdit?.note?.colorHex) }
-    var isPinned by remember { mutableStateOf(noteToEdit?.note?.isPinned ?: false) }
-    var reminderTimeMillis by remember { mutableStateOf(noteToEdit?.note?.reminderTimeMillis) }
+    var selectedProjectId by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.projectId) }
+    var selectedTaskId by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.taskId) }
+    var selectedColorHex by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.colorHex) }
+    var isPinned by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.isPinned ?: false) }
+    var reminderTimeMillis by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.reminderTimeMillis) }
     var selectedPreset by remember { mutableStateOf<String?>(null) }
-    var reminderMode by remember {
+    var reminderMode by remember(noteToEdit?.note?.id) {
         mutableStateOf(noteToEdit?.note?.reminderMode ?: ReminderManager.MODE_NOTIFICATION)
     }
     var showReminderDialog by remember { mutableStateOf(false) }
-    var isReadOnly by remember { mutableStateOf(noteToEdit != null) }
+    var isReadOnly by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit != null) }
 
     val clipboardManager = LocalClipboardManager.current
     var ttsEngine by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -1475,11 +1514,16 @@ fun FullScreenNoteEditor(
         )
     }
 
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val editorBgColor = noteBgColor ?: if (isDark) Color(0xFF1F1E23) else Color(0xFFEDE8E2)
+    val cardBgColor = if (isDark) Color(0xFF28272D) else Color.White
+    val cardBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f))
+
     Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        contentWindowInsets = WindowInsets.navigationBars,
         topBar = {
             TopAppBar(
-                windowInsets = WindowInsets(0, 0, 0, 0),
+                windowInsets = TopAppBarDefaults.windowInsets,
                 title = {
                     if (isReadOnly) {
                         val selectedProj = projects.find { it.id == selectedProjectId }
@@ -1514,64 +1558,122 @@ fun FullScreenNoteEditor(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Notes")
+                    Surface(
+                        shape = CircleShape,
+                        color = cardBgColor,
+                        border = cardBorder,
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .size(38.dp)
+                            .clickable { onBack() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.ArrowLeft,
+                                contentDescription = "Back to Notes",
+                                tint = if (isDark) Color.White else Color(0xFF19191C),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 },
                 actions = {
                     if (isReadOnly) {
-                        // 1. Text-To-Speech Listen Button (Clear Active / Inactive states)
-                        IconButton(onClick = {
-                            if (isSpeaking) {
-                                ttsEngine?.stop()
-                                isSpeaking = false
-                            } else {
-                                val textToSpeak = if (title.isNotBlank()) "$title. $content" else content
-                                if (textToSpeak.isNotBlank()) {
-                                    if (ttsEngine == null) {
-                                        ttsEngine = TextToSpeech(context) { status ->
-                                            if (status == TextToSpeech.SUCCESS) {
-                                                ttsEngine?.language = Locale.getDefault()
+                        // 1. Voice TTS Audio Listen Button (Theme Circle Button)
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSpeaking) MaterialTheme.colorScheme.primary else cardBgColor,
+                            border = cardBorder,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable {
+                                    if (isSpeaking) {
+                                        ttsEngine?.stop()
+                                        isSpeaking = false
+                                    } else {
+                                        val textToSpeak = if (title.isNotBlank()) "$title. $content" else content
+                                        if (textToSpeak.isNotBlank()) {
+                                            if (ttsEngine == null) {
+                                                ttsEngine = TextToSpeech(context) { status ->
+                                                    if (status == TextToSpeech.SUCCESS) {
+                                                        ttsEngine?.language = Locale.getDefault()
+                                                        ttsEngine?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "NOTE_TTS")
+                                                        isSpeaking = true
+                                                    }
+                                                }
+                                            } else {
                                                 ttsEngine?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "NOTE_TTS")
                                                 isSpeaking = true
                                             }
+                                            Toast.makeText(context, "Reading note aloud...", Toast.LENGTH_SHORT).show()
                                         }
-                                    } else {
-                                        ttsEngine?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, null, "NOTE_TTS")
-                                        isSpeaking = true
                                     }
-                                    Toast.makeText(context, "Reading note aloud...", Toast.LENGTH_SHORT).show()
                                 }
-                            }
-                        }) {
-                            Icon(
-                                imageVector = if (isSpeaking) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = if (isSpeaking) "Stop Reading" else "Listen to Note",
-                                tint = if (isSpeaking) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        // 2. Compact Edit Button
-                        FilledTonalButton(
-                            onClick = { isReadOnly = false },
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.padding(horizontal = 4.dp)
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold))
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = ModernIcons.Speaker,
+                                    contentDescription = if (isSpeaking) "Stop Reading" else "Listen to Note",
+                                    tint = if (isSpeaking) Color.White else if (isDark) Color.White else Color(0xFF19191C),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
 
-                        // 3. Overflow 3-Dots Menu (Prevents TopAppBar collapsing on mobile)
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        // 2. Edit Capsule Button (Matches Floating Dock Capsule Theme)
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isDark) Color.White else Color(0xFF19191C),
+                            modifier = Modifier
+                                .height(38.dp)
+                                .clickable { isReadOnly = false }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.PenNib,
+                                    contentDescription = null,
+                                    tint = if (isDark) Color(0xFF19191C) else Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Edit",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = if (isDark) Color(0xFF19191C) else Color.White
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        // 3. Overflow 3-Dots Menu Button
                         var showMoreMenu by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { showMoreMenu = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "More Note Options",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = cardBgColor,
+                                border = cardBorder,
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .size(38.dp)
+                                    .clickable { showMoreMenu = true }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "More Note Options",
+                                        tint = if (isDark) Color.White else Color(0xFF19191C),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
 
                             DropdownMenu(
@@ -1597,7 +1699,7 @@ fun FullScreenNoteEditor(
                                     text = { Text(if (isEncrypted) "Unlock (Decrypt Note)" else "Lock Note (Encrypt AES-256)") },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = if (isEncrypted) Icons.Default.LockOpen else Icons.Default.Lock,
+                                            imageVector = if (isEncrypted) ModernIcons.LockOpen else ModernIcons.Lock,
                                             contentDescription = null,
                                             tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1645,10 +1747,7 @@ fun FullScreenNoteEditor(
                                     text = { Text(if (reminderTimeMillis != null) "Edit Reminder" else "Set Reminder") },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = when (reminderMode) {
-                                                ReminderManager.MODE_CALL -> Icons.Default.Call
-                                                else -> Icons.Default.Notifications
-                                            },
+                                            imageVector = ModernIcons.RoundedCalendar,
                                             contentDescription = null,
                                             tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1664,7 +1763,7 @@ fun FullScreenNoteEditor(
                                 DropdownMenuItem(
                                     text = { Text("Copy Note") },
                                     leadingIcon = {
-                                        Icon(Icons.Default.ContentCopy, contentDescription = null)
+                                        Icon(ModernIcons.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
                                     },
                                     onClick = {
                                         val copyText = if (title.isNotBlank()) "$title\n\n$content" else content
@@ -1677,7 +1776,7 @@ fun FullScreenNoteEditor(
                                 DropdownMenuItem(
                                     text = { Text("Share Note") },
                                     leadingIcon = {
-                                        Icon(Icons.Default.Share, contentDescription = null)
+                                        Icon(ModernIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                                     },
                                     onClick = {
                                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -1695,7 +1794,7 @@ fun FullScreenNoteEditor(
                                     DropdownMenuItem(
                                         text = { Text("Delete Note", color = MaterialTheme.colorScheme.error) },
                                         leadingIcon = {
-                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                            Icon(ModernIcons.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                         },
                                         onClick = {
                                             showMoreMenu = false
@@ -1707,22 +1806,44 @@ fun FullScreenNoteEditor(
                         }
                     } else {
                         // Edit Mode Actions: Pin, Overflow More menu, Save
-                        IconButton(onClick = { isPinned = !isPinned }) {
-                            Icon(
-                                imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = "Pin Note",
-                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            )
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isPinned) MaterialTheme.colorScheme.primary else cardBgColor,
+                            border = cardBorder,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clickable { isPinned = !isPinned }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                    contentDescription = "Pin Note",
+                                    tint = if (isPinned) Color.White else if (isDark) Color.White else Color(0xFF19191C),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
+
+                        Spacer(modifier = Modifier.width(6.dp))
 
                         var showEditMoreMenu by remember { mutableStateOf(false) }
                         Box {
-                            IconButton(onClick = { showEditMoreMenu = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = "More Note Options",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = cardBgColor,
+                                border = cardBorder,
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clickable { showEditMoreMenu = true }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = "More Note Options",
+                                        tint = if (isDark) Color.White else Color(0xFF19191C),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
 
                             DropdownMenu(
@@ -1733,7 +1854,7 @@ fun FullScreenNoteEditor(
                                     text = { Text(if (isEncrypted) "Remove Lock" else "Encrypt & Lock") },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = if (isEncrypted) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                                            imageVector = if (isEncrypted) ModernIcons.LockOpen else ModernIcons.Lock,
                                             contentDescription = null,
                                             tint = if (isEncrypted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                         )
@@ -1758,10 +1879,7 @@ fun FullScreenNoteEditor(
                                     text = { Text(if (reminderTimeMillis != null) "Edit Reminder" else "Set Reminder") },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = when (reminderMode) {
-                                                ReminderManager.MODE_CALL -> Icons.Default.Call
-                                                else -> Icons.Default.Notifications
-                                            },
+                                            imageVector = ModernIcons.RoundedCalendar,
                                             contentDescription = null,
                                             tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1777,7 +1895,7 @@ fun FullScreenNoteEditor(
                                     DropdownMenuItem(
                                         text = { Text("Delete Note", color = MaterialTheme.colorScheme.error) },
                                         leadingIcon = {
-                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                            Icon(ModernIcons.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                                         },
                                         onClick = {
                                             showEditMoreMenu = false
@@ -1788,560 +1906,632 @@ fun FullScreenNoteEditor(
                             }
                         }
 
-                        Button(
-                            onClick = {
-                                val finalReminderTime = when (selectedPreset) {
-                                    "5s" -> System.currentTimeMillis() + 5_000L
-                                    "15m" -> System.currentTimeMillis() + 15 * 60_000L
-                                    "1h" -> System.currentTimeMillis() + 60 * 60_000L
-                                    "tonight" -> tonight8Pm
-                                    else -> reminderTimeMillis
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        // Save Capsule Button (Matches Floating Dock Action Capsule)
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isDark) Color.White else Color(0xFF19191C),
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .height(38.dp)
+                                .clickable {
+                                    val finalReminderTime = when (selectedPreset) {
+                                        "5s" -> System.currentTimeMillis() + 5_000L
+                                        "15m" -> System.currentTimeMillis() + 15 * 60_000L
+                                        "1h" -> System.currentTimeMillis() + 60 * 60_000L
+                                        "tonight" -> tonight8Pm
+                                        else -> reminderTimeMillis
+                                    }
+                                    val finalContent = if (isEncrypted) {
+                                        VaultCryptoManager.encryptNoteContent(content.trim())
+                                    } else {
+                                        content.trim()
+                                    }
+                                    onSave(
+                                        title.trim(),
+                                        finalContent,
+                                        selectedProjectId,
+                                        selectedTaskId,
+                                        selectedColorHex,
+                                        isPinned,
+                                        finalReminderTime,
+                                        reminderMode,
+                                        isEncrypted
+                                    )
                                 }
-                                val finalContent = if (isEncrypted) {
-                                    VaultCryptoManager.encryptNoteContent(content.trim())
-                                } else {
-                                    content.trim()
-                                }
-                                onSave(
-                                    title.trim(),
-                                    finalContent,
-                                    selectedProjectId,
-                                    selectedTaskId,
-                                    selectedColorHex,
-                                    isPinned,
-                                    finalReminderTime,
-                                    reminderMode,
-                                    isEncrypted
-                                )
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.padding(end = 8.dp)
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Save")
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.Check,
+                                    contentDescription = null,
+                                    tint = if (isDark) Color(0xFF19191C) else Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "Save",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = if (isDark) Color(0xFF19191C) else Color.White
+                                )
+                            }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = noteBgColor ?: MaterialTheme.colorScheme.surface
+                    containerColor = editorBgColor
                 )
             )
         },
-        containerColor = noteBgColor ?: MaterialTheme.colorScheme.background
+        containerColor = editorBgColor
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(horizontal = 20.dp, vertical = 4.dp)
+                .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
-            if (isReadOnly) {
-                // Read-Only Clean Viewing Mode
-                SelectionContainer {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cardBgColor,
+                border = cardBorder,
+                shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                if (isReadOnly) {
+                    // Read-Only Clean Viewing Mode
+                    SelectionContainer {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 18.dp)
+                        ) {
+                            // Active Text-To-Speech Speaking Banner
+                            if (isSpeaking) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = if (isDark) Color(0xFF32303A) else Color(0xFFF0EBE5),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 14.dp)
+                                        .clickable {
+                                            ttsEngine?.stop()
+                                            isSpeaking = false
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.Speaker,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = "Reading note aloud...",
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                        Text(
+                                            text = "Stop",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (title.isNotBlank()) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 24.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 10.dp)
+                                )
+                            }
+
+                            // Metadata Badges (signature capsules matching bottom bar aesthetic)
+                            val wordCount = remember(content) {
+                                if (content.isBlank()) 0 else content.trim().split("\\s+".toRegex()).size
+                            }
+                            val readTimeMin = remember(wordCount) { (wordCount / 180).coerceAtLeast(1) }
+                            val selectedProj = projects.find { it.id == selectedProjectId }
+                            val selectedTask = allTasks.find { it.task.id == selectedTaskId }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.Sparkle,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.outline,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = "$wordCount words • ${readTimeMin}m read",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+                                    }
+                                }
+
+                                if (selectedProj != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.RoundedFolder,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = selectedProj.name,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (selectedTask != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.RoundedTasks,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = selectedTask.task.taskName,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (isEncrypted) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.Lock,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "Encrypted",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(bottom = 16.dp),
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+                            )
+
+                            if (content.isNotBlank()) {
+                                Text(
+                                    text = content,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        lineHeight = 26.sp,
+                                        fontSize = 16.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            } else {
+                                Text(
+                                    text = "No additional text content. Tap 'Edit' to add details.",
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Edit Mode Layout inside card
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 16.dp)
                     ) {
-                        // Active Text-To-Speech Speaking Banner
-                        if (isSpeaking) {
+                        if (isEncrypted) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 12.dp)
-                                    .clickable {
-                                        ttsEngine?.stop()
-                                        isSpeaking = false
-                                    }
+                                    .padding(bottom = 8.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "Reading note aloud...",
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = ModernIcons.Lock,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text(
-                                        text = "Stop",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = "End-to-End Encrypted (AES-256-GCM) • Private & Secure",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                             }
                         }
 
-                        if (title.isNotBlank()) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 24.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 6.dp)
-                            )
-                        }
+                        // Title Field
+                        TextField(
+                            value = title,
+                            onValueChange = { title = it },
+                            placeholder = {
+                                Text(
+                                    "Title",
+                                    style = MaterialTheme.typography.headlineMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                    )
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 23.sp
+                            ),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
 
-                        // Top Stats & Badges Bar (Intelligently uses all top vertical space)
-                        val wordCount = remember(content) {
-                            if (content.isBlank()) 0 else content.trim().split("\\s+".toRegex()).size
-                        }
-                        val readTimeMin = remember(wordCount) { (wordCount / 180).coerceAtLeast(1) }
-                        val charCount = remember(content) { content.length }
-                        val selectedProj = projects.find { it.id == selectedProjectId }
-                        val selectedTask = allTasks.find { it.task.id == selectedTaskId }
-
-                        Row(
+                        // Content Body Field
+                        TextField(
+                            value = content,
+                            onValueChange = { content = it },
+                            placeholder = {
+                                Text(
+                                    "Start typing your note, ideas, meeting summary, or checklist...",
+                                    style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                )
+                            },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .weight(1f)
+                        )
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+
+                        // Bottom Properties Dock
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            // Color Droplet Palette
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "📊 $wordCount words • ${readTimeMin}m read",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                    text = "Color:",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.outline
                                 )
-                            }
 
-                            if (selectedProj != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = "📁 " + selectedProj.name,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-
-                            if (selectedTask != null) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Text(
-                                        text = "✓ " + selectedTask.task.taskName,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            if (isEncrypted) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
-                                        Spacer(modifier = Modifier.width(3.dp))
-                                        Text(
-                                            text = "Encrypted",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (reminderTimeMillis != null) {
-                                val rIcon = when (reminderMode) {
-                                    ReminderManager.MODE_ALARM -> "⏰"
-                                    ReminderManager.MODE_CALL -> "📞"
-                                    else -> "🔔"
-                                }
-                                val rText = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(reminderTimeMillis!!))
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    modifier = Modifier.clickable { showReminderDialog = true }
-                                ) {
-                                    Text(
-                                        text = "$rIcon $rText",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(bottom = 14.dp),
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                        )
-
-                        if (content.isNotBlank()) {
-                            Text(
-                                text = content,
-                                style = MaterialTheme.typography.bodyLarge.copy(
-                                    lineHeight = 26.sp,
-                                    fontSize = 16.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        } else {
-                            Text(
-                                text = "No additional text content. Tap 'Edit' to add details.",
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
-                                )
-                            )
-                        }
-                    }
-                }
-            } else {
-                if (isEncrypted) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Lock,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "End-to-End Encrypted (AES-256-GCM) • Private & Secure",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                }
-
-                // Note Title (Large Frameless Input)
-                TextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    placeholder = {
-                        Text(
-                            "Title",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                            )
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp
-                    ),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
-                )
-
-                // Full Canvas Body Field (Expandable, fills available screen)
-                TextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    placeholder = {
-                        Text(
-                            "Start typing your note, ideas, meeting summary, or checklist...",
-                            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
-
-                // Bottom Properties & Color Dock
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Color Palette Selector
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Color:",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.outline
-                        )
-
-                        NOTE_COLORS.forEach { (_, hex) ->
-                            val isSelected = selectedColorHex == hex
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (hex != null) Color(android.graphics.Color.parseColor(hex))
-                                        else MaterialTheme.colorScheme.surfaceVariant
-                                    )
-                                    .border(
-                                        width = if (isSelected) 2.5.dp else 1.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                                        shape = CircleShape
-                                    )
-                                    .clickable { selectedColorHex = hex },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
+                                NOTE_COLORS.forEach { (_, hex) ->
+                                    val isSelected = selectedColorHex == hex
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(28.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Links to Project and Task Chips Row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Link to Project Chip
-                        val selectedProj = projects.find { it.id == selectedProjectId }
-                        ExposedDropdownMenuBox(
-                            expanded = isProjectDropdownExpanded,
-                            onExpandedChange = { isProjectDropdownExpanded = !isProjectDropdownExpanded },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                    .clickable { isProjectDropdownExpanded = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.weight(1f)
+                                            .background(
+                                                if (hex != null) Color(android.graphics.Color.parseColor(hex))
+                                                else if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                            )
+                                            .border(
+                                                width = if (isSelected) 2.5.dp else 1.dp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.10f),
+                                                shape = CircleShape
+                                            )
+                                            .clickable { selectedColorHex = hex },
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                        Text(
-                                            text = selectedProj?.name ?: "Link Project",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = isProjectDropdownExpanded)
-                                }
-                            }
-
-                            ExposedDropdownMenu(
-                                expanded = isProjectDropdownExpanded,
-                                onDismissRequest = { isProjectDropdownExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("No Project (Standalone)") },
-                                    onClick = {
-                                        selectedProjectId = null
-                                        isProjectDropdownExpanded = false
-                                    }
-                                )
-                                projects.forEach { proj ->
-                                    DropdownMenuItem(
-                                        text = { Text(proj.name) },
-                                        onClick = {
-                                            selectedProjectId = proj.id
-                                            isProjectDropdownExpanded = false
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                            )
                                         }
-                                    )
-                                }
-                            }
-                        }
-
-                        // Link to Task Chip
-                        val selectedTask = allTasks.find { it.task.id == selectedTaskId }
-                        ExposedDropdownMenuBox(
-                            expanded = isTaskDropdownExpanded,
-                            onExpandedChange = { isTaskDropdownExpanded = !isTaskDropdownExpanded },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                    .clickable { isTaskDropdownExpanded = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                        Text(
-                                            text = selectedTask?.task?.taskName ?: "Link Task",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
                                     }
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = isTaskDropdownExpanded)
                                 }
                             }
 
-                            ExposedDropdownMenu(
-                                expanded = isTaskDropdownExpanded,
-                                onDismissRequest = { isTaskDropdownExpanded = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("No Task (Standalone)") },
-                                    onClick = {
-                                        selectedTaskId = null
-                                        isTaskDropdownExpanded = false
-                                    }
-                                )
-                                allTasks.forEach { t ->
-                                    DropdownMenuItem(
-                                        text = { Text(t.task.taskName) },
-                                        onClick = {
-                                            selectedTaskId = t.task.id
-                                            isTaskDropdownExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Lock & Encrypt Toggle Card (Modern Discovery)
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isEncrypted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (!isEncrypted) {
-                                    if (!VaultCryptoManager.isVaultPinSet(context)) {
-                                        showSetPinDialogInEditor = true
-                                    } else {
-                                        isEncrypted = true
-                                        Toast.makeText(context, "Note will be encrypted on save", Toast.LENGTH_SHORT).show()
-                                    }
-                                } else {
-                                    isEncrypted = false
-                                    Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                            // Links to Project and Task Chips Row
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (isEncrypted) Icons.Filled.Lock else Icons.Outlined.Lock,
-                                    contentDescription = null,
-                                    tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = if (isEncrypted) "Lock Enabled (AES-256-GCM)" else "Encrypt & Lock Note",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (isEncrypted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = if (isEncrypted) "Protected with hardware-backed key & vault PIN" else "Protect passwords or confidential details",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline
+                                // Link Project
+                                val selectedProj = projects.find { it.id == selectedProjectId }
+                                ExposedDropdownMenuBox(
+                                    expanded = isProjectDropdownExpanded,
+                                    onExpandedChange = { isProjectDropdownExpanded = !isProjectDropdownExpanded },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
+                                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                            .clickable { isProjectDropdownExpanded = true }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = ModernIcons.RoundedFolder,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                Text(
+                                                    text = selectedProj?.name ?: "Link Project",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = isProjectDropdownExpanded)
+                                        }
+                                    }
+
+                                    ExposedDropdownMenu(
+                                        expanded = isProjectDropdownExpanded,
+                                        onDismissRequest = { isProjectDropdownExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("No Project (Standalone)") },
+                                            onClick = {
+                                                selectedProjectId = null
+                                                isProjectDropdownExpanded = false
+                                            }
+                                        )
+                                        projects.forEach { proj ->
+                                            DropdownMenuItem(
+                                                text = { Text(proj.name) },
+                                                onClick = {
+                                                    selectedProjectId = proj.id
+                                                    isProjectDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Link Task
+                                val selectedTask = allTasks.find { it.task.id == selectedTaskId }
+                                ExposedDropdownMenuBox(
+                                    expanded = isTaskDropdownExpanded,
+                                    onExpandedChange = { isTaskDropdownExpanded = !isTaskDropdownExpanded },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
+                                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                                            .clickable { isTaskDropdownExpanded = true }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = ModernIcons.RoundedTasks,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = MaterialTheme.colorScheme.secondary
+                                                )
+                                                Text(
+                                                    text = selectedTask?.task?.taskName ?: "Link Task",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = isTaskDropdownExpanded)
+                                        }
+                                    }
+
+                                    ExposedDropdownMenu(
+                                        expanded = isTaskDropdownExpanded,
+                                        onDismissRequest = { isTaskDropdownExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("No Task (Standalone)") },
+                                            onClick = {
+                                                selectedTaskId = null
+                                                isTaskDropdownExpanded = false
+                                            }
+                                        )
+                                        allTasks.forEach { t ->
+                                            DropdownMenuItem(
+                                                text = { Text(t.task.taskName) },
+                                                onClick = {
+                                                    selectedTaskId = t.task.id
+                                                    isTaskDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Lock & Encrypt Toggle Card (Modern Discovery)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isEncrypted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
+                                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (!isEncrypted) {
+                                            if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                                showSetPinDialogInEditor = true
+                                            } else {
+                                                isEncrypted = true
+                                                Toast.makeText(context, "Note will be encrypted on save", Toast.LENGTH_SHORT).show()
+                                            }
+                                        } else {
+                                            isEncrypted = false
+                                            Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isEncrypted) ModernIcons.Lock else ModernIcons.LockOpen,
+                                            contentDescription = null,
+                                            tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = if (isEncrypted) "Lock Enabled (AES-256-GCM)" else "Encrypt & Lock Note",
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = if (isEncrypted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = if (isEncrypted) "Protected with hardware-backed key & vault PIN" else "Protect passwords or confidential details",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.outline
+                                            )
+                                        }
+                                    }
+                                    Switch(
+                                        checked = isEncrypted,
+                                        onCheckedChange = { checked ->
+                                            if (checked) {
+                                                if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                                    showSetPinDialogInEditor = true
+                                                } else {
+                                                    isEncrypted = true
+                                                }
+                                            } else {
+                                                isEncrypted = false
+                                            }
+                                        }
                                     )
                                 }
                             }
-                            Switch(
-                                checked = isEncrypted,
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        if (!VaultCryptoManager.isVaultPinSet(context)) {
-                                            showSetPinDialogInEditor = true
-                                        } else {
-                                            isEncrypted = true
-                                        }
-                                    } else {
-                                        isEncrypted = false
-                                    }
-                                }
-                            )
                         }
                     }
                 }

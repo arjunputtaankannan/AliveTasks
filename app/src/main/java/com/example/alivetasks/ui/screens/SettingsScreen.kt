@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
@@ -83,6 +84,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     val notes by mainViewModel.notes.collectAsStateWithLifecycle()
     val habits by mainViewModel.habits.collectAsStateWithLifecycle()
     val defaultLaunchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
+    val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showLaunchTabDialog by remember { mutableStateOf(false) }
@@ -370,6 +372,44 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Custom Hex", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+
+                // UI Physics & Dynamic Animations
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = ModernIcons.Sparkle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "UI Physics & Animations",
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                            Text(
+                                text = "Weighted dock tilt physics, liquid droplet squish, and responsive transitions",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = uiAnimationsEnabled,
+                        onCheckedChange = { mainViewModel.updateUiAnimationsEnabled(it) }
+                    )
                 }
             }
         }

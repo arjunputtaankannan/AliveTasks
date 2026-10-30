@@ -34,7 +34,13 @@ class SettingsRepository @Inject constructor(
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_HAS_PROMPTED_NAME = "has_prompted_name"
         private const val KEY_DEFAULT_LAUNCH_TAB = "default_launch_tab"
+        private const val KEY_UI_ANIMATIONS_ENABLED = "ui_animations_enabled"
     }
+
+    private val _uiAnimationsEnabledFlow = MutableStateFlow(
+        prefs.getBoolean(KEY_UI_ANIMATIONS_ENABLED, true)
+    )
+    val uiAnimationsEnabledFlow: StateFlow<Boolean> = _uiAnimationsEnabledFlow.asStateFlow()
 
     private val _defaultLaunchTabFlow = MutableStateFlow(
         prefs.getString(KEY_DEFAULT_LAUNCH_TAB, "home") ?: "home"
@@ -127,6 +133,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setHasPromptedName(prompted: Boolean) {
         prefs.edit().putBoolean(KEY_HAS_PROMPTED_NAME, prompted).apply()
         _hasPromptedNameFlow.value = prompted
+    }
+
+    suspend fun updateUiAnimationsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_UI_ANIMATIONS_ENABLED, enabled).apply()
+        _uiAnimationsEnabledFlow.value = enabled
     }
 
     suspend fun updateThemePreference(themePreference: String) {

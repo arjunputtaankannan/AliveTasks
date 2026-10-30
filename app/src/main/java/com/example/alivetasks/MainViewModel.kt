@@ -244,6 +244,26 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    val uiAnimationsEnabled: StateFlow<Boolean> = settingsRepository.uiAnimationsEnabledFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = true
+        )
+
+    fun updateUiAnimationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateUiAnimationsEnabled(enabled)
+        }
+    }
+
+    private val _isNoteEditorOpen = MutableStateFlow(false)
+    val isNoteEditorOpen: StateFlow<Boolean> = _isNoteEditorOpen.asStateFlow()
+
+    fun setNoteEditorOpen(open: Boolean) {
+        _isNoteEditorOpen.value = open
+    }
+
     // --- Backup & Export Helpers ---
     suspend fun exportBackupJson(): Pair<String, File?> = dataBackupManager.exportBackupJson()
 

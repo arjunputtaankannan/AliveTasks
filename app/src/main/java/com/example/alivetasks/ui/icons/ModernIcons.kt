@@ -424,4 +424,243 @@ object ModernIcons {
             }
         }.build()
     }
+
+    /**
+     * Modern Rounded Back Arrow
+     */
+    val ArrowLeft: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ArrowLeft",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(19f, 12f); lineTo(5f, 12f)
+                moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Checkmark
+     */
+    val Check: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Check",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5.5f, 12.5f); lineTo(9.5f, 16.5f); lineTo(18.5f, 7.5f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Rounded Padlock (AES Encrypted Vault)
+     */
+    val Lock: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Lock",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Shackle
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.5f, 10f)
+                lineTo(7.5f, 7f)
+                curveTo(7.5f, 4.5f, 9.5f, 2.5f, 12f, 2.5f)
+                curveTo(14.5f, 2.5f, 16.5f, 4.5f, 16.5f, 7f)
+                lineTo(16.5f, 10f)
+            }
+            // Lock Body
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.5f, 10f)
+                lineTo(17.5f, 10f)
+                curveTo(19f, 10f, 20f, 11f, 20f, 12.5f)
+                lineTo(20f, 18.5f)
+                curveTo(20f, 20f, 19f, 21f, 17.5f, 21f)
+                lineTo(6.5f, 21f)
+                curveTo(5f, 21f, 4f, 20f, 4f, 18.5f)
+                lineTo(4f, 12.5f)
+                curveTo(4f, 11f, 5f, 10f, 6.5f, 10f)
+                close()
+            }
+            // Keyhole
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 14f); lineTo(12f, 17f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Rounded Open Padlock
+     */
+    val LockOpen: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "LockOpen",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Open Shackle
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7.5f, 10f)
+                lineTo(7.5f, 6.5f)
+                curveTo(7.5f, 4f, 9.5f, 2f, 12f, 2f)
+                curveTo(14.5f, 2f, 16.5f, 4f, 16.5f, 6.5f)
+                lineTo(16.5f, 7.5f)
+            }
+            // Lock Body
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.5f, 10f)
+                lineTo(17.5f, 10f)
+                curveTo(19f, 10f, 20f, 11f, 20f, 12.5f)
+                lineTo(20f, 18.5f)
+                curveTo(20f, 20f, 19f, 21f, 17.5f, 21f)
+                lineTo(6.5f, 21f)
+                curveTo(5f, 21f, 4f, 20f, 4f, 18.5f)
+                lineTo(4f, 12.5f)
+                curveTo(4f, 11f, 5f, 10f, 6.5f, 10f)
+                close()
+            }
+            // Keyhole
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(12f, 14f); lineTo(12f, 17f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Speaker Audio Wave (for Note TTS Voice reader)
+     */
+    val Speaker: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Speaker",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Speaker cone
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 9f)
+                lineTo(8f, 9f)
+                lineTo(13.5f, 4.5f)
+                lineTo(13.5f, 19.5f)
+                lineTo(8f, 15f)
+                lineTo(4f, 15f)
+                close()
+            }
+            // Sound wave 1
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(17f, 9f)
+                curveTo(18.2f, 10.2f, 18.2f, 13.8f, 17f, 15f)
+            }
+            // Sound wave 2
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(20f, 6.5f)
+                curveTo(22f, 8.5f, 22f, 15.5f, 20f, 17.5f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Trash / Delete Icon
+     */
+    val Trash: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Trash",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
+                moveTo(4f, 6.5f); lineTo(20f, 6.5f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9f, 4f); lineTo(15f, 4f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.5f, 6.5f)
+                lineTo(7.5f, 18.5f)
+                curveTo(7.6f, 19.8f, 8.8f, 20.8f, 10.1f, 20.8f)
+                lineTo(13.9f, 20.8f)
+                curveTo(15.2f, 20.8f, 16.4f, 19.8f, 16.5f, 18.5f)
+                lineTo(17.5f, 6.5f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
+                moveTo(10f, 10.5f); lineTo(10f, 16.5f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
+                moveTo(14f, 10.5f); lineTo(14f, 16.5f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Share Icon (Upward arrow leaving curved tray)
+     */
+    val Share: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Share",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 13f)
+                lineTo(4f, 18f)
+                curveTo(4f, 19.5f, 5.2f, 20.5f, 6.7f, 20.5f)
+                lineTo(17.3f, 20.5f)
+                curveTo(18.8f, 20.5f, 20f, 19.5f, 20f, 18f)
+                lineTo(20f, 13f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3.5f); lineTo(12f, 15f)
+                moveTo(7.5f, 8f); lineTo(12f, 3.5f); lineTo(16.5f, 8f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Copy Icon (Rounded duplicated cards)
+     */
+    val Copy: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Copy",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.5f, 4f)
+                lineTo(17f, 4f)
+                curveTo(18.5f, 4f, 19.5f, 5f, 19.5f, 6.5f)
+                lineTo(19.5f, 15f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5.5f, 8f)
+                lineTo(14.5f, 8f)
+                curveTo(16f, 8f, 17f, 9f, 17f, 10.5f)
+                lineTo(17f, 19.5f)
+                curveTo(17f, 21f, 16f, 22f, 14.5f, 22f)
+                lineTo(5.5f, 22f)
+                curveTo(4f, 22f, 3f, 21f, 3f, 19.5f)
+                lineTo(3f, 10.5f)
+                curveTo(3f, 9f, 4f, 8f, 5.5f, 8f)
+                close()
+            }
+        }.build()
+    }
 }
