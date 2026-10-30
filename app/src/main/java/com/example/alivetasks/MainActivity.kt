@@ -11,6 +11,7 @@ import androidx.activity.viewModels
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.util.TaskNaturalLanguageParser
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.CalendarScreen
 import com.example.alivetasks.ui.screens.FocusModeDialog
 import com.example.alivetasks.ui.screens.HomeScreen
@@ -228,12 +230,12 @@ fun AppBottomBar(
     onAddClick: () -> Unit
 ) {
     val leftItems = listOf(
-        BottomNavTab("Home", Icons.Filled.GridView, Icons.Outlined.GridView, MainViewModel.ENTITY_HOME),
-        BottomNavTab("Todos", Icons.Filled.TaskAlt, Icons.Outlined.TaskAlt, MainViewModel.ENTITY_TODOS)
+        BottomNavTab("Home", ModernIcons.LayoutGrid, ModernIcons.LayoutGrid, MainViewModel.ENTITY_HOME),
+        BottomNavTab("Tasks", ModernIcons.CheckCheck, ModernIcons.CheckCheck, MainViewModel.ENTITY_TODOS)
     )
     val rightItems = listOf(
-        BottomNavTab("Projects", Icons.Filled.FolderSpecial, Icons.Outlined.FolderSpecial, MainViewModel.ENTITY_PROJECTS),
-        BottomNavTab("Notes", Icons.Filled.Description, Icons.Outlined.Description, MainViewModel.ENTITY_NOTES)
+        BottomNavTab("Projects", ModernIcons.Layers, ModernIcons.Layers, MainViewModel.ENTITY_PROJECTS),
+        BottomNavTab("Notes", ModernIcons.NotebookPen, ModernIcons.NotebookPen, MainViewModel.ENTITY_NOTES)
     )
 
     val infiniteTransition = rememberInfiniteTransition(label = "fabPulse")
@@ -255,24 +257,24 @@ fun AppBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Floating Glass Island Capsule
+        // Floating Ultra-Glass Pill Dock
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(68.dp),
-            shape = RoundedCornerShape(34.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-            tonalElevation = 8.dp,
-            shadowElevation = 16.dp,
+                .height(64.dp),
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.28f),
+            tonalElevation = 0.dp,
+            shadowElevation = 12.dp,
             border = androidx.compose.foundation.BorderStroke(
                 width = 1.2.dp,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f),
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
+                        Color.White.copy(alpha = 0.45f),
+                        Color.White.copy(alpha = 0.12f)
                     )
                 )
             )
@@ -283,8 +285,8 @@ fun AppBottomBar(
                     .background(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)
+                                Color.White.copy(alpha = 0.12f),
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.22f)
                             )
                         )
                     )
@@ -292,17 +294,17 @@ fun AppBottomBar(
                 Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.SpaceAround,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left 2 items: Home, Todos
+                    // Left 2 items: Home, Tasks
                     leftItems.forEach { item ->
                         BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
                     }
 
                     // Gap in center for Action Pill
-                    Spacer(modifier = Modifier.width(58.dp))
+                    Spacer(modifier = Modifier.width(52.dp))
 
                     // Right 2 items: Projects, Notes
                     rightItems.forEach { item ->
@@ -317,15 +319,20 @@ fun AppBottomBar(
             modifier = Modifier
                 .align(Alignment.Center)
                 .scale(fabPulseScale)
-                .size(52.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(
                     brush = Brush.linearGradient(
                         colors = listOf(
                             MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.9f)
+                            MaterialTheme.colorScheme.tertiary
                         )
                     )
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.4f),
+                    shape = CircleShape
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -338,7 +345,7 @@ fun AppBottomBar(
                 imageVector = Icons.Default.Add,
                 contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Add",
                 tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(26.dp)
             )
         }
     }
@@ -351,7 +358,7 @@ private fun BottomNavTabItem(
     onRouteSelected: (String) -> Unit
 ) {
     val animatedBgAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.18f else 0.0f,
+        targetValue = if (isSelected) 0.16f else 0.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
@@ -360,7 +367,7 @@ private fun BottomNavTabItem(
     )
 
     val iconScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.12f else 1.0f,
+        targetValue = if (isSelected) 1.15f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessLow
@@ -370,9 +377,9 @@ private fun BottomNavTabItem(
 
     Box(
         modifier = Modifier
-            .height(50.dp)
-            .width(62.dp)
-            .clip(RoundedCornerShape(25.dp))
+            .height(48.dp)
+            .width(58.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.primary.copy(alpha = animatedBgAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -386,21 +393,21 @@ private fun BottomNavTabItem(
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                imageVector = item.selectedIcon,
                 contentDescription = item.title,
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                 modifier = Modifier
                     .scale(iconScale)
-                    .size(22.dp)
+                    .size(20.dp)
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 10.sp
+                    fontSize = 9.5.sp
                 ),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
             )
         }
     }
@@ -497,6 +504,7 @@ fun MainScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             AppBottomBar(
                 selectedRoute = selectedRoute,
@@ -524,8 +532,11 @@ fun MainScreen(
         content = { paddingValues ->
             Box(
                 modifier = Modifier
-                    .padding(paddingValues)
                     .fillMaxSize()
+                    .padding(
+                        top = paddingValues.calculateTopPadding(),
+                        bottom = 12.dp
+                    )
             ) {
                 when (selectedRoute) {
                     MainViewModel.ENTITY_HOME -> HomeScreen(
