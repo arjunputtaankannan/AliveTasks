@@ -8,8 +8,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -229,20 +231,38 @@ fun AppBottomBar(
     isQuickInputActive: Boolean = false,
     onAddClick: () -> Unit
 ) {
-    val leftItems = listOf(
-        BottomNavTab("Home", ModernIcons.LayoutGrid, ModernIcons.LayoutGrid, MainViewModel.ENTITY_HOME),
-        BottomNavTab("Tasks", ModernIcons.CheckCheck, ModernIcons.CheckCheck, MainViewModel.ENTITY_TODOS)
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
+    val navItems = listOf(
+        BottomNavTab("Home", ModernIcons.RoundedHome, ModernIcons.RoundedHome, MainViewModel.ENTITY_HOME),
+        BottomNavTab("Tasks", ModernIcons.RoundedTasks, ModernIcons.RoundedTasks, MainViewModel.ENTITY_TODOS),
+        BottomNavTab("Projects", ModernIcons.RoundedFolder, ModernIcons.RoundedFolder, MainViewModel.ENTITY_PROJECTS),
+        BottomNavTab("Notes", ModernIcons.RoundedChat, ModernIcons.RoundedChat, MainViewModel.ENTITY_NOTES)
     )
-    val rightItems = listOf(
-        BottomNavTab("Projects", ModernIcons.Layers, ModernIcons.Layers, MainViewModel.ENTITY_PROJECTS),
-        BottomNavTab("Notes", ModernIcons.NotebookPen, ModernIcons.NotebookPen, MainViewModel.ENTITY_NOTES)
+
+    // Physics weight / seesaw tilt effect: active item weighs down its side of the bar
+    val targetTilt = when (selectedRoute) {
+        MainViewModel.ENTITY_HOME -> -3.4f     // Heavy left tilt
+        MainViewModel.ENTITY_TODOS -> -1.1f    // Subtle left tilt
+        MainViewModel.ENTITY_PROJECTS -> 1.1f  // Subtle right tilt
+        MainViewModel.ENTITY_NOTES -> 3.4f     // Heavy right tilt
+        else -> 0f
+    }
+
+    val animatedTilt by animateFloatAsState(
+        targetValue = targetTilt,
+        animationSpec = spring(
+            dampingRatio = 0.48f, // Bouncy spring that physically oscillates like a seesaw when weight changes!
+            stiffness = 260f
+        ),
+        label = "dockTilt"
     )
 
     val infiniteTransition = rememberInfiniteTransition(label = "fabPulse")
     val fabPulseScale by if (isQuickInputActive) {
         infiniteTransition.animateFloat(
             initialValue = 1.0f,
-            targetValue = 1.12f,
+            targetValue = 1.14f,
             animationSpec = infiniteRepeatable(
                 animation = tween(550, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse
@@ -253,100 +273,87 @@ fun AppBottomBar(
         rememberUpdatedState(1.0f)
     }
 
-    Box(
+    val dockBgColor = if (isDarkTheme) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        Color.White
+    }
+
+    val dockBorderColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.12f)
+    } else {
+        Color.Black.copy(alpha = 0.08f)
+    }
+
+    Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
+            .wrapContentWidth()
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Floating Ultra-Glass Pill Dock
+        // Floating 4-icon Pill Dock with physical seesaw weight tilt
         Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.28f),
-            tonalElevation = 0.dp,
-            shadowElevation = 12.dp,
+                .wrapContentWidth()
+                .height(56.dp)
+                .graphicsLayer {
+                    rotationZ = animatedTilt
+                    cameraDistance = 12f * density
+                },
+            shape = RoundedCornerShape(28.dp),
+            color = dockBgColor,
+            tonalElevation = 6.dp,
+            shadowElevation = 16.dp,
             border = androidx.compose.foundation.BorderStroke(
-                width = 1.2.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.45f),
-                        Color.White.copy(alpha = 0.12f)
-                    )
-                )
+                width = 1.dp,
+                color = dockBorderColor
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                navItems.forEach { item ->
+                    BottomNavTabItem(item, selectedRoute == item.route, isDarkTheme, onRouteSelected)
+                }
+            }
+        }
+
+        // Floating Action Button (+) outside right next to the bar
+        Surface(
+            modifier = Modifier
+                .size(52.dp)
+                .scale(fabPulseScale),
+            shape = CircleShape,
+            color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBgColor,
+            tonalElevation = 6.dp,
+            shadowElevation = 16.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBorderColor
             )
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.12f),
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.22f)
-                            )
-                        )
-                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onAddClick
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Left 2 items: Home, Tasks
-                    leftItems.forEach { item ->
-                        BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
-                    }
-
-                    // Gap in center for Action Pill
-                    Spacer(modifier = Modifier.width(52.dp))
-
-                    // Right 2 items: Projects, Notes
-                    rightItems.forEach { item ->
-                        BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
-                    }
-                }
+                Icon(
+                    imageVector = ModernIcons.RoundedPlus,
+                    contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Add",
+                    tint = if (isQuickInputActive) MaterialTheme.colorScheme.onPrimary else if (isDarkTheme) Color.White else Color(0xFF19191C),
+                    modifier = Modifier.size(24.dp)
+                )
             }
-        }
-
-        // Integrated Glass Action Button in Center
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .scale(fabPulseScale)
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primary,
-                            MaterialTheme.colorScheme.tertiary
-                        )
-                    )
-                )
-                .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = 0.4f),
-                    shape = CircleShape
-                )
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onAddClick
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Add,
-                contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Add",
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(26.dp)
-            )
         }
     }
 }
@@ -355,32 +362,53 @@ fun AppBottomBar(
 private fun BottomNavTabItem(
     item: BottomNavTab,
     isSelected: Boolean,
+    isDarkTheme: Boolean,
     onRouteSelected: (String) -> Unit
 ) {
-    val animatedBgAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.16f else 0.0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
-        ),
-        label = "tabBgAlpha"
+    val activePillColor = if (isDarkTheme) {
+        Color.White
+    } else {
+        Color(0xFF19191C)
+    }
+
+    val animatedPillColor by animateColorAsState(
+        targetValue = if (isSelected) activePillColor else Color.Transparent,
+        animationSpec = tween(durationMillis = 220),
+        label = "tabPillBg"
+    )
+
+    val activeIconTint = if (isDarkTheme) {
+        Color(0xFF141416)
+    } else {
+        Color.White
+    }
+
+    val inactiveIconTint = if (isDarkTheme) {
+        Color(0xFF9E9EA7)
+    } else {
+        Color(0xFF63636B)
+    }
+
+    val animatedIconColor by animateColorAsState(
+        targetValue = if (isSelected) activeIconTint else inactiveIconTint,
+        animationSpec = tween(durationMillis = 220),
+        label = "tabIconTint"
     )
 
     val iconScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.15f else 1.0f,
+        targetValue = if (isSelected) 1.06f else 1.0f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow
+            stiffness = Spring.StiffnessMedium
         ),
         label = "tabIconScale"
     )
 
     Box(
         modifier = Modifier
-            .height(48.dp)
-            .width(58.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = animatedBgAlpha))
+            .size(44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(animatedPillColor)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -388,28 +416,14 @@ private fun BottomNavTabItem(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = item.selectedIcon,
-                contentDescription = item.title,
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier
-                    .scale(iconScale)
-                    .size(20.dp)
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 9.5.sp
-                ),
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-            )
-        }
+        Icon(
+            imageVector = item.selectedIcon,
+            contentDescription = item.title,
+            tint = animatedIconColor,
+            modifier = Modifier
+                .scale(iconScale)
+                .size(22.dp)
+        )
     }
 }
 
@@ -504,39 +518,11 @@ fun MainScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            AppBottomBar(
-                selectedRoute = selectedRoute,
-                onRouteSelected = { route -> mainViewModel.selectEntityType(route) },
-                isQuickInputActive = isQuickInputActive,
-                onAddClick = {
-                    if (isQuickInputActive && quickAddSubmitAction != null) {
-                        quickAddSubmitAction?.invoke()
-                    } else {
-                        when (selectedRoute) {
-                            MainViewModel.ENTITY_NOTES -> {
-                                initialAddNoteForNotesScreen = true
-                            }
-                            MainViewModel.ENTITY_PROJECTS -> {
-                                initialAddProjectForProjectsScreen = true
-                            }
-                            else -> {
-                                onAddTaskLambda()
-                            }
-                        }
-                    }
-                }
-            )
-        },
         content = { paddingValues ->
             Box(
                 modifier = Modifier
+                    .padding(paddingValues)
                     .fillMaxSize()
-                    .padding(
-                        top = paddingValues.calculateTopPadding(),
-                        bottom = 12.dp
-                    )
             ) {
                 when (selectedRoute) {
                     MainViewModel.ENTITY_HOME -> HomeScreen(
@@ -623,6 +609,37 @@ fun MainScreen(
                         onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
                         onAddNewTask = onAddTaskLambda,
                         onEditTask = onEditTaskLambda
+                    )
+                }
+
+                // Modern Floating Dock Overlay (Pure compact pill floating above content)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 24.dp)
+                ) {
+                    AppBottomBar(
+                        selectedRoute = selectedRoute,
+                        onRouteSelected = { route -> mainViewModel.selectEntityType(route) },
+                        isQuickInputActive = isQuickInputActive,
+                        onAddClick = {
+                            if (isQuickInputActive && quickAddSubmitAction != null) {
+                                quickAddSubmitAction?.invoke()
+                            } else {
+                                when (selectedRoute) {
+                                    MainViewModel.ENTITY_NOTES -> {
+                                        initialAddNoteForNotesScreen = true
+                                    }
+                                    MainViewModel.ENTITY_PROJECTS -> {
+                                        initialAddProjectForProjectsScreen = true
+                                    }
+                                    else -> {
+                                        onAddTaskLambda()
+                                    }
+                                }
+                            }
+                        }
                     )
                 }
             }

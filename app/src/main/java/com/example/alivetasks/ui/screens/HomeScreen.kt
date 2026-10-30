@@ -569,7 +569,7 @@ fun HomeScreen(
 
 
 
-            Spacer(modifier = Modifier.height(60.dp))
+            Spacer(modifier = Modifier.height(100.dp))
         }
 
     if (showAddHabitDialog) {
