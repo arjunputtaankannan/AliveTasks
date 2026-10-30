@@ -98,6 +98,15 @@ class TaskWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_add_task_fab, addTaskPendingIntent)
 
+            val accentColor = QuickTaskWidgetProvider.getAccentColor(context)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(
+                    R.id.btn_add_task_fab,
+                    "setBackgroundTintList",
+                    android.content.res.ColorStateList.valueOf(accentColor)
+                )
+            }
+
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
         super.onUpdate(context, appWidgetManager, appWidgetIds)

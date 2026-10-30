@@ -68,8 +68,5 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.datastore.preferences) 
     implementation(libs.androidx.core.splashscreen)
-    implementation(libs.retrofit)
-    implementation(libs.converter.gson)
-    implementation(libs.logging.interceptor)
     implementation(libs.accompanist.swiperefresh)
 }

@@ -1,568 +1,866 @@
 package com.example.alivetasks.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.surfaceColorAtElevation
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.R
-import com.example.alivetasks.data.notion.service.NotionDatabaseListItem
 import com.example.alivetasks.ui.theme.ThemePreference
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
-import java.util.*
-import android.util.Log
+import java.util.Date
+import java.util.Locale
 
-@Composable
-fun NotionApiTokenInfoDialog(onDismissRequest: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        title = { Text("Notion API Token", style = MaterialTheme.typography.headlineSmall) },
-        text = {
-            Text(
-                "To get your Notion API token:\n" +
-                        "1. Go to www.notion.so/my-integrations.\n" +
-                        "2. Click 'New integration'.\n" +
-                        "3. Give it a name, select associated workspace.\n" +
-                        "4. Ensure 'Read content', 'Update content', and 'Insert content' capabilities are selected.\n" +
-                        "5. Submit and copy the 'Internal Integration Token'.\n" +
-                        "6. Share the integration with the databases you want to use.",
-                style = MaterialTheme.typography.bodyMedium
-            )
-        },
-        confirmButton = {
-            Button(onClick = onDismissRequest) {
-                Text("OK")
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-    )
-}
+val PRESET_ACCENT_COLORS = listOf(
+    Pair("Slate Navy", "#2B4779"),
+    Pair("Ocean Blue", "#2563EB"),
+    Pair("Emerald Green", "#059669"),
+    Pair("Deep Teal", "#0D9488"),
+    Pair("Sunset Orange", "#EA580C"),
+    Pair("Crimson Red", "#DC2626"),
+    Pair("Royal Indigo", "#4F46E5"),
+    Pair("Violet Purple", "#7C3AED"),
+    Pair("Obsidian Slate", "#334155"),
+    Pair("Warm Amber", "#D97706")
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(mainViewModel: MainViewModel) {
-    val currentTheme by mainViewModel.themePreference.collectAsStateWithLifecycle()
-    val themeOptions = listOf(ThemePreference.LIGHT, ThemePreference.DARK, ThemePreference.SYSTEM)
-    val lastSyncTime by mainViewModel.lastSyncTime.collectAsStateWithLifecycle()
-    val isLoadingOverall by mainViewModel.isLoading.collectAsStateWithLifecycle()
-    val isTokenAvailable by mainViewModel.isNotionTokenAvailable.collectAsStateWithLifecycle()
-    val currentNotionToken by mainViewModel.notionApiToken.collectAsStateWithLifecycle()
-    val areAllDbsConfigured by mainViewModel.areAllDatabasesConfigured.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
-    var notionTokenFieldDisplay by remember { mutableStateOf("") }
-    var tokenInputVisible by remember { mutableStateOf(false) }
-    var isTokenFieldFocused by remember { mutableStateOf(false) }
-    var showNotionApiTokenInfoDialog by remember { mutableStateOf(false) }
+    val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
+    val accentColorHex by mainViewModel.accentColorHex.collectAsStateWithLifecycle()
+    val projects by mainViewModel.projects.collectAsStateWithLifecycle()
+    val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
+    val notes by mainViewModel.notes.collectAsStateWithLifecycle()
+    val habits by mainViewModel.habits.collectAsStateWithLifecycle()
+    val defaultLaunchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
 
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
+    var showThemeDialog by remember { mutableStateOf(false) }
+    var showLaunchTabDialog by remember { mutableStateOf(false) }
+    var showAddHabitDialog by remember { mutableStateOf(false) }
+    var showRestoreDialog by remember { mutableStateOf(false) }
+    var showCustomHexDialog by remember { mutableStateOf(false) }
+    var restoreJsonInput by remember { mutableStateOf("") }
+    var isProcessingExport by remember { mutableStateOf(false) }
 
-    fun getRawToken(token: String?): String {
-        return token?.removePrefix("Bearer ") ?: ""
-    }
-
-    LaunchedEffect(Unit) { 
-        notionTokenFieldDisplay = getRawToken(currentNotionToken)
-    }
-
-    LaunchedEffect(currentNotionToken, isTokenFieldFocused) {
-        if (!isTokenFieldFocused) {
-            val rawTokenFromVm = getRawToken(currentNotionToken)
-            if (notionTokenFieldDisplay != rawTokenFromVm) {
-                 notionTokenFieldDisplay = rawTokenFromVm
-            }
-        }
-    }
-
-    if (showNotionApiTokenInfoDialog) {
-        NotionApiTokenInfoDialog { showNotionApiTokenInfoDialog = false }
-    }
-
-    val availableDatabases by mainViewModel.availableDatabases.collectAsStateWithLifecycle()
-    val goalsDbId by mainViewModel.goalsDatabaseId.collectAsStateWithLifecycle()
-    val plansDbId by mainViewModel.plansDatabaseId.collectAsStateWithLifecycle()
-    val tasksDbId by mainViewModel.tasksDatabaseId.collectAsStateWithLifecycle()
-
-    var showDatabaseSheet by remember { mutableStateOf(false) }
-    val databaseSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    LaunchedEffect(isTokenAvailable, Unit) {
-        if (isTokenAvailable && availableDatabases.isEmpty() && !isLoadingOverall) {
-            mainViewModel.fetchAvailableDatabases()
-        }
-    }
-    
-    LaunchedEffect(showDatabaseSheet, databaseSheetState) {
-        if (showDatabaseSheet) {
-            try {
-                databaseSheetState.show()
-            } catch (e: Exception) {
-                Log.e("SettingsScreen", "Error calling databaseSheetState.show()", e)
-            }
-        } else {
-            if (databaseSheetState.isVisible) {
-                try {
-                    databaseSheetState.hide()
-                } catch (e: Exception) {
-                    Log.e("SettingsScreen", "Error calling databaseSheetState.hide()", e)
-                }
-            }
-        }
-    }
-
-    if (showDatabaseSheet && isTokenAvailable) {
-        ModalBottomSheet(
-            onDismissRequest = { showDatabaseSheet = false },
-            sheetState = databaseSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-            dragHandle = null
-        ) {
-            DatabaseSelectionSheetContent(
-                availableDatabases = availableDatabases,
-                currentGoalsDbId = goalsDbId,
-                currentPlansDbId = plansDbId,
-                currentTasksDbId = tasksDbId,
-                onDismissRequest = { showDatabaseSheet = false },
-                onSave = { goals, plans, tasks ->
-                    mainViewModel.setGoalsDatabase(goals)
-                    mainViewModel.setPlansDatabase(plans)
-                    mainViewModel.setTasksDatabase(tasks)
-                    showDatabaseSheet = false
-                },
-                isLoading = isLoadingOverall && availableDatabases.isEmpty(),
-                onFetchDatabases = { mainViewModel.fetchAvailableDatabases() }
-            )
-        }
-    }
+    val todayDateStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(id = com.example.alivetasks.R.drawable.notion_logo),
-                        contentDescription = "Notion Settings Icon",
-                        modifier = Modifier.size(28.dp),
-                        tint = Color.Unspecified
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "Integrate with Notion",
-                        style = MaterialTheme.typography.headlineSmall
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    IconButton(onClick = { showNotionApiTokenInfoDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = "Notion API Token Help",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = notionTokenFieldDisplay,
-                    onValueChange = {
-                        notionTokenFieldDisplay = it
-                    },
-                    label = { Text("Notion API Token") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focusState ->
-                            isTokenFieldFocused = focusState.isFocused
-                            if (!focusState.isFocused) {
-                                val rawTokenFromVm = getRawToken(currentNotionToken)
-                                if (notionTokenFieldDisplay.isBlank() && rawTokenFromVm.isNotBlank()) {
-                                    notionTokenFieldDisplay = rawTokenFromVm
-                                }
-                            }
-                        },
-                    singleLine = true,
-                    visualTransformation = if (tokenInputVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            keyboardController?.hide()
-                            focusManager.clearFocus()
-                        }
-                    ),
-                    trailingIcon = {
-                        val image = if (tokenInputVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
-                        IconButton(onClick = { tokenInputVisible = !tokenInputVisible }) {
-                            Icon(imageVector = image, contentDescription = if (tokenInputVisible) "Hide token" else "Show token")
-                        }
-                    }
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = if (isTokenAvailable) Arrangement.SpaceBetween else Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isTokenAvailable) {
-                        Button(
-                            onClick = {
-                                mainViewModel.setNotionApiToken(null)
-                                notionTokenFieldDisplay = ""
-                                tokenInputVisible = false
-                                keyboardController?.hide()
-                                focusManager.clearFocus()
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Text("Clear Token")
-                        }
-                    }
-                    Button(
-                        onClick = {
-                            val tokenToSubmitRaw = notionTokenFieldDisplay.trim()
-                            val tokenForViewModel = if (tokenToSubmitRaw.isNotBlank()) "Bearer $tokenToSubmitRaw" else null
-                            mainViewModel.setNotionApiToken(tokenForViewModel)
-                            keyboardController?.hide()
-                            focusManager.clearFocus()
-                            if (!tokenForViewModel.isNullOrBlank()) {
-                                tokenInputVisible = false
-                            }
-                        },
-                        enabled = {
-                            val typedValueTrimmed = notionTokenFieldDisplay.trim()
-                            val actualCurrentRawToken = getRawToken(currentNotionToken)
-                            (typedValueTrimmed.isNotBlank() && (typedValueTrimmed != actualCurrentRawToken || !isTokenAvailable)) ||
-                            (typedValueTrimmed.isBlank() && isTokenAvailable)
-                        }(),
-                    ) {
-                        Icon(Icons.Default.Key, contentDescription = "Save Token Icon", modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        val typedValue = notionTokenFieldDisplay.trim()
-                        val actualCurrentRawToken = getRawToken(currentNotionToken)
-                        val buttonText = if (isTokenAvailable && typedValue.isNotBlank() && typedValue != actualCurrentRawToken) {
-                            "Update Token"
-                        } else {
-                            "Save Token"
-                        }
-                        Text(buttonText)
-                    }
-                }
-
-                if (isTokenAvailable) {
-                    OutlinedButton(
-                        onClick = { showDatabaseSheet = true },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = isTokenAvailable
-                    ) {
-                        Icon(Icons.Default.Storage, contentDescription = "Configure Databases Icon", modifier = Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        Text("Configure Databases")
-                    }
-
-                    Button(
-                        onClick = { mainViewModel.triggerFullSync() },
-                        enabled = !isLoadingOverall && areAllDbsConfigured,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (isLoadingOverall) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                                color = LocalContentColor.current,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                            Text("Fetching latest data...")
-                        } else {
-                            Icon(Icons.Default.Sync, contentDescription = "Sync Icon", modifier = Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                            Text("Get Latest From Notion")
-                        }
-                    }
-                    lastSyncTime?.let {
-                        val formattedTime =
-                            SimpleDateFormat("MMM dd, yyyy, hh:mm:ss a", Locale.getDefault()).format(Date(it))
-                        Text(
-                            text = "Last full sync: $formattedTime",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                    } ?: Text(
-                        text = "No full sync performed yet.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-            }
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Filled.Palette,
-                        contentDescription = "Theme Icon",
-                        modifier = Modifier.size(24.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "App Theme",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                }
-                themeOptions.forEach { theme ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { mainViewModel.updateThemePreference(theme.value) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = (currentTheme == theme.value),
-                            onClick = { mainViewModel.updateThemePreference(theme.value) }
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = theme.value,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DatabaseSelectionSheetContent(
-    availableDatabases: List<NotionDatabaseListItem>,
-    currentGoalsDbId: String?,
-    currentPlansDbId: String?,
-    currentTasksDbId: String?,
-    onDismissRequest: () -> Unit,
-    onSave: (goalsDbId: String?, plansDbId: String?, tasksDbId: String?) -> Unit,
-    isLoading: Boolean,
-    onFetchDatabases: () -> Unit
-) {
-    var tempGoalsDbId by remember { mutableStateOf(currentGoalsDbId) }
-    var tempPlansDbId by remember { mutableStateOf(currentPlansDbId) }
-    var tempTasksDbId by remember { mutableStateOf(currentTasksDbId) }
-    val scrollState = rememberScrollState()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
-            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            "Select Notion Databases",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 20.dp),
-            color = MaterialTheme.colorScheme.onSurface
+            text = "Settings & Customization",
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
         )
 
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        // Offline Banner
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
         ) {
-            if (isLoading && availableDatabases.isEmpty()) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    CircularProgressIndicator()
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudOff,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(32.dp)
+                )
+                Column {
+                    Text(
+                        text = "100% Offline & Private",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = "All data is securely stored on this phone in local SQLite. Zero network calls.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                    )
                 }
-                Text("Fetching databases...", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top=8.dp))
-            } else if (availableDatabases.isEmpty() && !isLoading) {
-                Text("No databases found or failed to fetch. Ensure your token is correct and try fetching again.", style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onFetchDatabases, modifier = Modifier.fillMaxWidth().padding(top=8.dp)) {
-                    Text("Retry Fetching Databases")
-                }
-            } else {
-                DatabaseSelector(availableDatabases, tempGoalsDbId, "Goals Database") { db -> tempGoalsDbId = db?.id }
-                DatabaseSelector(availableDatabases, tempPlansDbId, "Plans Database") { db -> tempPlansDbId = db?.id }
-                DatabaseSelector(availableDatabases, tempTasksDbId, "Tasks Database") { db -> tempTasksDbId = db?.id }
             }
         }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        // --- 1. PROFILE & GREETING ---
+        Text(
+            text = "PROFILE & GREETING",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
+        )
 
+        val currentUserName by mainViewModel.userName.collectAsStateWithLifecycle()
+        var editableName by remember(currentUserName) { mutableStateOf(currentUserName) }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Your Name",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Text(
+                    text = "Used to personalize your daily greetings on the Home screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = editableName,
+                        onValueChange = { editableName = it },
+                        placeholder = { Text("Enter your name (e.g. Arjun)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Button(
+                        onClick = { mainViewModel.updateUserName(editableName) },
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Save")
+                    }
+                }
+            }
+        }
+
+        // --- 2. LAUNCH & NAVIGATION ---
+        Text(
+            text = "LAUNCH & NAVIGATION",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        val defaultLaunchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showLaunchTabDialog = true },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column {
+                            Text("Default Tab on App Start", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text(
+                                text = when (defaultLaunchTab) {
+                                    MainViewModel.ENTITY_TODOS -> "Tasks"
+                                    MainViewModel.ENTITY_CALENDAR -> "Calendar"
+                                    MainViewModel.ENTITY_NOTES -> "Notes"
+                                    MainViewModel.ENTITY_PROJECTS -> "Projects"
+                                    else -> "Home"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
+                    Text("Change", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        // --- 3. APPEARANCE & THEME ---
+        Text(
+            text = "APPEARANCE & ACCENT COLOR",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // Light / Dark Theme selector
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showThemeDialog = true },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Column {
+                            Text("Theme Mode", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text(
+                                text = when (themePreference) {
+                                    ThemePreference.LIGHT.value -> "Light"
+                                    ThemePreference.DARK.value -> "Dark"
+                                    else -> "System Default"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
+                    Text("Change", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+
+                // Accent Color Selector
+                Text(
+                    text = "Accent Color (Select or enter Custom Hex):",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(PRESET_ACCENT_COLORS) { (name, hex) ->
+                        val isSelected = accentColorHex.equals(hex, ignoreCase = true)
+                        val color = Color(android.graphics.Color.parseColor(hex))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    shape = CircleShape
+                                )
+                                .clickable { mainViewModel.updateAccentColorHex(hex) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+
+                // Custom Hex Input Button
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    try { Color(android.graphics.Color.parseColor(accentColorHex)) } catch (e: Exception) { MaterialTheme.colorScheme.primary }
+                                )
+                        )
+                        Text(
+                            text = "Current: $accentColorHex",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { showCustomHexDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Default.ColorLens, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Custom Hex", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        }
+
+        // --- 2. IMPORT & EXPORT (BACKUP & RESTORE) ---
+        Text(
+            text = "BACKUP, RESTORE & EXPORT",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Export Full Backup (JSON)
+                Button(
+                    onClick = {
+                        coroutineScope.launch {
+                            isProcessingExport = true
+                            try {
+                                val (json, file) = mainViewModel.exportBackupJson()
+                                Toast.makeText(context, "Backup saved to: ${file?.name}", Toast.LENGTH_LONG).show()
+                                mainViewModel.shareExport("AliveTasks Backup", json)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Export error: ${e.message}", Toast.LENGTH_LONG).show()
+                            } finally {
+                                isProcessingExport = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Export Full Backup (JSON & Share)")
+                }
+
+                // Restore from Backup (JSON)
+                OutlinedButton(
+                    onClick = {
+                        restoreJsonInput = ""
+                        showRestoreDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Restore from JSON Backup")
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+
+                // Human-readable Text Export
+                OutlinedButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            isProcessingExport = true
+                            try {
+                                val (text, file) = mainViewModel.exportReadableText()
+                                Toast.makeText(context, "Saved readable text: ${file?.name}", Toast.LENGTH_LONG).show()
+                                mainViewModel.shareExport("AliveTasks Summary", text)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                            } finally {
+                                isProcessingExport = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Export Clean Text File (.txt / Markdown)")
+                }
+
+                // Excel / CSV Export
+                OutlinedButton(
+                    onClick = {
+                        coroutineScope.launch {
+                            isProcessingExport = true
+                            try {
+                                val (csv, file) = mainViewModel.exportTasksCsv()
+                                Toast.makeText(context, "Saved CSV: ${file?.name}", Toast.LENGTH_LONG).show()
+                                mainViewModel.shareExport("AliveTasks CSV", csv)
+                            } catch (e: Exception) {
+                                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                            } finally {
+                                isProcessingExport = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Export Tasks to Excel / Sheets (.csv)")
+                }
+            }
+        }
+
+        // --- 3. DAILY HABITS ---
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.End,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(
-                 onClick = onDismissRequest,
-                 shape = RoundedCornerShape(12.dp),
-                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text("Cancel")
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Button(
-                onClick = { onSave(tempGoalsDbId, tempPlansDbId, tempTasksDbId) },
-                enabled = !isLoading || availableDatabases.isNotEmpty(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
-            ) {
-                Text("Save")
+            Text(
+                text = "DAILY HABITS",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary
+            )
+            TextButton(onClick = { showAddHabitDialog = true }) {
+                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("New Habit")
             }
         }
-    }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun DatabaseSelector(
-    databases: List<NotionDatabaseListItem>,
-    selectedDbId: String?,
-    label: String,
-    onDatabaseSelected: (NotionDatabaseListItem?) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectedDb = databases.find { it.id == selectedDbId }
-    val selectedDbTitle = selectedDb?.title?.firstOrNull()?.plainText ?: "Not Selected"
+        if (habits.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("No habits tracked yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                    TextButton(onClick = { showAddHabitDialog = true }) {
+                        Text("Add your first habit")
+                    }
+                }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                habits.forEach { habit ->
+                    val isDoneToday = habit.lastCompletionDate == todayDateStr
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                IconButton(
+                                    onClick = { mainViewModel.updateHabitCompletionStatus(habit.id, !isDoneToday) },
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isDoneToday) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutline,
+                                        contentDescription = null,
+                                        tint = if (isDoneToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                    )
+                                }
 
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        OutlinedTextField(
-            value = selectedDbTitle,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = {
-                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-            },
-            shape = RoundedCornerShape(12.dp),
-            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
-                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedLabelColor = MaterialTheme.colorScheme.primary, 
-                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            modifier = Modifier.menuAnchor().fillMaxWidth()
+                                Column {
+                                    Text(
+                                        text = habit.name,
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            Icons.Default.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF6D00),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "${habit.streak} day streak (Best: ${habit.maximumStreak})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(
+                                onClick = { mainViewModel.deleteHabit(habit) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete Habit", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- 4. STORAGE STATS ---
+        Text(
+            text = "STORAGE STATS",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true).clip(RoundedCornerShape(12.dp))
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
-            databases.forEach { database ->
-                DropdownMenuItem(
-                    text = { Text(database.title.firstOrNull()?.plainText ?: database.id, style = MaterialTheme.typography.bodyLarge) },
-                    onClick = {
-                        onDatabaseSelected(database)
-                        expanded = false
-                    },
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
-            if (selectedDb != null) {
-                DropdownMenuItem(
-                    text = { Text("Clear Selection", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) },
-                    onClick = {
-                        onDatabaseSelected(null)
-                        expanded = false
-                    },
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Total Projects", style = MaterialTheme.typography.bodyMedium)
+                    Text("${projects.size}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                }
+                HorizontalDivider()
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Total Tasks", style = MaterialTheme.typography.bodyMedium)
+                    Text("${allTasks.size} (${allTasks.count { it.task.status == "Done" }} done)", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                }
+                HorizontalDivider()
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Total Notes", style = MaterialTheme.typography.bodyMedium)
+                    Text("${notes.size}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                }
             }
         }
+
+        Spacer(modifier = Modifier.height(40.dp))
+    }
+
+    // --- Custom Hex Color Dialog ---
+    if (showCustomHexDialog) {
+        var inputHex by remember { mutableStateOf(accentColorHex) }
+        var hexError by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showCustomHexDialog = false },
+            title = { Text("Custom Accent Color") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Enter any valid Hex color code (e.g. #007AFF, #10B981, #FF5722):", style = MaterialTheme.typography.bodySmall)
+
+                    OutlinedTextField(
+                        value = inputHex,
+                        onValueChange = {
+                            inputHex = it
+                            hexError = null
+                        },
+                        label = { Text("Color Hex") },
+                        isError = hexError != null,
+                        supportingText = hexError?.let { { Text(it) } },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Preview Swatch
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val previewColor = remember(inputHex) {
+                            try { Color(android.graphics.Color.parseColor(inputHex.trim())) } catch (e: Exception) { Color.Transparent }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(previewColor)
+                                .border(1.dp, Color.Gray, CircleShape)
+                        )
+                        Text(
+                            text = if (previewColor != Color.Transparent) "Live Color Preview" else "Invalid hex code",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = inputHex.trim()
+                        try {
+                            android.graphics.Color.parseColor(trimmed)
+                            mainViewModel.updateAccentColorHex(trimmed)
+                            showCustomHexDialog = false
+                            Toast.makeText(context, "Theme color updated!", Toast.LENGTH_SHORT).show()
+                        } catch (e: Exception) {
+                            hexError = "Please enter a valid Hex code starting with #"
+                        }
+                    }
+                ) {
+                    Text("Apply Color")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomHexDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // --- Restore Dialog ---
+    if (showRestoreDialog) {
+        var restoreStatus by remember { mutableStateOf<String?>(null) }
+        var isRestoring by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showRestoreDialog = false },
+            title = { Text("Restore From JSON Backup") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Paste the JSON backup text below to restore your projects, tasks, notes, and habits:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+
+                    OutlinedTextField(
+                        value = restoreJsonInput,
+                        onValueChange = { restoreJsonInput = it },
+                        placeholder = { Text("Paste JSON here...") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 120.dp, max = 200.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+
+                    if (restoreStatus != null) {
+                        Text(
+                            text = restoreStatus!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = restoreJsonInput.isNotBlank() && !isRestoring,
+                    onClick = {
+                        coroutineScope.launch {
+                            isRestoring = true
+                            try {
+                                val result = mainViewModel.restoreFromJson(restoreJsonInput.trim())
+                                restoreStatus = result
+                                Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+                                showRestoreDialog = false
+                            } catch (e: Exception) {
+                                restoreStatus = "Restore failed: ${e.message}"
+                            } finally {
+                                isRestoring = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(if (isRestoring) "Restoring..." else "Restore Data")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRestoreDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // --- Theme Dialog ---
+    if (showThemeDialog) {
+        AlertDialog(
+            onDismissRequest = { showThemeDialog = false },
+            title = { Text("Choose Theme Mode") },
+            text = {
+                Column {
+                    listOf(
+                        Pair(ThemePreference.SYSTEM.value, "System Default"),
+                        Pair(ThemePreference.LIGHT.value, "Light"),
+                        Pair(ThemePreference.DARK.value, "Dark")
+                    ).forEach { (value, label) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    mainViewModel.updateThemePreference(value)
+                                    showThemeDialog = false
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = themePreference == value,
+                                onClick = {
+                                    mainViewModel.updateThemePreference(value)
+                                    showThemeDialog = false
+                                }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showThemeDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
+    // Add Habit Dialog
+    if (showAddHabitDialog) {
+        var habitName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddHabitDialog = false },
+            title = { Text("New Daily Habit") },
+            text = {
+                OutlinedTextField(
+                    value = habitName,
+                    onValueChange = { habitName = it },
+                    label = { Text("Habit Name (e.g. Read 20 mins)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (habitName.isNotBlank()) {
+                            mainViewModel.insertHabit(habitName.trim())
+                            showAddHabitDialog = false
+                        }
+                    }
+                ) {
+                    Text("Add Habit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddHabitDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // Default Launch Tab Dialog
+    if (showLaunchTabDialog) {
+        val tabOptions = listOf(
+            Triple("Home", Icons.Filled.Home, MainViewModel.ENTITY_HOME),
+            Triple("Tasks", Icons.Filled.CheckCircle, MainViewModel.ENTITY_TODOS),
+            Triple("Calendar", Icons.Filled.CalendarMonth, MainViewModel.ENTITY_CALENDAR),
+            Triple("Notes", Icons.AutoMirrored.Filled.Notes, MainViewModel.ENTITY_NOTES),
+            Triple("Projects", Icons.Filled.Folder, MainViewModel.ENTITY_PROJECTS)
+        )
+        AlertDialog(
+            onDismissRequest = { showLaunchTabDialog = false },
+            title = { Text("Choose Default Tab on Launch") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tabOptions.forEach { (label, icon, route) ->
+                        val isSelected = defaultLaunchTab == route
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                                .clickable {
+                                    mainViewModel.setDefaultLaunchTab(route)
+                                    showLaunchTabDialog = false
+                                }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    ),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (isSelected) {
+                                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLaunchTabDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }

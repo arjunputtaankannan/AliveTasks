@@ -4,31 +4,45 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.util.UUID
 
 @Entity(
     tableName = "tasks",
     foreignKeys = [ForeignKey(
-        entity = Plan::class,
+        entity = Project::class,
         parentColumns = ["id"],
-        childColumns = ["planId"],
-        onDelete = ForeignKey.CASCADE
+        childColumns = ["projectId"],
+        onDelete = ForeignKey.SET_NULL
     )],
     indices = [
-        Index(value = ["planId"]),
+        Index(value = ["projectId"]),
         Index(value = ["dueStartDate"]),
         Index(value = ["dueEndDate"])
     ]
 )
 data class Task(
     @PrimaryKey
-    val id: String,
+    val id: String = UUID.randomUUID().toString(),
     val taskName: String,
-    val status: String,
-    val dueStartDate: String?,
-    val dueEndDate: String?,
-    val planId: String?,
-    val createdTime: String?,
-    val lastEditedTime: String?,
-    val taskDescription: String?,
-    val priority: String?
-)
+    val taskDescription: String? = null,
+    val status: String = "Not started", // "Not started", "In progress", "Done"
+    val priority: String = "Medium", // "Low", "Medium", "High"
+    val dueStartDate: String? = null,
+    val dueEndDate: String? = null,
+    val projectId: String? = null,
+    val createdTime: Long = System.currentTimeMillis(),
+    val lastEditedTime: Long = System.currentTimeMillis(),
+    val subtasksJson: String? = null,
+    val reminderTimeMillis: Long? = null,
+    val isMockCall: Boolean = true,
+    val reminderMode: String = "NOTIFICATION" // "NOTIFICATION", "ALARM", "CALL"
+) {
+    val subtasks: List<Subtask>
+        get() = SubtaskHelper.parseJson(subtasksJson)
+
+    val completedSubtasksCount: Int
+        get() = subtasks.count { it.isDone }
+
+    val totalSubtasksCount: Int
+        get() = subtasks.size
+}

@@ -6,39 +6,55 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
-import com.example.alivetasks.data.dao.GoalDao
-import com.example.alivetasks.data.dao.PlanDao
-import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.dao.HabitDao
-import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Plan
-import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.dao.NoteDao
+import com.example.alivetasks.data.dao.ProjectDao
+import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.model.Habit
+import com.example.alivetasks.data.model.Note
+import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.Task
 
-@Database(entities = [Goal::class, Plan::class, Task::class, Habit::class], version = 4, exportSchema = true) // Incremented version to 4
+@Database(
+    entities = [Project::class, Task::class, Note::class, Habit::class],
+    version = 9,
+    exportSchema = false
+)
 abstract class AppDatabase : RoomDatabase() {
 
-    abstract fun goalDao(): GoalDao
-    abstract fun planDao(): PlanDao
+    abstract fun projectDao(): ProjectDao
     abstract fun taskDao(): TaskDao
+    abstract fun noteDao(): NoteDao
     abstract fun habitDao(): HabitDao
 
     companion object {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        // Migration from version 2 to 3: Add streak and maximumStreak to habits table
-        val MIGRATION_2_3 = object : Migration(2, 3) {
+        val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE habits ADD COLUMN streak INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE habits ADD COLUMN maximumStreak INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN subtasksJson TEXT DEFAULT NULL")
             }
         }
 
-        // Migration from version 3 to 4: Add lastCompletionDate to habits table
-        val MIGRATION_3_4 = object : Migration(3, 4) {
+        val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE habits ADD COLUMN lastCompletionDate TEXT DEFAULT NULL")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reminderTimeMillis INTEGER DEFAULT NULL")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN isMockCall INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE notes ADD COLUMN reminderTimeMillis INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE notes ADD COLUMN isMockCall INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reminderMode TEXT NOT NULL DEFAULT 'NOTIFICATION'")
+                db.execSQL("ALTER TABLE notes ADD COLUMN reminderMode TEXT NOT NULL DEFAULT 'NOTIFICATION'")
             }
         }
 
@@ -49,8 +65,9 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "alive_tasks_database"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4) // Add the new migration
-                .build()
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                    .fallbackToDestructiveMigration()
+                    .build()
                 INSTANCE = instance
                 instance
             }

@@ -12,8 +12,8 @@ interface HabitDao {
     @Update
     suspend fun updateHabit(habit: Habit)
 
-    @Delete // Added Delete annotation
-    suspend fun deleteHabit(habit: Habit) // Added deleteHabit function
+    @Delete
+    suspend fun deleteHabit(habit: Habit)
 
     @Query("SELECT * FROM habits ORDER BY name ASC")
     fun getAllHabits(): Flow<List<Habit>>
@@ -22,5 +22,8 @@ interface HabitDao {
     fun getHabitById(habitId: String): Flow<Habit?>
 
     @Query("SELECT * FROM habits WHERE id = :id")
-    fun getHabitByIdDirect(id: String): Habit? // Added synchronous getter
+    fun getHabitByIdDirect(id: String): Habit?
+
+    @Query("SELECT * FROM habits ORDER BY name ASC")
+    fun getAllHabitsDirect(): List<Habit>
 }

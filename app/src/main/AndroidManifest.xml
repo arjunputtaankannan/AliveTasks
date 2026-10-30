@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:name=".MyApplication"
         android:allowBackup="true"
@@ -27,6 +34,34 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:exported="false"
             android:windowSoftInputMode="stateVisible|adjustResize" />
+
+        <activity
+            android:name=".reminder.MockCallActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:showForAllUsers="true"
+            android:theme="@style/Theme.AliveTasks"
+            android:launchMode="singleTop" />
+
+        <activity
+            android:name=".reminder.AlarmReminderActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/Theme.AliveTasks"
+            android:launchMode="singleTop" />
+
+        <receiver
+            android:name=".reminder.TaskReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.example.alivetasks.ACTION_ALARM_TRIGGER" />
+                <action android:name="com.example.alivetasks.ACTION_SCHEDULE_REMINDER" />
+                <action android:name="com.example.alivetasks.ACTION_MARK_DONE" />
+                <action android:name="com.example.alivetasks.ACTION_SNOOZE" />
+            </intent-filter>
+        </receiver>
 
         <receiver android:name=".widget.TaskWidgetProvider"
             android:exported="true">
@@ -66,6 +101,53 @@
                 android:resource="@xml/note_widget_info" />
         </receiver>
 
+        <activity
+            android:name=".widget.QuickWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.AliveTasks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".widget.NoteWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.AliveTasks">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver android:name=".widget.QuickActionWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_action_widget_info" />
+        </receiver>
+
+        <receiver android:name=".widget.QuickTaskWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_task_widget_info" />
+        </receiver>
+
+        <receiver android:name=".widget.QuickNoteWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_note_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

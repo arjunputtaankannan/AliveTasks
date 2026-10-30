@@ -1,145 +1,218 @@
 package com.example.alivetasks.data.repository
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import com.example.alivetasks.GroupByOption
+import android.content.Intent
+import android.content.SharedPreferences
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
-
 @Singleton
 class SettingsRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context
 ) {
-    private object PreferencesKeys {
-        val APP_THEME = stringPreferencesKey("app_theme")
-        val LAST_SETTINGS_FULL_SYNC_TIMESTAMP = longPreferencesKey("last_settings_full_sync_timestamp")
-        val FILTER_START_DATE = longPreferencesKey("filter_start_date")
-        val FILTER_END_DATE = longPreferencesKey("filter_end_date")
-        val FILTER_STATUS = stringPreferencesKey("filter_status")
-        val FILTER_PRIORITY = stringPreferencesKey("filter_priority")
-        val FILTER_PLAN_ID = stringPreferencesKey("filter_plan_id")
-        val GROUP_BY_OPTION = stringPreferencesKey("group_by_option")
+    private val prefs: SharedPreferences = context.getSharedPreferences("alive_tasks_prefs", Context.MODE_PRIVATE)
+
+    companion object {
+        private const val KEY_APP_THEME = "app_theme"
+        private const val KEY_ACCENT_COLOR_HEX = "accent_color_hex"
+        private const val KEY_FILTER_START_DATE = "filter_start_date"
+        private const val KEY_FILTER_END_DATE = "filter_end_date"
+        private const val KEY_FILTER_STATUS = "filter_status"
+        private const val KEY_FILTER_PRIORITY = "filter_priority"
+        private const val KEY_FILTER_PROJECT_ID = "filter_project_id"
+        private const val KEY_GROUP_BY_OPTION = "group_by_option"
+        private const val KEY_TODOS_LAYOUT_MODE = "todos_layout_mode"
+        private const val KEY_TODOS_QUICK_FILTER = "todos_quick_filter"
+        private const val KEY_CALENDAR_VIEW_MODE = "calendar_view_mode"
+        private const val KEY_USER_NAME = "user_name"
+        private const val KEY_HAS_PROMPTED_NAME = "has_prompted_name"
+        private const val KEY_DEFAULT_LAUNCH_TAB = "default_launch_tab"
     }
 
-    val themePreferenceFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.APP_THEME] ?: ThemePreference.SYSTEM.value
-        }
+    private val _defaultLaunchTabFlow = MutableStateFlow(
+        prefs.getString(KEY_DEFAULT_LAUNCH_TAB, "home") ?: "home"
+    )
+    val defaultLaunchTabFlow: StateFlow<String> = _defaultLaunchTabFlow.asStateFlow()
 
-    val lastSettingsFullSyncTimeFlow: Flow<Long?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.LAST_SETTINGS_FULL_SYNC_TIMESTAMP]
-        }
+    private val _userNameFlow = MutableStateFlow(
+        prefs.getString(KEY_USER_NAME, "") ?: ""
+    )
+    val userNameFlow: StateFlow<String> = _userNameFlow.asStateFlow()
 
-    val filterStartDateFlow: Flow<Long?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.FILTER_START_DATE]
-        }
+    private val _hasPromptedNameFlow = MutableStateFlow(
+        prefs.getBoolean(KEY_HAS_PROMPTED_NAME, false)
+    )
+    val hasPromptedNameFlow: StateFlow<Boolean> = _hasPromptedNameFlow.asStateFlow()
 
-    val filterEndDateFlow: Flow<Long?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.FILTER_END_DATE]
-        }
+    private val _themePreferenceFlow = MutableStateFlow(
+        prefs.getString(KEY_APP_THEME, ThemePreference.SYSTEM.value) ?: ThemePreference.SYSTEM.value
+    )
+    val themePreferenceFlow: StateFlow<String> = _themePreferenceFlow.asStateFlow()
 
-    val filterStatusFlow: Flow<String?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.FILTER_STATUS]
-        }
+    private val _accentColorHexFlow = MutableStateFlow(
+        prefs.getString(KEY_ACCENT_COLOR_HEX, "#2563EB") ?: "#2563EB"
+    )
+    val accentColorHexFlow: StateFlow<String> = _accentColorHexFlow.asStateFlow()
 
-    val filterPriorityFlow: Flow<String?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.FILTER_PRIORITY]
-        }
+    private val _filterStartDateFlow = MutableStateFlow<Long?>(
+        if (prefs.contains(KEY_FILTER_START_DATE)) prefs.getLong(KEY_FILTER_START_DATE, 0L) else null
+    )
+    val filterStartDateFlow: StateFlow<Long?> = _filterStartDateFlow.asStateFlow()
 
-    val filterPlanIdFlow: Flow<String?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.FILTER_PLAN_ID]
-        }
+    private val _filterEndDateFlow = MutableStateFlow<Long?>(
+        if (prefs.contains(KEY_FILTER_END_DATE)) prefs.getLong(KEY_FILTER_END_DATE, 0L) else null
+    )
+    val filterEndDateFlow: StateFlow<Long?> = _filterEndDateFlow.asStateFlow()
 
-    val groupByOptionFlow: Flow<String?> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.GROUP_BY_OPTION]
-        }
+    private val _filterStatusFlow = MutableStateFlow(prefs.getString(KEY_FILTER_STATUS, null))
+    val filterStatusFlow: StateFlow<String?> = _filterStatusFlow.asStateFlow()
+
+    private val _filterPriorityFlow = MutableStateFlow(prefs.getString(KEY_FILTER_PRIORITY, null))
+    val filterPriorityFlow: StateFlow<String?> = _filterPriorityFlow.asStateFlow()
+
+    private val _filterProjectIdFlow = MutableStateFlow(prefs.getString(KEY_FILTER_PROJECT_ID, null))
+    val filterProjectIdFlow: StateFlow<String?> = _filterProjectIdFlow.asStateFlow()
+
+    private val _groupByOptionFlow = MutableStateFlow(prefs.getString(KEY_GROUP_BY_OPTION, null))
+    val groupByOptionFlow: StateFlow<String?> = _groupByOptionFlow.asStateFlow()
+
+    private val _todosLayoutModeFlow = MutableStateFlow(
+        prefs.getString(KEY_TODOS_LAYOUT_MODE, "LIST") ?: "LIST"
+    )
+    val todosLayoutModeFlow: StateFlow<String> = _todosLayoutModeFlow.asStateFlow()
+
+    private val _todosQuickFilterFlow = MutableStateFlow(
+        prefs.getString(KEY_TODOS_QUICK_FILTER, "ALL") ?: "ALL"
+    )
+    val todosQuickFilterFlow: StateFlow<String> = _todosQuickFilterFlow.asStateFlow()
+
+    private val _calendarViewModeFlow = MutableStateFlow(
+        prefs.getString(KEY_CALENDAR_VIEW_MODE, "MONTH_GRID") ?: "MONTH_GRID"
+    )
+    val calendarViewModeFlow: StateFlow<String> = _calendarViewModeFlow.asStateFlow()
+
+    suspend fun updateTodosLayoutMode(mode: String) {
+        prefs.edit().putString(KEY_TODOS_LAYOUT_MODE, mode).apply()
+        _todosLayoutModeFlow.value = mode
+    }
+
+    suspend fun updateTodosQuickFilter(filter: String) {
+        prefs.edit().putString(KEY_TODOS_QUICK_FILTER, filter).apply()
+        _todosQuickFilterFlow.value = filter
+    }
+
+    suspend fun updateDefaultLaunchTab(tab: String) {
+        prefs.edit().putString(KEY_DEFAULT_LAUNCH_TAB, tab).apply()
+        _defaultLaunchTabFlow.value = tab
+    }
+
+    suspend fun updateCalendarViewMode(mode: String) {
+        prefs.edit().putString(KEY_CALENDAR_VIEW_MODE, mode).apply()
+        _calendarViewModeFlow.value = mode
+    }
+
+    suspend fun updateUserName(name: String) {
+        val trimmed = name.trim()
+        prefs.edit().putString(KEY_USER_NAME, trimmed).apply()
+        _userNameFlow.value = trimmed
+    }
+
+    suspend fun setHasPromptedName(prompted: Boolean) {
+        prefs.edit().putBoolean(KEY_HAS_PROMPTED_NAME, prompted).apply()
+        _hasPromptedNameFlow.value = prompted
+    }
 
     suspend fun updateThemePreference(themePreference: String) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.APP_THEME] = themePreference
-        }
+        prefs.edit().putString(KEY_APP_THEME, themePreference).apply()
+        _themePreferenceFlow.value = themePreference
     }
 
-    suspend fun updateLastSettingsFullSyncTime(time: Long) {
-        context.dataStore.edit { preferences ->
-            preferences[PreferencesKeys.LAST_SETTINGS_FULL_SYNC_TIMESTAMP] = time
-        }
+    suspend fun updateAccentColorHex(hex: String) {
+        prefs.edit().putString(KEY_ACCENT_COLOR_HEX, hex).apply()
+        _accentColorHexFlow.value = hex
+        notifyWidgets()
     }
 
-    suspend fun clearLastSettingsFullSyncTime() {
-        context.dataStore.edit {
-            it.remove(PreferencesKeys.LAST_SETTINGS_FULL_SYNC_TIMESTAMP)
-        }
+    private fun notifyWidgets() {
+        try {
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val providers = listOf(
+                "com.example.alivetasks.widget.TaskWidgetProvider",
+                "com.example.alivetasks.widget.QuickTaskWidgetProvider",
+                "com.example.alivetasks.widget.QuickNoteWidgetProvider",
+                "com.example.alivetasks.widget.QuickActionWidgetProvider"
+            )
+            for (providerCls in providers) {
+                val comp = ComponentName(context, Class.forName(providerCls))
+                val ids = appWidgetManager.getAppWidgetIds(comp)
+                if (ids.isNotEmpty()) {
+                    val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+                        component = comp
+                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    }
+                    context.sendBroadcast(intent)
+                }
+            }
+        } catch (e: Exception) {}
     }
 
     suspend fun updateFilterStartDate(startDate: Long?) {
-        context.dataStore.edit { preferences ->
-            if (startDate == null) preferences.remove(PreferencesKeys.FILTER_START_DATE)
-            else preferences[PreferencesKeys.FILTER_START_DATE] = startDate
-        }
+        if (startDate == null) prefs.edit().remove(KEY_FILTER_START_DATE).apply()
+        else prefs.edit().putLong(KEY_FILTER_START_DATE, startDate).apply()
+        _filterStartDateFlow.value = startDate
     }
 
     suspend fun updateFilterEndDate(endDate: Long?) {
-        context.dataStore.edit { preferences ->
-            if (endDate == null) preferences.remove(PreferencesKeys.FILTER_END_DATE)
-            else preferences[PreferencesKeys.FILTER_END_DATE] = endDate
-        }
+        if (endDate == null) prefs.edit().remove(KEY_FILTER_END_DATE).apply()
+        else prefs.edit().putLong(KEY_FILTER_END_DATE, endDate).apply()
+        _filterEndDateFlow.value = endDate
     }
 
     suspend fun updateFilterStatus(status: String?) {
-        context.dataStore.edit { preferences ->
-            if (status == null) preferences.remove(PreferencesKeys.FILTER_STATUS)
-            else preferences[PreferencesKeys.FILTER_STATUS] = status
-        }
+        if (status == null) prefs.edit().remove(KEY_FILTER_STATUS).apply()
+        else prefs.edit().putString(KEY_FILTER_STATUS, status).apply()
+        _filterStatusFlow.value = status
     }
 
     suspend fun updateFilterPriority(priority: String?) {
-        context.dataStore.edit { preferences ->
-            if (priority == null) preferences.remove(PreferencesKeys.FILTER_PRIORITY)
-            else preferences[PreferencesKeys.FILTER_PRIORITY] = priority
-        }
+        if (priority == null) prefs.edit().remove(KEY_FILTER_PRIORITY).apply()
+        else prefs.edit().putString(KEY_FILTER_PRIORITY, priority).apply()
+        _filterPriorityFlow.value = priority
     }
 
-    suspend fun updateFilterPlanId(planId: String?) {
-        context.dataStore.edit { preferences ->
-            if (planId == null) preferences.remove(PreferencesKeys.FILTER_PLAN_ID)
-            else preferences[PreferencesKeys.FILTER_PLAN_ID] = planId
-        }
+    suspend fun updateFilterProjectId(projectId: String?) {
+        if (projectId == null) prefs.edit().remove(KEY_FILTER_PROJECT_ID).apply()
+        else prefs.edit().putString(KEY_FILTER_PROJECT_ID, projectId).apply()
+        _filterProjectIdFlow.value = projectId
     }
 
     suspend fun updateGroupByOption(groupByOption: String?) {
-        context.dataStore.edit { preferences ->
-            if (groupByOption == null) preferences.remove(PreferencesKeys.GROUP_BY_OPTION)
-            else preferences[PreferencesKeys.GROUP_BY_OPTION] = groupByOption
-        }
+        if (groupByOption == null) prefs.edit().remove(KEY_GROUP_BY_OPTION).apply()
+        else prefs.edit().putString(KEY_GROUP_BY_OPTION, groupByOption).apply()
+        _groupByOptionFlow.value = groupByOption
     }
 
     suspend fun clearAllTaskFiltersAndGroupBy() {
-        context.dataStore.edit { preferences ->
-            preferences.remove(PreferencesKeys.FILTER_START_DATE)
-            preferences.remove(PreferencesKeys.FILTER_END_DATE)
-            preferences.remove(PreferencesKeys.FILTER_STATUS)
-            preferences.remove(PreferencesKeys.FILTER_PRIORITY)
-            preferences.remove(PreferencesKeys.FILTER_PLAN_ID)
-            preferences.remove(PreferencesKeys.GROUP_BY_OPTION)
-        }
+        prefs.edit()
+            .remove(KEY_FILTER_START_DATE)
+            .remove(KEY_FILTER_END_DATE)
+            .remove(KEY_FILTER_STATUS)
+            .remove(KEY_FILTER_PRIORITY)
+            .remove(KEY_FILTER_PROJECT_ID)
+            .remove(KEY_GROUP_BY_OPTION)
+            .apply()
+        _filterStartDateFlow.value = null
+        _filterEndDateFlow.value = null
+        _filterStatusFlow.value = null
+        _filterPriorityFlow.value = null
+        _filterProjectIdFlow.value = null
+        _groupByOptionFlow.value = null
     }
 }

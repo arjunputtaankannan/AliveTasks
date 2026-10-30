@@ -3,18 +3,21 @@ package com.example.alivetasks.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.RemoteViews
+import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
 
 class NoteWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_NOTE_UPDATED = "com.example.alivetasks.widget.ACTION_NOTE_UPDATED"
-        const val ACTION_LAUNCH_INPUT_ACTIVITY = "com.example.alivetasks.widget.ACTION_LAUNCH_INPUT_ACTIVITY"
 
+        @Suppress("DEPRECATION")
         internal fun updateAppWidgetView(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.widget_singular_note_display)
 
@@ -23,20 +26,21 @@ class NoteWidgetProvider : AppWidgetProvider() {
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
             views.setRemoteAdapter(R.id.widget_note_list_view, serviceIntent)
-            views.setEmptyView(R.id.widget_note_list_view, R.id.widget_note_list_view) 
 
-            val launchActivityIntent = Intent(context, NoteWidgetProvider::class.java).apply {
-                action = ACTION_LAUNCH_INPUT_ACTIVITY
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            val openAppIntent = Intent(context, MainActivity::class.java)
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
             }
-            val launchActivityPendingIntent = PendingIntent.getBroadcast(
+            val openAppPendingIntent = PendingIntent.getActivity(
                 context,
-                appWidgetId, 
-                launchActivityIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                appWidgetId,
+                openAppIntent,
+                flags
             )
-            views.setPendingIntentTemplate(R.id.widget_note_list_view, launchActivityPendingIntent)
-            views.setOnClickPendingIntent(R.id.singular_note_widget_root, launchActivityPendingIntent)
+            views.setPendingIntentTemplate(R.id.widget_note_list_view, openAppPendingIntent)
+            views.setOnClickPendingIntent(R.id.singular_note_widget_root, openAppPendingIntent)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
@@ -51,30 +55,15 @@ class NoteWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action
-        val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID && ACTION_LAUNCH_INPUT_ACTIVITY != action) return
 
         if (ACTION_NOTE_UPDATED == action) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_note_list_view)
-        } else if (ACTION_LAUNCH_INPUT_ACTIVITY == action) {
-             val actualAppWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-             if (actualAppWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val launchIntent = Intent(context, SingularNoteInputActivity::class.java).apply {
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, actualAppWidgetId)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(launchIntent)
+            val componentName = ComponentName(context, NoteWidgetProvider::class.java)
+            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            if (appWidgetIds.isNotEmpty()) {
+                @Suppress("DEPRECATION")
+                appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_note_list_view)
             }
         }
-    }
-
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        val prefs = context.getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE).edit()
-        for (appWidgetId in appWidgetIds) {
-            prefs.remove(NoteWidgetItemFactory.PREF_PREFIX_KEY + appWidgetId)
-        }
-        prefs.commit()
     }
 }

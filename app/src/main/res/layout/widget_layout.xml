@@ -3,79 +3,107 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/widget_rounded_background"
-    android:padding="8dp">
+    android:background="@drawable/widget_premium_card_bg"
+    android:padding="12dp">
 
+    <!-- Header -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="4dp">
+        android:layout_marginBottom="8dp">
 
-        <TextView
-            android:id="@+id/tv_widget_title"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Tasks"
-            android:textAppearance="?android:attr/textAppearanceLarge"
-            android:textColor="@color/widget_text_color"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:clickable="true"
-            android:focusable="true"
+            android:orientation="vertical"
             android:layout_alignParentStart="true"
-            android:layout_centerVertical="true"/>
+            android:layout_centerVertical="true">
 
-        <FrameLayout
-            android:id="@+id/layout_refresh"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginEnd="8dp"
+            <TextView
+                android:id="@+id/tv_widget_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tasks"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Upcoming &amp; Today"
+                android:textColor="#71717A"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <!-- Right Header Actions: Refresh & Plus -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true">
 
-            <ImageButton
-                android:id="@+id/btn_refresh"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
-                android:src="@android:drawable/ic_popup_sync"
-                android:tint="@color/widget_text_color_dimmed"
-                android:contentDescription="Refresh"/>
+            <!-- Refresh Button -->
+            <FrameLayout
+                android:id="@+id/layout_refresh"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="6dp">
 
-            <ProgressBar
-                android:id="@+id/pb_refresh_loading"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:visibility="gone"
-                android:indeterminateTint="@color/widget_text_color_dimmed"/>
-        </FrameLayout>
+                <ImageButton
+                    android:id="@+id/btn_refresh"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_widget_refresh"
+                    android:contentDescription="Refresh" />
+
+                <ProgressBar
+                    android:id="@+id/pb_refresh_loading"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone"
+                    android:indeterminateTint="#3B82F6" />
+            </FrameLayout>
+
+            <!-- Add Task Button -->
+            <FrameLayout
+                android:id="@+id/btn_add_task_fab"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/widget_pill_button_accent">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_widget_add_white"
+                    android:contentDescription="Add Task" />
+            </FrameLayout>
+        </LinearLayout>
     </RelativeLayout>
 
-    <FrameLayout
+    <!-- Subtle Divider -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#27272A"
+        android:layout_marginBottom="4dp"
+        android:contentDescription="Divider" />
+
+    <!-- Tasks List View -->
+    <ListView
+        android:id="@+id/widget_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:scrollbarStyle="insideOverlay"
+        android:clipToPadding="false" />
 
-        <ListView
-            android:id="@+id/widget_list"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:divider="@null"
-            android:dividerHeight="0dp"
-            android:scrollbarStyle="insideOverlay"
-            android:clipToPadding="false"/>
-
-        <ImageButton 
-            android:id="@+id/btn_add_task_fab"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_gravity="bottom|end"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/fab_background" 
-            android:src="@drawable/ic_add_outline_thin"
-            android:tint="@android:color/white" 
-            android:elevation="6dp"
-            android:contentDescription="@string/add_task_description" />
-    </FrameLayout>
 </LinearLayout>

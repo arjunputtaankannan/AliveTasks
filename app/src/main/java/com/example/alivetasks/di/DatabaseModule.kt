@@ -1,12 +1,12 @@
 package com.example.alivetasks.di
 
 import android.content.Context
-import androidx.room.Room // Keep this import if you ever need direct builder access for other things
 import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.data.dao.GoalDao
-import com.example.alivetasks.data.dao.PlanDao
-import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.dao.HabitDao
+import com.example.alivetasks.data.dao.NoteDao
+import com.example.alivetasks.data.dao.ProjectDao
+import com.example.alivetasks.data.dao.TaskDao
+import com.example.alivetasks.data.repository.AppRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,8 +21,12 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideAppDatabase(@ApplicationContext appContext: Context): AppDatabase {
-        // Use the getDatabase method from AppDatabase which includes migrations
         return AppDatabase.getDatabase(appContext)
+    }
+
+    @Provides
+    fun provideProjectDao(appDatabase: AppDatabase): ProjectDao {
+        return appDatabase.projectDao()
     }
 
     @Provides
@@ -31,17 +35,24 @@ object DatabaseModule {
     }
 
     @Provides
-    fun provideGoalDao(appDatabase: AppDatabase): GoalDao {
-        return appDatabase.goalDao()
-    }
-
-    @Provides
-    fun providePlanDao(appDatabase: AppDatabase): PlanDao {
-        return appDatabase.planDao()
+    fun provideNoteDao(appDatabase: AppDatabase): NoteDao {
+        return appDatabase.noteDao()
     }
 
     @Provides
     fun provideHabitDao(appDatabase: AppDatabase): HabitDao {
         return appDatabase.habitDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideAppRepository(
+        @ApplicationContext context: Context,
+        projectDao: ProjectDao,
+        taskDao: TaskDao,
+        noteDao: NoteDao,
+        habitDao: HabitDao
+    ): AppRepository {
+        return AppRepository(context, projectDao, taskDao, noteDao, habitDao)
     }
 }

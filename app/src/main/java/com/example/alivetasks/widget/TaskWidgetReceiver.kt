@@ -6,7 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.alivetasks.R
-import com.example.alivetasks.di.NotionRepositoryEntryPoint
+import com.example.alivetasks.di.RepositoryEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,15 +26,15 @@ class TaskWidgetReceiver : BroadcastReceiver() {
             val isDone = intent.getBooleanExtra(EXTRA_IS_DONE, false)
 
             val hiltEntryPoint =
-                EntryPointAccessors.fromApplication(context, NotionRepositoryEntryPoint::class.java)
-            val notionRepository = hiltEntryPoint.notionRepository()
+                EntryPointAccessors.fromApplication(context, RepositoryEntryPoint::class.java)
+            val appRepository = hiltEntryPoint.appRepository()
 
             CoroutineScope(Dispatchers.IO).launch {
                 val newStatus = if (isDone) "Done" else "In progress"
                 try {
-                    notionRepository.updateTaskStatus(taskId, newStatus)
+                    appRepository.updateTaskStatus(taskId, newStatus)
                 } catch (e: Exception) {
-                    // Exception handling as before
+                    // Ignore
                 } finally {
                     val appWidgetManager = AppWidgetManager.getInstance(context)
                     val componentName = ComponentName(context, TaskWidgetProvider::class.java)
@@ -45,8 +45,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
                         val resetUIIntent = Intent(context, TaskWidgetProvider::class.java).apply {
                             action = TaskWidgetProvider.ACTION_RESET_REFRESH_UI
                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                            // Set component to ensure the broadcast is handled by TaskWidgetProvider
-                            component = componentName 
+                            component = componentName
                         }
                         context.sendBroadcast(resetUIIntent)
                     }

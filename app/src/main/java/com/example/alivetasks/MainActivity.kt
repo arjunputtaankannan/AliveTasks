@@ -8,76 +8,67 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.core.*
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TrackChanges
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.surfaceColorAtElevation
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.alivetasks.data.model.Habit // Added import
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
-import com.example.alivetasks.data.notion.repository.NotionRepository
-import com.example.alivetasks.ui.screens.GoalsScreen
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.sp
+import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.util.TaskNaturalLanguageParser
+import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.screens.CalendarScreen
+import com.example.alivetasks.ui.screens.FocusModeDialog
 import com.example.alivetasks.ui.screens.HomeScreen
-import com.example.alivetasks.ui.screens.PlansScreen
+import com.example.alivetasks.ui.screens.NotesScreen
+import com.example.alivetasks.ui.screens.ProjectsScreen
 import com.example.alivetasks.ui.screens.SettingsScreen
 import com.example.alivetasks.ui.screens.TaskSheetContent
 import com.example.alivetasks.ui.screens.TasksScreen
 import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.widget.QuickActionWidgetProvider
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.ParseException
 import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -92,9 +83,7 @@ object DateUtils {
         timeZone = TimeZone.getDefault()
     }
 
-    fun getTodayMillis(): Long {
-        return Calendar.getInstance().timeInMillis
-    }
+    fun getTodayMillis(): Long = Calendar.getInstance().timeInMillis
 
     fun formatMillisToUTCString(milliseconds: Long?): String? {
         return milliseconds?.let { sdfOutput.format(Date(it)) }
@@ -105,11 +94,10 @@ object DateUtils {
     }
 
     fun parseUTCStringToMillis(dateString: String?): Long? {
-        if (dateString == null) return null
+        if (dateString.isNullOrBlank()) return null
         return try {
             sdfOutput.parse(dateString)?.time
         } catch (e: ParseException) {
-            Log.e("DateUtils", "Error parsing date string: $dateString", e)
             null
         }
     }
@@ -125,98 +113,315 @@ class MainActivity : ComponentActivity() {
         installSplashScreen().setKeepOnScreenCondition { false }
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        handleIntent(intent) 
+        handleIntent(intent)
+
+        // Run notification channels & widget sync off the critical launch path
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                com.example.alivetasks.reminder.TaskReminderReceiver.ensureChannels(applicationContext)
+                refreshAllWidgets()
+            } catch (_: Exception) {}
+        }
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 101)
+            }
+        }
 
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
+            val accentColorHex by mainViewModel.accentColorHex.collectAsStateWithLifecycle()
 
             AliveTasksTheme(
-                themePreferenceString = themePreference
+                themePreferenceString = themePreference,
+                accentColorHex = accentColorHex
             ) {
                 MainScreen(
                     mainViewModel = mainViewModel,
                     initialAction = initialActionState,
-                    clearInitialAction = { initialActionState = null })
+                    clearInitialAction = { initialActionState = null }
+                )
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent) 
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent?) {
         intent?.let {
-            if (it.action == TaskWidgetProvider.ACTION_ADD_TASK) {
-                this.initialActionState = TaskWidgetProvider.ACTION_ADD_TASK
-            }
-        }
-    }
-}
-
-data class BottomNavigationItem(
-    val title: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val screenRoute: String
-)
-
-@Composable
-fun AppBottomNavigationBar(
-    selectedEntityType: String,
-    onEntityTypeSelected: (String) -> Unit
-) {
-    val items = listOf(
-        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
-        BottomNavigationItem("Tasks", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, NotionRepository.ENTITY_TASKS),
-        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
-        BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
-    )
-    Column {
-        HorizontalDivider(
-            thickness = 0.2.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(70.dp)
-                .background(MaterialTheme.colorScheme.surface),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEach { item ->
-                Box(
-                    modifier = Modifier
-                        .size(60.dp)
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onEntityTypeSelected(item.screenRoute) }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (selectedEntityType == item.screenRoute)
-                            item.selectedIcon
-                        else item.unselectedIcon,
-                        contentDescription = null,
-                        tint = if (selectedEntityType == item.screenRoute) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(30.dp)
-                            .offset(y = (-11).dp)
-                    )
+            when (it.action) {
+                TaskWidgetProvider.ACTION_ADD_TASK, QuickActionWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.ACTION_ADD_TASK" -> {
+                    this.initialActionState = TaskWidgetProvider.ACTION_ADD_TASK
+                }
+                QuickActionWidgetProvider.ACTION_ADD_NOTE, "com.example.alivetasks.ACTION_ADD_NOTE" -> {
+                    this.initialActionState = QuickActionWidgetProvider.ACTION_ADD_NOTE
+                }
+                QuickActionWidgetProvider.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> {
+                    this.initialActionState = QuickActionWidgetProvider.ACTION_START_FOCUS
                 }
             }
         }
     }
+
+    private fun refreshAllWidgets() {
+        try {
+            val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(this)
+
+            // QuickTaskWidgetProvider
+            val taskComponent = android.content.ComponentName(this, com.example.alivetasks.widget.QuickTaskWidgetProvider::class.java)
+            val taskIds = appWidgetManager.getAppWidgetIds(taskComponent)
+            if (taskIds.isNotEmpty()) {
+                for (id in taskIds) {
+                    appWidgetManager.updateAppWidget(id, com.example.alivetasks.widget.QuickTaskWidgetProvider.buildRemoteViews(this))
+                }
+            }
+
+            // QuickNoteWidgetProvider
+            val noteComponent = android.content.ComponentName(this, com.example.alivetasks.widget.QuickNoteWidgetProvider::class.java)
+            val noteIds = appWidgetManager.getAppWidgetIds(noteComponent)
+            if (noteIds.isNotEmpty()) {
+                for (id in noteIds) {
+                    appWidgetManager.updateAppWidget(id, com.example.alivetasks.widget.QuickNoteWidgetProvider.buildRemoteViews(this))
+                }
+            }
+
+            // QuickActionWidgetProvider
+            val actionComponent = android.content.ComponentName(this, com.example.alivetasks.widget.QuickActionWidgetProvider::class.java)
+            val actionIds = appWidgetManager.getAppWidgetIds(actionComponent)
+            if (actionIds.isNotEmpty()) {
+                for (id in actionIds) {
+                    com.example.alivetasks.widget.QuickActionWidgetProvider.updateAppWidget(this, appWidgetManager, id)
+                }
+            }
+        } catch (_: Exception) {}
+    }
 }
 
+data class BottomNavTab(
+    val title: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val route: String
+)
+
+class BottomBarCradleShape(
+    private val cradleRadius: androidx.compose.ui.unit.Dp = 36.dp,
+    private val cradleDepth: androidx.compose.ui.unit.Dp = 64.dp,
+    private val filletRadius: androidx.compose.ui.unit.Dp = 24.dp,
+    private val roundedCornerRadius: androidx.compose.ui.unit.Dp = 24.dp
+) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): androidx.compose.ui.graphics.Outline {
+        val path = androidx.compose.ui.graphics.Path().apply {
+            with(density) {
+                val r = cradleRadius.toPx()
+                val depth = cradleDepth.toPx()
+                val f = filletRadius.toPx()
+                val cr = roundedCornerRadius.toPx()
+                val cx = size.width / 2f
+
+                // Top-left rounded corner
+                moveTo(0f, cr)
+                quadraticTo(0f, 0f, cr, 0f)
+
+                // Flat top line to start of fillet
+                val notchStart = cx - r - f
+                val notchEnd = cx + r + f
+                lineTo(notchStart, 0f)
+
+                // Butter-smooth outward-flared cradle:
+                val j1X = cx - r
+                val j1Y = depth * 0.55f
+                val vx = 0.25f * f
+                val vy = 0.35f * depth
+
+                // 1. Fillet curve down and outward (leaning towards opposite side)
+                cubicTo(
+                    notchStart + f * 0.45f, 0f,
+                    j1X - vx, j1Y - vy,
+                    j1X, j1Y
+                )
+
+                // 2a. Left scoop to cradle bottom
+                cubicTo(
+                    j1X + vx * 0.7f, j1Y + vy * 0.7f,
+                    cx - r * 0.45f, depth,
+                    cx, depth
+                )
+
+                // 2b. Right scoop from cradle bottom
+                val j2X = cx + r
+                val j2Y = j1Y
+                cubicTo(
+                    cx + r * 0.45f, depth,
+                    j2X - vx * 0.7f, j2Y + vy * 0.7f,
+                    j2X, j2Y
+                )
+
+                // 3. Fillet curve up and outward to right flat line
+                cubicTo(
+                    j2X + vx, j2Y - vy,
+                    notchEnd - f * 0.45f, 0f,
+                    notchEnd, 0f
+                )
+
+                // Flat top line to top-right corner
+                lineTo(size.width - cr, 0f)
+                quadraticTo(size.width, 0f, size.width, cr)
+
+                // Right, bottom, left edges
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
+        }
+        return androidx.compose.ui.graphics.Outline.Generic(path)
+    }
+}
+
+@Composable
+fun AppBottomBar(
+    selectedRoute: String,
+    onRouteSelected: (String) -> Unit,
+    isQuickInputActive: Boolean = false,
+    onAddClick: () -> Unit
+) {
+    val leftItems = listOf(
+        BottomNavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, MainViewModel.ENTITY_HOME),
+        BottomNavTab("Todos", Icons.Filled.CheckCircle, Icons.Outlined.CheckCircleOutline, MainViewModel.ENTITY_TODOS)
+    )
+    val rightItems = listOf(
+        BottomNavTab("Notes", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, MainViewModel.ENTITY_NOTES),
+        BottomNavTab("Calendar", Icons.Filled.CalendarMonth, Icons.Outlined.CalendarMonth, MainViewModel.ENTITY_CALENDAR)
+    )
+
+    val cradleShape = remember { BottomBarCradleShape() }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "fabPulse")
+    val fabPulseScale by if (isQuickInputActive) {
+        infiniteTransition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.10f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(550, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulseScale"
+        )
+    } else {
+        rememberUpdatedState(1.0f)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        // Notched Navigation Bar Surface
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = cradleShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+            ),
+            shadowElevation = 8.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .height(68.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Left tabs: Home, Todos
+                leftItems.forEach { item ->
+                    BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
+                }
+
+                // Spacer gap in navbar for cradle & plus button
+                Spacer(modifier = Modifier.width(72.dp))
+
+                // Right tabs: Notes, Calendar
+                rightItems.forEach { item ->
+                    BottomNavTabItem(item, selectedRoute == item.route, onRouteSelected)
+                }
+            }
+        }
+
+        // Center Plus Button: nestled comfortably inside cradle, strictly below the navbar top line
+        FloatingActionButton(
+            onClick = onAddClick,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = if (isQuickInputActive) 10.dp else 4.dp,
+                pressedElevation = 12.dp
+            ),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = 6.dp)
+                .scale(fabPulseScale)
+                .size(56.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Add",
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomNavTabItem(
+    item: BottomNavTab,
+    isSelected: Boolean,
+    onRouteSelected: (String) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(54.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { onRouteSelected(item.route) }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                contentDescription = item.title,
+                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -230,63 +435,56 @@ fun MainScreen(
         mainViewModel.loadInitialData()
     }
 
-    val selectedEntityType by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
-    val tasksDue = mainViewModel.tasksDue.collectAsStateWithLifecycle().value ?: emptyList()
-    val todayTasks = mainViewModel.todayTasks.collectAsStateWithLifecycle().value ?: emptyList()
-    val upcomingTasks = mainViewModel.upcomingTasks.collectAsStateWithLifecycle().value ?: emptyList()
-    val tasksNoDueDate = mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle().value ?: emptyList()
+    val selectedRoute by mainViewModel.selectedEntityType.collectAsStateWithLifecycle()
+    val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val projects by mainViewModel.projects.collectAsStateWithLifecycle()
+    val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
+    val allNotes by mainViewModel.notes.collectAsStateWithLifecycle()
+    val hasPromptedName by mainViewModel.hasPromptedName.collectAsStateWithLifecycle()
+    var showNameDialog by remember { mutableStateOf(false) }
 
-    val groupedAndFilteredTasks by mainViewModel.groupedAndFilteredTasks.collectAsStateWithLifecycle()
-    val goals = mainViewModel.goals.collectAsStateWithLifecycle().value ?: emptyList()
-    val plans = mainViewModel.plans.collectAsStateWithLifecycle().value ?: emptyList()
-    val habits by mainViewModel.habits.collectAsStateWithLifecycle() // Collect habits
+    LaunchedEffect(hasPromptedName) {
+        if (!hasPromptedName) {
+            showNameDialog = true
+        }
+    }
 
     var taskToEdit by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
+    var presetProjectIdForNewTask by remember { mutableStateOf<String?>(null) }
+    var presetDateForNewTask by remember { mutableStateOf<String?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
-    var showBottomSheet by remember { mutableStateOf(false) }
+    var showTaskBottomSheet by remember { mutableStateOf(false) }
+    var initialAddNoteForNotesScreen by remember { mutableStateOf(false) }
+    var autoFocusQuickTask by remember { mutableStateOf(false) }
+    var autoFocusQuickNote by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(initialAction) {
-        if (initialAction == TaskWidgetProvider.ACTION_ADD_TASK) {
-            mainViewModel.selectEntityType(NotionRepository.ENTITY_HOME) 
-            taskToEdit = null
-            isAddTaskFromWidget = true
-            showBottomSheet = true
-            clearInitialAction()
-        }
-    }
-    
-    LaunchedEffect(showBottomSheet, sheetState) {
-        if (showBottomSheet) {
-            try {
-                sheetState.show()
-            } catch (e: Exception) {
-                Log.e("MainScreen", "Error calling sheetState.show()", e)
+        when (initialAction) {
+            TaskWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.widget.ACTION_ADD_TASK" -> {
+                mainViewModel.selectEntityType(MainViewModel.ENTITY_TODOS)
+                autoFocusQuickTask = true
+                clearInitialAction()
             }
-        } else {
-            if (sheetState.isVisible) {
-                 try {
-                    sheetState.hide()
-                 } catch (e: Exception) {
-                    Log.e("MainScreen", "Error calling sheetState.hide()", e)
-                 }
+            QuickActionWidgetProvider.ACTION_ADD_NOTE, "com.example.alivetasks.widget.ACTION_ADD_NOTE" -> {
+                mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
+                autoFocusQuickNote = true
+                clearInitialAction()
+            }
+            QuickActionWidgetProvider.ACTION_START_FOCUS, "com.example.alivetasks.widget.ACTION_START_FOCUS" -> {
+                mainViewModel.selectEntityType(MainViewModel.ENTITY_TODOS)
+                clearInitialAction()
             }
         }
     }
 
-    val dismissSheetCallback = {
-        showBottomSheet = false
+    var isQuickInputActive by remember { mutableStateOf(false) }
+    var quickAddSubmitAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    LaunchedEffect(selectedRoute) {
+        isQuickInputActive = false
+        quickAddSubmitAction = null
     }
-
-    val bottomNavScreenItems = listOf(
-        BottomNavigationItem("Home", Icons.Filled.Home, Icons.Outlined.Home, NotionRepository.ENTITY_HOME),
-        BottomNavigationItem("Tasks", Icons.Filled.CheckBox, Icons.Outlined.CheckBoxOutlineBlank, NotionRepository.ENTITY_TASKS),
-        BottomNavigationItem("Plans", Icons.AutoMirrored.Filled.StickyNote2, Icons.AutoMirrored.Outlined.StickyNote2, NotionRepository.ENTITY_PLANS),
-        BottomNavigationItem("Goals", Icons.Filled.MyLocation, Icons.Outlined.TrackChanges, NotionRepository.ENTITY_GOALS),
-        BottomNavigationItem("Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "settings_screen")
-    )
-
-    val currentScreenTitle = bottomNavScreenItems.find { it.screenRoute == selectedEntityType }?.title ?: "Alive Tasks"
 
     val onTaskStatusChangeLambda = { taskId: String, isDone: Boolean ->
         mainViewModel.updateTaskStatus(taskId, isDone)
@@ -295,104 +493,220 @@ fun MainScreen(
     val onEditTaskLambda = { task: TaskWithRelatedNames ->
         isAddTaskFromWidget = false
         taskToEdit = task
-        showBottomSheet = true
+        presetProjectIdForNewTask = task.task.projectId
+        presetDateForNewTask = task.task.dueStartDate
+        showTaskBottomSheet = true
     }
-    
-    val onAddTaskLambda = { 
+
+    val onAddTaskLambda = {
         isAddTaskFromWidget = false
         taskToEdit = null
-        showBottomSheet = true
+        presetProjectIdForNewTask = null
+        presetDateForNewTask = null
+        showTaskBottomSheet = true
     }
 
     Scaffold(
-        topBar = {
-            if (selectedEntityType != NotionRepository.ENTITY_TASKS) {
-                 TopAppBar(
-                    title = { Text(currentScreenTitle) },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
-                )
-            }
-        },
         bottomBar = {
-            AppBottomNavigationBar(
-                selectedEntityType = selectedEntityType,
-                onEntityTypeSelected = { route ->
-                    mainViewModel.selectEntityType(route)
+            AppBottomBar(
+                selectedRoute = selectedRoute,
+                onRouteSelected = { route -> mainViewModel.selectEntityType(route) },
+                isQuickInputActive = isQuickInputActive,
+                onAddClick = {
+                    if (isQuickInputActive && quickAddSubmitAction != null) {
+                        quickAddSubmitAction?.invoke()
+                    } else {
+                        when (selectedRoute) {
+                            MainViewModel.ENTITY_NOTES -> {
+                                initialAddNoteForNotesScreen = true
+                            }
+                            else -> {
+                                onAddTaskLambda()
+                            }
+                        }
+                    }
                 }
             )
         },
         content = { paddingValues ->
-            Box(modifier = Modifier.padding(paddingValues).fillMaxSize()) {
-                when (selectedEntityType) {
-                    NotionRepository.ENTITY_HOME -> HomeScreen(
+            Box(
+                modifier = Modifier
+                    .padding(paddingValues)
+                    .fillMaxSize()
+            ) {
+                when (selectedRoute) {
+                    MainViewModel.ENTITY_HOME -> HomeScreen(
                         mainViewModel = mainViewModel,
-                        habits = habits, 
-                        tasksDue = tasksDue,
-                        todayTasks = todayTasks,
-                        upcomingTasks = upcomingTasks,
-                        tasksNoDueDate = tasksNoDueDate,
+                        onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
+                        onAddNewTask = onAddTaskLambda,
+                        onEditTask = onEditTaskLambda
+                    )
+                    MainViewModel.ENTITY_TODOS -> TasksScreen(
+                        mainViewModel = mainViewModel,
+                        projects = projects,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
-                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus // Fixed this line
+                        onAddTaskClicked = onAddTaskLambda,
+                        autoFocusQuickAdd = autoFocusQuickTask,
+                        onAutoFocusHandled = { autoFocusQuickTask = false },
+                        onQuickAddStateChanged = { hasText, submitAction ->
+                            isQuickInputActive = hasText
+                            quickAddSubmitAction = submitAction
+                        }
                     )
-                    NotionRepository.ENTITY_GOALS -> GoalsScreen(mainViewModel, goals)
-                    NotionRepository.ENTITY_PLANS -> PlansScreen(mainViewModel, plans)
-                    NotionRepository.ENTITY_TASKS -> TasksScreen(
+                    MainViewModel.ENTITY_CALENDAR -> CalendarScreen(
                         mainViewModel = mainViewModel,
-                        groupedTasks = groupedAndFilteredTasks,
-                        plans = plans,
+                        onAddNewTaskForDate = { date ->
+                            taskToEdit = null
+                            presetDateForNewTask = date.toString()
+                            presetProjectIdForNewTask = null
+                            showTaskBottomSheet = true
+                        },
+                        onEditTask = onEditTaskLambda
+                    )
+                    MainViewModel.ENTITY_NOTES -> NotesScreen(
+                        mainViewModel = mainViewModel,
+                        projects = projects,
+                        allTasks = allTasks,
+                        initialAddNote = initialAddNoteForNotesScreen,
+                        onClearInitialAddNote = { initialAddNoteForNotesScreen = false },
+                        autoFocusQuickAdd = autoFocusQuickNote,
+                        onAutoFocusHandled = { autoFocusQuickNote = false },
+                        onQuickAddStateChanged = { hasText, submitAction ->
+                            isQuickInputActive = hasText
+                            quickAddSubmitAction = submitAction
+                        }
+                    )
+                    MainViewModel.ENTITY_PROJECTS -> ProjectsScreen(
+                        mainViewModel = mainViewModel,
+                        projectsWithStats = projectsWithStats,
+                        allTasks = allTasks,
+                        allNotes = allNotes,
                         onTaskStatusChange = onTaskStatusChangeLambda,
                         onEditTask = onEditTaskLambda,
-                        onAddTaskClicked = onAddTaskLambda
+                        onAddNewTaskForProject = { projId ->
+                            taskToEdit = null
+                            presetProjectIdForNewTask = projId
+                            presetDateForNewTask = null
+                            showTaskBottomSheet = true
+                        },
+                        onAddNewNoteForProject = { projId ->
+                            mainViewModel.createNote("New Note", "", projectId = projId)
+                            mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
+                        }
                     )
-                    "settings_screen" -> SettingsScreen(mainViewModel)
+                    MainViewModel.ENTITY_SETTINGS -> SettingsScreen(mainViewModel)
                     else -> HomeScreen(
                         mainViewModel = mainViewModel,
-                        habits = habits, 
-                        tasksDue = tasksDue,
-                        todayTasks = todayTasks,
-                        upcomingTasks = upcomingTasks,
-                        tasksNoDueDate = tasksNoDueDate,
-                        onTaskStatusChange = onTaskStatusChangeLambda,
-                        onEditTask = onEditTaskLambda,
-                        onShowTaskBottomSheetChange = { shouldShow -> if (shouldShow) onAddTaskLambda() },
-                        onMarkHabitStatusChange = mainViewModel::updateHabitCompletionStatus // And also here for the default case
+                        onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
+                        onAddNewTask = onAddTaskLambda,
+                        onEditTask = onEditTaskLambda
                     )
                 }
             }
         }
     )
 
-    if (showBottomSheet) {
+    if (showTaskBottomSheet) {
         ModalBottomSheet(
-            onDismissRequest = { dismissSheetCallback() },
+            onDismissRequest = { showTaskBottomSheet = false },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-            dragHandle = null
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
             TaskSheetContent(
                 taskToEdit = taskToEdit,
-                onDismissRequest = { dismissSheetCallback() },
-                onSave = { originalTask, name, description, startDate, endDate, planId, priority ->
+                onDismissRequest = { showTaskBottomSheet = false },
+                onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode ->
+                    val finalProjectId = projectId ?: presetProjectIdForNewTask
+                    val finalStartDate = startDate
                     if (originalTask == null) {
-                        mainViewModel.createTask(name, description, startDate, endDate, planId, priority)
+                        mainViewModel.createTask(name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode)
                     } else {
-                        taskToEdit?.let {
-                            mainViewModel.updateTask(originalTask, name, description, startDate, endDate, planId, priority)
-                        }
+                        mainViewModel.updateTask(originalTask, name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode)
                     }
-                    showBottomSheet = false
+                    showTaskBottomSheet = false
                 },
                 onDelete = { taskId ->
                     mainViewModel.deleteTask(taskId)
-                    showBottomSheet = false
+                    showTaskBottomSheet = false
                 },
-                plans = plans,
-                isAddTaskFromWidget = isAddTaskFromWidget
+                projects = projects,
+                isAddTaskFromWidget = isAddTaskFromWidget,
+                presetDateString = presetDateForNewTask,
+                presetProjectId = presetProjectIdForNewTask
             )
         }
     }
+
+    val activeFocusTask by mainViewModel.activeFocusTask.collectAsStateWithLifecycle()
+    if (activeFocusTask != null) {
+        FocusModeDialog(
+            taskWithProject = activeFocusTask!!,
+            onDismiss = { mainViewModel.setActiveFocusTask(null) },
+            onCompleteTask = { taskId -> mainViewModel.updateTaskStatus(taskId, true) },
+            onToggleSubtask = { taskId, subtaskId -> mainViewModel.toggleSubtaskCompletion(taskId, subtaskId) }
+        )
+    }
+
+    if (showNameDialog) {
+        var inputName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = {
+                mainViewModel.setHasPromptedName(true)
+                showNameDialog = false
+            },
+            title = {
+                Text(
+                    text = "Welcome to AliveTasks! ✨",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "What should we call you? (Optional)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = inputName,
+                        onValueChange = { inputName = it },
+                        placeholder = { Text("Your name (e.g. Arjun)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (inputName.isNotBlank()) {
+                            mainViewModel.updateUserName(inputName)
+                        }
+                        mainViewModel.setHasPromptedName(true)
+                        showNameDialog = false
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Get Started")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        mainViewModel.setHasPromptedName(true)
+                        showNameDialog = false
+                    }
+                ) {
+                    Text("Skip")
+                }
+            },
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+
 }

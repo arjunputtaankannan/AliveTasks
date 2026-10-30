@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="splash_screen_background">#FFFFFFFF</color>
-    <color name="widget_background">#FFFFFF</color>
-    <color name="widget_text_color">#000000</color>
-    <color name="widget_text_color_dimmed">#80000000</color>
-    <color name="widget_check_color">#FFFFFF</color>
+    <color name="splash_screen_background">#1F1E23</color>
+    <color name="widget_background">#161618</color>
+    <color name="widget_text_color">#F4F4F5</color>
+    <color name="widget_text_color_dimmed">#A1A1AA</color>
+    <color name="widget_check_color">#3B82F6</color>
 </resources>

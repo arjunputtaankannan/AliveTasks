@@ -31,10 +31,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
 // Helper function to get current date as YYYY-MM-DD string
 private fun getCurrentDateString(): String {
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-    return sdf.format(Date())
+    return synchronized(dateFormat) { dateFormat.format(Date()) }
 }
 
 // Helper to determine if the habit was completed today

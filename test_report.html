@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>AliveTasks Automated Test Report</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #f8fafc; padding: 24px; }
+        h1 { color: #38bdf8; margin-bottom: 6px; }
+        .stats { display: flex; gap: 16px; margin-bottom: 24px; }
+        .stat-card { background: #1e293b; padding: 16px 24px; border-radius: 12px; border: 1px solid #334155; }
+        .stat-val { font-size: 28px; font-weight: bold; color: #34d399; }
+        table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; margin-bottom: 30px; }
+        th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #334155; }
+        th { background: #0f172a; color: #94a3b8; font-size: 13px; text-transform: uppercase; }
+        .badge-pass { background: #065f46; color: #34d399; padding: 4px 10px; border-radius: 6px; font-weight: bold; }
+        .badge-fail { background: #7f1d1d; color: #f87171; padding: 4px 10px; border-radius: 6px; font-weight: bold; }
+        .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+        .gallery-card { background: #1e293b; border-radius: 12px; overflow: hidden; border: 1px solid #334155; }
+        .gallery-card img { width: 100%; display: block; }
+        .gallery-title { padding: 10px; font-size: 13px; font-weight: bold; text-align: center; color: #cbd5e1; }
+    </style>
+</head>
+<body>
+    <h1>⚡ AliveTasks Test Report</h1>
+    <div class="stats">
+        <div class="stat-card"><div>Total Tests</div><div class="stat-val">27</div></div>
+        <div class="stat-card"><div>Passed</div><div class="stat-val" style="color: #34d399;">27</div></div>
+        <div class="stat-card"><div>Failed</div><div class="stat-val" style="color: #34d399;">0</div></div>
+        <div class="stat-card"><div>Duration</div><div class="stat-val" style="color: #38bdf8;">57.21s</div></div>
+    </div>
+    <h2>Test Cases</h2>
+    <table>
+        <tr><th>Status</th><th>Test Feature</th><th>Duration</th><th>Details</th></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>ADB Device Connectivity</b></td><td>2.41s</td><td>Connected to 192.168.1.39:38049</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Device Health & Wakeup</b></td><td>0.41s</td><td>Model: I2202 | Android 14 (API 34) | Screen: 1080x2400</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Permissions & Security Audit</b></td><td>0.19s</td><td>Notifications=True, ExactAlarm=True, FullScreenIntent=True, Vibrate=True, WakeLock=True</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Cold Start Benchmark</b></td><td>2.97s</td><td>Startup Latency: 1672ms (Threshold < 2000ms)</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Room Database Integrity & Schema</b></td><td>0.23s</td><td>Tables: 8 | Tasks: 4, Notes: 1 | 3-Alert reminderMode Column Verified</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Home Screen & Overview</b></td><td>2.21s</td><td>Greeting, progress summary, habit tracker visible</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Todos Screen & Filters</b></td><td>1.85s</td><td>Tasks list with Priority badges & Filter chips</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Todos Screen: Eisenhower 2x2 Matrix</b></td><td>2.52s</td><td>Quadrants: Urgent/Important, Delegate, Schedule & Eliminate</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Calendar Grid & View Modes</b></td><td>2.05s</td><td>Month grid, day view, and scheduled task badges active</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Calendar: Work Week & Day View Modes</b></td><td>2.48s</td><td>Multi-mode schedules: Mon-Fri Work Week, Agenda and Month Grid</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Notes Screen & Organization</b></td><td>2.00s</td><td>Search bar, project chips, pinned & unpinned sections</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Projects Screen & Statistics</b></td><td>1.84s</td><td>Project cards with progress bars and task/note counts</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Settings & Customization Screen</b></td><td>3.64s</td><td>Theme selector, Slate Navy accent, Backup & JSON/TXT export</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Task Creation & 3-Alert Selector</b></td><td>4.50s</td><td>3-tier Alert Selector [Notification / Alarm / Mock Call] with instant test preview</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Full-Screen Note Canvas (No Popups)</b></td><td>4.76s</td><td>Dedicated full-screen editor with color tags & 3-tier reminder dialog</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Focus Mode (Pomodoro Timer)</b></td><td>3.05s</td><td>Focus mode dialog with countdown & subtasks control</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Alarm Clock Scheduling (AlarmManager)</b></td><td>0.79s</td><td>Scheduled AlarmClockInfo with ACTION_ALARM_TRIGGER for 'test_alarm_auto_1793273838'</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Push Notification Banner (Notification Shade)</b></td><td>4.58s</td><td>Channel: alive_tasks_reminders_channel | Importance: 4 (HIGH) | Heads-up push notification banner posted</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Notification Dismissal (Mark Done)</b></td><td>1.34s</td><td>Action 'Mark Done' dismissed notification from shade and updated task status</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Loud Alarm Clock Screen (Full-Screen Alarm)</b></td><td>3.41s</td><td>Full-screen Alarm UI: pulsating digital clock, glowing bell, system alarm ringtone, Dismiss & Snooze controls</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Mock Phone Call (Incoming Screen)</b></td><td>2.80s</td><td>Ringing phone audio, vibration, pulsing avatar, Answer & Decline buttons</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Active Call & Text-To-Speech (TTS)</b></td><td>2.90s</td><td>Ringtone stopped, call timer running, TTS speaking reminder aloud</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Call Teardown & Resource Release</b></td><td>0.59s</td><td>Clean audio teardown, vibrator cancelled, activity dismissed</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>App Widgets Registration</b></td><td>0.09s</td><td>TaskWidget (4x2), NoteWidget (4x2), QuickActionWidget (4x1)</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>App Widget Interactive Broadcast</b></td><td>0.59s</td><td>Broadcast ACTION_TOGGLE_TASK_STATUS triggered reactive Room update and Widget refresh</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Data Backup & Export Engine</b></td><td>0.19s</td><td>Full JSON & Text Backup verified: 4 tasks, 1 notes, 3 habits, 0 projects</td></tr>
+<tr><td><span class="badge-pass">PASS</span></td><td><b>Logcat Zero-Crash Verification</b></td><td>2.54s</td><td>Zero fatal exceptions or crashes during the entire test suite</td></tr>
+    </table>
+    <h2>Visual Screenshots Captured</h2>
+    <div class="gallery">
+        <div class="gallery-card">
+            <img src="shots\01_home_screen.png" alt="Home Screen & Overview">
+            <div class="gallery-title">Home Screen & Overview</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\02_todos_screen.png" alt="Todos Screen & Filters">
+            <div class="gallery-title">Todos Screen & Filters</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\02b_eisenhower_matrix.png" alt="Todos Screen: Eisenhower 2x2 Matrix">
+            <div class="gallery-title">Todos Screen: Eisenhower 2x2 Matrix</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\03_calendar_grid.png" alt="Calendar Grid & View Modes">
+            <div class="gallery-title">Calendar Grid & View Modes</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\03b_calendar_work_week.png" alt="Calendar: Work Week & Day View Modes">
+            <div class="gallery-title">Calendar: Work Week & Day View Modes</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\04_notes_screen.png" alt="Notes Screen & Organization">
+            <div class="gallery-title">Notes Screen & Organization</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\05_projects_screen.png" alt="Projects Screen & Statistics">
+            <div class="gallery-title">Projects Screen & Statistics</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\05b_settings_screen.png" alt="Settings & Customization Screen">
+            <div class="gallery-title">Settings & Customization Screen</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\06_task_creation_sheet.png" alt="Task Creation & 3-Alert Selector">
+            <div class="gallery-title">Task Creation & 3-Alert Selector</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\07_note_fullscreen_editor.png" alt="Full-Screen Note Canvas (No Popups)">
+            <div class="gallery-title">Full-Screen Note Canvas (No Popups)</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\08_focus_mode_dialog.png" alt="Focus Mode (Pomodoro Timer)">
+            <div class="gallery-title">Focus Mode (Pomodoro Timer)</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\09_alarm_clock_screen.png" alt="Loud Alarm Clock Screen (Full-Screen Alarm)">
+            <div class="gallery-title">Loud Alarm Clock Screen (Full-Screen Alarm)</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\10_incoming_mock_call.png" alt="Mock Phone Call (Incoming Screen)">
+            <div class="gallery-title">Mock Phone Call (Incoming Screen)</div>
+        </div>
+        <div class="gallery-card">
+            <img src="shots\11_call_connected_tts.png" alt="Active Call & Text-To-Speech (TTS)">
+            <div class="gallery-title">Active Call & Text-To-Speech (TTS)</div>
+        </div>
+    </div>
+</body>
+</html>

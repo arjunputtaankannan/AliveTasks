@@ -1,515 +1,1171 @@
 package com.example.alivetasks.ui.screens
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
-import com.example.alivetasks.ui.TaskItem
-import com.google.accompanist.swiperefresh.SwipeRefresh
-import com.google.accompanist.swiperefresh.rememberSwipeRefreshState
-import com.example.alivetasks.DateUtils
-import com.example.alivetasks.GroupByOption
-import android.util.Log
+import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.TaskCardItem
+import com.example.alivetasks.util.TaskNaturalLanguageParser
+import kotlinx.coroutines.delay
+import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+enum class TaskQuickFilter {
+    ALL, TODAY, UPCOMING, NO_DATE, COMPLETED
+}
+
+enum class TasksLayoutMode {
+    LIST, EISENHOWER, KANBAN
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TasksScreen(
     mainViewModel: MainViewModel,
-    groupedTasks: Map<String, List<TaskWithRelatedNames>>,
-    plans: List<PlanWithGoalName>,
-    onTaskStatusChange: (String, Boolean) -> Unit,
+    projects: List<Project>,
+    onTaskStatusChange: (taskId: String, isDone: Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
-    onAddTaskClicked: () -> Unit
+    onAddTaskClicked: () -> Unit,
+    autoFocusQuickAdd: Boolean = false,
+    onAutoFocusHandled: () -> Unit = {},
+    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> }
 ) {
-    val isSyncingTasks = mainViewModel.isSyncingTasks.value
-    val swipeRefreshState = rememberSwipeRefreshState(isRefreshing = isSyncingTasks)
-    var showFilterSheet by remember { mutableStateOf(false) }
-    val filterSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var showGroupByMenu by remember { mutableStateOf(false) }
-    val currentGroupByOption by mainViewModel.groupByOption.collectAsState()
-    val groupByOptions = remember { GroupByOption.entries.toTypedArray() }
-    val expandedStateMap = remember { mutableStateMapOf<String, Boolean>() }
+    val layoutModeStr by mainViewModel.todosLayoutMode.collectAsStateWithLifecycle()
+    val layoutMode = remember(layoutModeStr) {
+        try {
+            TasksLayoutMode.valueOf(layoutModeStr)
+        } catch (e: Exception) {
+            TasksLayoutMode.LIST
+        }
+    }
 
-    LaunchedEffect(showFilterSheet, filterSheetState) {
-        if (showFilterSheet) {
+    val quickFilterStr by mainViewModel.todosQuickFilter.collectAsStateWithLifecycle()
+    val quickFilter = remember(quickFilterStr) {
+        try {
+            TaskQuickFilter.valueOf(quickFilterStr)
+        } catch (e: Exception) {
+            TaskQuickFilter.ALL
+        }
+    }
+
+    var selectedProjectIdFilter by remember { mutableStateOf<String?>(null) }
+    val quickAddFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(autoFocusQuickAdd) {
+        if (autoFocusQuickAdd) {
+            delay(150)
             try {
-                filterSheetState.show()
-            } catch (e: Exception) {
-                Log.e("TasksScreen", "Error calling filterSheetState.show()", e)
-            }
+                quickAddFocusRequester.requestFocus()
+            } catch (e: Exception) {}
+            onAutoFocusHandled()
+        }
+    }
+
+    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
+    val upcomingTasks by mainViewModel.upcomingTasks.collectAsStateWithLifecycle()
+    val tasksNoDueDate by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
+    val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
+    val overdueTasks by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
+
+    val currentTasks = remember(quickFilter, selectedProjectIdFilter, allTasks, todayTasks, upcomingTasks, tasksNoDueDate) {
+        val baseList = when (quickFilter) {
+            TaskQuickFilter.ALL -> allTasks.filter { it.task.status != "Done" }
+            TaskQuickFilter.TODAY -> todayTasks.filter { it.task.status != "Done" }
+            TaskQuickFilter.UPCOMING -> upcomingTasks.filter { it.task.status != "Done" }
+            TaskQuickFilter.NO_DATE -> tasksNoDueDate.filter { it.task.status != "Done" }
+            TaskQuickFilter.COMPLETED -> allTasks.filter { it.task.status == "Done" }
+        }
+        if (selectedProjectIdFilter == null) {
+            baseList
         } else {
-            if (filterSheetState.isVisible) {
-                try {
-                    filterSheetState.hide()
-                } catch (e: Exception) {
-                    Log.e("TasksScreen", "Error calling filterSheetState.hide()", e)
+            baseList.filter { it.task.projectId == selectedProjectIdFilter }
+        }
+    }
+
+    val (totalCount, doneCount) = remember(allTasks) {
+        Pair(allTasks.size, allTasks.count { it.task.status == "Done" })
+    }
+
+    Scaffold { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+                .padding(horizontal = 16.dp)
+        ) {
+            // Header Row: Screen Title & 3-Dot Layout Switcher Menu
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = when (layoutMode) {
+                            TasksLayoutMode.LIST -> "Tasks"
+                            TasksLayoutMode.EISENHOWER -> "Eisenhower Matrix"
+                            TasksLayoutMode.KANBAN -> "Kanban Board"
+                        },
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                    Text(
+                        text = "${currentTasks.size} tasks active",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+
+                TasksViewMenu(
+                    currentMode = layoutMode,
+                    onSelectMode = { mainViewModel.updateTodosLayoutMode(it.name) }
+                )
+            }
+
+            // Overdue Tasks Warning Banner (Things 3 / Todoist style)
+            if (overdueTasks.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Column {
+                                Text(
+                                    text = "${overdueTasks.size} overdue tasks",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    text = "From previous days",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { mainViewModel.rescheduleOverdueTasksToToday() },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Text("Reschedule to Today", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Main Content Area
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                when (layoutMode) {
+                    TasksLayoutMode.EISENHOWER -> {
+                        EisenhowerMatrixView(
+                            allTasks = allTasks,
+                            onStatusToggle = onTaskStatusChange,
+                            onEditTask = onEditTask,
+                            onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                            onAddNewTaskForPriority = { prio, isToday ->
+                                mainViewModel.createTask(
+                                    name = "New Task",
+                                    description = null,
+                                    startDate = if (isToday) LocalDate.now().toString() else null,
+                                    endDate = null,
+                                    projectId = null,
+                                    priority = prio
+                                )
+                            }
+                        )
+                    }
+
+                    TasksLayoutMode.KANBAN -> {
+                        KanbanContentView(
+                            allTasks = allTasks,
+                            onStatusChange = { taskId, newStatus ->
+                                mainViewModel.updateTaskStatusDirect(taskId, newStatus)
+                            },
+                            onEditTask = onEditTask,
+                            onAddNewTaskInStatus = { status ->
+                                mainViewModel.createTask(
+                                    name = "New Task",
+                                    description = null,
+                                    startDate = LocalDate.now().toString(),
+                                    endDate = null,
+                                    projectId = null,
+                                    priority = "Medium",
+                                    status = status
+                                )
+                            }
+                        )
+                    }
+
+                    TasksLayoutMode.LIST -> {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // Smart Filter Chips (FlowRow wraps pills so they fit cleanly)
+                            FlowRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                FilterChip(
+                                    selected = quickFilter == TaskQuickFilter.ALL,
+                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.ALL.name) },
+                                    label = { Text("Active (${allTasks.count { it.task.status != "Done" }})") }
+                                )
+                                FilterChip(
+                                    selected = quickFilter == TaskQuickFilter.TODAY,
+                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.TODAY.name) },
+                                    label = { Text("Today (${todayTasks.count { it.task.status != "Done" }})") }
+                                )
+                                FilterChip(
+                                    selected = quickFilter == TaskQuickFilter.UPCOMING,
+                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.UPCOMING.name) },
+                                    label = { Text("Upcoming (${upcomingTasks.count { it.task.status != "Done" }})") }
+                                )
+                                FilterChip(
+                                    selected = quickFilter == TaskQuickFilter.NO_DATE,
+                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.NO_DATE.name) },
+                                    label = { Text("Inbox (${tasksNoDueDate.count { it.task.status != "Done" }})") }
+                                )
+                                FilterChip(
+                                    selected = quickFilter == TaskQuickFilter.COMPLETED,
+                                    onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.COMPLETED.name) },
+                                    label = { Text("Done ($doneCount)") }
+                                )
+                            }
+
+                            // Project Filter Chips (FlowRow wraps project pills)
+                            if (projects.isNotEmpty()) {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = selectedProjectIdFilter == null,
+                                        onClick = { selectedProjectIdFilter = null },
+                                        label = { Text("All Projects") }
+                                    )
+                                    projects.forEach { project ->
+                                        FilterChip(
+                                            selected = selectedProjectIdFilter == project.id,
+                                            onClick = {
+                                                selectedProjectIdFilter =
+                                                    if (selectedProjectIdFilter == project.id) null else project.id
+                                            },
+                                            label = { Text(project.name) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Task List with Subtasks & Focus Timer
+                            if (currentTasks.isEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(56.dp),
+                                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                                        )
+                                        Text(
+                                            text = if (quickFilter == TaskQuickFilter.COMPLETED) "No completed tasks yet" else "All tasks caught up!",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.outline
+                                        )
+                                        Text(
+                                            text = "Type below or tap + to create a task",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                    contentPadding = PaddingValues(bottom = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    items(currentTasks, key = { it.task.id }) { taskWithProject ->
+                                        TaskCardItem(
+                                            taskWithProject = taskWithProject,
+                                            onStatusToggle = onTaskStatusChange,
+                                            onClick = { onEditTask(taskWithProject) },
+                                            onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                                            onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Quick Add Input Bar AT BOTTOM (Unified with Bottom Navbar Plus Button)
+            QuickAddTaskInputBar(
+                projects = projects,
+                focusRequester = quickAddFocusRequester,
+                onQuickAddStateChanged = onQuickAddStateChanged,
+                onAddTask = { cleanTitle, dueDate, projectId, priority, reminderTimeMillis ->
+                    mainViewModel.createTask(
+                        name = cleanTitle,
+                        description = null,
+                        startDate = dueDate,
+                        endDate = null,
+                        projectId = projectId,
+                        priority = priority,
+                        reminderTimeMillis = reminderTimeMillis
+                    )
+                }
+            )
+        }
+    }
+}
+
+// -------------------------------------------------------------
+// 3-DOT LAYOUT SWITCHER MENU (List, Eisenhower, Kanban)
+// -------------------------------------------------------------
+@Composable
+private fun TasksViewMenu(
+    currentMode: TasksLayoutMode,
+    onSelectMode: (TasksLayoutMode) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = "Switch Layout")
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            DropdownMenuItem(
+                text = { Text("List View") },
+                leadingIcon = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.List,
+                        contentDescription = null,
+                        tint = if (currentMode == TasksLayoutMode.LIST) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = if (currentMode == TasksLayoutMode.LIST) {
+                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                } else null,
+                onClick = {
+                    onSelectMode(TasksLayoutMode.LIST)
+                    expanded = false
+                }
+            )
+
+            DropdownMenuItem(
+                text = { Text("Eisenhower Matrix") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.GridView,
+                        contentDescription = null,
+                        tint = if (currentMode == TasksLayoutMode.EISENHOWER) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = if (currentMode == TasksLayoutMode.EISENHOWER) {
+                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                } else null,
+                onClick = {
+                    onSelectMode(TasksLayoutMode.EISENHOWER)
+                    expanded = false
+                }
+            )
+
+            DropdownMenuItem(
+                text = { Text("Kanban Board") },
+                leadingIcon = {
+                    Icon(
+                        Icons.Default.TableChart,
+                        contentDescription = null,
+                        tint = if (currentMode == TasksLayoutMode.KANBAN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                },
+                trailingIcon = if (currentMode == TasksLayoutMode.KANBAN) {
+                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                } else null,
+                onClick = {
+                    onSelectMode(TasksLayoutMode.KANBAN)
+                    expanded = false
+                }
+            )
+        }
+    }
+}
+
+// -------------------------------------------------------------
+// NOTION-STYLE KANBAN VIEW (Not started, In progress, Completed)
+// -------------------------------------------------------------
+@Composable
+private fun KanbanContentView(
+    allTasks: List<TaskWithRelatedNames>,
+    onStatusChange: (taskId: String, newStatus: String) -> Unit,
+    onEditTask: (TaskWithRelatedNames) -> Unit,
+    onAddNewTaskInStatus: (String) -> Unit
+) {
+    val notStartedTasks = remember(allTasks) {
+        allTasks.filter { it.task.status == "Not started" || (it.task.status != "In progress" && it.task.status != "Done") }
+    }
+    val inProgressTasks = remember(allTasks) {
+        allTasks.filter { it.task.status == "In progress" }
+    }
+    val completedTasks = remember(allTasks) {
+        allTasks.filter { it.task.status == "Done" }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .horizontalScroll(rememberScrollState())
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Column 1: Not started
+        KanbanColumn(
+            title = "Not started",
+            badgeColor = MaterialTheme.colorScheme.surfaceVariant,
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            tasks = notStartedTasks,
+            onAddTask = { onAddNewTaskInStatus("Not started") },
+            onMoveTask = onStatusChange,
+            onEditTask = onEditTask
+        )
+
+        // Column 2: In progress
+        KanbanColumn(
+            title = "In progress",
+            badgeColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+            textColor = MaterialTheme.colorScheme.primary,
+            tasks = inProgressTasks,
+            onAddTask = { onAddNewTaskInStatus("In progress") },
+            onMoveTask = onStatusChange,
+            onEditTask = onEditTask
+        )
+
+        // Column 3: Completed
+        KanbanColumn(
+            title = "Completed",
+            badgeColor = Color(0xFF10B981).copy(alpha = 0.18f),
+            textColor = Color(0xFF10B981),
+            tasks = completedTasks,
+            onAddTask = { onAddNewTaskInStatus("Done") },
+            onMoveTask = onStatusChange,
+            onEditTask = onEditTask
+        )
+    }
+}
+
+@Composable
+private fun KanbanColumn(
+    title: String,
+    badgeColor: Color,
+    textColor: Color,
+    tasks: List<TaskWithRelatedNames>,
+    onAddTask: () -> Unit,
+    onMoveTask: (taskId: String, newStatus: String) -> Unit,
+    onEditTask: (TaskWithRelatedNames) -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .width(280.dp)
+            .fillMaxHeight(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp)
+        ) {
+            // Column Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = badgeColor
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = textColor
+                        )
+                        Text(
+                            text = "${tasks.size}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = textColor.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onAddTask,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add task to $title",
+                        tint = MaterialTheme.colorScheme.outline,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Task cards list
+            if (tasks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No tasks",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 8.dp)
+                ) {
+                    items(tasks, key = { it.task.id }) { taskWithProject ->
+                        KanbanTaskCard(
+                            taskWithProject = taskWithProject,
+                            currentColumn = title,
+                            onMoveTask = onMoveTask,
+                            onClick = { onEditTask(taskWithProject) }
+                        )
+                    }
                 }
             }
         }
     }
+}
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Tasks") },
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KanbanTaskCard(
+    taskWithProject: TaskWithRelatedNames,
+    currentColumn: String,
+    onMoveTask: (taskId: String, newStatus: String) -> Unit,
+    onClick: () -> Unit
+) {
+    val task = taskWithProject.task
+    val isDone = currentColumn == "Completed" || task.status == "Done"
+    val todayStr = remember { LocalDate.now().toString() }
+    val isOverdue = !isDone && !task.dueStartDate.isNullOrBlank() && task.dueStartDate < todayStr
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+        shadowElevation = 1.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(10.dp)
+        ) {
+            // Task Title
+            Text(
+                text = task.taskName,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (isDone) TextDecoration.LineThrough else null
+                ),
+                color = if (isDone) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
-        },
-        floatingActionButton = {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+
+            // Chips: Priority, Due Date, Project, Subtasks
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Box {
-                    SmallFloatingActionButton(
-                        onClick = { showGroupByMenu = true },
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                // Priority Chip
+                val (prioColor, prioBg) = when (task.priority.lowercase()) {
+                    "high" -> Pair(Color(0xFFEF4444), Color(0xFFEF4444).copy(alpha = 0.15f))
+                    "medium" -> Pair(Color(0xFFF59E0B), Color(0xFFF59E0B).copy(alpha = 0.15f))
+                    else -> Pair(Color(0xFF3B82F6), Color(0xFF3B82F6).copy(alpha = 0.15f))
+                }
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = prioBg
+                ) {
+                    Text(
+                        text = task.priority,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                        color = prioColor,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
+                // Due Date Chip
+                if (!task.dueStartDate.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isOverdue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                     ) {
-                        Icon(Icons.Filled.MoreVert, "Group By")
-                    }
-                    DropdownMenu(
-                        expanded = showGroupByMenu,
-                        onDismissRequest = { showGroupByMenu = false },
-                        modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).clip(RoundedCornerShape(12.dp))
-                    ) {
-                        groupByOptions.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }) },
-                                onClick = {
-                                    mainViewModel.setGroupByOption(option)
-                                    showGroupByMenu = false
-                                },
-                                modifier = Modifier.clip(RoundedCornerShape(12.dp)),
-                                trailingIcon = if (currentGroupByOption == option) {
-                                    {
-                                        Icon(
-                                            Icons.Filled.Check,
-                                            contentDescription = "Selected",
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                } else null
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarToday,
+                                contentDescription = null,
+                                tint = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Text(
+                                text = task.dueStartDate,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
                 }
-                SmallFloatingActionButton(
-                    onClick = { showFilterSheet = true },
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                ) {
-                    Icon(Icons.Filled.FilterList, "Filter Tasks")
-                }
-                FloatingActionButton(
-                    onClick = onAddTaskClicked,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    Icon(Icons.Filled.Add, "Add task")
-                }
-            }
-        }
-    ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-            SwipeRefresh(
-                state = swipeRefreshState,
-                onRefresh = { mainViewModel.triggerFullSyncTasks() },
-                modifier = Modifier.fillMaxSize()
-            ) {
-                if (groupedTasks.isEmpty() && !isSyncingTasks) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 32.dp, vertical = 64.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+
+                // Project Chip
+                if (!taskWithProject.projectName.isNullOrBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Inbox,
-                            contentDescription = "No tasks",
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Text(
+                                text = taskWithProject.projectName,
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.outline,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Subtasks checklist indicator
+                if (task.totalSubtasksCount > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    ) {
                         Text(
-                            text = "No tasks found.\nPull down to refresh or add a new task.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            text = "${task.completedSubtasksCount}/${task.totalSubtasksCount} subtasks",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            top = 8.dp,
-                            bottom = 72.dp, 
-                            start = 16.dp,
-                            end = 16.dp
-                        ),
-                    ) {
-                        groupedTasks.forEach { (groupTitle, tasksInGroup) ->
-                            if (tasksInGroup.isNotEmpty()) {
-                                if (currentGroupByOption != GroupByOption.NONE) {
-                                    expandedStateMap.putIfAbsent(groupTitle, true)
-                                    item {
-                                        Row(
-                                            modifier = Modifier
-                                                .padding(vertical = 4.dp) 
-                                                .background(
-                                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                                    shape = RoundedCornerShape(99.dp)
-                                                )
-                                                .clip(RoundedCornerShape(99.dp))
-                                                .clickable { expandedStateMap[groupTitle] = !(expandedStateMap[groupTitle] ?: true) }
-                                                .padding(horizontal = 12.dp, vertical = 4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = groupTitle,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
-                                if (currentGroupByOption == GroupByOption.NONE || (expandedStateMap[groupTitle] == true)) {
-                                    items(tasksInGroup, key = { it.task.id }) { taskWithNames ->
-                                        TaskItem(
-                                            task = taskWithNames.task,
-                                            onTaskStatusChange = onTaskStatusChange,
-                                            onEditRequest = { onEditTask(taskWithNames) }
-                                        )
-                                    }
-                                }
-                                if (currentGroupByOption != GroupByOption.NONE && groupedTasks.size > 1 && groupTitle != groupedTasks.keys.last()) {
-                                    item { Spacer(modifier = Modifier.height(16.dp)) }
-                                }
-                            }
+                }
+            }
+
+            // Quick Move Transition Buttons
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when (currentColumn) {
+                    "Not started" -> {
+                        OutlinedButton(
+                            onClick = { onMoveTask(task.id, "In progress") },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Start →", fontSize = 11.sp)
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        FilledTonalButton(
+                            onClick = { onMoveTask(task.id, "Done") },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("✓ Done", fontSize = 11.sp)
+                        }
+                    }
+                    "In progress" -> {
+                        OutlinedButton(
+                            onClick = { onMoveTask(task.id, "Not started") },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("← To Do", fontSize = 11.sp)
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        FilledTonalButton(
+                            onClick = { onMoveTask(task.id, "Done") },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("Done ✓", fontSize = 11.sp)
+                        }
+                    }
+                    "Completed" -> {
+                        OutlinedButton(
+                            onClick = { onMoveTask(task.id, "In progress") },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(28.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text("← Reopen", fontSize = 11.sp)
                         }
                     }
                 }
             }
         }
     }
+}
 
-    if (showFilterSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showFilterSheet = false },
-            sheetState = filterSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-            dragHandle = null
-        ) {
-            FilterBottomSheetContent(
-                plans = plans,
-                currentFilterStartDate = mainViewModel.filterStartDate.collectAsState().value,
-                currentFilterEndDate = mainViewModel.filterEndDate.collectAsState().value,
-                currentFilterStatus = mainViewModel.filterStatus.collectAsState().value,
-                currentFilterPriority = mainViewModel.filterPriority.collectAsState().value,
-                currentFilterPlanId = mainViewModel.filterPlanId.collectAsState().value,
-                onDismissRequest = { showFilterSheet = false },
-                onApplyFilters = {
-                    startDate, endDate, status, priority, planId ->
-                    mainViewModel.setFilterDateRange(startDate, endDate)
-                    mainViewModel.setFilterStatus(status)
-                    mainViewModel.setFilterPriority(priority)
-                    mainViewModel.setFilterPlanId(planId)
-                    showFilterSheet = false
-                },
-                onClearFilters = {
-                    mainViewModel.clearTaskFilters()
-                    showFilterSheet = false
-                }
+// -------------------------------------------------------------
+// EISENHOWER MATRIX 2x2 COMPONENT (Urgent vs Important)
+// -------------------------------------------------------------
+@Composable
+private fun EisenhowerMatrixView(
+    allTasks: List<TaskWithRelatedNames>,
+    onStatusToggle: (String, Boolean) -> Unit,
+    onEditTask: (TaskWithRelatedNames) -> Unit,
+    onStartFocus: (TaskWithRelatedNames) -> Unit,
+    onAddNewTaskForPriority: (priority: String, isToday: Boolean) -> Unit
+) {
+    val todayStr = remember { LocalDate.now().toString() }
+    val activeTasks = remember(allTasks) { allTasks.filter { it.task.status != "Done" } }
+
+    // Q1: Do First (Urgent & Important)
+    val q1Tasks = remember(activeTasks, todayStr) {
+        activeTasks.filter {
+            it.task.priority.equals("High", ignoreCase = true) &&
+                    (!it.task.dueStartDate.isNullOrBlank() && it.task.dueStartDate <= todayStr)
+        }
+    }
+
+    // Q2: Schedule (Important, Not Urgent)
+    val q2Tasks = remember(activeTasks, todayStr) {
+        activeTasks.filter {
+            (it.task.priority.equals("High", ignoreCase = true) && (it.task.dueStartDate.isNullOrBlank() || it.task.dueStartDate > todayStr)) ||
+                    (it.task.priority.equals("Medium", ignoreCase = true) && (it.task.dueStartDate.isNullOrBlank() || it.task.dueStartDate > todayStr))
+        }
+    }
+
+    // Q3: Delegate / Quick (Urgent, Not Important)
+    val q3Tasks = remember(activeTasks, todayStr) {
+        activeTasks.filter {
+            it.task.priority.equals("Low", ignoreCase = true) &&
+                    (!it.task.dueStartDate.isNullOrBlank() && it.task.dueStartDate <= todayStr)
+        }
+    }
+
+    // Q4: Backlog / Don't Do (Not Urgent, Not Important)
+    val q4Tasks = remember(activeTasks, todayStr) {
+        activeTasks.filter {
+            it.task.priority.equals("Low", ignoreCase = true) &&
+                    (it.task.dueStartDate.isNullOrBlank() || it.task.dueStartDate > todayStr)
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            EisenhowerQuadrantCard(
+                title = "Q1: DO FIRST",
+                bracketSubtitle = "(Urgent & Important)",
+                subtitle = "High priority due today or overdue",
+                accentColor = Color(0xFFEF4444),
+                tasks = q1Tasks,
+                onStatusToggle = onStatusToggle,
+                onEditTask = onEditTask,
+                onStartFocus = onStartFocus,
+                onAdd = { onAddNewTaskForPriority("High", true) }
+            )
+        }
+        item {
+            EisenhowerQuadrantCard(
+                title = "Q2: SCHEDULE",
+                bracketSubtitle = "(Important, Not Urgent)",
+                subtitle = "High/Medium priority for upcoming focus",
+                accentColor = MaterialTheme.colorScheme.primary,
+                tasks = q2Tasks,
+                onStatusToggle = onStatusToggle,
+                onEditTask = onEditTask,
+                onStartFocus = onStartFocus,
+                onAdd = { onAddNewTaskForPriority("High", false) }
+            )
+        }
+        item {
+            EisenhowerQuadrantCard(
+                title = "Q3: DELEGATE / QUICK",
+                bracketSubtitle = "(Urgent, Not Important)",
+                subtitle = "Low priority due today",
+                accentColor = Color(0xFFF59E0B),
+                tasks = q3Tasks,
+                onStatusToggle = onStatusToggle,
+                onEditTask = onEditTask,
+                onStartFocus = onStartFocus,
+                onAdd = { onAddNewTaskForPriority("Low", true) }
+            )
+        }
+        item {
+            EisenhowerQuadrantCard(
+                title = "Q4: BACKLOG",
+                bracketSubtitle = "(Not Urgent, Not Important)",
+                subtitle = "Low priority ideas or drop items",
+                accentColor = Color(0xFF64748B),
+                tasks = q4Tasks,
+                onStatusToggle = onStatusToggle,
+                onEditTask = onEditTask,
+                onStartFocus = onStartFocus,
+                onAdd = { onAddNewTaskForPriority("Low", false) }
             )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterBottomSheetContent(
-    plans: List<PlanWithGoalName>,
-    currentFilterStartDate: Long?,
-    currentFilterEndDate: Long?,
-    currentFilterStatus: String?,
-    currentFilterPriority: String?,
-    currentFilterPlanId: String?,
-    onDismissRequest: () -> Unit,
-    onApplyFilters: (startDate: Long?, endDate: Long?, status: String?, priority: String?, planId: String?) -> Unit,
-    onClearFilters: () -> Unit
+private fun EisenhowerQuadrantCard(
+    title: String,
+    bracketSubtitle: String,
+    subtitle: String,
+    accentColor: Color,
+    tasks: List<TaskWithRelatedNames>,
+    onStatusToggle: (String, Boolean) -> Unit,
+    onEditTask: (TaskWithRelatedNames) -> Unit,
+    onStartFocus: (TaskWithRelatedNames) -> Unit,
+    onAdd: () -> Unit
 ) {
-    var selectedStartDateMillis by remember { mutableStateOf(currentFilterStartDate) }
-    var selectedEndDateMillis by remember { mutableStateOf(currentFilterEndDate) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var datePickerTargetIsStart by remember { mutableStateOf(true) }
-
-    var status by remember { mutableStateOf(currentFilterStatus ?: "Any") }
-    var priority by remember { mutableStateOf(currentFilterPriority ?: "Any") }
-    var selectedPlanId by remember { mutableStateOf(currentFilterPlanId ?: "Any") }
-
-    val statusOptions = remember { listOf("Any", "Not started", "In progress", "Done") }
-    val priorityOptions = remember { listOf("Any", "Must Do", "Should Do", "Nice to Do", "Delegate", "Eliminate", "None") }
-    val planOptions = remember(plans) { listOf("Any", "None") + plans.map { it.plan.planName } }
-    val planDisplayToIdMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.planName to it.plan.id } }
-    val planIdToDisplayMap = remember(plans) { mapOf("Any" to "Any", "None" to "None") + plans.associate { it.plan.id to it.plan.planName } }
-    val scrollState = rememberScrollState()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
-            .imePadding()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f))
     ) {
-        Text(
-            "Filter Tasks", 
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 20.dp),
-            color = MaterialTheme.colorScheme.onSurface
-        )
         Column(
             modifier = Modifier
-                .weight(1f, fill = false) 
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(16.dp) 
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
-                            datePickerTargetIsStart = true
-                            showDatePicker = true
-                        }
-                ) {
-                    OutlinedTextField(
-                        value = DateUtils.formatMillisToDisplayDate(selectedStartDateMillis),
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = false,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Start Date") },
-                        shape = RoundedCornerShape(12.dp),
-                        trailingIcon = {
-                            if (selectedStartDateMillis != null) {
-                                IconButton(onClick = { selectedStartDateMillis = null }) {
-                                    Icon(Icons.Filled.Clear, "Clear Start Date")
-                                }
-                            }
-                        },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                            disabledBorderColor = MaterialTheme.colorScheme.outline,
-                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
-                            datePickerTargetIsStart = false
-                            showDatePicker = true
-                        }
-                ) {
-                    OutlinedTextField(
-                        value = DateUtils.formatMillisToDisplayDate(selectedEndDateMillis),
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = false,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("End Date") },
-                        shape = RoundedCornerShape(12.dp),
-                        trailingIcon = {
-                            if (selectedEndDateMillis != null) {
-                                IconButton(onClick = { selectedEndDateMillis = null }) {
-                                    Icon(Icons.Filled.Clear, "Clear End Date")
-                                }
-                            }
-                        },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                            disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                            disabledBorderColor = MaterialTheme.colorScheme.outline,
-                            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    )
-                }
-            }
-
-            if (showDatePicker) {
-                val initialSelectedDate = if(datePickerTargetIsStart) selectedStartDateMillis else selectedEndDateMillis
-                val datePickerState = rememberDatePickerState(
-                    initialSelectedDateMillis = initialSelectedDate ?: DateUtils.getTodayMillis(),
-                    yearRange = (2020..2030)
-                )
-                DatePickerDialog(
-                    onDismissRequest = { showDatePicker = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            val pickedDateMillis = datePickerState.selectedDateMillis
-                            if (datePickerTargetIsStart) {
-                                selectedStartDateMillis = pickedDateMillis
-                            } else {
-                                selectedEndDateMillis = pickedDateMillis
-                            }
-                            showDatePicker = false
-                        }) { Text("OK") }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-                    },
-                    colors = DatePickerDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp)
-                    )
-                ) {
-                    DatePicker(
-                        state = datePickerState,
-                        colors = DatePickerDefaults.colors(
-                            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                            titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            headlineContentColor = MaterialTheme.colorScheme.onSurface,
-                            weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            dayContentColor = MaterialTheme.colorScheme.onSurface,
-                            selectedDayContentColor = MaterialTheme.colorScheme.onPrimary,
-                            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                            todayContentColor = MaterialTheme.colorScheme.primary,
-                            todayDateBorderColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
-            }
-
-            FilterDropdown(label = "Status", options = statusOptions, selectedOption = status, onOptionSelected = { status = it })
-            FilterDropdown(label = "Priority", options = priorityOptions, selectedOption = priority, onOptionSelected = { priority = it })
-            FilterDropdown(
-                label = "Plan",
-                options = planOptions,
-                selectedOption = planIdToDisplayMap[selectedPlanId] ?: "Any",
-                onOptionSelected = { selectedPlanId = planDisplayToIdMap[it] ?: "Any" }
-            )
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedButton(
-                onClick = onClearFilters, 
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Clear")
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)){
-                OutlinedButton(
-                     onClick = onDismissRequest,
-                     shape = RoundedCornerShape(12.dp),
-                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Text("Cancel")
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = accentColor
+                    )
+                    Text(
+                        text = bracketSubtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = accentColor.copy(alpha = 0.85f)
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.outline
+                    )
                 }
-                Button(
-                    onClick = {
-                        val finalStatus = if (status == "Any") null else status
-                        val finalPriority = if (priority == "Any") null else priority
-                        val finalPlanId = if (selectedPlanId == "Any") null else if (selectedPlanId == "None") "None" else selectedPlanId
-                        
-                        onApplyFilters(selectedStartDateMillis, selectedEndDateMillis, finalStatus, finalPriority, finalPlanId)
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
-                ) {
-                    Text("Apply")
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = accentColor.copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = "${tasks.size} tasks",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = accentColor,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+
+                    IconButton(onClick = onAdd, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add to quadrant",
+                            tint = accentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            if (tasks.isEmpty()) {
+                Text(
+                    text = "No tasks in this quadrant",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tasks.forEach { taskItem ->
+                        TaskCardItem(
+                            taskWithProject = taskItem,
+                            onStatusToggle = onStatusToggle,
+                            onClick = { onEditTask(taskItem) },
+                            onStartFocus = onStartFocus
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+// -------------------------------------------------------------
+// QUICK ADD TASK INPUT BAR (Unified with Center Navbar Plus Button)
+// -------------------------------------------------------------
 @Composable
-fun FilterDropdown(label: String, options: List<String>, selectedOption: String, onOptionSelected: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
-        OutlinedTextField(
-            value = selectedOption,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(label) }, 
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.menuAnchor().fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
-                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp),
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                focusedTrailingIconColor = MaterialTheme.colorScheme.primary,
-                unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                focusedLabelColor = MaterialTheme.colorScheme.primary, 
-                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+private fun QuickAddTaskInputBar(
+    projects: List<Project>,
+    focusRequester: FocusRequester,
+    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> },
+    onAddTask: (cleanTitle: String, dueDate: String?, projectId: String?, priority: String, reminderTimeMillis: Long?) -> Unit
+) {
+    var quickAddText by remember { mutableStateOf("") }
+    val nlpResult = remember(quickAddText, projects) {
+        TaskNaturalLanguageParser.parse(quickAddText, projects)
+    }
+
+    val submitTask: () -> Unit = {
+        if (quickAddText.isNotBlank()) {
+            onAddTask(
+                nlpResult.cleanTitle,
+                nlpResult.dueDate,
+                nlpResult.projectId,
+                nlpResult.priority ?: "Medium",
+                nlpResult.reminderTimeMillis
             )
-        )
-        ExposedDropdownMenu(
-            expanded = expanded, 
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceColorAtElevation(8.dp)).exposedDropdownSize(true).clip(RoundedCornerShape(12.dp))
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option) },
-                    onClick = {
-                        onOptionSelected(option)
-                        expanded = false
+            quickAddText = ""
+        }
+    }
+
+    LaunchedEffect(quickAddText) {
+        onQuickAddStateChanged(quickAddText.isNotBlank(), submitTask)
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "quickTaskPulse")
+    val arrowOffset by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 4f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "arrowFloat"
+    )
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = if (quickAddText.isNotBlank()) BorderStroke(
+            1.5.dp,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+        ) else null
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextField(
+                    value = quickAddText,
+                    onValueChange = { quickAddText = it },
+                    placeholder = {
+                        Text(
+                            "Quick add task... (e.g. Call client tomorrow p1 #Work)",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.outline),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     },
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = { submitTask() }
+                    ),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
                 )
+            }
+
+            AnimatedVisibility(
+                visible = quickAddText.isNotBlank(),
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .offset(y = arrowOffset.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Tap (+) below or press Enter to add task",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .size(16.dp)
+                            .offset(y = arrowOffset.dp)
+                    )
+                }
             }
         }
     }

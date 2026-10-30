@@ -1,88 +1,228 @@
 package com.example.alivetasks
 
 import android.util.Log
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.alivetasks.data.model.Goal
-import com.example.alivetasks.data.model.Habit // Added Habit import
+import com.example.alivetasks.data.backup.DataBackupManager
+import com.example.alivetasks.data.model.Habit
+import com.example.alivetasks.data.model.Note
+import com.example.alivetasks.data.model.NoteWithRelatedNames
+import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
-import com.example.alivetasks.data.notion.model.PlanWithGoalName
-import com.example.alivetasks.data.notion.model.TaskWithRelatedNames
-import com.example.alivetasks.data.notion.repository.NotionRepository
-import com.example.alivetasks.data.notion.service.NotionDatabaseListItem
+import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.data.repository.AppRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import javax.inject.Inject
-import com.example.alivetasks.DateUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import java.io.File
 import java.text.ParseException
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Locale
 import java.util.TimeZone
-import java.util.UUID // Added UUID import
+import java.util.UUID
+import javax.inject.Inject
 
 enum class GroupByOption {
-    NONE, DATE, PLAN, STATUS, PRIORITY
+    NONE, DATE, PROJECT, STATUS, PRIORITY
+}
+
+enum class CalendarViewMode {
+    AGENDA, FULL_WEEK, MONTH_GRID
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val notionRepository: NotionRepository,
-    private val settingsRepository: SettingsRepository
+    private val appRepository: AppRepository,
+    private val settingsRepository: SettingsRepository,
+    private val dataBackupManager: DataBackupManager
 ) : ViewModel() {
 
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    companion object {
+        const val ENTITY_HOME = "home"
+        const val ENTITY_TODOS = "todos"
+        const val ENTITY_CALENDAR = "calendar"
+        const val ENTITY_NOTES = "notes"
+        const val ENTITY_PROJECTS = "projects"
+        const val ENTITY_SETTINGS = "settings"
+    }
 
-    private val _isSyncingGoals = mutableStateOf(false)
-    val isSyncingGoals: State<Boolean> = _isSyncingGoals
+    val defaultLaunchTab: StateFlow<String> = settingsRepository.defaultLaunchTabFlow
 
-    private val _isSyncingTasks = mutableStateOf(false)
-    val isSyncingTasks: State<Boolean> = _isSyncingTasks
-
-    private val _isSyncingPlans = mutableStateOf(false)
-    val isSyncingPlans: State<Boolean> = _isSyncingPlans
-
-    private val _selectedEntityType = MutableStateFlow(NotionRepository.ENTITY_HOME)
+    private val _selectedEntityType = MutableStateFlow(settingsRepository.defaultLaunchTabFlow.value)
     val selectedEntityType: StateFlow<String> = _selectedEntityType.asStateFlow()
+
+    fun setDefaultLaunchTab(tab: String) {
+        viewModelScope.launch {
+            settingsRepository.updateDefaultLaunchTab(tab)
+        }
+    }
+
+    fun updateTaskStatusDirect(taskId: String, status: String) {
+        viewModelScope.launch {
+            appRepository.updateTaskStatus(taskId, status)
+        }
+    }
 
     private val currentDateFlow = MutableStateFlow(LocalDate.now().toString())
 
-    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest { date ->
-        notionRepository.observeTasksDueWithRelatedNames(date)
+    // --- Tasks StateFlows (Optimized: single Room query with reactive in-memory derivation) ---
+    val allTasks: StateFlow<List<TaskWithRelatedNames>> = appRepository.observeAllTasks()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
+        tasks.filter { item ->
+            val start = item.task.dueStartDate
+            val end = item.task.dueEndDate
+            if (start.isNullOrBlank()) false
+            else if (!end.isNullOrBlank()) end < today
+            else start < today
+        }.sortedBy { it.task.dueStartDate }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
+        tasks.filter { item ->
+            val start = item.task.dueStartDate
+            val end = item.task.dueEndDate ?: start
+            !start.isNullOrBlank() && start <= today && (!end.isNullOrBlank() && today <= end)
+        }.sortedBy { it.task.dueStartDate }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
+        tasks.filter { item ->
+            val start = item.task.dueStartDate
+            !start.isNullOrBlank() && start > today
+        }.sortedBy { it.task.dueStartDate }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val tasksNoDueDate: StateFlow<List<TaskWithRelatedNames>> = allTasks.map { tasks ->
+        tasks.filter { it.task.dueStartDate.isNullOrBlank() }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val overdueTasks: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, todayStr ->
+        tasks.filter {
+            it.task.status != "Done" &&
+                    !it.task.dueStartDate.isNullOrBlank() &&
+                    it.task.dueStartDate < todayStr
+        }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    // --- Focus Mode (Pomodoro) Support ---
+    private val _activeFocusTask = MutableStateFlow<TaskWithRelatedNames?>(null)
+    val activeFocusTask: StateFlow<TaskWithRelatedNames?> = _activeFocusTask.asStateFlow()
+
+    fun setActiveFocusTask(task: TaskWithRelatedNames?) {
+        _activeFocusTask.value = task
+    }
+
+    // --- Calendar Support ---
+    private val _selectedCalendarDate = MutableStateFlow(LocalDate.now())
+    val selectedCalendarDate: StateFlow<LocalDate> = _selectedCalendarDate.asStateFlow()
+
+    val calendarViewMode: StateFlow<CalendarViewMode> = settingsRepository.calendarViewModeFlow
+        .map { modeStr ->
+            when (modeStr) {
+                "AGENDA" -> CalendarViewMode.AGENDA
+                "FULL_WEEK", "WORK_WEEK" -> CalendarViewMode.FULL_WEEK
+                else -> CalendarViewMode.MONTH_GRID
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), CalendarViewMode.MONTH_GRID)
+
+    val userName: StateFlow<String> = settingsRepository.userNameFlow
+    val hasPromptedName: StateFlow<Boolean> = settingsRepository.hasPromptedNameFlow
+
+    fun updateUserName(name: String) {
+        viewModelScope.launch {
+            settingsRepository.updateUserName(name)
+        }
+    }
+
+    fun setHasPromptedName(prompted: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHasPromptedName(prompted)
+        }
+    }
+
+    val datesWithTasks: StateFlow<Set<String>> = allTasks.map { list ->
+        list.mapNotNull { it.task.dueStartDate }.filter { it.isNotBlank() }.toSet()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptySet())
+
+    val tasksForSelectedCalendarDate: StateFlow<List<TaskWithRelatedNames>> = combine(
+        allTasks, _selectedCalendarDate
+    ) { tasks, date ->
+        val dateStr = date.toString()
+        tasks.filter { it.task.dueStartDate == dateStr }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest { date ->
-        notionRepository.observeTodayTasksWithRelatedNames(date)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    fun selectCalendarDate(date: LocalDate) {
+        _selectedCalendarDate.value = date
+    }
 
-    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = currentDateFlow.flatMapLatest { date ->
-        notionRepository.observeUpcomingTasksWithRelatedNames(date)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    fun setCalendarViewMode(mode: CalendarViewMode) {
+        viewModelScope.launch {
+            settingsRepository.updateCalendarViewMode(mode.name)
+        }
+    }
 
-    val tasksNoDueDate: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksNoDueDateWithRelatedNames()
+    // --- Persistent View Preferences ---
+    val todosLayoutMode: StateFlow<String> = settingsRepository.todosLayoutModeFlow
+    fun updateTodosLayoutMode(mode: String) {
+        viewModelScope.launch {
+            settingsRepository.updateTodosLayoutMode(mode)
+        }
+    }
+
+    val todosQuickFilter: StateFlow<String> = settingsRepository.todosQuickFilterFlow
+    fun updateTodosQuickFilter(filter: String) {
+        viewModelScope.launch {
+            settingsRepository.updateTodosQuickFilter(filter)
+        }
+    }
+
+    // --- Projects StateFlows ---
+    val projectsWithStats: StateFlow<List<ProjectWithStats>> = appRepository.observeProjectsWithStats()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    private val _allTasks: StateFlow<List<TaskWithRelatedNames>> = notionRepository.observeTasksWithRelatedNames()
+    val projects: StateFlow<List<Project>> = appRepository.observeProjects()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val goals: StateFlow<List<Goal>> = notionRepository.observeGoals()
+    // --- Notes StateFlows ---
+    private val _noteSearchQuery = MutableStateFlow("")
+    val noteSearchQuery: StateFlow<String> = _noteSearchQuery.asStateFlow()
+
+    @OptIn(FlowPreview::class)
+    val notes: StateFlow<List<NoteWithRelatedNames>> = _noteSearchQuery
+        .debounce(250L)
+        .distinctUntilChanged()
+        .flatMapLatest { query ->
+            if (query.isBlank()) {
+                appRepository.observeAllNotes()
+            } else {
+                appRepository.searchNotes(query.trim())
+            }
+        }
+        .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val plans: StateFlow<List<PlanWithGoalName>> = notionRepository.observePlansWithGoalName()
+    // --- Habits StateFlow ---
+    val habits: StateFlow<List<Habit>> = appRepository.observeHabits()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    // Added Habits StateFlow
-    val habits: StateFlow<List<Habit>> = notionRepository.observeHabits()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
+    // --- Theme & Settings ---
     val themePreference: StateFlow<String> = settingsRepository.themePreferenceFlow
         .stateIn(
             scope = viewModelScope,
@@ -90,12 +230,29 @@ class MainViewModel @Inject constructor(
             initialValue = ThemePreference.SYSTEM.value
         )
 
-    val lastSyncTime: StateFlow<Long?> = settingsRepository.lastSettingsFullSyncTimeFlow
+    val accentColorHex: StateFlow<String> = settingsRepository.accentColorHexFlow
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = null
+            initialValue = "#2563EB"
         )
+
+    fun updateAccentColorHex(hex: String) {
+        viewModelScope.launch {
+            settingsRepository.updateAccentColorHex(hex)
+        }
+    }
+
+    // --- Backup & Export Helpers ---
+    suspend fun exportBackupJson(): Pair<String, File?> = dataBackupManager.exportBackupJson()
+
+    suspend fun restoreFromJson(json: String): String = dataBackupManager.restoreFromJson(json)
+
+    suspend fun exportReadableText(): Pair<String, File?> = dataBackupManager.exportReadableText()
+
+    suspend fun exportTasksCsv(): Pair<String, File?> = dataBackupManager.exportTasksCsv()
+
+    fun shareExport(title: String, content: String) = dataBackupManager.shareText(title, content)
 
     private val _filterStartDate = MutableStateFlow<Long?>(null)
     val filterStartDate: StateFlow<Long?> = _filterStartDate.asStateFlow()
@@ -109,17 +266,39 @@ class MainViewModel @Inject constructor(
     private val _filterPriority = MutableStateFlow<String?>(null)
     val filterPriority: StateFlow<String?> = _filterPriority.asStateFlow()
 
-    private val _filterPlanId = MutableStateFlow<String?>(null)
-    val filterPlanId: StateFlow<String?> = _filterPlanId.asStateFlow()
+    private val _filterProjectId = MutableStateFlow<String?>(null)
+    val filterProjectId: StateFlow<String?> = _filterProjectId.asStateFlow()
 
     private val _groupByOption = MutableStateFlow(GroupByOption.NONE)
     val groupByOption: StateFlow<GroupByOption> = _groupByOption.asStateFlow()
 
-    private val _notionApiToken = MutableStateFlow(notionRepository.getNotionApiToken())
-    val notionApiToken: StateFlow<String?> = _notionApiToken.asStateFlow()
+    init {
+        viewModelScope.launch {
+            settingsRepository.filterStartDateFlow.collect { _filterStartDate.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterEndDateFlow.collect { _filterEndDate.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterStatusFlow.collect { _filterStatus.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterPriorityFlow.collect { _filterPriority.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.filterProjectIdFlow.collect { _filterProjectId.value = it }
+        }
+        viewModelScope.launch {
+            settingsRepository.groupByOptionFlow.collect { groupByOptionString ->
+                _groupByOption.value = groupByOptionString?.let {
+                    try { GroupByOption.valueOf(it) } catch (e: Exception) { GroupByOption.NONE }
+                } ?: GroupByOption.NONE
+            }
+        }
+    }
 
     val groupedAndFilteredTasks: StateFlow<Map<String, List<TaskWithRelatedNames>>> = combine(
-        _allTasks, _filterStartDate, _filterEndDate, _filterStatus, _filterPriority, _filterPlanId, _groupByOption
+        allTasks, _filterStartDate, _filterEndDate, _filterStatus, _filterPriority, _filterProjectId, _groupByOption
     ) { flows ->
         @Suppress("UNCHECKED_CAST")
         val tasks = flows[0] as List<TaskWithRelatedNames>
@@ -132,7 +311,7 @@ class MainViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val priority = flows[4] as String?
         @Suppress("UNCHECKED_CAST")
-        val planId = flows[5] as String?
+        val projectId = flows[5] as String?
         @Suppress("UNCHECKED_CAST")
         val groupBy = flows[6] as GroupByOption
 
@@ -152,17 +331,17 @@ class MainViewModel @Inject constructor(
             }
             val matchesStatus = status == null || task.status == status
             val matchesPriority = priority == null || task.priority == priority
-            val matchesPlan = planId == null || task.planId == planId
-            matchesDate && matchesStatus && matchesPriority && matchesPlan
+            val matchesProject = projectId == null || task.projectId == projectId
+            matchesDate && matchesStatus && matchesPriority && matchesProject
         }
 
         when (groupBy) {
-            GroupByOption.NONE -> mapOf("All Tasks" to filtered.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) })
+            GroupByOption.NONE -> mapOf("All Tasks" to filtered.sortedByDescending { it.task.createdTime })
             GroupByOption.DATE -> filtered.groupBy { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it.task.dueStartDate)) }
-                .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
+                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
                 .toSortedMap(compareByDescending { displayDateKey ->
                     if (displayDateKey == "Not set") {
-                        Long.MAX_VALUE
+                        Long.MIN_VALUE
                     } else {
                         val parser = SimpleDateFormat("MMM dd, yyyy", Locale.US).apply {
                             timeZone = TimeZone.getDefault()
@@ -170,147 +349,217 @@ class MainViewModel @Inject constructor(
                         try {
                             parser.parse(displayDateKey)?.time ?: Long.MIN_VALUE
                         } catch (e: ParseException) {
-                            Log.e("MainViewModel", "Error parsing display date key for sorting: $displayDateKey", e)
                             Long.MIN_VALUE
                         }
                     }
                 })
-            GroupByOption.PLAN -> filtered.groupBy { it.planName ?: "No Plan" }
-                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
-                 .toSortedMap()
-            GroupByOption.STATUS -> filtered.groupBy { it.task.status ?: "No Status" }
-                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
-                 .toSortedMap()
-            GroupByOption.PRIORITY -> filtered.groupBy { it.task.priority ?: "No Priority" }
-                 .mapValues { entry -> entry.value.sortedByDescending { DateUtils.parseUTCStringToMillis(it.task.dueStartDate ?: it.task.createdTime) }}
-                 .toSortedMap()
+            GroupByOption.PROJECT -> filtered.groupBy { it.projectName ?: "No Project" }
+                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
+                .toSortedMap()
+            GroupByOption.STATUS -> filtered.groupBy { it.task.status }
+                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
+                .toSortedMap()
+            GroupByOption.PRIORITY -> filtered.groupBy { it.task.priority }
+                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
+                .toSortedMap()
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
-
-    private val _isNotionTokenAvailable = MutableStateFlow(notionRepository.isTokenAvailable())
-    val isNotionTokenAvailable: StateFlow<Boolean> = _isNotionTokenAvailable.asStateFlow()
-
-    private val _availableDatabases = MutableStateFlow<List<NotionDatabaseListItem>>(emptyList())
-    val availableDatabases: StateFlow<List<NotionDatabaseListItem>> = _availableDatabases.asStateFlow()
-
-    val goalsDatabaseId: StateFlow<String?> = notionRepository.goalsDatabaseId
-    val plansDatabaseId: StateFlow<String?> = notionRepository.plansDatabaseId
-    val tasksDatabaseId: StateFlow<String?> = notionRepository.tasksDatabaseId
-
-    private val _areAllDatabasesConfigured = MutableStateFlow(notionRepository.areAllDatabasesConfigured())
-    val areAllDatabasesConfigured: StateFlow<Boolean> = _areAllDatabasesConfigured.asStateFlow()
-
-
-    init {
-        _notionApiToken.value = notionRepository.getNotionApiToken()
-        _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
-        viewModelScope.launch {
-            notionRepository.goalsDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
-        }
-        viewModelScope.launch {
-            notionRepository.plansDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
-        }
-        viewModelScope.launch {
-            notionRepository.tasksDatabaseId.collect { _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured() }
-        }
-        viewModelScope.launch {
-            settingsRepository.filterStartDateFlow.collect { _filterStartDate.value = it }
-        }
-        viewModelScope.launch {
-            settingsRepository.filterEndDateFlow.collect { _filterEndDate.value = it }
-        }
-        viewModelScope.launch {
-            settingsRepository.filterStatusFlow.collect { _filterStatus.value = it }
-        }
-        viewModelScope.launch {
-            settingsRepository.filterPriorityFlow.collect { _filterPriority.value = it }
-        }
-        viewModelScope.launch {
-            settingsRepository.filterPlanIdFlow.collect { _filterPlanId.value = it }
-        }
-        viewModelScope.launch {
-            settingsRepository.groupByOptionFlow.collect { groupByOptionString ->
-                _groupByOption.value = groupByOptionString?.let { GroupByOption.valueOf(it) } ?: GroupByOption.NONE
-            }
-        }
-    }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
 
     fun loadInitialData() {
-        viewModelScope.launch {
-            currentDateFlow.value = LocalDate.now().toString() // Ensure this is the format expected by your date utils
-            _notionApiToken.value = notionRepository.getNotionApiToken()
-            _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
-            _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
-            if (_isNotionTokenAvailable.value) {
-                fetchAvailableDatabases()
-            }
-        }
+        currentDateFlow.value = LocalDate.now().toString()
     }
 
     fun selectEntityType(entityType: String) {
         _selectedEntityType.value = entityType
     }
 
-    fun setNotionApiToken(token: String?) {
-        val oldToken = _notionApiToken.value
-        notionRepository.setNotionApiToken(token)
-        _notionApiToken.value = notionRepository.getNotionApiToken()
-        _isNotionTokenAvailable.value = notionRepository.isTokenAvailable()
-        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
-
-        viewModelScope.launch { 
-            if (_notionApiToken.value != null && _notionApiToken.value != oldToken) {
-                fetchAvailableDatabases() 
-            } else if (_notionApiToken.value == null && oldToken != null) { 
-                _isLoading.value = true
-                _availableDatabases.value = emptyList()
-                settingsRepository.clearLastSettingsFullSyncTime()
-                settingsRepository.clearAllTaskFiltersAndGroupBy()
-                _isLoading.value = false
-            }
-        }
-    }
-
-    fun fetchAvailableDatabases() {
+    // --- Task Actions ---
+    fun updateTaskStatus(taskId: String, isDone: Boolean) {
         viewModelScope.launch {
-            if (!_isNotionTokenAvailable.value) {
-                _availableDatabases.value = emptyList()
-                return@launch
+            val newStatus = if (isDone) "Done" else "In progress"
+            appRepository.updateTaskStatus(taskId, newStatus)
+        }
+    }
+
+    fun createTask(
+        name: String,
+        description: String?,
+        startDate: String?,
+        endDate: String?,
+        projectId: String?,
+        priority: String?,
+        subtasksJson: String? = null,
+        reminderTimeMillis: Long? = null,
+        reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
+        status: String = "Not started"
+    ) {
+        viewModelScope.launch {
+            appRepository.createTask(
+                name = name,
+                description = description,
+                startDate = startDate,
+                endDate = endDate,
+                projectId = projectId,
+                priority = priority ?: "Medium",
+                subtasksJson = subtasksJson,
+                reminderTimeMillis = reminderTimeMillis,
+                reminderMode = reminderMode,
+                status = status
+            )
+        }
+    }
+
+    fun updateTask(
+        taskToUpdate: Task,
+        newName: String,
+        newDescription: String?,
+        newStartDate: String?,
+        newEndDate: String?,
+        newProjectId: String?,
+        newPriority: String?,
+        newSubtasksJson: String? = null,
+        reminderTimeMillis: Long? = null,
+        reminderMode: String = taskToUpdate.reminderMode
+    ) {
+        viewModelScope.launch {
+            appRepository.updateTask(
+                taskId = taskToUpdate.id,
+                name = newName,
+                description = newDescription,
+                startDate = newStartDate,
+                endDate = newEndDate,
+                projectId = newProjectId,
+                status = taskToUpdate.status,
+                priority = newPriority ?: taskToUpdate.priority,
+                subtasksJson = newSubtasksJson ?: taskToUpdate.subtasksJson,
+                reminderTimeMillis = reminderTimeMillis,
+                reminderMode = reminderMode
+            )
+        }
+    }
+
+    fun toggleSubtaskCompletion(taskId: String, subtaskId: String) {
+        viewModelScope.launch {
+            val task = allTasks.value.find { it.task.id == taskId }?.task ?: return@launch
+            val currentSubtasks = task.subtasks
+            val updatedSubtasks = currentSubtasks.map {
+                if (it.id == subtaskId) it.copy(isDone = !it.isDone) else it
             }
-            _isLoading.value = true
-            try {
-                val response = notionRepository.listDatabases()
-                if (response.isSuccessful) {
-                    _availableDatabases.value = response.body()?.results ?: emptyList()
-                } else {
-                    _availableDatabases.value = emptyList()
-                    val errorBody = response.errorBody()?.string()
-                    Log.e("MainViewModel", "Error fetching databases: ${response.code()} - ${response.message()} - Error Body: $errorBody")
-                }
-            } catch (e: Exception) {
-                _availableDatabases.value = emptyList()
-                Log.e("MainViewModel", "Exception fetching databases", e)
-            } finally {
-                _isLoading.value = false
+            appRepository.updateTaskSubtasks(
+                taskId = taskId,
+                subtasksJson = com.example.alivetasks.data.model.SubtaskHelper.toJson(updatedSubtasks)
+            )
+        }
+    }
+
+    fun rescheduleOverdueTasksToToday() {
+        val todayStr = LocalDate.now().toString()
+        viewModelScope.launch {
+            overdueTasks.value.forEach { item ->
+                appRepository.updateTask(
+                    taskId = item.task.id,
+                    name = item.task.taskName,
+                    description = item.task.taskDescription,
+                    startDate = todayStr,
+                    endDate = item.task.dueEndDate,
+                    projectId = item.task.projectId,
+                    status = item.task.status,
+                    priority = item.task.priority,
+                    subtasksJson = item.task.subtasksJson
+                )
             }
         }
     }
 
-    fun setGoalsDatabase(id: String?) {
-        notionRepository.setGoalsDatabaseId(id)
-        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch {
+            appRepository.deleteTask(taskId)
+        }
     }
 
-    fun setPlansDatabase(id: String?) {
-        notionRepository.setPlansDatabaseId(id)
-        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+    // --- Project Actions ---
+    fun createProject(name: String, description: String? = null, colorHex: String? = null) {
+        viewModelScope.launch {
+            appRepository.createProject(name, description, colorHex)
+        }
     }
 
-    fun setTasksDatabase(id: String?) {
-        notionRepository.setTasksDatabaseId(id)
-        _areAllDatabasesConfigured.value = notionRepository.areAllDatabasesConfigured()
+    fun updateProject(project: Project) {
+        viewModelScope.launch {
+            appRepository.updateProject(project)
+        }
     }
 
+    fun deleteProject(projectId: String) {
+        viewModelScope.launch {
+            appRepository.deleteProject(projectId)
+        }
+    }
+
+    // --- Note Actions ---
+    fun setSearchQuery(query: String) {
+        _noteSearchQuery.value = query
+    }
+
+    fun createNote(
+        title: String,
+        content: String,
+        projectId: String? = null,
+        taskId: String? = null,
+        colorHex: String? = null,
+        reminderTimeMillis: Long? = null,
+        reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION
+    ) {
+        viewModelScope.launch {
+            appRepository.createNote(title, content, projectId, taskId, colorHex, reminderTimeMillis, reminderMode)
+        }
+    }
+
+    fun updateNote(note: Note) {
+        viewModelScope.launch {
+            appRepository.updateNote(note)
+        }
+    }
+
+    fun toggleNotePinned(noteId: String, isPinned: Boolean) {
+        viewModelScope.launch {
+            appRepository.toggleNotePinned(noteId, isPinned)
+        }
+    }
+
+    fun deleteNote(noteId: String) {
+        viewModelScope.launch {
+            appRepository.deleteNote(noteId)
+        }
+    }
+
+    // --- Habit Actions ---
+    fun insertHabit(habitName: String) {
+        if (habitName.isBlank()) return
+        viewModelScope.launch {
+            appRepository.insertHabit(Habit(id = UUID.randomUUID().toString(), name = habitName))
+        }
+    }
+
+    fun updateHabit(habit: Habit) {
+        viewModelScope.launch {
+            appRepository.updateHabit(habit)
+        }
+    }
+
+    fun deleteHabit(habit: Habit) {
+        viewModelScope.launch {
+            appRepository.deleteHabit(habit)
+        }
+    }
+
+    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) {
+        viewModelScope.launch {
+            appRepository.updateHabitCompletionStatus(habitId, isDone)
+        }
+    }
+
+    // --- Filter & Group Options ---
     fun setFilterDateRange(startDateMillis: Long?, endDateMillis: Long?) {
         _filterStartDate.value = startDateMillis
         _filterEndDate.value = endDateMillis
@@ -334,22 +583,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun setFilterPlanId(planId: String?) {
-        _filterPlanId.value = planId
+    fun setFilterProjectId(projectId: String?) {
+        _filterProjectId.value = projectId
         viewModelScope.launch {
-            settingsRepository.updateFilterPlanId(planId)
-        }
-    }
-
-    fun clearTaskFilters() {
-        _filterStartDate.value = null
-        _filterEndDate.value = null
-        _filterStatus.value = null
-        _filterPriority.value = null
-        _filterPlanId.value = null
-        _groupByOption.value = GroupByOption.NONE
-        viewModelScope.launch {
-            settingsRepository.clearAllTaskFiltersAndGroupBy()
+            settingsRepository.updateFilterProjectId(projectId)
         }
     }
 
@@ -360,305 +597,21 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private suspend fun executeOperation(operationName: String, action: suspend () -> Unit) {
-        // For Notion specific operations, keep the checks
-        if (operationName.contains("Notion", ignoreCase = true) || 
-            operationName.startsWith("Full sync") || 
-            operationName.startsWith("Incremental sync") ||
-            operationName.contains("task", ignoreCase = true)) { // Assuming task operations are Notion related
-            if (!_isNotionTokenAvailable.value) {
-                Log.w("MainViewModel", "Skipping $operationName: Notion API Token not available.")
-                // Potentially show a user-facing error or guidance
-                return
-            }
-            if (operationName != "Update task status" && // Status update can happen without full DB config for optimistic update
-                !operationName.startsWith("Create task") && // Create task might also be attempted optimistically or with specific checks
-                !operationName.startsWith("Update task") &&
-                !operationName.startsWith("Delete task") &&
-                !_areAllDatabasesConfigured.value) {
-                Log.w("MainViewModel", "Skipping $operationName: Databases not configured.")
-                // Potentially show a user-facing error or guidance
-                return
-            }
-        }
-        Log.d("MainViewModel", "Executing $operationName...")
-        try {
-            action()
-            Log.d("MainViewModel", "$operationName execution successful.")
-        } catch (e: Exception) {
-            Log.e("MainViewModel", "Error executing $operationName", e)
-            // Potentially show a user-facing error or guidance based on exception type
-        }
-    }
-
-    fun triggerFullSync() {
-        val operationDescription = "Full sync"
+    fun clearTaskFilters() {
+        _filterStartDate.value = null
+        _filterEndDate.value = null
+        _filterStatus.value = null
+        _filterPriority.value = null
+        _filterProjectId.value = null
+        _groupByOption.value = GroupByOption.NONE
         viewModelScope.launch {
-            if (_isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-            if (!_isNotionTokenAvailable.value || !_areAllDatabasesConfigured.value) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or databases not configured.")
-                return@launch
-            }
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.fullSync()
-                }
-                settingsRepository.updateLastSettingsFullSyncTime(System.currentTimeMillis())
-            } finally {
-                _isLoading.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    fun triggerFullSyncGoals() {
-        val operationDescription = "Full sync for Goals"
-        viewModelScope.launch {
-            if (_isSyncingGoals.value || _isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-             if (!_isNotionTokenAvailable.value || notionRepository.goalsDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Goals DB not configured.")
-                return@launch
-            }
-            _isSyncingGoals.value = true
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.fullSyncGoals()
-                }
-            } finally {
-                _isLoading.value = false
-                _isSyncingGoals.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    fun triggerFullSyncPlans() {
-        val operationDescription = "Full sync for Plans"
-        viewModelScope.launch {
-            if (_isSyncingPlans.value || _isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-            if (!_isNotionTokenAvailable.value || notionRepository.plansDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Plans DB not configured.")
-                return@launch
-            }
-            _isSyncingPlans.value = true
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.fullSyncPlans()
-                }
-            } finally {
-                _isLoading.value = false
-                _isSyncingPlans.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    fun triggerFullSyncTasks() {
-        val operationDescription = "Full sync for Tasks"
-        viewModelScope.launch {
-            if (_isSyncingTasks.value || _isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-             if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
-                return@launch
-            }
-            _isSyncingTasks.value = true
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.fullSyncTasks()
-                }
-            } finally {
-                _isLoading.value = false
-                _isSyncingTasks.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    fun triggerIncrementalSyncTasks() {
-        val operationDescription = "Incremental sync for Tasks"
-        viewModelScope.launch {
-            if (_isSyncingTasks.value || _isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-             if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
-                return@launch
-            }
-            _isSyncingTasks.value = true
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.incrementalSyncTasks()
-                }
-            } finally {
-                _isLoading.value = false
-                _isSyncingTasks.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
+            settingsRepository.clearAllTaskFiltersAndGroupBy()
         }
     }
 
     fun updateThemePreference(themeValue: String) {
         viewModelScope.launch {
             settingsRepository.updateThemePreference(themeValue)
-        }
-    }
-
-    fun updateTaskStatus(taskId: String, isDone: Boolean) {
-        val operationDescription = "Update task status for $taskId"
-        viewModelScope.launch {
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            val newStatus = if (isDone) "Done" else "In progress"
-            executeOperation(operationDescription) {
-                 notionRepository.updateTaskStatus(taskId, newStatus)
-            }
-            Log.d("MainViewModel", "$operationDescription operation finished.")
-        }
-    }
-
-    fun createTask(name: String, description: String?, startDate: String?, endDate: String?, planId: String?, priority: String?) {
-        val operationDescription = "Create task '$name'"
-        viewModelScope.launch {
-            if (_isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-             // Specific check for create task
-            if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
-                return@launch
-            }
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.createTask(name, description, startDate, endDate, planId, "Not started", priority)
-                }
-            } finally {
-                _isLoading.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    fun updateTask(taskToUpdate: Task, newName: String, newDescription: String?, newStartDate: String?, newEndDate: String?, newPlanId: String?, newPriority: String?) {
-        val operationDescription = "Update task '${taskToUpdate.id}'"
-        viewModelScope.launch {
-            if (_isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-            if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
-                return@launch
-            }
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    val status = taskToUpdate.status ?: "Not started"
-                    notionRepository.updateTask(taskId = taskToUpdate.id, name = newName, description = newDescription, startDate = newStartDate, endDate = newEndDate, planId = newPlanId, statusValue = status, priorityValue = newPriority)
-                }
-            } finally {
-                _isLoading.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    fun deleteTask(taskId: String) {
-        val operationDescription = "Delete task '$taskId'"
-        viewModelScope.launch {
-            if (_isLoading.value) {
-                Log.d("MainViewModel", "$operationDescription operation skipped, another operation in progress.")
-                return@launch
-            }
-            if (!_isNotionTokenAvailable.value || notionRepository.tasksDatabaseId.value.isNullOrBlank()) {
-                 Log.w("MainViewModel", "$operationDescription operation skipped: Notion API Token not available or Tasks DB not configured.")
-                return@launch
-            }
-            _isLoading.value = true
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            try {
-                executeOperation(operationDescription) {
-                    notionRepository.deleteTask(taskId)
-                }
-            } finally {
-                _isLoading.value = false
-                Log.d("MainViewModel", "$operationDescription operation finished.")
-            }
-        }
-    }
-
-    // Habit specific methods
-    fun insertHabit(habitName: String) {
-        if (habitName.isBlank()) {
-            Log.w("MainViewModel", "Skipping insertHabit: Habit name is blank.")
-            return
-        }
-        val operationDescription = "Insert habit '$habitName'"
-        viewModelScope.launch {
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            val newHabit = Habit(id = UUID.randomUUID().toString(), name = habitName)
-            executeOperation(operationDescription) { // Removed Notion checks for local op
-                notionRepository.insertHabit(newHabit)
-            }
-            Log.d("MainViewModel", "$operationDescription operation finished.")
-        }
-    }
-
-    fun updateHabit(habit: Habit) {
-        val operationDescription = "Update habit '${habit.name}' (ID: ${habit.id})"
-        viewModelScope.launch {
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            executeOperation(operationDescription) { // Removed Notion checks for local op
-                notionRepository.updateHabit(habit)
-            }
-            Log.d("MainViewModel", "$operationDescription operation finished.")
-        }
-    }
-
-    fun deleteHabit(habit: Habit) { // Added deleteHabit function
-        val operationDescription = "Delete habit '${habit.name}' (ID: ${habit.id})"
-        viewModelScope.launch {
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            executeOperation(operationDescription) { // Removed Notion checks for local op
-                notionRepository.deleteHabit(habit)
-            }
-            Log.d("MainViewModel", "$operationDescription operation finished.")
-        }
-    }
-
-    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) { // Renamed from markHabitAsDoneToday
-        val operationDescription = "Mark habit $habitId as ${if (isDone) "done" else "not done"} for today"
-        viewModelScope.launch {
-            Log.d("MainViewModel", "Starting $operationDescription operation.")
-            executeOperation(operationDescription) { // Removed Notion checks for local op
-                notionRepository.updateHabitCompletionStatus(habitId, isDone)
-            }
-            Log.d("MainViewModel", "$operationDescription operation finished.")
         }
     }
 }
