@@ -27,16 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Habit
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
-private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+private val isoDateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
 // Helper function to get current date as YYYY-MM-DD string
-private fun getCurrentDateString(): String {
-    return synchronized(dateFormat) { dateFormat.format(Date()) }
-}
+private fun getCurrentDateString(): String = LocalDate.now().format(isoDateFormatter)
 
 // Helper to determine if the habit was completed today
 private fun isHabitDoneToday(habit: Habit): Boolean {

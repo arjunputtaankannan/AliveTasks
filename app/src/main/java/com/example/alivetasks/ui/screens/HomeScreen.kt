@@ -48,9 +48,10 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
 import com.example.alivetasks.ui.TaskCardItem
-import java.text.SimpleDateFormat
+import com.example.alivetasks.ui.UiConstants
+
 import java.time.LocalTime
-import java.util.Date
+
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,8 +73,11 @@ fun HomeScreen(
     var showAddHabitDialog by remember { mutableStateOf(false) }
 
     val userName by mainViewModel.userName.collectAsStateWithLifecycle()
-    val todayDateStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    val displayDateStr = remember { SimpleDateFormat("EEEE, MMM dd", Locale.getDefault()).format(Date()) }
+    // Use java.time for stable, thread‑safe date handling
+    val todayDate = remember { java.time.LocalDate.now() }
+    val todayDateStr = todayDate.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+    // User‑friendly display date (e.g., "Monday, Sep 30")
+    val displayDateStr = remember { java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM dd", java.util.Locale.getDefault()).format(java.time.LocalDate.now()) }
 
     val greeting = remember(userName) {
         val hour = LocalTime.now().hour
@@ -96,14 +100,12 @@ fun HomeScreen(
     val allScheduledTodayTasks = remember(todayTasks, allTasks, todayDateStr) {
         (todayTasks + allTasks.filter { it.task.dueStartDate == todayDateStr }).distinctBy { it.task.id }
     }
-    val todayCompletedTasks = remember(allScheduledTodayTasks) {
-        allScheduledTodayTasks.count { it.task.status == "Done" }
-    }
-    val todayTotalTasks = allScheduledTodayTasks.size
+    val todayCompletedTasks by derivedStateOf { allScheduledTodayTasks.count { it.task.status == UiConstants.TaskStatus.DONE } }
+    val todayTotalTasks by derivedStateOf { allScheduledTodayTasks.size }
 
-    val activeTodayTasks = remember(allScheduledTodayTasks, allTasks) {
-        val active = allScheduledTodayTasks.filter { it.task.status != "Done" }
-        if (active.isNotEmpty()) active else allTasks.filter { it.task.status != "Done" }.take(5)
+    val activeTodayTasks by derivedStateOf {
+        val active = allScheduledTodayTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
+        if (active.isNotEmpty()) active else allTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }.take(5)
     }
 
     val habitsDoneToday = remember(habits, todayDateStr) {
@@ -356,7 +358,7 @@ fun HomeScreen(
                                         ) {
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
-                                                color = Color(0xFFFF6D00).copy(alpha = 0.15f)
+                                                color = UiConstants.SemanticColors.StreakFire.copy(alpha = 0.15f)
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -365,14 +367,14 @@ fun HomeScreen(
                                                 ) {
                                                     Icon(
                                                         Icons.Default.LocalFireDepartment,
-                                                        contentDescription = null,
-                                                        tint = Color(0xFFFF6D00),
+                                                        contentDescription = "Habit streak",
+                                                        tint = UiConstants.SemanticColors.StreakFire,
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                     Text(
                                                         text = "${habit.streak}d streak",
                                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                        color = Color(0xFFFF6D00)
+                                                        color = UiConstants.SemanticColors.StreakFire
                                                     )
                                                 }
                                             }
@@ -850,8 +852,8 @@ private fun DailySummaryCard(
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = Color(0xFFFF6D00),
+                            contentDescription = "Habits progress",
+                            tint = UiConstants.SemanticColors.StreakFire,
                             modifier = Modifier.size(17.dp)
                         )
                         Text(
@@ -872,7 +874,7 @@ private fun DailySummaryCard(
                         )
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFFF6D00).copy(alpha = 0.15f)
+                            color = UiConstants.SemanticColors.StreakFire.copy(alpha = 0.15f)
                         ) {
                             Text(
                                 text = "$habitPct%",
@@ -880,7 +882,7 @@ private fun DailySummaryCard(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp
                                 ),
-                                color = Color(0xFFFF6D00),
+                                color = UiConstants.SemanticColors.StreakFire,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                             )
                         }
@@ -954,7 +956,7 @@ private fun DailySummaryCard(
                             if (bestStreak > 0) {
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
-                                    color = Color(0xFFFF6D00).copy(alpha = 0.12f)
+                                    color = UiConstants.SemanticColors.StreakFire.copy(alpha = 0.12f)
                                 ) {
                                     Text(
                                         text = "${bestStreak}d streak 🔥",
@@ -962,7 +964,7 @@ private fun DailySummaryCard(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 9.5.sp
                                         ),
-                                        color = Color(0xFFFF6D00),
+                                        color = UiConstants.SemanticColors.StreakFire,
                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
                                     )
                                 }

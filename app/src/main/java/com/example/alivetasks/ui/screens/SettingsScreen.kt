@@ -51,11 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.theme.ThemePreference
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 val PRESET_ACCENT_COLORS = listOf(
     Pair("Slate Navy", "#2B4779"),
@@ -114,7 +114,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         }
     }
 
-    val todayDateStr = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    val todayDateStr = remember { LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE) }
 
     Column(
         modifier = Modifier
@@ -625,8 +625,8 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                     ) {
                                         Icon(
                                             Icons.Default.LocalFireDepartment,
-                                            contentDescription = null,
-                                            tint = Color(0xFFFF6D00),
+                                            contentDescription = "Habit streak",
+                                            tint = UiConstants.SemanticColors.StreakFire,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(

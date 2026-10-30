@@ -60,9 +60,9 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import java.util.Calendar
 import java.util.Locale
 import kotlin.math.absoluteValue
+import com.example.alivetasks.ui.UiConstants
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,7 +103,7 @@ fun CalendarScreen(
 
     val dateStripDays = remember(today) {
         val start = today.minusDays(14)
-        (0..42).map { start.plusDays(it.toLong()) }
+        (0..UiConstants.DATE_STRIP_DAYS).map { start.plusDays(it.toLong()) }
     }
 
     Column(
@@ -1451,9 +1451,11 @@ private fun parseTimelineEvents(tasks: List<TaskWithRelatedNames>): Pair<List<Ti
                 cleanTitle = name.replace(match12.value, "").trim(' ', '-', '–', ':')
             }
         } else if (item.task.reminderTimeMillis != null) {
-            val cal = Calendar.getInstance().apply { timeInMillis = item.task.reminderTimeMillis!! }
-            val h = cal.get(Calendar.HOUR_OF_DAY)
-            val m = cal.get(Calendar.MINUTE)
+            val localTime = java.time.Instant.ofEpochMilli(item.task.reminderTimeMillis!!)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalTime()
+            val h = localTime.hour
+            val m = localTime.minute
             startH = (h + m / 60f).coerceIn(0f, 23.9f)
             endH = (startH + 1f).coerceAtMost(24f)
             val endHInt = (h + 1).coerceAtMost(23)

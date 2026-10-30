@@ -54,6 +54,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.TaskCardItem
+import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.util.TaskNaturalLanguageParser
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -120,11 +121,11 @@ fun TasksScreen(
 
     val currentTasks = remember(quickFilter, selectedProjectIdFilter, searchQuery, allTasks, todayTasks, upcomingTasks, tasksNoDueDate) {
         val baseList = when (quickFilter) {
-            TaskQuickFilter.ALL -> allTasks.filter { it.task.status != "Done" }
-            TaskQuickFilter.TODAY -> todayTasks.filter { it.task.status != "Done" }
-            TaskQuickFilter.UPCOMING -> upcomingTasks.filter { it.task.status != "Done" }
-            TaskQuickFilter.NO_DATE -> tasksNoDueDate.filter { it.task.status != "Done" }
-            TaskQuickFilter.COMPLETED -> allTasks.filter { it.task.status == "Done" }
+            TaskQuickFilter.ALL -> allTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
+            TaskQuickFilter.TODAY -> todayTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
+            TaskQuickFilter.UPCOMING -> upcomingTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
+            TaskQuickFilter.NO_DATE -> tasksNoDueDate.filter { it.task.status != UiConstants.TaskStatus.DONE }
+            TaskQuickFilter.COMPLETED -> allTasks.filter { it.task.status == UiConstants.TaskStatus.DONE }
         }
         val projectFiltered = if (selectedProjectIdFilter == null) {
             baseList
@@ -159,9 +160,8 @@ fun TasksScreen(
         list
     }
 
-    val (totalCount, doneCount) = remember(allTasks) {
-        Pair(allTasks.size, allTasks.count { it.task.status == "Done" })
-    }
+    val totalCount by derivedStateOf { allTasks.size }
+    val doneCount by derivedStateOf { allTasks.count { it.task.status == UiConstants.TaskStatus.DONE } }
 
     if (layoutMode == TasksLayoutMode.CALENDAR) {
         CalendarScreen(
@@ -545,7 +545,7 @@ fun TasksScreen(
 
                                 // 3. Status Filters: Active, Today, Upcoming, Inbox, Done
                                 item {
-                                    val activeCount = allTasks.count { it.task.status != "Done" }
+                                    val activeCount = allTasks.count { it.task.status != UiConstants.TaskStatus.DONE }
                                     FilterChip(
                                         selected = quickFilter == TaskQuickFilter.ALL,
                                         onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.ALL.name) },
@@ -555,7 +555,7 @@ fun TasksScreen(
                                 }
 
                                 item {
-                                    val todayCount = todayTasks.count { it.task.status != "Done" }
+                                    val todayCount = todayTasks.count { it.task.status != UiConstants.TaskStatus.DONE }
                                     FilterChip(
                                         selected = quickFilter == TaskQuickFilter.TODAY,
                                         onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.TODAY.name) },
@@ -565,7 +565,7 @@ fun TasksScreen(
                                 }
 
                                 item {
-                                    val upcomingCount = upcomingTasks.count { it.task.status != "Done" }
+                                    val upcomingCount = upcomingTasks.count { it.task.status != UiConstants.TaskStatus.DONE }
                                     FilterChip(
                                         selected = quickFilter == TaskQuickFilter.UPCOMING,
                                         onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.UPCOMING.name) },
@@ -575,7 +575,7 @@ fun TasksScreen(
                                 }
 
                                 item {
-                                    val inboxCount = tasksNoDueDate.count { it.task.status != "Done" }
+                                    val inboxCount = tasksNoDueDate.count { it.task.status != UiConstants.TaskStatus.DONE }
                                     FilterChip(
                                         selected = quickFilter == TaskQuickFilter.NO_DATE,
                                         onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.NO_DATE.name) },
@@ -811,13 +811,13 @@ private fun KanbanContentView(
     onAddNewTaskInStatus: (String) -> Unit
 ) {
     val notStartedTasks = remember(allTasks) {
-        allTasks.filter { it.task.status == "Not started" || (it.task.status != "In progress" && it.task.status != "Done") }
+        allTasks.filter { it.task.status == UiConstants.TaskStatus.NOT_STARTED || (it.task.status != UiConstants.TaskStatus.IN_PROGRESS && it.task.status != UiConstants.TaskStatus.DONE) }
     }
     val inProgressTasks = remember(allTasks) {
-        allTasks.filter { it.task.status == "In progress" }
+        allTasks.filter { it.task.status == UiConstants.TaskStatus.IN_PROGRESS }
     }
     val completedTasks = remember(allTasks) {
-        allTasks.filter { it.task.status == "Done" }
+        allTasks.filter { it.task.status == UiConstants.TaskStatus.DONE }
     }
 
     Row(
@@ -973,7 +973,7 @@ private fun KanbanTaskCard(
     onClick: () -> Unit
 ) {
     val task = taskWithProject.task
-    val isDone = currentColumn == "Completed" || task.status == "Done"
+    val isDone = currentColumn == "Completed" || task.status == UiConstants.TaskStatus.DONE
     val todayStr = remember { LocalDate.now().toString() }
     val isOverdue = !isDone && !task.dueStartDate.isNullOrBlank() && task.dueStartDate < todayStr
 
@@ -1119,7 +1119,7 @@ private fun KanbanTaskCard(
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         FilledTonalButton(
-                            onClick = { onMoveTask(task.id, "Done") },
+                            onClick = { onMoveTask(task.id, UiConstants.TaskStatus.DONE) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.height(28.dp),
                             shape = RoundedCornerShape(8.dp)
@@ -1129,7 +1129,7 @@ private fun KanbanTaskCard(
                     }
                     "In progress" -> {
                         OutlinedButton(
-                            onClick = { onMoveTask(task.id, "Not started") },
+                            onClick = { onMoveTask(task.id, UiConstants.TaskStatus.NOT_STARTED) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.height(28.dp),
                             shape = RoundedCornerShape(8.dp)
@@ -1138,7 +1138,7 @@ private fun KanbanTaskCard(
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         FilledTonalButton(
-                            onClick = { onMoveTask(task.id, "Done") },
+                            onClick = { onMoveTask(task.id, UiConstants.TaskStatus.DONE) },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                             modifier = Modifier.height(28.dp),
                             shape = RoundedCornerShape(8.dp)
@@ -1175,7 +1175,7 @@ private fun EisenhowerMatrixView(
     onAddNewTaskForPriority: (priority: String, isToday: Boolean) -> Unit
 ) {
     val todayStr = remember { LocalDate.now().toString() }
-    val activeTasks = remember(allTasks) { allTasks.filter { it.task.status != "Done" } }
+    val activeTasks = remember(allTasks) { allTasks.filter { it.task.status != UiConstants.TaskStatus.DONE } }
 
     // Q1: Do First (Urgent & Important)
     val q1Tasks = remember(activeTasks, todayStr) {
