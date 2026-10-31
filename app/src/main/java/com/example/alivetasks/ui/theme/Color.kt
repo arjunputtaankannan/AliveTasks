@@ -33,3 +33,10 @@ val DarkOnSurfaceVariant = Color(0xFFA1A0A9)
 val DarkOutline = Color(0xFF45444E)
 val DarkPrimaryContainer = Color(0xFF2B4779)
 val DarkOnPrimaryContainer = Color(0xFFDCE6FF)
+
+fun blendColors(base: Color, tint: Color, ratio: Float): Color {
+    val r = base.red + (tint.red - base.red) * ratio
+    val g = base.green + (tint.green - base.green) * ratio
+    val b = base.blue + (tint.blue - base.blue) * ratio
+    return Color(red = r.coerceIn(0f, 1f), green = g.coerceIn(0f, 1f), blue = b.coerceIn(0f, 1f), alpha = 1f)
+}

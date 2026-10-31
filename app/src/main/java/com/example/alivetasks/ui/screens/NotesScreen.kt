@@ -91,6 +91,7 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
+import com.example.alivetasks.ui.theme.blendColors
 
 val NOTE_COLORS = listOf(
     Pair("Default", null),
@@ -941,7 +942,11 @@ fun TimelineNoteRow(
 
     val cardBg = remember(noteColorParsed, isDark) {
         if (noteColorParsed != null) {
-            if (isDark) noteColorParsed.copy(alpha = 0.14f) else noteColorParsed.copy(alpha = 0.18f)
+            if (isDark) {
+                blendColors(Color(0xFF26252C), noteColorParsed, 0.16f)
+            } else {
+                blendColors(Color.White, noteColorParsed, 0.38f)
+            }
         } else {
             if (isDark) Color(0xFF26252C) else Color(0xFFFFFFFF)
         }
@@ -949,7 +954,7 @@ fun TimelineNoteRow(
 
     val cardBorder = remember(noteColorParsed, isDark) {
         if (noteColorParsed != null) {
-            noteColorParsed.copy(alpha = if (isDark) 0.35f else 0.45f)
+            noteColorParsed.copy(alpha = if (isDark) 0.38f else 0.50f)
         } else {
             if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
         }
@@ -1245,10 +1250,10 @@ fun FullScreenNoteEditor(
         }.timeInMillis
     }
 
-    val noteBgColor = remember(selectedColorHex) {
+    val selectedColorParsed = remember(selectedColorHex) {
         if (selectedColorHex != null) {
             try {
-                Color(android.graphics.Color.parseColor(selectedColorHex)).copy(alpha = 0.15f)
+                Color(android.graphics.Color.parseColor(selectedColorHex))
             } catch (e: Exception) {
                 null
             }
@@ -1515,9 +1520,42 @@ fun FullScreenNoteEditor(
     }
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val editorBgColor = noteBgColor ?: if (isDark) Color(0xFF1F1E23) else Color(0xFFEDE8E2)
-    val cardBgColor = if (isDark) Color(0xFF28272D) else Color.White
-    val cardBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f))
+
+    // Scaffold and TopAppBar canvas ALWAYS match the system app canvas (warm oatmeal in light, deep slate in dark)
+    val canvasBgColor = if (isDark) Color(0xFF1F1E23) else Color(0xFFEDE8E2)
+
+    // Note card surface: soft elegant pastel wash in Light mode, deep atmospheric tint in Dark mode
+    val cardBgColor = remember(selectedColorParsed, isDark) {
+        if (selectedColorParsed != null) {
+            if (isDark) {
+                blendColors(Color(0xFF28272D), selectedColorParsed, 0.16f)
+            } else {
+                blendColors(Color.White, selectedColorParsed, 0.38f)
+            }
+        } else {
+            if (isDark) Color(0xFF28272D) else Color.White
+        }
+    }
+
+    // Card border: subtly tinted with selected color or crisp neutral outline
+    val cardBorder = remember(selectedColorParsed, isDark) {
+        if (selectedColorParsed != null) {
+            BorderStroke(1.2.dp, selectedColorParsed.copy(alpha = if (isDark) 0.38f else 0.50f))
+        } else {
+            BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f))
+        }
+    }
+
+    // Unified Top Bar Secondary Buttons (Back, Audio, Pin, More)
+    val circleBtnBg = if (isDark) Color(0xFF28272D) else Color.White
+    val circleBtnBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f))
+    val circleBtnTint = if (isDark) Color.White else Color(0xFF19191C)
+
+    // Primary Action Capsule Buttons (Edit in Read Mode, Save in Edit Mode)
+    // Dark Charcoal capsule in Light Mode (matching reference design), elevated slate in Dark Mode
+    val actionCapsuleBg = if (isDark) Color(0xFF383742) else Color(0xFF19191C)
+    val actionCapsuleBorder = if (isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)) else null
+    val actionCapsuleContentColor = Color.White
 
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
@@ -1560,8 +1598,8 @@ fun FullScreenNoteEditor(
                 navigationIcon = {
                     Surface(
                         shape = CircleShape,
-                        color = cardBgColor,
-                        border = cardBorder,
+                        color = circleBtnBg,
+                        border = circleBtnBorder,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .size(38.dp)
@@ -1571,7 +1609,7 @@ fun FullScreenNoteEditor(
                             Icon(
                                 imageVector = ModernIcons.ArrowLeft,
                                 contentDescription = "Back to Notes",
-                                tint = if (isDark) Color.White else Color(0xFF19191C),
+                                tint = circleBtnTint,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1582,8 +1620,8 @@ fun FullScreenNoteEditor(
                         // 1. Voice TTS Audio Listen Button (Theme Circle Button)
                         Surface(
                             shape = CircleShape,
-                            color = if (isSpeaking) MaterialTheme.colorScheme.primary else cardBgColor,
-                            border = cardBorder,
+                            color = if (isSpeaking) MaterialTheme.colorScheme.primary else circleBtnBg,
+                            border = if (isSpeaking) null else circleBtnBorder,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clickable {
@@ -1614,7 +1652,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = ModernIcons.Speaker,
                                     contentDescription = if (isSpeaking) "Stop Reading" else "Listen to Note",
-                                    tint = if (isSpeaking) Color.White else if (isDark) Color.White else Color(0xFF19191C),
+                                    tint = if (isSpeaking) Color.White else circleBtnTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1622,47 +1660,14 @@ fun FullScreenNoteEditor(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        // 2. Edit Capsule Button (Matches Floating Dock Capsule Theme)
-                        Surface(
-                            shape = RoundedCornerShape(20.dp),
-                            color = if (isDark) Color.White else Color(0xFF19191C),
-                            modifier = Modifier
-                                .height(38.dp)
-                                .clickable { isReadOnly = false }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = ModernIcons.PenNib,
-                                    contentDescription = null,
-                                    tint = if (isDark) Color(0xFF19191C) else Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Edit",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
-                                    ),
-                                    color = if (isDark) Color(0xFF19191C) else Color.White
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        // 3. Overflow 3-Dots Menu Button
+                        // 2. Overflow 3-Dots Menu Button
                         var showMoreMenu by remember { mutableStateOf(false) }
                         Box {
                             Surface(
                                 shape = CircleShape,
-                                color = cardBgColor,
-                                border = cardBorder,
+                                color = circleBtnBg,
+                                border = circleBtnBorder,
                                 modifier = Modifier
-                                    .padding(end = 12.dp)
                                     .size(38.dp)
                                     .clickable { showMoreMenu = true }
                             ) {
@@ -1670,7 +1675,7 @@ fun FullScreenNoteEditor(
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
                                         contentDescription = "More Note Options",
-                                        tint = if (isDark) Color.White else Color(0xFF19191C),
+                                        tint = circleBtnTint,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1804,12 +1809,46 @@ fun FullScreenNoteEditor(
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        // 3. Edit Capsule Button (Rightmost anchor, matching Save Capsule in Edit Mode)
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = actionCapsuleBg,
+                            border = actionCapsuleBorder,
+                            modifier = Modifier
+                                .padding(end = 12.dp)
+                                .height(38.dp)
+                                .clickable { isReadOnly = false }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.PenNib,
+                                    contentDescription = null,
+                                    tint = actionCapsuleContentColor,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Edit",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    ),
+                                    color = actionCapsuleContentColor
+                                )
+                            }
+                        }
                     } else {
                         // Edit Mode Actions: Pin, Overflow More menu, Save
                         Surface(
                             shape = CircleShape,
-                            color = if (isPinned) MaterialTheme.colorScheme.primary else cardBgColor,
-                            border = cardBorder,
+                            color = if (isPinned) MaterialTheme.colorScheme.primary else circleBtnBg,
+                            border = if (isPinned) null else circleBtnBorder,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clickable { isPinned = !isPinned }
@@ -1818,7 +1857,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                                     contentDescription = "Pin Note",
-                                    tint = if (isPinned) Color.White else if (isDark) Color.White else Color(0xFF19191C),
+                                    tint = if (isPinned) Color.White else circleBtnTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1830,8 +1869,8 @@ fun FullScreenNoteEditor(
                         Box {
                             Surface(
                                 shape = CircleShape,
-                                color = cardBgColor,
-                                border = cardBorder,
+                                color = circleBtnBg,
+                                border = circleBtnBorder,
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clickable { showEditMoreMenu = true }
@@ -1840,7 +1879,7 @@ fun FullScreenNoteEditor(
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
                                         contentDescription = "More Note Options",
-                                        tint = if (isDark) Color.White else Color(0xFF19191C),
+                                        tint = circleBtnTint,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1908,10 +1947,11 @@ fun FullScreenNoteEditor(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        // Save Capsule Button (Matches Floating Dock Action Capsule)
+                        // Save Capsule Button (Rightmost anchor, matching Edit Capsule)
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = if (isDark) Color.White else Color(0xFF19191C),
+                            color = actionCapsuleBg,
+                            border = actionCapsuleBorder,
                             modifier = Modifier
                                 .padding(end = 12.dp)
                                 .height(38.dp)
@@ -1949,7 +1989,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = ModernIcons.Check,
                                     contentDescription = null,
-                                    tint = if (isDark) Color(0xFF19191C) else Color.White,
+                                    tint = actionCapsuleContentColor,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -1958,18 +1998,18 @@ fun FullScreenNoteEditor(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = if (isDark) Color(0xFF19191C) else Color.White
+                                    color = actionCapsuleContentColor
                                 )
                             }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = editorBgColor
+                    containerColor = canvasBgColor
                 )
             )
         },
-        containerColor = editorBgColor
+        containerColor = canvasBgColor
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -2243,13 +2283,17 @@ fun FullScreenNoteEditor(
                             },
                             textStyle = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 23.sp
+                                fontSize = 23.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             ),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
+                                unfocusedIndicatorColor = Color.Transparent,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                cursorColor = MaterialTheme.colorScheme.primary
                             ),
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
@@ -2265,12 +2309,18 @@ fun FullScreenNoteEditor(
                                     style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
                                 )
                             },
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                lineHeight = 24.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
+                                unfocusedIndicatorColor = Color.Transparent,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                cursorColor = MaterialTheme.colorScheme.primary
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2293,35 +2343,46 @@ fun FullScreenNoteEditor(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Color:",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.outline
+                                    text = "Color",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                NOTE_COLORS.forEach { (_, hex) ->
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                NOTE_COLORS.forEach { (name, hex) ->
                                     val isSelected = selectedColorHex == hex
+                                    val dropletColor = remember(hex, isDark) {
+                                        if (hex != null) {
+                                            try { Color(android.graphics.Color.parseColor(hex)) } catch (e: Exception) { Color.LightGray }
+                                        } else {
+                                            if (isDark) Color(0xFF383742) else Color(0xFFEFECE6)
+                                        }
+                                    }
+
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(30.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                if (hex != null) Color(android.graphics.Color.parseColor(hex))
-                                                else if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
-                                            )
+                                            .background(dropletColor)
                                             .border(
-                                                width = if (isSelected) 2.5.dp else 1.dp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.10f),
+                                                width = if (isSelected) 2.dp else 1.dp,
+                                                color = if (isSelected) {
+                                                    if (isDark) Color.White else Color(0xFF19191C)
+                                                } else {
+                                                    if (isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)
+                                                },
                                                 shape = CircleShape
                                             )
                                             .clickable { selectedColorHex = hex },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         if (isSelected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(8.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primary)
+                                            Icon(
+                                                imageVector = ModernIcons.Check,
+                                                contentDescription = "$name selected",
+                                                tint = if (hex == null && isDark) Color.White else Color(0xFF19191C),
+                                                modifier = Modifier.size(13.dp)
                                             )
                                         }
                                     }
@@ -2528,7 +2589,13 @@ fun FullScreenNoteEditor(
                                             } else {
                                                 isEncrypted = false
                                             }
-                                        }
+                                        },
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = Color.White,
+                                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                            uncheckedThumbColor = if (isDark) Color(0xFFA1A0A9) else Color(0xFF6B6870),
+                                            uncheckedTrackColor = if (isDark) Color(0xFF26252C) else Color(0xFFE4DFD7)
+                                        )
                                     )
                                 }
                             }

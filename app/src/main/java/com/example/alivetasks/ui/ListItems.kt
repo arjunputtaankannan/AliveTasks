@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.theme.blendColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -277,7 +278,11 @@ fun NoteCardItem(
 
     val cardBg = remember(noteColorParsed, isDark) {
         if (noteColorParsed != null) {
-            if (isDark) noteColorParsed.copy(alpha = 0.12f) else noteColorParsed.copy(alpha = 0.20f)
+            if (isDark) {
+                blendColors(Color(0xFF242329), noteColorParsed, 0.16f)
+            } else {
+                blendColors(Color.White, noteColorParsed, 0.38f)
+            }
         } else {
             if (isDark) Color(0xFF242329) else Color(0xFFFFFFFF)
         }
@@ -285,7 +290,7 @@ fun NoteCardItem(
 
     val cardBorder = remember(noteColorParsed, isDark) {
         if (noteColorParsed != null) {
-            noteColorParsed.copy(alpha = if (isDark) 0.35f else 0.45f)
+            noteColorParsed.copy(alpha = if (isDark) 0.38f else 0.50f)
         } else {
             if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
         }
