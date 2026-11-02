@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.ui.theme.blendColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -199,11 +201,23 @@ fun TaskCardItem(
 
                 // Focus Mode Shortcut Button
                 if (onStartFocus != null && !isDone) {
-                    IconButton(
-                        onClick = { onStartFocus(taskWithProject) },
-                        modifier = Modifier.size(34.dp)
+                    val colors = AppTheme.colors
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.cardSurfaceSubtle,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onStartFocus(taskWithProject) }
                     ) {
-                        Text("⏱️", fontSize = 16.sp)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.Sparkle,
+                                contentDescription = "Focus Mode",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -270,30 +284,18 @@ fun NoteCardItem(
         }
     }
 
+    val colors = AppTheme.colors
     val noteColorParsed = remember(note.colorHex) {
         if (note.colorHex != null) {
             try { Color(android.graphics.Color.parseColor(note.colorHex)) } catch (e: Exception) { null }
         } else null
     }
 
-    val cardBg = remember(noteColorParsed, isDark) {
-        if (noteColorParsed != null) {
-            if (isDark) {
-                blendColors(Color(0xFF242329), noteColorParsed, 0.16f)
-            } else {
-                blendColors(Color.White, noteColorParsed, 0.38f)
-            }
-        } else {
-            if (isDark) Color(0xFF242329) else Color(0xFFFFFFFF)
-        }
+    val cardBg = remember(note.colorHex, colors) {
+        colors.tintedCardBackground(note.colorHex)
     }
-
-    val cardBorder = remember(noteColorParsed, isDark) {
-        if (noteColorParsed != null) {
-            noteColorParsed.copy(alpha = if (isDark) 0.38f else 0.50f)
-        } else {
-            if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-        }
+    val cardBorder = remember(note.colorHex, colors) {
+        colors.tintedCardBorder(note.colorHex)
     }
 
     Surface(
@@ -303,8 +305,8 @@ fun NoteCardItem(
             .clickable { onClick() },
         shape = RoundedCornerShape(18.dp),
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
-        shadowElevation = if (isDark) 0.dp else 2.dp
+        border = cardBorder,
+        shadowElevation = if (colors.isDark) 0.dp else 2.dp
     ) {
         Column(
             modifier = Modifier

@@ -1,6 +1,7 @@
 package com.example.alivetasks.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,15 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,8 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
@@ -34,14 +27,16 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
 import com.example.alivetasks.ui.TaskCardItem
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.theme.AppTheme
 
 val PROJECT_COLORS = listOf(
-    Pair("Indigo", "#3F51B5"),
-    Pair("Emerald", "#00897B"),
-    Pair("Amber", "#FF8F00"),
-    Pair("Crimson", "#E53935"),
-    Pair("Purple", "#8E24AA"),
-    Pair("Cyan", "#00ACC1")
+    Pair("Indigo", "#4F46E5"),
+    Pair("Emerald", "#10B981"),
+    Pair("Amber", "#F59E0B"),
+    Pair("Coral", "#F43F5E"),
+    Pair("Purple", "#8B5CF6"),
+    Pair("Sky", "#0EA5E9")
 )
 
 @Composable
@@ -57,6 +52,8 @@ fun ProjectsScreen(
     initialAddProject: Boolean = false,
     onAddProjectHandled: () -> Unit = {}
 ) {
+    val colors = AppTheme.colors
+
     var showProjectDialog by remember { mutableStateOf(false) }
     var projectToEdit by remember { mutableStateOf<Project?>(null) }
     var expandedProjectId by remember { mutableStateOf<String?>(null) }
@@ -72,116 +69,151 @@ fun ProjectsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.screenBackground)
             .padding(horizontal = 16.dp)
     ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Projects & Hub",
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                    )
-                    Text(
-                        text = "Organize tasks and notes by project",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                }
-
-                FilledTonalButton(
-                    onClick = {
-                        projectToEdit = null
-                        showProjectDialog = true
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "New",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                    )
-                }
+        // Modern Editorial Header (Matching Notes & Home screens)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 10.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text(
+                    text = "Projects",
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 30.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "${projectsWithStats.size} active workspaces",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp
+                    ),
+                    color = colors.textSecondary
+                )
             }
 
-            if (projectsWithStats.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Folder,
-                            contentDescription = null,
-                            modifier = Modifier.size(56.dp),
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                        )
-                        Text(
-                            text = "No projects created yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.outline
-                        )
-                        Text(
-                            text = "Tap + to create your first project",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
-                        )
+            // New Project Signature Pill Action Button
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = colors.actionPillBackground,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable {
+                        projectToEdit = null
+                        showProjectDialog = true
                     }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentPadding = PaddingValues(bottom = 80.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(projectsWithStats, key = { it.project.id }) { item ->
-                        val isExpanded = expandedProjectId == item.project.id
-                        val projectTasks = remember(allTasks, item.project.id) {
-                            allTasks.filter { it.task.projectId == item.project.id }
-                        }
-                        val projectNotes = remember(allNotes, item.project.id) {
-                            allNotes.filter { it.note.projectId == item.project.id }
-                        }
-
-                        ProjectCard(
-                            projectWithStats = item,
-                            isExpanded = isExpanded,
-                            tasks = projectTasks,
-                            notes = projectNotes,
-                            onToggleExpand = {
-                                expandedProjectId = if (isExpanded) null else item.project.id
-                            },
-                            onEdit = {
-                                projectToEdit = item.project
-                                showProjectDialog = true
-                            },
-                            onDelete = {
-                                mainViewModel.deleteProject(item.project.id)
-                            },
-                            onTaskStatusChange = onTaskStatusChange,
-                            onEditTask = onEditTask,
-                            onAddTask = { onAddNewTaskForProject(item.project.id) },
-                            onAddNote = { onAddNewNoteForProject(item.project.id) },
-                            onStartFocus = { mainViewModel.setActiveFocusTask(it) },
-                            onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) }
-                        )
-                    }
+                    Icon(
+                        imageVector = ModernIcons.RoundedPlus,
+                        contentDescription = "New Project",
+                        tint = colors.actionPillContent,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "New",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        ),
+                        color = colors.actionPillContent
+                    )
                 }
             }
         }
+
+        if (projectsWithStats.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.cardSurfaceSubtle,
+                        modifier = Modifier.size(68.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.RoundedFolder,
+                                contentDescription = null,
+                                modifier = Modifier.size(32.dp),
+                                tint = colors.textSecondary
+                            )
+                        }
+                    }
+                    Text(
+                        text = "No projects created yet",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "Tap New to organize tasks and notes together",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(projectsWithStats, key = { it.project.id }) { item ->
+                    val isExpanded = expandedProjectId == item.project.id
+                    val projectTasks = remember(allTasks, item.project.id) {
+                        allTasks.filter { it.task.projectId == item.project.id }
+                    }
+                    val projectNotes = remember(allNotes, item.project.id) {
+                        allNotes.filter { it.note.projectId == item.project.id }
+                    }
+
+                    ProjectCard(
+                        projectWithStats = item,
+                        isExpanded = isExpanded,
+                        tasks = projectTasks,
+                        notes = projectNotes,
+                        onToggleExpand = {
+                            expandedProjectId = if (isExpanded) null else item.project.id
+                        },
+                        onEdit = {
+                            projectToEdit = item.project
+                            showProjectDialog = true
+                        },
+                        onDelete = {
+                            mainViewModel.deleteProject(item.project.id)
+                        },
+                        onTaskStatusChange = onTaskStatusChange,
+                        onEditTask = onEditTask,
+                        onAddTask = { onAddNewTaskForProject(item.project.id) },
+                        onAddNote = { onAddNewNoteForProject(item.project.id) },
+                        onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                        onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) }
+                    )
+                }
+            }
+        }
+    }
 
     if (showProjectDialog) {
         ProjectDialog(
@@ -221,25 +253,27 @@ fun ProjectCard(
     onStartFocus: ((TaskWithRelatedNames) -> Unit)? = null,
     onToggleSubtask: ((taskId: String, subtaskId: String) -> Unit)? = null
 ) {
+    val colors = AppTheme.colors
     val project = projectWithStats.project
     val progress = if (projectWithStats.totalTasks > 0) {
         projectWithStats.completedTasks.toFloat() / projectWithStats.totalTasks
     } else 0f
 
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val accentColor = remember(project.colorHex, primaryColor) {
+    val accentColor = remember(project.colorHex) {
         if (project.colorHex != null) {
-            try { Color(android.graphics.Color.parseColor(project.colorHex)) } catch (e: Exception) { primaryColor }
-        } else primaryColor
+            try { Color(android.graphics.Color.parseColor(project.colorHex)) } catch (e: Exception) { Color(0xFF4F46E5) }
+        } else Color(0xFF4F46E5)
     }
 
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
             .clickable { onToggleExpand() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = RoundedCornerShape(22.dp),
+        color = colors.cardBackground,
+        border = colors.cardBorder,
+        shadowElevation = if (colors.isDark) 0.dp else 1.5.dp
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -253,28 +287,79 @@ fun ProjectCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(14.dp)
+                            .size(12.dp)
                             .clip(CircleShape)
                             .background(accentColor)
                     )
                     Text(
                         text = project.name,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.5.sp
+                        ),
+                        color = colors.textPrimary
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit Project", modifier = Modifier.size(18.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.circleButtonBackground,
+                        border = colors.circleButtonBorder,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable { onEdit() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.PenNib,
+                                contentDescription = "Edit Project",
+                                tint = colors.circleButtonTint,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete Project", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.circleButtonBackground,
+                        border = colors.circleButtonBorder,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable { onDelete() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.Trash,
+                                contentDescription = "Delete Project",
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
-                    IconButton(onClick = onToggleExpand, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Expand"
-                        )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.circleButtonBackground,
+                        border = colors.circleButtonBorder,
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable { onToggleExpand() }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.ChevronRight,
+                                contentDescription = "Expand",
+                                tint = colors.circleButtonTint,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -283,37 +368,51 @@ fun ProjectCard(
                 Text(
                     text = project.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.textSecondary,
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)
                 )
             }
 
-            // Stats and progress
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "${projectWithStats.completedTasks}/${projectWithStats.totalTasks} tasks done",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
-                Text(
-                    text = "${projectWithStats.totalNotes} notes",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.cardSurfaceSubtle
+                ) {
+                    Text(
+                        text = "${projectWithStats.completedTasks}/${projectWithStats.totalTasks} tasks done",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = colors.cardSurfaceSubtle
+                ) {
+                    Text(
+                        text = "${projectWithStats.totalNotes} notes",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp),
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(3.dp)),
                 color = accentColor,
-                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                trackColor = colors.cardSurfaceSubtle,
                 drawStopIndicator = {}
             )
 
@@ -325,7 +424,7 @@ fun ProjectCard(
                         .padding(top = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    HorizontalDivider()
+                    HorizontalDivider(color = colors.cardSurfaceSubtle, thickness = 1.dp)
 
                     // Project Tasks section
                     Row(
@@ -335,13 +434,29 @@ fun ProjectCard(
                     ) {
                         Text(
                             text = "TASKS (${tasks.size})",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = colors.textPrimary
                         )
-                        TextButton(onClick = onAddTask) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Task", style = MaterialTheme.typography.labelSmall)
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onAddTask() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(ModernIcons.RoundedPlus, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(12.dp))
+                                Text("Add Task", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+                            }
                         }
                     }
 
@@ -349,7 +464,7 @@ fun ProjectCard(
                         Text(
                             text = "No tasks in this project yet",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = colors.textMuted,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     } else {
@@ -373,13 +488,29 @@ fun ProjectCard(
                     ) {
                         Text(
                             text = "NOTES (${notes.size})",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = colors.textPrimary
                         )
-                        TextButton(onClick = onAddNote) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Note", style = MaterialTheme.typography.labelSmall)
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onAddNote() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(ModernIcons.RoundedPlus, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(12.dp))
+                                Text("Add Note", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+                            }
                         }
                     }
 
@@ -387,7 +518,7 @@ fun ProjectCard(
                         Text(
                             text = "No notes linked to this project",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
+                            color = colors.textMuted,
                             modifier = Modifier.padding(vertical = 4.dp)
                         )
                     } else {
@@ -411,6 +542,7 @@ fun ProjectDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, description: String?, colorHex: String?) -> Unit
 ) {
+    val colors = AppTheme.colors
     var name by remember { mutableStateOf(projectToEdit?.name ?: "") }
     var description by remember { mutableStateOf(projectToEdit?.description ?: "") }
     var selectedColorHex by remember { mutableStateOf(projectToEdit?.colorHex ?: PROJECT_COLORS.first().second) }
@@ -418,7 +550,13 @@ fun ProjectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (projectToEdit == null) "New Project" else "Edit Project") },
+        title = {
+            Text(
+                text = if (projectToEdit == null) "New Project" else "Edit Project",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
@@ -431,7 +569,13 @@ fun ProjectDialog(
                     isError = nameError != null,
                     supportingText = nameError?.let { { Text(it) } },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.actionPillBackground,
+                        unfocusedBorderColor = colors.cardBorder.brush.let { colors.textMuted.copy(alpha = 0.3f) },
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -441,11 +585,21 @@ fun ProjectDialog(
                     label = { Text("Description (Optional)") },
                     minLines = 2,
                     maxLines = 3,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.actionPillBackground,
+                        unfocusedBorderColor = colors.cardBorder.brush.let { colors.textMuted.copy(alpha = 0.3f) },
+                        focusedTextColor = colors.textPrimary,
+                        unfocusedTextColor = colors.textPrimary
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Theme Color", style = MaterialTheme.typography.labelMedium)
+                Text(
+                    text = "Theme Color",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -454,37 +608,58 @@ fun ProjectDialog(
                         val isSelected = selectedColorHex == hex
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
+                                .size(34.dp)
                                 .clip(CircleShape)
                                 .background(Color(android.graphics.Color.parseColor(hex)))
                                 .border(
                                     width = if (isSelected) 3.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    color = if (isSelected) colors.actionPillBackground else Color.Transparent,
                                     shape = CircleShape
                                 )
-                                .clickable { selectedColorHex = hex }
-                        )
+                                .clickable { selectedColorHex = hex },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = ModernIcons.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    if (name.isBlank()) {
-                        nameError = "Project name cannot be empty"
-                        return@Button
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colors.actionPillBackground,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable {
+                        if (name.isBlank()) {
+                            nameError = "Project name cannot be empty"
+                            return@clickable
+                        }
+                        onSave(name.trim(), description.ifBlank { null }, selectedColorHex)
                     }
-                    onSave(name.trim(), description.ifBlank { null }, selectedColorHex)
-                }
             ) {
-                Text("Save")
+                Text(
+                    text = "Save",
+                    fontWeight = FontWeight.Bold,
+                    color = colors.actionPillContent,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text("Cancel", color = colors.textSecondary)
             }
-        }
+        },
+        containerColor = colors.cardBackground,
+        shape = RoundedCornerShape(22.dp)
     )
 }

@@ -656,4 +656,43 @@ class MainViewModel @Inject constructor(
             settingsRepository.updateThemePreference(themeValue)
         }
     }
+
+    // ── MOCK / SEED DATA (for quick UI testing) ──────────────────
+    fun seedMockData() {
+        val today     = LocalDate.now().toString()
+        val yesterday = LocalDate.now().minusDays(1).toString()
+        val tomorrow  = LocalDate.now().plusDays(1).toString()
+        val twoDaysAgo = LocalDate.now().minusDays(2).toString()
+
+        viewModelScope.launch {
+            // Projects — create and grab the returned id
+            val proj1 = appRepository.createProject("Mobile App Redesign", "Revamp the entire UI/UX", "#6366F1")
+            val proj2 = appRepository.createProject("Fitness Goals", "30-day transformation plan", "#10B981")
+            val p1 = proj1.id
+            val p2 = proj2.id
+
+            // Tasks — today
+            appRepository.createTask("Design new onboarding flow", "Wireframes + prototypes", today, today, p1, "High")
+            appRepository.createTask("Write unit tests for auth", null, today, today, p1, "Medium")
+            appRepository.createTask("Morning run 5K", "Track pace with watch", today, today, p2, "Low")
+
+            // Tasks — overdue
+            appRepository.createTask("Submit weekly report", "Send to manager", twoDaysAgo, twoDaysAgo, null, "High")
+            appRepository.createTask("Review pull requests", null, yesterday, yesterday, p1, "Medium")
+
+            // Tasks — upcoming
+            appRepository.createTask("Team sprint planning", "Q4 roadmap review", tomorrow, tomorrow, p1, "High")
+
+            // Habits (2 done today, 2 pending)
+            appRepository.insertHabit(Habit(name = "Drink 2L water",       streak = 5,  lastCompletionDate = today))
+            appRepository.insertHabit(Habit(name = "Read 20 pages",         streak = 12, lastCompletionDate = today))
+            appRepository.insertHabit(Habit(name = "10-min meditation",      streak = 3))
+            appRepository.insertHabit(Habit(name = "No sugar after 8pm",     streak = 7))
+
+            // Notes
+            appRepository.createNote("App design ideas",  "Consider bottom sheets for quick actions. Blur effects on modals. Micro-animations on state changes.", p1, null, "#BAE6FD")
+            appRepository.createNote("Gym plan",          "Mon: chest + triceps\nWed: back + biceps\nFri: legs", p2, null, "#BBF7D0")
+            appRepository.createNote("Shopping list",     "Milk, eggs, protein powder, bananas, oats", null, null, null)
+        }
+    }
 }

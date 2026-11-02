@@ -4,6 +4,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.theme.AppTheme
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
@@ -116,46 +119,61 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         }
     }
 
+    val colors = AppTheme.colors
     val todayDateStr = remember { LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
         Text(
-            text = "Settings & Customization",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+            text = "Settings",
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.5).sp,
+            color = colors.textPrimary
         )
 
         // Offline Banner
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f))
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
             Row(
                 modifier = Modifier.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.CloudOff,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(32.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(colors.cardSurfaceSubtle, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CloudOff,
+                        contentDescription = null,
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 Column {
                     Text(
                         text = "100% Offline & Private",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "All data is securely stored on this phone in local SQLite. Zero network calls.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                        fontSize = 12.sp,
+                        color = colors.textSecondary
                     )
                 }
             }
@@ -164,8 +182,10 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         // --- 1. PROFILE & GREETING ---
         Text(
             text = "PROFILE & GREETING",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = colors.textMuted
         )
 
         val currentUserName by mainViewModel.userName.collectAsStateWithLifecycle()
@@ -173,9 +193,9 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -183,12 +203,14 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
             ) {
                 Text(
                     text = "Your Name",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.textPrimary
                 )
                 Text(
                     text = "Used to personalize your daily greetings on the Home screen.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline
+                    fontSize = 12.sp,
+                    color = colors.textSecondary
                 )
 
                 Row(
@@ -196,20 +218,41 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedTextField(
-                        value = editableName,
-                        onValueChange = { editableName = it },
-                        placeholder = { Text("Enter your name (e.g. Arjun)") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.secondaryPillBackground,
+                        border = colors.secondaryPillBorder,
                         modifier = Modifier.weight(1f)
-                    )
-
-                    Button(
-                        onClick = { mainViewModel.updateUserName(editableName) },
-                        shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Save")
+                        TextField(
+                            value = editableName,
+                            onValueChange = { editableName = it },
+                            placeholder = { Text("Enter your name (e.g. Arjun)", fontSize = 13.sp, color = colors.textMuted) },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.actionPillBackground,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { mainViewModel.updateUserName(editableName) }
+                    ) {
+                        Text(
+                            text = "Save",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.actionPillContent,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                        )
                     }
                 }
             }
@@ -218,19 +261,21 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         // --- 2. LAUNCH & NAVIGATION ---
         Text(
             text = "LAUNCH & NAVIGATION",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = colors.textMuted
         )
 
         val defaultLaunchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -242,9 +287,16 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(colors.cardSurfaceSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(ModernIcons.RoundedHome, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                        }
                         Column {
-                            Text("Default Tab on App Start", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text("Default Tab on App Start", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                             Text(
                                 text = when (defaultLaunchTab) {
                                     MainViewModel.ENTITY_TODOS -> "Tasks"
@@ -253,12 +305,24 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                     MainViewModel.ENTITY_PROJECTS -> "Projects"
                                     else -> "Home"
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                fontSize = 12.sp,
+                                color = colors.textSecondary
                             )
                         }
                     }
-                    Text("Change", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.secondaryPillBackground,
+                        border = colors.secondaryPillBorder
+                    ) {
+                        Text(
+                            text = "Change",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
@@ -266,15 +330,17 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         // --- 3. APPEARANCE & THEME ---
         Text(
             text = "APPEARANCE & ACCENT COLOR",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = colors.textMuted
         )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 // Light / Dark Theme selector
@@ -289,29 +355,50 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(colors.cardSurfaceSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Palette, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                        }
                         Column {
-                            Text("Theme Mode", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text("Theme Mode", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
                             Text(
                                 text = when (themePreference) {
                                     ThemePreference.LIGHT.value -> "Light"
                                     ThemePreference.DARK.value -> "Dark"
                                     else -> "System Default"
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                fontSize = 12.sp,
+                                color = colors.textSecondary
                             )
                         }
                     }
-                    Text("Change", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.secondaryPillBackground,
+                        border = colors.secondaryPillBorder
+                    ) {
+                        Text(
+                            text = "Change",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                HorizontalDivider(color = colors.dividerColor)
 
                 // Accent Color Selector
                 Text(
                     text = "Accent Color (Select or enter Custom Hex):",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
                 )
 
                 LazyRow(
@@ -328,7 +415,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                 .background(color)
                                 .border(
                                     width = if (isSelected) 3.dp else 1.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                    color = if (isSelected) colors.textPrimary else Color.Transparent,
                                     shape = CircleShape
                                 )
                                 .clickable { mainViewModel.updateAccentColorHex(hex) },
@@ -353,28 +440,36 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                 .size(20.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    try { Color(android.graphics.Color.parseColor(accentColorHex)) } catch (e: Exception) { MaterialTheme.colorScheme.primary }
+                                    try { Color(android.graphics.Color.parseColor(accentColorHex)) } catch (e: Exception) { colors.actionPillBackground }
                                 )
                         )
                         Text(
                             text = "Current: $accentColorHex",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            fontSize = 12.sp,
+                            color = colors.textMuted
                         )
                     }
 
-                    OutlinedButton(
-                        onClick = { showCustomHexDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.secondaryPillBackground,
+                        border = colors.secondaryPillBorder,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { showCustomHexDialog = true }
                     ) {
-                        Icon(Icons.Default.ColorLens, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Custom Hex", style = MaterialTheme.typography.labelSmall)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.ColorLens, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.textPrimary)
+                            Text("Custom Hex", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                        }
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                HorizontalDivider(color = colors.dividerColor)
 
                 // UI Physics & Dynamic Animations
                 Row(
@@ -387,21 +482,30 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = ModernIcons.Sparkle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(colors.cardSurfaceSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = ModernIcons.Sparkle,
+                                contentDescription = null,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         Column {
                             Text(
                                 text = "UI Physics & Animations",
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary
                             )
                             Text(
                                 text = "Weighted dock tilt physics, liquid droplet squish, and responsive transitions",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.outline
+                                fontSize = 12.sp,
+                                color = colors.textSecondary
                             )
                         }
                     }
@@ -417,66 +521,110 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         // --- ZERO-KNOWLEDGE ENCRYPTED CLOUD VAULT (.alivevault) ---
         Text(
             text = "ENCRYPTED CLOUD VAULT (.alivevault)",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = colors.textMuted
         )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Security,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .background(colors.cardSurfaceSubtle, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Security,
+                            contentDescription = null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Column {
                         Text(
                             text = "Zero-Knowledge Database Backup",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.textPrimary
                         )
                         Text(
-                            text = "AES-256-GCM encrypted binary vault. Unreadable by Google Drive, Dropbox, or any other app.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            text = "AES-256-GCM encrypted binary vault. Unreadable by cloud drives.",
+                            fontSize = 12.sp,
+                            color = colors.textSecondary
                         )
                     }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                HorizontalDivider(color = colors.dividerColor)
 
-                Button(
-                    onClick = {
-                        vaultPassphraseInput = ""
-                        vaultErrorMessage = null
-                        showExportVaultDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = colors.actionPillBackground,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable {
+                            vaultPassphraseInput = ""
+                            vaultErrorMessage = null
+                            showExportVaultDialog = true
+                        }
                 ) {
-                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Export Encrypted Cloud Vault (.alivevault)")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(ModernIcons.Lock, contentDescription = null, tint = colors.actionPillContent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Export Encrypted Cloud Vault (.alivevault)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.actionPillContent
+                        )
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        vaultFilePicker.launch("*/*")
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = colors.secondaryPillBackground,
+                    border = colors.secondaryPillBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable {
+                            vaultFilePicker.launch("*/*")
+                        }
                 ) {
-                    Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restore from Encrypted Vault (.alivevault)")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Restore from Encrypted Vault (.alivevault)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                    }
                 }
             }
         }
@@ -484,103 +632,172 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         // --- 2. IMPORT & EXPORT (BACKUP & RESTORE) ---
         Text(
             text = "BACKUP, RESTORE & EXPORT",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = colors.textMuted
         )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Export Full Backup (JSON)
-                Button(
-                    onClick = {
-                        coroutineScope.launch {
-                            isProcessingExport = true
-                            try {
-                                val (json, file) = mainViewModel.exportBackupJson()
-                                Toast.makeText(context, "Backup saved to: ${file?.name}", Toast.LENGTH_LONG).show()
-                                mainViewModel.shareExport("AliveTasks Backup", json)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Export error: ${e.message}", Toast.LENGTH_LONG).show()
-                            } finally {
-                                isProcessingExport = false
+                Surface(
+                    shape = CircleShape,
+                    color = colors.actionPillBackground,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable {
+                            coroutineScope.launch {
+                                isProcessingExport = true
+                                try {
+                                    val (json, file) = mainViewModel.exportBackupJson()
+                                    Toast.makeText(context, "Backup saved to: ${file?.name}", Toast.LENGTH_LONG).show()
+                                    mainViewModel.shareExport("AliveTasks Backup", json)
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Export error: ${e.message}", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    isProcessingExport = false
+                                }
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.Backup, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Export Full Backup (JSON & Share)")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Backup, contentDescription = null, tint = colors.actionPillContent, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Export Full Backup (JSON & Share)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.actionPillContent
+                        )
+                    }
                 }
 
                 // Restore from Backup (JSON)
-                OutlinedButton(
-                    onClick = {
-                        restoreJsonInput = ""
-                        showRestoreDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = colors.secondaryPillBackground,
+                    border = colors.secondaryPillBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable {
+                            restoreJsonInput = ""
+                            showRestoreDialog = true
+                        }
                 ) {
-                    Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Restore from JSON Backup")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Restore from JSON Backup",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                    }
                 }
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                HorizontalDivider(color = colors.dividerColor)
 
                 // Human-readable Text Export
-                OutlinedButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            isProcessingExport = true
-                            try {
-                                val (text, file) = mainViewModel.exportReadableText()
-                                Toast.makeText(context, "Saved readable text: ${file?.name}", Toast.LENGTH_LONG).show()
-                                mainViewModel.shareExport("AliveTasks Summary", text)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                            } finally {
-                                isProcessingExport = false
+                Surface(
+                    shape = CircleShape,
+                    color = colors.secondaryPillBackground,
+                    border = colors.secondaryPillBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable {
+                            coroutineScope.launch {
+                                isProcessingExport = true
+                                try {
+                                    val (text, file) = mainViewModel.exportReadableText()
+                                    Toast.makeText(context, "Saved readable text: ${file?.name}", Toast.LENGTH_LONG).show()
+                                    mainViewModel.shareExport("AliveTasks Summary", text)
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    isProcessingExport = false
+                                }
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Export Clean Text File (.txt / Markdown)")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Export Clean Text File (.txt / Markdown)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                    }
                 }
 
                 // Excel / CSV Export
-                OutlinedButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            isProcessingExport = true
-                            try {
-                                val (csv, file) = mainViewModel.exportTasksCsv()
-                                Toast.makeText(context, "Saved CSV: ${file?.name}", Toast.LENGTH_LONG).show()
-                                mainViewModel.shareExport("AliveTasks CSV", csv)
-                            } catch (e: Exception) {
-                                Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                            } finally {
-                                isProcessingExport = false
+                Surface(
+                    shape = CircleShape,
+                    color = colors.secondaryPillBackground,
+                    border = colors.secondaryPillBorder,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .clickable {
+                            coroutineScope.launch {
+                                isProcessingExport = true
+                                try {
+                                    val (csv, file) = mainViewModel.exportTasksCsv()
+                                    Toast.makeText(context, "Saved CSV: ${file?.name}", Toast.LENGTH_LONG).show()
+                                    mainViewModel.shareExport("AliveTasks CSV", csv)
+                                } catch (e: Exception) {
+                                    Toast.makeText(context, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                                } finally {
+                                    isProcessingExport = false
+                                }
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Export Tasks to Excel / Sheets (.csv)")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.TableChart, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Export Tasks to Excel / Sheets (.csv)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary
+                        )
+                    }
                 }
             }
         }
@@ -593,31 +810,59 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         ) {
             Text(
                 text = "DAILY HABITS",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = colors.textMuted
             )
-            TextButton(onClick = { showAddHabitDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("New Habit")
+            Surface(
+                shape = CircleShape,
+                color = colors.actionPillBackground,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { showAddHabitDialog = true }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(ModernIcons.RoundedPlus, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.actionPillContent)
+                    Text("New Habit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.actionPillContent)
+                }
             }
         }
 
         if (habits.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                border = colors.cardBorder
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("No habits tracked yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
-                    TextButton(onClick = { showAddHabitDialog = true }) {
-                        Text("Add your first habit")
+                    Text("No habits tracked yet", fontSize = 13.sp, color = colors.textMuted)
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.secondaryPillBackground,
+                        border = colors.secondaryPillBorder,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { showAddHabitDialog = true }
+                    ) {
+                        Text(
+                            text = "Add your first habit",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
@@ -627,9 +872,9 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     val isDoneToday = habit.lastCompletionDate == todayDateStr
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+                        border = colors.cardBorder
                     ) {
                         Row(
                             modifier = Modifier
@@ -643,46 +888,57 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                IconButton(
-                                    onClick = { mainViewModel.updateHabitCompletionStatus(habit.id, !isDoneToday) },
-                                    modifier = Modifier.size(36.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .background(if (isDoneToday) colors.actionPillBackground else colors.cardSurfaceSubtle, CircleShape)
+                                        .clip(CircleShape)
+                                        .clickable { mainViewModel.updateHabitCompletionStatus(habit.id, !isDoneToday) },
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (isDoneToday) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircleOutline,
+                                        imageVector = if (isDoneToday) ModernIcons.Check else ModernIcons.RoundedFlame,
                                         contentDescription = null,
-                                        tint = if (isDoneToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                        tint = if (isDoneToday) colors.actionPillContent else colors.textMuted,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
 
                                 Column {
                                     Text(
                                         text = habit.name,
-                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.textPrimary
                                     )
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
-                                            Icons.Default.LocalFireDepartment,
+                                            ModernIcons.RoundedFlame,
                                             contentDescription = "Habit streak",
                                             tint = UiConstants.SemanticColors.StreakFire,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(14.dp)
                                         )
                                         Text(
                                             text = "${habit.streak} day streak (Best: ${habit.maximumStreak})",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            fontSize = 11.sp,
+                                            color = colors.textMuted
                                         )
                                     }
                                 }
                             }
 
-                            IconButton(
-                                onClick = { mainViewModel.deleteHabit(habit) },
-                                modifier = Modifier.size(28.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .background(colors.cardSurfaceSubtle, CircleShape)
+                                    .clip(CircleShape)
+                                    .clickable { mainViewModel.deleteHabit(habit) },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete Habit", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
+                                Icon(ModernIcons.Trash, contentDescription = "Delete Habit", tint = colors.textMuted, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -693,35 +949,90 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         // --- 4. STORAGE STATS ---
         Text(
             text = "STORAGE STATS",
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.primary
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+            color = colors.textMuted
         )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
+            border = colors.cardBorder
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Total Projects", style = MaterialTheme.typography.bodyMedium)
-                    Text("${projects.size}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                    Text("Total Projects", fontSize = 13.sp, color = colors.textSecondary)
+                    Text("${projects.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = colors.dividerColor)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Total Tasks", style = MaterialTheme.typography.bodyMedium)
-                    Text("${allTasks.size} (${allTasks.count { it.task.status == "Done" }} done)", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                    Text("Total Tasks", fontSize = 13.sp, color = colors.textSecondary)
+                    Text("${allTasks.size} (${allTasks.count { it.task.status == "Done" }} done)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = colors.dividerColor)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Total Notes", style = MaterialTheme.typography.bodyMedium)
-                    Text("${notes.size}", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                    Text("Total Notes", fontSize = 13.sp, color = colors.textSecondary)
+                    Text("${notes.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.textPrimary)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // ── DEV: Load Mock Data ─────────────────────────────────
+        var seedDone by remember { mutableStateOf(false) }
+        Text(
+            text = "DEVELOPER",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = colors.textMuted,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = colors.cardBackground,
+            border = colors.cardBorder
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .clickable {
+                        if (!seedDone) {
+                            mainViewModel.seedMockData()
+                            seedDone = true
+                        }
+                    }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = ModernIcons.Sparkle,
+                    contentDescription = null,
+                    tint = if (seedDone) Color(0xFF10B981) else colors.textSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (seedDone) "Mock data added!" else "Load mock data",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (seedDone) Color(0xFF10B981) else colors.textPrimary
+                    )
+                    Text(
+                        text = "Adds sample tasks, habits, projects & notes",
+                        fontSize = 12.sp,
+                        color = colors.textMuted
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(110.dp))
     }
 
     // --- Custom Hex Color Dialog ---
@@ -731,10 +1042,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
 
         AlertDialog(
             onDismissRequest = { showCustomHexDialog = false },
-            title = { Text("Custom Accent Color") },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
+            title = { Text("Custom Accent Color", fontWeight = FontWeight.Bold, color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Enter any valid Hex color code (e.g. #007AFF, #10B981, #FF5722):", style = MaterialTheme.typography.bodySmall)
+                    Text("Enter any valid Hex color code (e.g. #007AFF, #10B981, #FF5722):", fontSize = 12.sp, color = colors.textSecondary)
 
                     OutlinedTextField(
                         value = inputHex,
@@ -746,7 +1059,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         isError = hexError != null,
                         supportingText = hexError?.let { { Text(it) } },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -763,17 +1076,20 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                 .size(32.dp)
                                 .clip(CircleShape)
                                 .background(previewColor)
-                                .border(1.dp, Color.Gray, CircleShape)
+                                .border(1.dp, colors.cardBorder.brush, CircleShape)
                         )
                         Text(
                             text = if (previewColor != Color.Transparent) "Live Color Preview" else "Invalid hex code",
-                            style = MaterialTheme.typography.bodySmall
+                            fontSize = 12.sp,
+                            color = colors.textSecondary
                         )
                     }
                 }
             },
             confirmButton = {
                 Button(
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.actionPillBackground, contentColor = colors.actionPillContent),
                     onClick = {
                         val trimmed = inputHex.trim()
                         try {
@@ -786,12 +1102,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         }
                     }
                 ) {
-                    Text("Apply Color")
+                    Text("Apply Color", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCustomHexDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = colors.textSecondary)
                 }
             }
         )
@@ -804,12 +1120,15 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
 
         AlertDialog(
             onDismissRequest = { showRestoreDialog = false },
-            title = { Text("Restore From JSON Backup") },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
+            title = { Text("Restore From JSON Backup", fontWeight = FontWeight.Bold, color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Paste the JSON backup text below to restore your projects, tasks, notes, and habits:",
-                        style = MaterialTheme.typography.bodySmall
+                        fontSize = 12.sp,
+                        color = colors.textSecondary
                     )
 
                     OutlinedTextField(
@@ -819,20 +1138,22 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 120.dp, max = 200.dp),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(14.dp)
                     )
 
                     if (restoreStatus != null) {
                         Text(
                             text = restoreStatus!!,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            fontSize = 12.sp,
+                            color = colors.textPrimary
                         )
                     }
                 }
             },
             confirmButton = {
                 Button(
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.actionPillBackground, contentColor = colors.actionPillContent),
                     enabled = restoreJsonInput.isNotBlank() && !isRestoring,
                     onClick = {
                         coroutineScope.launch {
@@ -850,12 +1171,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         }
                     }
                 ) {
-                    Text(if (isRestoring) "Restoring..." else "Restore Data")
+                    Text(if (isRestoring) "Restoring..." else "Restore Data", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showRestoreDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = colors.textSecondary)
                 }
             }
         )
@@ -865,7 +1186,9 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     if (showThemeDialog) {
         AlertDialog(
             onDismissRequest = { showThemeDialog = false },
-            title = { Text("Choose Theme Mode") },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
+            title = { Text("Choose Theme Mode", fontWeight = FontWeight.Bold, color = colors.textPrimary) },
             text = {
                 Column {
                     listOf(
@@ -876,11 +1199,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     mainViewModel.updateThemePreference(value)
                                     showThemeDialog = false
                                 }
-                                .padding(vertical = 10.dp),
+                                .padding(vertical = 10.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             RadioButton(
@@ -891,14 +1215,14 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                 }
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(label, style = MaterialTheme.typography.bodyLarge)
+                            Text(label, fontSize = 14.sp, fontWeight = if (themePreference == value) FontWeight.Bold else FontWeight.Normal, color = colors.textPrimary)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) {
-                    Text("Close")
+                    Text("Close", color = colors.textSecondary)
                 }
             }
         )
@@ -909,19 +1233,23 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         var habitName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddHabitDialog = false },
-            title = { Text("New Daily Habit") },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
+            title = { Text("New Daily Habit", fontWeight = FontWeight.Bold, color = colors.textPrimary) },
             text = {
                 OutlinedTextField(
                     value = habitName,
                     onValueChange = { habitName = it },
                     label = { Text("Habit Name (e.g. Read 20 mins)") },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
                 Button(
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.actionPillBackground, contentColor = colors.actionPillContent),
                     onClick = {
                         if (habitName.isNotBlank()) {
                             mainViewModel.insertHabit(habitName.trim())
@@ -929,12 +1257,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         }
                     }
                 ) {
-                    Text("Add Habit")
+                    Text("Add Habit", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddHabitDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = colors.textSecondary)
                 }
             }
         )
@@ -943,51 +1271,58 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     // Default Launch Tab Dialog
     if (showLaunchTabDialog) {
         val tabOptions = listOf(
-            Triple("Home", Icons.Filled.Home, MainViewModel.ENTITY_HOME),
-            Triple("Tasks", Icons.Filled.CheckCircle, MainViewModel.ENTITY_TODOS),
-            Triple("Calendar", Icons.Filled.CalendarMonth, MainViewModel.ENTITY_CALENDAR),
-            Triple("Notes", Icons.AutoMirrored.Filled.Notes, MainViewModel.ENTITY_NOTES),
-            Triple("Projects", Icons.Filled.Folder, MainViewModel.ENTITY_PROJECTS)
+            Triple("Home", ModernIcons.RoundedHome, MainViewModel.ENTITY_HOME),
+            Triple("Tasks", ModernIcons.RoundedTasks, MainViewModel.ENTITY_TODOS),
+            Triple("Calendar", ModernIcons.RoundedCalendar, MainViewModel.ENTITY_CALENDAR),
+            Triple("Notes", ModernIcons.RoundedNote, MainViewModel.ENTITY_NOTES),
+            Triple("Projects", ModernIcons.RoundedFolder, MainViewModel.ENTITY_PROJECTS)
         )
         AlertDialog(
             onDismissRequest = { showLaunchTabDialog = false },
-            title = { Text("Choose Default Tab on Launch") },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
+            title = { Text("Choose Default Tab on Launch", fontWeight = FontWeight.Bold, color = colors.textPrimary) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     tabOptions.forEach { (label, icon, route) ->
                         val isSelected = defaultLaunchTab == route
-                        Row(
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground,
+                            border = if (isSelected) null else colors.secondaryPillBorder,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+                                .clip(CircleShape)
                                 .clickable {
                                     mainViewModel.setDefaultLaunchTab(route)
                                     showLaunchTabDialog = false
                                 }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                    ),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            if (isSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) colors.actionPillContent else colors.textPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        fontSize = 13.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) colors.actionPillContent else colors.textPrimary
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(ModernIcons.Check, contentDescription = null, tint = colors.actionPillContent, modifier = Modifier.size(16.dp))
+                                }
                             }
                         }
                     }
@@ -995,7 +1330,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
             },
             confirmButton = {
                 TextButton(onClick = { showLaunchTabDialog = false }) {
-                    Text("Close")
+                    Text("Close", color = colors.textSecondary)
                 }
             }
         )
@@ -1005,18 +1340,20 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     if (showExportVaultDialog) {
         AlertDialog(
             onDismissRequest = { showExportVaultDialog = false },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Export Encrypted Cloud Vault", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Icon(ModernIcons.Lock, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    Text("Export Encrypted Cloud Vault", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = colors.textPrimary)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Choose a Master Passphrase to encrypt your entire database with AES-256-GCM. You will need this passphrase to restore your data on any device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        fontSize = 12.sp,
+                        color = colors.textSecondary
                     )
 
                     OutlinedTextField(
@@ -1030,6 +1367,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1037,13 +1375,15 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Text(
                             text = vaultErrorMessage!!,
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelSmall
+                            fontSize = 11.sp
                         )
                     }
                 }
             },
             confirmButton = {
                 Button(
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.actionPillBackground, contentColor = colors.actionPillContent),
                     onClick = {
                         if (vaultPassphraseInput.length < 4) {
                             vaultErrorMessage = "Passphrase must be at least 4 characters"
@@ -1063,12 +1403,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         }
                     }
                 ) {
-                    Text("Encrypt & Export")
+                    Text("Encrypt & Export", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showExportVaultDialog = false }) {
-                    Text("Cancel")
+                    Text("Cancel", color = colors.textSecondary)
                 }
             }
         )
@@ -1081,18 +1421,20 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                 showRestoreVaultDialog = false
                 vaultBytesToRestore = null
             },
+            shape = RoundedCornerShape(22.dp),
+            containerColor = colors.cardBackground,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Decrypt & Restore Vault", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Icon(Icons.Default.Security, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    Text("Decrypt & Restore Vault", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = colors.textPrimary)
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Enter the Master Passphrase used when creating this .alivevault backup to authenticate and restore all database contents.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
+                        fontSize = 12.sp,
+                        color = colors.textSecondary
                     )
 
                     OutlinedTextField(
@@ -1106,6 +1448,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -1113,13 +1456,15 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Text(
                             text = vaultErrorMessage!!,
                             color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelSmall
+                            fontSize = 11.sp
                         )
                     }
                 }
             },
             confirmButton = {
                 Button(
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.actionPillBackground, contentColor = colors.actionPillContent),
                     onClick = {
                         if (vaultPassphraseInput.isBlank()) {
                             vaultErrorMessage = "Passphrase cannot be empty"
@@ -1140,7 +1485,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         }
                     }
                 ) {
-                    Text("Decrypt & Restore")
+                    Text("Decrypt & Restore", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -1148,7 +1493,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     showRestoreVaultDialog = false
                     vaultBytesToRestore = null
                 }) {
-                    Text("Cancel")
+                    Text("Cancel", color = colors.textSecondary)
                 }
             }
         )

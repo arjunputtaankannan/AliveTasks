@@ -91,6 +91,8 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
+import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.theme.LocalAppColors
 import com.example.alivetasks.ui.theme.blendColors
 
 val NOTE_COLORS = listOf(
@@ -305,7 +307,7 @@ fun NotesScreen(
             }
         )
     } else {
-        val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+        val colors = AppTheme.colors
 
         Column(
             modifier = Modifier
@@ -327,7 +329,7 @@ fun NotesScreen(
                         fontSize = 30.sp,
                         letterSpacing = (-0.5).sp
                     ),
-                    color = MaterialTheme.colorScheme.onBackground
+                    color = colors.textPrimary
                 )
 
                 Row(
@@ -337,8 +339,8 @@ fun NotesScreen(
                     // Month / Date Capsule Chip (like "Sep 2026" in reference)
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = if (isDark) Color(0xFF26252C) else Color.White,
-                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)),
+                        color = colors.secondaryPillBackground,
+                        border = colors.secondaryPillBorder,
                         modifier = Modifier
                             .height(38.dp)
                             .clickable {
@@ -355,7 +357,7 @@ fun NotesScreen(
                                 imageVector = ModernIcons.RoundedCalendar,
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = colors.textSecondary
                             )
                             Text(
                                 text = currentMonthYear,
@@ -363,15 +365,15 @@ fun NotesScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.5.sp
                                 ),
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.textPrimary
                             )
                         }
                     }
 
-                    // Grid vs Timeline Toggle Button (Solid rounded button like reference!)
+                    // Grid vs Timeline Toggle Button (Signature Action Button like reference!)
                     Surface(
                         shape = RoundedCornerShape(13.dp),
-                        color = if (isDark) Color(0xFF383742) else Color(0xFF1B1A1F),
+                        color = colors.actionPillBackground,
                         modifier = Modifier
                             .size(38.dp)
                             .clickable { isGridView = !isGridView }
@@ -380,7 +382,7 @@ fun NotesScreen(
                             Icon(
                                 imageVector = if (isGridView) Icons.Filled.ViewList else Icons.Filled.GridView,
                                 contentDescription = "Toggle Grid or Timeline View",
-                                tint = Color.White,
+                                tint = colors.actionPillContent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -399,39 +401,12 @@ fun NotesScreen(
                     val isSelected = (item.startMillis == null && selectedDayStartMillis == null) ||
                             (item.startMillis != null && item.startMillis == selectedDayStartMillis)
 
-                    val pillBg = if (isSelected) {
-                        if (isDark) Color(0xFFF3F3F5) else Color(0xFF1B1A1F)
-                    } else {
-                        if (isDark) Color(0xFF26252C) else Color.White
-                    }
-
-                    val pillBorder = if (isSelected) null else {
-                        BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
-                    }
-
-                    val topTextColor = if (isSelected) {
-                        if (isDark) Color(0xFF5A5862) else Color.White.copy(alpha = 0.70f)
-                    } else {
-                        MaterialTheme.colorScheme.outline
-                    }
-
-                    val centerNumberColor = if (isSelected) {
-                        if (isDark) Color(0xFF151418) else Color.White
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    }
-
-                    val bottomBadgeBg = if (isSelected) {
-                        if (isDark) Color(0xFF151418).copy(alpha = 0.12f) else Color.White.copy(alpha = 0.18f)
-                    } else {
-                        Color.Transparent
-                    }
-
-                    val bottomBadgeTextColor = if (isSelected) {
-                        if (isDark) Color(0xFF151418) else Color.White
-                    } else {
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
-                    }
+                    val pillBg = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground
+                    val pillBorder = if (isSelected) null else colors.secondaryPillBorder
+                    val topTextColor = if (isSelected) colors.actionPillMutedContent else colors.textSecondary
+                    val centerNumberColor = if (isSelected) colors.actionPillContent else colors.textPrimary
+                    val bottomBadgeBg = if (isSelected) colors.actionPillSubtleBadgeBg else Color.Transparent
+                    val bottomBadgeTextColor = if (isSelected) colors.actionPillSubtleBadgeText else colors.textMuted
 
                     val pillScale by animateFloatAsState(
                         targetValue = if (isSelected && uiAnimationsEnabled) 1.05f else 1.0f,
@@ -458,7 +433,7 @@ fun NotesScreen(
                         shape = RoundedCornerShape(22.dp),
                         color = pillBg,
                         border = pillBorder,
-                        shadowElevation = if (isDark || isSelected) 0.dp else 1.dp
+                        shadowElevation = if (colors.isDark || isSelected) 0.dp else 1.dp
                     ) {
                         Column(
                             modifier = Modifier
@@ -512,9 +487,9 @@ fun NotesScreen(
                     .fillMaxWidth()
                     .height(44.dp),
                 shape = RoundedCornerShape(22.dp),
-                color = if (isDark) Color(0xFF26252C) else Color.White,
-                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)),
-                shadowElevation = if (isDark) 0.dp else 1.dp
+                color = colors.secondaryPillBackground,
+                border = colors.secondaryPillBorder,
+                shadowElevation = if (colors.isDark) 0.dp else 1.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -526,7 +501,7 @@ fun NotesScreen(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outline,
+                        tint = colors.textSecondary,
                         modifier = Modifier.size(19.dp)
                     )
                     Box(modifier = Modifier.weight(1f)) {
@@ -534,7 +509,7 @@ fun NotesScreen(
                             Text(
                                 text = "Search thoughts, ideas, links...",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                color = colors.textMuted
                             )
                         }
                         BasicTextField(
@@ -542,7 +517,7 @@ fun NotesScreen(
                             onValueChange = { mainViewModel.setSearchQuery(it) },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = colors.textPrimary,
                                 fontSize = 13.5.sp
                             ),
                             modifier = Modifier.fillMaxWidth()
@@ -556,7 +531,7 @@ fun NotesScreen(
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = "Clear search",
-                                tint = MaterialTheme.colorScheme.outline,
+                                tint = colors.textSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
@@ -574,20 +549,12 @@ fun NotesScreen(
                 ) {
                     item {
                         val isSelected = selectedProjectIdFilter == null
-                        val chipBg = if (isSelected) {
-                            if (isDark) Color.White else Color(0xFF1B1A1F)
-                        } else {
-                            if (isDark) Color(0xFF26252C) else Color.White
-                        }
-                        val chipTextColor = if (isSelected) {
-                            if (isDark) Color(0xFF151418) else Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        val chipBg = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground
+                        val chipTextColor = if (isSelected) colors.actionPillContent else colors.textSecondary
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = chipBg,
-                            border = if (isSelected) null else BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                            border = if (isSelected) null else colors.secondaryPillBorder,
                             modifier = Modifier
                                 .height(32.dp)
                                 .clickable { selectedProjectIdFilter = null }
@@ -608,21 +575,13 @@ fun NotesScreen(
                     }
                     items(projects, key = { it.id }) { proj ->
                         val isSelected = selectedProjectIdFilter == proj.id
-                        val chipBg = if (isSelected) {
-                            if (isDark) Color.White else Color(0xFF1B1A1F)
-                        } else {
-                            if (isDark) Color(0xFF26252C) else Color.White
-                        }
-                        val chipTextColor = if (isSelected) {
-                            if (isDark) Color(0xFF151418) else Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
+                        val chipBg = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground
+                        val chipTextColor = if (isSelected) colors.actionPillContent else colors.textSecondary
                         val count = notes.count { it.note.projectId == proj.id }
                         Surface(
                             shape = RoundedCornerShape(18.dp),
                             color = chipBg,
-                            border = if (isSelected) null else BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
+                            border = if (isSelected) null else colors.secondaryPillBorder,
                             modifier = Modifier
                                 .height(32.dp)
                                 .clickable {
@@ -844,7 +803,7 @@ fun DashedOpenSlotCard(
     showGutter: Boolean = true,
     onClick: () -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val colors = AppTheme.colors
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -863,7 +822,7 @@ fun DashedOpenSlotCard(
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold
                     ),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.40f)
+                    color = colors.textMuted
                 )
             }
         }
@@ -873,7 +832,7 @@ fun DashedOpenSlotCard(
                 .weight(1f)
                 .dashedBorder(
                     width = 1.dp,
-                    color = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.18f),
+                    color = colors.dashedBorderColor,
                     cornerRadius = 20.dp,
                     dashLength = 7.dp,
                     gapLength = 5.dp
@@ -893,7 +852,7 @@ fun DashedOpenSlotCard(
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outline,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
@@ -902,7 +861,7 @@ fun DashedOpenSlotCard(
                         fontWeight = FontWeight.Medium,
                         fontSize = 13.5.sp
                     ),
-                    color = MaterialTheme.colorScheme.outline
+                    color = colors.textSecondary
                 )
             }
         }
@@ -916,7 +875,7 @@ fun TimelineNoteRow(
     onClick: () -> Unit
 ) {
     val note = noteWithRelated.note
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val colors = AppTheme.colors
 
     val timeLabel = remember(note.lastEditedTime) {
         val now = System.currentTimeMillis()
@@ -934,31 +893,8 @@ fun TimelineNoteRow(
         }
     }
 
-    val noteColorParsed = remember(note.colorHex) {
-        if (note.colorHex != null) {
-            try { Color(android.graphics.Color.parseColor(note.colorHex)) } catch (e: Exception) { null }
-        } else null
-    }
-
-    val cardBg = remember(noteColorParsed, isDark) {
-        if (noteColorParsed != null) {
-            if (isDark) {
-                blendColors(Color(0xFF26252C), noteColorParsed, 0.16f)
-            } else {
-                blendColors(Color.White, noteColorParsed, 0.38f)
-            }
-        } else {
-            if (isDark) Color(0xFF26252C) else Color(0xFFFFFFFF)
-        }
-    }
-
-    val cardBorder = remember(noteColorParsed, isDark) {
-        if (noteColorParsed != null) {
-            noteColorParsed.copy(alpha = if (isDark) 0.38f else 0.50f)
-        } else {
-            if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.06f)
-        }
-    }
+    val cardBg = remember(note.colorHex, colors) { colors.tintedCardBackground(note.colorHex) }
+    val cardBorderStroke = remember(note.colorHex, colors) { colors.tintedCardBorder(note.colorHex) }
 
     Row(
         modifier = Modifier
@@ -989,8 +925,8 @@ fun TimelineNoteRow(
                 .clickable { onClick() },
             shape = RoundedCornerShape(22.dp),
             color = cardBg,
-            border = BorderStroke(1.dp, cardBorder),
-            shadowElevation = if (isDark) 0.dp else 1.5.dp
+            border = cardBorderStroke,
+            shadowElevation = if (colors.isDark) 0.dp else 1.5.dp
         ) {
             Column(
                 modifier = Modifier
@@ -1008,7 +944,7 @@ fun TimelineNoteRow(
                             note.isEncrypted -> Color(0xFF3B82F6).copy(alpha = 0.14f)
                             noteWithRelated.taskName != null -> Color(0xFF10B981).copy(alpha = 0.14f)
                             note.reminderTimeMillis != null -> Color(0xFFF59E0B).copy(alpha = 0.14f)
-                            else -> if (isDark) Color(0xFF35343D) else Color(0xFFF1EDE8)
+                            else -> colors.cardSurfaceSubtle
                         },
                         modifier = Modifier.size(36.dp)
                     ) {
@@ -1039,7 +975,7 @@ fun TimelineNoteRow(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.5.sp
                             ),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1056,7 +992,7 @@ fun TimelineNoteRow(
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.sp
                             ),
-                            color = MaterialTheme.colorScheme.outline,
+                            color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1069,7 +1005,7 @@ fun TimelineNoteRow(
                         Icon(
                             imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                             contentDescription = if (note.isPinned) "Unpin Note" else "Pin Note",
-                            tint = if (note.isPinned) Color(0xFFF59E0B) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                            tint = if (note.isPinned) Color(0xFFF59E0B) else colors.textMuted,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1089,7 +1025,7 @@ fun TimelineNoteRow(
                         if (note.isPinned) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isDark) Color(0xFF452E1B) else Color(0xFFFEF3C7)
+                                color = if (colors.isDark) Color(0xFF452E1B) else Color(0xFFFEF3C7)
                             ) {
                                 Text(
                                     text = "📌 Pinned",
@@ -1097,7 +1033,7 @@ fun TimelineNoteRow(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 10.5.sp
                                     ),
-                                    color = if (isDark) Color(0xFFFDE68A) else Color(0xFFB45309),
+                                    color = if (colors.isDark) Color(0xFFFDE68A) else Color(0xFFB45309),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -1106,7 +1042,7 @@ fun TimelineNoteRow(
                         if (note.isEncrypted) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isDark) Color(0xFF1E293B) else Color(0xFF1E293B)
+                                color = Color(0xFF1E293B)
                             ) {
                                 Text(
                                     text = "🔒 Vault",
@@ -1124,7 +1060,7 @@ fun TimelineNoteRow(
                             val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
+                                color = if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
                             ) {
                                 Text(
                                     text = "⏰ $timeStr",
@@ -1132,7 +1068,7 @@ fun TimelineNoteRow(
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 10.5.sp
                                     ),
-                                    color = if (isDark) Color(0xFF93C5FD) else Color(0xFF0369A1),
+                                    color = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
@@ -1141,8 +1077,8 @@ fun TimelineNoteRow(
                         if (noteWithRelated.projectName != null) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                                color = colors.cardSurfaceSubtle,
+                                border = colors.cardBorder
                             ) {
                                 Text(
                                     text = "📁 ${noteWithRelated.projectName}",
@@ -1150,7 +1086,7 @@ fun TimelineNoteRow(
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 10.5.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = colors.textSecondary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1163,7 +1099,7 @@ fun TimelineNoteRow(
                         val initials = projName.take(2).uppercase()
                         Surface(
                             shape = CircleShape,
-                            color = if (isDark) Color(0xFF383742) else Color(0xFFE8E4DF),
+                            color = colors.cardSurfaceSubtle,
                             modifier = Modifier.size(24.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -1173,7 +1109,7 @@ fun TimelineNoteRow(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 9.sp
                                     ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = colors.textSecondary
                                 )
                             }
                         }
@@ -1519,43 +1455,16 @@ fun FullScreenNoteEditor(
         )
     }
 
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val colors = AppTheme.colors
+    val isDark = colors.isDark
 
-    // Scaffold and TopAppBar canvas ALWAYS match the system app canvas (warm oatmeal in light, deep slate in dark)
-    val canvasBgColor = if (isDark) Color(0xFF1F1E23) else Color(0xFFEDE8E2)
-
-    // Note card surface: soft elegant pastel wash in Light mode, deep atmospheric tint in Dark mode
-    val cardBgColor = remember(selectedColorParsed, isDark) {
-        if (selectedColorParsed != null) {
-            if (isDark) {
-                blendColors(Color(0xFF28272D), selectedColorParsed, 0.16f)
-            } else {
-                blendColors(Color.White, selectedColorParsed, 0.38f)
-            }
-        } else {
-            if (isDark) Color(0xFF28272D) else Color.White
-        }
+    // Note card surface & border dynamically tinted via centralized standard design system
+    val cardBgColor = remember(selectedColorHex, colors) {
+        colors.tintedCardBackground(selectedColorHex)
     }
-
-    // Card border: subtly tinted with selected color or crisp neutral outline
-    val cardBorder = remember(selectedColorParsed, isDark) {
-        if (selectedColorParsed != null) {
-            BorderStroke(1.2.dp, selectedColorParsed.copy(alpha = if (isDark) 0.38f else 0.50f))
-        } else {
-            BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f))
-        }
+    val cardBorder = remember(selectedColorHex, colors) {
+        colors.tintedCardBorder(selectedColorHex)
     }
-
-    // Unified Top Bar Secondary Buttons (Back, Audio, Pin, More)
-    val circleBtnBg = if (isDark) Color(0xFF28272D) else Color.White
-    val circleBtnBorder = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f))
-    val circleBtnTint = if (isDark) Color.White else Color(0xFF19191C)
-
-    // Primary Action Capsule Buttons (Edit in Read Mode, Save in Edit Mode)
-    // Dark Charcoal capsule in Light Mode (matching reference design), elevated slate in Dark Mode
-    val actionCapsuleBg = if (isDark) Color(0xFF383742) else Color(0xFF19191C)
-    val actionCapsuleBorder = if (isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)) else null
-    val actionCapsuleContentColor = Color.White
 
     Scaffold(
         contentWindowInsets = WindowInsets.navigationBars,
@@ -1563,43 +1472,22 @@ fun FullScreenNoteEditor(
             TopAppBar(
                 windowInsets = TopAppBarDefaults.windowInsets,
                 title = {
-                    if (isReadOnly) {
-                        val selectedProj = projects.find { it.id == selectedProjectId }
-                        Column {
-                            Text(
-                                text = selectedProj?.name ?: "Personal Note",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            val dateDisplay = remember(noteToEdit) {
-                                val ts = noteToEdit?.note?.createdTime ?: System.currentTimeMillis()
-                                SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()).format(Date(ts))
-                            }
-                            Text(
-                                text = dateDisplay,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline,
-                                maxLines = 1
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = if (noteToEdit == null) "New Note" else "Edit Note",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = "Notes",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
                 navigationIcon = {
                     Surface(
                         shape = CircleShape,
-                        color = circleBtnBg,
-                        border = circleBtnBorder,
+                        color = colors.circleButtonBackground,
+                        border = colors.circleButtonBorder,
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .size(38.dp)
@@ -1609,7 +1497,7 @@ fun FullScreenNoteEditor(
                             Icon(
                                 imageVector = ModernIcons.ArrowLeft,
                                 contentDescription = "Back to Notes",
-                                tint = circleBtnTint,
+                                tint = colors.circleButtonTint,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1620,8 +1508,8 @@ fun FullScreenNoteEditor(
                         // 1. Voice TTS Audio Listen Button (Theme Circle Button)
                         Surface(
                             shape = CircleShape,
-                            color = if (isSpeaking) MaterialTheme.colorScheme.primary else circleBtnBg,
-                            border = if (isSpeaking) null else circleBtnBorder,
+                            color = if (isSpeaking) MaterialTheme.colorScheme.primary else colors.circleButtonBackground,
+                            border = if (isSpeaking) null else colors.circleButtonBorder,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clickable {
@@ -1652,7 +1540,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = ModernIcons.Speaker,
                                     contentDescription = if (isSpeaking) "Stop Reading" else "Listen to Note",
-                                    tint = if (isSpeaking) Color.White else circleBtnTint,
+                                    tint = if (isSpeaking) Color.White else colors.circleButtonTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1665,8 +1553,8 @@ fun FullScreenNoteEditor(
                         Box {
                             Surface(
                                 shape = CircleShape,
-                                color = circleBtnBg,
-                                border = circleBtnBorder,
+                                color = colors.circleButtonBackground,
+                                border = colors.circleButtonBorder,
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clickable { showMoreMenu = true }
@@ -1675,7 +1563,7 @@ fun FullScreenNoteEditor(
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
                                         contentDescription = "More Note Options",
-                                        tint = circleBtnTint,
+                                        tint = colors.circleButtonTint,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1812,11 +1700,10 @@ fun FullScreenNoteEditor(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        // 3. Edit Capsule Button (Rightmost anchor, matching Save Capsule in Edit Mode)
+                        // 3. Edit Capsule Button (Signature High-Contrast Inverted Pill: Black on Light, White on Dark!)
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = actionCapsuleBg,
-                            border = actionCapsuleBorder,
+                            color = colors.actionPillBackground,
                             modifier = Modifier
                                 .padding(end = 12.dp)
                                 .height(38.dp)
@@ -1830,7 +1717,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = ModernIcons.PenNib,
                                     contentDescription = null,
-                                    tint = actionCapsuleContentColor,
+                                    tint = colors.actionPillContent,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
@@ -1839,7 +1726,7 @@ fun FullScreenNoteEditor(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = actionCapsuleContentColor
+                                    color = colors.actionPillContent
                                 )
                             }
                         }
@@ -1847,8 +1734,8 @@ fun FullScreenNoteEditor(
                         // Edit Mode Actions: Pin, Overflow More menu, Save
                         Surface(
                             shape = CircleShape,
-                            color = if (isPinned) MaterialTheme.colorScheme.primary else circleBtnBg,
-                            border = if (isPinned) null else circleBtnBorder,
+                            color = if (isPinned) MaterialTheme.colorScheme.primary else colors.circleButtonBackground,
+                            border = if (isPinned) null else colors.circleButtonBorder,
                             modifier = Modifier
                                 .size(38.dp)
                                 .clickable { isPinned = !isPinned }
@@ -1857,7 +1744,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                                     contentDescription = "Pin Note",
-                                    tint = if (isPinned) Color.White else circleBtnTint,
+                                    tint = if (isPinned) Color.White else colors.circleButtonTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1869,8 +1756,8 @@ fun FullScreenNoteEditor(
                         Box {
                             Surface(
                                 shape = CircleShape,
-                                color = circleBtnBg,
-                                border = circleBtnBorder,
+                                color = colors.circleButtonBackground,
+                                border = colors.circleButtonBorder,
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clickable { showEditMoreMenu = true }
@@ -1879,7 +1766,7 @@ fun FullScreenNoteEditor(
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
                                         contentDescription = "More Note Options",
-                                        tint = circleBtnTint,
+                                        tint = colors.circleButtonTint,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1947,11 +1834,10 @@ fun FullScreenNoteEditor(
 
                         Spacer(modifier = Modifier.width(6.dp))
 
-                        // Save Capsule Button (Rightmost anchor, matching Edit Capsule)
+                        // Save Capsule Button (Signature High-Contrast Inverted Pill: Black on Light, White on Dark!)
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = actionCapsuleBg,
-                            border = actionCapsuleBorder,
+                            color = colors.actionPillBackground,
                             modifier = Modifier
                                 .padding(end = 12.dp)
                                 .height(38.dp)
@@ -1989,7 +1875,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = ModernIcons.Check,
                                     contentDescription = null,
-                                    tint = actionCapsuleContentColor,
+                                    tint = colors.actionPillContent,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -1998,18 +1884,18 @@ fun FullScreenNoteEditor(
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.sp
                                     ),
-                                    color = actionCapsuleContentColor
+                                    color = colors.actionPillContent
                                 )
                             }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = canvasBgColor
+                    containerColor = colors.screenBackground
                 )
             )
         },
-        containerColor = canvasBgColor
+        containerColor = colors.screenBackground
     ) { paddingValues ->
         Column(
             modifier = Modifier

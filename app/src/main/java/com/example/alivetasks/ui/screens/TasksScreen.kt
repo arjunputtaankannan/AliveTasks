@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -55,6 +56,8 @@ import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.UiConstants
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.util.TaskNaturalLanguageParser
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -163,6 +166,8 @@ fun TasksScreen(
     val totalCount by derivedStateOf { allTasks.size }
     val doneCount by derivedStateOf { allTasks.count { it.task.status == UiConstants.TaskStatus.DONE } }
 
+    val colors = AppTheme.colors
+
     if (layoutMode == TasksLayoutMode.CALENDAR) {
         CalendarScreen(
             mainViewModel = mainViewModel,
@@ -180,19 +185,20 @@ fun TasksScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.screenBackground)
             .padding(horizontal = 16.dp)
     ) {
             // Header Row: Screen Title, Search, View Switcher & Add Task Action
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp),
+                    .padding(top = 10.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = when (layoutMode) {
@@ -201,38 +207,53 @@ fun TasksScreen(
                             TasksLayoutMode.KANBAN -> "Kanban"
                             TasksLayoutMode.CALENDAR -> "Calendar"
                         },
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 30.sp,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = colors.textPrimary
                     )
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.cardSurfaceSubtle
                     ) {
                         Text(
                             text = "${currentTasks.size}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            ),
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                         )
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    IconButton(
-                        onClick = {
-                            isSearchActive = !isSearchActive
-                            if (!isSearchActive) searchQuery = ""
-                        },
-                        modifier = Modifier.size(36.dp)
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isSearchActive) colors.actionPillBackground else colors.circleButtonBackground,
+                        border = if (isSearchActive) null else colors.circleButtonBorder,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                isSearchActive = !isSearchActive
+                                if (!isSearchActive) searchQuery = ""
+                            }
                     ) {
-                        Icon(
-                            imageVector = if (isSearchActive) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = if (isSearchActive) "Close Search" else "Search Tasks",
-                            tint = if (isSearchActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isSearchActive) Icons.Default.Close else Icons.Default.Search,
+                                contentDescription = if (isSearchActive) "Close Search" else "Search Tasks",
+                                tint = if (isSearchActive) colors.actionPillContent else colors.circleButtonTint,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
 
                     TasksViewMenu(
@@ -251,24 +272,26 @@ fun TasksScreen(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        .height(44.dp)
+                        .padding(vertical = 2.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.secondaryPillBackground,
+                    border = colors.secondaryPillBorder,
+                    shadowElevation = if (colors.isDark) 0.dp else 1.dp
                 ) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = colors.textSecondary,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         TextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
@@ -276,7 +299,7 @@ fun TasksScreen(
                                 Text(
                                     "Search tasks or notes...",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.outline
+                                    color = colors.textMuted
                                 )
                             },
                             singleLine = true,
@@ -284,7 +307,9 @@ fun TasksScreen(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
+                                unfocusedIndicatorColor = Color.Transparent,
+                                focusedTextColor = colors.textPrimary,
+                                unfocusedTextColor = colors.textPrimary
                             ),
                             textStyle = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.weight(1f)
@@ -292,12 +317,12 @@ fun TasksScreen(
                         if (searchQuery.isNotEmpty()) {
                             IconButton(
                                 onClick = { searchQuery = "" },
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.size(24.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear search",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = colors.textSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
                             }
@@ -306,14 +331,15 @@ fun TasksScreen(
                 }
             }
 
-            // Overdue Tasks Warning Banner (Things 3 / Todoist style)
+            // Overdue Tasks Warning Banner
             if (overdueTasks.isNotEmpty()) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 4.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (colors.isDark) Color(0xFF382326) else Color(0xFFFDE8E8),
+                    border = BorderStroke(1.dp, if (colors.isDark) Color(0xFFF87171).copy(alpha = 0.35f) else Color(0xFFFCA5A5))
                 ) {
                     Row(
                         modifier = Modifier
@@ -327,32 +353,39 @@ fun TasksScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Warning,
+                                imageVector = ModernIcons.Zap,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
+                                tint = Color(0xFFEF4444),
+                                modifier = Modifier.size(18.dp)
                             )
                             Column {
                                 Text(
                                     text = "${overdueTasks.size} overdue tasks",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.error
+                                    color = if (colors.isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
                                 )
                                 Text(
                                     text = "From previous days",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = colors.textSecondary
                                 )
                             }
                         }
 
-                        Button(
-                            onClick = { mainViewModel.rescheduleOverdueTasksToToday() },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        Surface(
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            color = colors.actionPillBackground,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { mainViewModel.rescheduleOverdueTasksToToday() }
                         ) {
-                            Text("Reschedule to Today", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Reschedule",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.actionPillContent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
                         }
                     }
                 }
@@ -411,7 +444,7 @@ fun TasksScreen(
 
                     TasksLayoutMode.LIST -> {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            // Unified Sleek Horizontal Filter Bar (Replaces 3 stacked chip rows)
+                            // Unified Sleek Horizontal Filter Bar (Signature Capsule Style)
                             LazyRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -426,25 +459,22 @@ fun TasksScreen(
 
                                     Box {
                                         Surface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            color = if (selectedProject != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (selectedProject != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
-                                            ),
+                                            shape = CircleShape,
+                                            color = if (selectedProject != null) colors.actionPillBackground else colors.secondaryPillBackground,
+                                            border = if (selectedProject != null) null else colors.secondaryPillBorder,
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
+                                                .clip(CircleShape)
                                                 .clickable { projectMenuExpanded = true }
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 if (selectedProject != null) {
                                                     val projColor = selectedProject.colorHex?.let {
-                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { MaterialTheme.colorScheme.primary }
-                                                    } ?: MaterialTheme.colorScheme.primary
+                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { colors.actionPillContent }
+                                                    } ?: colors.actionPillContent
                                                     Box(
                                                         modifier = Modifier
                                                             .size(8.dp)
@@ -452,35 +482,37 @@ fun TasksScreen(
                                                     )
                                                     Text(
                                                         text = selectedProject.name,
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = colors.actionPillContent,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     Icon(
                                                         imageVector = Icons.Default.Close,
                                                         contentDescription = "Clear Project Filter",
-                                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        tint = colors.actionPillContent,
                                                         modifier = Modifier
                                                             .size(14.dp)
                                                             .clickable { selectedProjectIdFilter = null }
                                                     )
                                                 } else {
                                                     Icon(
-                                                        imageVector = Icons.Default.Folder,
+                                                        imageVector = ModernIcons.RoundedFolder,
                                                         contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint = colors.textSecondary,
                                                         modifier = Modifier.size(15.dp)
                                                     )
                                                     Text(
                                                         text = "All Projects",
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = colors.textSecondary
                                                     )
                                                     Icon(
                                                         imageVector = Icons.Default.ArrowDropDown,
                                                         contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        tint = colors.textMuted,
                                                         modifier = Modifier.size(16.dp)
                                                     )
                                                 }
@@ -493,9 +525,9 @@ fun TasksScreen(
                                         ) {
                                             DropdownMenuItem(
                                                 text = { Text("All Projects", fontWeight = if (selectedProjectIdFilter == null) FontWeight.Bold else FontWeight.Normal) },
-                                                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                leadingIcon = { Icon(ModernIcons.RoundedFolder, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                                 trailingIcon = if (selectedProjectIdFilter == null) {
-                                                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                                                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
                                                 } else null,
                                                 onClick = {
                                                     selectedProjectIdFilter = null
@@ -507,8 +539,8 @@ fun TasksScreen(
                                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                                 projects.forEach { proj ->
                                                     val projColor = proj.colorHex?.let {
-                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { MaterialTheme.colorScheme.primary }
-                                                    } ?: MaterialTheme.colorScheme.primary
+                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { colors.textPrimary }
+                                                    } ?: colors.textPrimary
 
                                                     DropdownMenuItem(
                                                         text = { Text(proj.name, fontWeight = if (selectedProjectIdFilter == proj.id) FontWeight.Bold else FontWeight.Normal) },
@@ -520,7 +552,7 @@ fun TasksScreen(
                                                             )
                                                         },
                                                         trailingIcon = if (selectedProjectIdFilter == proj.id) {
-                                                            { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                                                            { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
                                                         } else null,
                                                         onClick = {
                                                             selectedProjectIdFilter = proj.id
@@ -539,58 +571,37 @@ fun TasksScreen(
                                         modifier = Modifier
                                             .height(20.dp)
                                             .width(1.dp)
-                                            .background(MaterialTheme.colorScheme.outlineVariant)
+                                            .background(colors.dividerColor)
                                     )
                                 }
 
                                 // 3. Status Filters: Active, Today, Upcoming, Inbox, Done
-                                item {
-                                    val activeCount = allTasks.count { it.task.status != UiConstants.TaskStatus.DONE }
-                                    FilterChip(
-                                        selected = quickFilter == TaskQuickFilter.ALL,
-                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.ALL.name) },
-                                        label = { Text("⚡ Active ($activeCount)") },
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                }
+                                val filterPills = listOf(
+                                    Triple(TaskQuickFilter.ALL, "Active", allTasks.count { it.task.status != UiConstants.TaskStatus.DONE }),
+                                    Triple(TaskQuickFilter.TODAY, "Today", todayTasks.count { it.task.status != UiConstants.TaskStatus.DONE }),
+                                    Triple(TaskQuickFilter.UPCOMING, "Upcoming", upcomingTasks.count { it.task.status != UiConstants.TaskStatus.DONE }),
+                                    Triple(TaskQuickFilter.NO_DATE, "Inbox", tasksNoDueDate.count { it.task.status != UiConstants.TaskStatus.DONE }),
+                                    Triple(TaskQuickFilter.COMPLETED, "Done", doneCount)
+                                )
 
-                                item {
-                                    val todayCount = todayTasks.count { it.task.status != UiConstants.TaskStatus.DONE }
-                                    FilterChip(
-                                        selected = quickFilter == TaskQuickFilter.TODAY,
-                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.TODAY.name) },
-                                        label = { Text("☀️ Today ($todayCount)") },
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                }
-
-                                item {
-                                    val upcomingCount = upcomingTasks.count { it.task.status != UiConstants.TaskStatus.DONE }
-                                    FilterChip(
-                                        selected = quickFilter == TaskQuickFilter.UPCOMING,
-                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.UPCOMING.name) },
-                                        label = { Text("📅 Upcoming ($upcomingCount)") },
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                }
-
-                                item {
-                                    val inboxCount = tasksNoDueDate.count { it.task.status != UiConstants.TaskStatus.DONE }
-                                    FilterChip(
-                                        selected = quickFilter == TaskQuickFilter.NO_DATE,
-                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.NO_DATE.name) },
-                                        label = { Text("📥 Inbox ($inboxCount)") },
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                }
-
-                                item {
-                                    FilterChip(
-                                        selected = quickFilter == TaskQuickFilter.COMPLETED,
-                                        onClick = { mainViewModel.updateTodosQuickFilter(TaskQuickFilter.COMPLETED.name) },
-                                        label = { Text("✅ Done ($doneCount)") },
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
+                                items(filterPills) { (filterType, label, count) ->
+                                    val isSelected = quickFilter == filterType
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground,
+                                        border = if (isSelected) null else colors.secondaryPillBorder,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { mainViewModel.updateTodosQuickFilter(filterType.name) }
+                                    ) {
+                                        Text(
+                                            text = "$label ($count)",
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) colors.actionPillContent else colors.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
 
@@ -604,23 +615,31 @@ fun TasksScreen(
                                 ) {
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(56.dp),
-                                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(64.dp)
+                                                .background(colors.cardSurfaceSubtle, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.RoundedTasks,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(32.dp),
+                                                tint = colors.textMuted
+                                            )
+                                        }
                                         Text(
                                             text = if (quickFilter == TaskQuickFilter.COMPLETED) "No completed tasks yet" else "All tasks caught up!",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.outline
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.textPrimary
                                         )
                                         Text(
                                             text = "Type below or tap + to create a task",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                            fontSize = 12.sp,
+                                            color = colors.textMuted
                                         )
                                     }
                                 }
@@ -630,7 +649,7 @@ fun TasksScreen(
                                         .fillMaxWidth()
                                         .weight(1f),
                                     contentPadding = PaddingValues(bottom = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     items(currentTasks, key = { it.task.id }) { taskWithProject ->
                                         TaskCardItem(
@@ -676,31 +695,33 @@ private fun TasksViewMenu(
     currentMode: TasksLayoutMode,
     onSelectMode: (TasksLayoutMode) -> Unit
 ) {
+    val colors = AppTheme.colors
     var expanded by remember { mutableStateOf(false) }
 
     Box {
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            shape = CircleShape,
+            color = colors.secondaryPillBackground,
+            border = colors.secondaryPillBorder,
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
+                .clip(CircleShape)
                 .clickable { expanded = true }
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     imageVector = when (currentMode) {
-                        TasksLayoutMode.LIST -> Icons.AutoMirrored.Filled.List
-                        TasksLayoutMode.EISENHOWER -> Icons.Default.GridView
-                        TasksLayoutMode.KANBAN -> Icons.Default.TableChart
-                        TasksLayoutMode.CALENDAR -> Icons.Default.CalendarMonth
+                        TasksLayoutMode.LIST -> ModernIcons.RoundedTasks
+                        TasksLayoutMode.EISENHOWER -> ModernIcons.Asterisk
+                        TasksLayoutMode.KANBAN -> ModernIcons.RoundedFolder
+                        TasksLayoutMode.CALENDAR -> ModernIcons.RoundedCalendar
                     },
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    tint = colors.textPrimary,
+                    modifier = Modifier.size(14.dp)
                 )
                 Text(
                     text = when (currentMode) {
@@ -709,13 +730,14 @@ private fun TasksViewMenu(
                         TasksLayoutMode.KANBAN -> "Kanban"
                         TasksLayoutMode.CALENDAR -> "Calendar"
                     },
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary
                 )
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
                     contentDescription = "Switch Layout",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = colors.textMuted,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -729,13 +751,13 @@ private fun TasksViewMenu(
                 text = { Text("List View") },
                 leadingIcon = {
                     Icon(
-                        Icons.AutoMirrored.Filled.List,
+                        ModernIcons.RoundedTasks,
                         contentDescription = null,
-                        tint = if (currentMode == TasksLayoutMode.LIST) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (currentMode == TasksLayoutMode.LIST) colors.textPrimary else colors.textMuted
                     )
                 },
                 trailingIcon = if (currentMode == TasksLayoutMode.LIST) {
-                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
                 } else null,
                 onClick = {
                     onSelectMode(TasksLayoutMode.LIST)
@@ -747,13 +769,13 @@ private fun TasksViewMenu(
                 text = { Text("Eisenhower Matrix") },
                 leadingIcon = {
                     Icon(
-                        Icons.Default.GridView,
+                        ModernIcons.Asterisk,
                         contentDescription = null,
-                        tint = if (currentMode == TasksLayoutMode.EISENHOWER) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (currentMode == TasksLayoutMode.EISENHOWER) colors.textPrimary else colors.textMuted
                     )
                 },
                 trailingIcon = if (currentMode == TasksLayoutMode.EISENHOWER) {
-                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
                 } else null,
                 onClick = {
                     onSelectMode(TasksLayoutMode.EISENHOWER)
@@ -765,13 +787,13 @@ private fun TasksViewMenu(
                 text = { Text("Kanban Board") },
                 leadingIcon = {
                     Icon(
-                        Icons.Default.TableChart,
+                        ModernIcons.RoundedFolder,
                         contentDescription = null,
-                        tint = if (currentMode == TasksLayoutMode.KANBAN) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (currentMode == TasksLayoutMode.KANBAN) colors.textPrimary else colors.textMuted
                     )
                 },
                 trailingIcon = if (currentMode == TasksLayoutMode.KANBAN) {
-                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
                 } else null,
                 onClick = {
                     onSelectMode(TasksLayoutMode.KANBAN)
@@ -783,13 +805,13 @@ private fun TasksViewMenu(
                 text = { Text("Calendar View") },
                 leadingIcon = {
                     Icon(
-                        Icons.Default.CalendarMonth,
+                        ModernIcons.RoundedCalendar,
                         contentDescription = null,
-                        tint = if (currentMode == TasksLayoutMode.CALENDAR) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = if (currentMode == TasksLayoutMode.CALENDAR) colors.textPrimary else colors.textMuted
                     )
                 },
                 trailingIcon = if (currentMode == TasksLayoutMode.CALENDAR) {
-                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }
+                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
                 } else null,
                 onClick = {
                     onSelectMode(TasksLayoutMode.CALENDAR)
@@ -872,13 +894,14 @@ private fun KanbanColumn(
     onMoveTask: (taskId: String, newStatus: String) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit
 ) {
+    val colors = AppTheme.colors
     Surface(
         modifier = Modifier
             .width(280.dp)
             .fillMaxHeight(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+        shape = RoundedCornerShape(20.dp),
+        color = colors.cardBackground,
+        border = colors.cardBorder
     ) {
         Column(
             modifier = Modifier
@@ -894,36 +917,42 @@ private fun KanbanColumn(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     color = badgeColor
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = textColor
                         )
                         Text(
                             text = "${tasks.size}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = textColor.copy(alpha = 0.8f)
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = textColor.copy(alpha = 0.7f)
                         )
                     }
                 }
 
-                IconButton(
-                    onClick = onAddTask,
-                    modifier = Modifier.size(28.dp)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .background(colors.cardSurfaceSubtle, CircleShape)
+                        .clip(CircleShape)
+                        .clickable(onClick = onAddTask),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Add,
+                        imageVector = ModernIcons.RoundedPlus,
                         contentDescription = "Add task to $title",
-                        tint = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.size(18.dp)
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }
@@ -938,8 +967,8 @@ private fun KanbanColumn(
                 ) {
                     Text(
                         text = "No tasks",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                        fontSize = 12.sp,
+                        color = colors.textMuted
                     )
                 }
             } else {
@@ -972,6 +1001,7 @@ private fun KanbanTaskCard(
     onMoveTask: (taskId: String, newStatus: String) -> Unit,
     onClick: () -> Unit
 ) {
+    val colors = AppTheme.colors
     val task = taskWithProject.task
     val isDone = currentColumn == "Completed" || task.status == UiConstants.TaskStatus.DONE
     val todayStr = remember { LocalDate.now().toString() }
@@ -980,26 +1010,25 @@ private fun KanbanTaskCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
-        shadowElevation = 1.dp
+        shape = RoundedCornerShape(16.dp),
+        color = colors.cardBackground,
+        border = colors.cardBorder,
+        shadowElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp)
+                .padding(12.dp)
         ) {
             // Task Title
             Text(
                 text = task.taskName,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    textDecoration = if (isDone) TextDecoration.LineThrough else null
-                ),
-                color = if (isDone) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                fontWeight = if (isDone) FontWeight.Normal else FontWeight.SemiBold,
+                color = if (isDone) colors.textMuted else colors.textPrimary,
+                textDecoration = if (isDone) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1019,38 +1048,39 @@ private fun KanbanTaskCard(
                     else -> Pair(Color(0xFF3B82F6), Color(0xFF3B82F6).copy(alpha = 0.15f))
                 }
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = CircleShape,
                     color = prioBg
                 ) {
                     Text(
                         text = task.priority,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = prioColor,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
 
                 // Due Date Chip
                 if (!task.dueStartDate.isNullOrBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isOverdue) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        shape = CircleShape,
+                        color = if (isOverdue) Color(0xFFEF4444).copy(alpha = 0.12f) else colors.cardSurfaceSubtle
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CalendarToday,
                                 contentDescription = null,
-                                tint = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
+                                tint = if (isOverdue) Color(0xFFEF4444) else colors.textMuted,
                                 modifier = Modifier.size(10.dp)
                             )
                             Text(
                                 text = task.dueStartDate,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 10.sp,
+                                color = if (isOverdue) Color(0xFFEF4444) else colors.textSecondary
                             )
                         }
                     }
@@ -1059,24 +1089,24 @@ private fun KanbanTaskCard(
                 // Project Chip
                 if (!taskWithProject.projectName.isNullOrBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        shape = CircleShape,
+                        color = colors.cardSurfaceSubtle
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.Folder,
+                                imageVector = ModernIcons.RoundedFolder,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.outline,
+                                tint = colors.textMuted,
                                 modifier = Modifier.size(10.dp)
                             )
                             Text(
                                 text = taskWithProject.projectName,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = MaterialTheme.colorScheme.outline,
+                                fontSize = 10.sp,
+                                color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1084,17 +1114,17 @@ private fun KanbanTaskCard(
                     }
                 }
 
-                // Subtasks checklist indicator
+                // Subtasks indicator
                 if (task.totalSubtasksCount > 0) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                        shape = CircleShape,
+                        color = colors.cardSurfaceSubtle
                     ) {
                         Text(
                             text = "${task.completedSubtasksCount}/${task.totalSubtasksCount} subtasks",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                            color = MaterialTheme.colorScheme.outline,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            fontSize = 10.sp,
+                            color = colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
                 }
@@ -1109,51 +1139,69 @@ private fun KanbanTaskCard(
             ) {
                 when (currentColumn) {
                     "Not started" -> {
-                        OutlinedButton(
-                            onClick = { onMoveTask(task.id, "In progress") },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp),
-                            shape = RoundedCornerShape(8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onMoveTask(task.id, "In progress") }
                         ) {
-                            Text("Start →", fontSize = 11.sp)
+                            Text("Start →", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        FilledTonalButton(
-                            onClick = { onMoveTask(task.id, UiConstants.TaskStatus.DONE) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp),
-                            shape = RoundedCornerShape(8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.actionPillBackground,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onMoveTask(task.id, UiConstants.TaskStatus.DONE) }
                         ) {
-                            Text("✓ Done", fontSize = 11.sp)
+                            Text("✓ Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                color = colors.actionPillContent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                         }
                     }
                     "In progress" -> {
-                        OutlinedButton(
-                            onClick = { onMoveTask(task.id, UiConstants.TaskStatus.NOT_STARTED) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp),
-                            shape = RoundedCornerShape(8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onMoveTask(task.id, UiConstants.TaskStatus.NOT_STARTED) }
                         ) {
-                            Text("← To Do", fontSize = 11.sp)
+                            Text("← To Do", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                         }
                         Spacer(modifier = Modifier.width(6.dp))
-                        FilledTonalButton(
-                            onClick = { onMoveTask(task.id, UiConstants.TaskStatus.DONE) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp),
-                            shape = RoundedCornerShape(8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.actionPillBackground,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onMoveTask(task.id, UiConstants.TaskStatus.DONE) }
                         ) {
-                            Text("Done ✓", fontSize = 11.sp)
+                            Text("Done ✓", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                color = colors.actionPillContent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                         }
                     }
                     "Completed" -> {
-                        OutlinedButton(
-                            onClick = { onMoveTask(task.id, "In progress") },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp),
-                            shape = RoundedCornerShape(8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onMoveTask(task.id, "In progress") }
                         ) {
-                            Text("← Reopen", fontSize = 11.sp)
+                            Text("← Reopen", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                         }
                     }
                 }
@@ -1210,6 +1258,17 @@ private fun EisenhowerMatrixView(
     }
 
     var selectedQuadrantFilter by remember { mutableStateOf<Int?>(null) }
+    val colors = AppTheme.colors
+
+    // Quadrant filter data
+    data class QuadrantMeta(val idx: Int?, val label: String, val count: Int, val accent: Color?)
+    val quadrantFilters = listOf(
+        QuadrantMeta(null, "⚡ All", activeTasks.size, null),
+        QuadrantMeta(1, "🔥 Do First", q1Tasks.size, Color(0xFFEF4444)),
+        QuadrantMeta(2, "⭐ Schedule", q2Tasks.size, Color(0xFF6366F1)),
+        QuadrantMeta(3, "⚡ Delegate", q3Tasks.size, Color(0xFFF59E0B)),
+        QuadrantMeta(4, "📦 Backlog", q4Tasks.size, Color(0xFF64748B))
+    )
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Sleek horizontal quadrant switcher bar
@@ -1220,61 +1279,30 @@ private fun EisenhowerMatrixView(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            item {
-                FilterChip(
-                    selected = selectedQuadrantFilter == null,
-                    onClick = { selectedQuadrantFilter = null },
-                    label = { Text("⚡ All (${activeTasks.size})") },
-                    shape = RoundedCornerShape(12.dp)
-                )
-            }
-            item {
-                FilterChip(
-                    selected = selectedQuadrantFilter == 1,
-                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 1) null else 1 },
-                    label = { Text("🔥 Do First (${q1Tasks.size})") },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFFEF4444).copy(alpha = 0.2f),
-                        selectedLabelColor = Color(0xFFEF4444)
+            items(quadrantFilters) { meta ->
+                val isSelected = selectedQuadrantFilter == meta.idx
+                val pillBorder = if (isSelected)
+                    BorderStroke(1.dp, meta.accent?.copy(alpha = 0.5f) ?: Color.Transparent)
+                else
+                    colors.secondaryPillBorder
+                Surface(
+                    shape = CircleShape,
+                    color = if (isSelected) (meta.accent?.copy(alpha = 0.2f) ?: colors.actionPillBackground) else colors.secondaryPillBackground,
+                    border = pillBorder,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            selectedQuadrantFilter = if (isSelected && meta.idx != null) null else meta.idx
+                        }
+                ) {
+                    Text(
+                        text = "${meta.label} (${meta.count})",
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) (meta.accent ?: colors.actionPillContent) else colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
-                )
-            }
-            item {
-                FilterChip(
-                    selected = selectedQuadrantFilter == 2,
-                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 2) null else 2 },
-                    label = { Text("⭐ Schedule (${q2Tasks.size})") },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-            }
-            item {
-                FilterChip(
-                    selected = selectedQuadrantFilter == 3,
-                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 3) null else 3 },
-                    label = { Text("⚡ Delegate (${q3Tasks.size})") },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFFF59E0B).copy(alpha = 0.2f),
-                        selectedLabelColor = Color(0xFFF59E0B)
-                    )
-                )
-            }
-            item {
-                FilterChip(
-                    selected = selectedQuadrantFilter == 4,
-                    onClick = { selectedQuadrantFilter = if (selectedQuadrantFilter == 4) null else 4 },
-                    label = { Text("📦 Backlog (${q4Tasks.size})") },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF64748B).copy(alpha = 0.2f),
-                        selectedLabelColor = Color(0xFF64748B)
-                    )
-                )
+                }
             }
         }
 
@@ -1364,16 +1392,17 @@ private fun EisenhowerQuadrantCard(
     onToggleSubtask: (String, String) -> Unit,
     onAdd: () -> Unit
 ) {
-    Card(
+    val colors = AppTheme.colors
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
+        shape = RoundedCornerShape(20.dp),
+        color = colors.cardBackground,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.3f))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -1386,12 +1415,12 @@ private fun EisenhowerQuadrantCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CircleShape,
                         color = accentColor.copy(alpha = 0.15f)
                     ) {
                         Text(
                             text = emoji,
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -1399,39 +1428,48 @@ private fun EisenhowerQuadrantCard(
                     Column {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
                             color = accentColor
                         )
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline
+                            fontSize = 11.sp,
+                            color = colors.textMuted
                         )
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = CircleShape,
                         color = accentColor.copy(alpha = 0.15f)
                     ) {
                         Text(
                             text = "${tasks.size}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
                             color = accentColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
 
-                    IconButton(onClick = onAdd, modifier = Modifier.size(32.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .background(colors.cardSurfaceSubtle, CircleShape)
+                            .clip(CircleShape)
+                            .clickable(onClick = onAdd),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = ModernIcons.RoundedPlus,
                             contentDescription = "Add to quadrant",
                             tint = accentColor,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
@@ -1441,7 +1479,7 @@ private fun EisenhowerQuadrantCard(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                    color = colors.cardSurfaceSubtle
                 ) {
                     Row(
                         modifier = Modifier
@@ -1452,8 +1490,8 @@ private fun EisenhowerQuadrantCard(
                     ) {
                         Text(
                             text = "🎉 All caught up in this quadrant!",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline
+                            fontSize = 12.sp,
+                            color = colors.textMuted
                         )
                     }
                 }
@@ -1484,6 +1522,7 @@ private fun QuickAddTaskInputBar(
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> },
     onAddTask: (cleanTitle: String, dueDate: String?, projectId: String?, priority: String, reminderTimeMillis: Long?) -> Unit
 ) {
+    val colors = AppTheme.colors
     var quickAddText by remember { mutableStateOf("") }
     val nlpResult = remember(quickAddText, projects) {
         TaskNaturalLanguageParser.parse(quickAddText, projects)
@@ -1510,29 +1549,26 @@ private fun QuickAddTaskInputBar(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = if (quickAddText.isNotBlank()) BorderStroke(
-            1.5.dp,
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-        ) else null
+        shape = RoundedCornerShape(20.dp),
+        color = colors.cardBackground,
+        border = if (quickAddText.isNotBlank()) BorderStroke(1.dp, colors.actionPillBackground) else colors.cardBorder
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Default.AddCircleOutline,
+                    imageVector = ModernIcons.RoundedPlus,
                     contentDescription = null,
-                    tint = if (quickAddText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    tint = if (quickAddText.isNotBlank()) colors.textPrimary else colors.textMuted,
                     modifier = Modifier
                         .padding(start = 6.dp)
-                        .size(20.dp)
+                        .size(18.dp)
                 )
 
                 TextField(
@@ -1541,12 +1577,17 @@ private fun QuickAddTaskInputBar(
                     placeholder = {
                         Text(
                             "Add a task... (e.g. Call client tomorrow p1 #Work)",
-                            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.outline),
+                            fontSize = 13.sp,
+                            color = colors.textMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
-                    textStyle = MaterialTheme.typography.bodyMedium,
+                    textStyle = TextStyle(
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = colors.textPrimary
+                    ),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(
@@ -1573,15 +1614,15 @@ private fun QuickAddTaskInputBar(
                         onClick = submitTask,
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
+                            containerColor = colors.actionPillBackground,
+                            contentColor = colors.actionPillContent
                         ),
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.Send,
                             contentDescription = "Submit task",
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                 }
@@ -1598,28 +1639,32 @@ private fun QuickAddTaskInputBar(
                 ) {
                     nlpResult.dueDate?.let { due ->
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            shape = CircleShape,
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder
                         ) {
                             Text(
                                 text = "📅 $due",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
 
                     nlpResult.priority?.let { prio ->
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                            shape = CircleShape,
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder
                         ) {
                             Text(
                                 text = "🚩 $prio",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -1627,14 +1672,16 @@ private fun QuickAddTaskInputBar(
                     nlpResult.projectId?.let { pId ->
                         val pName = projects.find { it.id == pId }?.name ?: "Project"
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                            shape = CircleShape,
+                            color = colors.secondaryPillBackground,
+                            border = colors.secondaryPillBorder
                         ) {
                             Text(
                                 text = "📁 $pName",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -1643,3 +1690,5 @@ private fun QuickAddTaskInputBar(
         }
     }
 }
+
+

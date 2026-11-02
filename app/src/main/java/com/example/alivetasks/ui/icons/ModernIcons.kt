@@ -375,6 +375,123 @@ object ModernIcons {
     }
 
     /**
+     * Modern Rounded Settings / Gear Icon
+     */
+    val RoundedSettings: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RoundedSettings",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Central inner circle
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 8.5f)
+                curveTo(13.93f, 8.5f, 15.5f, 10.07f, 15.5f, 12f)
+                curveTo(15.5f, 13.93f, 13.93f, 15.5f, 12f, 15.5f)
+                curveTo(10.07f, 15.5f, 8.5f, 13.93f, 8.5f, 12f)
+                curveTo(8.5f, 10.07f, 10.07f, 8.5f, 12f, 8.5f)
+                close()
+            }
+            // Outer gear teeth with rounded edges
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(19.4f, 15f)
+                curveTo(19.6f, 14.1f, 19.7f, 13.1f, 19.7f, 12f)
+                curveTo(19.7f, 10.9f, 19.6f, 9.9f, 19.4f, 9f)
+                lineTo(21.5f, 7.3f)
+                lineTo(19.5f, 3.8f)
+                lineTo(17f, 4.8f)
+                curveTo(16.2f, 4.2f, 15.3f, 3.7f, 14.3f, 3.4f)
+                lineTo(13.9f, 0.8f)
+                lineTo(10.1f, 0.8f)
+                lineTo(9.7f, 3.4f)
+                curveTo(8.7f, 3.7f, 7.8f, 4.2f, 7f, 4.8f)
+                lineTo(4.5f, 3.8f)
+                lineTo(2.5f, 7.3f)
+                lineTo(4.6f, 9f)
+                curveTo(4.4f, 9.9f, 4.3f, 10.9f, 4.3f, 12f)
+                curveTo(4.3f, 13.1f, 4.4f, 14.1f, 4.6f, 15f)
+                lineTo(2.5f, 16.7f)
+                lineTo(4.5f, 20.2f)
+                lineTo(7f, 19.2f)
+                curveTo(7.8f, 19.8f, 8.7f, 20.3f, 9.7f, 20.6f)
+                lineTo(10.1f, 23.2f)
+                lineTo(13.9f, 23.2f)
+                lineTo(14.3f, 20.6f)
+                curveTo(15.3f, 20.3f, 16.2f, 19.8f, 17f, 19.2f)
+                lineTo(19.5f, 20.2f)
+                lineTo(21.5f, 16.7f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Rounded Fire / Flame Icon (Habit streak)
+     */
+    val RoundedFlame: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RoundedFlame",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 2.5f)
+                curveTo(12f, 2.5f, 7f, 7.5f, 7f, 13.5f)
+                curveTo(7f, 16.3f, 9.2f, 18.5f, 12f, 18.5f)
+                curveTo(14.8f, 18.5f, 17f, 16.3f, 17f, 13.5f)
+                curveTo(17f, 11f, 15.5f, 9f, 15.5f, 9f)
+                curveTo(15.5f, 9f, 15f, 11.5f, 13.5f, 12.5f)
+                curveTo(12f, 13.5f, 11f, 12.5f, 11f, 11f)
+                curveTo(11f, 8.5f, 12.5f, 6f, 12f, 2.5f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Forward Chevron
+     */
+    val ChevronRight: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ChevronRight",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.1f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(9f, 6f)
+                lineTo(15f, 12f)
+                lineTo(9f, 18f)
+            }
+        }.build()
+    }
+
+    /**
      * Modern Quick Capture Bolt (Lightning action)
      */
     val Zap: ImageVector by lazy {
