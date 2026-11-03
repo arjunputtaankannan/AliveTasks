@@ -18,7 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.screens.dashedBorder
+import com.example.alivetasks.ui.screens.notes.dashedBorder
 import com.example.alivetasks.ui.theme.AppTheme
 
 @Composable

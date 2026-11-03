@@ -1010,6 +1010,60 @@ object ModernIcons {
     }
 
     /**
+     * Modern Magnifying Glass / Search
+     */
+    val Search: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Search",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(18f, 11f)
+                curveTo(18f, 14.866f, 14.866f, 18f, 11f, 18f)
+                curveTo(7.134f, 18f, 4f, 14.866f, 4f, 11f)
+                curveTo(4f, 7.134f, 7.134f, 4f, 11f, 4f)
+                curveTo(14.866f, 4f, 18f, 7.134f, 18f, 11f)
+                close()
+                moveTo(16f, 16f)
+                lineTo(21f, 21f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Cross / Dismiss
+     */
+    val Close: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Close",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(6f, 6f)
+                lineTo(18f, 18f)
+                moveTo(18f, 6f)
+                lineTo(6f, 18f)
+            }
+        }.build()
+    }
+
+    /**
      * Convenience alias for calendar icon
      */
     val Calendar: ImageVector get() = RoundedCalendar
