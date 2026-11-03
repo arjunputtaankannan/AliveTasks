@@ -46,12 +46,13 @@ class AppRepository @Inject constructor(
 
     fun observeProjectsWithStats(): Flow<List<ProjectWithStats>> = projectDao.getAllProjectsWithStats()
 
-    suspend fun createProject(name: String, description: String? = null, colorHex: String? = null): Project {
+    suspend fun createProject(name: String, description: String? = null, colorHex: String? = null, iconName: String? = null): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
             name = name,
             description = description,
             colorHex = colorHex,
+            iconName = iconName,
             createdTime = System.currentTimeMillis(),
             lastEditedTime = System.currentTimeMillis()
         )

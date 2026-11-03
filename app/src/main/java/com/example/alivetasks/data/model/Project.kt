@@ -11,6 +11,7 @@ data class Project(
     val name: String,
     val description: String? = null,
     val colorHex: String? = null,
+    val iconName: String? = null,
     val createdTime: Long = System.currentTimeMillis(),
     val lastEditedTime: Long = System.currentTimeMillis()
 )

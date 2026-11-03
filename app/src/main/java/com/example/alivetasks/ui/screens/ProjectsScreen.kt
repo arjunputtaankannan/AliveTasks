@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +29,7 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
 import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.theme.AppTheme
 
 // Project palette removed — all projects follow the active app theme cleanly
@@ -212,15 +214,16 @@ fun ProjectsScreen(
         ProjectDialog(
             projectToEdit = projectToEdit,
             onDismiss = { showProjectDialog = false },
-            onSave = { name, description, colorHex ->
+            onSave = { name, description, colorHex, iconName ->
                 if (projectToEdit == null) {
-                    mainViewModel.createProject(name, description, colorHex)
+                    mainViewModel.createProject(name, description, colorHex, iconName)
                 } else {
                     mainViewModel.updateProject(
                         projectToEdit!!.copy(
                             name = name,
                             description = description,
-                            colorHex = colorHex
+                            colorHex = colorHex,
+                            iconName = iconName
                         )
                     )
                 }
@@ -272,12 +275,21 @@ fun ProjectCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .clip(CircleShape)
-                            .background(colors.actionPillBackground.copy(alpha = 0.75f))
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.cardSurfaceSubtle,
+                        border = colors.cardBorder,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ProjectIcons.getIcon(project.iconName, project.name, project.description),
+                                contentDescription = null,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = project.name,
                         style = MaterialTheme.typography.titleMedium.copy(
@@ -527,11 +539,14 @@ fun ProjectCard(
 fun ProjectDialog(
     projectToEdit: Project?,
     onDismiss: () -> Unit,
-    onSave: (name: String, description: String?, colorHex: String?) -> Unit
+    onSave: (name: String, description: String?, colorHex: String?, iconName: String?) -> Unit
 ) {
     val colors = AppTheme.colors
     var name by remember { mutableStateOf(projectToEdit?.name ?: "") }
     var description by remember { mutableStateOf(projectToEdit?.description ?: "") }
+    var selectedIconId by remember {
+        mutableStateOf(projectToEdit?.iconName ?: ProjectIcons.ALL[0].id)
+    }
     var nameError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -580,6 +595,39 @@ fun ProjectDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Text(
+                    text = "Project Icon",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary
+                )
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(ProjectIcons.ALL) { opt ->
+                        val isSelected = opt.id.equals(selectedIconId, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) colors.actionPillBackground else colors.cardSurfaceSubtle,
+                            border = if (isSelected) null else colors.cardBorder,
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { selectedIconId = opt.id }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = opt.icon,
+                                    contentDescription = opt.label,
+                                    tint = if (isSelected) colors.actionPillContent else colors.textPrimary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -593,7 +641,7 @@ fun ProjectDialog(
                             nameError = "Project name cannot be empty"
                             return@clickable
                         }
-                        onSave(name.trim(), description.ifBlank { null }, null)
+                        onSave(name.trim(), description.ifBlank { null }, null, selectedIconId)
                     }
             ) {
                 Text(

@@ -516,9 +516,9 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Project Actions ---
-    fun createProject(name: String, description: String? = null, colorHex: String? = null) {
+    fun createProject(name: String, description: String? = null, colorHex: String? = null, iconName: String? = null) {
         viewModelScope.launch {
-            appRepository.createProject(name, description, colorHex)
+            appRepository.createProject(name, description, colorHex, iconName)
         }
     }
 
