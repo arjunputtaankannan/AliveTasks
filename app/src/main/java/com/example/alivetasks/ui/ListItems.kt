@@ -294,9 +294,11 @@ fun TaskCardItem(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(
-                                    text = "⏰",
-                                    fontSize = 10.sp
+                                Icon(
+                                    imageVector = ModernIcons.Clock,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(11.dp)
                                 )
                                 Text(
                                     text = timeStr,
@@ -526,18 +528,19 @@ fun NoteCardItem(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val badgeText = when {
+                val (badgeIcon, badgeText) = when {
                     note.reminderTimeMillis != null -> {
                         val isToday = android.text.format.DateUtils.isToday(note.reminderTimeMillis!!)
-                        if (isToday) {
-                            "⏰ " + SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                        val timeStr = if (isToday) {
+                            SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
                         } else {
-                            "⏰ " + SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                            SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
                         }
+                        ModernIcons.Clock to timeStr
                     }
-                    noteWithRelated.projectName != null -> "📁 " + noteWithRelated.projectName
-                    noteWithRelated.taskName != null -> "✓ " + noteWithRelated.taskName
-                    else -> null
+                    noteWithRelated.projectName != null -> ModernIcons.RoundedFolder to noteWithRelated.projectName
+                    noteWithRelated.taskName != null -> ModernIcons.Check to noteWithRelated.taskName
+                    else -> null to null
                 }
 
                 if (badgeText != null) {
@@ -551,21 +554,38 @@ fun NoteCardItem(
                         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
                         modifier = Modifier.weight(1f, fill = false)
                     ) {
-                        Text(
-                            text = badgeText,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 10.5.sp
-                            ),
-                            color = if (note.reminderTimeMillis != null) {
-                                MaterialTheme.colorScheme.onTertiaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
+                        Row(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            if (badgeIcon != null) {
+                                Icon(
+                                    imageVector = badgeIcon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(11.dp),
+                                    tint = if (note.reminderTimeMillis != null) {
+                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 10.5.sp
+                                ),
+                                color = if (note.reminderTimeMillis != null) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 } else {
                     Spacer(modifier = Modifier.weight(1f))

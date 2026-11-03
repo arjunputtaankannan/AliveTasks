@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.icons.ProjectIcons
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,12 +98,18 @@ import com.example.alivetasks.ui.theme.blendColors
 
 // Note colors removed — all notes follow the active app theme cleanly
 
-data class DayPillItem(
+enum class NoteFilterType {
+    ALL, PINNED, VAULT, RECENT, PROJECT
+}
+
+data class NoteCapsuleItem(
     val id: String,
-    val dayName: String,
-    val dayNumber: String,
+    val title: String,
+    val count: Int,
     val subLabel: String,
-    val startMillis: Long?
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val type: NoteFilterType,
+    val projectId: String? = null
 )
 
 fun Modifier.dashedBorder(
@@ -196,62 +203,86 @@ fun NotesScreen(
         }
     }
 
-    var selectedDayStartMillis by remember { mutableStateOf<Long?>(null) }
-    val currentMonthYear = remember {
-        SimpleDateFormat("MMM yyyy", Locale.getDefault()).format(Date())
-    }
+    var activeFilterId by remember { mutableStateOf("all") }
 
-    val weekDays = remember(notes) {
-        val list = mutableListOf<DayPillItem>()
-        val cal = Calendar.getInstance()
-        cal.firstDayOfWeek = Calendar.MONDAY
-        cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-        cal.set(Calendar.HOUR_OF_DAY, 0)
-        cal.set(Calendar.MINUTE, 0)
-        cal.set(Calendar.SECOND, 0)
-        cal.set(Calendar.MILLISECOND, 0)
-
-        // All pill
+    val filterCapsules = remember(notes, projects) {
+        val list = mutableListOf<NoteCapsuleItem>()
         list.add(
-            DayPillItem(
+            NoteCapsuleItem(
                 id = "all",
-                dayName = "All",
-                dayNumber = "${notes.size}",
+                title = "All",
+                count = notes.size,
                 subLabel = if (notes.size == 1) "1 note" else "${notes.size} notes",
-                startMillis = null
+                icon = ModernIcons.RoundedNote,
+                type = NoteFilterType.ALL
             )
         )
-
-        for (i in 0 until 7) {
-            val startMillis = cal.timeInMillis
-            val endMillis = startMillis + 86_400_000L - 1L
-            val dayName = SimpleDateFormat("EEE", Locale.getDefault()).format(cal.time)
-            val dayNumber = SimpleDateFormat("d", Locale.getDefault()).format(cal.time)
-            val count = notes.count { it.note.lastEditedTime in startMillis..endMillis }
-            val countLabel = if (count == 1) "1 note" else "$count notes"
-
-            list.add(
-                DayPillItem(
-                    id = "day_$i",
-                    dayName = dayName,
-                    dayNumber = dayNumber,
-                    subLabel = countLabel,
-                    startMillis = startMillis
-                )
+        val pinnedCount = notes.count { it.note.isPinned }
+        list.add(
+            NoteCapsuleItem(
+                id = "pinned",
+                title = "Pinned",
+                count = pinnedCount,
+                subLabel = "favorites",
+                icon = ModernIcons.Pin,
+                type = NoteFilterType.PINNED
             )
-            cal.add(Calendar.DAY_OF_MONTH, 1)
+        )
+        val vaultCount = notes.count { it.note.isEncrypted }
+        list.add(
+            NoteCapsuleItem(
+                id = "vault",
+                title = "Vault",
+                count = vaultCount,
+                subLabel = "private",
+                icon = ModernIcons.Lock,
+                type = NoteFilterType.VAULT
+            )
+        )
+        val sevenDaysAgo = System.currentTimeMillis() - (7 * 86_400_000L)
+        val recentCount = notes.count { it.note.lastEditedTime >= sevenDaysAgo }
+        list.add(
+            NoteCapsuleItem(
+                id = "recent",
+                title = "Recent",
+                count = recentCount,
+                subLabel = "last 7d",
+                icon = ModernIcons.Clock,
+                type = NoteFilterType.RECENT
+            )
+        )
+        projects.forEach { proj ->
+            val pCount = notes.count { it.note.projectId == proj.id }
+            if (pCount > 0) {
+                list.add(
+                    NoteCapsuleItem(
+                        id = "project_${proj.id}",
+                        title = proj.name,
+                        count = pCount,
+                        subLabel = "project",
+                        icon = ProjectIcons.getIcon(proj.iconName, proj.name, proj.description),
+                        type = NoteFilterType.PROJECT,
+                        projectId = proj.id
+                    )
+                )
+            }
         }
         list
     }
 
-    val filteredNotes = remember(notes, selectedProjectIdFilter, selectedDayStartMillis, searchQuery) {
-        var result = notes
-        if (selectedProjectIdFilter != null) {
-            result = result.filter { it.note.projectId == selectedProjectIdFilter }
-        }
-        if (selectedDayStartMillis != null) {
-            val endOfDay = selectedDayStartMillis!! + 86_400_000L - 1L
-            result = result.filter { it.note.lastEditedTime in selectedDayStartMillis!!..endOfDay }
+    val filteredNotes = remember(notes, activeFilterId, searchQuery) {
+        var result = when {
+            activeFilterId == "pinned" -> notes.filter { it.note.isPinned }
+            activeFilterId == "vault" -> notes.filter { it.note.isEncrypted }
+            activeFilterId == "recent" -> {
+                val sevenDaysAgo = System.currentTimeMillis() - (7 * 86_400_000L)
+                notes.filter { it.note.lastEditedTime >= sevenDaysAgo }
+            }
+            activeFilterId.startsWith("project_") -> {
+                val pId = activeFilterId.removePrefix("project_")
+                notes.filter { it.note.projectId == pId }
+            }
+            else -> notes
         }
         if (searchQuery.isNotBlank()) {
             val q = searchQuery.trim().lowercase()
@@ -328,7 +359,7 @@ fun NotesScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Month / Date Capsule Chip (like "Sep 2026" in reference)
+                    // Dynamic Notes Count Capsule Chip
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = colors.secondaryPillBackground,
@@ -336,8 +367,7 @@ fun NotesScreen(
                         modifier = Modifier
                             .height(38.dp)
                             .clickable {
-                                selectedDayStartMillis = null // Reset day filter to All
-                                selectedProjectIdFilter = null
+                                activeFilterId = "all"
                             }
                     ) {
                         Row(
@@ -346,13 +376,13 @@ fun NotesScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = ModernIcons.RoundedCalendar,
+                                imageVector = ModernIcons.RoundedNote,
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp),
                                 tint = colors.textSecondary
                             )
                             Text(
-                                text = currentMonthYear,
+                                text = if (filteredNotes.size == 1) "1 Note" else "${filteredNotes.size} Notes",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.5.sp
@@ -382,16 +412,15 @@ fun NotesScreen(
                 }
             }
 
-            // Horizontal Week Strip (Signature Vertical Capsules from reference)
+            // Horizontal Smart Filter Strip (Signature Vertical Capsules with Rich Category & Project Filters)
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                items(weekDays, key = { it.id }) { item ->
-                    val isSelected = (item.startMillis == null && selectedDayStartMillis == null) ||
-                            (item.startMillis != null && item.startMillis == selectedDayStartMillis)
+                items(filterCapsules, key = { it.id }) { item ->
+                    val isSelected = activeFilterId == item.id
 
                     val pillBg = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground
                     val pillBorder = if (isSelected) null else colors.secondaryPillBorder
@@ -403,24 +432,20 @@ fun NotesScreen(
                     val pillScale by animateFloatAsState(
                         targetValue = if (isSelected && uiAnimationsEnabled) 1.05f else 1.0f,
                         animationSpec = spring(dampingRatio = 0.52f, stiffness = 320f),
-                        label = "weekPillScale"
+                        label = "filterPillScale"
                     )
 
                     Surface(
                         modifier = Modifier
-                            .width(58.dp)
-                            .height(84.dp)
+                            .width(66.dp)
+                            .height(86.dp)
                             .graphicsLayer {
                                 scaleX = pillScale
                                 scaleY = pillScale
                             }
                             .clip(RoundedCornerShape(22.dp))
                             .clickable {
-                                selectedDayStartMillis = if (item.startMillis == null || selectedDayStartMillis == item.startMillis) {
-                                    null
-                                } else {
-                                    item.startMillis
-                                }
+                                activeFilterId = if (activeFilterId == item.id && item.id != "all") "all" else item.id
                             },
                         shape = RoundedCornerShape(22.dp),
                         color = pillBg,
@@ -434,17 +459,31 @@ fun NotesScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = item.dayName,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 11.sp
-                                ),
-                                color = topTextColor
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = null,
+                                    tint = topTextColor,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = topTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
 
                             Text(
-                                text = item.dayNumber,
+                                text = "${item.count}",
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 20.sp
@@ -531,74 +570,7 @@ fun NotesScreen(
                 }
             }
 
-            // Project Filter Chips Row (if projects exist)
-            if (projects.isNotEmpty()) {
-                LazyRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item {
-                        val isSelected = selectedProjectIdFilter == null
-                        val chipBg = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground
-                        val chipTextColor = if (isSelected) colors.actionPillContent else colors.textSecondary
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = chipBg,
-                            border = if (isSelected) null else colors.secondaryPillBorder,
-                            modifier = Modifier
-                                .height(32.dp)
-                                .clickable { selectedProjectIdFilter = null }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "All Projects",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    color = chipTextColor
-                                )
-                            }
-                        }
-                    }
-                    items(projects, key = { it.id }) { proj ->
-                        val isSelected = selectedProjectIdFilter == proj.id
-                        val chipBg = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground
-                        val chipTextColor = if (isSelected) colors.actionPillContent else colors.textSecondary
-                        val count = notes.count { it.note.projectId == proj.id }
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = chipBg,
-                            border = if (isSelected) null else colors.secondaryPillBorder,
-                            modifier = Modifier
-                                .height(32.dp)
-                                .clickable {
-                                    selectedProjectIdFilter = if (selectedProjectIdFilter == proj.id) null else proj.id
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "📁 ${proj.name} ($count)",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                    ),
-                                    color = chipTextColor
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                Spacer(modifier = Modifier.height(6.dp))
-            }
+            Spacer(modifier = Modifier.height(6.dp))
 
             // Notes Content: Empty State, Staggered Grid, or Timeline with dynamic AnimatedContent transition
             AnimatedContent(
@@ -642,12 +614,12 @@ fun NotesScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes for this date",
+                                        text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes found",
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Tap the open slot or ✨ button to capture a thought",
+                                        text = "Tap the open slot or + button to capture a thought",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.outline
                                     )
@@ -1015,19 +987,31 @@ fun TimelineNoteRow(
                         modifier = Modifier.weight(1f, fill = false)
                     ) {
                         if (note.isPinned) {
+                            val pinColor = if (colors.isDark) Color(0xFFFDE68A) else Color(0xFFB45309)
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (colors.isDark) Color(0xFF452E1B) else Color(0xFFFEF3C7)
                             ) {
-                                Text(
-                                    text = "📌 Pinned",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 10.5.sp
-                                    ),
-                                    color = if (colors.isDark) Color(0xFFFDE68A) else Color(0xFFB45309),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = ModernIcons.Pin,
+                                        contentDescription = null,
+                                        tint = pinColor,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = "Pinned",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.5.sp
+                                        ),
+                                        color = pinColor
+                                    )
+                                }
                             }
                         }
 
@@ -1036,33 +1020,56 @@ fun TimelineNoteRow(
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFF1E293B)
                             ) {
-                                Text(
-                                    text = "🔒 Vault",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 10.5.sp
-                                    ),
-                                    color = Color.White,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = ModernIcons.Lock,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = "Vault",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.5.sp
+                                        ),
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
 
                         if (note.reminderTimeMillis != null) {
                             val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                            val clockColor = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
                             ) {
-                                Text(
-                                    text = "⏰ $timeStr",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 10.5.sp
-                                    ),
-                                    color = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1),
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = ModernIcons.Clock,
+                                        contentDescription = null,
+                                        tint = clockColor,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = timeStr,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 10.5.sp
+                                        ),
+                                        color = clockColor
+                                    )
+                                }
                             }
                         }
 
@@ -1072,17 +1079,28 @@ fun TimelineNoteRow(
                                 color = colors.cardSurfaceSubtle,
                                 border = colors.cardBorder
                             ) {
-                                Text(
-                                    text = "📁 ${noteWithRelated.projectName}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 10.5.sp
-                                    ),
-                                    color = colors.textSecondary,
+                                Row(
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = ModernIcons.RoundedFolder,
+                                        contentDescription = null,
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = noteWithRelated.projectName!!,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 10.5.sp
+                                        ),
+                                        color = colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
@@ -1126,6 +1144,7 @@ fun FullScreenNoteEditor(
     onDelete: (String) -> Unit
 ) {
     BackHandler { onBack() }
+    val colors = AppTheme.colors
     val context = LocalContext.current
     var isEncrypted by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.isEncrypted ?: false) }
     var title by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.title ?: "") }
@@ -1201,11 +1220,11 @@ fun FullScreenNoteEditor(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val dialogIcon = when (reminderMode) {
-                        ReminderManager.MODE_ALARM -> "⏰"
-                        ReminderManager.MODE_CALL -> "📞"
-                        else -> "🔔"
+                        ReminderManager.MODE_ALARM -> ModernIcons.Clock
+                        ReminderManager.MODE_CALL -> ModernIcons.Phone
+                        else -> ModernIcons.Bell
                     }
-                    Text(dialogIcon, fontSize = 20.sp)
+                    Icon(imageVector = dialogIcon, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                     Text("Note Reminder & Alert", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 }
             },
@@ -1230,9 +1249,9 @@ fun FullScreenNoteEditor(
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             val modes = listOf(
-                                Triple(ReminderManager.MODE_NOTIFICATION, "Notification", "🔔"),
-                                Triple(ReminderManager.MODE_ALARM, "Alarm", "⏰"),
-                                Triple(ReminderManager.MODE_CALL, "Mock Call", "📞")
+                                Triple(ReminderManager.MODE_NOTIFICATION, "Notification", ModernIcons.Bell),
+                                Triple(ReminderManager.MODE_ALARM, "Alarm", ModernIcons.Clock),
+                                Triple(ReminderManager.MODE_CALL, "Mock Call", ModernIcons.Phone)
                             )
 
                             modes.forEach { (mode, label, icon) ->
@@ -1252,8 +1271,13 @@ fun FullScreenNoteEditor(
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(icon, fontSize = 11.sp)
-                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = label,
                                             style = MaterialTheme.typography.labelSmall.copy(
@@ -1267,16 +1291,6 @@ fun FullScreenNoteEditor(
                             }
                         }
                     }
-
-                    Text(
-                        text = when (reminderMode) {
-                            ReminderManager.MODE_ALARM -> "⏰ Rings continuous loud alarm clock with full-screen dismiss controls"
-                            ReminderManager.MODE_CALL -> "📞 Simulates incoming call and reads note aloud with voice TTS"
-                            else -> "🔔 High-priority push notification in notification shade with quick actions"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline
-                    )
 
                     Text(
                         text = "QUICK PRESETS",
@@ -1295,7 +1309,7 @@ fun FullScreenNoteEditor(
                                 selectedPreset = "5s"
                                 reminderTimeMillis = System.currentTimeMillis() + 5_000L
                             },
-                            label = { Text("⚡ In 5s", fontSize = 11.sp) }
+                            label = { Text("In 5s", fontSize = 11.sp) }
                         )
                         val is15mSelected = selectedPreset == "15m" || (reminderTimeMillis != null && Math.abs(reminderTimeMillis!! - in15Minutes) < 60_000L)
                         FilterChip(
@@ -1372,7 +1386,12 @@ fun FullScreenNoteEditor(
                                     color = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                                 )
                             )
-                            Text("⏰", fontSize = 16.sp)
+                            Icon(
+                                imageVector = ModernIcons.Clock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
 
@@ -1420,11 +1439,15 @@ fun FullScreenNoteEditor(
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         val (btnIcon, btnText) = when (reminderMode) {
-                            ReminderManager.MODE_ALARM -> "⏰" to "Test Alarm Clock Now"
-                            ReminderManager.MODE_CALL -> "📞" to "Test Mock Call Now (Voice Reads Note)"
-                            else -> "🔔" to "Test Push Notification Now"
+                            ReminderManager.MODE_ALARM -> ModernIcons.Clock to "Test Alarm Clock Now"
+                            ReminderManager.MODE_CALL -> ModernIcons.Phone to "Test Mock Call Now (Voice Reads Note)"
+                            else -> ModernIcons.Bell to "Test Push Notification Now"
                         }
-                        Text(btnIcon, fontSize = 14.sp)
+                        Icon(
+                            imageVector = btnIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(btnText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -1447,7 +1470,6 @@ fun FullScreenNoteEditor(
         )
     }
 
-    val colors = AppTheme.colors
     val isDark = colors.isDark
 
     // Note card surface & border dynamically tinted via centralized standard design system

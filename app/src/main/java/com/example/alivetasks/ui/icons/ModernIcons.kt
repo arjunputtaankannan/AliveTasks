@@ -841,4 +841,176 @@ object ModernIcons {
             }
         }.build()
     }
+
+    /**
+     * Modern Clock Icon (Circle with hour & minute hand)
+     */
+    val Clock: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Clock",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3.5f)
+                curveTo(7.3f, 3.5f, 3.5f, 7.3f, 3.5f, 12f)
+                curveTo(3.5f, 16.7f, 7.3f, 20.5f, 12f, 20.5f)
+                curveTo(16.7f, 20.5f, 20.5f, 16.7f, 20.5f, 12f)
+                curveTo(20.5f, 7.3f, 16.7f, 3.5f, 12f, 3.5f)
+                close()
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 7.5f)
+                lineTo(12f, 12f)
+                lineTo(15.5f, 14f)
+            }
+        }.build()
+    }
+
+    /**
+     * Chevron Left (<)
+     */
+    val ChevronLeft: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "ChevronLeft",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15f, 5.5f)
+                lineTo(8.5f, 12f)
+                lineTo(15f, 18.5f)
+            }
+        }.build()
+    }
+
+    /**
+     * Rounded Repeat / Reschedule Icon
+     */
+    val RoundedRepeat: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RoundedRepeat",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(17f, 4f)
+                lineTo(20f, 7f)
+                lineTo(17f, 10f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 11f)
+                curveTo(4f, 8.8f, 5.8f, 7f, 8f, 7f)
+                lineTo(20f, 7f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(7f, 20f)
+                lineTo(4f, 17f)
+                lineTo(7f, 14f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(20f, 13f)
+                curveTo(20f, 15.2f, 18.2f, 17f, 16f, 17f)
+                lineTo(4f, 17f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Bell (Notification alert)
+     */
+    val Bell: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Bell",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(18f, 8f)
+                curveTo(18f, 4.7f, 15.3f, 2f, 12f, 2f)
+                curveTo(8.7f, 2f, 6f, 4.7f, 6f, 8f)
+                curveTo(6f, 15f, 3.5f, 17f, 3.5f, 17f)
+                lineTo(20.5f, 17f)
+                curveTo(20.5f, 17f, 18f, 15f, 18f, 8f)
+                close()
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(10.3f, 20f)
+                curveTo(10.7f, 20.9f, 11.5f, 21.5f, 12.5f, 21.5f)
+                curveTo(13.5f, 21.5f, 14.3f, 20.9f, 14.7f, 20f)
+            }
+        }.build()
+    }
+
+    /**
+     * Modern Phone (Receiver)
+     */
+    val Phone: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Phone",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(5f, 4f)
+                curveTo(5f, 3.5f, 5.5f, 3f, 6f, 3f)
+                lineTo(8.5f, 3f)
+                curveTo(9f, 3f, 9.4f, 3.4f, 9.5f, 3.9f)
+                lineTo(10.2f, 6.7f)
+                curveTo(10.3f, 7.2f, 10.1f, 7.7f, 9.7f, 8f)
+                lineTo(8.4f, 9f)
+                curveTo(9.5f, 11.4f, 11.6f, 13.5f, 14f, 14.6f)
+                lineTo(15f, 13.3f)
+                curveTo(15.3f, 12.9f, 15.8f, 12.7f, 16.3f, 12.8f)
+                lineTo(19.1f, 13.5f)
+                curveTo(19.6f, 13.6f, 20f, 14f, 20f, 14.5f)
+                lineTo(20f, 17f)
+                curveTo(20f, 17.6f, 19.5f, 18.1f, 18.9f, 18f)
+                curveTo(11.2f, 17.5f, 5.5f, 11.8f, 5f, 4.1f)
+                curveTo(4.9f, 3.5f, 5f, 4f, 5f, 4f)
+                close()
+            }
+        }.build()
+    }
+
+    /**
+     * Pushpin / Bookmark Pin
+     */
+    val Pin: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Pin",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(16f, 3f)
+                lineTo(21f, 8f)
+                moveTo(14.5f, 4.5f)
+                lineTo(9.5f, 9.5f)
+                lineTo(5f, 11f)
+                lineTo(13f, 19f)
+                lineTo(14.5f, 14.5f)
+                lineTo(19.5f, 9.5f)
+                moveTo(8f, 16f)
+                lineTo(3f, 21f)
+            }
+        }.build()
+    }
+
+    /**
+     * Convenience alias for calendar icon
+     */
+    val Calendar: ImageVector get() = RoundedCalendar
 }

@@ -1121,9 +1121,14 @@ private fun KanbanTaskCard(
                                 .clip(CircleShape)
                                 .clickable { onMoveTask(task.id, "In progress") }
                         ) {
-                            Text("Start →", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text("Start", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                                Icon(ModernIcons.ChevronRight, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(11.dp))
+                            }
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
@@ -1133,9 +1138,14 @@ private fun KanbanTaskCard(
                                 .clip(CircleShape)
                                 .clickable { onMoveTask(task.id, UiConstants.TaskStatus.DONE) }
                         ) {
-                            Text("✓ Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                                color = colors.actionPillContent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(ModernIcons.Check, contentDescription = null, tint = colors.actionPillContent, modifier = Modifier.size(11.dp))
+                                Text("Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.actionPillContent)
+                            }
                         }
                     }
                     "In progress" -> {
@@ -1147,9 +1157,14 @@ private fun KanbanTaskCard(
                                 .clip(CircleShape)
                                 .clickable { onMoveTask(task.id, UiConstants.TaskStatus.NOT_STARTED) }
                         ) {
-                            Text("← To Do", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(ModernIcons.ChevronLeft, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(11.dp))
+                                Text("To Do", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            }
                         }
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
@@ -1159,9 +1174,14 @@ private fun KanbanTaskCard(
                                 .clip(CircleShape)
                                 .clickable { onMoveTask(task.id, UiConstants.TaskStatus.DONE) }
                         ) {
-                            Text("Done ✓", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                                color = colors.actionPillContent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(ModernIcons.Check, contentDescription = null, tint = colors.actionPillContent, modifier = Modifier.size(11.dp))
+                                Text("Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.actionPillContent)
+                            }
                         }
                     }
                     "Completed" -> {
@@ -1173,9 +1193,14 @@ private fun KanbanTaskCard(
                                 .clip(CircleShape)
                                 .clickable { onMoveTask(task.id, "In progress") }
                         ) {
-                            Text("← Reopen", fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(ModernIcons.ChevronLeft, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(11.dp))
+                                Text("Reopen", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            }
                         }
                     }
                 }
@@ -1235,13 +1260,13 @@ private fun EisenhowerMatrixView(
     val colors = AppTheme.colors
 
     // Quadrant filter data
-    data class QuadrantMeta(val idx: Int?, val label: String, val count: Int, val accent: Color?)
+    data class QuadrantMeta(val idx: Int?, val label: String, val count: Int, val accent: Color?, val icon: androidx.compose.ui.graphics.vector.ImageVector? = null)
     val quadrantFilters = listOf(
-        QuadrantMeta(null, "⚡ All", activeTasks.size, null),
-        QuadrantMeta(1, "🔥 Do First", q1Tasks.size, Color(0xFFEF4444)),
-        QuadrantMeta(2, "⭐ Schedule", q2Tasks.size, Color(0xFF6366F1)),
-        QuadrantMeta(3, "⚡ Delegate", q3Tasks.size, Color(0xFFF59E0B)),
-        QuadrantMeta(4, "📦 Backlog", q4Tasks.size, Color(0xFF64748B))
+        QuadrantMeta(null, "All", activeTasks.size, null, null),
+        QuadrantMeta(1, "Do First", q1Tasks.size, Color(0xFFEF4444), ModernIcons.RoundedFlame),
+        QuadrantMeta(2, "Schedule", q2Tasks.size, Color(0xFF6366F1), ModernIcons.RoundedCalendar),
+        QuadrantMeta(3, "Delegate", q3Tasks.size, Color(0xFFF59E0B), ModernIcons.Zap),
+        QuadrantMeta(4, "Backlog", q4Tasks.size, Color(0xFF64748B), ModernIcons.RoundedFolder)
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1269,13 +1294,26 @@ private fun EisenhowerMatrixView(
                             selectedQuadrantFilter = if (isSelected && meta.idx != null) null else meta.idx
                         }
                 ) {
-                    Text(
-                        text = "${meta.label} (${meta.count})",
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) (meta.accent ?: colors.actionPillContent) else colors.textSecondary,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        if (meta.icon != null) {
+                            Icon(
+                                imageVector = meta.icon,
+                                contentDescription = null,
+                                tint = if (isSelected) (meta.accent ?: colors.actionPillContent) else colors.textSecondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                        Text(
+                            text = "${meta.label} (${meta.count})",
+                            fontSize = 12.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) (meta.accent ?: colors.actionPillContent) else colors.textSecondary
+                        )
+                    }
                 }
             }
         }
@@ -1288,7 +1326,7 @@ private fun EisenhowerMatrixView(
             if (selectedQuadrantFilter == null || selectedQuadrantFilter == 1) {
                 item {
                     EisenhowerQuadrantCard(
-                        emoji = "🔥",
+                        icon = ModernIcons.RoundedFlame,
                         title = "Do First",
                         subtitle = "Urgent & Important",
                         accentColor = Color(0xFFEF4444),
@@ -1304,7 +1342,7 @@ private fun EisenhowerMatrixView(
             if (selectedQuadrantFilter == null || selectedQuadrantFilter == 2) {
                 item {
                     EisenhowerQuadrantCard(
-                        emoji = "⭐",
+                        icon = ModernIcons.RoundedCalendar,
                         title = "Schedule",
                         subtitle = "Important, Not Urgent",
                         accentColor = MaterialTheme.colorScheme.primary,
@@ -1320,7 +1358,7 @@ private fun EisenhowerMatrixView(
             if (selectedQuadrantFilter == null || selectedQuadrantFilter == 3) {
                 item {
                     EisenhowerQuadrantCard(
-                        emoji = "⚡",
+                        icon = ModernIcons.Zap,
                         title = "Delegate / Quick",
                         subtitle = "Urgent, Not Important",
                         accentColor = Color(0xFFF59E0B),
@@ -1336,7 +1374,7 @@ private fun EisenhowerMatrixView(
             if (selectedQuadrantFilter == null || selectedQuadrantFilter == 4) {
                 item {
                     EisenhowerQuadrantCard(
-                        emoji = "📦",
+                        icon = ModernIcons.RoundedFolder,
                         title = "Backlog",
                         subtitle = "Not Urgent, Not Important",
                         accentColor = Color(0xFF64748B),
@@ -1355,7 +1393,7 @@ private fun EisenhowerMatrixView(
 
 @Composable
 private fun EisenhowerQuadrantCard(
-    emoji: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
     accentColor: Color,
@@ -1390,13 +1428,17 @@ private fun EisenhowerQuadrantCard(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = accentColor.copy(alpha = 0.15f)
+                        color = accentColor.copy(alpha = 0.15f),
+                        modifier = Modifier.size(34.dp)
                     ) {
-                        Text(
-                            text = emoji,
-                            fontSize = 16.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
 
                     Column {
@@ -1463,7 +1505,7 @@ private fun EisenhowerQuadrantCard(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "🎉 All caught up in this quadrant!",
+                            text = "All caught up in this quadrant",
                             fontSize = 12.sp,
                             color = colors.textMuted
                         )

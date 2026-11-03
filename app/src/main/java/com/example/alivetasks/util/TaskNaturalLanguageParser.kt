@@ -69,15 +69,15 @@ object TaskNaturalLanguageParser {
 
         if (priorityHighRegex.containsMatchIn(workingText)) {
             detectedPriority = "High"
-            priorityBadge = "🔴 High"
+            priorityBadge = "High"
             workingText = workingText.replace(priorityHighRegex, "").trim()
         } else if (priorityMedRegex.containsMatchIn(workingText)) {
             detectedPriority = "Medium"
-            priorityBadge = "🟡 Medium"
+            priorityBadge = "Medium"
             workingText = workingText.replace(priorityMedRegex, "").trim()
         } else if (priorityLowRegex.containsMatchIn(workingText)) {
             detectedPriority = "Low"
-            priorityBadge = "🟢 Low"
+            priorityBadge = "Low"
             workingText = workingText.replace(priorityLowRegex, "").trim()
         }
 
@@ -96,12 +96,12 @@ object TaskNaturalLanguageParser {
         if (inHoursMatch != null) {
             val hrs = inHoursMatch.groupValues[1].toLongOrNull() ?: 1L
             detectedReminderMillis = System.currentTimeMillis() + hrs * 3600_000L
-            reminderBadge = "⏰ In $hrs hr"
+            reminderBadge = "In $hrs hr"
             workingText = workingText.replace(inHoursMatch.value, "").trim()
         } else if (inMinsMatch != null) {
             val mins = inMinsMatch.groupValues[1].toLongOrNull() ?: 30L
             detectedReminderMillis = System.currentTimeMillis() + mins * 60_000L
-            reminderBadge = "⏰ In $mins min"
+            reminderBadge = "In $mins min"
             workingText = workingText.replace(inMinsMatch.value, "").trim()
         } else if (atTimeMatch != null) {
             val hour = atTimeMatch.groupValues[1].toIntOrNull() ?: 12
@@ -119,7 +119,7 @@ object TaskNaturalLanguageParser {
             }
             detectedReminderMillis = cal.timeInMillis
             val displayMin = if (min == 0) "" else ":%02d".format(min)
-            reminderBadge = "⏰ At $hour$displayMin $ampm"
+            reminderBadge = "At $hour$displayMin $ampm"
             workingText = workingText.replace(atTimeMatch.value, "").trim()
         }
 
@@ -141,7 +141,7 @@ object TaskNaturalLanguageParser {
             val m2 = match24.groupValues[4].toIntOrNull() ?: 0
             detectedStartTime = "%02d:%02d".format(h1, m1)
             detectedEndTime = "%02d:%02d".format(h2, m2)
-            timeBadge = "⏱ $detectedStartTime–$detectedEndTime"
+            timeBadge = "$detectedStartTime–$detectedEndTime"
             workingText = workingText.replace(match24.value, "").trim()
         } else if (match12 != null) {
             val h1Raw = match12.groupValues[1].toIntOrNull() ?: 9
@@ -159,7 +159,7 @@ object TaskNaturalLanguageParser {
 
             detectedStartTime = "%02d:%02d".format(h1, m1Raw)
             detectedEndTime = "%02d:%02d".format(h2, m2Raw)
-            timeBadge = "⏱ $detectedStartTime–$detectedEndTime"
+            timeBadge = "$detectedStartTime–$detectedEndTime"
             workingText = workingText.replace(match12.value, "").trim()
         }
 

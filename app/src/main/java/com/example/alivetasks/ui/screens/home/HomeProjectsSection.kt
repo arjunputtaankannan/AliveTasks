@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.data.model.formatSchedule
 import com.example.alivetasks.ui.NoteCardItem
 import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.UiConstants
@@ -276,7 +277,7 @@ fun ProjectDetailSheet(
     onOpenNote: (NoteWithRelatedNames) -> Unit,
     onStartFocus: ((TaskWithRelatedNames) -> Unit)? = null,
     onToggleSubtask: ((String, String) -> Unit)? = null,
-    onViewInProjectsTab: () -> Unit
+    onViewInProjectsTab: (() -> Unit)? = null
 ) {
     val colors = AppTheme.colors
     val project = projectWithStats.project
@@ -368,40 +369,72 @@ fun ProjectDetailSheet(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        val scheduleStr = project.formatSchedule()
+                        if (scheduleStr != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.cardSurfaceSubtle,
+                                border = colors.cardBorder,
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = ModernIcons.Clock,
+                                        contentDescription = null,
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = scheduleStr,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 11.sp
+                                        ),
+                                        color = colors.textSecondary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                // "Projects Tab" shortcut pill
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.cardSurfaceSubtle,
-                    border = BorderStroke(1.dp, colors.dividerColor),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable {
-                            onDismiss()
-                            onViewInProjectsTab()
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                // "Projects Tab" shortcut pill (only shown when invoked outside Projects tab)
+                if (onViewInProjectsTab != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.cardSurfaceSubtle,
+                        border = BorderStroke(1.dp, colors.dividerColor),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                onDismiss()
+                                onViewInProjectsTab()
+                            }
                     ) {
-                        Text(
-                            text = "Projects Tab",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp
-                            ),
-                            color = colors.textSecondary
-                        )
-                        Icon(
-                            imageVector = ModernIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(12.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Projects Tab",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                ),
+                                color = colors.textSecondary
+                            )
+                            Icon(
+                                imageVector = ModernIcons.ChevronRight,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
                     }
                 }
             }

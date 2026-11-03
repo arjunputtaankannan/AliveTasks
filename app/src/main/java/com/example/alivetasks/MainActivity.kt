@@ -790,7 +790,7 @@ fun MainScreen(
             },
             title = {
                 Text(
-                    text = "Welcome to AliveTasks! ✨",
+                    text = "Welcome to AliveTasks!",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },

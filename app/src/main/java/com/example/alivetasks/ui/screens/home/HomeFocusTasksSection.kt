@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -285,17 +287,28 @@ fun HomeFocusTaskCard(
                         color = colors.cardSurfaceSubtle,
                         border = colors.cardBorder
                     ) {
-                        Text(
-                            text = "📁 ${task.projectName}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 10.5.sp
-                            ),
-                            color = colors.textSecondary,
+                        Row(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = ModernIcons.RoundedFolder,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = task.projectName,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 10.5.sp
+                                ),
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -340,7 +353,7 @@ fun formatTaskTimeline(
     return when {
         datePart != null && timePart != null -> "$datePart · $timePart"
         datePart != null -> datePart
-        timePart != null -> "⏰ $timePart"
+        timePart != null -> timePart
         else -> null
     }
 }
@@ -462,24 +475,46 @@ fun OvercrossedTasksCard(
                                         shape = RoundedCornerShape(8.dp),
                                         color = Color(0xFFF97316).copy(alpha = if (colors.isDark) 0.24f else 0.14f)
                                     ) {
-                                        Text(
-                                            text = "🔄 Rescheduled ${t.rescheduleCount}x",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 9.5.sp
-                                            ),
-                                            color = if (colors.isDark) Color(0xFFFDBA74) else Color(0xFFC2410C),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.RoundedRepeat,
+                                                contentDescription = null,
+                                                tint = if (colors.isDark) Color(0xFFFDBA74) else Color(0xFFC2410C),
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                            Text(
+                                                text = "Rescheduled ${t.rescheduleCount}x",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 9.5.sp
+                                                ),
+                                                color = if (colors.isDark) Color(0xFFFDBA74) else Color(0xFFC2410C)
+                                            )
+                                        }
                                     }
                                     if (taskWithRelated.projectName != null) {
-                                        Text(
-                                            text = "📁 ${taskWithRelated.projectName}",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                            color = colors.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.RoundedFolder,
+                                                contentDescription = null,
+                                                tint = colors.textSecondary,
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                            Text(
+                                                text = taskWithRelated.projectName,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                color = colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -571,7 +606,7 @@ fun RescheduleGameDialog(
                         }
                     }
                     Text(
-                        text = "All Caught Up! 🎉",
+                        text = "All Caught Up!",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 22.sp
@@ -688,11 +723,11 @@ fun RescheduleGameDialog(
                                 .clickable { onDismiss() }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    "✕",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp,
-                                    color = colors.circleButtonTint
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Close",
+                                    tint = colors.circleButtonTint,
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
                         }
@@ -710,7 +745,7 @@ fun RescheduleGameDialog(
                             border = if (isHighlight) null else colors.cardBorder
                         ) {
                             Text(
-                                text = "▲ Swipe Up: Mark Done",
+                                text = "Swipe Up: Mark Done",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 10.5.sp
@@ -774,14 +809,25 @@ fun RescheduleGameDialog(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "⚡ Overdue since ${t.dueStartDate ?: "earlier"}",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 11.sp
-                                            ),
-                                            color = Color(0xFFEF4444)
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.Zap,
+                                                contentDescription = null,
+                                                tint = Color(0xFFEF4444),
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = "Overdue since ${t.dueStartDate ?: "earlier"}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp
+                                                ),
+                                                color = Color(0xFFEF4444)
+                                            )
+                                        }
                                         if (t.rescheduleCount > 0) {
                                             Surface(
                                                 shape = RoundedCornerShape(8.dp),
@@ -823,14 +869,25 @@ fun RescheduleGameDialog(
                                 }
 
                                 if (currentItem.projectName != null) {
-                                    Text(
-                                        text = "📁 ${currentItem.projectName}",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = colors.textSecondary
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.RoundedFolder,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = currentItem.projectName,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = colors.textSecondary
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -848,7 +905,7 @@ fun RescheduleGameDialog(
                             border = if (isHighlight) null else colors.cardBorder
                         ) {
                             Text(
-                                text = "▼ Swipe Down: Set to Today",
+                                text = "Swipe Down: Set to Today",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 10.5.sp
@@ -944,7 +1001,7 @@ fun RescheduleGameDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = "Done ✓",
+                                    text = "Done",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = if (colors.isDark) Color(0xFF6EE7B7) else Color(0xFF047857)
                                 )

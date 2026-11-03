@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.DateUtils
@@ -285,11 +286,22 @@ fun TaskSheetContent(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "✨ Smart:",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = ModernIcons.Sparkle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Smart:",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
 
                         nlpResult.timeBadge?.let { badge ->
                             AssistChip(
@@ -298,6 +310,13 @@ fun TaskSheetContent(
                                     endTime = nlpResult.endTime
                                     taskName = nlpResult.cleanTitle
                                     if (reminderOffsetMinutes == null) reminderOffsetMinutes = 15
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = ModernIcons.Clock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
                                 },
                                 label = { Text(badge, fontSize = 11.sp) }
                             )
@@ -309,6 +328,13 @@ fun TaskSheetContent(
                                     nlpResult.reminderTimeMillis?.let { reminderTimeMillis = it }
                                     taskName = nlpResult.cleanTitle
                                 },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = ModernIcons.Bell,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                },
                                 label = { Text(badge, fontSize = 11.sp) }
                             )
                         }
@@ -319,7 +345,14 @@ fun TaskSheetContent(
                                     nlpResult.dueDate?.let { d -> selectedStartDateMillis = DateUtils.parseUTCStringToMillis(d) }
                                     taskName = nlpResult.cleanTitle
                                 },
-                                label = { Text("📅 $badge", fontSize = 11.sp) }
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = ModernIcons.Calendar,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                },
+                                label = { Text(badge, fontSize = 11.sp) }
                             )
                         }
 
@@ -339,7 +372,14 @@ fun TaskSheetContent(
                                     nlpResult.projectId?.let { id -> selectedProjectId = id }
                                     taskName = nlpResult.cleanTitle
                                 },
-                                label = { Text("📁 $badge", fontSize = 11.sp) }
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = ModernIcons.RoundedFolder,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                },
+                                label = { Text(badge, fontSize = 11.sp) }
                             )
                         }
                     }
@@ -471,11 +511,11 @@ fun TaskSheetContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val priorities = listOf(
-                        Triple("Low", COLOR_PRIORITY_LOW, "🟢"),
-                        Triple("Medium", COLOR_PRIORITY_MEDIUM, "🟡"),
-                        Triple("High", COLOR_PRIORITY_HIGH, "🔴")
+                        Pair("Low", COLOR_PRIORITY_LOW),
+                        Pair("Medium", COLOR_PRIORITY_MEDIUM),
+                        Pair("High", COLOR_PRIORITY_HIGH)
                     )
-                    priorities.forEach { (prio, color, icon) ->
+                    priorities.forEach { (prio, color) ->
                         val isSelected = selectedPriority.equals(prio, ignoreCase = true)
                         Surface(
                             onClick = { selectedPriority = prio },
@@ -489,8 +529,13 @@ fun TaskSheetContent(
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = icon, fontSize = 9.sp)
-                                Spacer(modifier = Modifier.width(3.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(color)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = if (prio == "Medium") "Med" else prio,
                                     style = MaterialTheme.typography.labelSmall.copy(
@@ -898,11 +943,16 @@ fun TaskSheetContent(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val headerIcon = when (reminderMode) {
-                            ReminderManager.MODE_ALARM -> "⏰"
-                            ReminderManager.MODE_CALL -> "📞"
-                            else -> "🔔"
+                            ReminderManager.MODE_ALARM -> ModernIcons.Clock
+                            ReminderManager.MODE_CALL -> ModernIcons.Phone
+                            else -> ModernIcons.Bell
                         }
-                        Text(text = headerIcon, fontSize = 16.sp)
+                        Icon(
+                            imageVector = headerIcon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
                             text = "REMINDERS & ALERTS",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -937,9 +987,9 @@ fun TaskSheetContent(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val modes = listOf(
-                            Triple(ReminderManager.MODE_NOTIFICATION, "Notification", "🔔"),
-                            Triple(ReminderManager.MODE_ALARM, "Alarm", "⏰"),
-                            Triple(ReminderManager.MODE_CALL, "Mock Call", "📞")
+                            Triple(ReminderManager.MODE_NOTIFICATION, "Notification", ModernIcons.Bell),
+                            Triple(ReminderManager.MODE_ALARM, "Alarm", ModernIcons.Clock),
+                            Triple(ReminderManager.MODE_CALL, "Mock Call", ModernIcons.Phone)
                         )
 
                         modes.forEach { (mode, label, icon) ->
@@ -957,8 +1007,13 @@ fun TaskSheetContent(
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(icon, fontSize = 12.sp)
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
                                     Text(
                                         text = label,
                                         style = MaterialTheme.typography.labelSmall.copy(
@@ -1180,11 +1235,22 @@ fun TaskSheetContent(
                             }
                         }
 
-                        Text(
-                            text = "Pick Time ⏰",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Pick Time",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                imageVector = ModernIcons.Clock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
                     }
                 }
             }
