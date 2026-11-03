@@ -116,6 +116,7 @@ fun HomeScreen(
             noteToEdit = activeReadNote,
             projects = projectsList,
             allTasks = allTasks,
+            mainViewModel = mainViewModel,
             onBack = {
                 activeReadNote = null
                 mainViewModel.setNoteEditorOpen(false)

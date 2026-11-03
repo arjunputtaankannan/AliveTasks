@@ -80,6 +80,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -91,10 +92,43 @@ import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.example.alivetasks.ui.UiConstants
+import com.example.alivetasks.data.model.ProjectWithStats
+import com.example.alivetasks.ui.screens.home.ProjectDetailSheet
+import com.example.alivetasks.ui.screens.TaskSheetContent
 import com.example.alivetasks.ui.NoteCardItem
 import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.ui.theme.LocalAppColors
 import com.example.alivetasks.ui.theme.blendColors
+
+fun Modifier.simpleVerticalScrollbar(
+    state: LazyListState,
+    width: androidx.compose.ui.unit.Dp = 3.5.dp,
+    color: Color
+): Modifier = this.drawWithContent {
+    drawContent()
+    val firstVisible = state.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
+    val totalItems = state.layoutInfo.totalItemsCount
+    val visibleItems = state.layoutInfo.visibleItemsInfo.size
+    if (totalItems > 0 && visibleItems < totalItems) {
+        val viewHeight = this.size.height
+        val barHeight = (viewHeight * visibleItems / totalItems).coerceAtLeast(24.dp.toPx())
+        val maxScrollableItems = (totalItems - visibleItems).coerceAtLeast(1)
+        val scrollProgress = (firstVisible.toFloat() / maxScrollableItems).coerceIn(0f, 1f)
+        val barOffsetY = (viewHeight - barHeight) * scrollProgress
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(this.size.width - width.toPx() - 2.dp.toPx(), barOffsetY),
+            size = Size(width.toPx(), barHeight),
+            cornerRadius = CornerRadius(width.toPx() / 2, width.toPx() / 2)
+        )
+    }
+}
 
 // Note colors removed — all notes follow the active app theme cleanly
 
@@ -212,7 +246,7 @@ fun NotesScreen(
                 id = "all",
                 title = "All",
                 count = notes.size,
-                subLabel = if (notes.size == 1) "1 note" else "${notes.size} notes",
+                subLabel = "Total",
                 icon = ModernIcons.RoundedNote,
                 type = NoteFilterType.ALL
             )
@@ -223,7 +257,7 @@ fun NotesScreen(
                 id = "pinned",
                 title = "Pinned",
                 count = pinnedCount,
-                subLabel = "favorites",
+                subLabel = "Starred",
                 icon = ModernIcons.Pin,
                 type = NoteFilterType.PINNED
             )
@@ -234,7 +268,7 @@ fun NotesScreen(
                 id = "vault",
                 title = "Vault",
                 count = vaultCount,
-                subLabel = "private",
+                subLabel = "Secure",
                 icon = ModernIcons.Lock,
                 type = NoteFilterType.VAULT
             )
@@ -246,7 +280,7 @@ fun NotesScreen(
                 id = "recent",
                 title = "Recent",
                 count = recentCount,
-                subLabel = "last 7d",
+                subLabel = "7 Days",
                 icon = ModernIcons.Clock,
                 type = NoteFilterType.RECENT
             )
@@ -259,7 +293,7 @@ fun NotesScreen(
                         id = "project_${proj.id}",
                         title = proj.name,
                         count = pCount,
-                        subLabel = "project",
+                        subLabel = "Project",
                         icon = ProjectIcons.getIcon(proj.iconName, proj.name, proj.description),
                         type = NoteFilterType.PROJECT,
                         projectId = proj.id
@@ -303,6 +337,7 @@ fun NotesScreen(
             noteToEdit = noteToEdit,
             projects = projects,
             allTasks = allTasks,
+            mainViewModel = mainViewModel,
             onBack = { showNoteEditor = false },
             onSave = { title, content, projId, taskId, colorHex, isPinned, reminderTimeMillis, reminderMode, isEncrypted ->
                 if (noteToEdit == null) {
@@ -355,59 +390,22 @@ fun NotesScreen(
                     color = colors.textPrimary
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Grid vs Timeline Toggle Button
+                Surface(
+                    shape = RoundedCornerShape(13.dp),
+                    color = colors.secondaryPillBackground,
+                    border = colors.secondaryPillBorder,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clickable { isGridView = !isGridView }
                 ) {
-                    // Dynamic Notes Count Capsule Chip
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = colors.secondaryPillBackground,
-                        border = colors.secondaryPillBorder,
-                        modifier = Modifier
-                            .height(38.dp)
-                            .clickable {
-                                activeFilterId = "all"
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = ModernIcons.RoundedNote,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                                tint = colors.textSecondary
-                            )
-                            Text(
-                                text = if (filteredNotes.size == 1) "1 Note" else "${filteredNotes.size} Notes",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.5.sp
-                                ),
-                                color = colors.textPrimary
-                            )
-                        }
-                    }
-
-                    // Grid vs Timeline Toggle Button (Signature Action Button like reference!)
-                    Surface(
-                        shape = RoundedCornerShape(13.dp),
-                        color = colors.actionPillBackground,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clickable { isGridView = !isGridView }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isGridView) Icons.Filled.ViewList else Icons.Filled.GridView,
-                                contentDescription = "Toggle Grid or Timeline View",
-                                tint = colors.actionPillContent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isGridView) Icons.Filled.ViewList else Icons.Filled.GridView,
+                            contentDescription = "Toggle Grid or Timeline View",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -416,8 +414,8 @@ fun NotesScreen(
             LazyRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    .padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(filterCapsules, key = { it.id }) { item ->
                     val isSelected = activeFilterId == item.id
@@ -426,8 +424,8 @@ fun NotesScreen(
                     val pillBorder = if (isSelected) null else colors.secondaryPillBorder
                     val topTextColor = if (isSelected) colors.actionPillMutedContent else colors.textSecondary
                     val centerNumberColor = if (isSelected) colors.actionPillContent else colors.textPrimary
-                    val bottomBadgeBg = if (isSelected) colors.actionPillSubtleBadgeBg else Color.Transparent
-                    val bottomBadgeTextColor = if (isSelected) colors.actionPillSubtleBadgeText else colors.textMuted
+                    val bottomBadgeBg = if (isSelected) colors.actionPillSubtleBadgeBg else colors.cardSurfaceSubtle
+                    val bottomBadgeTextColor = if (isSelected) colors.actionPillSubtleBadgeText else colors.textSecondary
 
                     val pillScale by animateFloatAsState(
                         targetValue = if (isSelected && uiAnimationsEnabled) 1.05f else 1.0f,
@@ -437,8 +435,8 @@ fun NotesScreen(
 
                     Surface(
                         modifier = Modifier
-                            .width(66.dp)
-                            .height(86.dp)
+                            .widthIn(min = 78.dp, max = 98.dp)
+                            .height(94.dp)
                             .graphicsLayer {
                                 scaleX = pillScale
                                 scaleY = pillScale
@@ -454,32 +452,42 @@ fun NotesScreen(
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                                .fillMaxHeight()
+                                .padding(vertical = 9.dp, horizontal = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                                modifier = Modifier.padding(horizontal = 2.dp)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 26.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = item.icon,
-                                    contentDescription = null,
-                                    tint = topTextColor,
-                                    modifier = Modifier.size(11.dp)
-                                )
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 11.sp
-                                    ),
-                                    color = topTextColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.wrapContentSize()
+                                ) {
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = null,
+                                        tint = topTextColor,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.5.dp))
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 11.sp,
+                                            lineHeight = 13.sp,
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        color = topTextColor,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
 
                             Text(
@@ -498,13 +506,12 @@ fun NotesScreen(
                                 Text(
                                     text = item.subLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontWeight = FontWeight.SemiBold,
                                         fontSize = 9.sp
                                     ),
                                     color = bottomBadgeTextColor,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -589,42 +596,26 @@ fun NotesScreen(
                     .weight(1f)
             ) { targetIsGrid ->
                 if (filteredNotes.isEmpty()) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 110.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 48.dp, bottom = 110.dp),
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        item {
-                            DashedOpenSlotCard(
-                                onClick = {
-                                    noteToEdit = null
-                                    showNoteEditor = true
-                                }
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes found",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                        }
-                        item {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 36.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = if (searchQuery.isNotEmpty()) "No notes match '$searchQuery'" else "No notes found",
-                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "Tap the open slot or + button to capture a thought",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.outline
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Tap the + button to capture a thought",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
                         }
                     }
                 } else if (targetIsGrid) {
@@ -636,16 +627,6 @@ fun NotesScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalItemSpacing = 8.dp
                     ) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            DashedOpenSlotCard(
-                                showGutter = false,
-                                onClick = {
-                                    noteToEdit = null
-                                    showNoteEditor = true
-                                }
-                            )
-                        }
-
                         if (pinnedNotes.isNotEmpty()) {
                             item(span = StaggeredGridItemSpan.FullLine) {
                                 Text(
@@ -695,21 +676,12 @@ fun NotesScreen(
                         }
                     }
                 } else {
-                    // Primary Timeline View (Matching user's reference mockup!)
+                    // Primary List View
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        item {
-                            DashedOpenSlotCard(
-                                onClick = {
-                                    noteToEdit = null
-                                    showNoteEditor = true
-                                }
-                            )
-                        }
-
                         items(filteredNotes, key = { it.note.id }) { noteWithRelated ->
                             Box(modifier = if (uiAnimationsEnabled) Modifier.animateItem() else Modifier) {
                                 TimelineNoteRow(
@@ -762,77 +734,6 @@ fun NotesScreen(
 }
 
 @Composable
-fun DashedOpenSlotCard(
-    modifier: Modifier = Modifier,
-    showGutter: Boolean = true,
-    onClick: () -> Unit
-) {
-    val colors = AppTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (showGutter) {
-            Box(
-                modifier = Modifier
-                    .width(52.dp)
-                    .padding(end = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "•",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = colors.textMuted
-                )
-            }
-        }
-
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .dashedBorder(
-                    width = 1.dp,
-                    color = colors.dashedBorderColor,
-                    cornerRadius = 20.dp,
-                    dashLength = 7.dp,
-                    gapLength = 5.dp
-                )
-                .clip(RoundedCornerShape(20.dp))
-                .clickable { onClick() },
-            shape = RoundedCornerShape(20.dp),
-            color = Color.Transparent
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = colors.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = "Open slot, tap to write a note",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.5.sp
-                    ),
-                    color = colors.textSecondary
-                )
-            }
-        }
-    }
-}
-
-@Composable
 fun TimelineNoteRow(
     noteWithRelated: NoteWithRelatedNames,
     onTogglePin: (String, Boolean) -> Unit,
@@ -845,13 +746,14 @@ fun TimelineNoteRow(
         val now = System.currentTimeMillis()
         val diff = now - note.lastEditedTime
         when {
-            diff < 60_000L -> "NOW"
+            diff < 60_000L -> "Just now"
+            diff < 3600_000L -> "${diff / 60_000L}m ago"
             diff < 86_400_000L && android.text.format.DateUtils.isToday(note.lastEditedTime) -> {
-                val sdf = SimpleDateFormat("h:mm\na", Locale.getDefault())
-                sdf.format(Date(note.lastEditedTime))
+                val sdf = SimpleDateFormat("h:mm a", Locale.getDefault())
+                "Today, ${sdf.format(Date(note.lastEditedTime))}"
             }
             else -> {
-                val sdf = SimpleDateFormat("MMM d\nh:mm a", Locale.getDefault())
+                val sdf = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
                 sdf.format(Date(note.lastEditedTime))
             }
         }
@@ -860,250 +762,242 @@ fun TimelineNoteRow(
     val cardBg = remember(note.colorHex, colors) { colors.tintedCardBackground(note.colorHex) }
     val cardBorderStroke = remember(note.colorHex, colors) { colors.tintedCardBorder(note.colorHex) }
 
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        verticalAlignment = Alignment.Top
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(22.dp),
+        color = cardBg,
+        border = cardBorderStroke,
+        shadowElevation = if (colors.isDark) 0.dp else 1.5.dp
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .width(52.dp)
-                .padding(top = 13.dp, end = 6.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Text(
-                text = timeLabel,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp
-                ),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
-            )
-        }
-
-        Surface(
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(22.dp))
-                .clickable { onClick() },
-            shape = RoundedCornerShape(22.dp),
-            color = cardBg,
-            border = cardBorderStroke,
-            shadowElevation = if (colors.isDark) 0.dp else 1.5.dp
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = when {
+                        note.isEncrypted -> Color(0xFF3B82F6).copy(alpha = 0.14f)
+                        noteWithRelated.taskName != null -> Color(0xFF10B981).copy(alpha = 0.14f)
+                        note.reminderTimeMillis != null -> Color(0xFFF59E0B).copy(alpha = 0.14f)
+                        else -> colors.cardSurfaceSubtle
+                    },
+                    modifier = Modifier.size(36.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = when {
-                            note.isEncrypted -> Color(0xFF3B82F6).copy(alpha = 0.14f)
-                            noteWithRelated.taskName != null -> Color(0xFF10B981).copy(alpha = 0.14f)
-                            note.reminderTimeMillis != null -> Color(0xFFF59E0B).copy(alpha = 0.14f)
-                            else -> colors.cardSurfaceSubtle
-                        },
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = when {
-                                    note.isEncrypted -> Icons.Default.Lock
-                                    noteWithRelated.taskName != null -> Icons.Default.Check
-                                    note.reminderTimeMillis != null -> Icons.Default.Notifications
-                                    else -> Icons.Default.Description
-                                },
-                                contentDescription = null,
-                                tint = when {
-                                    note.isEncrypted -> Color(0xFF60A5FA)
-                                    noteWithRelated.taskName != null -> Color(0xFF34D399)
-                                    note.reminderTimeMillis != null -> Color(0xFFFBBF24)
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (note.title.isBlank()) "Untitled Note" else note.title,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 15.5.sp
-                            ),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        val subtitleText = when {
-                            note.isEncrypted -> "Encrypted secure note"
-                            noteWithRelated.projectName != null && note.content.isNotBlank() ->
-                                "${noteWithRelated.projectName} · ${note.content.replace('\n', ' ')}"
-                            noteWithRelated.projectName != null -> noteWithRelated.projectName
-                            note.content.isNotBlank() -> note.content.replace('\n', ' ')
-                            else -> "Empty note"
-                        }
-                        Text(
-                            text = subtitleText,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.sp
-                            ),
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    IconButton(
-                        onClick = { onTogglePin(note.id, !note.isPinned) },
-                        modifier = Modifier.size(28.dp)
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                            contentDescription = if (note.isPinned) "Unpin Note" else "Pin Note",
-                            tint = if (note.isPinned) Color(0xFFF59E0B) else colors.textMuted,
-                            modifier = Modifier.size(16.dp)
+                            imageVector = when {
+                                note.isEncrypted -> Icons.Default.Lock
+                                noteWithRelated.taskName != null -> Icons.Default.Check
+                                note.reminderTimeMillis != null -> Icons.Default.Notifications
+                                else -> Icons.Default.Description
+                            },
+                            contentDescription = null,
+                            tint = when {
+                                note.isEncrypted -> Color(0xFF60A5FA)
+                                noteWithRelated.taskName != null -> Color(0xFF34D399)
+                                note.reminderTimeMillis != null -> Color(0xFFFBBF24)
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (note.title.isBlank()) "Untitled Note" else note.title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.5.sp
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val subtitleText = when {
+                        note.isEncrypted -> "Encrypted secure note"
+                        noteWithRelated.projectName != null && note.content.isNotBlank() ->
+                            "${noteWithRelated.projectName} · ${note.content.replace('\n', ' ')}"
+                        noteWithRelated.projectName != null -> noteWithRelated.projectName
+                        note.content.isNotBlank() -> note.content.replace('\n', ' ')
+                        else -> "Empty note"
+                    }
+                    Text(
+                        text = subtitleText,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp
+                        ),
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                IconButton(
+                    onClick = { onTogglePin(note.id, !note.isPinned) },
+                    modifier = Modifier.size(28.dp)
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        if (note.isPinned) {
-                            val pinColor = if (colors.isDark) Color(0xFFFDE68A) else Color(0xFFB45309)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (colors.isDark) Color(0xFF452E1B) else Color(0xFFFEF3C7)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = ModernIcons.Pin,
-                                        contentDescription = null,
-                                        tint = pinColor,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = "Pinned",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 10.5.sp
-                                        ),
-                                        color = pinColor
-                                    )
-                                }
-                            }
-                        }
+                    Icon(
+                        imageVector = if (note.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = if (note.isPinned) "Unpin Note" else "Pin Note",
+                        tint = if (note.isPinned) Color(0xFFF59E0B) else colors.textMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
 
-                        if (note.isEncrypted) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFF1E293B)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
+                    if (note.isPinned) {
+                        val pinColor = if (colors.isDark) Color(0xFFFDE68A) else Color(0xFFB45309)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (colors.isDark) Color(0xFF452E1B) else Color(0xFFFEF3C7)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = ModernIcons.Lock,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = "Vault",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 10.5.sp
-                                        ),
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-
-                        if (note.reminderTimeMillis != null) {
-                            val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
-                            val clockColor = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = ModernIcons.Clock,
-                                        contentDescription = null,
-                                        tint = clockColor,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = timeStr,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 10.5.sp
-                                        ),
-                                        color = clockColor
-                                    )
-                                }
-                            }
-                        }
-
-                        if (noteWithRelated.projectName != null) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = colors.cardSurfaceSubtle,
-                                border = colors.cardBorder
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = ModernIcons.RoundedFolder,
-                                        contentDescription = null,
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                    Text(
-                                        text = noteWithRelated.projectName!!,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 10.5.sp
-                                        ),
-                                        color = colors.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Icon(
+                                    imageVector = ModernIcons.Pin,
+                                    contentDescription = null,
+                                    tint = pinColor,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "Pinned",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = pinColor
+                                )
                             }
                         }
                     }
+
+                    if (note.isEncrypted) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFF1E293B)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.Lock,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = "Vault",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+
+                    if (note.reminderTimeMillis != null) {
+                        val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(note.reminderTimeMillis!!))
+                        val clockColor = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.Clock,
+                                    contentDescription = null,
+                                    tint = clockColor,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = timeStr,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = clockColor
+                                )
+                            }
+                        }
+                    }
+
+                    if (noteWithRelated.projectName != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.RoundedFolder,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = noteWithRelated.projectName!!,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = timeLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 11.sp
+                        ),
+                        color = colors.textMuted
+                    )
 
                     noteWithRelated.projectName?.let { projName ->
                         val initials = projName.take(2).uppercase()
@@ -1139,6 +1033,7 @@ fun FullScreenNoteEditor(
     noteToEdit: NoteWithRelatedNames?,
     projects: List<Project>,
     allTasks: List<TaskWithRelatedNames>,
+    mainViewModel: MainViewModel,
     onBack: () -> Unit,
     onSave: (title: String, content: String, projectId: String?, taskId: String?, colorHex: String?, isPinned: Boolean, reminderTimeMillis: Long?, reminderMode: String, isEncrypted: Boolean) -> Unit,
     onDelete: (String) -> Unit
@@ -1146,6 +1041,10 @@ fun FullScreenNoteEditor(
     BackHandler { onBack() }
     val colors = AppTheme.colors
     val context = LocalContext.current
+    val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val allNotes by mainViewModel.notes.collectAsStateWithLifecycle()
+    var selectedProjectForDetails by remember { mutableStateOf<ProjectWithStats?>(null) }
+    var selectedTaskForDetails by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var isEncrypted by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.isEncrypted ?: false) }
     var title by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.title ?: "") }
     var content by remember(noteToEdit?.note?.id) {
@@ -1182,8 +1081,8 @@ fun FullScreenNoteEditor(
         }
     }
 
-    var isProjectDropdownExpanded by remember { mutableStateOf(false) }
-    var isTaskDropdownExpanded by remember { mutableStateOf(false) }
+    var showProjectPickerDialog by remember { mutableStateOf(false) }
+    var showTaskPickerDialog by remember { mutableStateOf(false) }
 
     val tonight8Pm = remember {
         Calendar.getInstance().apply {
@@ -1394,63 +1293,6 @@ fun FullScreenNoteEditor(
                             )
                         }
                     }
-
-                    // Instant Test Button matching selected mode
-                    val noteTitle = if (title.isNotBlank()) title.trim() else "Quick Note Preview"
-                    val noteDesc = content.ifBlank { "This note has no text content." }
-                    val noteProj = projects.find { it.id == selectedProjectId }?.name
-
-                    OutlinedButton(
-                        onClick = {
-                            when (reminderMode) {
-                                ReminderManager.MODE_ALARM -> {
-                                    ReminderManager.launchAlarmImmediately(
-                                        context = context,
-                                        id = noteToEdit?.note?.id ?: "note_test_${System.currentTimeMillis()}",
-                                        title = noteTitle,
-                                        description = noteDesc,
-                                        type = "NOTE",
-                                        projectName = noteProj
-                                    )
-                                }
-                                ReminderManager.MODE_CALL -> {
-                                    ReminderManager.launchMockCallImmediately(
-                                        context = context,
-                                        id = noteToEdit?.note?.id ?: "note_test_${System.currentTimeMillis()}",
-                                        title = noteTitle,
-                                        description = noteDesc,
-                                        type = "NOTE",
-                                        projectName = noteProj
-                                    )
-                                }
-                                else -> {
-                                    ReminderManager.showNotificationImmediately(
-                                        context = context,
-                                        id = noteToEdit?.note?.id ?: "note_test_${System.currentTimeMillis()}",
-                                        title = noteTitle,
-                                        description = noteDesc,
-                                        type = "NOTE",
-                                        projectName = noteProj
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        val (btnIcon, btnText) = when (reminderMode) {
-                            ReminderManager.MODE_ALARM -> ModernIcons.Clock to "Test Alarm Clock Now"
-                            ReminderManager.MODE_CALL -> ModernIcons.Phone to "Test Mock Call Now (Voice Reads Note)"
-                            else -> ModernIcons.Bell to "Test Push Notification Now"
-                        }
-                        Icon(
-                            imageVector = btnIcon,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(btnText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
                 }
             },
             confirmButton = {
@@ -1522,7 +1364,7 @@ fun FullScreenNoteEditor(
                         // 1. Voice TTS Audio Listen Button (Theme Circle Button)
                         Surface(
                             shape = CircleShape,
-                            color = if (isSpeaking) MaterialTheme.colorScheme.primary else colors.circleButtonBackground,
+                            color = if (isSpeaking) colors.actionPillBackground else colors.circleButtonBackground,
                             border = if (isSpeaking) null else colors.circleButtonBorder,
                             modifier = Modifier
                                 .size(38.dp)
@@ -1554,7 +1396,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = ModernIcons.Speaker,
                                     contentDescription = if (isSpeaking) "Stop Reading" else "Listen to Note",
-                                    tint = if (isSpeaking) Color.White else colors.circleButtonTint,
+                                    tint = if (isSpeaking) colors.actionPillContent else colors.circleButtonTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1748,7 +1590,7 @@ fun FullScreenNoteEditor(
                         // Edit Mode Actions: Pin, Overflow More menu, Save
                         Surface(
                             shape = CircleShape,
-                            color = if (isPinned) MaterialTheme.colorScheme.primary else colors.circleButtonBackground,
+                            color = if (isPinned) colors.actionPillBackground else colors.circleButtonBackground,
                             border = if (isPinned) null else colors.circleButtonBorder,
                             modifier = Modifier
                                 .size(38.dp)
@@ -1758,7 +1600,7 @@ fun FullScreenNoteEditor(
                                 Icon(
                                     imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
                                     contentDescription = "Pin Note",
-                                    tint = if (isPinned) Color.White else colors.circleButtonTint,
+                                    tint = if (isPinned) colors.actionPillContent else colors.circleButtonTint,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -1791,41 +1633,14 @@ fun FullScreenNoteEditor(
                                 onDismissRequest = { showEditMoreMenu = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text(if (isEncrypted) "Remove Lock" else "Encrypt & Lock") },
+                                    text = { Text("Copy Note") },
                                     leadingIcon = {
-                                        Icon(
-                                            imageVector = if (isEncrypted) ModernIcons.LockOpen else ModernIcons.Lock,
-                                            contentDescription = null,
-                                            tint = if (isEncrypted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                                        )
+                                        Icon(ModernIcons.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
                                     },
                                     onClick = {
-                                        if (!isEncrypted) {
-                                            if (!VaultCryptoManager.isVaultPinSet(context)) {
-                                                showSetPinDialogInEditor = true
-                                            } else {
-                                                isEncrypted = true
-                                                Toast.makeText(context, "Note will be encrypted with AES-256 on save", Toast.LENGTH_SHORT).show()
-                                            }
-                                        } else {
-                                            isEncrypted = false
-                                            Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
-                                        }
-                                        showEditMoreMenu = false
-                                    }
-                                )
-
-                                DropdownMenuItem(
-                                    text = { Text(if (reminderTimeMillis != null) "Edit Reminder" else "Set Reminder") },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = ModernIcons.RoundedCalendar,
-                                            contentDescription = null,
-                                            tint = if (reminderTimeMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = {
-                                        showReminderDialog = true
+                                        val copyText = if (title.isNotBlank()) "$title\n\n$content" else content
+                                        clipboardManager.setText(AnnotatedString(copyText))
+                                        Toast.makeText(context, "Note copied to clipboard", Toast.LENGTH_SHORT).show()
                                         showEditMoreMenu = false
                                     }
                                 )
@@ -2000,81 +1815,107 @@ fun FullScreenNoteEditor(
                             val selectedProj = projects.find { it.id == selectedProjectId }
                             val selectedTask = allTasks.find { it.task.id == selectedTaskId }
 
-                            Row(
+                            FlowRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(bottom = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                // 1. Word Count & Read Time Badge (High contrast)
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                    color = colors.secondaryPillBackground,
+                                    border = colors.secondaryPillBorder
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = ModernIcons.Sparkle,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.outline,
+                                            tint = colors.textSecondary,
                                             modifier = Modifier.size(12.dp)
                                         )
                                         Text(
                                             text = "$wordCount words • ${readTimeMin}m read",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.outline
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = colors.textPrimary
                                         )
                                     }
                                 }
 
+                                // 2. Project Pill (Clickable -> Opens Project Details Tray)
                                 if (selectedProj != null) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                        color = colors.secondaryPillBackground,
+                                        border = colors.secondaryPillBorder,
+                                        modifier = Modifier.clickable {
+                                            selectedProjectForDetails = projectsWithStats.find { it.project.id == selectedProj.id }
+                                                ?: ProjectWithStats(
+                                                    project = selectedProj,
+                                                    totalTasks = allTasks.count { it.task.projectId == selectedProj.id },
+                                                    completedTasks = allTasks.count { it.task.projectId == selectedProj.id && it.task.status == UiConstants.TaskStatus.DONE }
+                                                )
+                                        }
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Icon(
-                                                imageVector = ModernIcons.RoundedFolder,
+                                                imageVector = ProjectIcons.getIcon(selectedProj.iconName, selectedProj.name, selectedProj.description),
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = colors.textPrimary,
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
                                                 text = selectedProj.name,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = colors.textPrimary
                                             )
                                         }
                                     }
                                 }
 
+                                // 3. Task Pill (Clickable -> Opens Task Details Tray)
                                 if (selectedTask != null) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                        color = colors.secondaryPillBackground,
+                                        border = colors.secondaryPillBorder,
+                                        modifier = Modifier.clickable {
+                                            selectedTaskForDetails = selectedTask
+                                        }
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Icon(
                                                 imageVector = ModernIcons.RoundedTasks,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.secondary,
+                                                tint = colors.textPrimary,
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
                                                 text = selectedTask.task.taskName,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = colors.textPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -2082,26 +1923,67 @@ fun FullScreenNoteEditor(
                                     }
                                 }
 
+                                // 4. Encrypted Security Badge
                                 if (isEncrypted) {
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
-                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA)
+                                        color = if (colors.isDark) Color(0xFF1E293B) else Color(0xFFEFF6FF)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
                                             Icon(
                                                 imageVector = ModernIcons.Lock,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
+                                                tint = Color(0xFF60A5FA),
                                                 modifier = Modifier.size(13.dp)
                                             )
                                             Text(
                                                 text = "Encrypted",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = MaterialTheme.colorScheme.primary
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = Color(0xFF60A5FA)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // 5. Reminder Badge (if active)
+                                if (reminderTimeMillis != null) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.Clock,
+                                                contentDescription = null,
+                                                tint = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1),
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            val reminderText = run {
+                                                val isToday = android.text.format.DateUtils.isToday(reminderTimeMillis!!)
+                                                val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(reminderTimeMillis!!))
+                                                if (isToday) "Today, $timeStr" else {
+                                                    val dStr = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(reminderTimeMillis!!))
+                                                    "$dStr, $timeStr"
+                                                }
+                                            }
+                                            Text(
+                                                text = reminderText,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
                                             )
                                         }
                                     }
@@ -2168,287 +2050,777 @@ fun FullScreenNoteEditor(
                             }
                         }
 
-                        // Title Field
-                        TextField(
-                            value = title,
-                            onValueChange = { title = it },
-                            placeholder = {
-                                Text(
-                                    "Title",
-                                    style = MaterialTheme.typography.headlineMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                                    )
-                                )
-                            },
-                            textStyle = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 23.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            ),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                cursorColor = MaterialTheme.colorScheme.primary
-                            ),
+                        val selectedProj = projects.find { it.id == selectedProjectId }
+                        val selectedTask = allTasks.find { it.task.id == selectedTaskId }
+                        val hasReminder = reminderTimeMillis != null
+
+                        // Title Field with Action Icons sticking to the right corner
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            TextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                placeholder = {
+                                    Text(
+                                        "Title",
+                                        style = MaterialTheme.typography.headlineMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textMuted.copy(alpha = 0.45f)
+                                        )
+                                    )
+                                },
+                                textStyle = MaterialTheme.typography.headlineMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 23.sp,
+                                    color = colors.textPrimary
+                                ),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedTextColor = colors.textPrimary,
+                                    unfocusedTextColor = colors.textPrimary,
+                                    cursorColor = colors.actionPillBackground
+                                ),
+                                modifier = Modifier.weight(1f),
+                                singleLine = false,
+                                maxLines = 4
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 2.dp)
+                            ) {
+                                // Reminder Icon Button
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (hasReminder) {
+                                        if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE)
+                                    } else colors.secondaryPillBackground,
+                                    border = if (hasReminder) null else colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clickable { showReminderDialog = true }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = ModernIcons.Bell,
+                                            contentDescription = if (hasReminder) "Edit Reminder" else "Set Reminder",
+                                            modifier = Modifier.size(17.dp),
+                                            tint = if (hasReminder) {
+                                                if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
+                                            } else colors.textSecondary
+                                        )
+                                    }
+                                }
+
+                                // Lock Icon Button (sticking to the far right corner)
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isEncrypted) {
+                                        if (colors.isDark) Color(0xFF1E293B) else Color(0xFFEFF6FF)
+                                    } else colors.secondaryPillBackground,
+                                    border = if (isEncrypted) null else colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clickable {
+                                            if (!isEncrypted) {
+                                                if (!VaultCryptoManager.isVaultPinSet(context)) {
+                                                    showSetPinDialogInEditor = true
+                                                } else {
+                                                    isEncrypted = true
+                                                    Toast.makeText(context, "Note will be encrypted on save", Toast.LENGTH_SHORT).show()
+                                                }
+                                            } else {
+                                                isEncrypted = false
+                                                Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (isEncrypted) ModernIcons.Lock else ModernIcons.LockOpen,
+                                            contentDescription = if (isEncrypted) "Encrypted Note" else "Lock Note",
+                                            modifier = Modifier.size(17.dp),
+                                            tint = if (isEncrypted) Color(0xFF60A5FA) else colors.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Inline Metadata Properties Bar (Projects & Tasks)
+                        LazyRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // 1. Project Pill
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selectedProj != null) colors.cardSurfaceSubtle else colors.secondaryPillBackground,
+                                    border = if (selectedProj != null) colors.cardBorder else colors.secondaryPillBorder,
+                                    modifier = Modifier.clickable { showProjectPickerDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.RoundedFolder,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(13.dp),
+                                            tint = if (selectedProj != null) colors.textPrimary else colors.textSecondary
+                                        )
+                                        Text(
+                                            text = selectedProj?.name ?: "Add Project",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (selectedProj != null) FontWeight.SemiBold else FontWeight.Normal,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = if (selectedProj != null) colors.textPrimary else colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (selectedProj != null) {
+                                            Icon(
+                                                imageVector = Icons.Default.Clear,
+                                                contentDescription = "Clear Project",
+                                                modifier = Modifier
+                                                    .size(13.dp)
+                                                    .clickable { selectedProjectId = null },
+                                                tint = colors.textMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 2. Task Pill
+                            item {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selectedTask != null) colors.cardSurfaceSubtle else colors.secondaryPillBackground,
+                                    border = if (selectedTask != null) colors.cardBorder else colors.secondaryPillBorder,
+                                    modifier = Modifier.clickable { showTaskPickerDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.RoundedTasks,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(13.dp),
+                                            tint = if (selectedTask != null) colors.textPrimary else colors.textSecondary
+                                        )
+                                        Text(
+                                            text = selectedTask?.task?.taskName ?: "Link Task",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (selectedTask != null) FontWeight.SemiBold else FontWeight.Normal,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = if (selectedTask != null) colors.textPrimary else colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (selectedTask != null) {
+                                            Icon(
+                                                imageVector = Icons.Default.Clear,
+                                                contentDescription = "Clear Task",
+                                                modifier = Modifier
+                                                    .size(13.dp)
+                                                    .clickable { selectedTaskId = null },
+                                                tint = colors.textMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 3. Active Reminder Pill (shown only when a reminder is active)
+                            if (hasReminder) {
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (colors.isDark) Color(0xFF1E3A5F) else Color(0xFFE0F2FE),
+                                        modifier = Modifier.clickable { showReminderDialog = true }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = ModernIcons.Clock,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(13.dp),
+                                                tint = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
+                                            )
+                                            val reminderText = run {
+                                                val isToday = android.text.format.DateUtils.isToday(reminderTimeMillis!!)
+                                                val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(reminderTimeMillis!!))
+                                                if (isToday) "Today, $timeStr" else {
+                                                    val dStr = SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(reminderTimeMillis!!))
+                                                    "$dStr, $timeStr"
+                                                }
+                                            }
+                                            Text(
+                                                text = reminderText,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF0369A1)
+                                            )
+                                            Icon(
+                                                imageVector = Icons.Default.Clear,
+                                                contentDescription = "Clear Reminder",
+                                                modifier = Modifier
+                                                    .size(13.dp)
+                                                    .clickable { reminderTimeMillis = null; selectedPreset = null },
+                                                tint = colors.textMuted
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
                         )
 
-                        // Content Body Field
+                        // Content Body Field (Expands to fill all remaining space!)
                         TextField(
                             value = content,
                             onValueChange = { content = it },
                             placeholder = {
                                 Text(
                                     "Start typing your note, ideas, meeting summary, or checklist...",
-                                    style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
+                                    style = MaterialTheme.typography.bodyLarge.copy(color = colors.textMuted.copy(alpha = 0.5f))
                                 )
                             },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 lineHeight = 24.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = colors.textPrimary
                             ),
                             colors = TextFieldDefaults.colors(
                                 focusedContainerColor = Color.Transparent,
                                 unfocusedContainerColor = Color.Transparent,
                                 focusedIndicatorColor = Color.Transparent,
                                 unfocusedIndicatorColor = Color.Transparent,
-                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                cursorColor = MaterialTheme.colorScheme.primary
+                                focusedTextColor = colors.textPrimary,
+                                unfocusedTextColor = colors.textPrimary,
+                                cursorColor = colors.actionPillBackground
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                         )
+                    }
+                }
+            }
+        }
 
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f))
+        if (showProjectPickerDialog) {
+            var projectSearchQuery by remember { mutableStateOf("") }
+            val filteredProjects = remember(projects, projectSearchQuery) {
+                if (projectSearchQuery.isBlank()) projects
+                else projects.filter {
+                    it.name.contains(projectSearchQuery, ignoreCase = true) ||
+                    (it.description?.contains(projectSearchQuery, ignoreCase = true) == true)
+                }
+            }
+            val projectListState = rememberLazyListState()
 
-                        // Bottom Properties Dock
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Links to Project and Task Chips Row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                // Link Project
-                                val selectedProj = projects.find { it.id == selectedProjectId }
-                                ExposedDropdownMenuBox(
-                                    expanded = isProjectDropdownExpanded,
-                                    onExpandedChange = { isProjectDropdownExpanded = !isProjectDropdownExpanded },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
-                                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                            .clickable { isProjectDropdownExpanded = true }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ModernIcons.RoundedFolder,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp),
-                                                    tint = MaterialTheme.colorScheme.primary
-                                                )
-                                                Text(
-                                                    text = selectedProj?.name ?: "Link Project",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = isProjectDropdownExpanded)
-                                        }
-                                    }
-
-                                    ExposedDropdownMenu(
-                                        expanded = isProjectDropdownExpanded,
-                                        onDismissRequest = { isProjectDropdownExpanded = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("No Project (Standalone)") },
-                                            onClick = {
-                                                selectedProjectId = null
-                                                isProjectDropdownExpanded = false
-                                            }
-                                        )
-                                        projects.forEach { proj ->
-                                            DropdownMenuItem(
-                                                text = { Text(proj.name) },
-                                                onClick = {
-                                                    selectedProjectId = proj.id
-                                                    isProjectDropdownExpanded = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                // Link Task
-                                val selectedTask = allTasks.find { it.task.id == selectedTaskId }
-                                ExposedDropdownMenuBox(
-                                    expanded = isTaskDropdownExpanded,
-                                    onExpandedChange = { isTaskDropdownExpanded = !isTaskDropdownExpanded },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
-                                        border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                                            .clickable { isTaskDropdownExpanded = true }
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.weight(1f)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ModernIcons.RoundedTasks,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp),
-                                                    tint = MaterialTheme.colorScheme.secondary
-                                                )
-                                                Text(
-                                                    text = selectedTask?.task?.taskName ?: "Link Task",
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = isTaskDropdownExpanded)
-                                        }
-                                    }
-
-                                    ExposedDropdownMenu(
-                                        expanded = isTaskDropdownExpanded,
-                                        onDismissRequest = { isTaskDropdownExpanded = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("No Task (Standalone)") },
-                                            onClick = {
-                                                selectedTaskId = null
-                                                isTaskDropdownExpanded = false
-                                            }
-                                        )
-                                        allTasks.forEach { t ->
-                                            DropdownMenuItem(
-                                                text = { Text(t.task.taskName) },
-                                                onClick = {
-                                                    selectedTaskId = t.task.id
-                                                    isTaskDropdownExpanded = false
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Lock & Encrypt Toggle Card (Modern Discovery)
+            AlertDialog(
+                onDismissRequest = { showProjectPickerDialog = false },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = ModernIcons.RoundedFolder,
+                            contentDescription = null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Link Project",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = colors.textPrimary
+                        )
+                    }
+                },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (projects.size >= 4) {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isEncrypted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else if (isDark) Color(0xFF383742) else Color(0xFFF3EFEA),
-                                border = BorderStroke(1.dp, if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (!isEncrypted) {
-                                            if (!VaultCryptoManager.isVaultPinSet(context)) {
-                                                showSetPinDialogInEditor = true
-                                            } else {
-                                                isEncrypted = true
-                                                Toast.makeText(context, "Note will be encrypted on save", Toast.LENGTH_SHORT).show()
-                                            }
-                                        } else {
-                                            isEncrypted = false
-                                            Toast.makeText(context, "Encryption turned off", Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.secondaryPillBackground,
+                                border = colors.secondaryPillBorder,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isEncrypted) ModernIcons.Lock else ModernIcons.LockOpen,
-                                            contentDescription = null,
-                                            tint = if (isEncrypted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Column {
-                                            Text(
-                                                text = if (isEncrypted) "Lock Enabled (AES-256-GCM)" else "Encrypt & Lock Note",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = if (isEncrypted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = if (isEncrypted) "Protected with hardware-backed key & vault PIN" else "Protect passwords or confidential details",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.outline
-                                            )
-                                        }
-                                    }
-                                    Switch(
-                                        checked = isEncrypted,
-                                        onCheckedChange = { checked ->
-                                            if (checked) {
-                                                if (!VaultCryptoManager.isVaultPinSet(context)) {
-                                                    showSetPinDialogInEditor = true
-                                                } else {
-                                                    isEncrypted = true
-                                                }
-                                            } else {
-                                                isEncrypted = false
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = colors.textSecondary
+                                    )
+                                    BasicTextField(
+                                        value = projectSearchQuery,
+                                        onValueChange = { projectSearchQuery = it },
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
+                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.textPrimary),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        decorationBox = { innerTextField ->
+                                            if (projectSearchQuery.isEmpty()) {
+                                                Text(
+                                                    "Search projects...",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colors.textMuted
+                                                )
                                             }
-                                        },
-                                        colors = SwitchDefaults.colors(
-                                            checkedThumbColor = Color.White,
-                                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                            uncheckedThumbColor = if (isDark) Color(0xFFA1A0A9) else Color(0xFF6B6870),
-                                            uncheckedTrackColor = if (isDark) Color(0xFF26252C) else Color(0xFFE4DFD7)
-                                        )
+                                            innerTextField()
+                                        }
                                     )
                                 }
                             }
                         }
+
+                        LazyColumn(
+                            state = projectListState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp)
+                                .simpleVerticalScrollbar(
+                                    state = projectListState,
+                                    color = colors.textSecondary.copy(alpha = 0.4f)
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            // Modernized Independent Note Card (Replaces "No Project Standalone")
+                            item {
+                                val isSelected = selectedProjectId == null
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) colors.cardSurfaceSubtle else colors.secondaryPillBackground,
+                                    border = if (isSelected) colors.cardBorder else colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedProjectId = null
+                                            showProjectPickerDialog = false
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.Sparkle,
+                                            contentDescription = null,
+                                            tint = if (isSelected) colors.textPrimary else colors.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Independent Note",
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = colors.textPrimary
+                                            )
+                                            Text(
+                                                text = "General note not linked to any project",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = ModernIcons.Check,
+                                                contentDescription = "Selected",
+                                                tint = colors.textPrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Project Items
+                            items(filteredProjects, key = { it.id }) { proj ->
+                                val isSelected = selectedProjectId == proj.id
+                                val projTaskCount = allTasks.count { it.task.projectId == proj.id }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground,
+                                    border = if (isSelected) null else colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedProjectId = proj.id
+                                            showProjectPickerDialog = false
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ProjectIcons.getIcon(proj.iconName, proj.name, proj.description),
+                                            contentDescription = null,
+                                            tint = if (isSelected) colors.actionPillContent else colors.textPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = proj.name,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) colors.actionPillContent else colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = if (!proj.description.isNullOrBlank()) proj.description else "$projTaskCount tasks",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) colors.actionPillMutedContent else colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = ModernIcons.Check,
+                                                contentDescription = "Selected",
+                                                tint = colors.actionPillContent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showProjectPickerDialog = false }) {
+                        Text("Cancel", color = colors.textSecondary)
+                    }
+                },
+                containerColor = colors.cardBackground,
+                shape = RoundedCornerShape(20.dp)
+            )
+        }
+
+        if (showTaskPickerDialog) {
+            var taskSearchQuery by remember { mutableStateOf("") }
+            val filteredTasks = remember(allTasks, taskSearchQuery) {
+                if (taskSearchQuery.isBlank()) allTasks
+                else allTasks.filter {
+                    it.task.taskName.contains(taskSearchQuery, ignoreCase = true) ||
+                    (it.projectName?.contains(taskSearchQuery, ignoreCase = true) == true)
                 }
+            }
+            val taskListState = rememberLazyListState()
+
+            AlertDialog(
+                onDismissRequest = { showTaskPickerDialog = false },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = ModernIcons.RoundedTasks,
+                            contentDescription = null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "Link Task",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = colors.textPrimary
+                        )
+                    }
+                },
+                text = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (allTasks.size >= 4) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.secondaryPillBackground,
+                                border = colors.secondaryPillBorder,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = colors.textSecondary
+                                    )
+                                    BasicTextField(
+                                        value = taskSearchQuery,
+                                        onValueChange = { taskSearchQuery = it },
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
+                                        cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.textPrimary),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        decorationBox = { innerTextField ->
+                                            if (taskSearchQuery.isEmpty()) {
+                                                Text(
+                                                    "Search tasks...",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = colors.textMuted
+                                                )
+                                            }
+                                            innerTextField()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        LazyColumn(
+                            state = taskListState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 340.dp)
+                                .simpleVerticalScrollbar(
+                                    state = taskListState,
+                                    color = colors.textSecondary.copy(alpha = 0.4f)
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            // Modernized Independent Note Card (Replaces "No Task Standalone")
+                            item {
+                                val isSelected = selectedTaskId == null
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) colors.cardSurfaceSubtle else colors.secondaryPillBackground,
+                                    border = if (isSelected) colors.cardBorder else colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedTaskId = null
+                                            showTaskPickerDialog = false
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.RoundedNote,
+                                            contentDescription = null,
+                                            tint = if (isSelected) colors.textPrimary else colors.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Standalone Note",
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = colors.textPrimary
+                                            )
+                                            Text(
+                                                text = "General note not linked to any task",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = ModernIcons.Check,
+                                                contentDescription = "Selected",
+                                                tint = colors.textPrimary,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Task Items
+                            items(filteredTasks, key = { it.task.id }) { t ->
+                                val isSelected = selectedTaskId == t.task.id
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) colors.actionPillBackground else colors.secondaryPillBackground,
+                                    border = if (isSelected) null else colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedTaskId = t.task.id
+                                            showTaskPickerDialog = false
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.RoundedTasks,
+                                            contentDescription = null,
+                                            tint = if (isSelected) colors.actionPillContent else colors.textPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = t.task.taskName,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) colors.actionPillContent else colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val subtext = if (!t.projectName.isNullOrBlank()) {
+                                                "${t.projectName} • ${t.task.dueStartDate ?: "No date"}"
+                                            } else {
+                                                t.task.dueStartDate ?: "No due date"
+                                            }
+                                            Text(
+                                                text = subtext,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isSelected) colors.actionPillMutedContent else colors.textSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = ModernIcons.Check,
+                                                contentDescription = "Selected",
+                                                tint = colors.actionPillContent,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {
+                    TextButton(onClick = { showTaskPickerDialog = false }) {
+                        Text("Cancel", color = colors.textSecondary)
+                    }
+                },
+                containerColor = colors.cardBackground,
+                shape = RoundedCornerShape(20.dp)
+            )
+        }
+
+        // ── PROJECT DETAIL BOTTOM SHEET ─────────────────────────────────────────
+        if (selectedProjectForDetails != null) {
+            ProjectDetailSheet(
+                projectWithStats = selectedProjectForDetails!!,
+                allTasks = allTasks,
+                allNotes = allNotes,
+                onDismiss = { selectedProjectForDetails = null },
+                onTaskStatusChange = { taskId, isDone ->
+                    mainViewModel.updateTaskStatus(taskId, isDone)
+                },
+                onEditTask = { task ->
+                    selectedProjectForDetails = null
+                    selectedTaskForDetails = task
+                },
+                onAddTask = {
+                    selectedProjectForDetails = null
+                },
+                onOpenNote = { _ ->
+                    selectedProjectForDetails = null
+                }
+            )
+        }
+
+        // ── TASK DETAIL BOTTOM SHEET ────────────────────────────────────────────
+        if (selectedTaskForDetails != null) {
+            val taskSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { selectedTaskForDetails = null },
+                sheetState = taskSheetState,
+                modifier = Modifier.statusBarsPadding(),
+                dragHandle = { BottomSheetDefaults.DragHandle() }
+            ) {
+                TaskSheetContent(
+                    taskToEdit = selectedTaskForDetails,
+                    onDismissRequest = { selectedTaskForDetails = null },
+                    onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime ->
+                        if (originalTask != null) {
+                            mainViewModel.updateTask(
+                                originalTask,
+                                name,
+                                description,
+                                startDate,
+                                endDate,
+                                projectId,
+                                priority,
+                                subtasksJson,
+                                reminderTimeMillis,
+                                reminderMode,
+                                startTime,
+                                endTime
+                            )
+                        }
+                        selectedTaskForDetails = null
+                    },
+                    onDelete = { taskId ->
+                        mainViewModel.deleteTask(taskId)
+                        selectedTaskForDetails = null
+                    },
+                    projects = projects
+                )
             }
         }
 
