@@ -5,11 +5,18 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
@@ -225,6 +232,8 @@ data class BottomNavTab(
 fun AppBottomBar(
     selectedRoute: String,
     onRouteSelected: (String) -> Unit,
+    onSwipeNext: () -> Unit = {},
+    onSwipePrev: () -> Unit = {},
     isQuickInputActive: Boolean = false,
     animationsEnabled: Boolean = true,
     onAddClick: () -> Unit
@@ -289,6 +298,9 @@ fun AppBottomBar(
         Color.Black.copy(alpha = 0.08f)
     }
 
+    val density = LocalDensity.current
+    var dockDragDistance by remember { mutableFloatStateOf(0f) }
+
     Row(
         modifier = Modifier
             .wrapContentWidth()
@@ -296,15 +308,33 @@ fun AppBottomBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Floating 4-icon Pill Dock with physical seesaw weight tilt
+        // Floating 4-icon Pill Dock with physical seesaw weight tilt & swipe gestures
         Surface(
             modifier = Modifier
                 .wrapContentWidth()
                 .height(56.dp)
                 .graphicsLayer {
                     rotationZ = animatedTilt
-                    cameraDistance = 12f * density
-                },
+                    cameraDistance = 12f * density.density
+                }
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        dockDragDistance += delta
+                    },
+                    onDragStarted = {
+                        dockDragDistance = 0f
+                    },
+                    onDragStopped = { velocity ->
+                        val threshold = with(density) { 35.dp.toPx() }
+                        if (dockDragDistance < -threshold || velocity < -400f) {
+                            onSwipeNext()
+                        } else if (dockDragDistance > threshold || velocity > 400f) {
+                            onSwipePrev()
+                        }
+                        dockDragDistance = 0f
+                    }
+                ),
             shape = RoundedCornerShape(28.dp),
             color = dockBgColor,
             tonalElevation = 6.dp,
@@ -579,6 +609,67 @@ fun MainScreen(
         showTaskBottomSheet = true
     }
 
+    val bottomNavRoutes = remember {
+        listOf(
+            MainViewModel.ENTITY_HOME,
+            MainViewModel.ENTITY_TODOS,
+            MainViewModel.ENTITY_PROJECTS,
+            MainViewModel.ENTITY_NOTES
+        )
+    }
+
+    val currentRouteIndex = remember(selectedRoute) {
+        val idx = bottomNavRoutes.indexOf(selectedRoute)
+        if (idx >= 0) idx else 0
+    }
+
+    val pagerState = rememberPagerState(
+        initialPage = currentRouteIndex,
+        pageCount = { bottomNavRoutes.size }
+    )
+
+    // Sync pager when selectedRoute changes from outside (e.g. click on tab or shortcut)
+    LaunchedEffect(selectedRoute) {
+        val targetIdx = bottomNavRoutes.indexOf(selectedRoute)
+        if (targetIdx >= 0 && pagerState.currentPage != targetIdx) {
+            if (uiAnimationsEnabled) {
+                pagerState.animateScrollToPage(targetIdx)
+            } else {
+                pagerState.scrollToPage(targetIdx)
+            }
+        }
+    }
+
+    // When pager finishes settling on a page, update selectedEntityType in ViewModel
+    LaunchedEffect(pagerState.settledPage) {
+        val newRoute = bottomNavRoutes[pagerState.settledPage]
+        if (selectedRoute in bottomNavRoutes && selectedRoute != newRoute) {
+            mainViewModel.selectEntityType(newRoute)
+        }
+    }
+
+    val onSwipeNext = {
+        val currentIdx = bottomNavRoutes.indexOf(selectedRoute)
+        if (currentIdx in 0 until bottomNavRoutes.lastIndex) {
+            val nextRoute = bottomNavRoutes[currentIdx + 1]
+            mainViewModel.selectEntityType(nextRoute)
+        }
+    }
+
+    val onSwipePrev = {
+        val currentIdx = bottomNavRoutes.indexOf(selectedRoute)
+        if (currentIdx > 0) {
+            val prevRoute = bottomNavRoutes[currentIdx - 1]
+            mainViewModel.selectEntityType(prevRoute)
+        }
+    }
+
+    if (selectedRoute == MainViewModel.ENTITY_CALENDAR || selectedRoute == MainViewModel.ENTITY_SETTINGS) {
+        BackHandler {
+            mainViewModel.selectEntityType(MainViewModel.ENTITY_HOME)
+        }
+    }
+
     Scaffold(
         content = { paddingValues ->
             Box(
@@ -587,42 +678,6 @@ fun MainScreen(
                     .fillMaxSize()
             ) {
                 when (selectedRoute) {
-                    MainViewModel.ENTITY_HOME -> HomeScreen(
-                        mainViewModel = mainViewModel,
-                        onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
-                        onAddNewTask = onAddTaskLambda,
-                        onAddNewTaskForProject = { projId ->
-                            taskToEdit = null
-                            presetProjectIdForNewTask = projId
-                            presetDateForNewTask = null
-                            showTaskBottomSheet = true
-                        },
-                        onEditTask = onEditTaskLambda
-                    )
-                    MainViewModel.ENTITY_TODOS -> TasksScreen(
-                        mainViewModel = mainViewModel,
-                        projects = projects,
-                        onTaskStatusChange = onTaskStatusChangeLambda,
-                        onEditTask = onEditTaskLambda,
-                        onAddTaskClicked = onAddTaskLambda,
-                        onAddNewTaskForDate = { date, hourStr ->
-                            taskToEdit = null
-                            presetDateForNewTask = date.toString()
-                            presetProjectIdForNewTask = null
-                            presetStartTimeForNewTask = hourStr
-                            presetEndTimeForNewTask = hourStr?.let {
-                                val h = it.split(":")[0].toIntOrNull() ?: 9
-                                "%02d:00".format((h + 1).coerceAtMost(23))
-                            }
-                            showTaskBottomSheet = true
-                        },
-                        autoFocusQuickAdd = autoFocusQuickTask,
-                        onAutoFocusHandled = { autoFocusQuickTask = false },
-                        onQuickAddStateChanged = { hasText, submitAction ->
-                            isQuickInputActive = hasText
-                            quickAddSubmitAction = submitAction
-                        }
-                    )
                     MainViewModel.ENTITY_CALENDAR -> CalendarScreen(
                         mainViewModel = mainViewModel,
                         onAddNewTaskForDate = { date, hourStr ->
@@ -638,52 +693,87 @@ fun MainScreen(
                         },
                         onEditTask = onEditTaskLambda
                     )
-                    MainViewModel.ENTITY_NOTES -> NotesScreen(
-                        mainViewModel = mainViewModel,
-                        projects = projects,
-                        allTasks = allTasks,
-                        initialAddNote = initialAddNoteForNotesScreen,
-                        onClearInitialAddNote = { initialAddNoteForNotesScreen = false },
-                        autoFocusQuickAdd = autoFocusQuickNote,
-                        onAutoFocusHandled = { autoFocusQuickNote = false },
-                        onQuickAddStateChanged = { hasText, submitAction ->
-                            isQuickInputActive = hasText
-                            quickAddSubmitAction = submitAction
-                        }
-                    )
-                    MainViewModel.ENTITY_PROJECTS -> ProjectsScreen(
-                        mainViewModel = mainViewModel,
-                        projectsWithStats = projectsWithStats,
-                        allTasks = allTasks,
-                        allNotes = allNotes,
-                        onTaskStatusChange = onTaskStatusChangeLambda,
-                        onEditTask = onEditTaskLambda,
-                        onAddNewTaskForProject = { projId ->
-                            taskToEdit = null
-                            presetProjectIdForNewTask = projId
-                            presetDateForNewTask = null
-                            showTaskBottomSheet = true
-                        },
-                        onAddNewNoteForProject = { projId ->
-                            mainViewModel.createNote("New Note", "", projectId = projId)
-                            mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
-                        },
-                        initialAddProject = initialAddProjectForProjectsScreen,
-                        onAddProjectHandled = { initialAddProjectForProjectsScreen = false }
-                    )
                     MainViewModel.ENTITY_SETTINGS -> SettingsScreen(mainViewModel)
-                    else -> HomeScreen(
-                        mainViewModel = mainViewModel,
-                        onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
-                        onAddNewTask = onAddTaskLambda,
-                        onAddNewTaskForProject = { projId ->
-                            taskToEdit = null
-                            presetProjectIdForNewTask = projId
-                            presetDateForNewTask = null
-                            showTaskBottomSheet = true
-                        },
-                        onEditTask = onEditTaskLambda
-                    )
+                    else -> {
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = !isNoteEditorOpen,
+                            beyondViewportPageCount = 1,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (page) {
+                                0 -> HomeScreen(
+                                    mainViewModel = mainViewModel,
+                                    onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
+                                    onAddNewTask = onAddTaskLambda,
+                                    onAddNewTaskForProject = { projId ->
+                                        taskToEdit = null
+                                        presetProjectIdForNewTask = projId
+                                        presetDateForNewTask = null
+                                        showTaskBottomSheet = true
+                                    },
+                                    onEditTask = onEditTaskLambda
+                                )
+                                1 -> TasksScreen(
+                                    mainViewModel = mainViewModel,
+                                    projects = projects,
+                                    onTaskStatusChange = onTaskStatusChangeLambda,
+                                    onEditTask = onEditTaskLambda,
+                                    onAddTaskClicked = onAddTaskLambda,
+                                    onAddNewTaskForDate = { date, hourStr ->
+                                        taskToEdit = null
+                                        presetDateForNewTask = date.toString()
+                                        presetProjectIdForNewTask = null
+                                        presetStartTimeForNewTask = hourStr
+                                        presetEndTimeForNewTask = hourStr?.let {
+                                            val h = it.split(":")[0].toIntOrNull() ?: 9
+                                            "%02d:00".format((h + 1).coerceAtMost(23))
+                                        }
+                                        showTaskBottomSheet = true
+                                    },
+                                    autoFocusQuickAdd = autoFocusQuickTask,
+                                    onAutoFocusHandled = { autoFocusQuickTask = false },
+                                    onQuickAddStateChanged = { hasText, submitAction ->
+                                        isQuickInputActive = hasText
+                                        quickAddSubmitAction = submitAction
+                                    }
+                                )
+                                2 -> ProjectsScreen(
+                                    mainViewModel = mainViewModel,
+                                    projectsWithStats = projectsWithStats,
+                                    allTasks = allTasks,
+                                    allNotes = allNotes,
+                                    onTaskStatusChange = onTaskStatusChangeLambda,
+                                    onEditTask = onEditTaskLambda,
+                                    onAddNewTaskForProject = { projId ->
+                                        taskToEdit = null
+                                        presetProjectIdForNewTask = projId
+                                        presetDateForNewTask = null
+                                        showTaskBottomSheet = true
+                                    },
+                                    onAddNewNoteForProject = { projId ->
+                                        mainViewModel.createNote("New Note", "", projectId = projId)
+                                        mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
+                                    },
+                                    initialAddProject = initialAddProjectForProjectsScreen,
+                                    onAddProjectHandled = { initialAddProjectForProjectsScreen = false }
+                                )
+                                3 -> NotesScreen(
+                                    mainViewModel = mainViewModel,
+                                    projects = projects,
+                                    allTasks = allTasks,
+                                    initialAddNote = initialAddNoteForNotesScreen,
+                                    onClearInitialAddNote = { initialAddNoteForNotesScreen = false },
+                                    autoFocusQuickAdd = autoFocusQuickNote,
+                                    onAutoFocusHandled = { autoFocusQuickNote = false },
+                                    onQuickAddStateChanged = { hasText, submitAction ->
+                                        isQuickInputActive = hasText
+                                        quickAddSubmitAction = submitAction
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Modern Floating Dock Overlay (Pure compact pill floating above content)
@@ -710,6 +800,8 @@ fun MainScreen(
                     AppBottomBar(
                         selectedRoute = selectedRoute,
                         onRouteSelected = { route -> mainViewModel.selectEntityType(route) },
+                        onSwipeNext = onSwipeNext,
+                        onSwipePrev = onSwipePrev,
                         isQuickInputActive = isQuickInputActive,
                         animationsEnabled = uiAnimationsEnabled,
                         onAddClick = {
