@@ -146,11 +146,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
-            val accentColorHex by mainViewModel.accentColorHex.collectAsStateWithLifecycle()
-
             AliveTasksTheme(
-                themePreferenceString = themePreference,
-                accentColorHex = accentColorHex
+                themePreferenceString = themePreference
             ) {
                 MainScreen(
                     mainViewModel = mainViewModel,
@@ -594,6 +591,12 @@ fun MainScreen(
                         mainViewModel = mainViewModel,
                         onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
                         onAddNewTask = onAddTaskLambda,
+                        onAddNewTaskForProject = { projId ->
+                            taskToEdit = null
+                            presetProjectIdForNewTask = projId
+                            presetDateForNewTask = null
+                            showTaskBottomSheet = true
+                        },
                         onEditTask = onEditTaskLambda
                     )
                     MainViewModel.ENTITY_TODOS -> TasksScreen(
@@ -673,6 +676,12 @@ fun MainScreen(
                         mainViewModel = mainViewModel,
                         onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
                         onAddNewTask = onAddTaskLambda,
+                        onAddNewTaskForProject = { projId ->
+                            taskToEdit = null
+                            presetProjectIdForNewTask = projId
+                            presetDateForNewTask = null
+                            showTaskBottomSheet = true
+                        },
                         onEditTask = onEditTaskLambda
                     )
                 }
@@ -730,6 +739,7 @@ fun MainScreen(
         ModalBottomSheet(
             onDismissRequest = { showTaskBottomSheet = false },
             sheetState = sheetState,
+            modifier = Modifier.statusBarsPadding(),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = { BottomSheetDefaults.DragHandle() }

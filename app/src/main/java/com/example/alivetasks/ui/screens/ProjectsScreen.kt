@@ -30,14 +30,7 @@ import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.theme.AppTheme
 
-val PROJECT_COLORS = listOf(
-    Pair("Indigo", "#4F46E5"),
-    Pair("Emerald", "#10B981"),
-    Pair("Amber", "#F59E0B"),
-    Pair("Coral", "#F43F5E"),
-    Pair("Purple", "#8B5CF6"),
-    Pair("Sky", "#0EA5E9")
-)
+// Project palette removed — all projects follow the active app theme cleanly
 
 @Composable
 fun ProjectsScreen(
@@ -259,12 +252,6 @@ fun ProjectCard(
         projectWithStats.completedTasks.toFloat() / projectWithStats.totalTasks
     } else 0f
 
-    val accentColor = remember(project.colorHex) {
-        if (project.colorHex != null) {
-            try { Color(android.graphics.Color.parseColor(project.colorHex)) } catch (e: Exception) { Color(0xFF4F46E5) }
-        } else Color(0xFF4F46E5)
-    }
-
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -287,9 +274,9 @@ fun ProjectCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(10.dp)
                             .clip(CircleShape)
-                            .background(accentColor)
+                            .background(colors.actionPillBackground.copy(alpha = 0.75f))
                     )
                     Text(
                         text = project.name,
@@ -411,7 +398,7 @@ fun ProjectCard(
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(RoundedCornerShape(3.dp)),
-                color = accentColor,
+                color = colors.actionPillBackground,
                 trackColor = colors.cardSurfaceSubtle,
                 drawStopIndicator = {}
             )
@@ -545,7 +532,6 @@ fun ProjectDialog(
     val colors = AppTheme.colors
     var name by remember { mutableStateOf(projectToEdit?.name ?: "") }
     var description by remember { mutableStateOf(projectToEdit?.description ?: "") }
-    var selectedColorHex by remember { mutableStateOf(projectToEdit?.colorHex ?: PROJECT_COLORS.first().second) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -594,42 +580,6 @@ fun ProjectDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                Text(
-                    text = "Theme Color",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textSecondary
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    PROJECT_COLORS.forEach { (_, hex) ->
-                        val isSelected = selectedColorHex == hex
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(Color(android.graphics.Color.parseColor(hex)))
-                                .border(
-                                    width = if (isSelected) 3.dp else 1.dp,
-                                    color = if (isSelected) colors.actionPillBackground else Color.Transparent,
-                                    shape = CircleShape
-                                )
-                                .clickable { selectedColorHex = hex },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = ModernIcons.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
-                }
             }
         },
         confirmButton = {
@@ -643,7 +593,7 @@ fun ProjectDialog(
                             nameError = "Project name cannot be empty"
                             return@clickable
                         }
-                        onSave(name.trim(), description.ifBlank { null }, selectedColorHex)
+                        onSave(name.trim(), description.ifBlank { null }, null)
                     }
             ) {
                 Text(

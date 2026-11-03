@@ -117,7 +117,8 @@ class AppRepository @Inject constructor(
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
             reminderMode = reminderMode,
             startTime = startTime,
-            endTime = endTime
+            endTime = endTime,
+            rescheduleCount = 0
         )
         withContext(Dispatchers.IO) {
             taskDao.insertTask(task)
@@ -177,7 +178,8 @@ class AppRepository @Inject constructor(
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
             reminderMode = reminderMode,
             startTime = startTime,
-            endTime = endTime
+            endTime = endTime,
+            rescheduleCount = existing?.rescheduleCount ?: 0
         )
         taskDao.updateTask(updated)
 
@@ -221,6 +223,18 @@ class AppRepository @Inject constructor(
         if (status == "Done") {
             ReminderManager.cancelReminder(context, taskId)
         }
+        notifyWidgetsDataChanged()
+    }
+
+    suspend fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) = withContext(Dispatchers.IO) {
+        val existing = taskDao.getTaskByIdDirect(taskId) ?: return@withContext
+        val updated = existing.copy(
+            dueStartDate = newStartDate,
+            dueEndDate = newEndDate,
+            rescheduleCount = existing.rescheduleCount + 1,
+            lastEditedTime = System.currentTimeMillis()
+        )
+        taskDao.updateTask(updated)
         notifyWidgetsDataChanged()
     }
 

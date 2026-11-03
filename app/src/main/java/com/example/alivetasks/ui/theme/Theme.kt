@@ -59,29 +59,9 @@ data class AppColors(
     // Subtle Section Dividers
     val dividerColor: Color
 ) {
-    fun tintedCardBackground(hex: String?): Color {
-        if (hex == null) return cardBackground
-        return try {
-            val parsed = Color(android.graphics.Color.parseColor(hex))
-            if (isDark) {
-                blendColors(cardBackground, parsed, 0.16f)
-            } else {
-                blendColors(Color.White, parsed, 0.38f)
-            }
-        } catch (e: Exception) {
-            cardBackground
-        }
-    }
+    fun tintedCardBackground(hex: String?): Color = cardBackground
 
-    fun tintedCardBorder(hex: String?): BorderStroke {
-        if (hex == null) return cardBorder
-        return try {
-            val parsed = Color(android.graphics.Color.parseColor(hex))
-            BorderStroke(1.2.dp, parsed.copy(alpha = if (isDark) 0.38f else 0.50f))
-        } catch (e: Exception) {
-            cardBorder
-        }
-    }
+    fun tintedCardBorder(hex: String?): BorderStroke = cardBorder
 }
 
 val LightAppColors = AppColors(
@@ -142,54 +122,48 @@ object AppTheme {
         get() = LocalAppColors.current
 }
 
-fun buildDynamicColorScheme(accentHex: String, isDark: Boolean): ColorScheme {
-    val primaryColor = try {
-        Color(android.graphics.Color.parseColor(accentHex))
-    } catch (e: Exception) {
-        if (isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
-    }
-
+fun buildAppColorScheme(isDark: Boolean): ColorScheme {
     return if (isDark) {
         darkColorScheme(
-            primary = primaryColor,
-            onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.25f),
-            onPrimaryContainer = Color(0xFFE0E7FF),
-            secondary = Color(0xFF34D399),
-            onSecondary = Color(0xFF064E3B),
-            secondaryContainer = Color(0xFF065F46),
-            onSecondaryContainer = Color(0xFFA7F3D0),
-            tertiary = Color(0xFFFBBF24),
-            onTertiary = Color(0xFF78350F),
+            primary = Color.White,
+            onPrimary = Color(0xFF19191C),
+            primaryContainer = Color(0xFF383742),
+            onPrimaryContainer = Color.White,
+            secondary = Color(0xFFA1A0A9),
+            onSecondary = Color(0xFF19181B),
+            secondaryContainer = Color(0xFF28272D),
+            onSecondaryContainer = Color(0xFFF3F3F5),
+            tertiary = Color(0xFFE5E7EB),
+            onTertiary = Color(0xFF19181B),
             background = DarkBackground,
             onBackground = DarkOnBackground,
             surface = DarkSurface,
             onSurface = DarkOnSurface,
-            surfaceVariant = DarkSurfaceVariant,
+            surfaceVariant = Color(0xFF383742),
             onSurfaceVariant = DarkOnSurfaceVariant,
-            outline = DarkOutline,
+            outline = Color.White.copy(alpha = 0.15f),
             error = Color(0xFFF87171),
             onError = Color.Black
         )
     } else {
         lightColorScheme(
-            primary = primaryColor,
+            primary = Color(0xFF19191C),
             onPrimary = Color.White,
-            primaryContainer = primaryColor.copy(alpha = 0.12f),
-            onPrimaryContainer = primaryColor,
-            secondary = Color(0xFF059669),
+            primaryContainer = Color(0xFFF3EFEA),
+            onPrimaryContainer = Color(0xFF19181B),
+            secondary = Color(0xFF6B6870),
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFD1FAE5),
-            onSecondaryContainer = Color(0xFF065F46),
-            tertiary = Color(0xFFD97706),
+            secondaryContainer = Color(0xFFEFECE6),
+            onSecondaryContainer = Color(0xFF19181B),
+            tertiary = Color(0xFF374151),
             onTertiary = Color.White,
             background = LightBackground,
             onBackground = LightOnBackground,
             surface = LightSurface,
             onSurface = LightOnSurface,
-            surfaceVariant = LightSurfaceVariant,
+            surfaceVariant = Color(0xFFF3EFEA),
             onSurfaceVariant = LightOnSurfaceVariant,
-            outline = LightOutline,
+            outline = Color.Black.copy(alpha = 0.15f),
             error = Color(0xFFDC2626),
             onError = Color.White
         )
@@ -205,7 +179,6 @@ enum class ThemePreference(val value: String) {
 @Composable
 fun AliveTasksTheme(
     themePreferenceString: String = ThemePreference.SYSTEM.value,
-    accentColorHex: String = "#2563EB",
     content: @Composable () -> Unit
 ) {
     val themePreference = ThemePreference.entries.find { it.value == themePreferenceString } ?: ThemePreference.SYSTEM
@@ -216,7 +189,7 @@ fun AliveTasksTheme(
         ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
 
-    val colorScheme = buildDynamicColorScheme(accentColorHex, darkTheme)
+    val colorScheme = buildAppColorScheme(darkTheme)
 
     val view = LocalView.current
     if (!view.isInEditMode) {

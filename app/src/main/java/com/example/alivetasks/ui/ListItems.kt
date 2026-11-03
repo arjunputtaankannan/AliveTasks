@@ -48,6 +48,7 @@ fun getPriorityColor(priority: String?): Pair<Color, Color> {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TaskCardItem(
     taskWithProject: TaskWithRelatedNames,
@@ -56,167 +57,254 @@ fun TaskCardItem(
     onStartFocus: ((TaskWithRelatedNames) -> Unit)? = null,
     onToggleSubtask: ((taskId: String, subtaskId: String) -> Unit)? = null
 ) {
+    val colors = AppTheme.colors
     val task = taskWithProject.task
     val isDone = task.status == "Done"
-    val (prioBg, prioText) = getPriorityColor(task.priority)
     var isSubtasksExpanded by remember { mutableStateOf(false) }
     val subtasks = task.subtasks
 
-    Card(
+    val priorityDotColor = when {
+        isDone -> colors.textMuted
+        task.priority.equals("High", ignoreCase = true) || task.priority.equals("Must Do", ignoreCase = true) -> Color(0xFFEF4444)
+        task.priority.equals("Medium", ignoreCase = true) || task.priority.equals("Should Do", ignoreCase = true) -> Color(0xFFF59E0B)
+        task.priority.equals("Low", ignoreCase = true) || task.priority.equals("Nice to Do", ignoreCase = true) -> Color(0xFF10B981)
+        else -> colors.textMuted
+    }
+
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(18.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDone) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            else MaterialTheme.colorScheme.surface
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+        shape = RoundedCornerShape(18.dp),
+        color = colors.cardBackground,
+        border = colors.cardBorder,
+        shadowElevation = if (colors.isDark) 0.dp else 1.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                IconButton(
-                    onClick = { onStatusToggle(task.id, !isDone) },
+                // Priority circle icon container (matching Home screen)
+                Surface(
+                    shape = CircleShape,
+                    color = colors.cardSurfaceSubtle,
                     modifier = Modifier.size(36.dp)
                 ) {
-                    Icon(
-                        imageVector = if (isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = if (isDone) "Mark Undone" else "Mark Done",
-                        tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = ModernIcons.RoundedTasks,
+                            contentDescription = null,
+                            tint = priorityDotColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
+                // Task Name & Subtitle
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = task.taskName,
-                        style = MaterialTheme.typography.bodyLarge.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = if (isDone) FontWeight.Normal else FontWeight.SemiBold,
+                            fontSize = 15.sp,
                             textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
                         ),
-                        color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                        else MaterialTheme.colorScheme.onSurface,
+                        color = if (isDone) colors.textMuted else colors.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
-
                     if (!task.taskDescription.isNullOrBlank()) {
                         Text(
                             text = task.taskDescription,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = colors.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
+                }
 
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                // Focus Mode Action Button (bullseye icon)
+                if (onStartFocus != null && !isDone) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.circleButtonBackground,
+                        border = colors.circleButtonBorder,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable { onStartFocus(taskWithProject) }
                     ) {
-                        // Priority Badge
-                        task.priority?.let { prio ->
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = prioBg
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = ModernIcons.FocusTarget,
+                                contentDescription = "Start Focus Mode",
+                                tint = colors.circleButtonTint,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Completion check button
+                Surface(
+                    shape = CircleShape,
+                    color = if (isDone) colors.actionPillBackground else colors.circleButtonBackground,
+                    border = if (isDone) null else colors.circleButtonBorder,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable { onStatusToggle(task.id, !isDone) }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = ModernIcons.Check,
+                            contentDescription = if (isDone) "Mark Undone" else "Mark Done",
+                            tint = if (isDone) colors.actionPillContent else colors.circleButtonTint,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+
+            // Bottom chips row: Date / Time chip, Project chip, Subtasks pill, Reminder pill
+            val hasChips = !task.dueStartDate.isNullOrBlank() || taskWithProject.projectName != null || task.totalSubtasksCount > 0 || task.reminderTimeMillis != null
+            if (hasChips) {
+                Spacer(modifier = Modifier.height(10.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // 1. Due Date / Range Chip
+                    if (!task.dueStartDate.isNullOrBlank()) {
+                        val dateLabel = if (!task.dueEndDate.isNullOrBlank() && task.dueEndDate != task.dueStartDate) {
+                            "${task.dueStartDate} - ${task.dueEndDate}"
+                        } else {
+                            task.dueStartDate!!
+                        }
+                        val timeExtra = if (!task.startTime.isNullOrBlank()) {
+                            " • ${task.startTime}" + if (!task.endTime.isNullOrBlank()) "-${task.endTime}" else ""
+                        } else ""
+                        
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Icon(
+                                    imageVector = ModernIcons.RoundedCalendar,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(12.dp)
+                                )
                                 Text(
-                                    text = prio,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = prioText,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    text = "$dateLabel$timeExtra",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textSecondary
                                 )
                             }
                         }
+                    }
 
-                        // Project Badge
-                        taskWithProject.projectName?.let { projName ->
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    // 2. Project Chip
+                    taskWithProject.projectName?.let { projName ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Icon(
+                                    imageVector = ModernIcons.RoundedFolder,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(12.dp)
+                                )
                                 Text(
-                                    text = "📁 $projName",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    text = projName,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+                    }
 
-                        // Subtasks Badge
-                        if (task.totalSubtasksCount > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                modifier = Modifier.clickable { isSubtasksExpanded = !isSubtasksExpanded }
+                    // 3. Subtasks Pill (Clickable to toggle inline list)
+                    if (task.totalSubtasksCount > 0) {
+                        val allSubtasksDone = task.completedSubtasksCount == task.totalSubtasksCount
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (allSubtasksDone) colors.actionPillBackground.copy(alpha = 0.15f) else colors.cardSurfaceSubtle,
+                            border = if (allSubtasksDone) BorderStroke(1.dp, colors.actionPillBackground.copy(alpha = 0.35f)) else colors.cardBorder,
+                            modifier = Modifier.clickable { isSubtasksExpanded = !isSubtasksExpanded }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Text(
-                                    text = "☑ ${task.completedSubtasksCount}/${task.totalSubtasksCount}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (task.completedSubtasksCount == task.totalSubtasksCount) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                Icon(
+                                    imageVector = ModernIcons.Check,
+                                    contentDescription = null,
+                                    tint = if (allSubtasksDone) colors.actionPillBackground else colors.textSecondary,
+                                    modifier = Modifier.size(12.dp)
                                 )
-                            }
-                        }
-
-                        // Due Date Badge
-                        task.dueStartDate?.let { dateStr ->
-                            Text(
-                                text = "📅 $dateStr",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-
-                        // Reminder Alarm Badge
-                        task.reminderTimeMillis?.let { reminderTime ->
-                            val timeStr = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(reminderTime))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                            ) {
                                 Text(
-                                    text = "⏰ $timeStr",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    text = "${task.completedSubtasksCount}/${task.totalSubtasksCount}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (allSubtasksDone) colors.actionPillBackground else colors.textSecondary
                                 )
                             }
                         }
                     }
-                }
 
-                // Focus Mode Shortcut Button
-                if (onStartFocus != null && !isDone) {
-                    val colors = AppTheme.colors
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.cardSurfaceSubtle,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onStartFocus(taskWithProject) }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = ModernIcons.Sparkle,
-                                contentDescription = "Focus Mode",
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(15.dp)
-                            )
+                    // 4. Reminder Alert Pill
+                    task.reminderTimeMillis?.let { reminderTime ->
+                        val timeStr = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(reminderTime))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "⏰",
+                                    fontSize = 10.sp
+                                )
+                                Text(
+                                    text = timeStr,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textSecondary
+                                )
+                            }
                         }
                     }
                 }
@@ -224,34 +312,49 @@ fun TaskCardItem(
 
             // Expandable Inline Subtasks Checklist
             if (isSubtasksExpanded && subtasks.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = colors.dividerColor)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 48.dp, end = 16.dp, top = 6.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     subtasks.forEach { st ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onToggleSubtask?.invoke(task.id, st.id) }
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .clip(RoundedCornerShape(8.dp))
+                            .clickable { onToggleSubtask?.invoke(task.id, st.id) }
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = if (st.isDone) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                contentDescription = null,
-                                tint = if (st.isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = CircleShape,
+                                color = if (st.isDone) colors.actionPillBackground else colors.circleButtonBackground,
+                                border = if (st.isDone) null else colors.circleButtonBorder,
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (st.isDone) {
+                                        Icon(
+                                            imageVector = ModernIcons.Check,
+                                            contentDescription = null,
+                                            tint = colors.actionPillContent,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Text(
                                 text = st.title,
                                 style = MaterialTheme.typography.bodySmall.copy(
-                                    textDecoration = if (st.isDone) TextDecoration.LineThrough else TextDecoration.None
+                                    textDecoration = if (st.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                                    fontWeight = if (st.isDone) FontWeight.Normal else FontWeight.Medium
                                 ),
-                                color = if (st.isDone) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
+                                color = if (st.isDone) colors.textMuted else colors.textPrimary,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
@@ -285,18 +388,8 @@ fun NoteCardItem(
     }
 
     val colors = AppTheme.colors
-    val noteColorParsed = remember(note.colorHex) {
-        if (note.colorHex != null) {
-            try { Color(android.graphics.Color.parseColor(note.colorHex)) } catch (e: Exception) { null }
-        } else null
-    }
-
-    val cardBg = remember(note.colorHex, colors) {
-        colors.tintedCardBackground(note.colorHex)
-    }
-    val cardBorder = remember(note.colorHex, colors) {
-        colors.tintedCardBorder(note.colorHex)
-    }
+    val cardBg = colors.cardBackground
+    val cardBorder = colors.cardBorder
 
     Surface(
         modifier = Modifier
@@ -323,16 +416,6 @@ fun NoteCardItem(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    if (noteColorParsed != null) {
-                        Box(
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(noteColorParsed)
-                        )
-                    }
-
                     if (note.isEncrypted) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),

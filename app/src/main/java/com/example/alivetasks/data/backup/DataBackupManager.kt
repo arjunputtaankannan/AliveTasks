@@ -71,6 +71,7 @@ class DataBackupManager @Inject constructor(
                     put("subtasksJson", t.subtasksJson ?: "")
                     put("startTime", t.startTime ?: "")
                     put("endTime", t.endTime ?: "")
+                    put("rescheduleCount", t.rescheduleCount)
                     put("createdTime", t.createdTime)
                     put("lastEditedTime", t.lastEditedTime)
                 })
@@ -153,7 +154,8 @@ class DataBackupManager @Inject constructor(
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis()),
                         subtasksJson = obj.optString("subtasksJson").ifBlank { null },
                         startTime = obj.optString("startTime").ifBlank { null },
-                        endTime = obj.optString("endTime").ifBlank { null }
+                        endTime = obj.optString("endTime").ifBlank { null },
+                        rescheduleCount = obj.optInt("rescheduleCount", 0)
                     )
                 )
             }

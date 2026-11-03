@@ -377,6 +377,9 @@ object ModernIcons {
     /**
      * Modern Rounded Settings / Gear Icon
      */
+    /**
+     * Modern Rounded Settings / Gear Icon (Mathematically symmetric 8-tooth gear)
+     */
     val RoundedSettings: ImageVector by lazy {
         ImageVector.Builder(
             name = "RoundedSettings",
@@ -385,54 +388,112 @@ object ModernIcons {
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            // Central inner circle
+            // Central inner circle opening
             path(
                 stroke = SolidColor(Color.White),
                 strokeLineWidth = 2.0f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round
             ) {
-                moveTo(12f, 8.5f)
-                curveTo(13.93f, 8.5f, 15.5f, 10.07f, 15.5f, 12f)
-                curveTo(15.5f, 13.93f, 13.93f, 15.5f, 12f, 15.5f)
-                curveTo(10.07f, 15.5f, 8.5f, 13.93f, 8.5f, 12f)
-                curveTo(8.5f, 10.07f, 10.07f, 8.5f, 12f, 8.5f)
+                moveTo(12f, 9f)
+                curveTo(13.66f, 9f, 15f, 10.34f, 15f, 12f)
+                curveTo(15f, 13.66f, 13.66f, 15f, 12f, 15f)
+                curveTo(10.34f, 15f, 9f, 13.66f, 9f, 12f)
+                curveTo(9f, 10.34f, 10.34f, 9f, 12f, 9f)
                 close()
             }
-            // Outer gear teeth with rounded edges
+            // Symmetrical 8-lobe gear teeth with smooth rounded joints
             path(
                 stroke = SolidColor(Color.White),
                 strokeLineWidth = 2.0f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round
             ) {
-                moveTo(19.4f, 15f)
-                curveTo(19.6f, 14.1f, 19.7f, 13.1f, 19.7f, 12f)
-                curveTo(19.7f, 10.9f, 19.6f, 9.9f, 19.4f, 9f)
-                lineTo(21.5f, 7.3f)
-                lineTo(19.5f, 3.8f)
-                lineTo(17f, 4.8f)
-                curveTo(16.2f, 4.2f, 15.3f, 3.7f, 14.3f, 3.4f)
-                lineTo(13.9f, 0.8f)
-                lineTo(10.1f, 0.8f)
-                lineTo(9.7f, 3.4f)
-                curveTo(8.7f, 3.7f, 7.8f, 4.2f, 7f, 4.8f)
-                lineTo(4.5f, 3.8f)
-                lineTo(2.5f, 7.3f)
-                lineTo(4.6f, 9f)
-                curveTo(4.4f, 9.9f, 4.3f, 10.9f, 4.3f, 12f)
-                curveTo(4.3f, 13.1f, 4.4f, 14.1f, 4.6f, 15f)
-                lineTo(2.5f, 16.7f)
-                lineTo(4.5f, 20.2f)
-                lineTo(7f, 19.2f)
-                curveTo(7.8f, 19.8f, 8.7f, 20.3f, 9.7f, 20.6f)
-                lineTo(10.1f, 23.2f)
-                lineTo(13.9f, 23.2f)
-                lineTo(14.3f, 20.6f)
-                curveTo(15.3f, 20.3f, 16.2f, 19.8f, 17f, 19.2f)
-                lineTo(19.5f, 20.2f)
-                lineTo(21.5f, 16.7f)
+                moveTo(18.66f, 10.64f)
+                lineTo(21.02f, 10.17f)
+                lineTo(21.02f, 13.83f)
+                lineTo(18.66f, 13.36f)
+                lineTo(17.67f, 15.75f)
+                lineTo(19.67f, 17.08f)
+                lineTo(17.08f, 19.67f)
+                lineTo(15.75f, 17.67f)
+                lineTo(13.36f, 18.66f)
+                lineTo(13.83f, 21.02f)
+                lineTo(10.17f, 21.02f)
+                lineTo(10.64f, 18.66f)
+                lineTo(8.25f, 17.67f)
+                lineTo(6.92f, 19.67f)
+                lineTo(4.33f, 17.08f)
+                lineTo(6.33f, 15.75f)
+                lineTo(5.34f, 13.36f)
+                lineTo(2.98f, 13.83f)
+                lineTo(2.98f, 10.17f)
+                lineTo(5.34f, 10.64f)
+                lineTo(6.33f, 8.25f)
+                lineTo(4.33f, 6.92f)
+                lineTo(6.92f, 4.33f)
+                lineTo(8.25f, 6.33f)
+                lineTo(10.64f, 5.34f)
+                lineTo(10.17f, 2.98f)
+                lineTo(13.83f, 2.98f)
+                lineTo(13.36f, 5.34f)
+                lineTo(15.75f, 6.33f)
+                lineTo(17.08f, 4.33f)
+                lineTo(19.67f, 6.92f)
+                lineTo(17.67f, 8.25f)
                 close()
+            }
+        }.build()
+    }
+
+    /**
+     * Precision Focus Target (concentric bullseye + crosshair ticks for Focus Mode)
+     */
+    val FocusTarget: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "FocusTarget",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            // Outer targeting circle
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 3.8f)
+                curveTo(16.53f, 3.8f, 20.2f, 7.47f, 20.2f, 12f)
+                curveTo(20.2f, 16.53f, 16.53f, 20.2f, 12f, 20.2f)
+                curveTo(7.47f, 20.2f, 3.8f, 16.53f, 3.8f, 12f)
+                curveTo(3.8f, 7.47f, 7.47f, 3.8f, 12f, 3.8f)
+                close()
+            }
+            // Center bullseye focus target
+            path(
+                fill = SolidColor(Color.White),
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 0.5f
+            ) {
+                moveTo(12f, 9.8f)
+                curveTo(13.21f, 9.8f, 14.2f, 10.79f, 14.2f, 12f)
+                curveTo(14.2f, 13.21f, 13.21f, 14.2f, 12f, 14.2f)
+                curveTo(10.79f, 14.2f, 9.8f, 13.21f, 9.8f, 12f)
+                curveTo(9.8f, 10.79f, 10.79f, 9.8f, 12f, 9.8f)
+                close()
+            }
+            // Precision crosshair tick marks
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(12f, 1.8f); lineTo(12f, 3.5f)
+                moveTo(12f, 20.5f); lineTo(12f, 22.2f)
+                moveTo(1.8f, 12f); lineTo(3.5f, 12f)
+                moveTo(20.5f, 12f); lineTo(22.2f, 12f)
             }
         }.build()
     }

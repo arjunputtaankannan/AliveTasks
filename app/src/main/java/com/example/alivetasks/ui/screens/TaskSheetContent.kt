@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.*
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,8 +106,9 @@ fun TaskSheetContent(
         mutableStateOf(taskToEdit?.task?.endTime ?: presetEndTime)
     }
 
-    var showDatePicker by remember { mutableStateOf(false) }
-    var selectedDateMillis by remember {
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
+    var selectedStartDateMillis by remember {
         mutableStateOf(
             if (taskToEdit == null && presetDateString != null) {
                 DateUtils.parseUTCStringToMillis(presetDateString)
@@ -114,6 +116,15 @@ fun TaskSheetContent(
                 todayMillis
             } else {
                 DateUtils.parseUTCStringToMillis(taskToEdit.task.dueStartDate)
+            }
+        )
+    }
+    var selectedEndDateMillis by remember {
+        mutableStateOf(
+            if (taskToEdit != null && !taskToEdit.task.dueEndDate.isNullOrBlank()) {
+                DateUtils.parseUTCStringToMillis(taskToEdit.task.dueEndDate)
+            } else {
+                null
             }
         )
     }
@@ -146,7 +157,7 @@ fun TaskSheetContent(
         val existingReminder = taskToEdit?.task?.reminderTimeMillis
         val existingStart = taskToEdit?.task?.startTime
         if (existingReminder != null && existingStart != null) {
-            val startMillis = computeRelativeReminderMillis(selectedDateMillis, existingStart, 0)
+            val startMillis = computeRelativeReminderMillis(selectedStartDateMillis, existingStart, 0)
             if (startMillis != null) {
                 val diffMins = ((startMillis - existingReminder) / 60_000L).toInt()
                 if (diffMins in listOf(0, 15, 30, 60, 120, 1440)) {
@@ -157,14 +168,14 @@ fun TaskSheetContent(
     }
 
     // Dynamically recalculate reminder when date or startTime or reminderOffsetMinutes changes
-    LaunchedEffect(selectedDateMillis, startTime, reminderOffsetMinutes) {
+    LaunchedEffect(selectedStartDateMillis, startTime, reminderOffsetMinutes) {
         if (reminderOffsetMinutes != null && startTime != null) {
-            reminderTimeMillis = computeRelativeReminderMillis(selectedDateMillis ?: todayMillis, startTime, reminderOffsetMinutes!!)
+            reminderTimeMillis = computeRelativeReminderMillis(selectedStartDateMillis ?: todayMillis, startTime, reminderOffsetMinutes!!)
         }
     }
 
     // Dynamically recalculate reminder if an untimed preset is active
-    LaunchedEffect(selectedDateMillis, selectedUntimedPreset) {
+    LaunchedEffect(selectedStartDateMillis, selectedUntimedPreset) {
         if (startTime == null && selectedUntimedPreset != null) {
             reminderTimeMillis = computeUntimedReminderMillis(selectedUntimedPreset!!)
         }
@@ -305,7 +316,7 @@ fun TaskSheetContent(
                         nlpResult.dateBadge?.let { badge ->
                             AssistChip(
                                 onClick = {
-                                    nlpResult.dueDate?.let { d -> selectedDateMillis = DateUtils.parseUTCStringToMillis(d) }
+                                    nlpResult.dueDate?.let { d -> selectedStartDateMillis = DateUtils.parseUTCStringToMillis(d) }
                                     taskName = nlpResult.cleanTitle
                                 },
                                 label = { Text("📅 $badge", fontSize = 11.sp) }
@@ -387,21 +398,12 @@ fun TaskSheetContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            if (selectedProj?.colorHex != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(android.graphics.Color.parseColor(selectedProj.colorHex)))
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Folder,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
                                 text = selectedProj?.name ?: "Inbox",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -443,16 +445,7 @@ fun TaskSheetContent(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (proj.colorHex != null) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(Color(android.graphics.Color.parseColor(proj.colorHex)))
-                                        )
-                                    } else {
-                                        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    }
+                                    Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Text(proj.name)
                                 }
                             },
@@ -514,7 +507,7 @@ fun TaskSheetContent(
         }
 
         // -------------------------------------------------------------
-        // Modern Unified Schedule & Time Block Card
+        // Modern Unified Schedule & Time Block Card (Multi-Day Support)
         // -------------------------------------------------------------
         Surface(
             shape = RoundedCornerShape(18.dp),
@@ -538,7 +531,7 @@ fun TaskSheetContent(
                         Icon(
                             imageVector = Icons.Outlined.CalendarToday,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -548,10 +541,11 @@ fun TaskSheetContent(
                         )
                     }
 
-                    if (selectedDateMillis != null || startTime != null || endTime != null || reminderTimeMillis != null) {
+                    if (selectedStartDateMillis != null || selectedEndDateMillis != null || startTime != null || endTime != null || reminderTimeMillis != null) {
                         TextButton(
                             onClick = {
-                                selectedDateMillis = null
+                                selectedStartDateMillis = null
+                                selectedEndDateMillis = null
                                 startTime = null
                                 endTime = null
                                 reminderOffsetMinutes = null
@@ -565,7 +559,7 @@ fun TaskSheetContent(
                     }
                 }
 
-                // Quick Date Chips + Custom Pick
+                // Quick Date Chips (Set Start Date)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -577,10 +571,11 @@ fun TaskSheetContent(
                         "Next Week" to nextWeekMillis
                     )
                     dateChips.forEach { (label, targetMillis) ->
-                        val isSelected = selectedDateMillis != null && isSameDay(selectedDateMillis!!, targetMillis)
+                        val isSelected = selectedStartDateMillis != null && isSameDay(selectedStartDateMillis!!, targetMillis) && selectedEndDateMillis == null
                         Surface(
                             onClick = {
-                                selectedDateMillis = targetMillis
+                                selectedStartDateMillis = targetMillis
+                                selectedEndDateMillis = null
                                 if (reminderOffsetMinutes != null && startTime != null) {
                                     reminderTimeMillis = computeRelativeReminderMillis(targetMillis, startTime, reminderOffsetMinutes!!)
                                 }
@@ -595,41 +590,56 @@ fun TaskSheetContent(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 ),
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    Surface(
-                        onClick = { showDatePicker = true },
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selectedDateMillis != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        border = BorderStroke(1.dp, if (selectedDateMillis != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else Color.Transparent)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = if (selectedDateMillis != null) DateUtils.formatMillisToDisplayDate(selectedDateMillis) else "Pick Date 📅",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selectedDateMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                )
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                     }
                 }
 
-                // Start Time & End Time Interactive Cards
+                // START SLOT: Start Date & Start Time Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Start Date Card
+                    Surface(
+                        onClick = { showStartDatePicker = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (selectedStartDateMillis != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (selectedStartDateMillis != null) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            else Color.Transparent
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text(
+                                text = "Start Date",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CalendarToday,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                    tint = if (selectedStartDateMillis != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (selectedStartDateMillis != null) DateUtils.formatMillisToDisplayDate(selectedStartDateMillis) else "Set Date",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                    color = if (selectedStartDateMillis != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
                     // Start Time Card
                     Surface(
                         onClick = {
@@ -646,7 +656,7 @@ fun TaskSheetContent(
                                     if (reminderOffsetMinutes == null) {
                                         reminderOffsetMinutes = 15
                                         selectedUntimedPreset = null
-                                        reminderTimeMillis = computeRelativeReminderMillis(selectedDateMillis ?: todayMillis, newStart, 15)
+                                        reminderTimeMillis = computeRelativeReminderMillis(selectedStartDateMillis ?: todayMillis, newStart, 15)
                                     }
                                 },
                                 defaultHour,
@@ -675,14 +685,61 @@ fun TaskSheetContent(
                                 Icon(
                                     imageVector = Icons.Default.Schedule,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(15.dp),
                                     tint = if (startTime != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = formatDisplayTime(startTime) ?: "Set Start",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (startTime != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    text = formatDisplayTime(startTime) ?: "All Day",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                    color = if (startTime != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // END SLOT: End Date & End Time Cards (Multi-day Range)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // End Date Card
+                    val hasMultiDayEnd = selectedEndDateMillis != null && (selectedStartDateMillis == null || !isSameDay(selectedStartDateMillis!!, selectedEndDateMillis!!))
+                    Surface(
+                        onClick = { showEndDatePicker = true },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (hasMultiDayEnd) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (hasMultiDayEnd) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                            else Color.Transparent
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Text(
+                                text = "End Date",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CalendarToday,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                    tint = if (hasMultiDayEnd) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (hasMultiDayEnd) DateUtils.formatMillisToDisplayDate(selectedEndDateMillis) else "Same Day",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                    color = if (hasMultiDayEnd) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -725,21 +782,22 @@ fun TaskSheetContent(
                                 Icon(
                                     imageVector = Icons.Default.AccessTime,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(15.dp),
                                     tint = if (endTime != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = formatDisplayTime(endTime) ?: "Set End",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (endTime != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                    color = if (endTime != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                    maxLines = 1
                                 )
                             }
                         }
                     }
                 }
 
-                // Quick Duration Shortcuts
+                // Quick Duration & Multi-Day Shortcuts
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -748,54 +806,68 @@ fun TaskSheetContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Duration:",
+                        text = "Quick:",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
 
-                    val durations = listOf(
+                    val timeShortcuts = listOf(
                         30 to "30m",
-                        45 to "45m",
                         60 to "1h",
-                        90 to "1.5h",
                         120 to "2h"
                     )
-
-                    durations.forEach { (mins, label) ->
-                        val isCurrentDuration = remember(startTime, endTime) {
-                            if (startTime == null || endTime == null) false
-                            else {
-                                val sParts = startTime!!.split(":")
-                                val eParts = endTime!!.split(":")
-                                val sM = (sParts[0].toIntOrNull() ?: 0) * 60 + (sParts.getOrNull(1)?.toIntOrNull() ?: 0)
-                                val eM = (eParts[0].toIntOrNull() ?: 0) * 60 + (eParts.getOrNull(1)?.toIntOrNull() ?: 0)
-                                (eM - sM) == mins
-                            }
-                        }
-
+                    timeShortcuts.forEach { (mins, label) ->
                         Surface(
                             onClick = {
-                                val nowHour = LocalTime.now().hour
+                                val nowHour = java.time.LocalTime.now().hour
                                 val baseStart = startTime ?: "%02d:00".format(nowHour)
                                 startTime = baseStart
                                 endTime = addMinutesToTime(baseStart, mins)
                                 if (reminderOffsetMinutes == null) {
                                     reminderOffsetMinutes = 15
                                     selectedUntimedPreset = null
-                                    reminderTimeMillis = computeRelativeReminderMillis(selectedDateMillis ?: todayMillis, baseStart, 15)
+                                    reminderTimeMillis = computeRelativeReminderMillis(selectedStartDateMillis ?: todayMillis, baseStart, 15)
                                 }
                             },
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isCurrentDuration) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(1.dp, if (isCurrentDuration) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    // Day shortcuts for multi-day
+                    val dayShortcuts = listOf(
+                        1 to "+1 Day",
+                        2 to "+2 Days",
+                        7 to "+1 Week"
+                    )
+                    dayShortcuts.forEach { (days, label) ->
+                        val isDaySelected = selectedEndDateMillis != null && selectedStartDateMillis != null &&
+                                ((selectedEndDateMillis!! - selectedStartDateMillis!!) / 86400000L).toInt() == days
+                        Surface(
+                            onClick = {
+                                val baseStart = selectedStartDateMillis ?: todayMillis
+                                if (selectedStartDateMillis == null) selectedStartDateMillis = baseStart
+                                selectedEndDateMillis = baseStart + (days * 86400000L)
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isDaySelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            border = BorderStroke(1.dp, if (isDaySelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isCurrentDuration) FontWeight.Bold else FontWeight.Medium
+                                    fontWeight = if (isDaySelected) FontWeight.Bold else FontWeight.Medium
                                 ),
-                                color = if (isCurrentDuration) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                color = if (isDaySelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                             )
                         }
                     }
@@ -803,7 +875,6 @@ fun TaskSheetContent(
             }
         }
 
-        // -------------------------------------------------------------
         // Modernized Reminders & Alerts Section
         // (Smart Relative Presets, No Debug Junk Buttons)
         // -------------------------------------------------------------
@@ -901,16 +972,7 @@ fun TaskSheetContent(
                     }
                 }
 
-                // Subtitle
-                Text(
-                    text = when (reminderMode) {
-                        ReminderManager.MODE_ALARM -> "⏰ Continuous ringing alarm clock with full-screen dismiss controls"
-                        ReminderManager.MODE_CALL -> "📞 Simulates incoming phone call and reads task title with TTS"
-                        else -> "🔔 High-priority push alert with quick actions"
-                    },
-                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                )
+
 
                 // 2. Smart Quick Presets (Relative to start time or Untimed)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -943,10 +1005,10 @@ fun TaskSheetContent(
                                             reminderOffsetMinutes = null
                                             reminderTimeMillis = null
                                         } else {
-                                            if (selectedDateMillis == null) selectedDateMillis = todayMillis
+                                            if (selectedStartDateMillis == null) selectedStartDateMillis = todayMillis
                                             reminderOffsetMinutes = offset
                                             selectedUntimedPreset = null
-                                            reminderTimeMillis = computeRelativeReminderMillis(selectedDateMillis ?: todayMillis, startTime, offset)
+                                            reminderTimeMillis = computeRelativeReminderMillis(selectedStartDateMillis ?: todayMillis, startTime, offset)
                                         }
                                     },
                                     shape = RoundedCornerShape(8.dp),
@@ -984,9 +1046,9 @@ fun TaskSheetContent(
                                             reminderOffsetMinutes = null
                                             reminderTimeMillis = computeUntimedReminderMillis(presetKey)
                                             if (presetKey == "tomorrow") {
-                                                selectedDateMillis = tomorrowMillis
-                                            } else if (selectedDateMillis == null) {
-                                                selectedDateMillis = todayMillis
+                                                selectedStartDateMillis = tomorrowMillis
+                                            } else if (selectedStartDateMillis == null) {
+                                                selectedStartDateMillis = todayMillis
                                             }
                                         }
                                     },
@@ -1017,7 +1079,7 @@ fun TaskSheetContent(
                             context,
                             { _, hourOfDay, minute ->
                                 val c = Calendar.getInstance()
-                                (selectedDateMillis ?: todayMillis).let { c.timeInMillis = it }
+                                (selectedStartDateMillis ?: todayMillis).let { c.timeInMillis = it }
                                 c.set(Calendar.HOUR_OF_DAY, hourOfDay)
                                 c.set(Calendar.MINUTE, minute)
                                 c.set(Calendar.SECOND, 0)
@@ -1028,8 +1090,8 @@ fun TaskSheetContent(
                                 reminderOffsetMinutes = null
                                 selectedUntimedPreset = null
                                 reminderTimeMillis = c.timeInMillis
-                                if (selectedDateMillis == null) {
-                                    selectedDateMillis = c.timeInMillis
+                                if (selectedStartDateMillis == null) {
+                                    selectedStartDateMillis = c.timeInMillis
                                 }
                             },
                             cal.get(Calendar.HOUR_OF_DAY),
@@ -1278,23 +1340,58 @@ fun TaskSheetContent(
             }
         }
 
-        if (showDatePicker) {
+        if (showStartDatePicker) {
             val datePickerState = rememberDatePickerState(
-                initialSelectedDateMillis = selectedDateMillis ?: System.currentTimeMillis()
+                initialSelectedDateMillis = selectedStartDateMillis ?: System.currentTimeMillis()
             )
             DatePickerDialog(
-                onDismissRequest = { showDatePicker = false },
+                onDismissRequest = { showStartDatePicker = false },
                 confirmButton = {
                     TextButton(onClick = {
-                        selectedDateMillis = datePickerState.selectedDateMillis
-                        showDatePicker = false
+                        val picked = datePickerState.selectedDateMillis
+                        selectedStartDateMillis = picked
+                        if (picked != null && selectedEndDateMillis != null && selectedEndDateMillis!! < picked) {
+                            selectedEndDateMillis = picked
+                        }
+                        showStartDatePicker = false
                     }) {
-                        Text("Set Date", fontWeight = FontWeight.Bold)
+                        Text("Set Start Date", fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDatePicker = false }) {
+                    TextButton(onClick = { showStartDatePicker = false }) {
                         Text("Cancel")
+                    }
+                }
+            ) {
+                DatePicker(state = datePickerState)
+            }
+        }
+
+        if (showEndDatePicker) {
+            val datePickerState = rememberDatePickerState(
+                initialSelectedDateMillis = selectedEndDateMillis ?: selectedStartDateMillis ?: System.currentTimeMillis()
+            )
+            DatePickerDialog(
+                onDismissRequest = { showEndDatePicker = false },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val picked = datePickerState.selectedDateMillis
+                        selectedEndDateMillis = picked
+                        if (picked != null && selectedStartDateMillis != null && picked < selectedStartDateMillis!!) {
+                            selectedStartDateMillis = picked
+                        }
+                        showEndDatePicker = false
+                    }) {
+                        Text("Set End Date", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        selectedEndDateMillis = null
+                        showEndDatePicker = false
+                    }) {
+                        Text("Clear End Date")
                     }
                 }
             ) {
@@ -1330,7 +1427,8 @@ fun TaskSheetContent(
                         taskNameError = "Please enter a task name"
                         return@Button
                     }
-                    val dateStr = DateUtils.formatMillisToUTCString(selectedDateMillis)
+                    val startDateStr = DateUtils.formatMillisToUTCString(selectedStartDateMillis)
+                    val endDateStr = if (selectedEndDateMillis != null) DateUtils.formatMillisToUTCString(selectedEndDateMillis) else null
                     val finalSubtasksJson = SubtaskHelper.toJson(subtasks)
                     val finalReminderTime = reminderTimeMillis
 
@@ -1338,8 +1436,8 @@ fun TaskSheetContent(
                         taskToEdit?.task,
                         finalName,
                         taskDescription.ifBlank { null },
-                        dateStr,
-                        null,
+                        startDateStr,
+                        endDateStr,
                         selectedProjectId,
                         selectedPriority,
                         finalSubtasksJson,

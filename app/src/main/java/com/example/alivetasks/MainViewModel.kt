@@ -120,6 +120,13 @@ class MainViewModel @Inject constructor(
     }.flowOn(Dispatchers.Default)
     .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val overcrossedTasks: StateFlow<List<TaskWithRelatedNames>> = allTasks.map { tasks ->
+        tasks.filter {
+            it.task.status != "Done" && it.task.rescheduleCount >= 3
+        }.sortedByDescending { it.task.rescheduleCount }
+    }.flowOn(Dispatchers.Default)
+    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     // --- Focus Mode (Pomodoro) Support ---
     private val _activeFocusTask = MutableStateFlow<TaskWithRelatedNames?>(null)
     val activeFocusTask: StateFlow<TaskWithRelatedNames?> = _activeFocusTask.asStateFlow()
@@ -487,21 +494,17 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) {
+        viewModelScope.launch {
+            appRepository.rescheduleTask(taskId, newStartDate, newEndDate)
+        }
+    }
+
     fun rescheduleOverdueTasksToToday() {
         val todayStr = LocalDate.now().toString()
         viewModelScope.launch {
             overdueTasks.value.forEach { item ->
-                appRepository.updateTask(
-                    taskId = item.task.id,
-                    name = item.task.taskName,
-                    description = item.task.taskDescription,
-                    startDate = todayStr,
-                    endDate = item.task.dueEndDate,
-                    projectId = item.task.projectId,
-                    status = item.task.status,
-                    priority = item.task.priority,
-                    subtasksJson = item.task.subtasksJson
-                )
+                appRepository.rescheduleTask(item.task.id, todayStr, item.task.dueEndDate)
             }
         }
     }

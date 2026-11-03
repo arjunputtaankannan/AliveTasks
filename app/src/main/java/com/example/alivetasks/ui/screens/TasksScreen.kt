@@ -108,11 +108,8 @@ fun TasksScreen(
 
     LaunchedEffect(autoFocusQuickAdd) {
         if (autoFocusQuickAdd) {
-            delay(150)
-            try {
-                quickAddFocusRequester.requestFocus()
-            } catch (e: Exception) {}
             onAutoFocusHandled()
+            onAddTaskClicked()
         }
     }
 
@@ -472,13 +469,10 @@ fun TasksScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
                                                 if (selectedProject != null) {
-                                                    val projColor = selectedProject.colorHex?.let {
-                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { colors.actionPillContent }
-                                                    } ?: colors.actionPillContent
                                                     Box(
                                                         modifier = Modifier
                                                             .size(8.dp)
-                                                            .background(projColor, CircleShape)
+                                                            .background(colors.actionPillContent.copy(alpha = 0.75f), CircleShape)
                                                     )
                                                     Text(
                                                         text = selectedProject.name,
@@ -538,17 +532,13 @@ fun TasksScreen(
                                             if (projects.isNotEmpty()) {
                                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                                 projects.forEach { proj ->
-                                                    val projColor = proj.colorHex?.let {
-                                                        try { Color(android.graphics.Color.parseColor(it)) } catch (e: Exception) { colors.textPrimary }
-                                                    } ?: colors.textPrimary
-
                                                     DropdownMenuItem(
                                                         text = { Text(proj.name, fontWeight = if (selectedProjectIdFilter == proj.id) FontWeight.Bold else FontWeight.Normal) },
                                                         leadingIcon = {
                                                             Box(
                                                                 modifier = Modifier
-                                                                    .size(12.dp)
-                                                                    .background(projColor, CircleShape)
+                                                                    .size(10.dp)
+                                                                    .background(colors.textSecondary, CircleShape)
                                                             )
                                                         },
                                                         trailingIcon = if (selectedProjectIdFilter == proj.id) {
@@ -637,7 +627,7 @@ fun TasksScreen(
                                             color = colors.textPrimary
                                         )
                                         Text(
-                                            text = "Type below or tap + to create a task",
+                                            text = "Tap + below to create a task",
                                             fontSize = 12.sp,
                                             color = colors.textMuted
                                         )
@@ -648,7 +638,7 @@ fun TasksScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .weight(1f),
-                                    contentPadding = PaddingValues(bottom = 8.dp),
+                                    contentPadding = PaddingValues(bottom = 104.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     items(currentTasks, key = { it.task.id }) { taskWithProject ->
@@ -667,23 +657,7 @@ fun TasksScreen(
                 }
             }
 
-            // Quick Add Input Bar AT BOTTOM (Unified with Bottom Navbar Plus Button)
-            QuickAddTaskInputBar(
-                projects = projects,
-                focusRequester = quickAddFocusRequester,
-                onQuickAddStateChanged = onQuickAddStateChanged,
-                onAddTask = { cleanTitle, dueDate, projectId, priority, reminderTimeMillis ->
-                    mainViewModel.createTask(
-                        name = cleanTitle,
-                        description = null,
-                        startDate = dueDate,
-                        endDate = null,
-                        projectId = projectId,
-                        priority = priority,
-                        reminderTimeMillis = reminderTimeMillis
-                    )
-                }
-            )
+
         }
 }
 
@@ -846,7 +820,7 @@ private fun KanbanContentView(
         modifier = Modifier
             .fillMaxSize()
             .horizontalScroll(rememberScrollState())
-            .padding(vertical = 4.dp),
+            .padding(top = 4.dp, bottom = 104.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Column 1: Not started
@@ -977,7 +951,7 @@ private fun KanbanColumn(
                         .fillMaxWidth()
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 8.dp)
+                    contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     items(tasks, key = { it.task.id }) { taskWithProject ->
                         KanbanTaskCard(
@@ -1072,7 +1046,7 @@ private fun KanbanTaskCard(
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.CalendarToday,
+                                imageVector = ModernIcons.RoundedCalendar,
                                 contentDescription = null,
                                 tint = if (isOverdue) Color(0xFFEF4444) else colors.textMuted,
                                 modifier = Modifier.size(10.dp)
@@ -1308,7 +1282,7 @@ private fun EisenhowerMatrixView(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (selectedQuadrantFilter == null || selectedQuadrantFilter == 1) {
@@ -1511,184 +1485,4 @@ private fun EisenhowerQuadrantCard(
         }
     }
 }
-
-// -------------------------------------------------------------
-// QUICK ADD TASK INPUT BAR (Unified with Center Navbar Plus Button)
-// -------------------------------------------------------------
-@Composable
-private fun QuickAddTaskInputBar(
-    projects: List<Project>,
-    focusRequester: FocusRequester,
-    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> },
-    onAddTask: (cleanTitle: String, dueDate: String?, projectId: String?, priority: String, reminderTimeMillis: Long?) -> Unit
-) {
-    val colors = AppTheme.colors
-    var quickAddText by remember { mutableStateOf("") }
-    val nlpResult = remember(quickAddText, projects) {
-        TaskNaturalLanguageParser.parse(quickAddText, projects)
-    }
-
-    val submitTask: () -> Unit = {
-        if (quickAddText.isNotBlank()) {
-            onAddTask(
-                nlpResult.cleanTitle,
-                nlpResult.dueDate,
-                nlpResult.projectId,
-                nlpResult.priority ?: "Medium",
-                nlpResult.reminderTimeMillis
-            )
-            quickAddText = ""
-        }
-    }
-
-    LaunchedEffect(quickAddText) {
-        onQuickAddStateChanged(quickAddText.isNotBlank(), submitTask)
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = if (quickAddText.isNotBlank()) BorderStroke(1.dp, colors.actionPillBackground) else colors.cardBorder
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = ModernIcons.RoundedPlus,
-                    contentDescription = null,
-                    tint = if (quickAddText.isNotBlank()) colors.textPrimary else colors.textMuted,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(18.dp)
-                )
-
-                TextField(
-                    value = quickAddText,
-                    onValueChange = { quickAddText = it },
-                    placeholder = {
-                        Text(
-                            "Add a task... (e.g. Call client tomorrow p1 #Work)",
-                            fontSize = 13.sp,
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    textStyle = TextStyle(
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = colors.textPrimary
-                    ),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = { submitTask() }
-                    ),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                )
-
-                AnimatedVisibility(
-                    visible = quickAddText.isNotBlank(),
-                    enter = fadeIn(animationSpec = tween(100)) + scaleIn(initialScale = 0.6f, animationSpec = tween(100)),
-                    exit = fadeOut(animationSpec = tween(80)) + scaleOut(targetScale = 0.6f, animationSpec = tween(80)),
-                    modifier = Modifier.clip(CircleShape)
-                ) {
-                    FilledIconButton(
-                        onClick = submitTask,
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = colors.actionPillBackground,
-                            contentColor = colors.actionPillContent
-                        ),
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Submit task",
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
-            }
-
-            // NLP Smart Parsed Attributes Preview
-            if (quickAddText.isNotBlank() && (nlpResult.dueDate != null || nlpResult.priority != null || nlpResult.projectId != null || nlpResult.reminderTimeMillis != null)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 8.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    nlpResult.dueDate?.let { due ->
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.secondaryPillBackground,
-                            border = colors.secondaryPillBorder
-                        ) {
-                            Text(
-                                text = "📅 $due",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-
-                    nlpResult.priority?.let { prio ->
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.secondaryPillBackground,
-                            border = colors.secondaryPillBorder
-                        ) {
-                            Text(
-                                text = "🚩 $prio",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-
-                    nlpResult.projectId?.let { pId ->
-                        val pName = projects.find { it.id == pId }?.name ?: "Project"
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.secondaryPillBackground,
-                            border = colors.secondaryPillBorder
-                        ) {
-                            Text(
-                                text = "📁 $pName",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textPrimary,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 

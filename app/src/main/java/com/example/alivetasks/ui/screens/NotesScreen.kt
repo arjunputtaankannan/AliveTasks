@@ -95,15 +95,7 @@ import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.ui.theme.LocalAppColors
 import com.example.alivetasks.ui.theme.blendColors
 
-val NOTE_COLORS = listOf(
-    Pair("Default", null),
-    Pair("Yellow", "#FEF08A"),
-    Pair("Mint", "#BBF7D0"),
-    Pair("Sky", "#BAE6FD"),
-    Pair("Lavender", "#E9D5FF"),
-    Pair("Peach", "#FED7AA"),
-    Pair("Coral", "#FECDD3")
-)
+// Note colors removed — all notes follow the active app theme cleanly
 
 data class DayPillItem(
     val id: String,
@@ -2222,59 +2214,6 @@ fun FullScreenNoteEditor(
                                 .padding(top = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Color Droplet Palette
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Color",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-
-                                Spacer(modifier = Modifier.width(4.dp))
-
-                                NOTE_COLORS.forEach { (name, hex) ->
-                                    val isSelected = selectedColorHex == hex
-                                    val dropletColor = remember(hex, isDark) {
-                                        if (hex != null) {
-                                            try { Color(android.graphics.Color.parseColor(hex)) } catch (e: Exception) { Color.LightGray }
-                                        } else {
-                                            if (isDark) Color(0xFF383742) else Color(0xFFEFECE6)
-                                        }
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(CircleShape)
-                                            .background(dropletColor)
-                                            .border(
-                                                width = if (isSelected) 2.dp else 1.dp,
-                                                color = if (isSelected) {
-                                                    if (isDark) Color.White else Color(0xFF19191C)
-                                                } else {
-                                                    if (isDark) Color.White.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.12f)
-                                                },
-                                                shape = CircleShape
-                                            )
-                                            .clickable { selectedColorHex = hex },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = ModernIcons.Check,
-                                                contentDescription = "$name selected",
-                                                tint = if (hex == null && isDark) Color.White else Color(0xFF19191C),
-                                                modifier = Modifier.size(13.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
                             // Links to Project and Task Chips Row
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

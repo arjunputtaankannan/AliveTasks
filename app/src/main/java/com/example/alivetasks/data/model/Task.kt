@@ -37,7 +37,8 @@ data class Task(
     val isMockCall: Boolean = true,
     val reminderMode: String = "NOTIFICATION", // "NOTIFICATION", "ALARM", "CALL"
     val startTime: String? = null, // e.g. "09:15"
-    val endTime: String? = null    // e.g. "11:15"
+    val endTime: String? = null,   // e.g. "11:15"
+    val rescheduleCount: Int = 0
 ) {
     val subtasks: List<Subtask>
         get() = SubtaskHelper.parseJson(subtasksJson)
