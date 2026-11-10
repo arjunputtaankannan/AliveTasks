@@ -1,12 +1,22 @@
 package com.example.alivetasks.ui.screens
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -15,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
@@ -23,8 +34,7 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.home.ProjectDetailSheet
 import com.example.alivetasks.ui.screens.notes.FullScreenNoteEditor
-import com.example.alivetasks.ui.screens.projects.ProjectCard
-import com.example.alivetasks.ui.screens.projects.ProjectDialog
+import com.example.alivetasks.ui.screens.projects.*
 import com.example.alivetasks.ui.theme.AppTheme
 
 @Composable
@@ -41,12 +51,17 @@ fun ProjectsScreen(
     onAddProjectHandled: () -> Unit = {}
 ) {
     val colors = AppTheme.colors
+    val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
 
     var showProjectDialog by remember { mutableStateOf(false) }
     var projectToEdit by remember { mutableStateOf<Project?>(null) }
     var expandedProjectId by remember { mutableStateOf<String?>(null) }
     var selectedProjectForTray by remember { mutableStateOf<ProjectWithStats?>(null) }
     var activeReadNote by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
+    var isGridView by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var activeFilterId by remember { mutableStateOf("all") }
+    val noteProjectsList = remember(projectsWithStats) { projectsWithStats.map { it.project } }
 
     LaunchedEffect(initialAddProject) {
         if (initialAddProject) {
@@ -54,6 +69,10 @@ fun ProjectsScreen(
             showProjectDialog = true
             onAddProjectHandled()
         }
+    }
+
+    LaunchedEffect(activeReadNote) {
+        mainViewModel.setNoteEditorOpen(activeReadNote != null)
     }
 
     if (activeReadNote != null) {
@@ -95,157 +114,317 @@ fun ProjectsScreen(
         return
     }
 
+    // Filter Capsules calculation
+    val filterCapsules = remember(projectsWithStats) {
+        val list = mutableListOf<ProjectCapsuleItem>()
+        // All
+        list.add(
+            ProjectCapsuleItem(
+                id = "all",
+                title = "All",
+                count = projectsWithStats.size,
+                subLabel = "Total",
+                icon = ModernIcons.RoundedFolder,
+                type = ProjectFilterType.ALL
+            )
+        )
+        // Active
+        val activeCount = projectsWithStats.count { it.totalTasks == 0 || it.completedTasks < it.totalTasks }
+        list.add(
+            ProjectCapsuleItem(
+                id = "active",
+                title = "Active",
+                count = activeCount,
+                subLabel = "Ongoing",
+                icon = ModernIcons.Zap,
+                type = ProjectFilterType.ACTIVE
+            )
+        )
+        // Completed
+        val completedCount = projectsWithStats.count { it.totalTasks > 0 && it.completedTasks == it.totalTasks }
+        list.add(
+            ProjectCapsuleItem(
+                id = "completed",
+                title = "Done",
+                count = completedCount,
+                subLabel = "100%",
+                icon = ModernIcons.Check,
+                type = ProjectFilterType.COMPLETED
+            )
+        )
+        // Scheduled
+        val scheduledCount = projectsWithStats.count { !it.project.startDate.isNullOrBlank() || !it.project.endDate.isNullOrBlank() }
+        list.add(
+            ProjectCapsuleItem(
+                id = "scheduled",
+                title = "Dates",
+                count = scheduledCount,
+                subLabel = "Timeline",
+                icon = ModernIcons.Clock,
+                type = ProjectFilterType.SCHEDULED
+            )
+        )
+        // With Notes
+        val notesCount = projectsWithStats.count { it.totalNotes > 0 }
+        list.add(
+            ProjectCapsuleItem(
+                id = "notes",
+                title = "Notes",
+                count = notesCount,
+                subLabel = "Docs",
+                icon = ModernIcons.RoundedChat,
+                type = ProjectFilterType.NOTES
+            )
+        )
+        list
+    }
+
+    // Filtered Projects computation
+    val filteredProjects = remember(projectsWithStats, activeFilterId, searchQuery) {
+        var result = when (activeFilterId) {
+            "active" -> projectsWithStats.filter { it.totalTasks == 0 || it.completedTasks < it.totalTasks }
+            "completed" -> projectsWithStats.filter { it.totalTasks > 0 && it.completedTasks == it.totalTasks }
+            "scheduled" -> projectsWithStats.filter { !it.project.startDate.isNullOrBlank() || !it.project.endDate.isNullOrBlank() }
+            "notes" -> projectsWithStats.filter { it.totalNotes > 0 }
+            else -> projectsWithStats
+        }
+        if (searchQuery.isNotBlank()) {
+            val q = searchQuery.trim().lowercase()
+            result = result.filter { item ->
+                item.project.name.lowercase().contains(q) ||
+                        item.project.description?.lowercase()?.contains(q) == true
+            }
+        }
+        result
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.screenBackground)
             .padding(horizontal = 16.dp)
     ) {
-        // Modern Editorial Header
+        // Editorial Header (following Notes Screen theme)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 12.dp),
+                .padding(top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text(
-                    text = "Projects",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = colors.textPrimary
-                )
-                Text(
-                    text = "${projectsWithStats.size} active workspaces",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.sp
-                    ),
-                    color = colors.textSecondary
-                )
-            }
+            Text(
+                text = "Projects",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 30.sp,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = colors.textPrimary
+            )
 
-            // New Project Signature Pill Action Button
+            // Grid vs List View Mode Toggle Button
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = colors.actionPillBackground,
+                shape = RoundedCornerShape(13.dp),
+                color = colors.secondaryPillBackground,
+                border = colors.secondaryPillBorder,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable {
-                        projectToEdit = null
-                        showProjectDialog = true
-                    }
+                    .size(38.dp)
+                    .clickable { isGridView = !isGridView }
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = ModernIcons.RoundedPlus,
-                        contentDescription = "New Project",
-                        tint = colors.actionPillContent,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "New",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        ),
-                        color = colors.actionPillContent
+                        imageVector = if (isGridView) Icons.AutoMirrored.Filled.ViewList else Icons.Filled.GridView,
+                        contentDescription = "Toggle Grid or List View",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
         }
 
-        if (projectsWithStats.isEmpty()) {
-            Box(
+        // Horizontal Capsules Bar (following Notes Screen theme)
+        ProjectsCapsulesBar(
+            filterCapsules = filterCapsules,
+            activeFilterId = activeFilterId,
+            uiAnimationsEnabled = uiAnimationsEnabled,
+            onFilterSelected = { activeFilterId = it }
+        )
+
+        // Search Bar (following Notes Screen theme)
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = colors.secondaryPillBackground,
+            border = colors.secondaryPillBorder,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp),
+            shadowElevation = if (colors.isDark) 0.dp else 1.dp
+        ) {
+            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.cardSurfaceSubtle,
-                        modifier = Modifier.size(68.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = ModernIcons.RoundedFolder,
-                                contentDescription = null,
-                                modifier = Modifier.size(32.dp),
-                                tint = colors.textSecondary
-                            )
-                        }
+                Icon(
+                    imageVector = ModernIcons.Search,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(19.dp)
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "Search workspaces, projects, goals...",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.5.sp),
+                            color = colors.textMuted
+                        )
                     }
-                    Text(
-                        text = "No projects created yet",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = "Tap New to organize tasks and notes together",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textMuted
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = colors.textPrimary,
+                            fontSize = 13.5.sp
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+                if (searchQuery.isNotEmpty()) {
+                    IconButton(
+                        onClick = { searchQuery = "" },
+                        modifier = Modifier.size(24.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = "Clear search",
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(bottom = 110.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                items(projectsWithStats, key = { it.project.id }) { item ->
-                    val isExpanded = expandedProjectId == item.project.id
-                    val projectTasks = remember(allTasks, item.project.id) {
-                        allTasks.filter { it.task.projectId == item.project.id }
-                    }
-                    val projectNotes = remember(allNotes, item.project.id) {
-                        allNotes.filter { it.note.projectId == item.project.id }
-                    }
+        }
 
-                    ProjectCard(
-                        projectWithStats = item,
-                        isExpanded = isExpanded,
-                        tasks = projectTasks,
-                        notes = projectNotes,
-                        onClickProject = {
-                            selectedProjectForTray = item
-                        },
-                        onOpenNote = { note ->
-                            activeReadNote = note
-                            mainViewModel.setNoteEditorOpen(true)
-                        },
-                        onToggleExpand = {
-                            expandedProjectId = if (isExpanded) null else item.project.id
-                        },
-                        onEdit = {
-                            projectToEdit = item.project
-                            showProjectDialog = true
-                        },
-                        onDelete = {
-                            mainViewModel.deleteProject(item.project.id)
-                        },
-                        onTaskStatusChange = onTaskStatusChange,
-                        onEditTask = onEditTask,
-                        onAddTask = { onAddNewTaskForProject(item.project.id) },
-                        onAddNote = { onAddNewNoteForProject(item.project.id) },
-                        onStartFocus = { mainViewModel.setActiveFocusTask(it) },
-                        onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) }
-                    )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Projects Content: Empty State, Staggered Grid, or List
+        AnimatedContent(
+            targetState = isGridView,
+            transitionSpec = {
+                if (uiAnimationsEnabled) {
+                    (fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)))
+                        .togetherWith(fadeOut(animationSpec = tween(180)) + scaleOut(targetScale = 1.02f, animationSpec = tween(180)))
+                } else {
+                    EnterTransition.None.togetherWith(ExitTransition.None)
+                }
+            },
+            label = "projectsViewModeSwitch",
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { targetIsGrid ->
+            if (filteredProjects.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = 48.dp, bottom = 110.dp),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = colors.cardSurfaceSubtle,
+                            modifier = Modifier.size(68.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = ModernIcons.RoundedFolder,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp),
+                                    tint = colors.textMuted
+                                )
+                            }
+                        }
+                        Text(
+                            text = if (searchQuery.isNotEmpty()) "No projects match '$searchQuery'" else "No projects found",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = "Tap the + button to create a workspace",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted
+                        )
+                    }
+                }
+            } else if (targetIsGrid) {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalItemSpacing = 8.dp
+                ) {
+                    items(filteredProjects, key = { it.project.id }) { item ->
+                        ProjectGridCard(
+                            projectWithStats = item,
+                            onClickProject = {
+                                selectedProjectForTray = item
+                            }
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(filteredProjects, key = { it.project.id }) { item ->
+                        val isExpanded = expandedProjectId == item.project.id
+                        val projectTasks = remember(allTasks, item.project.id) {
+                            allTasks.filter { it.task.projectId == item.project.id }
+                        }
+                        val projectNotes = remember(allNotes, item.project.id) {
+                            allNotes.filter { it.note.projectId == item.project.id }
+                        }
+
+                        ProjectCard(
+                            projectWithStats = item,
+                            isExpanded = isExpanded,
+                            tasks = projectTasks,
+                            notes = projectNotes,
+                            onClickProject = {
+                                selectedProjectForTray = item
+                            },
+                            onOpenNote = { note ->
+                                activeReadNote = note
+                                mainViewModel.setNoteEditorOpen(true)
+                            },
+                            onToggleExpand = {
+                                expandedProjectId = if (isExpanded) null else item.project.id
+                            },
+                            onEdit = {
+                                projectToEdit = item.project
+                                showProjectDialog = true
+                            },
+                            onDelete = {
+                                mainViewModel.deleteProject(item.project.id)
+                            },
+                            onTaskStatusChange = onTaskStatusChange,
+                            onEditTask = onEditTask,
+                            onAddTask = { onAddNewTaskForProject(item.project.id) },
+                            onAddNote = { onAddNewNoteForProject(item.project.id) },
+                            onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                            onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) }
+                        )
+                    }
                 }
             }
         }
@@ -282,6 +461,7 @@ fun ProjectsScreen(
             projectWithStats = selectedProjectForTray!!,
             allTasks = allTasks,
             allNotes = allNotes,
+            mainViewModel = mainViewModel,
             onDismiss = { selectedProjectForTray = null },
             onTaskStatusChange = onTaskStatusChange,
             onEditTask = onEditTask,

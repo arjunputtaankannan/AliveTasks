@@ -26,6 +26,7 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.home.*
+import com.example.alivetasks.ui.screens.notes.FullScreenNoteEditor
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -366,6 +367,7 @@ fun HomeScreen(
             projectWithStats = selectedProjectForDetails!!,
             allTasks = allTasks,
             allNotes = notes,
+            mainViewModel = mainViewModel,
             onDismiss = { selectedProjectForDetails = null },
             onTaskStatusChange = { taskId, isDone ->
                 mainViewModel.updateTaskStatus(taskId, isDone)

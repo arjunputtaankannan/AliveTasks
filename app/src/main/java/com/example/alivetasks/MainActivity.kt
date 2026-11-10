@@ -383,36 +383,53 @@ fun AppBottomBar(
             }
         }
 
-        // Floating Action Button outside right next to the bar
-        Surface(
-            modifier = Modifier
-                .size(52.dp)
-                .scale(fabPulseScale),
-            shape = CircleShape,
-            color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBgColor,
-            tonalElevation = 6.dp,
-            shadowElevation = 16.dp,
-            border = androidx.compose.foundation.BorderStroke(
-                width = 1.dp,
-                color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBorderColor
-            )
+        // Floating Action Button outside right next to the bar (visible only on actionable tabs: Tasks, Projects, Notes)
+        val isAddButtonVisible = when (selectedRoute) {
+            MainViewModel.ENTITY_TODOS,
+            MainViewModel.ENTITY_PROJECTS,
+            MainViewModel.ENTITY_NOTES -> true
+            else -> false
+        }
+
+        AnimatedVisibility(
+            visible = isAddButtonVisible,
+            enter = if (animationsEnabled) {
+                scaleIn(spring(dampingRatio = 0.55f, stiffness = 320f)) + fadeIn(tween(180)) + expandHorizontally()
+            } else EnterTransition.None,
+            exit = if (animationsEnabled) {
+                scaleOut(tween(150)) + fadeOut(tween(150)) + shrinkHorizontally()
+            } else ExitTransition.None
         ) {
-            Box(
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onAddClick
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = ModernIcons.Sparkle,
-                    contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Action",
-                    tint = if (isQuickInputActive) MaterialTheme.colorScheme.onPrimary else if (isDarkTheme) Color.White else Color(0xFF19191C),
-                    modifier = Modifier.size(24.dp)
+                    .size(52.dp)
+                    .scale(fabPulseScale),
+                shape = CircleShape,
+                color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBgColor,
+                tonalElevation = 6.dp,
+                shadowElevation = 16.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 1.dp,
+                    color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBorderColor
                 )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onAddClick
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = ModernIcons.Sparkle,
+                        contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Action",
+                        tint = if (isQuickInputActive) MaterialTheme.colorScheme.onPrimary else if (isDarkTheme) Color.White else Color(0xFF19191C),
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
     }

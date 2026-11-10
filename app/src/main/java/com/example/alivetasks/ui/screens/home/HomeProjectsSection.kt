@@ -1,9 +1,16 @@
 package com.example.alivetasks.ui.screens.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -41,6 +50,7 @@ import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
+import com.example.alivetasks.ui.screens.TaskSheetContent
 import com.example.alivetasks.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -277,10 +287,26 @@ fun ProjectDetailSheet(
     onOpenNote: (NoteWithRelatedNames) -> Unit,
     onStartFocus: ((TaskWithRelatedNames) -> Unit)? = null,
     onToggleSubtask: ((String, String) -> Unit)? = null,
-    onViewInProjectsTab: (() -> Unit)? = null
+    onViewInProjectsTab: (() -> Unit)? = null,
+    mainViewModel: MainViewModel? = null
 ) {
     val colors = AppTheme.colors
     val project = projectWithStats.project
+
+    // Inline navigation state inside the project tray
+    var inlineNote by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
+    var inlineTask by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
+
+    // Keep active inline task & note synced with real-time updates from Room
+    val currentInlineTask = remember(inlineTask, allTasks) {
+        if (inlineTask == null) null
+        else allTasks.find { it.task.id == inlineTask!!.task.id } ?: inlineTask
+    }
+    val currentInlineNote = remember(inlineNote, allNotes) {
+        if (inlineNote == null) null
+        else allNotes.find { it.note.id == inlineNote!!.note.id } ?: inlineNote
+    }
+    val isSubView = currentInlineNote != null || currentInlineTask != null
 
     val projectTasks = remember(allTasks, project.id) {
         allTasks.filter { it.task.projectId == project.id }
@@ -298,11 +324,23 @@ fun ProjectDetailSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (isSubView) {
+                inlineNote = null
+                inlineTask = null
+            } else {
+                onDismiss()
+            }
+        },
         sheetState = sheetState,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier
+            .fillMaxHeight()
+            .statusBarsPadding(),
         containerColor = colors.cardBackground,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        properties = ModalBottomSheetDefaults.properties(
+            shouldDismissOnBackPress = !isSubView
+        ),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -313,321 +351,597 @@ fun ProjectDetailSheet(
             )
         }
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 36.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Header Row: Theme icon + Name + Actions
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Project Theme Icon (Replaces the raw dot!)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.cardSurfaceSubtle,
-                        border = colors.cardBorder,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = ProjectIcons.getIcon(project.iconName, project.name, project.description),
-                                contentDescription = null,
-                                tint = colors.textPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = project.name,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                letterSpacing = (-0.3).sp
-                            ),
-                            color = colors.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+        // BackHandler INSIDE the sheet wins over sheet's dismiss when viewing inline note/task
+        BackHandler(enabled = isSubView) {
+            inlineNote = null
+            inlineTask = null
+        }
+
+        AnimatedContent(
+            targetState = when {
+                currentInlineNote != null -> "note"
+                currentInlineTask != null -> "task"
+                else -> "detail"
+            },
+            transitionSpec = {
+                val goingIn = targetState != "detail"
+                if (goingIn) {
+                    (slideInHorizontally { it } + fadeIn(tween(200)))
+                        .togetherWith(slideOutHorizontally { -it / 3 } + fadeOut(tween(160)))
+                } else {
+                    (slideInHorizontally { -it / 3 } + fadeIn(tween(200)))
+                        .togetherWith(slideOutHorizontally { it } + fadeOut(tween(160)))
+                }
+            },
+            label = "trayNavTransition",
+            modifier = Modifier.fillMaxSize()
+        ) { view ->
+            when (view) {
+                "note" -> {
+                    if (currentInlineNote != null) {
+                        InlineNoteView(
+                            noteWithRelated = currentInlineNote,
+                            projectName = project.name,
+                            onBack = { inlineNote = null },
+                            onEditFull = {
+                                onOpenNote(currentInlineNote)
+                            }
                         )
-                        if (!project.description.isNullOrBlank()) {
-                            Text(
-                                text = project.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                    }
+                }
+                "task" -> {
+                    if (currentInlineTask != null) {
+                        val allProjects by (mainViewModel?.projects?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(emptyList()) })
+                        TaskSheetContent(
+                            taskToEdit = currentInlineTask,
+                            onDismissRequest = { inlineTask = null },
+                            onSave = { originalTask, name, description, startDate, endDate, projId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime, recurrenceRule ->
+                                val finalProjectId = projId ?: project.id
+                                if (originalTask == null) {
+                                    mainViewModel?.createTask(
+                                        name = name,
+                                        description = description,
+                                        startDate = startDate,
+                                        endDate = endDate,
+                                        projectId = finalProjectId,
+                                        priority = priority,
+                                        subtasksJson = subtasksJson,
+                                        reminderTimeMillis = reminderTimeMillis,
+                                        reminderMode = reminderMode,
+                                        startTime = startTime,
+                                        endTime = endTime,
+                                        recurrenceRule = recurrenceRule
+                                    )
+                                } else {
+                                    mainViewModel?.updateTask(
+                                        taskToUpdate = originalTask,
+                                        newName = name,
+                                        newDescription = description,
+                                        newStartDate = startDate,
+                                        newEndDate = endDate,
+                                        newProjectId = finalProjectId,
+                                        newPriority = priority,
+                                        newSubtasksJson = subtasksJson,
+                                        reminderTimeMillis = reminderTimeMillis,
+                                        reminderMode = reminderMode,
+                                        startTime = startTime,
+                                        endTime = endTime,
+                                        newRecurrenceRule = recurrenceRule
+                                    )
+                                }
+                                inlineTask = null
+                            },
+                            onDelete = { taskId ->
+                                mainViewModel?.deleteTask(taskId)
+                                inlineTask = null
+                            },
+                            projects = allProjects,
+                            presetProjectId = project.id
+                        )
+                    }
+                }
+                else -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 36.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Header Row: Theme icon + Name + Actions
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.cardSurfaceSubtle,
+                                    border = colors.cardBorder,
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = ProjectIcons.getIcon(project.iconName, project.name, project.description),
+                                            contentDescription = null,
+                                            tint = colors.textPrimary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column {
+                                    Text(
+                                        text = project.name,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 20.sp,
+                                            letterSpacing = (-0.3).sp
+                                        ),
+                                        color = colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (!project.description.isNullOrBlank()) {
+                                        Text(
+                                            text = project.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    val scheduleStr = project.formatSchedule()
+                                    if (scheduleStr != null) {
+                                        Surface(
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = colors.cardSurfaceSubtle,
+                                            border = colors.cardBorder,
+                                            modifier = Modifier.padding(top = 4.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = ModernIcons.Clock,
+                                                    contentDescription = null,
+                                                    tint = colors.textSecondary,
+                                                    modifier = Modifier.size(11.dp)
+                                                )
+                                                Text(
+                                                    text = scheduleStr,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.Medium,
+                                                        fontSize = 11.sp
+                                                    ),
+                                                    color = colors.textSecondary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // "Projects Tab" shortcut pill (only shown when invoked outside Projects tab)
+                            if (onViewInProjectsTab != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = colors.cardSurfaceSubtle,
+                                    border = BorderStroke(1.dp, colors.dividerColor),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            onDismiss()
+                                            onViewInProjectsTab()
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = "Projects Tab",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = colors.textSecondary
+                                        )
+                                        Icon(
+                                            imageVector = ModernIcons.ChevronRight,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Stats row (3 metric cards: Completed | Remaining | Notes)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.cardSurfaceSubtle
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        "Completed",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        "$completedTasksCount",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = Color(0xFF10B981)
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.cardSurfaceSubtle
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        "Remaining",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        "$pendingTasksCount",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.textPrimary
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.cardSurfaceSubtle
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        "Notes",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        "${projectNotes.size}",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+
+                        // Progress bar
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Progress",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textSecondary
+                                )
+                                Text(
+                                    text = "${(animProgress * 100).toInt()}% done",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { animProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                                color = colors.actionPillBackground,
+                                trackColor = colors.cardSurfaceSubtle,
+                                drawStopIndicator = {}
                             )
                         }
-                        val scheduleStr = project.formatSchedule()
-                        if (scheduleStr != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = colors.cardSurfaceSubtle,
-                                border = colors.cardBorder,
-                                modifier = Modifier.padding(top = 4.dp)
+
+                        HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
+
+                        // Tasks Section
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                Text(
+                                    text = "TASKS ($totalTasksCount)",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp
+                                    ),
+                                    color = colors.textPrimary
+                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = colors.secondaryPillBackground,
+                                    border = colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onAddTask() }
                                 ) {
-                                    Icon(
-                                        imageVector = ModernIcons.Clock,
-                                        contentDescription = null,
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(11.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            ModernIcons.Sparkle,
+                                            contentDescription = null,
+                                            tint = colors.textPrimary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            "Add Task",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (projectTasks.isEmpty()) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colors.cardSurfaceSubtle
+                                ) {
                                     Text(
-                                        text = scheduleStr,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Medium,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = colors.textSecondary
+                                        text = "No tasks in this project yet",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textMuted,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                }
+                            } else {
+                                projectTasks.forEach { taskWithProject ->
+                                    TaskCardItem(
+                                        taskWithProject = taskWithProject,
+                                        onStatusToggle = onTaskStatusChange,
+                                        onClick = { inlineTask = taskWithProject },
+                                        onStartFocus = onStartFocus,
+                                        onToggleSubtask = onToggleSubtask
+                                    )
+                                }
+                            }
+                        }
+
+                        // Notes Section
+                        if (projectNotes.isNotEmpty()) {
+                            HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
+
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = "NOTES (${projectNotes.size})",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp
+                                    ),
+                                    color = colors.textPrimary
+                                )
+
+                                projectNotes.forEach { noteWithRelated ->
+                                    NoteCardItem(
+                                        noteWithRelated = noteWithRelated,
+                                        onTogglePin = { _, _ -> },
+                                        onClick = { inlineNote = noteWithRelated }
                                     )
                                 }
                             }
                         }
                     }
                 }
-
-                // "Projects Tab" shortcut pill (only shown when invoked outside Projects tab)
-                if (onViewInProjectsTab != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.cardSurfaceSubtle,
-                        border = BorderStroke(1.dp, colors.dividerColor),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable {
-                                onDismiss()
-                                onViewInProjectsTab()
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Projects Tab",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp
-                                ),
-                                color = colors.textSecondary
-                            )
-                            Icon(
-                                imageVector = ModernIcons.ChevronRight,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                        }
-                    }
-                }
             }
+        }
+    }
+}
 
-            // Stats row (3 metric cards: Completed | Remaining | Notes)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+// -----------------------------------------------------------------------------
+// INLINE NOTE VIEW (within Project Tray)
+// -----------------------------------------------------------------------------
+@Composable
+private fun InlineNoteView(
+    noteWithRelated: NoteWithRelatedNames,
+    projectName: String,
+    onBack: () -> Unit,
+    onEditFull: () -> Unit
+) {
+    val colors = AppTheme.colors
+    val note = noteWithRelated.note
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Header Row: Back pill + Edit button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colors.cardSurfaceSubtle,
+                border = BorderStroke(1.dp, colors.dividerColor),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onBack() }
             ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.cardSurfaceSubtle
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            "Completed",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            "$completedTasksCount",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = Color(0xFF10B981)
-                        )
-                    }
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.cardSurfaceSubtle
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            "Remaining",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            "$pendingTasksCount",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary
-                        )
-                    }
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(16.dp),
-                    color = colors.cardSurfaceSubtle
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            "Notes",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            "${projectNotes.size}",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = colors.textPrimary
-                        )
-                    }
-                }
-            }
-
-            // Progress bar
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Progress",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textSecondary
+                    Icon(
+                        imageVector = ModernIcons.ArrowLeft,
+                        contentDescription = "Back to $projectName",
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = "${(animProgress * 100).toInt()}% done",
+                        text = projectName,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp)
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colors.secondaryPillBackground,
+                border = colors.secondaryPillBorder,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onEditFull() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = ModernIcons.PenNib,
+                        contentDescription = null,
+                        tint = colors.textPrimary,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "Edit Note",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { animProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = colors.actionPillBackground,
-                    trackColor = colors.cardSurfaceSubtle,
-                    drawStopIndicator = {}
-                )
             }
+        }
 
-            HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
+        // Note Title
+        Text(
+            text = if (note.title.isNotBlank()) note.title else "Untitled Note",
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                letterSpacing = (-0.4).sp
+            ),
+            color = colors.textPrimary
+        )
 
-            // Tasks Section
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        // Note Metadata Chips (Date, Pinned badge)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (note.isPinned) {
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.actionPillBackground.copy(alpha = 0.15f),
+                    border = BorderStroke(1.dp, colors.actionPillBackground.copy(alpha = 0.3f))
                 ) {
-                    Text(
-                        text = "TASKS ($totalTasksCount)",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
-                        ),
-                        color = colors.textPrimary
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.secondaryPillBackground,
-                        border = colors.secondaryPillBorder,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onAddTask() }
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                ModernIcons.Sparkle,
-                                contentDescription = null,
-                                tint = colors.textPrimary,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                "Add Task",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                        }
-                    }
-                }
-
-                if (projectTasks.isEmpty()) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = colors.cardSurfaceSubtle
-                    ) {
+                        Icon(
+                            imageVector = ModernIcons.Pin,
+                            contentDescription = null,
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(11.dp)
+                        )
                         Text(
-                            text = "No tasks in this project yet",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textMuted,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
-                } else {
-                    projectTasks.forEach { taskWithProject ->
-                        TaskCardItem(
-                            taskWithProject = taskWithProject,
-                            onStatusToggle = onTaskStatusChange,
-                            onClick = { onEditTask(taskWithProject) },
-                            onStartFocus = onStartFocus,
-                            onToggleSubtask = onToggleSubtask
+                            text = "Pinned",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.sp
+                            ),
+                            color = colors.textPrimary
                         )
                     }
                 }
             }
 
-            // Notes Section
-            if (projectNotes.isNotEmpty()) {
-                HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "NOTES (${projectNotes.size})",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
-                        ),
-                        color = colors.textPrimary
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = colors.cardSurfaceSubtle,
+                border = BorderStroke(1.dp, colors.dividerColor)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = ModernIcons.Clock,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(11.dp)
                     )
-
-                    projectNotes.forEach { noteWithRelated ->
-                        NoteCardItem(
-                            noteWithRelated = noteWithRelated,
-                            onTogglePin = { _, _ -> },
-                            onClick = { onOpenNote(noteWithRelated) }
-                        )
-                    }
+                    Text(
+                        text = "Updated ${java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a"))}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp
+                        ),
+                        color = colors.textSecondary
+                    )
                 }
             }
+        }
+
+        HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
+
+        // Note Content Body
+        if (note.content.isNotBlank()) {
+            Text(
+                text = note.content,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp
+                ),
+                color = colors.textPrimary
+            )
+        } else {
+            Text(
+                text = "Empty note",
+                style = MaterialTheme.typography.bodyMedium.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                color = colors.textMuted
+            )
         }
     }
 }

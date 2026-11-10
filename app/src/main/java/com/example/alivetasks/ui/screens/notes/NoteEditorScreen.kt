@@ -629,6 +629,7 @@ fun FullScreenNoteEditor(
                 projectWithStats = selectedProjectForDetails!!,
                 allTasks = allTasks,
                 allNotes = allNotes,
+                mainViewModel = mainViewModel,
                 onDismiss = { selectedProjectForDetails = null },
                 onTaskStatusChange = { taskId, isDone ->
                     mainViewModel.updateTaskStatus(taskId, isDone)
