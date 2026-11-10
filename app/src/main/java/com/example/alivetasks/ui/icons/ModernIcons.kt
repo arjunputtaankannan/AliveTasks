@@ -785,6 +785,42 @@ object ModernIcons {
     }
 
     /**
+     * Modern Restore / Undo Counter-Clockwise Arrow Icon
+     */
+    val Restore: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Restore",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 12f)
+                curveTo(4f, 7.6f, 7.6f, 4f, 12f, 4f)
+                curveTo(16.4f, 4f, 20f, 7.6f, 20f, 12f)
+                curveTo(20f, 16.4f, 16.4f, 20f, 12f, 20f)
+                curveTo(9.5f, 20f, 7.3f, 18.8f, 5.8f, 17f)
+            }
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(4f, 7f)
+                lineTo(4f, 12f)
+                lineTo(9f, 12f)
+            }
+        }.build()
+    }
+
+    /**
      * Modern Share Icon (Upward arrow leaving curved tray)
      */
     val Share: ImageVector by lazy {

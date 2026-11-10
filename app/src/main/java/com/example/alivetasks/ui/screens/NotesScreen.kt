@@ -510,7 +510,9 @@ fun FullScreenNoteEditor(
     mainViewModel: MainViewModel,
     onBack: () -> Unit,
     onSave: (title: String, content: String, projectId: String?, taskId: String?, colorHex: String?, isPinned: Boolean, reminderTimeMillis: Long?, reminderMode: String, isEncrypted: Boolean) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    presetTitle: String? = null,
+    presetContent: String? = null
 ) = com.example.alivetasks.ui.screens.notes.FullScreenNoteEditor(
     noteToEdit = noteToEdit,
     projects = projects,
@@ -518,5 +520,7 @@ fun FullScreenNoteEditor(
     mainViewModel = mainViewModel,
     onBack = onBack,
     onSave = onSave,
-    onDelete = onDelete
+    onDelete = onDelete,
+    presetTitle = presetTitle,
+    presetContent = presetContent
 )

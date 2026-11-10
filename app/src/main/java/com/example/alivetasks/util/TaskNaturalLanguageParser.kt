@@ -19,7 +19,9 @@ data class ParsedTaskResult(
     val reminderBadge: String? = null,
     val startTime: String? = null,
     val endTime: String? = null,
-    val timeBadge: String? = null
+    val timeBadge: String? = null,
+    val recurrenceRule: String? = null,
+    val recurrenceBadge: String? = null
 )
 
 object TaskNaturalLanguageParser {
@@ -212,6 +214,43 @@ object TaskNaturalLanguageParser {
             }
         }
 
+        // 5. Parse Recurrence (daily, weekly, weekdays, monthly, yearly, every day, every week)
+        var detectedRecurrence: String? = null
+        var recurrenceBadge: String? = null
+
+        val dailyRegex = Regex("""\b(daily|every\s+day)\b""", RegexOption.IGNORE_CASE)
+        val weekdaysRegex = Regex("""\b(every\s+weekday|weekdays)\b""", RegexOption.IGNORE_CASE)
+        val biweeklyRegex = Regex("""\b(every\s+2\s+weeks|biweekly)\b""", RegexOption.IGNORE_CASE)
+        val weeklyRegex = Regex("""\b(weekly|every\s+week)\b""", RegexOption.IGNORE_CASE)
+        val monthlyRegex = Regex("""\b(monthly|every\s+month)\b""", RegexOption.IGNORE_CASE)
+        val yearlyRegex = Regex("""\b(yearly|annually|every\s+year)\b""", RegexOption.IGNORE_CASE)
+
+        if (weekdaysRegex.containsMatchIn(workingText)) {
+            detectedRecurrence = RecurrenceHelper.WEEKDAYS
+            recurrenceBadge = "Weekdays"
+            workingText = workingText.replace(weekdaysRegex, "").trim()
+        } else if (dailyRegex.containsMatchIn(workingText)) {
+            detectedRecurrence = RecurrenceHelper.DAILY
+            recurrenceBadge = "Daily"
+            workingText = workingText.replace(dailyRegex, "").trim()
+        } else if (biweeklyRegex.containsMatchIn(workingText)) {
+            detectedRecurrence = RecurrenceHelper.BIWEEKLY
+            recurrenceBadge = "Every 2w"
+            workingText = workingText.replace(biweeklyRegex, "").trim()
+        } else if (weeklyRegex.containsMatchIn(workingText)) {
+            detectedRecurrence = RecurrenceHelper.WEEKLY
+            recurrenceBadge = "Weekly"
+            workingText = workingText.replace(weeklyRegex, "").trim()
+        } else if (monthlyRegex.containsMatchIn(workingText)) {
+            detectedRecurrence = RecurrenceHelper.MONTHLY
+            recurrenceBadge = "Monthly"
+            workingText = workingText.replace(monthlyRegex, "").trim()
+        } else if (yearlyRegex.containsMatchIn(workingText)) {
+            detectedRecurrence = RecurrenceHelper.YEARLY
+            recurrenceBadge = "Yearly"
+            workingText = workingText.replace(yearlyRegex, "").trim()
+        }
+
         // Clean extra whitespace
         val cleanTitle = workingText.replace(Regex("""\s+"""), " ").trim()
 
@@ -227,7 +266,9 @@ object TaskNaturalLanguageParser {
             reminderBadge = reminderBadge,
             startTime = detectedStartTime,
             endTime = detectedEndTime,
-            timeBadge = timeBadge
+            timeBadge = timeBadge,
+            recurrenceRule = detectedRecurrence,
+            recurrenceBadge = recurrenceBadge
         )
     }
 }

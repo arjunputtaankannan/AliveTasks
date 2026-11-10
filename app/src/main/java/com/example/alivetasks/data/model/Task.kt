@@ -17,7 +17,8 @@ import java.util.UUID
     indices = [
         Index(value = ["projectId"]),
         Index(value = ["dueStartDate"]),
-        Index(value = ["dueEndDate"])
+        Index(value = ["dueEndDate"]),
+        Index(value = ["deletedAt"])
     ]
 )
 data class Task(
@@ -38,7 +39,9 @@ data class Task(
     val reminderMode: String = "NOTIFICATION", // "NOTIFICATION", "ALARM", "CALL"
     val startTime: String? = null, // e.g. "09:15"
     val endTime: String? = null,   // e.g. "11:15"
-    val rescheduleCount: Int = 0
+    val rescheduleCount: Int = 0,
+    val recurrenceRule: String? = null, // e.g. "DAILY", "WEEKDAYS", "WEEKLY", "BIWEEKLY", "MONTHLY", "YEARLY"
+    val deletedAt: Long? = null
 ) {
     val subtasks: List<Subtask>
         get() = SubtaskHelper.parseJson(subtasksJson)

@@ -71,6 +71,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.sp
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.util.TaskNaturalLanguageParser
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -78,9 +80,12 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.CalendarScreen
 import com.example.alivetasks.ui.screens.FocusModeDialog
 import com.example.alivetasks.ui.screens.HomeScreen
+import com.example.alivetasks.ui.screens.IncomingShareDialog
+import com.example.alivetasks.ui.screens.SharedIncomingContent
 import com.example.alivetasks.ui.screens.NotesScreen
 import com.example.alivetasks.ui.screens.ProjectsScreen
 import com.example.alivetasks.ui.screens.SettingsScreen
+import com.example.alivetasks.ui.screens.TrashScreen
 import com.example.alivetasks.ui.screens.TaskSheetContent
 import com.example.alivetasks.ui.screens.TasksScreen
 import com.example.alivetasks.ui.theme.AliveTasksTheme
@@ -130,6 +135,7 @@ class MainActivity : ComponentActivity() {
 
     private val mainViewModel: MainViewModel by viewModels()
     private var initialActionState by mutableStateOf<String?>(null)
+    private var incomingSharedContentState by mutableStateOf<SharedIncomingContent?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { false }
@@ -159,7 +165,9 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     mainViewModel = mainViewModel,
                     initialAction = initialActionState,
-                    clearInitialAction = { initialActionState = null }
+                    clearInitialAction = { initialActionState = null },
+                    incomingSharedContent = incomingSharedContentState,
+                    clearSharedContent = { incomingSharedContentState = null }
                 )
             }
         }
@@ -173,15 +181,26 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent?.let {
-            when (it.action) {
-                TaskWidgetProvider.ACTION_ADD_TASK, QuickActionWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.ACTION_ADD_TASK" -> {
-                    this.initialActionState = TaskWidgetProvider.ACTION_ADD_TASK
+            if (it.action == Intent.ACTION_SEND) {
+                val sharedText = it.getStringExtra(Intent.EXTRA_TEXT)
+                val sharedSubject = it.getStringExtra(Intent.EXTRA_SUBJECT)
+                if (!sharedText.isNullOrBlank()) {
+                    this.incomingSharedContentState = SharedIncomingContent(
+                        title = sharedSubject?.trim(),
+                        text = sharedText.trim()
+                    )
                 }
-                QuickActionWidgetProvider.ACTION_ADD_NOTE, "com.example.alivetasks.ACTION_ADD_NOTE" -> {
-                    this.initialActionState = QuickActionWidgetProvider.ACTION_ADD_NOTE
-                }
-                QuickActionWidgetProvider.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> {
-                    this.initialActionState = QuickActionWidgetProvider.ACTION_START_FOCUS
+            } else {
+                when (it.action) {
+                    TaskWidgetProvider.ACTION_ADD_TASK, QuickActionWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.ACTION_ADD_TASK" -> {
+                        this.initialActionState = TaskWidgetProvider.ACTION_ADD_TASK
+                    }
+                    QuickActionWidgetProvider.ACTION_ADD_NOTE, "com.example.alivetasks.ACTION_ADD_NOTE" -> {
+                        this.initialActionState = QuickActionWidgetProvider.ACTION_ADD_NOTE
+                    }
+                    QuickActionWidgetProvider.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> {
+                        this.initialActionState = QuickActionWidgetProvider.ACTION_START_FOCUS
+                    }
                 }
             }
         }
@@ -523,8 +542,12 @@ private fun BottomNavTabItem(
 fun MainScreen(
     mainViewModel: MainViewModel,
     initialAction: String?,
-    clearInitialAction: () -> Unit
+    clearInitialAction: () -> Unit,
+    incomingSharedContent: SharedIncomingContent? = null,
+    clearSharedContent: () -> Unit = {}
 ) {
+    val context = LocalContext.current
+
     LaunchedEffect(Unit) {
         mainViewModel.loadInitialData()
     }
@@ -550,6 +573,8 @@ fun MainScreen(
     var presetDateForNewTask by remember { mutableStateOf<String?>(null) }
     var presetStartTimeForNewTask by remember { mutableStateOf<String?>(null) }
     var presetEndTimeForNewTask by remember { mutableStateOf<String?>(null) }
+    var presetTaskNameForNewTask by remember { mutableStateOf<String?>(null) }
+    var presetDescriptionForNewTask by remember { mutableStateOf<String?>(null) }
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
     var showTaskBottomSheet by remember { mutableStateOf(false) }
     var initialAddNoteForNotesScreen by remember { mutableStateOf(false) }
@@ -596,6 +621,8 @@ fun MainScreen(
         presetDateForNewTask = task.task.dueStartDate
         presetStartTimeForNewTask = task.task.startTime
         presetEndTimeForNewTask = task.task.endTime
+        presetTaskNameForNewTask = null
+        presetDescriptionForNewTask = null
         showTaskBottomSheet = true
     }
 
@@ -606,6 +633,8 @@ fun MainScreen(
         presetDateForNewTask = null
         presetStartTimeForNewTask = null
         presetEndTimeForNewTask = null
+        presetTaskNameForNewTask = null
+        presetDescriptionForNewTask = null
         showTaskBottomSheet = true
     }
 
@@ -694,6 +723,10 @@ fun MainScreen(
                         onEditTask = onEditTaskLambda
                     )
                     MainViewModel.ENTITY_SETTINGS -> SettingsScreen(mainViewModel)
+                    MainViewModel.ENTITY_TRASH -> TrashScreen(
+                        mainViewModel = mainViewModel,
+                        onBack = { mainViewModel.selectEntityType(MainViewModel.ENTITY_SETTINGS) }
+                    )
                     else -> {
                         HorizontalPager(
                             state = pagerState,
@@ -777,9 +810,9 @@ fun MainScreen(
                 }
 
                 // Modern Floating Dock Overlay (Pure compact pill floating above content)
-                // Automatically hides when FullScreenNoteEditor / Read Mode is open!
+                // Automatically hides when FullScreenNoteEditor / Read Mode / Trash is open!
                 AnimatedVisibility(
-                    visible = !isNoteEditorOpen,
+                    visible = !isNoteEditorOpen && selectedRoute != MainViewModel.ENTITY_TRASH,
                     enter = if (uiAnimationsEnabled) {
                         slideInVertically(
                             initialOffsetY = { it },
@@ -838,29 +871,108 @@ fun MainScreen(
         ) {
             TaskSheetContent(
                 taskToEdit = taskToEdit,
-                onDismissRequest = { showTaskBottomSheet = false },
-                onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime ->
+                onDismissRequest = {
+                    showTaskBottomSheet = false
+                    presetTaskNameForNewTask = null
+                    presetDescriptionForNewTask = null
+                },
+                onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime, recurrenceRule ->
                     val finalProjectId = projectId ?: presetProjectIdForNewTask
                     val finalStartDate = startDate
                     if (originalTask == null) {
-                        mainViewModel.createTask(name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime)
+                        mainViewModel.createTask(
+                            name = name,
+                            description = description,
+                            startDate = finalStartDate,
+                            endDate = endDate,
+                            projectId = finalProjectId,
+                            priority = priority,
+                            subtasksJson = subtasksJson,
+                            reminderTimeMillis = reminderTimeMillis,
+                            reminderMode = reminderMode,
+                            startTime = startTime,
+                            endTime = endTime,
+                            recurrenceRule = recurrenceRule
+                        )
                     } else {
-                        mainViewModel.updateTask(originalTask, name, description, finalStartDate, endDate, finalProjectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime)
+                        mainViewModel.updateTask(
+                            taskToUpdate = originalTask,
+                            newName = name,
+                            newDescription = description,
+                            newStartDate = finalStartDate,
+                            newEndDate = endDate,
+                            newProjectId = finalProjectId,
+                            newPriority = priority,
+                            newSubtasksJson = subtasksJson,
+                            reminderTimeMillis = reminderTimeMillis,
+                            reminderMode = reminderMode,
+                            startTime = startTime,
+                            endTime = endTime,
+                            newRecurrenceRule = recurrenceRule
+                        )
                     }
                     showTaskBottomSheet = false
+                    presetTaskNameForNewTask = null
+                    presetDescriptionForNewTask = null
                 },
                 onDelete = { taskId ->
                     mainViewModel.deleteTask(taskId)
                     showTaskBottomSheet = false
+                    presetTaskNameForNewTask = null
+                    presetDescriptionForNewTask = null
                 },
                 projects = projects,
                 isAddTaskFromWidget = isAddTaskFromWidget,
                 presetDateString = presetDateForNewTask,
                 presetProjectId = presetProjectIdForNewTask,
                 presetStartTime = presetStartTimeForNewTask,
-                presetEndTime = presetEndTimeForNewTask
+                presetEndTime = presetEndTimeForNewTask,
+                presetTaskName = presetTaskNameForNewTask,
+                presetDescription = presetDescriptionForNewTask
             )
         }
+    }
+
+    if (incomingSharedContent != null) {
+        IncomingShareDialog(
+            content = incomingSharedContent,
+            onDismiss = clearSharedContent,
+            onCreateTask = { title, text ->
+                val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val taskName = when {
+                    !title.isNullOrBlank() -> title
+                    lines.isNotEmpty() -> lines[0].take(60)
+                    else -> "Shared task"
+                }
+                val taskDesc = if (!title.isNullOrBlank() || text.length > 60 || lines.size > 1) text else null
+
+                taskToEdit = null
+                presetProjectIdForNewTask = null
+                presetDateForNewTask = null
+                presetStartTimeForNewTask = null
+                presetEndTimeForNewTask = null
+                presetTaskNameForNewTask = taskName
+                presetDescriptionForNewTask = taskDesc
+                showTaskBottomSheet = true
+                clearSharedContent()
+            },
+            onCreateNote = { title, text ->
+                val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                val noteTitle = when {
+                    !title.isNullOrBlank() -> title
+                    lines.isNotEmpty() && lines[0].length <= 50 -> lines[0]
+                    text.startsWith("http://") || text.startsWith("https://") -> "Web Link"
+                    else -> "Shared Note"
+                }
+                mainViewModel.createNote(
+                    title = noteTitle,
+                    content = text
+                )
+                mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
+                clearSharedContent()
+                Toast.makeText(context, "Note created from share", Toast.LENGTH_SHORT).show()
+            }
+        )
     }
 
     val activeFocusTask by mainViewModel.activeFocusTask.collectAsStateWithLifecycle()

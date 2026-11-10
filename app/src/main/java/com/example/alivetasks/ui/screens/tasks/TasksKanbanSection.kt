@@ -323,6 +323,33 @@ fun KanbanTaskCard(
                     }
                 }
 
+                // Recurrence Chip
+                val repeatLabel = com.example.alivetasks.util.RecurrenceHelper.getShortLabel(task.recurrenceRule)
+                if (repeatLabel != null) {
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.cardSurfaceSubtle
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = ModernIcons.RoundedRepeat,
+                                contentDescription = null,
+                                tint = colors.textMuted,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Text(
+                                text = repeatLabel,
+                                fontSize = 10.sp,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                }
+
                 // Subtasks indicator
                 if (task.totalSubtasksCount > 0) {
                     Surface(

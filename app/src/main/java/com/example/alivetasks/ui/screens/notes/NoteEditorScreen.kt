@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +59,9 @@ fun FullScreenNoteEditor(
     mainViewModel: MainViewModel,
     onBack: () -> Unit,
     onSave: (title: String, content: String, projectId: String?, taskId: String?, colorHex: String?, isPinned: Boolean, reminderTimeMillis: Long?, reminderMode: String, isEncrypted: Boolean) -> Unit,
-    onDelete: (String) -> Unit
+    onDelete: (String) -> Unit,
+    presetTitle: String? = null,
+    presetContent: String? = null
 ) {
     BackHandler { onBack() }
     val colors = AppTheme.colors
@@ -68,13 +72,13 @@ fun FullScreenNoteEditor(
     var selectedProjectForDetails by remember { mutableStateOf<ProjectWithStats?>(null) }
     var selectedTaskForDetails by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var isEncrypted by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.isEncrypted ?: false) }
-    var title by remember(noteToEdit?.note?.id) { mutableStateOf(noteToEdit?.note?.title ?: "") }
-    var content by remember(noteToEdit?.note?.id) {
+    var title by remember(noteToEdit?.note?.id, presetTitle) { mutableStateOf(noteToEdit?.note?.title ?: (presetTitle ?: "")) }
+    var content by remember(noteToEdit?.note?.id, presetContent) {
         mutableStateOf(
             if (noteToEdit?.note?.isEncrypted == true) {
                 VaultCryptoManager.decryptNoteContent(noteToEdit.note.content)
             } else {
-                noteToEdit?.note?.content ?: ""
+                noteToEdit?.note?.content ?: (presetContent ?: "")
             }
         )
     }
@@ -654,21 +658,22 @@ fun FullScreenNoteEditor(
                 TaskSheetContent(
                     taskToEdit = selectedTaskForDetails,
                     onDismissRequest = { selectedTaskForDetails = null },
-                    onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime ->
+                    onSave = { originalTask, name, description, startDate, endDate, projectId, priority, subtasksJson, reminderTimeMillis, reminderMode, startTime, endTime, recurrenceRule ->
                         if (originalTask != null) {
                             mainViewModel.updateTask(
-                                originalTask,
-                                name,
-                                description,
-                                startDate,
-                                endDate,
-                                projectId,
-                                priority,
-                                subtasksJson,
-                                reminderTimeMillis,
-                                reminderMode,
-                                startTime,
-                                endTime
+                                taskToUpdate = originalTask,
+                                newName = name,
+                                newDescription = description,
+                                newStartDate = startDate,
+                                newEndDate = endDate,
+                                newProjectId = projectId,
+                                newPriority = priority,
+                                newSubtasksJson = subtasksJson,
+                                reminderTimeMillis = reminderTimeMillis,
+                                reminderMode = reminderMode,
+                                startTime = startTime,
+                                endTime = endTime,
+                                newRecurrenceRule = recurrenceRule
                             )
                         }
                         selectedTaskForDetails = null
@@ -954,13 +959,9 @@ fun NoteReadOnlyContent(
             )
 
             if (content.isNotBlank()) {
-                Text(
-                    text = content,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        lineHeight = 26.sp,
-                        fontSize = 16.sp
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface
+                NoteMarkdownRenderer(
+                    content = content,
+                    modifier = Modifier.fillMaxWidth()
                 )
             } else {
                 Text(
@@ -1002,10 +1003,21 @@ fun NoteEditContent(
     val selectedTask = allTasks.find { it.task.id == selectedTaskId }
     val hasReminder = reminderTimeMillis != null
 
+    var contentValue by remember {
+        mutableStateOf(TextFieldValue(text = content, selection = TextRange(content.length)))
+    }
+
+    LaunchedEffect(content) {
+        if (content != contentValue.text) {
+            contentValue = contentValue.copy(text = content)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 18.dp, vertical = 16.dp)
+            .imePadding()
     ) {
         if (isEncrypted) {
             Surface(
@@ -1272,8 +1284,13 @@ fun NoteEditContent(
 
         // Content Body Field
         TextField(
-            value = content,
-            onValueChange = onContentChange,
+            value = contentValue,
+            onValueChange = {
+                contentValue = it
+                if (it.text != content) {
+                    onContentChange(it.text)
+                }
+            },
             placeholder = {
                 Text(
                     "Start typing your note, ideas, meeting summary, or checklist...",
@@ -1296,6 +1313,16 @@ fun NoteEditContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
+        )
+
+        // Modern Markdown Formatting Toolbar (docked right above keyboard)
+        NoteFormattingBar(
+            contentValue = contentValue,
+            onContentValueChange = {
+                contentValue = it
+                onContentChange(it.text)
+            },
+            modifier = Modifier.padding(top = 4.dp)
         )
     }
 }

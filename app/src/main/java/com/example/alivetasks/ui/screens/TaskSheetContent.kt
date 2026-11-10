@@ -41,7 +41,8 @@ fun TaskSheetContent(
         reminderTimeMillis: Long?,
         reminderMode: String,
         startTime: String?,
-        endTime: String?
+        endTime: String?,
+        recurrenceRule: String?
     ) -> Unit,
     onDelete: (String) -> Unit,
     projects: List<Project>,
@@ -49,7 +50,9 @@ fun TaskSheetContent(
     presetDateString: String? = null,
     presetProjectId: String? = null,
     presetStartTime: String? = null,
-    presetEndTime: String? = null
+    presetEndTime: String? = null,
+    presetTaskName: String? = null,
+    presetDescription: String? = null
 ) {
     val colors = AppTheme.colors
 
@@ -62,8 +65,8 @@ fun TaskSheetContent(
         cal.timeInMillis
     }
 
-    var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: "") }
-    var taskDescription by remember { mutableStateOf(taskToEdit?.task?.taskDescription ?: "") }
+    var taskName by remember { mutableStateOf(taskToEdit?.task?.taskName ?: (presetTaskName ?: "")) }
+    var taskDescription by remember { mutableStateOf(taskToEdit?.task?.taskDescription ?: (presetDescription ?: "")) }
     var taskNameError by remember { mutableStateOf<String?>(null) }
 
     var startTime by remember {
@@ -103,6 +106,7 @@ fun TaskSheetContent(
     }
     var selectedProjectId by remember { mutableStateOf(taskToEdit?.task?.projectId ?: presetProjectId) }
     var selectedPriority by remember { mutableStateOf(taskToEdit?.task?.priority ?: "Medium") }
+    var recurrenceRule by remember { mutableStateOf(taskToEdit?.task?.recurrenceRule) }
 
     // Subtasks / Checklist state
     var subtasks by remember {
@@ -246,7 +250,7 @@ fun TaskSheetContent(
                 }
 
                 // Natural Language Quick Parsed Badges
-                if (taskToEdit == null && (nlpResult.dateBadge != null || nlpResult.priorityBadge != null || nlpResult.projectBadge != null || nlpResult.reminderBadge != null || nlpResult.timeBadge != null)) {
+                if (taskToEdit == null && (nlpResult.dateBadge != null || nlpResult.priorityBadge != null || nlpResult.projectBadge != null || nlpResult.reminderBadge != null || nlpResult.timeBadge != null || nlpResult.recurrenceBadge != null)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -350,6 +354,23 @@ fun TaskSheetContent(
                                 label = { Text(badge, fontSize = 11.sp) }
                             )
                         }
+
+                        nlpResult.recurrenceBadge?.let { badge ->
+                            AssistChip(
+                                onClick = {
+                                    recurrenceRule = nlpResult.recurrenceRule
+                                    taskName = nlpResult.cleanTitle
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = ModernIcons.RoundedRepeat,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                },
+                                label = { Text(badge, fontSize = 11.sp) }
+                            )
+                        }
                     }
                 }
 
@@ -401,6 +422,8 @@ fun TaskSheetContent(
             onSelectStartTime = { startTime = it },
             endTime = endTime,
             onSelectEndTime = { endTime = it },
+            recurrenceRule = recurrenceRule,
+            onSelectRecurrenceRule = { recurrenceRule = it },
             onClearSchedule = {
                 selectedStartDateMillis = null
                 selectedEndDateMillis = null
@@ -409,6 +432,7 @@ fun TaskSheetContent(
                 reminderOffsetMinutes = null
                 selectedUntimedPreset = null
                 reminderTimeMillis = null
+                recurrenceRule = null
             },
             onRelativeReminderRequested = { offset ->
                 if (reminderOffsetMinutes == null) {
@@ -505,7 +529,8 @@ fun TaskSheetContent(
                         finalReminderTime,
                         reminderMode,
                         startTime,
-                        endTime
+                        endTime,
+                        recurrenceRule
                     )
                 },
                 modifier = Modifier

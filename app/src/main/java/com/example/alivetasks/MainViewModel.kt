@@ -52,6 +52,7 @@ class MainViewModel @Inject constructor(
         const val ENTITY_NOTES = "notes"
         const val ENTITY_PROJECTS = "projects"
         const val ENTITY_SETTINGS = "settings"
+        const val ENTITY_TRASH = "trash"
     }
 
     val defaultLaunchTab: StateFlow<String> = settingsRepository.defaultLaunchTabFlow
@@ -229,6 +230,19 @@ class MainViewModel @Inject constructor(
     // --- Habits StateFlow ---
     val habits: StateFlow<List<Habit>> = appRepository.observeHabits()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    // --- Recently Deleted / Trash StateFlows ---
+    val deletedTasks: StateFlow<List<TaskWithRelatedNames>> = appRepository.observeDeletedTasks()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val deletedNotes: StateFlow<List<NoteWithRelatedNames>> = appRepository.observeDeletedNotes()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val trashCount: StateFlow<Int> = combine(deletedTasks, deletedNotes) { tasks, notes ->
+        tasks.size + notes.size
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
 
     // --- Theme & Settings ---
     val themePreference: StateFlow<String> = settingsRepository.themePreferenceFlow
@@ -427,7 +441,8 @@ class MainViewModel @Inject constructor(
         reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
         startTime: String? = null,
         endTime: String? = null,
-        status: String = "Not started"
+        status: String = "Not started",
+        recurrenceRule: String? = null
     ) {
         viewModelScope.launch {
             appRepository.createTask(
@@ -442,7 +457,8 @@ class MainViewModel @Inject constructor(
                 reminderMode = reminderMode,
                 startTime = startTime,
                 endTime = endTime,
-                status = status
+                status = status,
+                recurrenceRule = recurrenceRule
             )
         }
     }
@@ -459,7 +475,8 @@ class MainViewModel @Inject constructor(
         reminderTimeMillis: Long? = null,
         reminderMode: String = taskToUpdate.reminderMode,
         startTime: String? = taskToUpdate.startTime,
-        endTime: String? = taskToUpdate.endTime
+        endTime: String? = taskToUpdate.endTime,
+        newRecurrenceRule: String? = taskToUpdate.recurrenceRule
     ) {
         viewModelScope.launch {
             appRepository.updateTask(
@@ -475,7 +492,8 @@ class MainViewModel @Inject constructor(
                 reminderTimeMillis = reminderTimeMillis,
                 reminderMode = reminderMode,
                 startTime = startTime,
-                endTime = endTime
+                endTime = endTime,
+                recurrenceRule = newRecurrenceRule
             )
         }
     }
@@ -584,6 +602,37 @@ class MainViewModel @Inject constructor(
     fun deleteNote(noteId: String) {
         viewModelScope.launch {
             appRepository.deleteNote(noteId)
+        }
+    }
+
+    // --- Trash Actions ---
+    fun restoreTask(taskId: String) {
+        viewModelScope.launch {
+            appRepository.restoreTask(taskId)
+        }
+    }
+
+    fun permanentlyDeleteTask(taskId: String) {
+        viewModelScope.launch {
+            appRepository.permanentlyDeleteTask(taskId)
+        }
+    }
+
+    fun restoreNote(noteId: String) {
+        viewModelScope.launch {
+            appRepository.restoreNote(noteId)
+        }
+    }
+
+    fun permanentlyDeleteNote(noteId: String) {
+        viewModelScope.launch {
+            appRepository.permanentlyDeleteNote(noteId)
+        }
+    }
+
+    fun emptyTrash() {
+        viewModelScope.launch {
+            appRepository.emptyAllTrash()
         }
     }
 

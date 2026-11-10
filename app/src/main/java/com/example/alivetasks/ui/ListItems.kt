@@ -28,6 +28,7 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.ui.theme.blendColors
+import com.example.alivetasks.util.RecurrenceHelper
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -168,8 +169,8 @@ fun TaskCardItem(
                 }
             }
 
-            // Bottom chips row: Date / Time chip, Project chip, Subtasks pill, Reminder pill
-            val hasChips = !task.dueStartDate.isNullOrBlank() || taskWithProject.projectName != null || task.totalSubtasksCount > 0 || task.reminderTimeMillis != null
+            // Bottom chips row: Date / Time chip, Project chip, Subtasks pill, Reminder pill, Recurrence pill
+            val hasChips = !task.dueStartDate.isNullOrBlank() || taskWithProject.projectName != null || task.totalSubtasksCount > 0 || task.reminderTimeMillis != null || !task.recurrenceRule.isNullOrBlank()
             if (hasChips) {
                 Spacer(modifier = Modifier.height(10.dp))
                 FlowRow(
@@ -295,6 +296,35 @@ fun TaskCardItem(
                                 )
                                 Text(
                                     text = timeStr,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                    }
+
+                    // 5. Recurrence Pill
+                    val repeatLabel = RecurrenceHelper.getShortLabel(task.recurrenceRule)
+                    if (repeatLabel != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = ModernIcons.RoundedRepeat,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(11.dp)
+                                )
+                                Text(
+                                    text = repeatLabel,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.textSecondary

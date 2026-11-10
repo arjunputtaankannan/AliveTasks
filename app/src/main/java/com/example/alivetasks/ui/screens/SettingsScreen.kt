@@ -62,6 +62,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     val notes by mainViewModel.notes.collectAsStateWithLifecycle()
     val defaultLaunchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
     val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
+    val trashCount by mainViewModel.trashCount.collectAsStateWithLifecycle()
 
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var showLaunchTabDialog by remember { mutableStateOf(false) }
@@ -817,6 +818,75 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                             Icon(Icons.Default.Description, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Plain Text (.txt)", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = colors.textPrimary)
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = colors.dividerColor)
+
+                // Recently Deleted / Trash Entry
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { mainViewModel.selectEntityType(MainViewModel.ENTITY_TRASH) },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(colors.cardSurfaceSubtle, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = ModernIcons.Trash,
+                                contentDescription = null,
+                                tint = colors.textPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Recently Deleted",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = if (trashCount == 0) "Trash is empty" else "$trashCount item${if (trashCount > 1) "s" else ""} ready to restore",
+                                fontSize = 12.sp,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = if (trashCount > 0) colors.actionPillBackground else colors.secondaryPillBackground,
+                        border = if (trashCount > 0) null else colors.secondaryPillBorder
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (trashCount > 0) "$trashCount" else "View",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (trashCount > 0) colors.actionPillContent else colors.textPrimary
+                            )
+                            Icon(
+                                imageVector = ModernIcons.ChevronRight,
+                                contentDescription = null,
+                                tint = if (trashCount > 0) colors.actionPillContent else colors.textSecondary,
+                                modifier = Modifier.size(13.dp)
+                            )
                         }
                     }
                 }

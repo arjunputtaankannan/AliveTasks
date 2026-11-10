@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.DateUtils
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.util.RecurrenceHelper
 import java.time.LocalTime
 import java.util.Calendar
 
@@ -32,6 +33,8 @@ fun TaskSheetScheduleSection(
     onSelectStartTime: (String?) -> Unit,
     endTime: String?,
     onSelectEndTime: (String?) -> Unit,
+    recurrenceRule: String?,
+    onSelectRecurrenceRule: (String?) -> Unit,
     onClearSchedule: () -> Unit,
     onRelativeReminderRequested: (offsetMinutes: Int) -> Unit,
     modifier: Modifier = Modifier
@@ -86,7 +89,7 @@ fun TaskSheetScheduleSection(
                     )
                 }
 
-                if (selectedStartDateMillis != null || selectedEndDateMillis != null || startTime != null || endTime != null) {
+                if (selectedStartDateMillis != null || selectedEndDateMillis != null || startTime != null || endTime != null || recurrenceRule != null) {
                     TextButton(
                         onClick = onClearSchedule,
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -392,6 +395,72 @@ fun TaskSheetScheduleSection(
                             color = if (isDaySelected) colors.actionPillBackground else colors.textPrimary,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                         )
+                    }
+                }
+            }
+
+            // REPEAT / RECURRENCE SELECTOR
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = ModernIcons.RoundedRepeat,
+                        contentDescription = null,
+                        tint = if (recurrenceRule != null) colors.actionPillBackground else colors.textSecondary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "REPEAT",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textSecondary
+                    )
+                    if (recurrenceRule != null) {
+                        Text(
+                            text = "• ${RecurrenceHelper.getLabel(recurrenceRule)}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.actionPillBackground
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val repeatOptions = listOf(
+                        null to "Never",
+                        RecurrenceHelper.DAILY to "Daily",
+                        RecurrenceHelper.WEEKDAYS to "Weekdays",
+                        RecurrenceHelper.WEEKLY to "Weekly",
+                        RecurrenceHelper.BIWEEKLY to "Every 2w",
+                        RecurrenceHelper.MONTHLY to "Monthly",
+                        RecurrenceHelper.YEARLY to "Yearly"
+                    )
+
+                    repeatOptions.forEach { (ruleKey, label) ->
+                        val isSelected = (recurrenceRule == null && ruleKey == null) || (recurrenceRule == ruleKey)
+                        Surface(
+                            onClick = { onSelectRecurrenceRule(ruleKey) },
+                            shape = RoundedCornerShape(9.dp),
+                            color = if (isSelected && ruleKey != null) colors.actionPillBackground.copy(alpha = 0.15f)
+                            else if (isSelected) colors.actionPillBackground.copy(alpha = 0.10f)
+                            else colors.secondaryPillBackground,
+                            border = if (isSelected) BorderStroke(1.dp, colors.actionPillBackground) else colors.secondaryPillBorder
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) colors.actionPillBackground else colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
             }

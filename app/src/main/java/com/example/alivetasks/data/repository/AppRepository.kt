@@ -18,6 +18,7 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.reminder.ReminderManager
+import com.example.alivetasks.util.RecurrenceHelper
 import com.example.alivetasks.widget.NoteWidgetProvider
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -113,7 +114,8 @@ class AppRepository @Inject constructor(
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
         startTime: String? = null,
         endTime: String? = null,
-        status: String = "Not started"
+        status: String = "Not started",
+        recurrenceRule: String? = null
     ): Task {
         val task = Task(
             id = UUID.randomUUID().toString(),
@@ -132,7 +134,8 @@ class AppRepository @Inject constructor(
             reminderMode = reminderMode,
             startTime = startTime,
             endTime = endTime,
-            rescheduleCount = 0
+            rescheduleCount = 0,
+            recurrenceRule = recurrenceRule
         )
         withContext(Dispatchers.IO) {
             taskDao.insertTask(task)
@@ -173,7 +176,8 @@ class AppRepository @Inject constructor(
         reminderTimeMillis: Long? = null,
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
         startTime: String? = null,
-        endTime: String? = null
+        endTime: String? = null,
+        recurrenceRule: String? = null
     ) = withContext(Dispatchers.IO) {
         val existing = taskDao.getTaskByIdDirect(taskId)
         val updated = Task(
@@ -193,7 +197,8 @@ class AppRepository @Inject constructor(
             reminderMode = reminderMode,
             startTime = startTime,
             endTime = endTime,
-            rescheduleCount = existing?.rescheduleCount ?: 0
+            rescheduleCount = existing?.rescheduleCount ?: 0,
+            recurrenceRule = recurrenceRule ?: existing?.recurrenceRule
         )
         taskDao.updateTask(updated)
 
@@ -233,9 +238,52 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun updateTaskStatus(taskId: String, status: String) = withContext(Dispatchers.IO) {
-        taskDao.updateTaskStatus(taskId, status, System.currentTimeMillis())
-        if (status == "Done") {
-            ReminderManager.cancelReminder(context, taskId)
+        val existing = taskDao.getTaskByIdDirect(taskId)
+        if (status == "Done" && !existing?.recurrenceRule.isNullOrBlank() && existing?.recurrenceRule != RecurrenceHelper.NONE) {
+            // Automatic advancement for recurring task!
+            val (nextStart, nextEnd) = RecurrenceHelper.computeNextDates(
+                currentStartDate = existing?.dueStartDate,
+                currentEndDate = existing?.dueEndDate,
+                rule = existing?.recurrenceRule
+            )
+            val nextReminder = RecurrenceHelper.computeNextReminder(
+                currentReminderMillis = existing?.reminderTimeMillis,
+                oldStartDate = existing?.dueStartDate,
+                newStartDate = nextStart
+            )
+            val resetSubtasks = RecurrenceHelper.resetSubtasks(existing?.subtasksJson)
+
+            val updatedRecurringTask = existing!!.copy(
+                status = "Not started",
+                dueStartDate = nextStart,
+                dueEndDate = nextEnd,
+                reminderTimeMillis = nextReminder,
+                subtasksJson = resetSubtasks,
+                lastEditedTime = System.currentTimeMillis()
+            )
+            taskDao.updateTask(updatedRecurringTask)
+
+            if (nextReminder != null) {
+                val projectName = existing.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+                ReminderManager.scheduleReminder(
+                    context = context,
+                    taskId = existing.id,
+                    taskTitle = existing.taskName,
+                    priority = existing.priority,
+                    projectName = projectName,
+                    description = existing.taskDescription,
+                    type = "TASK",
+                    reminderMode = existing.reminderMode,
+                    triggerTimeMillis = nextReminder
+                )
+            } else {
+                ReminderManager.cancelReminder(context, taskId)
+            }
+        } else {
+            taskDao.updateTaskStatus(taskId, status, System.currentTimeMillis())
+            if (status == "Done") {
+                ReminderManager.cancelReminder(context, taskId)
+            }
         }
         notifyWidgetsDataChanged()
     }
@@ -254,7 +302,40 @@ class AppRepository @Inject constructor(
 
     suspend fun deleteTask(taskId: String) = withContext(Dispatchers.IO) {
         ReminderManager.cancelReminder(context, taskId)
+        taskDao.softDeleteTask(taskId, System.currentTimeMillis())
+        notifyWidgetsDataChanged()
+    }
+
+    fun observeDeletedTasks(): Flow<List<TaskWithRelatedNames>> = taskDao.getDeletedTasksWithRelatedNames()
+
+    suspend fun restoreTask(taskId: String) = withContext(Dispatchers.IO) {
+        taskDao.restoreTask(taskId)
+        val task = taskDao.getTaskByIdDirect(taskId)
+        if (task != null && task.reminderTimeMillis != null && task.reminderTimeMillis > System.currentTimeMillis() && task.status != "Done") {
+            val projectName = task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = task.id,
+                taskTitle = task.taskName,
+                priority = task.priority,
+                projectName = projectName,
+                description = task.taskDescription,
+                type = "TASK",
+                reminderMode = task.reminderMode,
+                triggerTimeMillis = task.reminderTimeMillis
+            )
+        }
+        notifyWidgetsDataChanged()
+    }
+
+    suspend fun permanentlyDeleteTask(taskId: String) = withContext(Dispatchers.IO) {
+        ReminderManager.cancelReminder(context, taskId)
         taskDao.deleteTaskById(taskId)
+        notifyWidgetsDataChanged()
+    }
+
+    suspend fun emptyTrashTasks() = withContext(Dispatchers.IO) {
+        taskDao.emptyTrashTasks()
         notifyWidgetsDataChanged()
     }
 
@@ -358,7 +439,47 @@ class AppRepository @Inject constructor(
 
     suspend fun deleteNote(noteId: String) = withContext(Dispatchers.IO) {
         ReminderManager.cancelReminder(context, noteId)
+        noteDao.softDeleteNote(noteId, System.currentTimeMillis())
+        notifyNoteWidgetsChanged()
+    }
+
+    fun observeDeletedNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getDeletedNotesWithRelatedNames()
+
+    suspend fun restoreNote(noteId: String) = withContext(Dispatchers.IO) {
+        noteDao.restoreNote(noteId)
+        val note = noteDao.getNoteByIdDirect(noteId)
+        if (note != null && note.reminderTimeMillis != null && note.reminderTimeMillis > System.currentTimeMillis()) {
+            val projectName = note.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = note.id,
+                taskTitle = note.title,
+                priority = "Note",
+                projectName = projectName,
+                description = note.content,
+                type = "NOTE",
+                reminderMode = note.reminderMode,
+                triggerTimeMillis = note.reminderTimeMillis
+            )
+        }
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun permanentlyDeleteNote(noteId: String) = withContext(Dispatchers.IO) {
+        ReminderManager.cancelReminder(context, noteId)
         noteDao.deleteNoteById(noteId)
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun emptyTrashNotes() = withContext(Dispatchers.IO) {
+        noteDao.emptyTrashNotes()
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun emptyAllTrash() = withContext(Dispatchers.IO) {
+        taskDao.emptyTrashTasks()
+        noteDao.emptyTrashNotes()
+        notifyWidgetsDataChanged()
         notifyNoteWidgetsChanged()
     }
 

@@ -25,7 +25,8 @@ import java.util.UUID
     indices = [
         Index(value = ["projectId"]),
         Index(value = ["taskId"]),
-        Index(value = ["isPinned"])
+        Index(value = ["isPinned"]),
+        Index(value = ["deletedAt"])
     ]
 )
 data class Note(
@@ -42,5 +43,6 @@ data class Note(
     val lastEditedTime: Long = System.currentTimeMillis(),
     val reminderTimeMillis: Long? = null,
     val isMockCall: Boolean = true,
-    val reminderMode: String = "NOTIFICATION" // "NOTIFICATION", "ALARM", "CALL"
+    val reminderMode: String = "NOTIFICATION", // "NOTIFICATION", "ALARM", "CALL"
+    val deletedAt: Long? = null
 )

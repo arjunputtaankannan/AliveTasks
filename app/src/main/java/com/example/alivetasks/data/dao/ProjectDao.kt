@@ -37,9 +37,9 @@ interface ProjectDao {
     @Query("""
         SELECT 
             p.*,
-            (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id) AS totalTasks,
-            (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done') AS completedTasks,
-            (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id) AS totalNotes
+            (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.deletedAt IS NULL) AS totalTasks,
+            (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
+            (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes
         FROM projects p
         ORDER BY p.createdTime DESC
     """)

@@ -36,6 +36,7 @@ interface NoteDao {
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
         LEFT JOIN tasks ON notes.taskId = tasks.id
+        WHERE notes.deletedAt IS NULL
         ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
     """)
     fun getAllNotesWithRelatedNames(): Flow<List<NoteWithRelatedNames>>
@@ -61,6 +62,7 @@ interface NoteDao {
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
         LEFT JOIN tasks ON notes.taskId = tasks.id
+        WHERE notes.deletedAt IS NULL
         ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
     """)
     fun getAllNotesWithRelatedNamesDirect(): List<NoteWithRelatedNames>
@@ -73,7 +75,7 @@ interface NoteDao {
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
         LEFT JOIN tasks ON notes.taskId = tasks.id
-        WHERE notes.projectId = :projectId
+        WHERE notes.projectId = :projectId AND notes.deletedAt IS NULL
         ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
     """)
     fun getNotesByProjectId(projectId: String): Flow<List<NoteWithRelatedNames>>
@@ -86,7 +88,7 @@ interface NoteDao {
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
         LEFT JOIN tasks ON notes.taskId = tasks.id
-        WHERE notes.taskId = :taskId
+        WHERE notes.taskId = :taskId AND notes.deletedAt IS NULL
         ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
     """)
     fun getNotesByTaskId(taskId: String): Flow<List<NoteWithRelatedNames>>
@@ -99,10 +101,32 @@ interface NoteDao {
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
         LEFT JOIN tasks ON notes.taskId = tasks.id
-        WHERE notes.title LIKE '%' || :query || '%' OR notes.content LIKE '%' || :query || '%'
+        WHERE (notes.title LIKE '%' || :query || '%' OR notes.content LIKE '%' || :query || '%') AND notes.deletedAt IS NULL
         ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
     """)
     fun searchNotes(query: String): Flow<List<NoteWithRelatedNames>>
+
+    @Query("""
+        SELECT 
+            notes.*,
+            projects.name AS projectName,
+            tasks.taskName AS taskName
+        FROM notes
+        LEFT JOIN projects ON notes.projectId = projects.id
+        LEFT JOIN tasks ON notes.taskId = tasks.id
+        WHERE notes.deletedAt IS NOT NULL
+        ORDER BY notes.deletedAt DESC
+    """)
+    fun getDeletedNotesWithRelatedNames(): Flow<List<NoteWithRelatedNames>>
+
+    @Query("UPDATE notes SET deletedAt = :deletedAt WHERE id = :noteId")
+    suspend fun softDeleteNote(noteId: String, deletedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE notes SET deletedAt = NULL WHERE id = :noteId")
+    suspend fun restoreNote(noteId: String)
+
+    @Query("DELETE FROM notes WHERE deletedAt IS NOT NULL")
+    suspend fun emptyTrashNotes()
 
     @Query("UPDATE notes SET isPinned = :isPinned, lastEditedTime = :editedTime WHERE id = :noteId")
     suspend fun updatePinStatus(noteId: String, isPinned: Boolean, editedTime: Long = System.currentTimeMillis())

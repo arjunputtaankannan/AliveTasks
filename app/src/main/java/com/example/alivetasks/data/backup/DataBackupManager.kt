@@ -72,6 +72,8 @@ class DataBackupManager @Inject constructor(
                     put("startTime", t.startTime ?: "")
                     put("endTime", t.endTime ?: "")
                     put("rescheduleCount", t.rescheduleCount)
+                    put("recurrenceRule", t.recurrenceRule ?: "")
+                    put("deletedAt", t.deletedAt ?: JSONObject.NULL)
                     put("createdTime", t.createdTime)
                     put("lastEditedTime", t.lastEditedTime)
                 })
@@ -89,6 +91,7 @@ class DataBackupManager @Inject constructor(
                     put("colorHex", n.colorHex ?: "")
                     put("isPinned", n.isPinned)
                     put("isEncrypted", n.isEncrypted)
+                    put("deletedAt", n.deletedAt ?: JSONObject.NULL)
                     put("createdTime", n.createdTime)
                     put("lastEditedTime", n.lastEditedTime)
                 })
@@ -155,7 +158,9 @@ class DataBackupManager @Inject constructor(
                         subtasksJson = obj.optString("subtasksJson").ifBlank { null },
                         startTime = obj.optString("startTime").ifBlank { null },
                         endTime = obj.optString("endTime").ifBlank { null },
-                        rescheduleCount = obj.optInt("rescheduleCount", 0)
+                        rescheduleCount = obj.optInt("rescheduleCount", 0),
+                        recurrenceRule = obj.optString("recurrenceRule").ifBlank { null },
+                        deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null
                     )
                 )
             }
@@ -174,7 +179,8 @@ class DataBackupManager @Inject constructor(
                         isPinned = obj.optBoolean("isPinned", false),
                         isEncrypted = obj.optBoolean("isEncrypted", false),
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
-                        lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis())
+                        lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis()),
+                        deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null
                     )
                 )
             }
