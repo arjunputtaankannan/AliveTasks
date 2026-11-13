@@ -542,10 +542,12 @@ class MainViewModel @Inject constructor(
         startDate: String? = null,
         endDate: String? = null,
         startTime: String? = null,
-        endTime: String? = null
+        endTime: String? = null,
+        priority: String? = "MEDIUM",
+        status: String = "IN_PROGRESS"
     ) {
         viewModelScope.launch {
-            appRepository.createProject(name, description, colorHex, iconName, startDate, endDate, startTime, endTime)
+            appRepository.createProject(name, description, colorHex, iconName, startDate, endDate, startTime, endTime, priority, status)
         }
     }
 

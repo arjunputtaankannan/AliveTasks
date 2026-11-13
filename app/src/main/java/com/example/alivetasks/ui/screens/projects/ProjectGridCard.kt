@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.screens.projects
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,15 +18,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.ProjectWithStats
+import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.model.formatSchedule
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.theme.AppTheme
+import java.time.LocalDate
 
 @Composable
 fun ProjectGridCard(
     projectWithStats: ProjectWithStats,
     onClickProject: () -> Unit,
+    allTasks: List<TaskWithRelatedNames> = emptyList(),
+    todayDateStr: String = LocalDate.now().toString(),
     modifier: Modifier = Modifier
 ) {
     val colors = AppTheme.colors
@@ -47,8 +52,20 @@ fun ProjectGridCard(
         } else 0f
     }
 
-    val scheduleStr = remember(project.startDate, project.endDate) {
-        project.formatSchedule()
+    val today = remember(todayDateStr) {
+        try { LocalDate.parse(todayDateStr) } catch (_: Exception) { LocalDate.now() }
+    }
+
+    val projectTasks = remember(allTasks, project.id) {
+        allTasks.filter { it.task.projectId == project.id }
+    }
+
+    val health = remember(projectWithStats, projectTasks, todayDateStr) {
+        ProjectProductivityHelper.computeHealth(projectWithStats, projectTasks, todayDateStr)
+    }
+
+    val relativeTargetStr = remember(project.endDate, today) {
+        ProjectProductivityHelper.formatRelativeTargetDate(project.endDate, today)
     }
 
     Surface(
@@ -67,7 +84,7 @@ fun ProjectGridCard(
                 .padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Header Row: Icon container + Color accent dot / schedule
+            // Header Row: Icon container + Health indicator / target
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -89,27 +106,54 @@ fun ProjectGridCard(
                     }
                 }
 
-                if (parsedColor != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(10.dp)
-                            .background(parsedColor, CircleShape)
-                    )
-                } else if (scheduleStr != null) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = colors.cardSurfaceSubtle
-                    ) {
-                        Text(
-                            text = scheduleStr,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            color = colors.textMuted,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                // Health Badge or Target pill
+                when {
+                    health == ProjectHealth.AT_RISK -> {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color(0xFFEF4444).copy(alpha = 0.12f),
+                            border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Surface(shape = CircleShape, color = Color(0xFFEF4444), modifier = Modifier.size(5.dp)) {}
+                                Text(
+                                    text = "At Risk",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color(0xFFEF4444)
+                                )
+                            }
+                        }
+                    }
+                    relativeTargetStr != null -> {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.cardSurfaceSubtle
+                        ) {
+                            Text(
+                                text = relativeTargetStr,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = colors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    parsedColor != null -> {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(parsedColor, CircleShape)
                         )
                     }
                 }

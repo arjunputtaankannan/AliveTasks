@@ -51,6 +51,8 @@ import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.screens.TaskSheetContent
+import com.example.alivetasks.ui.screens.projects.ProjectHealth
+import com.example.alivetasks.ui.screens.projects.ProjectProductivityHelper
 import com.example.alivetasks.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -284,6 +286,7 @@ fun ProjectDetailSheet(
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddTask: () -> Unit,
+    onAddNote: (() -> Unit)? = null,
     onOpenNote: (NoteWithRelatedNames) -> Unit,
     onStartFocus: ((TaskWithRelatedNames) -> Unit)? = null,
     onToggleSubtask: ((String, String) -> Unit)? = null,
@@ -315,6 +318,21 @@ fun ProjectDetailSheet(
         allNotes.filter { it.note.projectId == project.id }
     }
 
+    val todayDateStr = remember { java.time.LocalDate.now().toString() }
+    val health = remember(projectWithStats, projectTasks, todayDateStr) {
+        ProjectProductivityHelper.computeHealth(projectWithStats, projectTasks, todayDateStr)
+    }
+    val priority = remember(project.priority, projectTasks) {
+        ProjectProductivityHelper.computeEffectivePriority(projectTasks, project.priority)
+    }
+    val overdueTasksCount = remember(projectTasks, todayDateStr) {
+        projectTasks.count {
+            it.task.status != UiConstants.TaskStatus.DONE &&
+            !it.task.dueStartDate.isNullOrBlank() &&
+            it.task.dueStartDate < todayDateStr
+        }
+    }
+
     val completedTasksCount = projectTasks.count { it.task.status == UiConstants.TaskStatus.DONE }
     val totalTasksCount = projectTasks.size
     val pendingTasksCount = totalTasksCount - completedTasksCount
@@ -344,10 +362,10 @@ fun ProjectDetailSheet(
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 4.dp)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(colors.dividerColor)
+                    .padding(top = 14.dp, bottom = 12.dp)
+                    .size(width = 40.dp, height = 4.5.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(colors.dividerColor.copy(alpha = 0.8f))
             )
         }
     ) {
@@ -446,85 +464,59 @@ fun ProjectDetailSheet(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 20.dp)
-                            .padding(bottom = 36.dp),
+                            .padding(top = 10.dp, bottom = 40.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Header Row: Theme icon + Name + Actions
+                        // Header Row: Prominent Theme icon + Name + Projects Tab Shortcut
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.Top
                         ) {
                             Row(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(13.dp),
                                     color = colors.cardSurfaceSubtle,
                                     border = colors.cardBorder,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(44.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = ProjectIcons.getIcon(project.iconName, project.name, project.description),
                                             contentDescription = null,
                                             tint = colors.textPrimary,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                     }
                                 }
-                                Column {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
                                         text = project.name,
                                         style = MaterialTheme.typography.titleLarge.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp,
+                                            fontSize = 21.sp,
                                             letterSpacing = (-0.3).sp
                                         ),
                                         color = colors.textPrimary,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
+
                                     if (!project.description.isNullOrBlank()) {
                                         Text(
                                             text = project.description,
-                                            style = MaterialTheme.typography.bodySmall,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp
+                                            ),
                                             color = colors.textSecondary,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
-                                    val scheduleStr = project.formatSchedule()
-                                    if (scheduleStr != null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = colors.cardSurfaceSubtle,
-                                            border = colors.cardBorder,
-                                            modifier = Modifier.padding(top = 4.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = ModernIcons.Clock,
-                                                    contentDescription = null,
-                                                    tint = colors.textSecondary,
-                                                    modifier = Modifier.size(11.dp)
-                                                )
-                                                Text(
-                                                    text = scheduleStr,
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = FontWeight.Medium,
-                                                        fontSize = 11.sp
-                                                    ),
-                                                    color = colors.textSecondary
-                                                )
-                                            }
-                                        }
                                     }
                                 }
                             }
@@ -536,6 +528,7 @@ fun ProjectDetailSheet(
                                     color = colors.cardSurfaceSubtle,
                                     border = BorderStroke(1.dp, colors.dividerColor),
                                     modifier = Modifier
+                                        .padding(start = 8.dp)
                                         .clip(RoundedCornerShape(14.dp))
                                         .clickable {
                                             onDismiss()
@@ -550,36 +543,165 @@ fun ProjectDetailSheet(
                                         Text(
                                             text = "Projects Tab",
                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = FontWeight.Bold,
                                                 fontSize = 11.sp
                                             ),
-                                            color = colors.textSecondary
-                                        )
-                                        Icon(
-                                            imageVector = ModernIcons.ChevronRight,
-                                            contentDescription = null,
-                                            tint = colors.textSecondary,
-                                            modifier = Modifier.size(12.dp)
+                                            color = colors.textPrimary
                                         )
                                     }
                                 }
                             }
                         }
 
-                        // Stats row (3 metric cards: Completed | Remaining | Notes)
+                        // Badges Row: Project Status + Health Status + Priority + Schedule
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Project Status Badge (Not Started / In Progress / On Hold / Done)
+                            val (statusLabel, statusColor) = when (project.status.uppercase()) {
+                                "NOT_STARTED" -> "Not Started" to Color(0xFF94A3B8)
+                                "ON_HOLD" -> "On Hold" to Color(0xFFF59E0B)
+                                "DONE" -> "Done" to Color(0xFF10B981)
+                                else -> "In Progress" to Color(0xFF3B82F6)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = statusColor.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Surface(shape = CircleShape, color = statusColor, modifier = Modifier.size(5.dp)) {}
+                                    Text(
+                                        text = statusLabel,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp),
+                                        color = statusColor
+                                    )
+                                }
+                            }
+
+                            // Health badge: On Track is Blue, Done is Green, At Risk is Red
+                            when (health) {
+                                ProjectHealth.AT_RISK -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFFEF4444).copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.35f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Surface(shape = CircleShape, color = Color(0xFFEF4444), modifier = Modifier.size(5.dp)) {}
+                                            Text("At Risk", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp), color = Color(0xFFEF4444))
+                                        }
+                                    }
+                                }
+                                ProjectHealth.COMPLETED -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFF10B981).copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.30f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(ModernIcons.Check, contentDescription = null, tint = Color(0xFF10B981), modifier = Modifier.size(10.dp))
+                                            Text("Completed", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp), color = Color(0xFF10B981))
+                                        }
+                                    }
+                                }
+                                ProjectHealth.ON_TRACK -> {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFF3B82F6).copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, Color(0xFF3B82F6).copy(alpha = 0.28f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Surface(shape = CircleShape, color = Color(0xFF3B82F6), modifier = Modifier.size(5.dp)) {}
+                                            Text("On Track", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.5.sp), color = Color(0xFF3B82F6))
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Priority chip
+                            val (prioBg, prioColor) = when (priority) {
+                                UiConstants.Priority.HIGH -> Color(0xFFEF4444).copy(alpha = 0.12f) to Color(0xFFEF4444)
+                                UiConstants.Priority.MEDIUM -> Color(0xFFF59E0B).copy(alpha = 0.12f) to Color(0xFFF59E0B)
+                                else -> Color(0xFF3B82F6).copy(alpha = 0.12f) to Color(0xFF3B82F6)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = prioBg,
+                                border = BorderStroke(1.dp, prioColor.copy(alpha = 0.25f))
+                            ) {
+                                Text(
+                                    text = priority,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
+                                    color = prioColor,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                )
+                            }
+
+                            // Schedule if present
+                            val scheduleStr = project.formatSchedule()
+                            if (scheduleStr != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = colors.cardSurfaceSubtle,
+                                    border = colors.cardBorder
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = ModernIcons.Clock,
+                                            contentDescription = null,
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(11.dp)
+                                        )
+                                        Text(
+                                            text = scheduleStr,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 10.5.sp
+                                            ),
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Stats row (Completed | Remaining | Overdue? | Notes)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(16.dp),
                                 color = colors.cardSurfaceSubtle
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
                                         "Completed",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = colors.textSecondary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -595,10 +717,10 @@ fun ProjectDetailSheet(
                                 shape = RoundedCornerShape(16.dp),
                                 color = colors.cardSurfaceSubtle
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
                                         "Remaining",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = colors.textSecondary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -609,15 +731,37 @@ fun ProjectDetailSheet(
                                     )
                                 }
                             }
+                            if (overdueTasksCount > 0) {
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color(0xFFEF4444).copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.30f))
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            "Overdue",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFEF4444)
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            "$overdueTasksCount",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = Color(0xFFEF4444)
+                                        )
+                                    }
+                                }
+                            }
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(16.dp),
                                 color = colors.cardSurfaceSubtle
                             ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
+                                Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
                                         "Notes",
-                                        style = MaterialTheme.typography.labelSmall,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = colors.textSecondary
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
@@ -630,34 +774,71 @@ fun ProjectDetailSheet(
                             }
                         }
 
-                        // Progress bar
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // Progress row with Circular Indicator
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = colors.cardSurfaceSubtle,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Progress",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textSecondary
-                                )
-                                Text(
-                                    text = "${(animProgress * 100).toInt()}% done",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.textPrimary
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { animProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = colors.actionPillBackground,
-                                trackColor = colors.cardSurfaceSubtle,
-                                drawStopIndicator = {}
-                            )
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(46.dp)) {
+                                    CircularProgressIndicator(
+                                        progress = { animProgress },
+                                        strokeWidth = 4.dp,
+                                        color = when (health) {
+                                            ProjectHealth.AT_RISK -> Color(0xFFEF4444)
+                                            ProjectHealth.COMPLETED -> Color(0xFF10B981)
+                                            else -> colors.actionPillBackground
+                                        },
+                                        trackColor = colors.cardBackground,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Text(
+                                        text = "${(animProgress * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 11.sp),
+                                        color = colors.textPrimary
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Overall Progress",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.textPrimary
+                                        )
+                                        Text(
+                                            text = "$completedTasksCount of $totalTasksCount done",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.textMuted
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    LinearProgressIndicator(
+                                        progress = { animProgress },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                        color = when (health) {
+                                            ProjectHealth.AT_RISK -> Color(0xFFEF4444)
+                                            ProjectHealth.COMPLETED -> Color(0xFF10B981)
+                                            else -> colors.actionPillBackground
+                                        },
+                                        trackColor = colors.cardBackground,
+                                        drawStopIndicator = {}
+                                    )
+                                }
+                            }
                         }
 
                         HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
@@ -721,22 +902,78 @@ fun ProjectDetailSheet(
                                 }
                             } else {
                                 projectTasks.forEach { taskWithProject ->
-                                    TaskCardItem(
-                                        taskWithProject = taskWithProject,
-                                        onStatusToggle = onTaskStatusChange,
-                                        onClick = { inlineTask = taskWithProject },
-                                        onStartFocus = onStartFocus,
-                                        onToggleSubtask = onToggleSubtask
-                                    )
+                                    val task = taskWithProject.task
+                                    val isTaskOverdue = task.status != UiConstants.TaskStatus.DONE &&
+                                            !task.dueStartDate.isNullOrBlank() &&
+                                            task.dueStartDate < todayDateStr
+
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        if (isTaskOverdue) {
+                                            // Overdue Banner styled cleanly like Home Screen Overdue Banner
+                                            val overdueBg = if (colors.isDark) Color(0xFF2C1E20) else Color(0xFFFEF2F2)
+                                            val overdueBorderColor = if (colors.isDark) Color(0xFFEF4444).copy(alpha = 0.35f) else Color(0xFFFCA5A5).copy(alpha = 0.65f)
+                                            val overdueTextColor = if (colors.isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
+
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = overdueBg,
+                                                border = BorderStroke(1.dp, overdueBorderColor),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(bottom = 6.dp)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = Color(0xFFEF4444).copy(alpha = 0.16f),
+                                                        modifier = Modifier.size(18.dp)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Icon(
+                                                                imageVector = ModernIcons.Zap,
+                                                                contentDescription = null,
+                                                                tint = Color(0xFFEF4444),
+                                                                modifier = Modifier.size(11.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    Text(
+                                                        text = "Task Overdue • Due ${task.dueStartDate ?: "past"}",
+                                                        style = MaterialTheme.typography.labelSmall.copy(
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 11.sp
+                                                        ),
+                                                        color = overdueTextColor
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        TaskCardItem(
+                                            taskWithProject = taskWithProject,
+                                            onStatusToggle = onTaskStatusChange,
+                                            onClick = { inlineTask = taskWithProject },
+                                            onStartFocus = onStartFocus,
+                                            onToggleSubtask = onToggleSubtask
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         // Notes Section
-                        if (projectNotes.isNotEmpty()) {
-                            HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
+                        HorizontalDivider(color = colors.dividerColor, thickness = 1.dp)
 
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
                                     text = "NOTES (${projectNotes.size})",
                                     style = MaterialTheme.typography.labelMedium.copy(
@@ -746,6 +983,54 @@ fun ProjectDetailSheet(
                                     color = colors.textPrimary
                                 )
 
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = colors.secondaryPillBackground,
+                                    border = colors.secondaryPillBorder,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            if (onAddNote != null) {
+                                                onAddNote()
+                                            } else {
+                                                mainViewModel?.createNote("New Note", "", projectId = project.id)
+                                            }
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            ModernIcons.Sparkle,
+                                            contentDescription = null,
+                                            tint = colors.textPrimary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            "Add Note",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (projectNotes.isEmpty()) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = colors.cardSurfaceSubtle
+                                ) {
+                                    Text(
+                                        text = "No notes linked to this project yet",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textMuted,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                }
+                            } else {
                                 projectNotes.forEach { noteWithRelated ->
                                     NoteCardItem(
                                         noteWithRelated = noteWithRelated,

@@ -385,6 +385,14 @@ fun HomeScreen(
                     onAddNewTask()
                 }
             },
+            onAddNote = {
+                val projId = selectedProjectForDetails?.project?.id
+                selectedProjectForDetails = null
+                if (projId != null) {
+                    mainViewModel.createNote("New Note", "", projectId = projId)
+                    mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
+                }
+            },
             onOpenNote = { note ->
                 selectedProjectForDetails = null
                 activeReadNote = note

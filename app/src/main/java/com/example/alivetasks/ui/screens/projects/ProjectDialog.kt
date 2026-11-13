@@ -6,7 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.DateUtils
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.theme.AppTheme
@@ -31,7 +35,7 @@ import java.util.Locale
 fun ProjectDialog(
     projectToEdit: Project?,
     onDismiss: () -> Unit,
-    onSave: (name: String, description: String?, colorHex: String?, iconName: String?, startDate: String?, endDate: String?, startTime: String?, endTime: String?) -> Unit
+    onSave: (name: String, description: String?, colorHex: String?, iconName: String?, startDate: String?, endDate: String?, startTime: String?, endTime: String?, priority: String?, status: String) -> Unit
 ) {
     val colors = AppTheme.colors
     val context = LocalContext.current
@@ -40,13 +44,18 @@ fun ProjectDialog(
     var selectedIconId by remember {
         mutableStateOf(projectToEdit?.iconName ?: ProjectIcons.ALL[0].id)
     }
+    var priority by remember {
+        mutableStateOf(projectToEdit?.priority ?: UiConstants.Priority.MEDIUM)
+    }
+    var status by remember {
+        mutableStateOf(projectToEdit?.status ?: "IN_PROGRESS")
+    }
     var startDate by remember { mutableStateOf(projectToEdit?.startDate) }
     var endDate by remember { mutableStateOf(projectToEdit?.endDate) }
     var startTime by remember { mutableStateOf(projectToEdit?.startTime) }
     var endTime by remember { mutableStateOf(projectToEdit?.endTime) }
 
-    var showStartDatePicker by remember { mutableStateOf(false) }
-    var showEndDatePicker by remember { mutableStateOf(false) }
+    var showDateRangePicker by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -60,6 +69,7 @@ fun ProjectDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Name
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -80,6 +90,7 @@ fun ProjectDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Description
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -96,12 +107,104 @@ fun ProjectDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Project Status Selection
+                Text(
+                    text = "Project Status",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        Triple("NOT_STARTED", "Not Started", Color(0xFF94A3B8)),
+                        Triple("IN_PROGRESS", "In Progress", Color(0xFF3B82F6)),
+                        Triple("ON_HOLD", "On Hold", Color(0xFFF59E0B)),
+                        Triple("DONE", "Done", Color(0xFF10B981))
+                    ).forEach { (statusVal, statusLabel, statusColor) ->
+                        val isSelected = status.equals(statusVal, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isSelected) statusColor.copy(alpha = 0.16f) else colors.cardSurfaceSubtle,
+                            border = BorderStroke(1.dp, if (isSelected) statusColor else colors.dividerColor.copy(alpha = 0.3f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { status = statusVal }
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                Text(
+                                    text = statusLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    color = if (isSelected) statusColor else colors.textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Priority Selection
+                Text(
+                    text = "Project Priority",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        Triple(UiConstants.Priority.HIGH, "High", Color(0xFFEF4444)),
+                        Triple(UiConstants.Priority.MEDIUM, "Medium", Color(0xFFF59E0B)),
+                        Triple(UiConstants.Priority.LOW, "Low", Color(0xFF3B82F6))
+                    ).forEach { (prioVal, prioLabel, prioColor) ->
+                        val isSelected = priority.equals(prioVal, ignoreCase = true)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) prioColor.copy(alpha = 0.16f) else colors.cardSurfaceSubtle,
+                            border = BorderStroke(1.dp, if (isSelected) prioColor else colors.dividerColor.copy(alpha = 0.3f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { priority = prioVal }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isSelected) prioColor else colors.textMuted,
+                                    modifier = Modifier.size(6.dp)
+                                ) {}
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = prioLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.5.sp
+                                    ),
+                                    color = if (isSelected) prioColor else colors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Project Icon
                 Text(
                     text = "Project Icon",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.textSecondary
                 )
-
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -129,193 +232,95 @@ fun ProjectDialog(
                     }
                 }
 
-                // Project Timeline / Schedule Section (Multi-Day & Time support)
+                // Unified Single Input Box for Date Range & Time Picker
+                Text(
+                    text = "Project Timeline & Hours",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textSecondary
+                )
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = colors.cardSurfaceSubtle,
                     border = colors.cardBorder,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { showDateRangePicker = true }
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = colors.cardBackground,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = ModernIcons.Calendar,
+                                        contentDescription = null,
+                                        tint = if (startDate != null) colors.actionPillBackground else colors.textSecondary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                val hasDates = startDate != null || endDate != null
+                                val summary = when {
+                                    startDate != null && endDate != null && startDate == endDate -> {
+                                        val timeStr = if (startTime != null && endTime != null) " • $startTime – $endTime" else ""
+                                        "$startDate$timeStr"
+                                    }
+                                    startDate != null && endDate != null -> {
+                                        val timeStr = if (startTime != null && endTime != null) " ($startTime – $endTime)" else ""
+                                        "$startDate – $endDate$timeStr"
+                                    }
+                                    startDate != null -> "From $startDate"
+                                    endDate != null -> "Until $endDate"
+                                    else -> "Tap to set date range & hours"
+                                }
+                                Text(
+                                    text = if (hasDates) "Timeline" else "Date Range & Time",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = colors.textMuted
+                                )
+                                Text(
+                                    text = summary,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = if (hasDates) FontWeight.SemiBold else FontWeight.Normal
+                                    ),
+                                    color = if (hasDates) colors.textPrimary else colors.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        if (startDate != null || endDate != null || startTime != null || endTime != null) {
+                            IconButton(
+                                onClick = {
+                                    startDate = null
+                                    endDate = null
+                                    startTime = null
+                                    endTime = null
+                                },
+                                modifier = Modifier.size(26.dp)
                             ) {
                                 Icon(
-                                    imageVector = ModernIcons.Calendar,
-                                    contentDescription = null,
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier.size(13.dp)
+                                    imageVector = Icons.Default.Clear,
+                                    contentDescription = "Clear",
+                                    tint = colors.textMuted,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                                Text(
-                                    text = "PROJECT SCHEDULE",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 0.5.sp
-                                    ),
-                                    color = colors.textSecondary
-                                )
-                            }
-
-                            if (startDate != null || endDate != null || startTime != null || endTime != null) {
-                                Text(
-                                    text = "Clear",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp
-                                    ),
-                                    color = Color(0xFFEF4444),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            startDate = null
-                                            endDate = null
-                                            startTime = null
-                                            endTime = null
-                                        }
-                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-
-                        // Dates row: Start Date & End Date
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Start Date
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (startDate != null) colors.actionPillBackground.copy(alpha = 0.12f) else colors.cardBackground,
-                                border = if (startDate != null) BorderStroke(1.dp, colors.actionPillBackground) else colors.cardBorder,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { showStartDatePicker = true }
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = "Start Date",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = colors.textMuted
-                                    )
-                                    val startDisplay = startDate?.let { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it)) } ?: "Set Date"
-                                    Text(
-                                        text = startDisplay,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (startDate != null) colors.textPrimary else colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            // End Date
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (endDate != null) colors.actionPillBackground.copy(alpha = 0.12f) else colors.cardBackground,
-                                border = if (endDate != null) BorderStroke(1.dp, colors.actionPillBackground) else colors.cardBorder,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { showEndDatePicker = true }
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = "End Date",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = colors.textMuted
-                                    )
-                                    val endDisplay = endDate?.let { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it)) } ?: "Set Date"
-                                    Text(
-                                        text = endDisplay,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (endDate != null) colors.textPrimary else colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-
-                        // Times row: Start Time & End Time
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Start Time
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (startTime != null) colors.actionPillBackground.copy(alpha = 0.12f) else colors.cardBackground,
-                                border = if (startTime != null) BorderStroke(1.dp, colors.actionPillBackground) else colors.cardBorder,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        val cal = Calendar.getInstance()
-                                        val defaultH = startTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: cal.get(Calendar.HOUR_OF_DAY)
-                                        val defaultM = startTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: 0
-                                        TimePickerDialog(context, { _, hourOfDay, minute ->
-                                            startTime = String.format(Locale.US, "%02d:%02d", hourOfDay, minute)
-                                        }, defaultH, defaultM, false).show()
-                                    }
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = "Start Time",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = colors.textMuted
-                                    )
-                                    Text(
-                                        text = startTime ?: "Set Time",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (startTime != null) colors.textPrimary else colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-
-                            // End Time
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (endTime != null) colors.actionPillBackground.copy(alpha = 0.12f) else colors.cardBackground,
-                                border = if (endTime != null) BorderStroke(1.dp, colors.actionPillBackground) else colors.cardBorder,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        val cal = Calendar.getInstance()
-                                        val defaultH = endTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: ((cal.get(Calendar.HOUR_OF_DAY) + 1) % 24)
-                                        val defaultM = endTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: 0
-                                        TimePickerDialog(context, { _, hourOfDay, minute ->
-                                            endTime = String.format(Locale.US, "%02d:%02d", hourOfDay, minute)
-                                        }, defaultH, defaultM, false).show()
-                                    }
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                    Text(
-                                        text = "End Time",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = colors.textMuted
-                                    )
-                                    Text(
-                                        text = endTime ?: "Set Time",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (endTime != null) colors.textPrimary else colors.textMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
                             }
                         }
                     }
@@ -333,7 +338,7 @@ fun ProjectDialog(
                             nameError = "Project name cannot be empty"
                             return@clickable
                         }
-                        onSave(name.trim(), description.ifBlank { null }, null, selectedIconId, startDate, endDate, startTime, endTime)
+                        onSave(name.trim(), description.ifBlank { null }, null, selectedIconId, startDate, endDate, startTime, endTime, priority, status)
                     }
             ) {
                 Text(
@@ -353,53 +358,116 @@ fun ProjectDialog(
         shape = RoundedCornerShape(22.dp)
     )
 
-    if (showStartDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = startDate?.let { DateUtils.parseUTCStringToMillis(it) } ?: System.currentTimeMillis()
+    // Unified Date Range & Time Dialog
+    if (showDateRangePicker) {
+        val dateRangePickerState = rememberDateRangePickerState(
+            initialSelectedStartDateMillis = startDate?.let { DateUtils.parseUTCStringToMillis(it) } ?: System.currentTimeMillis(),
+            initialSelectedEndDateMillis = endDate?.let { DateUtils.parseUTCStringToMillis(it) } ?: System.currentTimeMillis()
         )
-        DatePickerDialog(
-            onDismissRequest = { showStartDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    val picked = datePickerState.selectedDateMillis
-                    startDate = DateUtils.formatMillisToUTCString(picked)
-                    showStartDatePicker = false
-                }) {
-                    Text("OK", color = colors.actionPillBackground)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showStartDatePicker = false }) {
-                    Text("Cancel", color = colors.textSecondary)
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
 
-    if (showEndDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = endDate?.let { DateUtils.parseUTCStringToMillis(it) } ?: (startDate?.let { DateUtils.parseUTCStringToMillis(it) } ?: System.currentTimeMillis())
-        )
-        DatePickerDialog(
-            onDismissRequest = { showEndDatePicker = false },
+        AlertDialog(
+            onDismissRequest = { showDateRangePicker = false },
+            title = {
+                Text(
+                    text = "Select Date Range & Time",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(modifier = Modifier.height(300.dp)) {
+                        DateRangePicker(
+                            state = dateRangePickerState,
+                            title = null,
+                            headline = null,
+                            showModeToggle = false
+                        )
+                    }
+
+                    // Optional Time Row
+                    HorizontalDivider(color = colors.dividerColor.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val cal = Calendar.getInstance()
+                                    val defaultH = startTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: cal.get(Calendar.HOUR_OF_DAY)
+                                    val defaultM = startTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: 0
+                                    TimePickerDialog(context, { _, hourOfDay, minute ->
+                                        startTime = String.format(Locale.US, "%02d:%02d", hourOfDay, minute)
+                                    }, defaultH, defaultM, false).show()
+                                }
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                Text("Start Time", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = colors.textMuted)
+                                Text(
+                                    startTime ?: "Set Time",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (startTime != null) colors.textPrimary else colors.textMuted
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colors.cardSurfaceSubtle,
+                            border = colors.cardBorder,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val cal = Calendar.getInstance()
+                                    val defaultH = endTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: ((cal.get(Calendar.HOUR_OF_DAY) + 1) % 24)
+                                    val defaultM = endTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: 0
+                                    TimePickerDialog(context, { _, hourOfDay, minute ->
+                                        endTime = String.format(Locale.US, "%02d:%02d", hourOfDay, minute)
+                                    }, defaultH, defaultM, false).show()
+                                }
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                Text("End Time", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = colors.textMuted)
+                                Text(
+                                    endTime ?: "Set Time",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (endTime != null) colors.textPrimary else colors.textMuted
+                                )
+                            }
+                        }
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    val picked = datePickerState.selectedDateMillis
-                    endDate = DateUtils.formatMillisToUTCString(picked)
-                    showEndDatePicker = false
+                    dateRangePickerState.selectedStartDateMillis?.let {
+                        startDate = DateUtils.formatMillisToUTCString(it)
+                    }
+                    dateRangePickerState.selectedEndDateMillis?.let {
+                        endDate = DateUtils.formatMillisToUTCString(it)
+                    }
+                    showDateRangePicker = false
                 }) {
-                    Text("OK", color = colors.actionPillBackground)
+                    Text("Apply", color = colors.actionPillBackground, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showEndDatePicker = false }) {
+                TextButton(onClick = { showDateRangePicker = false }) {
                     Text("Cancel", color = colors.textSecondary)
                 }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
+            },
+            containerColor = colors.cardBackground,
+            shape = RoundedCornerShape(22.dp)
+        )
     }
 }

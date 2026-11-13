@@ -19,6 +19,8 @@ data class Project(
     val endDate: String? = null,
     val startTime: String? = null,
     val endTime: String? = null,
+    val priority: String? = "MEDIUM",
+    val status: String = "IN_PROGRESS",
     val createdTime: Long = System.currentTimeMillis(),
     val lastEditedTime: Long = System.currentTimeMillis()
 )

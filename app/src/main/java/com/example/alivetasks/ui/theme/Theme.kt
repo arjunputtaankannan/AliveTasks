@@ -66,15 +66,15 @@ data class AppColors(
 
 val LightAppColors = AppColors(
     isDark = false,
-    screenBackground = LightBackground, // Warm Oatmeal #EDE8E2
-    cardBackground = LightSurface,       // Crisp White #FFFFFF
-    cardSurfaceSubtle = Color(0xFFF3EFEA),
-    cardBorder = BorderStroke(1.dp, Color.Black.copy(alpha = 0.07f)),
+    screenBackground = LightBackground, // Modern Clean Neutral #F8F9FA
+    cardBackground = LightSurface,       // Crisp Pure White #FFFFFF
+    cardSurfaceSubtle = Color(0xFFF1F3F5),
+    cardBorder = BorderStroke(1.dp, Color(0xFFE5E7EB)),
     textPrimary = LightOnBackground,     // Dark Charcoal #19181B
-    textSecondary = LightOnSurfaceVariant, // Muted #6B6870
+    textSecondary = LightOnSurfaceVariant, // Muted #5F6368
     textMuted = Color(0xFF8E8B92),
     circleButtonBackground = Color.White,
-    circleButtonBorder = BorderStroke(1.dp, Color.Black.copy(alpha = 0.08f)),
+    circleButtonBorder = BorderStroke(1.dp, Color(0xFFE5E7EB)),
     circleButtonTint = Color(0xFF19191C),
     actionPillBackground = Color(0xFF19191C), // Signature dark charcoal capsule in Light theme
     actionPillContent = Color.White,
@@ -82,11 +82,11 @@ val LightAppColors = AppColors(
     actionPillSubtleBadgeBg = Color.White.copy(alpha = 0.18f),
     actionPillSubtleBadgeText = Color.White,
     secondaryPillBackground = Color.White,
-    secondaryPillBorder = BorderStroke(1.dp, Color.Black.copy(alpha = 0.07f)),
+    secondaryPillBorder = BorderStroke(1.dp, Color(0xFFE5E7EB)),
     secondaryPillText = Color(0xFF19181B),
-    secondaryPillTextMuted = Color(0xFF6B6870),
-    dashedBorderColor = Color.Black.copy(alpha = 0.18f),
-    dividerColor = Color.Black.copy(alpha = 0.08f)
+    secondaryPillTextMuted = Color(0xFF5F6368),
+    dashedBorderColor = Color.Black.copy(alpha = 0.14f),
+    dividerColor = Color(0xFFE5E7EB)
 )
 
 val DarkAppColors = AppColors(

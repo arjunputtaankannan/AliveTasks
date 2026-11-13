@@ -751,7 +751,7 @@ object ModernIcons {
     }
 
     /**
-     * Modern Trash / Delete Icon
+     * Modern Trash / Delete Icon (Refined minimalist design with crisp geometry)
      */
     val Trash: ImageVector by lazy {
         ImageVector.Builder(
@@ -761,25 +761,34 @@ object ModernIcons {
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round) {
-                moveTo(4f, 6.5f); lineTo(20f, 6.5f)
+            // Top lid bar
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round) {
+                moveTo(4.5f, 6.5f); lineTo(19.5f, 6.5f)
             }
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(9f, 4f); lineTo(15f, 4f)
+            // Lid handle
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(9.5f, 6.5f)
+                lineTo(9.5f, 4.2f)
+                curveTo(9.5f, 3.8f, 9.8f, 3.5f, 10.2f, 3.5f)
+                lineTo(13.8f, 3.5f)
+                curveTo(14.2f, 3.5f, 14.5f, 3.8f, 14.5f, 4.2f)
+                lineTo(14.5f, 6.5f)
             }
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.0f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+            // Can outline
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.7f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
                 moveTo(6.5f, 6.5f)
-                lineTo(7.5f, 18.5f)
-                curveTo(7.6f, 19.8f, 8.8f, 20.8f, 10.1f, 20.8f)
-                lineTo(13.9f, 20.8f)
-                curveTo(15.2f, 20.8f, 16.4f, 19.8f, 16.5f, 18.5f)
+                lineTo(7.4f, 18.2f)
+                curveTo(7.5f, 19.5f, 8.6f, 20.5f, 9.9f, 20.5f)
+                lineTo(14.1f, 20.5f)
+                curveTo(15.4f, 20.5f, 16.5f, 19.5f, 16.6f, 18.2f)
                 lineTo(17.5f, 6.5f)
             }
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
-                moveTo(10f, 10.5f); lineTo(10f, 16.5f)
+            // Inner ribs
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round) {
+                moveTo(10.2f, 10.2f); lineTo(10.2f, 16.5f)
             }
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.9f, strokeLineCap = StrokeCap.Round) {
-                moveTo(14f, 10.5f); lineTo(14f, 16.5f)
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round) {
+                moveTo(13.8f, 10.2f); lineTo(13.8f, 16.5f)
             }
         }.build()
     }

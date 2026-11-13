@@ -55,7 +55,9 @@ class AppRepository @Inject constructor(
         startDate: String? = null,
         endDate: String? = null,
         startTime: String? = null,
-        endTime: String? = null
+        endTime: String? = null,
+        priority: String? = "MEDIUM",
+        status: String = "IN_PROGRESS"
     ): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
@@ -67,6 +69,8 @@ class AppRepository @Inject constructor(
             endDate = endDate,
             startTime = startTime,
             endTime = endTime,
+            priority = priority ?: "MEDIUM",
+            status = status,
             createdTime = System.currentTimeMillis(),
             lastEditedTime = System.currentTimeMillis()
         )

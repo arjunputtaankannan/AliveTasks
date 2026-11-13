@@ -12,14 +12,14 @@ val SecondaryEmeraldDark = Color(0xFF34D399)
 val TertiaryAmber = Color(0xFFD97706)      // Warm Amber
 val TertiaryAmberDark = Color(0xFFFBBF24)
 
-// Light Theme Neutrals (Warm Oatmeal & Crisp White matching reference design)
-val LightBackground = Color(0xFFEDE8E2)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE4DFD7)
+// Light Theme Neutrals (Crisp Modern Clean White / Slate matching standard Material 3 / iOS clean look)
+val LightBackground = Color(0xFFF8F9FA)      // Clean modern light background
+val LightSurface = Color(0xFFFFFFFF)         // Pure white cards
+val LightSurfaceVariant = Color(0xFFF1F3F5)  // Clean subtle secondary container
 val LightOnBackground = Color(0xFF19181B)
 val LightOnSurface = Color(0xFF19181B)
-val LightOnSurfaceVariant = Color(0xFF6B6870)
-val LightOutline = Color(0xFFD4CFC7)
+val LightOnSurfaceVariant = Color(0xFF5F6368)
+val LightOutline = Color(0xFFE2E4E8)
 val LightPrimaryContainer = Color(0xFFEEF2FF)
 val LightOnPrimaryContainer = Color(0xFF3730A3)
 
