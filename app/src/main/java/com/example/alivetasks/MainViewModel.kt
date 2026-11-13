@@ -589,6 +589,12 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun upsertNoteDraft(note: Note) {
+        viewModelScope.launch {
+            appRepository.upsertNoteDraft(note)
+        }
+    }
+
     fun toggleNotePinned(noteId: String, isPinned: Boolean) {
         viewModelScope.launch {
             appRepository.toggleNotePinned(noteId, isPinned)

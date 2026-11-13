@@ -9,6 +9,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.*
@@ -32,6 +35,7 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.ui.theme.blendColors
 import com.example.alivetasks.util.RecurrenceHelper
@@ -542,7 +546,7 @@ fun NoteCardItem(
                 Surface(
                     shape = CircleShape,
                     color = if (note.isPinned) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        NotesTokens.HeartActive.copy(alpha = 0.16f)
                     } else {
                         Color.Transparent
                     },
@@ -553,9 +557,9 @@ fun NoteCardItem(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Icon(
-                            imageVector = ModernIcons.Pin,
-                            contentDescription = if (note.isPinned) "Unpin Note" else "Pin Note",
-                            tint = if (note.isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                        imageVector = if (note.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (note.isPinned) "Remove from favorites" else "Add to favorites",
+                        tint = if (note.isPinned) NotesTokens.HeartActive else NotesTokens.HeartInactive,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -702,7 +706,7 @@ fun NoteCardItem(
         onDismiss = { showContextMenu = false },
         actions = buildList {
             add(LongPressMenuAction("Edit") { showContextMenu = false; onClick() })
-            add(LongPressMenuAction(if (note.isPinned) "Unpin" else "Pin") {
+            add(LongPressMenuAction(if (note.isPinned) "Remove from favorites" else "Add to favorites") {
                 showContextMenu = false
                 onTogglePin(note.id, !note.isPinned)
             })

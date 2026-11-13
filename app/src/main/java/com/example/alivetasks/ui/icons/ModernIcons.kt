@@ -343,6 +343,37 @@ object ModernIcons {
         }.build()
     }
 
+    /** Two-star sparkle mark used by the shared bottom dock assistant button. */
+    val Sparkles: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Sparkles",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.White),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(9.5f, 3.5f)
+                curveTo(10.2f, 8.4f, 11.6f, 9.8f, 16.5f, 10.5f)
+                curveTo(11.6f, 11.2f, 10.2f, 12.6f, 9.5f, 17.5f)
+                curveTo(8.8f, 12.6f, 7.4f, 11.2f, 2.5f, 10.5f)
+                curveTo(7.4f, 9.8f, 8.8f, 8.4f, 9.5f, 3.5f)
+                close()
+                moveTo(19f, 14f)
+                curveTo(19.4f, 16.5f, 20.2f, 17.3f, 22.5f, 17.7f)
+                curveTo(20.2f, 18.1f, 19.4f, 18.9f, 19f, 21.5f)
+                curveTo(18.6f, 18.9f, 17.8f, 18.1f, 15.5f, 17.7f)
+                curveTo(17.8f, 17.3f, 18.6f, 16.5f, 19f, 14f)
+                close()
+            }
+        }.build()
+    }
+
     /**
      * Modern Stylus / Pen Nib (Things 3 / Craft style task & thought creation)
      */

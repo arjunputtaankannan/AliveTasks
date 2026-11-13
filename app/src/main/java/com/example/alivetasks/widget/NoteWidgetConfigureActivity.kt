@@ -16,7 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -169,7 +169,7 @@ class NoteWidgetConfigureActivity : ComponentActivity() {
                                         // Individual Notes
                                         items(notesList, key = { it.note.id }) { noteItem ->
                                             val note = noteItem.note
-                                            val title = if (note.title.isBlank()) "Untitled Note" else note.title
+                                            val title = if (note.isEncrypted) "Locked note" else if (note.title.isBlank()) "Untitled Note" else note.title
 
                                             Surface(
                                                 modifier = Modifier
@@ -194,8 +194,8 @@ class NoteWidgetConfigureActivity : ComponentActivity() {
                                                         ) {
                                                             if (note.isPinned) {
                                                                 Icon(
-                                                                    imageVector = Icons.Default.PushPin,
-                                                                    contentDescription = "Pinned",
+                                                                    imageVector = Icons.Default.Favorite,
+                                                                    contentDescription = "Favorite",
                                                                     tint = MaterialTheme.colorScheme.primary,
                                                                     modifier = Modifier.size(16.dp)
                                                                 )
@@ -235,7 +235,7 @@ class NoteWidgetConfigureActivity : ComponentActivity() {
                                                         }
                                                     }
 
-                                                    if (note.content.isNotBlank()) {
+                                                    if (!note.isEncrypted && note.content.isNotBlank()) {
                                                         Spacer(modifier = Modifier.height(6.dp))
                                                         Text(
                                                             text = note.content,

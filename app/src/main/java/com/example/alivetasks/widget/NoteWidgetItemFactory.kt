@@ -74,11 +74,14 @@ class NoteWidgetItemFactory(
 
         val noteItem = notesList[position]
         val note = noteItem.note
-        val title = if (note.title.isBlank()) "Untitled Note" else note.title
-        val projectBadge = if (noteItem.projectName != null) " [📁 ${noteItem.projectName}]" else ""
-        val pinBadge = if (note.isPinned) "📌 " else ""
-
-        val displayText = "$pinBadge$title$projectBadge\n${note.content}"
+        val displayText = if (note.isEncrypted) {
+            "🔒 Locked note"
+        } else {
+            val title = if (note.title.isBlank()) "Untitled Note" else note.title
+            val projectBadge = if (noteItem.projectName != null) " [📁 ${noteItem.projectName}]" else ""
+            val favoriteBadge = if (note.isPinned) "♥ " else ""
+            "$favoriteBadge$title$projectBadge\n${note.content}"
+        }
         views.setTextViewText(R.id.widget_note_item_text, displayText)
 
         val fillInIntent = Intent(context, MainActivity::class.java).apply {

@@ -432,6 +432,26 @@ class AppRepository @Inject constructor(
         notifyNoteWidgetsChanged()
     }
 
+    suspend fun upsertNoteDraft(note: Note) = withContext(Dispatchers.IO) {
+        val saved = note.copy(lastEditedTime = System.currentTimeMillis())
+        if (noteDao.getNoteByIdDirect(saved.id) == null) noteDao.insertNote(saved) else noteDao.updateNote(saved)
+        if (saved.reminderTimeMillis != null) {
+            val projectName = saved.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = saved.id,
+                taskTitle = saved.title,
+                priority = "Note",
+                projectName = projectName,
+                description = saved.content,
+                type = "NOTE",
+                reminderMode = saved.reminderMode,
+                triggerTimeMillis = saved.reminderTimeMillis.coerceAtLeast(System.currentTimeMillis() + 2_000L)
+            )
+        } else ReminderManager.cancelReminder(context, saved.id)
+        notifyNoteWidgetsChanged()
+    }
+
     suspend fun toggleNotePinned(noteId: String, isPinned: Boolean) = withContext(Dispatchers.IO) {
         noteDao.updatePinStatus(noteId, isPinned, System.currentTimeMillis())
     }

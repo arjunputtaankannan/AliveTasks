@@ -1,6 +1,8 @@
 package com.example.alivetasks.ui.screens.notes
 
 import android.widget.Toast
+import android.view.Gravity
+import android.view.WindowManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -40,6 +44,7 @@ fun NoteReminderScheduleDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val reminderDialogView = LocalView.current
     val colors = AppTheme.colors
     var selectedPreset by remember { mutableStateOf<String?>(null) }
     var currentMode by remember { mutableStateOf(reminderMode) }
@@ -62,6 +67,12 @@ fun NoteReminderScheduleDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
+            SideEffect {
+                (reminderDialogView.parent as? DialogWindowProvider)?.window?.let { window ->
+                    window.setGravity(Gravity.BOTTOM)
+                    window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+                }
+            }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -206,27 +217,43 @@ fun NoteReminderScheduleDialog(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
-                            val cal = Calendar.getInstance()
-                            currentTimeMillis?.let { cal.timeInMillis = it }
-                            android.app.TimePickerDialog(
+                            val current = Calendar.getInstance().apply {
+                                currentTimeMillis?.let { timeInMillis = it }
+                            }
+                            android.app.DatePickerDialog(
                                 context,
-                                { _, hourOfDay, minute ->
-                                    val c = Calendar.getInstance()
-                                    c.set(Calendar.HOUR_OF_DAY, hourOfDay)
-                                    c.set(Calendar.MINUTE, minute)
-                                    c.set(Calendar.SECOND, 0)
-                                    if (c.timeInMillis <= System.currentTimeMillis()) {
-                                        c.add(Calendar.DAY_OF_YEAR, 1)
+                                { _, year, month, dayOfMonth ->
+                                    val selectedDate = Calendar.getInstance().apply {
+                                        set(Calendar.YEAR, year)
+                                        set(Calendar.MONTH, month)
+                                        set(Calendar.DAY_OF_MONTH, dayOfMonth)
                                     }
-                                    selectedPreset = "custom"
-                                    val time = c.timeInMillis
-                                    currentTimeMillis = time
-                                    onReminderTimeChange(time)
+                                    android.app.TimePickerDialog(
+                                        context,
+                                        { _, hourOfDay, minute ->
+                                            selectedDate.set(Calendar.HOUR_OF_DAY, hourOfDay)
+                                            selectedDate.set(Calendar.MINUTE, minute)
+                                            selectedDate.set(Calendar.SECOND, 0)
+                                            selectedDate.set(Calendar.MILLISECOND, 0)
+                                            if (selectedDate.timeInMillis <= System.currentTimeMillis()) {
+                                                Toast.makeText(context, "Choose a future date and time", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                selectedPreset = "custom"
+                                                currentTimeMillis = selectedDate.timeInMillis
+                                                onReminderTimeChange(selectedDate.timeInMillis)
+                                            }
+                                        },
+                                        current.get(Calendar.HOUR_OF_DAY),
+                                        current.get(Calendar.MINUTE),
+                                        false
+                                    ).show()
                                 },
-                                cal.get(Calendar.HOUR_OF_DAY),
-                                cal.get(Calendar.MINUTE),
-                                false
-                            ).show()
+                                current.get(Calendar.YEAR),
+                                current.get(Calendar.MONTH),
+                                current.get(Calendar.DAY_OF_MONTH)
+                            ).apply {
+                                datePicker.minDate = System.currentTimeMillis()
+                            }.show()
                         },
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)

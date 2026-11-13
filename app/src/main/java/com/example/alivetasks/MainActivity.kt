@@ -57,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -305,35 +306,33 @@ fun AppBottomBar(
         rememberUpdatedState(1.0f)
     }
 
-    val dockBgColor = if (isDarkTheme) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        Color.White
-    }
+    val dockBgColor = if (isDarkTheme) com.example.alivetasks.ui.screens.notes.NotesTokens.Surface else Color.White
 
     val dockBorderColor = if (isDarkTheme) {
-        Color.White.copy(alpha = 0.12f)
+        Color.White.copy(alpha = 0.06f)
     } else {
         Color.Black.copy(alpha = 0.08f)
     }
 
     val density = LocalDensity.current
     var dockDragDistance by remember { mutableFloatStateOf(0f) }
+    val isAddButtonVisible = true
 
     Row(
         modifier = Modifier
-            .wrapContentWidth()
-            .padding(horizontal = 8.dp),
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Floating 4-icon Pill Dock with physical seesaw weight tilt & swipe gestures
         Surface(
             modifier = Modifier
-                .wrapContentWidth()
-                .height(56.dp)
+                .weight(1f)
+                .widthIn(max = 306.dp)
+                .height(64.dp)
                 .graphicsLayer {
-                    rotationZ = animatedTilt
+                    rotationZ = 0f
                     cameraDistance = 12f * density.density
                 }
                 .draggable(
@@ -354,7 +353,7 @@ fun AppBottomBar(
                         dockDragDistance = 0f
                     }
                 ),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(22.dp),
             color = dockBgColor,
             tonalElevation = 6.dp,
             shadowElevation = 16.dp,
@@ -365,32 +364,18 @@ fun AppBottomBar(
         ) {
             Row(
                 modifier = Modifier
-                    .wrapContentWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 navItems.forEach { item ->
-                    BottomNavTabItem(
-                        item = item,
-                        isSelected = selectedRoute == item.route,
-                        isDarkTheme = isDarkTheme,
-                        dockTiltAngle = animatedTilt,
-                        animationsEnabled = animationsEnabled,
-                        onRouteSelected = onRouteSelected
-                    )
+                    NotesNavTabItem(item, selectedRoute == item.route, isDarkTheme, Modifier.weight(1f), onRouteSelected)
                 }
             }
         }
 
         // Floating Action Button outside right next to the bar (visible only on actionable tabs: Tasks, Projects, Notes)
-        val isAddButtonVisible = when (selectedRoute) {
-            MainViewModel.ENTITY_TODOS,
-            MainViewModel.ENTITY_PROJECTS,
-            MainViewModel.ENTITY_NOTES -> true
-            else -> false
-        }
-
         AnimatedVisibility(
             visible = isAddButtonVisible,
             enter = if (animationsEnabled) {
@@ -402,16 +387,12 @@ fun AppBottomBar(
         ) {
             Surface(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(64.dp)
                     .scale(fabPulseScale),
-                shape = CircleShape,
-                color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBgColor,
-                tonalElevation = 6.dp,
-                shadowElevation = 16.dp,
-                border = androidx.compose.foundation.BorderStroke(
-                    width = 1.dp,
-                    color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else dockBorderColor
-                )
+                shape = RoundedCornerShape(22.dp),
+                color = if (isQuickInputActive) MaterialTheme.colorScheme.primary else if (isDarkTheme) com.example.alivetasks.ui.screens.notes.NotesTokens.SurfaceRaised else MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp
             ) {
                 Box(
                     modifier = Modifier
@@ -424,9 +405,9 @@ fun AppBottomBar(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = ModernIcons.Sparkle,
+                        painter = painterResource(R.drawable.ic_dock_sparkles),
                         contentDescription = if (isQuickInputActive) "Create Quick Item" else "Quick Action",
-                        tint = if (isQuickInputActive) MaterialTheme.colorScheme.onPrimary else if (isDarkTheme) Color.White else Color(0xFF19191C),
+                        tint = if (isQuickInputActive) MaterialTheme.colorScheme.onPrimary else Color.Unspecified,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -434,6 +415,26 @@ fun AppBottomBar(
         }
     }
 }
+
+@Composable
+private fun NotesNavTabItem(item: BottomNavTab, isSelected: Boolean, isDarkTheme: Boolean, modifier: Modifier, onRouteSelected: (String) -> Unit) {
+    val tokens = com.example.alivetasks.ui.screens.notes.NotesTokens
+    val activeSurface = if (isDarkTheme) Color.White else Color(0xFF19191C)
+    val activeContent = if (isDarkTheme) tokens.Background else Color.White
+    val inactiveContent = if (isDarkTheme) tokens.TextTertiary else Color(0xFF63636B)
+    Column(
+        modifier = modifier.fillMaxHeight().padding(NotesNavPadding.Vertical).clip(RoundedCornerShape(17.dp))
+            .background(if (isSelected) activeSurface else Color.Transparent)
+            .clickable { onRouteSelected(item.route) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(item.selectedIcon, item.title, tint = if (isSelected) activeContent else inactiveContent, modifier = Modifier.size(18.dp))
+        Text(item.title, color = if (isSelected) activeContent else inactiveContent, fontSize = 9.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium)
+    }
+}
+
+private object NotesNavPadding { val Vertical = 2.dp }
 
 @Composable
 private fun BottomNavTabItem(

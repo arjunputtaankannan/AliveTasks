@@ -1,0 +1,267 @@
+package com.example.alivetasks.ui.screens.notes
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.alivetasks.data.model.NoteWithRelatedNames
+
+@Composable
+fun NotesSurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
+        color = NotesTokens.Surface,
+        border = BorderStroke(NotesTokens.Space1, NotesTokens.Hairline)
+    ) { Column(content = content) }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NotesNoteCard(
+    item: NoteWithRelatedNames,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+    onFavorite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val note = item.note
+    val tint = noteTint(note.id, note.colorHex)
+    NotesSurfaceCard(
+        modifier = modifier
+            .clip(RoundedCornerShape(NotesTokens.CardRadius))
+            .combinedClickable(onClick = onClick, onLongClick = onLongPress)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(if (note.colorHex != null) tint else NotesTokens.Surface)
+                .padding(horizontal = NotesTokens.Space13, vertical = NotesTokens.Space6),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5)) {
+                Text(
+                    text = if (note.isEncrypted) note.maskedTitle() else note.title.ifBlank { "Untitled" },
+                    color = NotesTokens.TextPrimary,
+                    fontSize = NotesTokens.CardTitleSize,
+                    lineHeight = NotesTokens.Type17,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Box(Modifier.size(NotesTokens.Space24), contentAlignment = Alignment.CenterEnd) {
+                    IconButton(onClick = onFavorite, modifier = Modifier.size(NotesTokens.Space24)) {
+                        Icon(Icons.Filled.FavoriteBorder, if (note.isPinned) "Remove from favorites" else "Add to favorites", tint = if (note.isPinned) NotesTokens.HeartActive else NotesTokens.HeartInactive, modifier = Modifier.size(NotesTokens.Space14))
+                    }
+                }
+                if (note.isEncrypted) Icon(Icons.Filled.Lock, "Encrypted note", tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space14))
+            }
+            if (note.isEncrypted) {
+                Text("**", color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, lineHeight = NotesTokens.Type18, maxLines = 2)
+            } else {
+                val preview = note.content.cleanNotePreview()
+                if (preview.isNotBlank()) Text(preview, color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, lineHeight = NotesTokens.Type18, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
+                item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
+                item.taskName?.let { NoteRelationLabel(it, Icons.Filled.CheckCircle) }
+                item.note.reminderTimeMillis?.let { NoteRelationLabel(it.toShortNoteDate(), reminderNoteIcon(item.note.reminderMode)) }
+            }
+            Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1, modifier = Modifier.align(Alignment.End))
+            if (selected) Text("Selected", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun NotesNoteRow(
+    item: NoteWithRelatedNames,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit,
+    onFavorite: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val note = item.note
+    Surface(
+        modifier = modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(NotesTokens.CardRadius))
+            .combinedClickable(onClick = onClick, onLongClick = onLongPress),
+        color = if (selected) NotesTokens.SurfaceHigh else if (note.colorHex != null) noteTint(note.id, note.colorHex) else NotesTokens.Surface,
+        shape = RoundedCornerShape(NotesTokens.CardRadius)
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space13, vertical = NotesTokens.Space10),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space11)
+      ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (note.isEncrypted) note.maskedTitle() else note.title.ifBlank { "Untitled" }, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type14, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
+                    IconButton(onClick = onFavorite, modifier = Modifier.size(NotesTokens.Space24)) {
+                        Icon(Icons.Filled.FavoriteBorder, if (note.isPinned) "Remove from favorites" else "Add to favorites", tint = if (note.isPinned) NotesTokens.HeartActive else NotesTokens.HeartInactive, modifier = Modifier.size(NotesTokens.Space14))
+                    }
+                    if (note.isEncrypted) Icon(Icons.Filled.Lock, "Encrypted note", tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space14))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
+                Text(
+                    if (note.isEncrypted) "**" else note.content.cleanNotePreview().ifBlank { "Empty note" },
+                    color = NotesTokens.TextSecondary,
+                    fontSize = NotesTokens.BodySize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1)
+            }
+            if (item.projectName != null || item.taskName != null || note.reminderTimeMillis != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5), verticalAlignment = Alignment.CenterVertically) {
+                item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
+                item.taskName?.let { NoteRelationLabel(it, Icons.Filled.CheckCircle) }
+                note.reminderTimeMillis?.let { NoteRelationLabel(it.toShortNoteDate(), reminderNoteIcon(note.reminderMode)) }
+            }
+        }
+      }
+    }
+}
+
+@Composable
+fun NotesFilterChip(label: String, count: Int, active: Boolean, onClick: () -> Unit, favorite: Boolean = false, modifier: Modifier = Modifier, showCount: Boolean = true) {
+    Box(modifier.heightIn(min = NotesTokens.Space44).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(NotesTokens.Space32),
+            shape = RoundedCornerShape(NotesTokens.ChipRadius),
+            color = if (active) NotesTokens.TextPrimary else NotesTokens.Surface
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = NotesTokens.Space4),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val icon = when {
+                    favorite || label == "Favorites" -> Icons.Filled.FavoriteBorder
+                    label == "Vault" || label == "Locked" -> Icons.Filled.Lock
+                    label == "Reminders" -> Icons.Filled.Notifications
+                    else -> null
+                }
+                icon?.let {
+                    Icon(it, null, tint = if (active) NotesTokens.Background else NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space12))
+                    Spacer(Modifier.width(NotesTokens.Space6))
+                }
+                Text(label, color = if (active) NotesTokens.Background else NotesTokens.TextSecondary, fontSize = NotesTokens.Type10_5, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                if (showCount) {
+                    Spacer(Modifier.width(NotesTokens.Space2))
+                    Text(count.toString(), color = if (active) NotesTokens.Background.copy(alpha = .6f) else NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NotesSectionHeader(label: String, count: Int, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space30), verticalAlignment = Alignment.CenterVertically) {
+        Text("$label · $count", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = NotesTokens.Type1)
+        Spacer(Modifier.weight(1f))
+        if (actionLabel != null && onAction != null) Surface(
+            modifier = Modifier.clickable(onClick = onAction),
+            color = NotesTokens.Surface,
+            shape = RoundedCornerShape(NotesTokens.Space9)
+        ) { Row(Modifier.padding(horizontal = NotesTokens.Space9, vertical = NotesTokens.Space5), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) { Text(actionLabel, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type11, fontWeight = FontWeight.SemiBold); Icon(Icons.Filled.KeyboardArrowDown, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space12)) } }
+    }
+}
+
+@Composable
+fun NotesSheetShell(title: String, subtitle: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius))
+            .background(NotesTokens.Surface).padding(start = NotesTokens.Space16, end = NotesTokens.Space16, top = NotesTokens.Space8, bottom = NotesTokens.Space20),
+        verticalArrangement = Arrangement.spacedBy(NotesTokens.Space12)
+    ) {
+        Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = NotesTokens.Space4).size(width = NotesTokens.Space36, height = NotesTokens.Space4).clip(CircleShape).background(NotesTokens.TextFaint))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type17, fontWeight = FontWeight.Bold)
+        if (subtitle != null) Text(subtitle, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type12)
+            }
+            TextButton(onClick = onDismiss) { Text("×", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type20) }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun NoteRelationLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Surface(modifier = Modifier.widthIn(max = 116.dp), color = NotesTokens.WhiteOverlay6, shape = RoundedCornerShape(NotesTokens.Space7)) {
+        Row(Modifier.padding(horizontal = NotesTokens.Space6, vertical = NotesTokens.Space3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space4)) {
+            Icon(icon, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space10))
+            Text(text, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type9, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun Long.toShortNoteDate(): String = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(this))
+
+fun reminderNoteIcon(mode: String): androidx.compose.ui.graphics.vector.ImageVector = when (mode) {
+    com.example.alivetasks.reminder.ReminderManager.MODE_CALL -> Icons.Filled.Call
+    com.example.alivetasks.reminder.ReminderManager.MODE_ALARM -> Icons.Filled.Alarm
+    else -> Icons.Filled.Notifications
+}
+
+fun String.cleanNotePreview(): String = replace(Regex("(?m)^#{1,6}\\s*|^[-*]\\s*|^\\[x]\\s*|^\\[ ]\\s*"), "")
+    .lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }?.take(250).orEmpty()
+
+private fun com.example.alivetasks.data.model.Note.maskedTitle(): String = title.takeIf { it.isNotBlank() }?.take(2)?.plus("***") ?: "***"
+
+fun Long.toRelativeNoteTime(): String {
+    val minutes = ((System.currentTimeMillis() - this).coerceAtLeast(0L) / 60_000L)
+    return when {
+        minutes < 1 -> "now"
+        minutes < 60 -> "${minutes}m ago"
+        minutes < 1440 -> "${minutes / 60}h ago"
+        else -> "${minutes / 1440}d ago"
+    }
+}
+
+fun noteTint(id: String, colorHex: String?): Color = colorHex?.let { hex ->
+    runCatching {
+        val picked = Color(android.graphics.Color.parseColor(hex))
+        Color(
+            red = NotesTokens.Surface.red + (picked.red - NotesTokens.Surface.red) * .34f,
+            green = NotesTokens.Surface.green + (picked.green - NotesTokens.Surface.green) * .34f,
+            blue = NotesTokens.Surface.blue + (picked.blue - NotesTokens.Surface.blue) * .34f,
+            alpha = 1f
+        )
+    }.getOrNull()
+} ?: if (colorHex.isNullOrBlank()) NotesTokens.NeutralRail
+else listOf(NotesTokens.NoteBlue, NotesTokens.NoteGreen, NotesTokens.NotePurple)[(id.hashCode().absoluteValue) % 3]
+
+private val Int.absoluteValue: Int get() = if (this == Int.MIN_VALUE) Int.MAX_VALUE else kotlin.math.abs(this)
