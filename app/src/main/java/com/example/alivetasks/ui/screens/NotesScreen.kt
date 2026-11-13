@@ -411,7 +411,8 @@ fun NotesScreen(
                                     NoteCardItem(
                                         noteWithRelated = noteWithRelated,
                                         onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                        onClick = { handleNoteClick(noteWithRelated) }
+                                        onClick = { handleNoteClick(noteWithRelated) },
+                                        onDelete = { mainViewModel.deleteNote(noteWithRelated.note.id) }
                                     )
                                 }
                             }
@@ -436,7 +437,8 @@ fun NotesScreen(
                                     NoteCardItem(
                                         noteWithRelated = noteWithRelated,
                                         onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                        onClick = { handleNoteClick(noteWithRelated) }
+                                        onClick = { handleNoteClick(noteWithRelated) },
+                                        onDelete = { mainViewModel.deleteNote(noteWithRelated.note.id) }
                                     )
                                 }
                             }
@@ -453,7 +455,8 @@ fun NotesScreen(
                                 TimelineNoteRow(
                                     noteWithRelated = noteWithRelated,
                                     onTogglePin = { id, pinned -> mainViewModel.toggleNotePinned(id, pinned) },
-                                    onClick = { handleNoteClick(noteWithRelated) }
+                                    onClick = { handleNoteClick(noteWithRelated) },
+                                    onDelete = { mainViewModel.deleteNote(noteWithRelated.note.id) }
                                 )
                             }
                         }

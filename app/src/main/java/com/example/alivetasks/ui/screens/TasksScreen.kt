@@ -467,7 +467,8 @@ fun TasksScreen(
                                         onStatusToggle = onTaskStatusChange,
                                         onClick = { onEditTask(taskWithProject) },
                                         onStartFocus = { mainViewModel.setActiveFocusTask(it) },
-                                        onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) }
+                                        onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) },
+                                        onDelete = { id -> mainViewModel.deleteTask(id) }
                                     )
                                 }
                             }

@@ -3,12 +3,17 @@ package com.example.alivetasks.ui.screens.projects
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,18 +27,24 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.model.formatSchedule
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
+import com.example.alivetasks.ui.LongPressActionMenu
+import com.example.alivetasks.ui.LongPressMenuAction
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProjectGridCard(
     projectWithStats: ProjectWithStats,
     onClickProject: () -> Unit,
     allTasks: List<TaskWithRelatedNames> = emptyList(),
     todayDateStr: String = LocalDate.now().toString(),
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null
 ) {
     val colors = AppTheme.colors
+    var showContextMenu by remember { mutableStateOf(false) }
     val project = projectWithStats.project
 
     val parsedColor = remember(project.colorHex) {
@@ -72,7 +83,7 @@ fun ProjectGridCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable { onClickProject() },
+            .combinedClickable(onClick = onClickProject, onLongClick = { showContextMenu = true }),
         shape = RoundedCornerShape(18.dp),
         color = colors.cardBackground,
         border = colors.cardBorder,
@@ -286,4 +297,12 @@ fun ProjectGridCard(
             }
         }
     }
+    LongPressActionMenu(
+        expanded = showContextMenu,
+        onDismiss = { showContextMenu = false },
+        actions = buildList {
+            if (onEdit != null) add(LongPressMenuAction("Edit") { showContextMenu = false; onEdit() })
+            if (onDelete != null) add(LongPressMenuAction("Delete", destructive = true) { showContextMenu = false; onDelete() })
+        }
+    )
 }

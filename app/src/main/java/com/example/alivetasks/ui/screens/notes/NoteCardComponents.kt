@@ -1,12 +1,17 @@
 package com.example.alivetasks.ui.screens.notes
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -16,21 +21,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
+import com.example.alivetasks.ui.LongPressActionMenu
+import com.example.alivetasks.ui.LongPressMenuAction
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.theme.AppTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TimelineNoteRow(
     noteWithRelated: NoteWithRelatedNames,
     onTogglePin: (String, Boolean) -> Unit,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDelete: (() -> Unit)? = null
 ) {
     val note = noteWithRelated.note
     val colors = AppTheme.colors
+    var showContextMenu by remember { mutableStateOf(false) }
 
     val timeLabel = remember(note.lastEditedTime) {
         val now = System.currentTimeMillis()
@@ -52,12 +62,13 @@ fun TimelineNoteRow(
     val cardBg = remember(note.colorHex, colors) { colors.tintedCardBackground(note.colorHex) }
     val cardBorderStroke = remember(note.colorHex, colors) { colors.tintedCardBorder(note.colorHex) }
 
+    Box(modifier = modifier.fillMaxWidth()) {
     Surface(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(22.dp))
-            .clickable { onClick() },
+            .combinedClickable(onClick = onClick, onLongClick = { showContextMenu = true }),
         shape = RoundedCornerShape(22.dp),
         color = cardBg,
         border = cardBorderStroke,
@@ -311,5 +322,21 @@ fun TimelineNoteRow(
                 }
             }
         }
+    }
+    LongPressActionMenu(
+        expanded = showContextMenu,
+        onDismiss = { showContextMenu = false },
+        actions = buildList {
+            add(LongPressMenuAction("Edit") { showContextMenu = false; onClick() })
+            add(LongPressMenuAction(if (note.isPinned) "Unpin" else "Pin") {
+                showContextMenu = false
+                onTogglePin(note.id, !note.isPinned)
+            })
+            if (onDelete != null) add(LongPressMenuAction("Delete", destructive = true) {
+                showContextMenu = false
+                onDelete()
+            })
+        }
+    )
     }
 }

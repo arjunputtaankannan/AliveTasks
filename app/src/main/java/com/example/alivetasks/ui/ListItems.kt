@@ -1,8 +1,11 @@
 package com.example.alivetasks.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,11 +20,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Shape
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -42,19 +48,58 @@ fun getPriorityColor(priority: String?): Pair<Color, Color> {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+data class LongPressMenuAction(
+    val label: String,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit
+)
+
+@Composable
+fun LongPressActionMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    actions: List<LongPressMenuAction>
+) {
+    val colors = AppTheme.colors
+    val menuShape = RoundedCornerShape(16.dp)
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.border(colors.cardBorder, menuShape),
+        shape = menuShape,
+        containerColor = colors.cardBackground,
+        tonalElevation = 0.dp
+    ) {
+        actions.forEach { action ->
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = action.label,
+                        color = if (action.destructive) MaterialTheme.colorScheme.error else colors.textPrimary,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
+                    )
+                },
+                onClick = action.onClick
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun TaskCardItem(
     taskWithProject: TaskWithRelatedNames,
     onStatusToggle: (taskId: String, isDone: Boolean) -> Unit,
     onClick: () -> Unit,
     onStartFocus: ((TaskWithRelatedNames) -> Unit)? = null,
-    onToggleSubtask: ((taskId: String, subtaskId: String) -> Unit)? = null
+    onToggleSubtask: ((taskId: String, subtaskId: String) -> Unit)? = null,
+    onDelete: ((String) -> Unit)? = null
 ) {
     val colors = AppTheme.colors
     val task = taskWithProject.task
     val isDone = task.status == "Done"
     var isSubtasksExpanded by remember { mutableStateOf(false) }
+    var showContextMenu by remember { mutableStateOf(false) }
     val subtasks = task.subtasks
 
     val priorityDotColor = when {
@@ -65,11 +110,15 @@ fun TaskCardItem(
         else -> colors.textMuted
     }
 
+    Box {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable { onClick() },
+            .combinedClickable(
+                onClick = { onClick() },
+                onLongClick = { showContextMenu = true }
+            ),
         shape = RoundedCornerShape(18.dp),
         color = colors.cardBackground,
         border = colors.cardBorder,
@@ -387,13 +436,31 @@ fun TaskCardItem(
             }
         }
     }
+    LongPressActionMenu(
+        expanded = showContextMenu,
+        onDismiss = { showContextMenu = false },
+        actions = buildList {
+            add(LongPressMenuAction("Edit") { showContextMenu = false; onClick() })
+            add(LongPressMenuAction(if (isDone) "Mark Incomplete" else "Mark Complete") {
+                showContextMenu = false
+                onStatusToggle(task.id, !isDone)
+            })
+            if (onDelete != null) add(LongPressMenuAction("Delete", destructive = true) {
+                showContextMenu = false
+                onDelete(task.id)
+            })
+        }
+    )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NoteCardItem(
     noteWithRelated: NoteWithRelatedNames,
     onTogglePin: (noteId: String, isPinned: Boolean) -> Unit,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     val note = noteWithRelated.note
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
@@ -415,12 +482,14 @@ fun NoteCardItem(
     val colors = AppTheme.colors
     val cardBg = colors.cardBackground
     val cardBorder = colors.cardBorder
+    var showContextMenu by remember { mutableStateOf(false) }
 
+    Box {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable { onClick() },
+            .combinedClickable(onClick = onClick, onLongClick = { showContextMenu = true }),
         shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = cardBorder,
@@ -627,5 +696,21 @@ fun NoteCardItem(
                 )
             }
         }
+    }
+    LongPressActionMenu(
+        expanded = showContextMenu,
+        onDismiss = { showContextMenu = false },
+        actions = buildList {
+            add(LongPressMenuAction("Edit") { showContextMenu = false; onClick() })
+            add(LongPressMenuAction(if (note.isPinned) "Unpin" else "Pin") {
+                showContextMenu = false
+                onTogglePin(note.id, !note.isPinned)
+            })
+            if (onDelete != null) add(LongPressMenuAction("Delete", destructive = true) {
+                showContextMenu = false
+                onDelete()
+            })
+        }
+    )
     }
 }

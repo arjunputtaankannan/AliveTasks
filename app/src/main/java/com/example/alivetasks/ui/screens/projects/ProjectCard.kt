@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,6 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,12 +29,15 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
 import com.example.alivetasks.ui.TaskCardItem
+import com.example.alivetasks.ui.LongPressActionMenu
+import com.example.alivetasks.ui.LongPressMenuAction
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ProjectCard(
     projectWithStats: ProjectWithStats,
@@ -52,6 +59,7 @@ fun ProjectCard(
     modifier: Modifier = Modifier
 ) {
     val colors = AppTheme.colors
+    var showContextMenu by remember { mutableStateOf(false) }
     val project = projectWithStats.project
     val progress = if (projectWithStats.totalTasks > 0) {
         projectWithStats.completedTasks.toFloat() / projectWithStats.totalTasks.toFloat()
@@ -88,7 +96,7 @@ fun ProjectCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .clickable { onClickProject() },
+            .combinedClickable(onClick = onClickProject, onLongClick = { showContextMenu = true }),
         shape = RoundedCornerShape(22.dp),
         color = colors.cardBackground,
         border = if (health == ProjectHealth.AT_RISK) {
@@ -616,4 +624,12 @@ fun ProjectCard(
             }
         }
     }
+    LongPressActionMenu(
+        expanded = showContextMenu,
+        onDismiss = { showContextMenu = false },
+        actions = listOf(
+            LongPressMenuAction("Edit") { showContextMenu = false; onEdit() },
+            LongPressMenuAction("Delete", destructive = true) { showContextMenu = false; onDelete() }
+        )
+    )
 }

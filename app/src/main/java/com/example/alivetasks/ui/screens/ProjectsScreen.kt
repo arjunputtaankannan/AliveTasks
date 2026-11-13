@@ -387,7 +387,9 @@ fun ProjectsScreen(
                                     projectWithStats = item,
                                     allTasks = allTasks,
                                     todayDateStr = todayDateStr,
-                                    onClickProject = { selectedProjectForTray = item }
+                                    onClickProject = { selectedProjectForTray = item },
+                                    onEdit = { projectToEdit = item.project; showProjectDialog = true },
+                                    onDelete = { mainViewModel.deleteProject(item.project.id) }
                                 )
                             }
                         } else {
@@ -403,7 +405,9 @@ fun ProjectsScreen(
                                         projectWithStats = item,
                                         allTasks = allTasks,
                                         todayDateStr = todayDateStr,
-                                        onClickProject = { selectedProjectForTray = item }
+                                        onClickProject = { selectedProjectForTray = item },
+                                        onEdit = { projectToEdit = item.project; showProjectDialog = true },
+                                        onDelete = { mainViewModel.deleteProject(item.project.id) }
                                     )
                                 }
                             }
