@@ -68,6 +68,15 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.text.ClickableText
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.animation.core.Animatable
@@ -557,11 +566,13 @@ private fun NotesTabContent(
                 onDelete = { softDelete(notes.filter { selectedIds.contains(it.note.id) }) },
                 onLock = { lockTargetIds = selectedIds; noteId = selectedIds.firstOrNull(); pendingVaultAction = PendingVaultAction.Lock(selectedIds); page = NotesPage.LOCK_CONFIRM }
             )
-            NotesPage.DETAIL -> currentItem?.let { item -> NotesDetail(
+            NotesPage.DETAIL -> currentItem?.let { item ->
+                val detailContent = if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content
+                NotesDetail(
                 item = item,
                 linkedTasks = item.note.linkedTaskIds().mapNotNull { taskId -> allTasks.firstOrNull { it.task.id == taskId } },
                 project = projects.firstOrNull { it.id == item.note.projectId },
-                content = if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content,
+                content = detailContent,
                 accent = noteAccentColor(item.note.colorHex),
                 onBack = { page = NotesPage.GRID },
                 onEdit = { startEditor(item) },
@@ -571,7 +582,14 @@ private fun NotesTabContent(
                 onLock = ::openLockFlow,
                 onOpenTask = { selectedTaskDetails = it },
                 onToggleTask = { task -> mainViewModel.updateTaskStatus(task.task.id, !task.task.status.equals("Done", true)) },
-                onOpenProject = { project -> selectedProjectDetails = projectsWithStats.firstOrNull { it.project.id == project.id } }
+                onOpenProject = { project -> selectedProjectDetails = projectsWithStats.firstOrNull { it.project.id == project.id } },
+                onToggleChecklist = { line ->
+                    val note = item.note
+                    val updated = toggleChecklistLine(detailContent, line)
+                    if (updated != detailContent) {
+                        mainViewModel.updateNote(note.copy(content = if (note.isEncrypted) VaultCryptoManager.encryptNoteContent(updated) else updated))
+                    }
+                }
             ) } ?: EmptyRoute("Choose a note from the list.", onBack = { page = NotesPage.GRID })
         NotesPage.EDITOR, NotesPage.LOCKED -> NotesEditor(
             title = editorTitle,
@@ -1153,7 +1171,8 @@ private fun NotesDetail(
     onLock: () -> Unit,
     onOpenTask: (TaskWithRelatedNames) -> Unit,
     onToggleTask: (TaskWithRelatedNames) -> Unit,
-    onOpenProject: (Project) -> Unit
+    onOpenProject: (Project) -> Unit,
+    onToggleChecklist: (Int) -> Unit
 ) {
     val scrollState = rememberScrollState()
     val words = remember(content) { content.trim().split(NoteWordBoundaryPattern).count { it.isNotBlank() } }
@@ -1302,124 +1321,12 @@ private fun NotesDetail(
 
                 Box(Modifier.fillMaxWidth().padding(horizontal = NotesTokens.PageHorizontal).height(1.dp).background(Brush.horizontalGradient(listOf(accent.copy(alpha = .72f), accent.copy(alpha = .22f), NotesTokens.Hairline))))
 
-                NoteReadBody(content = content, accent = accent, modifier = Modifier.fillMaxWidth().padding(horizontal = NotesTokens.PageHorizontal))
+                NoteReadBody(content = content, accent = accent, modifier = Modifier.fillMaxWidth().padding(horizontal = NotesTokens.PageHorizontal), onToggleChecklist = onToggleChecklist)
 
                 Spacer(Modifier.height(NotesTokens.Space64))
             }
         }
 
-    }
-}
-
-private enum class NoteBodyKind { PARAGRAPH, CHECKLIST, BULLET, QUOTE, IMAGE, LINK }
-private data class NoteBodyBlock(val kind: NoteBodyKind, val text: String, val url: String? = null, val checked: Boolean = false)
-
-private val NoteImageBlockPattern = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
-private val NoteLinkBlockPattern = Regex("^\\[([^]]+)]\\(([^)]+)\\)$")
-
-private fun parseNoteBody(content: String): List<NoteBodyBlock> = buildList {
-    content.lineSequence().forEach { rawLine ->
-        val line = rawLine.trim()
-        if (line.isBlank()) return@forEach
-        when {
-            line.startsWith("- [ ]") || line.startsWith("- [x]", true) -> add(NoteBodyBlock(NoteBodyKind.CHECKLIST, line.substring(5).trim(), checked = line.startsWith("- [x]", true)))
-            line.startsWith("> ") -> add(NoteBodyBlock(NoteBodyKind.QUOTE, line.removePrefix("> ").trim()))
-            line.startsWith("• ") || (line.startsWith("- ") && !line.startsWith("---")) -> add(NoteBodyBlock(NoteBodyKind.BULLET, line.removePrefix("• ").removePrefix("- ").trim()))
-            else -> {
-                val image = NoteImageBlockPattern.find(line)
-                val link = NoteLinkBlockPattern.matchEntire(line)
-                when {
-                    image != null -> {
-                        val before = line.substring(0, image.range.first).trim()
-                        val after = line.substring(image.range.last + 1).trim()
-                        if (before.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, before))
-                        add(NoteBodyBlock(NoteBodyKind.IMAGE, image.groupValues[1].ifBlank { "Image" }, image.groupValues[2]))
-                        if (after.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, after))
-                    }
-                    link != null -> add(NoteBodyBlock(NoteBodyKind.LINK, link.groupValues[1], link.groupValues[2]))
-                    else -> add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, line))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoteReadBody(content: String, accent: Color, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val blocks = remember(content) { parseNoteBody(content) }
-    var dropCapUsed by remember(content) { mutableStateOf(false) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(NotesTokens.Space12)) {
-        if (blocks.isEmpty()) {
-            Text("This note is empty.", color = NotesTokens.DetailBody, fontSize = NotesTokens.Type15, lineHeight = 26.sp)
-        } else blocks.forEach { block ->
-            when (block.kind) {
-                NoteBodyKind.PARAGRAPH -> {
-                    val paragraph = noteReadableMarkdown(block.text)
-                    if (!dropCapUsed && paragraph.isNotBlank()) {
-                        dropCapUsed = true
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.Top) {
-                            Text(paragraph.take(1).uppercase(), color = accent, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(paragraph.drop(1), color = NotesTokens.DetailBody, fontSize = 15.5.sp, lineHeight = 27.sp, modifier = Modifier.padding(top = NotesTokens.Space3))
-                        }
-                    } else {
-                        Text(paragraph, color = NotesTokens.DetailBody, fontSize = 15.5.sp, lineHeight = 27.sp)
-                    }
-                }
-                NoteBodyKind.CHECKLIST -> Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space36), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(Modifier.size(NotesTokens.Space20), shape = CircleShape, color = if (block.checked) accent else Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.5.dp, accent)) {
-                        if (block.checked) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, null, tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space12)) }
-                    }
-                    Text(noteReadableMarkdown(block.text), color = if (block.checked) NotesTokens.TextTertiary else NotesTokens.DetailBody, fontSize = NotesTokens.Type15, lineHeight = 26.sp, textDecoration = if (block.checked) TextDecoration.LineThrough else TextDecoration.None)
-                }
-                NoteBodyKind.BULLET -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.Top) {
-                    Text("—", color = accent, fontSize = NotesTokens.Type17, fontWeight = FontWeight.Bold)
-                    Text(noteReadableMarkdown(block.text), color = NotesTokens.DetailBody, fontSize = NotesTokens.Type15, lineHeight = 26.sp)
-                }
-                NoteBodyKind.QUOTE -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space12), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.width(2.dp).heightIn(min = NotesTokens.Space36).background(accent, RoundedCornerShape(2.dp)))
-                    Text(noteReadableMarkdown(block.text), color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type15, lineHeight = 25.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                }
-                NoteBodyKind.IMAGE -> {
-                    val uri = block.url?.let { Uri.parse(it) }
-                    Surface(
-                        Modifier.fillMaxWidth().height(140.dp).clickable {
-                            uri?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, it)) } }
-                        },
-                        color = NotesTokens.SurfaceHigh,
-                        shape = RoundedCornerShape(NotesTokens.CardRadius),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
-                    ) {
-                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = .16f), NotesTokens.SurfaceHigh))), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
-                                Icon(Icons.Default.Image, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space20))
-                                val filename = uri?.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: block.text
-                                Text("$filename · tap to open", color = accent, fontSize = NotesTokens.Type11_5, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-                NoteBodyKind.LINK -> {
-                    val uri = block.url?.let { Uri.parse(it) }
-                    Surface(
-                        Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space56).clickable {
-                            uri?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, it)) } }
-                        },
-                        color = NotesTokens.Surface,
-                        shape = RoundedCornerShape(NotesTokens.Space13)
-                    ) {
-                        Row(Modifier.padding(NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9)) {
-                            Icon(Icons.Default.Link, null, tint = accent, modifier = Modifier.size(NotesTokens.Space18))
-                            Column(Modifier.weight(1f)) {
-                                Text(block.text, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(uri?.host.orEmpty(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Icon(Icons.Default.ArrowBack, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space14).graphicsLayer { rotationZ = 180f })
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -1566,59 +1473,434 @@ private fun noteReadableMarkdown(source: String): String = source
     .replace(NoteMarkdownBulletPattern, "• ")
     .replace(NoteMarkdownCheckboxPattern, "☐ ")
 
+
+// ---- 1. shared patterns + line helpers ---------------------------------------------
+// Canonical stored formats:  "- item"   "- [ ] item"   "- [x] item"   **bold**   *italic*
+// Legacy "• item" and "[ ] item" (what the old toolbar inserted) are still read and normalised on toggle.
+
+private val ChecklistPrefix = Regex("""^(\s*)(?:- )?\[( |x|X)](?: |$)""")
+private val BulletPrefix = Regex("""^(\s*)(?:- |• )""")
+
+private enum class LineKind { NONE, BULLET, CHECK }
+
+/** Returns the list kind of [line] and the length of its prefix (indent included). */
+private fun lineKind(line: String): Pair<LineKind, Int> {
+    ChecklistPrefix.find(line)?.let { return LineKind.CHECK to (it.range.last + 1) }
+    BulletPrefix.find(line)?.let { return LineKind.BULLET to (it.range.last + 1) }
+    return LineKind.NONE to 0
+}
+
+private val NoteEditorTokenPattern = Regex(
+    """^([ \t]*)(?:- )?\[( |x|X)](?: |$)|^[ \t]*[-•] |\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\([^)]*\)""",
+    RegexOption.MULTILINE
+)
+// groups: 1 indent, 2 check char, (bullet = no group), 3 bold, 4 italic, 5 image alt, 6 link text
+
+private val NoteInlinePattern = Regex("""\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\(([^)]*)\)""")
+// groups: 1 bold, 2 italic, 3 image alt, 4 link text, 5 url
+
+// ---- 2. visual transformation (editor) ---------------------------------------------
+// Fix: the old version mapped offsets proportionally, so the caret could land inside hidden "**"/URL
+// text. Now: bold/italic/link content maps 1:1, markers collapse to the nearest edge, and atomic
+// tokens (list prefix, checkbox, image) snap to their start/end. List prefixes now render too.
+
 private val NoteMarkdownVisualTransformation = VisualTransformation { source ->
     val raw = source.text
-    val output = AnnotatedString.Builder()
-    val sourceToOutput = IntArray(raw.length + 1)
-    val outputToSource = mutableListOf(0)
-    val tokenPattern = NoteMarkdownTokenPattern
-    var sourceCursor = 0
+    val out = AnnotatedString.Builder()
+    val s2o = IntArray(raw.length + 1)
+    val o2s = ArrayList<Int>(raw.length + 1).apply { add(0) }
 
-    fun appendMapped(start: Int, end: Int, visible: String, style: SpanStyle? = null) {
-        val outputStart = output.length
-        val sourceLength = end - start
-        for (offset in 0..sourceLength) {
-            sourceToOutput[start + offset] = outputStart + if (sourceLength == 0) 0 else offset * visible.length / sourceLength
-        }
-        output.append(visible)
-        if (style != null && visible.isNotEmpty()) output.addStyle(style, outputStart, output.length)
-        val outputLength = visible.length
-        for (offset in 1..outputLength) {
-            outputToSource.add(start + if (outputLength == 0) 0 else offset * sourceLength / outputLength)
-        }
+    fun styled(base: Int, style: SpanStyle?) {
+        if (style != null && out.length > base) out.addStyle(style, base, out.length)
+    }
+    fun identity(start: Int, end: Int) {
+        if (end <= start) return
+        val base = out.length
+        for (i in 0..(end - start)) s2o[start + i] = base + i
+        out.append(raw.substring(start, end))
+        for (i in 1..(end - start)) o2s.add(start + i)
+    }
+    fun atomic(start: Int, end: Int, visible: String, style: SpanStyle?) {
+        val base = out.length
+        s2o[start] = base
+        for (i in (start + 1)..end) s2o[i] = base + visible.length
+        out.append(visible)
+        styled(base, style)
+        for (k in 1..visible.length) o2s.add(if (k * 2 < visible.length) start else end)
+    }
+    fun wrapped(start: Int, end: Int, prefix: Int, suffix: Int, visible: String, style: SpanStyle?) {
+        val base = out.length
+        val len = visible.length
+        for (i in 0..prefix) s2o[start + i] = base
+        for (i in 0..len) s2o[start + prefix + i] = base + i
+        for (i in 0..suffix) s2o[end - suffix + i] = base + len
+        out.append(visible)
+        styled(base, style)
+        // caret at either edge of the word maps OUTSIDE the markers, so typing there never extends the format
+        for (k in 1..len) o2s.add(if (k == len) end else start + prefix + k)
     }
 
-    tokenPattern.findAll(raw).forEach { match ->
-        if (match.range.first < sourceCursor) return@forEach
-        if (match.range.first > sourceCursor) appendMapped(sourceCursor, match.range.first, raw.substring(sourceCursor, match.range.first))
-        val visible = when {
-            match.groups[1] != null -> match.groups[1]!!.value
-            match.groups[2] != null -> match.groups[2]!!.value
-            match.groups[3] != null -> "Image: ${match.groups[3]!!.value}"
-            match.groups[4] != null -> match.groups[4]!!.value
-            else -> if (match.value.equals("[x]", true)) "☑" else "☐"
+    var cursor = 0
+    NoteEditorTokenPattern.findAll(raw).forEach { m ->
+        val start = m.range.first
+        val end = m.range.last + 1
+        if (start < cursor) return@forEach
+        identity(cursor, start)
+        when {
+            m.groups[2] != null -> {
+                val checked = m.groups[2]!!.value != " "
+                atomic(start, end, m.groups[1]!!.value + if (checked) "☑ " else "☐ ",
+                    SpanStyle(color = if (checked) NotesTokens.OkGreen else NotesTokens.TextSecondary))
+            }
+            m.groups[3] != null -> wrapped(start, end, 2, 2, m.groups[3]!!.value, SpanStyle(fontWeight = FontWeight.Bold))
+            m.groups[4] != null -> wrapped(start, end, 1, 1, m.groups[4]!!.value, SpanStyle(fontStyle = FontStyle.Italic))
+            m.groups[5] != null -> atomic(start, end, "▧ ${m.groups[5]!!.value.ifBlank { "Image" }}", SpanStyle(color = NotesTokens.AccentBlue))
+            m.groups[6] != null -> {
+                val label = m.groups[6]!!.value
+                wrapped(start, end, 1, end - start - 1 - label.length, label,
+                    SpanStyle(color = NotesTokens.AccentBlue, textDecoration = TextDecoration.Underline))
+            }
+            else -> atomic(start, end, m.value.takeWhile { it == ' ' || it == '\t' } + "• ", null) // bullet
         }
-        val style = when {
-            match.groups[1] != null -> SpanStyle(fontWeight = FontWeight.Bold)
-            match.groups[2] != null -> SpanStyle(fontStyle = FontStyle.Italic)
-            match.groups[4] != null -> SpanStyle(color = NotesTokens.AccentBlue, textDecoration = TextDecoration.Underline)
-            else -> null
-        }
-        appendMapped(match.range.first, match.range.last + 1, visible, style)
-        sourceCursor = match.range.last + 1
+        cursor = end
     }
-    if (sourceCursor < raw.length) appendMapped(sourceCursor, raw.length, raw.substring(sourceCursor))
-    sourceToOutput[raw.length] = output.length
-    while (outputToSource.size <= output.length) outputToSource.add(raw.length)
+    identity(cursor, raw.length)
 
     TransformedText(
-        output.toAnnotatedString(),
+        out.toAnnotatedString(),
         object : OffsetMapping {
-            override fun originalToTransformed(offset: Int): Int = sourceToOutput[offset.coerceIn(0, raw.length)].coerceIn(0, output.length)
-            override fun transformedToOriginal(offset: Int): Int = outputToSource[offset.coerceIn(0, outputToSource.lastIndex)].coerceIn(0, raw.length)
+            override fun originalToTransformed(offset: Int): Int = s2o[offset.coerceIn(0, raw.length)].coerceIn(0, out.length)
+            override fun transformedToOriginal(offset: Int): Int = o2s[offset.coerceIn(0, o2s.lastIndex)].coerceIn(0, raw.length)
         }
     )
 }
+
+// ---- 3. text-edit logic (pure functions) -------------------------------------------
+
+/** Bold/italic. Toggles off when already wrapped, wraps each line separately for multi-line selections. */
+private fun toggleWrap(v: TextFieldValue, marker: String, placeholder: String): TextFieldValue {
+    val text = v.text
+    val s = minOf(v.selection.start, v.selection.end).coerceIn(0, text.length)
+    val e = maxOf(v.selection.start, v.selection.end).coerceIn(s, text.length)
+    val m = marker.length
+    val italic = marker == "*"
+    fun markerAt(i: Int) = i >= 0 && i + m <= text.length && text.startsWith(marker, i)
+
+    val wrappedOutside = markerAt(s - m) && markerAt(e) &&
+        (!italic || ((s - 2 < 0 || text[s - 2] != '*') && (e + 1 >= text.length || text[e + 1] != '*')))
+    if (wrappedOutside) {
+        return TextFieldValue(text.removeRange(e, e + m).removeRange(s - m, s), TextRange(s - m, e - m))
+    }
+    // With a collapsed caret, treat a caret inside *italic* as a toggle-off action too.
+    // The selection mapper hides markdown markers, so toolbar actions commonly arrive here
+    // with an empty selection even though the caret is inside formatted text.
+    if (italic && s == e) {
+        val open = text.lastIndexOf('*', (s - 1).coerceAtMost(text.lastIndex))
+        val close = text.indexOf('*', s.coerceAtMost(text.length))
+        if (open >= 0 && close >= s && close > open + 1 && text.substring(open + 1, close).none { it == '*' || it == '\n' } &&
+            (open == 0 || text[open - 1] != '*') && (close == text.lastIndex || text[close + 1] != '*')) {
+            val unwrapped = text.removeRange(close, close + 1).removeRange(open, open + 1)
+            return TextFieldValue(unwrapped, TextRange((s - 1).coerceIn(open, close - 1)))
+        }
+    }
+    val selected = text.substring(s, e)
+    if (!italic && selected.length > 2 * m && selected.startsWith(marker) && selected.endsWith(marker)) {
+        val inner = selected.substring(m, selected.length - m)
+        return TextFieldValue(text.replaceRange(s, e, inner), TextRange(s, s + inner.length))
+    }
+    if (selected.contains('\n')) {
+        val wrapped = selected.split("\n").joinToString("\n") { if (it.isBlank()) it else marker + it + marker }
+        return TextFieldValue(text.replaceRange(s, e, wrapped), TextRange(s, s + wrapped.length))
+    }
+    val inner = selected.ifEmpty { placeholder }
+    return TextFieldValue(text.replaceRange(s, e, marker + inner + marker), TextRange(s + m, s + m + inner.length))
+}
+
+/** Bullet / checklist toolbar buttons: act on every line touched by the selection, toggle off if all already have [kind]. */
+private fun applyLinePrefix(v: TextFieldValue, kind: LineKind): TextFieldValue {
+    val text = v.text
+    val selStart = minOf(v.selection.start, v.selection.end).coerceIn(0, text.length)
+    val selEnd = maxOf(v.selection.start, v.selection.end).coerceIn(selStart, text.length)
+    val effEnd = if (selEnd > selStart && text[selEnd - 1] == '\n') selEnd - 1 else selEnd
+    val blockStart = text.lastIndexOf('\n', selStart - 1).let { if (it < 0) 0 else it + 1 }
+    val blockEnd = text.indexOf('\n', effEnd).let { if (it < 0) text.length else it }
+    val lines = text.substring(blockStart, blockEnd).split('\n')
+    val allHave = lines.all { lineKind(it).first == kind }
+    val newPrefix = if (kind == LineKind.CHECK) "- [ ] " else "- "
+
+    val out = StringBuilder()
+    var oldPos = blockStart
+    var newSelStart = -1
+    var newSelEnd = -1
+    lines.forEachIndexed { i, line ->
+        val (k, plen) = lineKind(line)
+        val indent = line.takeWhile { it == ' ' || it == '\t' }
+        val oldPrefixEnd = if (k == LineKind.NONE) indent.length else plen
+        val body = line.substring(oldPrefixEnd)
+        val prefixText = if (allHave) indent else indent + newPrefix
+        val newLineStart = out.length
+        out.append(prefixText).append(body)
+        fun map(o: Int): Int {
+            val rel = o - oldPos
+            return newLineStart + if (rel <= oldPrefixEnd) prefixText.length else rel - oldPrefixEnd + prefixText.length
+        }
+        if (newSelStart < 0 && selStart in oldPos..(oldPos + line.length)) newSelStart = map(selStart)
+        if (newSelEnd < 0 && selEnd in oldPos..(oldPos + line.length)) newSelEnd = map(selEnd)
+        if (i < lines.lastIndex) out.append('\n')
+        oldPos += line.length + 1
+    }
+    if (newSelStart < 0) newSelStart = out.length
+    if (newSelEnd < 0) newSelEnd = out.length
+    val updated = text.substring(0, blockStart) + out + text.substring(blockEnd)
+    return TextFieldValue(updated, TextRange(blockStart + newSelStart, blockStart + newSelEnd))
+}
+
+/** Enter on a list line continues the list; Enter on an empty item ends it. Backspace right after a prefix removes the whole prefix. */
+private fun processListEdit(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    if (!new.selection.collapsed) return new
+    val caret = new.selection.start
+    // Enter
+    if (new.text.length == old.text.length + 1 && caret > 0 && new.text[caret - 1] == '\n' &&
+        old.text == new.text.removeRange(caret - 1, caret)
+    ) {
+        val lineStart = new.text.lastIndexOf('\n', caret - 2).let { if (it < 0) 0 else it + 1 }
+        val line = new.text.substring(lineStart, caret - 1)
+        val (kind, plen) = lineKind(line)
+        if (kind == LineKind.NONE) return new
+        if (line.substring(plen).isBlank()) {
+            return TextFieldValue(new.text.removeRange(lineStart, caret), TextRange(lineStart))
+        }
+        val indent = line.takeWhile { it == ' ' || it == '\t' }
+        val insertion = indent + if (kind == LineKind.CHECK) "- [ ] " else "- "
+        return TextFieldValue(new.text.substring(0, caret) + insertion + new.text.substring(caret), TextRange(caret + insertion.length))
+    }
+    // Backspace over the trailing space of a list prefix
+    if (new.text.length == old.text.length - 1 && old.selection.collapsed && old.selection.start == caret + 1 &&
+        old.text.removeRange(caret, caret + 1) == new.text && old.text[caret] == ' '
+    ) {
+        val lineStart = old.text.lastIndexOf('\n', caret - 1).let { if (it < 0) 0 else it + 1 }
+        val lineEnd = old.text.indexOf('\n', lineStart).let { if (it < 0) old.text.length else it }
+        val (kind, plen) = lineKind(old.text.substring(lineStart, lineEnd))
+        if (kind != LineKind.NONE && lineStart + plen == caret + 1) {
+            return TextFieldValue(old.text.removeRange(lineStart, lineStart + plen), TextRange(lineStart))
+        }
+    }
+    return new
+}
+
+/** Flip "- [ ]" <-> "- [x]" on one line (also normalises legacy "[ ]"). Returns null when the line isn't a checklist item. */
+private fun toggledChecklistPrefix(line: String): Pair<Int, String>? {
+    val m = ChecklistPrefix.find(line) ?: return null
+    val checked = m.groupValues[2] != " "
+    return (m.range.last + 1) to (m.groupValues[1] + if (checked) "- [ ] " else "- [x] ")
+}
+
+/** Used by read mode: toggle the checklist item on [lineIndex] of the stored content. */
+private fun toggleChecklistLine(content: String, lineIndex: Int): String {
+    val lines = content.lines().toMutableList()
+    if (lineIndex !in lines.indices) return content
+    val (oldLen, newPrefix) = toggledChecklistPrefix(lines[lineIndex]) ?: return content
+    lines[lineIndex] = newPrefix + lines[lineIndex].substring(oldLen)
+    return lines.joinToString("\n")
+}
+
+/** Tap on a ☐/☑ glyph in the editor. Returns the updated field, or null when the tap wasn't on a checkbox. */
+private fun checklistToggleAt(field: TextFieldValue, layout: TextLayoutResult, pos: Offset, slopPx: Float): TextFieldValue? {
+    val text = field.text
+    if (text.isEmpty() || pos.y < 0f || pos.y > layout.size.height) return null
+    val mapping = NoteMarkdownVisualTransformation.filter(AnnotatedString(text)).offsetMapping
+    val visualLine = layout.getLineForVerticalPosition(pos.y)
+    val lineStartOut = layout.getLineStart(visualLine)
+    val srcLineStart = mapping.transformedToOriginal(lineStartOut)
+    if (srcLineStart > 0 && text[srcLineStart - 1] != '\n') return null // wrapped continuation line
+    val lineEnd = text.indexOf('\n', srcLineStart).let { if (it < 0) text.length else it }
+    val line = text.substring(srcLineStart, lineEnd)
+    val m = ChecklistPrefix.find(line) ?: return null
+    val glyphIndex = lineStartOut + m.groupValues[1].length
+    if (glyphIndex >= layout.layoutInput.text.length) return null
+    val box = layout.getBoundingBox(glyphIndex)
+    if (pos.x < box.left - slopPx || pos.x > box.right + slopPx) return null
+    val (oldLen, newPrefix) = toggledChecklistPrefix(line) ?: return null
+    val delta = newPrefix.length - oldLen
+    val prefixEnd = srcLineStart + oldLen
+    fun shift(o: Int) = if (o >= prefixEnd) o + delta else minOf(o, srcLineStart + newPrefix.length)
+    return TextFieldValue(
+        text.replaceRange(srcLineStart, prefixEnd, newPrefix),
+        TextRange(shift(field.selection.start), shift(field.selection.end))
+    )
+}
+
+private val NoteImageBlockPattern = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
+private val NoteLinkBlockPattern = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
+
+// ---- 4. read mode ------------------------------------------------------------------
+// Fixes: bold/italic were stripped, "[ ] x" never became a checklist, inline links weren't tappable,
+// drop-cap state was written during composition, checklist items couldn't be toggled.
+
+private enum class NoteBodyKind { PARAGRAPH, CHECKLIST, BULLET, QUOTE, IMAGE, LINK }
+private data class NoteBodyBlock(val kind: NoteBodyKind, val text: String, val url: String? = null, val checked: Boolean = false, val line: Int = -1)
+
+private fun parseNoteBody(content: String): List<NoteBodyBlock> = buildList {
+    content.lineSequence().forEachIndexed { index, rawLine ->
+        val line = rawLine.trim()
+        if (line.isBlank()) return@forEachIndexed
+        val check = ChecklistPrefix.find(line)
+        when {
+            check != null -> add(NoteBodyBlock(NoteBodyKind.CHECKLIST, line.substring(check.range.last + 1).trim(), checked = check.groupValues[2] != " ", line = index))
+            line.startsWith("> ") -> add(NoteBodyBlock(NoteBodyKind.QUOTE, line.removePrefix("> ").trim()))
+            line.startsWith("• ") || (line.startsWith("- ") && !line.startsWith("---")) -> add(NoteBodyBlock(NoteBodyKind.BULLET, line.removePrefix("• ").removePrefix("- ").trim()))
+            else -> {
+                val image = NoteImageBlockPattern.find(line)
+                val link = NoteLinkBlockPattern.matchEntire(line)
+                when {
+                    image != null -> {
+                        val before = line.substring(0, image.range.first).trim()
+                        val after = line.substring(image.range.last + 1).trim()
+                        if (before.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, before))
+                        add(NoteBodyBlock(NoteBodyKind.IMAGE, image.groupValues[1].ifBlank { "Image" }, image.groupValues[2]))
+                        if (after.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, after))
+                    }
+                    link != null -> add(NoteBodyBlock(NoteBodyKind.LINK, link.groupValues[1], link.groupValues[2]))
+                    else -> add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, line))
+                }
+            }
+        }
+    }
+}
+
+private fun noteRichText(source: String, accent: Color): AnnotatedString = buildAnnotatedString {
+    var cursor = 0
+    NoteInlinePattern.findAll(source).forEach { m ->
+        if (m.range.first < cursor) return@forEach
+        append(source.substring(cursor, m.range.first))
+        when {
+            m.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groups[1]!!.value) }
+            m.groups[2] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groups[2]!!.value) }
+            m.groups[3] != null -> append("▧ ${m.groups[3]!!.value.ifBlank { "Image" }}")
+            else -> {
+                pushStringAnnotation("URL", m.groups[5]?.value.orEmpty())
+                withStyle(SpanStyle(color = accent, textDecoration = TextDecoration.Underline)) { append(m.groups[4]!!.value) }
+                pop()
+            }
+        }
+        cursor = m.range.last + 1
+    }
+    append(source.substring(cursor))
+}
+
+@Composable
+private fun NoteRichText(
+    text: AnnotatedString, color: Color, fontSize: TextUnit, lineHeight: TextUnit,
+    modifier: Modifier = Modifier, fontWeight: FontWeight? = null, textDecoration: TextDecoration? = null
+) {
+    val context = LocalContext.current
+    val hasLinks = remember(text) { text.getStringAnnotations("URL", 0, text.length).isNotEmpty() }
+    if (!hasLinks) {
+        Text(text, modifier = modifier, color = color, fontSize = fontSize, lineHeight = lineHeight, fontWeight = fontWeight, textDecoration = textDecoration)
+    } else {
+        ClickableText(
+            text, modifier = modifier,
+            style = TextStyle(color = color, fontSize = fontSize, lineHeight = lineHeight, fontWeight = fontWeight, textDecoration = textDecoration),
+            onClick = { offset ->
+                text.getStringAnnotations("URL", offset, offset).firstOrNull()?.let {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.item))) }
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun NoteReadBody(content: String, accent: Color, modifier: Modifier = Modifier, onToggleChecklist: (Int) -> Unit = {}) {
+    val context = LocalContext.current
+    val blocks = remember(content) { parseNoteBody(content) }
+    val dropCapIndex = remember(blocks) { blocks.indexOfFirst { it.kind == NoteBodyKind.PARAGRAPH && it.text.isNotBlank() } }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(NotesTokens.Space12)) {
+        if (blocks.isEmpty()) {
+            Text("This note is empty.", color = NotesTokens.DetailBody, fontSize = NotesTokens.Type15, lineHeight = 26.sp)
+        } else blocks.forEachIndexed { index, block ->
+            when (block.kind) {
+                NoteBodyKind.PARAGRAPH -> {
+                    val rich = noteRichText(block.text, accent)
+                    if (index == dropCapIndex && rich.text.isNotBlank()) {
+                        val capLen = rich.text.offsetByCodePoints(0, 1)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.Top) {
+                            Text(rich.text.substring(0, capLen).uppercase(), color = accent, fontSize = 44.sp, lineHeight = 48.sp, fontWeight = FontWeight.ExtraBold)
+                            NoteRichText(rich.subSequence(capLen, rich.length), NotesTokens.DetailBody, 15.5.sp, 27.sp, Modifier.padding(top = NotesTokens.Space3))
+                        }
+                    } else {
+                        NoteRichText(rich, NotesTokens.DetailBody, 15.5.sp, 27.sp)
+                    }
+                }
+                NoteBodyKind.CHECKLIST -> Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space36), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        Modifier.size(NotesTokens.Space20).clickable { onToggleChecklist(block.line) },
+                        shape = CircleShape, color = if (block.checked) accent else Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.5.dp, accent)
+                    ) {
+                        if (block.checked) Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Check, "Mark incomplete", tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space12)) }
+                    }
+                    NoteRichText(
+                        noteRichText(block.text, accent), if (block.checked) NotesTokens.TextTertiary else NotesTokens.DetailBody,
+                        NotesTokens.Type15, 26.sp, Modifier.weight(1f),
+                        textDecoration = if (block.checked) TextDecoration.LineThrough else null
+                    )
+                }
+                NoteBodyKind.BULLET -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.Top) {
+                    Text("—", color = accent, fontSize = NotesTokens.Type17, fontWeight = FontWeight.Bold)
+                    NoteRichText(noteRichText(block.text, accent), NotesTokens.DetailBody, NotesTokens.Type15, 26.sp, Modifier.weight(1f))
+                }
+                NoteBodyKind.QUOTE -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space12), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.width(2.dp).heightIn(min = NotesTokens.Space36).background(accent, RoundedCornerShape(2.dp)))
+                    NoteRichText(noteRichText(block.text, accent), NotesTokens.TextPrimary, NotesTokens.Type15, 25.sp, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                }
+                // IMAGE and LINK blocks: unchanged from the current file
+                NoteBodyKind.IMAGE -> {
+                    val uri = block.url?.let { Uri.parse(it) }
+                    Surface(
+                        Modifier.fillMaxWidth().height(140.dp).clickable {
+                            uri?.let { imageUri ->
+                                runCatching {
+                                    val viewImage = Intent(Intent.ACTION_VIEW).setDataAndType(imageUri, "image/*")
+                                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(viewImage, "Open image"))
+                                }.onFailure {
+                                    Toast.makeText(context, "No app can open this image", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                        color = NotesTokens.SurfaceHigh, shape = RoundedCornerShape(NotesTokens.CardRadius),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
+                    ) {
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(accent.copy(alpha = .16f), NotesTokens.SurfaceHigh))), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
+                                Icon(Icons.Default.Image, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space20))
+                                val filename = uri?.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: block.text
+                                Text("$filename · tap to open", color = accent, fontSize = NotesTokens.Type11_5, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                NoteBodyKind.LINK -> {
+                    val uri = block.url?.let { Uri.parse(it) }
+                    Surface(
+                        Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space56).clickable { uri?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, it)) } } },
+                        color = NotesTokens.Surface, shape = RoundedCornerShape(NotesTokens.Space13)
+                    ) {
+                        Row(Modifier.padding(NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9)) {
+                            Icon(Icons.Default.Link, null, tint = accent, modifier = Modifier.size(NotesTokens.Space18))
+                            Column(Modifier.weight(1f)) {
+                                Text(block.text, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(uri?.host.orEmpty(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Icon(Icons.Default.ArrowBack, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space14).graphicsLayer { rotationZ = 180f })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 
 @Composable
 private fun NotesRailAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) { Column(Modifier.width(NotesTokens.Space64).heightIn(min = NotesTokens.Space48).clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) { Icon(icon, null, tint = if (label == "Favorite") NotesTokens.HeartActive else NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space17)); Text(label, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.SemiBold) } }
@@ -1668,9 +1950,10 @@ private fun NotesColorPickerButton(colorHex: String?, onClick: () -> Unit) {
 @OptIn(ExperimentalLayoutApi::class)
 private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, taskLabel: String?, colorHex: String?, accent: Color, reminderTimeMillis: Long?, reminderMode: String, body: String, locked: Boolean, dirty: Boolean, hasSavedChanges: Boolean, onTitle: (String) -> Unit, onBody: (String) -> Unit, onColorClick: () -> Unit, onReminder: () -> Unit, onBack: () -> Unit, onSave: () -> Unit, onProject: () -> Unit, onTask: () -> Unit, onLock: () -> Unit) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val bodyFocusRequester = remember { FocusRequester() }
-    var restoreEditorAfterImagePicker by remember { mutableStateOf(false) }
+    var restoreEditorFocus by remember { mutableStateOf(false) }
     val editorWindow = (LocalView.current.context as? Activity)?.window
     DisposableEffect(editorWindow) {
         val originalSoftInputMode = editorWindow?.attributes?.softInputMode
@@ -1682,57 +1965,77 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
         onDispose { originalSoftInputMode?.let { editorWindow?.setSoftInputMode(it) } }
     }
     var bodyField by remember { mutableStateOf(TextFieldValue(body, selection = TextRange(body.length))) }
+    var bodyLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var pendingImageSelection by remember { mutableStateOf<TextRange?>(null) }
     var showLinkDialog by remember { mutableStateOf(false) }
     var linkLabel by remember { mutableStateOf("") }
     var linkUrl by remember { mutableStateOf("") }
     var linkSelection by remember { mutableStateOf(TextRange.Zero) }
-    LaunchedEffect(restoreEditorAfterImagePicker) {
-        if (restoreEditorAfterImagePicker) {
-            // The document picker closes in a separate activity. Let that window
-            // hand focus back before asking Android to reopen the IME.
+    val bodyScroll = rememberScrollState()
+
+    LaunchedEffect(restoreEditorFocus) {
+        if (restoreEditorFocus) {
+            // Picker/dialog windows hand focus back asynchronously; wait before reopening the IME.
             delay(250)
-            bodyFocusRequester.requestFocus()
+            runCatching { bodyFocusRequester.requestFocus() }
             keyboardController?.show()
-            restoreEditorAfterImagePicker = false
+            restoreEditorFocus = false
         }
     }
     LaunchedEffect(body) {
         if (bodyField.text != body) bodyField = TextFieldValue(body, selection = TextRange(body.length))
     }
 
-    fun replaceSelection(prefix: String, suffix: String = "", placeholder: String = "") {
-        val text = bodyField.text
-        val start = minOf(bodyField.selection.start, bodyField.selection.end).coerceIn(0, text.length)
-        val end = maxOf(bodyField.selection.start, bodyField.selection.end).coerceIn(start, text.length)
-        val selected = text.substring(start, end)
-        val insertion = "$prefix${selected.ifEmpty { placeholder }}$suffix"
-        val updated = text.replaceRange(start, end, insertion)
-        val selection = if (selected.isEmpty() && placeholder.isNotEmpty()) {
-            TextRange(start + prefix.length, start + prefix.length + placeholder.length)
-        } else {
-            TextRange(start + prefix.length + selected.length)
-        }
-        bodyField = TextFieldValue(updated, selection = selection)
-        onBody(updated)
+    // Single choke point for every edit: selection-only changes don't mark the note dirty.
+    fun commit(value: TextFieldValue, refocus: Boolean = false) {
+        val changed = value.text != bodyField.text
+        bodyField = value
+        if (changed) onBody(value.text)
+        if (refocus) { runCatching { bodyFocusRequester.requestFocus() }; keyboardController?.show() }
     }
 
-    fun insertAtCursor(value: String, cursorOffset: Int = value.length) {
-        val text = bodyField.text
-        val start = minOf(bodyField.selection.start, bodyField.selection.end).coerceIn(0, text.length)
-        val end = maxOf(bodyField.selection.start, bodyField.selection.end).coerceIn(start, text.length)
-        val updated = text.replaceRange(start, end, value)
-        bodyField = TextFieldValue(updated, selection = TextRange(start + cursorOffset))
-        onBody(updated)
+    fun insertImage(uri: Uri) {
+        val t = bodyField.text
+        val sel = pendingImageSelection ?: bodyField.selection
+        val s = minOf(sel.start, sel.end).coerceIn(0, t.length)
+        val e = maxOf(sel.start, sel.end).coerceIn(s, t.length)
+        val before = if (s > 0 && t[s - 1] != '\n') "\n" else ""
+        val after = if (e < t.length && t[e] == '\n') "" else "\n"
+        val insertion = "$before![Image]($uri)$after"
+        commit(TextFieldValue(t.replaceRange(s, e, insertion), TextRange(s + insertion.length)))
+        pendingImageSelection = null
     }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            insertAtCursor("![Image]($uri)")
+            insertImage(uri)
         }
-        // Restore the editor on both selection and cancellation so the toolbar
-        // stays attached above the keyboard instead of dropping to screen bottom.
-        restoreEditorAfterImagePicker = true
+        pendingImageSelection = null
+        restoreEditorFocus = true // on selection AND cancellation
+    }
+
+    fun onToolbar(index: Int) {
+        when (index) {
+            0 -> commit(toggleWrap(bodyField, "**", "bold"), refocus = true)
+            1 -> commit(toggleWrap(bodyField, "*", "italic"), refocus = true)
+            2 -> commit(applyLinePrefix(bodyField, LineKind.BULLET), refocus = true)
+            3 -> commit(applyLinePrefix(bodyField, LineKind.CHECK), refocus = true)
+            4 -> { pendingImageSelection = bodyField.selection; imagePicker.launch(arrayOf("image/*")) }
+            else -> {
+                val start = minOf(bodyField.selection.start, bodyField.selection.end).coerceIn(0, bodyField.text.length)
+                val end = maxOf(bodyField.selection.start, bodyField.selection.end).coerceIn(start, bodyField.text.length)
+                linkSelection = TextRange(start, end)
+                linkLabel = bodyField.text.substring(start, end).ifBlank { "Link" }
+                linkUrl = "https://"
+                showLinkDialog = true
+            }
+        }
+    }
+
+    val onBodyTap = rememberUpdatedState<(Offset) -> Unit> { pos ->
+        val layout = bodyLayout
+        if (layout != null) checklistToggleAt(bodyField, layout, pos, with(density) { 14.dp.toPx() })?.let { commit(it) }
     }
 
     Column(
@@ -1742,6 +2045,7 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
             }
             .imePadding().padding(bottom = NotesTokens.Space8).padding(horizontal = NotesTokens.PageHorizontal)
     ) {
+        // ---- header (unchanged) ----
         Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space8, bottom = NotesTokens.Space10), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
             NotesTopIcon(Icons.Default.Close, "Close editor", onBack, size = NotesTokens.Space36)
             Column(Modifier.weight(1f).padding(start = NotesTokens.Space2)) {
@@ -1764,8 +2068,7 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
             NotesTopIcon(if (locked) Icons.Default.Lock else Icons.Default.LockOpen, if (locked) "Unlock note" else "Lock note", onLock, if (locked) NotesTokens.AccentBlue else NotesTokens.TextSecondary, NotesTokens.Space44)
             Surface(
                 Modifier.size(NotesTokens.Space44).clickable(onClick = onSave),
-                color = NotesTokens.Surface,
-                shape = RoundedCornerShape(NotesTokens.Space12),
+                color = NotesTokens.Surface, shape = RoundedCornerShape(NotesTokens.Space12),
                 border = androidx.compose.foundation.BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.Default.Save, "Save note", tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18)) }
@@ -1783,30 +2086,25 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
             EditorRelationChip(taskLabel ?: "Link task", Icons.Default.CheckCircle, accent, Modifier.weight(1f), onTask)
         }
         Spacer(Modifier.height(NotesTokens.Space8))
+        // ---- toolbar (now docked above the keyboard) ----
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space18)).background(accent.copy(alpha = .055f)).border(.75.dp, accent.copy(alpha = .17f), RoundedCornerShape(NotesTokens.Space18)).padding(vertical = NotesTokens.Space4, horizontal = NotesTokens.Space6), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            listOf(Icons.Default.FormatBold, Icons.Default.FormatItalic, Icons.Default.FormatListBulleted, Icons.Default.Checklist, Icons.Default.Image, Icons.Default.Link).forEachIndexed { index, icon ->
-                IconButton(onClick = {
-                    when (index) {
-                        0 -> replaceSelection("**", "**", "bold")
-                        1 -> replaceSelection("*", "*", "italic")
-                        2 -> insertAtCursor("• ")
-                        3 -> insertAtCursor("[ ] ")
-                        4 -> imagePicker.launch(arrayOf("image/*"))
-                        else -> {
-                            val start = minOf(bodyField.selection.start, bodyField.selection.end).coerceIn(0, bodyField.text.length)
-                            val end = maxOf(bodyField.selection.start, bodyField.selection.end).coerceIn(start, bodyField.text.length)
-                            linkSelection = TextRange(start, end)
-                            linkLabel = bodyField.text.substring(start, end).ifBlank { "Link" }
-                            linkUrl = "https://"
-                            showLinkDialog = true
-                        }
-                    }
-                }, modifier = Modifier.size(NotesTokens.Space36)) { Icon(icon, listOf("Bold", "Italic", "Bulleted list", "Checklist", "Image link", "Insert link")[index], tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18)) }
+            val toolbar = listOf(
+                Icons.Default.FormatBold to "Bold", Icons.Default.FormatItalic to "Italic",
+                Icons.Default.FormatListBulleted to "Bulleted list", Icons.Default.Checklist to "Checklist",
+                Icons.Default.Image to "Insert image", Icons.Default.Link to "Insert link"
+            )
+            toolbar.forEachIndexed { index, (icon, label) ->
+                IconButton(onClick = { onToolbar(index) }, modifier = Modifier.size(NotesTokens.Space36)) {
+                    Icon(icon, label, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18))
+                }
             }
         }
+
         Spacer(Modifier.height(NotesTokens.Space8))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(accent.copy(alpha = .6f), NotesTokens.Hairline))))
         Spacer(Modifier.height(NotesTokens.Space8))
+
+        // ---- title (unchanged) ----
         BasicTextField(
             value = title,
             onValueChange = onTitle,
@@ -1814,12 +2112,38 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
             textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type25, lineHeight = NotesTokens.Type31, fontWeight = FontWeight.Bold),
             decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(top = NotesTokens.Space8, bottom = NotesTokens.Space8)) { if (title.isBlank()) Text("Title", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type25, fontWeight = FontWeight.Bold); inner() } }
         )
-        BasicTextField(value = bodyField, onValueChange = { bodyField = it; onBody(it.text) }, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = NotesTokens.Space12).focusRequester(bodyFocusRequester), cursorBrush = androidx.compose.ui.graphics.SolidColor(accent), textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = 15.5.sp, lineHeight = 26.sp), visualTransformation = NoteMarkdownVisualTransformation, decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing…", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } })
+
+        // ---- body ----
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(bodyScroll).padding(top = NotesTokens.Space12)) {
+            BasicTextField(
+                value = bodyField,
+                onValueChange = { commit(processListEdit(bodyField, it)) },
+                onTextLayout = { bodyLayout = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).focusRequester(bodyFocusRequester)
+                    .pointerInput(Unit) {
+                        // Observe-only (Initial pass, nothing consumed) so caret placement still works.
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                            if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
+                                onBodyTap.value(down.position)
+                            }
+                        }
+                    },
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = 15.5.sp, lineHeight = 26.sp),
+                visualTransformation = NoteMarkdownVisualTransformation,
+                decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing…", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } }
+            )
+        }
         val editorWordCount = bodyField.text.trim().split(NoteWordBoundaryPattern).count { it.isNotBlank() }
         Text("$editorWordCount words · ${((editorWordCount + 199) / 200).coerceAtLeast(1)} min read · ${if (isNew) "not saved" else "autosaves"}", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type10, modifier = Modifier.padding(vertical = NotesTokens.Space4))
+
+
     }
+
     if (showLinkDialog) AlertDialog(
-        onDismissRequest = { showLinkDialog = false },
+        onDismissRequest = { showLinkDialog = false; restoreEditorFocus = true },
         containerColor = NotesTokens.Surface,
         title = { Text("Add link", color = NotesTokens.TextPrimary) },
         text = {
@@ -1830,18 +2154,20 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
         },
         confirmButton = {
             TextButton(onClick = {
+                val rawUrl = linkUrl.trim()
+                val url = (if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://") || rawUrl.startsWith("mailto:")) rawUrl else "https://$rawUrl")
+                    .replace(")", "%29").replace(" ", "%20")
+                val label = linkLabel.trim().ifBlank { rawUrl }.replace("[", "").replace("]", "")
                 val source = bodyField.text
                 val start = linkSelection.start.coerceIn(0, source.length)
                 val end = linkSelection.end.coerceIn(start, source.length)
-                val safeLabel = linkLabel.ifBlank { linkUrl }
-                val insertion = "[$safeLabel]($linkUrl)"
-                val updated = source.replaceRange(start, end, insertion)
-                bodyField = TextFieldValue(updated, selection = TextRange(start + insertion.length))
-                onBody(updated)
+                val insertion = "[$label]($url)"
+                commit(TextFieldValue(source.replaceRange(start, end, insertion), TextRange(start + insertion.length)))
                 showLinkDialog = false
-            }, enabled = linkUrl.startsWith("http://") || linkUrl.startsWith("https://")) { Text("Add", color = NotesTokens.TextPrimary) }
+                restoreEditorFocus = true
+            }, enabled = linkUrl.isNotBlank() && linkUrl.trim() != "https://") { Text("Add", color = NotesTokens.TextPrimary) }
         },
-        dismissButton = { TextButton(onClick = { showLinkDialog = false }) { Text("Cancel", color = NotesTokens.TextSecondary) } }
+        dismissButton = { TextButton(onClick = { showLinkDialog = false; restoreEditorFocus = true }) { Text("Cancel", color = NotesTokens.TextSecondary) } }
     )
 }
 
