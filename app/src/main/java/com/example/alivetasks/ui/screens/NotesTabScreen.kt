@@ -1035,6 +1035,7 @@ private fun BoxScope.NotesHome(
     onFilter: (String) -> Unit, onFilterMenu: () -> Unit,
     onOpen: (NoteWithRelatedNames) -> Unit, onFavorite: (NoteWithRelatedNames) -> Unit, onLongPress: (NoteWithRelatedNames) -> Unit, onCreate: () -> Unit, onRecentOpen: (NoteWithRelatedNames) -> Unit
 ) {
+    val notesFlingBehavior = rememberNotesFlingBehavior()
     Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.PageHorizontal)) {
         Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space10, bottom = NotesTokens.Space10), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -1108,12 +1109,12 @@ private fun BoxScope.NotesHome(
             val gridNotes = visible
             if (gridNotes.isEmpty()) NotesEmptyState(notes.isEmpty(), onCreate, Modifier.weight(1f)) else LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NotesTokens.GridGap), verticalItemSpacing = NotesTokens.GridGap,
-                contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104)
+                contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104), flingBehavior = notesFlingBehavior
             ) {
                 items(gridNotes, key = { it.note.id }, contentType = { "note-card" }) { item ->
                     NotesNoteCard(
                         item, false, { onOpen(item) }, { onLongPress(item) }, { onFavorite(item) },
-                        modifier = Modifier.animateItem(), previewText = previews[item.note.id]
+                        previewText = previews[item.note.id]
                     )
                 }
             }
@@ -1121,12 +1122,13 @@ private fun BoxScope.NotesHome(
             if (visible.isEmpty()) NotesEmptyState(notes.isEmpty(), onCreate, Modifier.weight(1f)) else LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(top = NotesTokens.Space2, bottom = NotesTokens.Space104),
-                verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
+                verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5),
+                flingBehavior = notesFlingBehavior
             ) {
                 items(visible, key = { it.note.id }, contentType = { "note-row" }) { item ->
                     NotesNoteRow(
                         item, false, { onOpen(item) }, { onLongPress(item) }, { onFavorite(item) },
-                        modifier = Modifier.animateItem(), previewText = previews[item.note.id]
+                        previewText = previews[item.note.id]
                     )
                 }
             }
