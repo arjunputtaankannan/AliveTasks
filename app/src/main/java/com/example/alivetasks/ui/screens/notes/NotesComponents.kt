@@ -5,8 +5,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.FlingBehavior
-import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -25,9 +23,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
-import androidx.compose.animation.rememberSplineBasedDecay
-import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.animateDecay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -39,29 +34,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlin.math.abs
 import com.example.alivetasks.data.model.NoteWithRelatedNames
-
-@Composable
-fun rememberNotesFlingBehavior(): FlingBehavior {
-    val decay = rememberSplineBasedDecay<Float>()
-    return remember(decay) {
-        object : FlingBehavior {
-            override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
-                var lastValue = 0f
-                var remainingVelocity = initialVelocity * 0.84f
-                AnimationState(initialValue = 0f, initialVelocity = remainingVelocity).animateDecay(decay) {
-                    val delta = value - lastValue
-                    val consumed = scrollBy(delta)
-                    lastValue = value
-                    remainingVelocity = velocity
-                    if (abs(delta - consumed) > 0.5f) cancelAnimation()
-                }
-                return remainingVelocity
-            }
-        }
-    }
-}
 
 @Composable
 fun NotesSurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

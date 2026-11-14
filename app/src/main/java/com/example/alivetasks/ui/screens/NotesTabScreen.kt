@@ -1035,7 +1035,6 @@ private fun BoxScope.NotesHome(
     onFilter: (String) -> Unit, onFilterMenu: () -> Unit,
     onOpen: (NoteWithRelatedNames) -> Unit, onFavorite: (NoteWithRelatedNames) -> Unit, onLongPress: (NoteWithRelatedNames) -> Unit, onCreate: () -> Unit, onRecentOpen: (NoteWithRelatedNames) -> Unit
 ) {
-    val notesFlingBehavior = rememberNotesFlingBehavior()
     Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.PageHorizontal)) {
         Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space10, bottom = NotesTokens.Space10), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -1088,7 +1087,8 @@ private fun BoxScope.NotesHome(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(NotesTokens.GridGap),
                     verticalItemSpacing = NotesTokens.GridGap,
-                    contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104)
+                    contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104),
+                    overscrollEffect = null
                 ) {
                     items(6, key = { "notes_loading_$it" }) { index ->
                         NotesLoadingCard(Modifier.fillMaxWidth().height(if (index % 2 == 0) 132.dp else 156.dp))
@@ -1098,7 +1098,8 @@ private fun BoxScope.NotesHome(
                 LazyColumn(
                     Modifier.weight(1f),
                     contentPadding = PaddingValues(top = NotesTokens.Space2, bottom = NotesTokens.Space104),
-                    verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
+                    verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5),
+                    overscrollEffect = null
                 ) {
                     items(6, key = { "notes_loading_$it" }) {
                         NotesLoadingCard(Modifier.fillMaxWidth().height(82.dp))
@@ -1109,7 +1110,7 @@ private fun BoxScope.NotesHome(
             val gridNotes = visible
             if (gridNotes.isEmpty()) NotesEmptyState(notes.isEmpty(), onCreate, Modifier.weight(1f)) else LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NotesTokens.GridGap), verticalItemSpacing = NotesTokens.GridGap,
-                contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104), flingBehavior = notesFlingBehavior
+                contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104), overscrollEffect = null
             ) {
                 items(gridNotes, key = { it.note.id }, contentType = { "note-card" }) { item ->
                     NotesNoteCard(
@@ -1123,7 +1124,7 @@ private fun BoxScope.NotesHome(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(top = NotesTokens.Space2, bottom = NotesTokens.Space104),
                 verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5),
-                flingBehavior = notesFlingBehavior
+                overscrollEffect = null
             ) {
                 items(visible, key = { it.note.id }, contentType = { "note-row" }) { item ->
                     NotesNoteRow(
