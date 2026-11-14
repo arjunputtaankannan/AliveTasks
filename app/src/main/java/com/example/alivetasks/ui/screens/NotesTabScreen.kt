@@ -1783,7 +1783,7 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
             EditorRelationChip(taskLabel ?: "Link task", Icons.Default.CheckCircle, accent, Modifier.weight(1f), onTask)
         }
         Spacer(Modifier.height(NotesTokens.Space8))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space18)).background(accent.copy(alpha = .055f)).border(.75.dp, accent.copy(alpha = .17f), RoundedCornerShape(NotesTokens.Space18)).padding(NotesTokens.Space6), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space18)).background(accent.copy(alpha = .055f)).border(.75.dp, accent.copy(alpha = .17f), RoundedCornerShape(NotesTokens.Space18)).padding(vertical = NotesTokens.Space4, horizontal = NotesTokens.Space6), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             listOf(Icons.Default.FormatBold, Icons.Default.FormatItalic, Icons.Default.FormatListBulleted, Icons.Default.Checklist, Icons.Default.Image, Icons.Default.Link).forEachIndexed { index, icon ->
                 IconButton(onClick = {
                     when (index) {
@@ -1801,7 +1801,7 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
                             showLinkDialog = true
                         }
                     }
-                }, modifier = Modifier.size(NotesTokens.Space40)) { Icon(icon, listOf("Bold", "Italic", "Bulleted list", "Checklist", "Image link", "Insert link")[index], tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18)) }
+                }, modifier = Modifier.size(NotesTokens.Space36)) { Icon(icon, listOf("Bold", "Italic", "Bulleted list", "Checklist", "Image link", "Insert link")[index], tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18)) }
             }
         }
         Spacer(Modifier.height(NotesTokens.Space8))
