@@ -11,6 +11,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -62,8 +65,13 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -103,11 +111,19 @@ import com.example.alivetasks.ui.screens.notes.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlin.math.roundToInt
 
 private enum class NotesV2Page(val label: String) {
     GRID("01 · Notes grid"), LIST("02 · Notes list"), SEARCH_RESULTS("03 · Search results"), SEARCH_START("04 · Search start"),
     SELECT("05 · Multi-select"), EDITOR("06 · Note editor"), DETAIL("07 · Note detail"), TASK_PICKER("08 · Link task"),
     PROJECT_PICKER("09 · Project picker"), NOTE_MENU("10 · Note menu"), LOCK_CONFIRM("11 · Lock note"), LOCKED("12 · Locked note")
+}
+
+private sealed interface PendingVaultAction {
+    data class Open(val noteId: String) : PendingVaultAction
+    data class Unlock(val noteId: String) : PendingVaultAction
+    data class Lock(val noteIds: Set<String>) : PendingVaultAction
+    data class Delete(val notes: List<NoteWithRelatedNames>) : PendingVaultAction
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -188,9 +204,7 @@ private fun NotesV2ScreenContent(
     var showUnlockPin by remember { mutableStateOf(false) }
     var showReminderPicker by remember { mutableStateOf(false) }
     val reminderPickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis() + 60 * 60 * 1000L)
-    var pendingLock by remember { mutableStateOf(false) }
-    var pendingUnlock by remember { mutableStateOf(false) }
-    var pendingDeleteItems by remember { mutableStateOf<List<NoteWithRelatedNames>?>(null) }
+    var pendingVaultAction by remember { mutableStateOf<PendingVaultAction?>(null) }
     var pickerQuery by remember { mutableStateOf("") }
     var editorTitle by remember { mutableStateOf("") }
     var editorBody by remember { mutableStateOf("") }
@@ -234,10 +248,8 @@ private fun NotesV2ScreenContent(
     fun openItem(item: NoteWithRelatedNames) {
         noteId = item.note.id
         if (item.note.isEncrypted && !unlockedIds.contains(item.note.id)) {
-            lockTargetIds = setOf(item.note.id)
-            pendingLock = false
-            showUnlockPin = true
-            pendingUnlock = true
+            pendingVaultAction = PendingVaultAction.Open(item.note.id)
+            if (VaultCryptoManager.isVaultPinSet(context)) showUnlockPin = true else showSetPin = true
         } else page = NotesV2Page.DETAIL
     }
     fun openProjectPicker() { pickerReturnPage = page; page = NotesV2Page.PROJECT_PICKER }
@@ -259,9 +271,15 @@ private fun NotesV2ScreenContent(
             editorDirty = false
             page = NotesV2Page.GRID
         }
+        val noteToChange = currentNote
+        if (noteToChange?.isEncrypted == true) {
+            pendingVaultAction = PendingVaultAction.Unlock(noteToChange.id)
+            if (VaultCryptoManager.isVaultPinSet(context)) showUnlockPin = true else showSetPin = true
+            return
+        }
         lockTargetIds = if (selectedIds.isNotEmpty()) selectedIds else setOfNotNull(noteId)
-        pendingLock = currentNote?.isEncrypted != true
-        if (currentNote?.isEncrypted == true) showUnlockPin = true else page = NotesV2Page.LOCK_CONFIRM
+        pendingVaultAction = PendingVaultAction.Lock(lockTargetIds)
+        page = NotesV2Page.LOCK_CONFIRM
     }
     fun startEditor(item: NoteWithRelatedNames? = null) {
         noteId = item?.note?.id ?: UUID.randomUUID().toString()
@@ -306,7 +324,7 @@ private fun NotesV2ScreenContent(
         page = NotesV2Page.GRID
         selectedIds = emptySet()
         scope.launch {
-            if (snackbar.showSnackbar("Deleted ${items.size} ${if (items.size == 1) "note" else "notes"}", "Undo") == SnackbarResult.ActionPerformed) {
+            if (snackbar.showSnackbar("Deleted ${items.size} ${if (items.size == 1) "note" else "notes"}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                 items.forEach { mainViewModel.restoreNote(it.note.id) }
             }
         }
@@ -317,26 +335,47 @@ private fun NotesV2ScreenContent(
             mainViewModel.updateNote(item.note.copy(content = VaultCryptoManager.encryptNoteContent(item.note.content), isEncrypted = true))
         }
         if (toLock.isNotEmpty()) scope.launch {
-            if (snackbar.showSnackbar(if (toLock.size == 1) "Note locked" else "${toLock.size} notes locked", "Undo") == SnackbarResult.ActionPerformed) {
+            if (snackbar.showSnackbar(if (toLock.size == 1) "Note locked" else "${toLock.size} notes locked", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                 toLock.forEach { mainViewModel.updateNote(it.note) }
             }
         }
     }
     fun softDelete(items: List<NoteWithRelatedNames>) {
-        if (items.any { it.note.isEncrypted } && !VaultCryptoManager.isVaultPinSet(context)) {
-            pendingDeleteItems = items
-            noteId = items.firstOrNull { it.note.isEncrypted }?.note?.id
-            showSetPin = true
-            return
-        }
         if (items.any { it.note.isEncrypted }) {
-            pendingDeleteItems = items
+            pendingVaultAction = PendingVaultAction.Delete(items)
             noteId = items.firstOrNull { it.note.isEncrypted }?.note?.id
-            pendingLock = false
-            showUnlockPin = true
+            if (VaultCryptoManager.isVaultPinSet(context)) showUnlockPin = true else showSetPin = true
             return
         }
         finishDelete(items)
+    }
+    fun unlockNotePermanently(id: String) {
+        val encryptedNote = notes.firstOrNull { it.note.id == id }?.note ?: return
+        val plainText = VaultCryptoManager.decryptNoteContent(encryptedNote.content)
+        mainViewModel.updateNote(encryptedNote.copy(content = plainText, isEncrypted = false))
+        unlockedIds = unlockedIds - id
+        noteId = id
+        page = NotesV2Page.DETAIL
+        scope.launch { snackbar.showSnackbar("Note unlocked", duration = SnackbarDuration.Short) }
+    }
+    fun continueAfterVaultPin() {
+        val action = pendingVaultAction
+        pendingVaultAction = null
+        when (action) {
+            is PendingVaultAction.Open -> {
+                unlockedIds = unlockedIds + action.noteId
+                noteId = action.noteId
+                page = NotesV2Page.DETAIL
+            }
+            is PendingVaultAction.Unlock -> unlockNotePermanently(action.noteId)
+            is PendingVaultAction.Lock -> {
+                finishLock(action.noteIds)
+                selectedIds = emptySet()
+                page = NotesV2Page.GRID
+            }
+            is PendingVaultAction.Delete -> finishDelete(action.notes)
+            null -> Unit
+        }
     }
 
     LaunchedEffect(initialAddNote) {
@@ -441,7 +480,7 @@ private fun NotesV2ScreenContent(
                 onMove = { pickerReturnPage = NotesV2Page.SELECT; page = NotesV2Page.PROJECT_PICKER },
                 onDuplicate = { notes.filter { selectedIds.contains(it.note.id) }.forEach { item -> mainViewModel.createNote("${item.note.title} copy", if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content, item.note.projectId, item.note.taskId, item.note.colorHex) }; page = NotesV2Page.GRID; selectedIds = emptySet() },
                 onDelete = { softDelete(notes.filter { selectedIds.contains(it.note.id) }) },
-                onLock = { lockTargetIds = selectedIds; noteId = selectedIds.firstOrNull(); pendingLock = true; page = NotesV2Page.LOCK_CONFIRM }
+                onLock = { lockTargetIds = selectedIds; noteId = selectedIds.firstOrNull(); pendingVaultAction = PendingVaultAction.Lock(selectedIds); page = NotesV2Page.LOCK_CONFIRM }
             )
             NotesV2Page.DETAIL -> currentItem?.let { item -> NotesDetailV2(
                 item = item,
@@ -514,15 +553,45 @@ private fun NotesV2ScreenContent(
                 onDetails = { showNoteDetails = true }
             )
             NotesV2Page.LOCK_CONFIRM -> NotesLockV2(
-                onClose = { page = if (currentNote == null) NotesV2Page.DETAIL else NotesV2Page.DETAIL },
+                onClose = { pendingVaultAction = null; page = if (currentNote == null) NotesV2Page.GRID else NotesV2Page.DETAIL },
                 onConfirm = {
-                    if (currentNote?.isEncrypted == true) { pendingLock = false; showUnlockPin = true }
-                    else if (!VaultCryptoManager.isVaultPinSet(context)) { pendingLock = true; showSetPin = true }
-                    else { pendingLock = true; showUnlockPin = true }
+                    val ids = lockTargetIds.ifEmpty { setOfNotNull(noteId) }
+                    pendingVaultAction = PendingVaultAction.Lock(ids)
+                    if (VaultCryptoManager.isVaultPinSet(context)) {
+                        finishLock(ids)
+                        selectedIds = emptySet()
+                        pendingVaultAction = null
+                        page = NotesV2Page.GRID
+                    } else showSetPin = true
                 }
             )
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = NotesTokens.Space82))
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = NotesTokens.Space82)) { data ->
+            val dragOffset = remember(data) { Animatable(0f) }
+            val scope = rememberCoroutineScope()
+            val screenWidthPx = with(LocalDensity.current) { LocalConfiguration.current.screenWidthDp.dp.toPx() }
+            Snackbar(snackbarData = data, modifier = Modifier
+                .offset { IntOffset(dragOffset.value.roundToInt(), 0) }
+                .draggable(
+                    orientation = Orientation.Horizontal,
+                    state = rememberDraggableState { delta ->
+                        scope.launch { dragOffset.snapTo(dragOffset.value + delta) }
+                    },
+                    onDragStopped = { velocity ->
+                        val shouldDismiss = kotlin.math.abs(dragOffset.value) > screenWidthPx * .22f || kotlin.math.abs(velocity) > 1_000f
+                        scope.launch {
+                            if (shouldDismiss) {
+                                val direction = if (dragOffset.value != 0f) kotlin.math.sign(dragOffset.value) else kotlin.math.sign(velocity)
+                                dragOffset.animateTo(direction * screenWidthPx, animationSpec = tween(180))
+                                data.dismiss()
+                            } else {
+                                dragOffset.animateTo(0f, animationSpec = tween(180))
+                            }
+                        }
+                    }
+                )
+            )
+        }
     }
 
     if (showSort) androidx.compose.ui.window.Dialog(onDismissRequest = { showSort = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -697,33 +766,39 @@ private fun NotesV2ScreenContent(
         },
         onDismiss = { showReminderPicker = false }
     )
-    if (showSetPin) SetVaultPinDialog(onDismiss = { showSetPin = false }, onPinSet = {
+    if (showSetPin) SetVaultPinDialog(onDismiss = { showSetPin = false; pendingVaultAction = null }, onPinSet = {
         showSetPin = false
-        pendingDeleteItems?.let { items -> pendingDeleteItems = null; finishDelete(items) }
-        if (pendingLock) {
-            finishLock(lockTargetIds)
-            page = NotesV2Page.DETAIL
-        }
+        continueAfterVaultPin()
     })
-    if (showUnlockPin) UnlockVaultPinDialog(noteTitle = currentNote?.title ?: "note", onDismiss = { showUnlockPin = false }, onUnlocked = {
-        showUnlockPin = false
-        val note = currentNote
-        val deleteItems = pendingDeleteItems
-        if (deleteItems != null) {
-            pendingDeleteItems = null
-            finishDelete(deleteItems)
-        } else if (pendingLock) {
-            finishLock(lockTargetIds)
-            page = NotesV2Page.DETAIL
-        } else if (note != null) {
-            unlockedIds = unlockedIds + note.id
-            editorTitle = note.title
-            editorBody = VaultCryptoManager.decryptNoteContent(note.content)
-            mainViewModel.updateNote(note.copy(content = editorBody, isEncrypted = false))
-            page = NotesV2Page.DETAIL
+    if (showUnlockPin) {
+        val pinPrompt = when (pendingVaultAction) {
+            is PendingVaultAction.Unlock -> Triple(
+                "Remove note lock",
+                "Enter your PIN to turn off PIN protection for this note.",
+                "Unlock note"
+            )
+            is PendingVaultAction.Delete -> Triple(
+                "Delete locked note",
+                "Enter your PIN to delete this locked note.",
+                "Delete note"
+            )
+            else -> Triple(
+                "Open locked note",
+                "Enter your PIN to open this note.",
+                "Open note"
+            )
         }
-        pendingLock = false
-    })
+        UnlockVaultPinDialog(
+            title = pinPrompt.first,
+            description = pinPrompt.second,
+            confirmLabel = pinPrompt.third,
+            onDismiss = { showUnlockPin = false; pendingVaultAction = null },
+            onUnlocked = {
+                showUnlockPin = false
+                continueAfterVaultPin()
+            }
+        )
+    }
 }
 
 @Composable
@@ -1281,7 +1356,7 @@ private fun NotesDetailsSheet(item: NoteWithRelatedNames, onClose: () -> Unit) {
                 "Project" to (item.projectName ?: "None"), "Linked task" to (item.taskName ?: "None"),
                 "Reminder" to (note.reminderTimeMillis?.let { noteDateTime(it) } ?: "None"),
                 "Color" to (note.colorHex?.let(::noteColorLabel) ?: "Auto"),
-                "Lock" to if (note.isEncrypted) "On" else "Off — tap Lock to encrypt"
+                "Lock" to if (note.isEncrypted) "On" else "Off — tap Lock to require your PIN"
             )
             details.forEach { (label, value) -> Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space24), verticalAlignment = Alignment.CenterVertically) { Text(label, color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, modifier = Modifier.weight(1f)); Text(value, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type10, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             Button(onClick = onClose, modifier = Modifier.align(Alignment.End), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Done") }
@@ -1364,7 +1439,7 @@ private fun NotesManagementV2(note: Note?, onClose: () -> Unit, onMove: () -> Un
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
         NotesSheetShell(note?.title ?: "Manage note", "Manage this note", onClose) {
             NotesManagementRow("Move to project", note?.projectId ?: "No project", Icons.Default.Folder, onMove)
-            NotesManagementRow(if (note?.isEncrypted == true) "Unlock note" else "Lock note", "AES-256 · hides content in lists", Icons.Default.Lock, onLock)
+            NotesManagementRow(if (note?.isEncrypted == true) "Unlock note" else "Lock note", if (note?.isEncrypted == true) "Remove PIN protection" else "Require your PIN to open", Icons.Default.Lock, onLock)
             NotesManagementRow("Duplicate", null, Icons.Default.ContentCopy, onDuplicate)
             NotesManagementRow("Details", "${note?.content?.split(Regex("\\s+")).orEmpty().size ?: 0} words", Icons.Default.Info, onDetails)
             NotesManagementRow("Delete note", "Moves to trash · undo available", Icons.Default.Delete, onDelete, destructive = true)
@@ -1386,9 +1461,8 @@ private fun NotesManagementRow(title: String, detail: String?, icon: androidx.co
 @Composable
 private fun NotesLockV2(onClose: () -> Unit, onConfirm: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
-        NotesSheetShell("Lock this note", "End-to-end encrypted on this device", onClose) {
-            listOf("Hidden from lists, widgets and search", "Opens with fingerprint or device PIN", "Stays on this device — never synced").forEach { Text("•  $it", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type13) }
-            Text("AES-256-GCM · keys are held in Android Keystore. If you forget your key, the note cannot be recovered.", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type10)
+        NotesSheetShell("Lock this note", "Require your PIN to open it again", onClose) {
+            listOf("Hide it from note previews", "Ask for your PIN when opening", "Unlock it later from the note menu").forEach { Text("•  $it", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type13) }
             Row(horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) { OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text("Cancel") }; Button(onClick = onConfirm, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Lock note") } }
         }
     }

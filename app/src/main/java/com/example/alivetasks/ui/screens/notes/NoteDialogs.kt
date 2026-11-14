@@ -767,7 +767,7 @@ fun SetVaultPinDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Create a 4-digit PIN to secure and encrypt your private notes with AES-256-GCM.",
+                    text = "Create a 4-digit PIN to protect private notes. You’ll use it whenever you open a locked note.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -830,7 +830,9 @@ fun SetVaultPinDialog(
 
 @Composable
 fun UnlockVaultPinDialog(
-    noteTitle: String,
+    title: String = "Open locked note",
+    description: String = "Enter your PIN to open this note.",
+    confirmLabel: String = "Open note",
     onDismiss: () -> Unit,
     onUnlocked: () -> Unit
 ) {
@@ -843,13 +845,13 @@ fun UnlockVaultPinDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(ModernIcons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Unlock Encrypted Note", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "This note \"${if (noteTitle.isBlank()) "Untitled Note" else noteTitle}\" is protected with AES-256-GCM encryption. Enter your Vault PIN to unlock.",
+                    text = description,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -862,7 +864,7 @@ fun UnlockVaultPinDialog(
                             errorText = null
                         }
                     },
-                    label = { Text("Vault PIN") },
+                    label = { Text("PIN") },
                     placeholder = { Text("••••") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -885,11 +887,11 @@ fun UnlockVaultPinDialog(
                     if (VaultCryptoManager.verifyVaultPin(context, pin)) {
                         onUnlocked()
                     } else {
-                        errorText = "Incorrect Vault PIN. Please try again."
+                        errorText = "Incorrect PIN. Try again."
                     }
                 }
             ) {
-                Text("Unlock")
+                Text(confirmLabel)
             }
         },
         dismissButton = {
