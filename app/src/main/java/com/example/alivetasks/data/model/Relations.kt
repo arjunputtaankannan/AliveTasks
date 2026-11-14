@@ -22,7 +22,10 @@ data class NoteWithRelatedNames(
     val projectName: String? = null,
 
     @ColumnInfo(name = "taskName")
-    val taskName: String? = null
+    val taskName: String? = null,
+
+    @ColumnInfo(name = "projectColor")
+    val projectColor: String? = null
 )
 
 data class ProjectWithStats(

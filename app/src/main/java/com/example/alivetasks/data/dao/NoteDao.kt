@@ -32,6 +32,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -45,6 +46,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -58,6 +60,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -71,6 +74,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -84,6 +88,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -97,6 +102,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -110,6 +116,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
+            projects.colorHex AS projectColor,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id

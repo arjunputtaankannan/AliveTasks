@@ -52,7 +52,6 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ContentCopy
@@ -179,9 +178,10 @@ private fun NotesV2ScreenContent(
     var activeFilter by remember { mutableStateOf(savedQuickFilter) }
     var sort by remember { mutableStateOf(savedSort) }
     var newestFirst by remember { mutableStateOf(savedNewestFirst) }
-    var sortChoicesExpanded by remember { mutableStateOf(false) }
-    var projectsExpanded by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
+    var showSortPicker by remember { mutableStateOf(false) }
+    var showProjectPicker by remember { mutableStateOf(false) }
+    var projectSearch by remember { mutableStateOf("") }
     var showNoteDetails by remember { mutableStateOf(false) }
     var showColorPicker by remember { mutableStateOf(false) }
     var showSetPin by remember { mutableStateOf(false) }
@@ -206,18 +206,16 @@ private fun NotesV2ScreenContent(
 
     val currentItem = notes.firstOrNull { it.note.id == noteId }
     val currentNote = currentItem?.note
-    val favoriteNotes = notes.filter { it.note.isPinned }
-    val filtered = remember(notes, activeFilter, panelFilters, panelProjectFilters, query, sort, newestFirst) {
+    val advancedFilteredNotes = remember(notes, panelFilters, panelProjectFilters) {
+        notes.filter { matchesNotePanelFilters(it, panelFilters, panelProjectFilters) }
+    }
+    val favoriteNotes = remember(advancedFilteredNotes) { advancedFilteredNotes.filter { it.note.isPinned } }
+    val filtered = remember(advancedFilteredNotes, activeFilter, query, sort, newestFirst) {
         val filters = setOf(activeFilter)
-        var result = notes.filter { item ->
+        var result = advancedFilteredNotes.filter { item ->
             ("Favorites" !in filters || item.note.isPinned) &&
                 (("Vault" !in filters && "Locked" !in filters) || item.note.isEncrypted) &&
-                ("Reminders" !in filters || item.note.reminderTimeMillis != null) &&
-                ("No project" !in panelFilters || item.note.projectId == null) &&
-                ("With reminders" !in panelFilters || item.note.reminderTimeMillis != null) &&
-                ("Edited this week" !in panelFilters || noteEditedWithinWeek(item.note.lastEditedTime)) &&
-                ("Has image" !in panelFilters || noteContainsImage(item.note.content)) &&
-                (panelProjectFilters.isEmpty() || item.note.projectId in panelProjectFilters)
+                ("Reminders" !in filters || item.note.reminderTimeMillis != null)
         }
         val q = query.trim()
         if (q.length >= 2 && page == NotesV2Page.SEARCH_RESULTS) result = result.filter {
@@ -382,7 +380,7 @@ private fun NotesV2ScreenContent(
     Box(Modifier.fillMaxSize().background(NotesTokens.Background)) {
         when (page) {
             NotesV2Page.GRID, NotesV2Page.LIST -> NotesHomeV2(
-                notes = notes,
+                notes = advancedFilteredNotes,
                 favorites = favoriteNotes,
                 visible = filtered,
                 isGrid = page == NotesV2Page.GRID,
@@ -391,9 +389,8 @@ private fun NotesV2ScreenContent(
                 query = query,
                 onQueryChange = { mainViewModel.setSearchQuery(it) },
                 onSearch = { mainViewModel.setSearchQuery(""); page = NotesV2Page.SEARCH_START },
-                onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it); mainViewModel.setNotesPanelFilters(emptySet()); mainViewModel.setNotesPanelProjectFilters(emptySet()) },
+                onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
                 onFilterMenu = { showSort = true },
-                onToggleLayout = { page = if (page == NotesV2Page.GRID) NotesV2Page.LIST else NotesV2Page.GRID; mainViewModel.setNotesLayout(if (page == NotesV2Page.LIST) "LIST" else "GRID") },
                 onOpen = ::openItem,
                 onFavorite = ::toggleFavorite,
                 onLongPress = { item -> noteId = item.note.id; selectedIds = setOf(item.note.id); page = NotesV2Page.SELECT },
@@ -415,7 +412,7 @@ private fun NotesV2ScreenContent(
                 onClearRecentSearches = mainViewModel::clearRecentNoteSearches,
                 onBack = { mainViewModel.setSearchQuery(""); page = NotesV2Page.GRID },
                 onOpen = ::openItem,
-                onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it); mainViewModel.setNotesPanelFilters(emptySet()); mainViewModel.setNotesPanelProjectFilters(emptySet()) },
+                onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
                 onProjectOpen = { project ->
                     mainViewModel.setSearchQuery("")
                     activeFilter = "All"
@@ -532,32 +529,30 @@ private fun NotesV2ScreenContent(
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)), contentAlignment = Alignment.BottomCenter) {
             val scopeName = when (activeFilter) { "Favorites" -> "Favorites"; "Vault" -> "Locked"; "Reminders" -> "Reminders"; else -> "All notes" }
             NotesSheetShell("Filters & sort", "${filtered.size} in $scopeName · ${panelFilters.size + panelProjectFilters.size} filters on", { showSort = false }, scrollable = true) {
-                Text("SORT BY", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
-                    Surface(Modifier.weight(1f).height(NotesTokens.Space44).clickable { sortChoicesExpanded = !sortChoicesExpanded }, color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) {
-                        Row(Modifier.padding(horizontal = NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
-                            Icon(Icons.Default.Sort, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
-                            Text(sort, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            Icon(Icons.Default.KeyboardArrowDown, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space16))
-                        }
-                    }
-                    val dateSort = sort == "Updated" || sort == "Created"
-                    val orderLabel = if (dateSort) if (newestFirst) "Newest" else "Oldest" else if (newestFirst) "A–Z" else "Z–A"
-                    Surface(Modifier.widthIn(min = 104.dp).height(NotesTokens.Space44).clickable { newestFirst = !newestFirst; mainViewModel.setNotesNewestFirst(newestFirst) }, color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) {
-                        Row(Modifier.padding(horizontal = NotesTokens.Space10), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5)) {
-                            Icon(if (dateSort) if (newestFirst) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward else Icons.Default.SortByAlpha, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space14))
-                            Text(orderLabel, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type11, fontWeight = FontWeight.SemiBold)
+                Text("LAYOUT", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space12)).background(NotesTokens.SurfaceRaised).padding(NotesTokens.Space3), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
+                    listOf("Grid", "List").forEach { layout ->
+                        val selected = (layout == "Grid") == (page != NotesV2Page.LIST)
+                        Surface(Modifier.weight(1f).height(NotesTokens.Space36).clickable {
+                            page = if (layout == "Grid") NotesV2Page.GRID else NotesV2Page.LIST
+                            mainViewModel.setNotesLayout(layout.uppercase())
+                        }, color = if (selected) NotesTokens.TextPrimary else Color.Transparent, shape = RoundedCornerShape(NotesTokens.Space9)) {
+                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (layout == "Grid") Icons.Default.GridView else Icons.Default.ViewList, null, tint = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space13))
+                                Spacer(Modifier.width(NotesTokens.Space5))
+                                Text(layout, color = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.SemiBold)
+                            }
                         }
                     }
                 }
-                if (sortChoicesExpanded) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space12)).background(NotesTokens.SurfaceRaised)) {
-                        listOf("Updated", "Created", "Title", "Project").forEach { option ->
-                            Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space40).clickable { sort = option; mainViewModel.setNotesSort(option); sortChoicesExpanded = false }.padding(horizontal = NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically) {
-                                Text(option, color = if (sort == option) NotesTokens.TextPrimary else NotesTokens.TextSecondary, fontSize = NotesTokens.Type12, modifier = Modifier.weight(1f))
-                                if (sort == option) Icon(Icons.Default.Check, null, tint = NotesTokens.TextPrimary, modifier = Modifier.size(NotesTokens.Space16))
-                            }
-                        }
+                Text("SORT BY", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
+                val direction = if (sort == "Updated" || sort == "Created") if (newestFirst) "Newest first" else "Oldest first" else if (newestFirst) "A–Z" else "Z–A"
+                Surface(Modifier.fillMaxWidth().height(NotesTokens.Space44).clickable { showSort = false; showSortPicker = true }, color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) {
+                    Row(Modifier.padding(horizontal = NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
+                        Icon(Icons.Default.Sort, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
+                        Text(sort, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Text(direction, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type10)
+                        Icon(Icons.Default.KeyboardArrowDown, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space16))
                     }
                 }
                 Text("SHOW", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
@@ -580,45 +575,96 @@ private fun NotesV2ScreenContent(
                     }
                 }
                 Text("PROJECTS", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
-                val recentProjects = projects.sortedByDescending { it.lastEditedTime }.take(4)
                 val selectedProjectSummary = if (panelProjectFilters.isEmpty()) "Any project" else "${panelProjectFilters.size} selected"
-                Surface(Modifier.fillMaxWidth().height(NotesTokens.Space44).clickable { projectsExpanded = !projectsExpanded }, color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) {
+                Surface(Modifier.fillMaxWidth().height(NotesTokens.Space44).clickable { showSort = false; projectSearch = ""; showProjectPicker = true }, color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) {
                     Row(Modifier.padding(horizontal = NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
                         Icon(Icons.Default.Folder, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space15))
                         Text(selectedProjectSummary, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text(notes.count { it.note.projectId != null }.toString(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
-                        Icon(if (projectsExpanded) Icons.Default.ExpandLess else Icons.Default.KeyboardArrowDown, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space16))
+                        Icon(Icons.Default.KeyboardArrowDown, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space16))
                     }
                 }
-                if (recentProjects.isNotEmpty()) {
-                    Text("RECENT", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
-                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
-                        recentProjects.forEach { project ->
-                            val selected = project.id in panelProjectFilters
-                            Surface(Modifier.heightIn(min = NotesTokens.Space32).clickable { mainViewModel.setNotesPanelProjectFilters(if (selected) panelProjectFilters - project.id else panelProjectFilters + project.id) }, color = if (selected) NotesTokens.TextPrimary else NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space10)) {
-                                Row(Modifier.padding(horizontal = NotesTokens.Space10, vertical = NotesTokens.Space7), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space4)) {
-                                    if (selected) Icon(Icons.Default.Check, null, tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space11))
-                                    Text(project.name, color = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, maxLines = 1)
-                                    Text(notes.count { it.note.projectId == project.id }.toString(), color = if (selected) NotesTokens.Background.copy(alpha = .7f) else NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, maxLines = 1)
-                                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6), verticalAlignment = Alignment.CenterVertically) { OutlinedButton(onClick = { activeFilter = "All"; mainViewModel.setNotesQuickFilter("All"); mainViewModel.setNotesPanelFilters(emptySet()); mainViewModel.setNotesPanelProjectFilters(emptySet()); sort = "Updated"; mainViewModel.setNotesSort("Updated"); newestFirst = true; mainViewModel.setNotesNewestFirst(true) }, modifier = Modifier.weight(1f)) { Text("Reset") }; Button(onClick = { showSort = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Show ${filtered.size} notes") } }
+            }
+        }
+    }
+    if (showSortPicker) androidx.compose.ui.window.Dialog(onDismissRequest = { showSortPicker = false; showSort = true }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)), contentAlignment = Alignment.BottomCenter) {
+            NotesSheetShell("Sort by", "Applies to grid, list and search results", { showSortPicker = false; showSort = true }, scrollable = true) {
+                Text("DIRECTION", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
+                val dateSort = sort == "Updated" || sort == "Created"
+                val directionOptions = if (dateSort) listOf("Newest first" to true, "Oldest first" to false) else listOf("A–Z" to true, "Z–A" to false)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space12)).background(NotesTokens.SurfaceRaised).padding(NotesTokens.Space3), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
+                    directionOptions.forEach { (label, newest) ->
+                        val selected = newestFirst == newest
+                        Surface(Modifier.weight(1f).height(NotesTokens.Space40).clickable { newestFirst = newest; mainViewModel.setNotesNewestFirst(newest) }, color = if (selected) NotesTokens.TextPrimary else Color.Transparent, shape = RoundedCornerShape(NotesTokens.Space9)) {
+                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(if (newest) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward, null, tint = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space14))
+                                Spacer(Modifier.width(NotesTokens.Space5))
+                                Text(label, color = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
                 }
-                if (projectsExpanded) {
-                    Text("ALL PROJECTS", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space12)).background(NotesTokens.SurfaceRaised)) {
-                        projects.forEach { project ->
-                            val selected = project.id in panelProjectFilters
-                            Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space40).clickable { mainViewModel.setNotesPanelProjectFilters(if (selected) panelProjectFilters - project.id else panelProjectFilters + project.id) }.padding(horizontal = NotesTokens.Space10), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(Modifier.size(NotesTokens.Space18), shape = RoundedCornerShape(NotesTokens.Space5), color = if (selected) NotesTokens.TextPrimary else Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) NotesTokens.TextPrimary else NotesTokens.TextTertiary)) { Box(contentAlignment = Alignment.Center) { if (selected) Icon(Icons.Default.Check, null, tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space12)) } }
-                                Text(project.name, color = if (selected) NotesTokens.TextPrimary else NotesTokens.TextSecondary, fontSize = NotesTokens.Type11, modifier = Modifier.padding(start = NotesTokens.Space8).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(notes.count { it.note.projectId == project.id }.toString(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
-                            }
+                Text("SORT FIELD", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
+                val sortOptions = listOf(
+                    "Updated" to "Last changed",
+                    "Created" to "When the note was written",
+                    "Title" to "Alphabetical by title",
+                    "Project" to "Group notes by project"
+                )
+                sortOptions.forEach { (option, hint) ->
+                    val selected = sort == option
+                    Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space48).clip(RoundedCornerShape(NotesTokens.Space10)).background(if (selected) NotesTokens.SurfaceRaised else Color.Transparent).clickable { sort = option; mainViewModel.setNotesSort(option) }.padding(horizontal = NotesTokens.Space8), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(selected = selected, onClick = { sort = option; mainViewModel.setNotesSort(option) }, colors = RadioButtonDefaults.colors(selectedColor = NotesTokens.TextPrimary, unselectedColor = NotesTokens.TextTertiary))
+                        Column(Modifier.padding(start = NotesTokens.Space4)) {
+                            Text(option, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold)
+                            Text(hint, color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6), verticalAlignment = Alignment.CenterVertically) { OutlinedButton(onClick = { activeFilter = "All"; mainViewModel.setNotesQuickFilter("All"); mainViewModel.setNotesPanelFilters(emptySet()); mainViewModel.setNotesPanelProjectFilters(emptySet()); sort = "Updated"; mainViewModel.setNotesSort("Updated"); newestFirst = true; mainViewModel.setNotesNewestFirst(true); projectsExpanded = false; sortChoicesExpanded = false }, modifier = Modifier.weight(1f)) { Text("Reset") }; Button(onClick = { showSort = false }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Show ${filtered.size} notes") } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Tie-break: newest first", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, modifier = Modifier.weight(1f))
+                    Button(onClick = { showSortPicker = false; showSort = true }, colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Done") }
+                }
+            }
+        }
+    }
+    if (showProjectPicker) androidx.compose.ui.window.Dialog(onDismissRequest = { showProjectPicker = false; showSort = true }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)), contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 820.dp).clip(RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius)).background(NotesTokens.Surface).padding(start = NotesTokens.Space16, end = NotesTokens.Space16, top = NotesTokens.Space8, bottom = NotesTokens.Space16), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space10)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = NotesTokens.Space4).size(width = NotesTokens.Space36, height = NotesTokens.Space4).clip(CircleShape).background(NotesTokens.TextFaint))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Filter by project", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type17, fontWeight = FontWeight.Bold)
+                        Text("${projects.size} projects · ${panelProjectFilters.size} selected", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type12)
+                    }
+                    TextButton(onClick = { showProjectPicker = false; showSort = true }) { Text("×", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type20) }
+                }
+                Surface(Modifier.fillMaxWidth().height(NotesTokens.Space44), color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) {
+                    Row(Modifier.padding(start = NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Search, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
+                        BasicTextField(value = projectSearch, onValueChange = { projectSearch = it }, modifier = Modifier.weight(1f).padding(start = NotesTokens.Space8), singleLine = true, cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary), textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12), decorationBox = { inner -> Box { if (projectSearch.isBlank()) Text("Search ${projects.size} projects", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type12); inner() } })
+                        if (projectSearch.isNotBlank()) IconButton(onClick = { projectSearch = "" }) { Icon(Icons.Default.Close, "Clear search", tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16)) }
+                    }
+                }
+                val matchingProjects = projects.filter { projectSearch.isBlank() || it.name.contains(projectSearch, ignoreCase = true) }
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 430.dp).clip(RoundedCornerShape(NotesTokens.Space12)).background(NotesTokens.SurfaceRaised), contentPadding = PaddingValues(horizontal = NotesTokens.Space8, vertical = NotesTokens.Space4)) {
+                    if (matchingProjects.isEmpty()) item { Text("No matching projects", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type11, modifier = Modifier.padding(NotesTokens.Space14)) }
+                    items(matchingProjects, key = { it.id }) { project ->
+                        val selected = project.id in panelProjectFilters
+                        Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space44).clickable { mainViewModel.setNotesPanelProjectFilters(if (selected) panelProjectFilters - project.id else panelProjectFilters + project.id) }.padding(horizontal = NotesTokens.Space4), verticalAlignment = Alignment.CenterVertically) {
+                            Surface(Modifier.size(NotesTokens.Space22), shape = RoundedCornerShape(NotesTokens.Space7), color = if (selected) NotesTokens.TextPrimary else Color.Transparent, border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) NotesTokens.TextPrimary else NotesTokens.TextTertiary)) { Box(contentAlignment = Alignment.Center) { if (selected) Icon(Icons.Default.Check, null, tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space13)) } }
+                            Icon(com.example.alivetasks.ui.icons.ProjectIcons.getIcon(project.iconName, project.name, project.description), null, tint = projectFilterTint(project), modifier = Modifier.padding(start = NotesTokens.Space8).size(NotesTokens.Space16))
+                            Text(project.name, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type11, modifier = Modifier.padding(start = NotesTokens.Space8).weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(notes.count { it.note.projectId == project.id }.toString(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
+                    OutlinedButton(onClick = { mainViewModel.setNotesPanelProjectFilters(emptySet()) }, modifier = Modifier.weight(1f)) { Text("Reset") }
+                    Button(onClick = { showProjectPicker = false; showSort = true }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Show ${filtered.size} notes") }
+                }
             }
         }
     }
@@ -684,7 +730,7 @@ private fun NotesV2ScreenContent(
 private fun BoxScope.NotesHomeV2(
     notes: List<NoteWithRelatedNames>, favorites: List<NoteWithRelatedNames>, visible: List<NoteWithRelatedNames>,
     isGrid: Boolean, activeFilter: String, activeFilterCount: Int, query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit,
-    onFilter: (String) -> Unit, onFilterMenu: () -> Unit, onToggleLayout: () -> Unit,
+    onFilter: (String) -> Unit, onFilterMenu: () -> Unit,
     onOpen: (NoteWithRelatedNames) -> Unit, onFavorite: (NoteWithRelatedNames) -> Unit, onLongPress: (NoteWithRelatedNames) -> Unit, onCreate: () -> Unit, onRecentOpen: (NoteWithRelatedNames) -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.PageHorizontal)) {
@@ -693,7 +739,12 @@ private fun BoxScope.NotesHomeV2(
                 Text("Notes", color = NotesTokens.TextPrimary, fontSize = NotesTokens.TitleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.9).sp)
         Text("${notes.size} notes · ${favorites.size} ${if (favorites.size == 1) "favorite" else "favorites"}", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type12)
             }
-            NotesTopIcon(if (isGrid) Icons.Default.ViewList else Icons.Default.GridView, if (isGrid) "List view" else "Grid view", onToggleLayout)
+            Box(Modifier.size(NotesTokens.Space40)) {
+                NotesTopIcon(Icons.Default.Tune, "Filters and sort", onFilterMenu, size = NotesTokens.Space40)
+                if (activeFilterCount > 0) Surface(Modifier.align(Alignment.TopEnd).offset(x = NotesTokens.Space3, y = (-NotesTokens.Space3)).size(NotesTokens.Space16), color = NotesTokens.HeartActive, shape = CircleShape) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(activeFilterCount.coerceAtMost(9).toString(), color = NotesTokens.Background, fontSize = 8.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+                }
+            }
         }
         Surface(Modifier.fillMaxWidth().height(NotesTokens.Space46).clickable(onClick = onSearch), color = NotesTokens.Surface, shape = RoundedCornerShape(NotesTokens.Space16)) {
             Row(Modifier.padding(horizontal = NotesTokens.Space14), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space10)) {
@@ -719,12 +770,6 @@ private fun BoxScope.NotesHomeV2(
                             Text(count.toString(), color = if (selected) NotesTokens.Background.copy(alpha = .65f) else NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
-                }
-            }
-            Box(Modifier.size(NotesTokens.Space40)) {
-                NotesTopIcon(Icons.Default.Tune, "Filters and sort", onFilterMenu, size = NotesTokens.Space40)
-                if (activeFilterCount > 0) Surface(Modifier.align(Alignment.TopEnd).offset(x = NotesTokens.Space3, y = (-NotesTokens.Space3)).size(NotesTokens.Space16), color = NotesTokens.HeartActive, shape = CircleShape) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(activeFilterCount.coerceAtMost(9).toString(), color = NotesTokens.Background, fontSize = 8.sp, lineHeight = 8.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
                 }
             }
         }
@@ -810,6 +855,7 @@ private fun NotesSearchV2(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { onSearchSubmit(query); keyboardController?.hide() }),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary),
                         textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type14),
                         decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes, tasks, links", color = NotesTokens.TextTertiary); inner() } }
                     )
@@ -966,6 +1012,18 @@ private fun noteDateTime(timeMillis: Long): String = java.text.SimpleDateFormat(
 private fun noteShortDateTime(timeMillis: Long): String = java.text.SimpleDateFormat("MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
 private fun noteEditedWithinWeek(timeMillis: Long): Boolean = timeMillis >= System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
 private fun noteContainsImage(content: String): Boolean = Regex("!\\[[^]]*]\\([^)]*\\)").containsMatchIn(content) || content.contains("content://", ignoreCase = true)
+private fun projectFilterTint(project: Project): Color = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+    ?: when (project.priority?.uppercase()) {
+        "HIGH" -> Color(0xFFFF718A)
+        "LOW" -> Color(0xFF72B7E8)
+        else -> Color(0xFFE7B857)
+    }
+private fun matchesNotePanelFilters(item: NoteWithRelatedNames, filters: Set<String>, projectIds: Set<String>): Boolean =
+    ("No project" !in filters || item.note.projectId == null) &&
+        ("With reminders" !in filters || item.note.reminderTimeMillis != null) &&
+        ("Edited this week" !in filters || noteEditedWithinWeek(item.note.lastEditedTime)) &&
+        ("Has image" !in filters || noteContainsImage(item.note.content)) &&
+        (projectIds.isEmpty() || item.note.projectId in projectIds)
 private fun reminderModeLabel(mode: String): String = when (mode) {
     ReminderManager.MODE_CALL -> "Call"
     ReminderManager.MODE_ALARM -> "Alarm"
@@ -1130,7 +1188,7 @@ private fun NotesEditorV2(title: String, isNew: Boolean, projectLabel: String?, 
             Surface(Modifier.height(NotesTokens.Space40).clickable(onClick = onSave), color = NotesTokens.TextPrimary, shape = RoundedCornerShape(NotesTokens.Space12)) { Box(Modifier.padding(horizontal = NotesTokens.Space16).fillMaxHeight(), contentAlignment = Alignment.Center) { Text("Done", color = NotesTokens.Background, fontSize = NotesTokens.Type13, fontWeight = FontWeight.Bold) } }
         }
         if (locked) Surface(Modifier.fillMaxWidth(), color = NotesTokens.LockBanner, shape = RoundedCornerShape(NotesTokens.Space12)) { Row(Modifier.padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space9), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Default.Lock, null, tint = NotesTokens.LockPurple, modifier = Modifier.size(NotesTokens.Space14)); Text("Locked · hidden from search and previews", color = NotesTokens.LockPurple, fontSize = NotesTokens.Type10, modifier = Modifier.padding(start = NotesTokens.Space8).weight(1f)); Text("Unlock", color = NotesTokens.LockPurple, fontSize = NotesTokens.Type10) } }
-        BasicTextField(value = title, onValueChange = onTitle, textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type25, lineHeight = NotesTokens.Type31, fontWeight = FontWeight.Bold), decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(top = NotesTokens.Space12, bottom = NotesTokens.Space12)) { if (title.isBlank()) Text("Title", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type25, fontWeight = FontWeight.Bold); inner() } })
+        BasicTextField(value = title, onValueChange = onTitle, cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary), textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type25, lineHeight = NotesTokens.Type31, fontWeight = FontWeight.Bold), decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(top = NotesTokens.Space12, bottom = NotesTokens.Space12)) { if (title.isBlank()) Text("Title", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type25, fontWeight = FontWeight.Bold); inner() } })
         FlowRow(Modifier.fillMaxWidth().padding(bottom = NotesTokens.Space5), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
             NotesMetaChip(projectLabel ?: "Project", onProject, Icons.Default.Folder)
             NotesMetaChip(taskLabel ?: "Link task", onTask, Icons.Default.CheckCircle)
@@ -1140,7 +1198,7 @@ private fun NotesEditorV2(title: String, isNew: Boolean, projectLabel: String?, 
         }
         if (createdTime != null && modifiedTime != null) NotesDateInfoRow(Icons.Default.CalendarMonth, "Created", createdTime, Icons.Default.Update, "Edited", modifiedTime)
         HorizontalDivider(color = NotesTokens.Hairline)
-        BasicTextField(value = bodyField, onValueChange = { bodyField = it; onBody(it.text) }, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = NotesTokens.Space14).focusRequester(bodyFocusRequester), textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = NotesTokens.Type14, lineHeight = NotesTokens.Type23), visualTransformation = NoteMarkdownVisualTransformation, decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing…", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } })
+        BasicTextField(value = bodyField, onValueChange = { bodyField = it; onBody(it.text) }, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = NotesTokens.Space14).focusRequester(bodyFocusRequester), cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary), textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = NotesTokens.Type14, lineHeight = NotesTokens.Type23), visualTransformation = NoteMarkdownVisualTransformation, decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing…", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } })
         val editorWordCount = bodyField.text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
         Row(Modifier.fillMaxWidth().padding(vertical = NotesTokens.Space3), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("$editorWordCount words · ${((editorWordCount + 199) / 200).coerceAtLeast(1)} min read", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type9)
