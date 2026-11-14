@@ -213,6 +213,31 @@ class MainViewModel @Inject constructor(
     private val _noteSearchQuery = MutableStateFlow("")
     val noteSearchQuery: StateFlow<String> = _noteSearchQuery.asStateFlow()
 
+    val notesPanelFilters: StateFlow<Set<String>> = settingsRepository.notesPanelFiltersFlow
+    val notesPanelProjectFilters: StateFlow<Set<String>> = settingsRepository.notesPanelProjectFiltersFlow
+    val notesSort: StateFlow<String> = settingsRepository.notesSortFlow
+    val notesNewestFirst: StateFlow<Boolean> = settingsRepository.notesNewestFirstFlow
+    val notesLayout: StateFlow<String> = settingsRepository.notesLayoutFlow
+    val notesQuickFilter: StateFlow<String> = settingsRepository.notesQuickFilterFlow
+    val recentNoteSearches: StateFlow<List<String>> = settingsRepository.recentNoteSearchesFlow
+
+    fun setNotesPanelFilters(filters: Set<String>) {
+        settingsRepository.updateNotesPanelFilters(filters)
+    }
+
+    fun setNotesPanelProjectFilters(projectIds: Set<String>) {
+        settingsRepository.updateNotesPanelProjectFilters(projectIds)
+    }
+
+    fun setNotesSort(sort: String) = settingsRepository.updateNotesSort(sort)
+    fun setNotesNewestFirst(newestFirst: Boolean) = settingsRepository.updateNotesNewestFirst(newestFirst)
+    fun setNotesLayout(layout: String) = settingsRepository.updateNotesLayout(layout)
+    fun setNotesQuickFilter(filter: String) = settingsRepository.updateNotesQuickFilter(filter)
+
+    fun addRecentNoteSearch(query: String) = settingsRepository.addRecentNoteSearch(query)
+
+    fun clearRecentNoteSearches() = settingsRepository.clearRecentNoteSearches()
+
     @OptIn(FlowPreview::class)
     val notes: StateFlow<List<NoteWithRelatedNames>> = _noteSearchQuery
         .debounce(250L)

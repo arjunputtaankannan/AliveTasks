@@ -5,7 +5,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,15 +96,14 @@ fun NotesNoteCard(
             Column(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                 item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
                 item.taskName?.let { NoteRelationLabel(it, Icons.Filled.CheckCircle) }
-                item.note.reminderTimeMillis?.let { NoteRelationLabel(it.toShortNoteDate(), reminderNoteIcon(item.note.reminderMode)) }
             }
-            Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1, modifier = Modifier.align(Alignment.End))
+            NoteCardFooter(item, compact = true)
             if (selected) Text("Selected", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold)
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun NotesNoteRow(
     item: NoteWithRelatedNames,
@@ -141,15 +145,36 @@ fun NotesNoteRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1)
             }
-            if (item.projectName != null || item.taskName != null || note.reminderTimeMillis != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5), verticalAlignment = Alignment.CenterVertically) {
+            if (item.projectName != null || item.taskName != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                 item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
                 item.taskName?.let { NoteRelationLabel(it, Icons.Filled.CheckCircle) }
-                note.reminderTimeMillis?.let { NoteRelationLabel(it.toShortNoteDate(), reminderNoteIcon(note.reminderMode)) }
             }
+            NoteCardFooter(item)
         }
       }
+    }
+}
+
+@Composable
+private fun NoteCardFooter(item: NoteWithRelatedNames, compact: Boolean = false) {
+    val note = item.note
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        note.reminderTimeMillis?.let { reminder ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
+                Icon(reminderNoteIcon(note.reminderMode), null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space10))
+                Text(
+                    reminder.toShortNoteDate(),
+                    color = NotesTokens.TextTertiary,
+                    fontSize = if (compact) 8.sp else NotesTokens.TimestampSize,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1, softWrap = false)
     }
 }
 
@@ -187,8 +212,9 @@ fun NotesFilterChip(label: String, count: Int, active: Boolean, onClick: () -> U
 }
 
 @Composable
-fun NotesSectionHeader(label: String, count: Int, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+fun NotesSectionHeader(label: String, count: Int, actionLabel: String? = null, onAction: (() -> Unit)? = null, leadingIcon: ImageVector? = null) {
     Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space30), verticalAlignment = Alignment.CenterVertically) {
+        leadingIcon?.let { Icon(it, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space12).padding(end = NotesTokens.Space2)) }
         Text("$label · $count", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = NotesTokens.Type1)
         Spacer(Modifier.weight(1f))
         if (actionLabel != null && onAction != null) Surface(
@@ -200,10 +226,11 @@ fun NotesSectionHeader(label: String, count: Int, actionLabel: String? = null, o
 }
 
 @Composable
-fun NotesSheetShell(title: String, subtitle: String? = null, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun NotesSheetShell(title: String, subtitle: String? = null, onDismiss: () -> Unit, scrollable: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius))
-            .background(NotesTokens.Surface).padding(start = NotesTokens.Space16, end = NotesTokens.Space16, top = NotesTokens.Space8, bottom = NotesTokens.Space20),
+            .background(NotesTokens.Surface).then(if (scrollable) Modifier.heightIn(max = 820.dp).verticalScroll(rememberScrollState()) else Modifier)
+            .padding(start = NotesTokens.Space16, end = NotesTokens.Space16, top = NotesTokens.Space8, bottom = NotesTokens.Space20),
         verticalArrangement = Arrangement.spacedBy(NotesTokens.Space12)
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally).padding(vertical = NotesTokens.Space4).size(width = NotesTokens.Space36, height = NotesTokens.Space4).clip(CircleShape).background(NotesTokens.TextFaint))
@@ -220,7 +247,7 @@ fun NotesSheetShell(title: String, subtitle: String? = null, onDismiss: () -> Un
 
 @Composable
 private fun NoteRelationLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Surface(modifier = Modifier.widthIn(max = 116.dp), color = NotesTokens.WhiteOverlay6, shape = RoundedCornerShape(NotesTokens.Space7)) {
+    Surface(color = NotesTokens.WhiteOverlay6, shape = RoundedCornerShape(NotesTokens.Space7)) {
         Row(Modifier.padding(horizontal = NotesTokens.Space6, vertical = NotesTokens.Space3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space4)) {
             Icon(icon, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space10))
             Text(text, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type9, maxLines = 1, overflow = TextOverflow.Ellipsis)

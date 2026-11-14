@@ -35,6 +35,13 @@ class SettingsRepository @Inject constructor(
         private const val KEY_HAS_PROMPTED_NAME = "has_prompted_name"
         private const val KEY_DEFAULT_LAUNCH_TAB = "default_launch_tab"
         private const val KEY_UI_ANIMATIONS_ENABLED = "ui_animations_enabled"
+        private const val KEY_NOTES_PANEL_FILTERS = "notes_panel_filters"
+        private const val KEY_NOTES_PANEL_PROJECT_FILTERS = "notes_panel_project_filters"
+        private const val KEY_RECENT_NOTE_SEARCHES = "recent_note_searches"
+        private const val KEY_NOTES_SORT = "notes_sort"
+        private const val KEY_NOTES_NEWEST_FIRST = "notes_newest_first"
+        private const val KEY_NOTES_LAYOUT = "notes_layout"
+        private const val KEY_NOTES_QUICK_FILTER = "notes_quick_filter"
     }
 
     private val _uiAnimationsEnabledFlow = MutableStateFlow(
@@ -98,6 +105,82 @@ class SettingsRepository @Inject constructor(
         prefs.getString(KEY_TODOS_QUICK_FILTER, "ALL") ?: "ALL"
     )
     val todosQuickFilterFlow: StateFlow<String> = _todosQuickFilterFlow.asStateFlow()
+
+    private val _notesPanelFiltersFlow = MutableStateFlow(
+        prefs.getStringSet(KEY_NOTES_PANEL_FILTERS, setOf("Favorites", "No project"))?.toSet()
+            ?: setOf("Favorites", "No project")
+    )
+    val notesPanelFiltersFlow: StateFlow<Set<String>> = _notesPanelFiltersFlow.asStateFlow()
+
+    private val _notesPanelProjectFiltersFlow = MutableStateFlow(
+        prefs.getStringSet(KEY_NOTES_PANEL_PROJECT_FILTERS, emptySet())?.toSet() ?: emptySet()
+    )
+    val notesPanelProjectFiltersFlow: StateFlow<Set<String>> = _notesPanelProjectFiltersFlow.asStateFlow()
+
+    private val _notesSortFlow = MutableStateFlow(prefs.getString(KEY_NOTES_SORT, "Updated") ?: "Updated")
+    val notesSortFlow: StateFlow<String> = _notesSortFlow.asStateFlow()
+
+    private val _notesNewestFirstFlow = MutableStateFlow(prefs.getBoolean(KEY_NOTES_NEWEST_FIRST, true))
+    val notesNewestFirstFlow: StateFlow<Boolean> = _notesNewestFirstFlow.asStateFlow()
+
+    private val _notesLayoutFlow = MutableStateFlow(prefs.getString(KEY_NOTES_LAYOUT, "GRID") ?: "GRID")
+    val notesLayoutFlow: StateFlow<String> = _notesLayoutFlow.asStateFlow()
+
+    private val _notesQuickFilterFlow = MutableStateFlow(prefs.getString(KEY_NOTES_QUICK_FILTER, "All") ?: "All")
+    val notesQuickFilterFlow: StateFlow<String> = _notesQuickFilterFlow.asStateFlow()
+
+    private val _recentNoteSearchesFlow = MutableStateFlow(
+        prefs.getString(KEY_RECENT_NOTE_SEARCHES, null)?.split('\n')?.filter(String::isNotBlank).orEmpty()
+    )
+    val recentNoteSearchesFlow: StateFlow<List<String>> = _recentNoteSearchesFlow.asStateFlow()
+
+    fun updateNotesPanelFilters(filters: Set<String>) {
+        val safeFilters = filters.toSet()
+        prefs.edit().putStringSet(KEY_NOTES_PANEL_FILTERS, safeFilters).apply()
+        _notesPanelFiltersFlow.value = safeFilters
+    }
+
+    fun updateNotesPanelProjectFilters(projectIds: Set<String>) {
+        val safeProjectIds = projectIds.toSet()
+        prefs.edit().putStringSet(KEY_NOTES_PANEL_PROJECT_FILTERS, safeProjectIds).apply()
+        _notesPanelProjectFiltersFlow.value = safeProjectIds
+    }
+
+    fun updateNotesSort(sort: String) {
+        val safeSort = sort.takeIf { it in setOf("Updated", "Created", "Title", "Project") } ?: "Updated"
+        prefs.edit().putString(KEY_NOTES_SORT, safeSort).apply()
+        _notesSortFlow.value = safeSort
+    }
+
+    fun updateNotesNewestFirst(newestFirst: Boolean) {
+        prefs.edit().putBoolean(KEY_NOTES_NEWEST_FIRST, newestFirst).apply()
+        _notesNewestFirstFlow.value = newestFirst
+    }
+
+    fun updateNotesLayout(layout: String) {
+        val safeLayout = layout.takeIf { it == "GRID" || it == "LIST" } ?: "GRID"
+        prefs.edit().putString(KEY_NOTES_LAYOUT, safeLayout).apply()
+        _notesLayoutFlow.value = safeLayout
+    }
+
+    fun updateNotesQuickFilter(filter: String) {
+        val safeFilter = filter.takeIf { it in setOf("All", "Favorites", "Vault", "Locked", "Reminders") } ?: "All"
+        prefs.edit().putString(KEY_NOTES_QUICK_FILTER, safeFilter).apply()
+        _notesQuickFilterFlow.value = safeFilter
+    }
+
+    fun addRecentNoteSearch(query: String) {
+        val normalized = query.trim().replace('\n', ' ').take(100)
+        if (normalized.length < 2) return
+        val updated = (_recentNoteSearchesFlow.value.filterNot { it.equals(normalized, ignoreCase = true) } + normalized).takeLast(8)
+        prefs.edit().putString(KEY_RECENT_NOTE_SEARCHES, updated.joinToString("\n")).apply()
+        _recentNoteSearchesFlow.value = updated
+    }
+
+    fun clearRecentNoteSearches() {
+        prefs.edit().remove(KEY_RECENT_NOTE_SEARCHES).apply()
+        _recentNoteSearchesFlow.value = emptyList()
+    }
 
     private val _calendarViewModeFlow = MutableStateFlow(
         prefs.getString(KEY_CALENDAR_VIEW_MODE, "MONTH_GRID") ?: "MONTH_GRID"
