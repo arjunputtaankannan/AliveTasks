@@ -53,6 +53,8 @@ import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.StrikethroughS
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Code
@@ -96,6 +98,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -119,6 +122,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.ImeAction
@@ -162,7 +166,11 @@ private val NoteCustomColorPattern = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
 private val NoteMarkdownImageContentPattern = Regex("!\\[([^]]*)]\\((?:content|https?)://[^)]*\\)")
 private val NoteMarkdownImagePattern = Regex("!\\[([^]]*)]\\(([^)]*)\\)")
 private val NoteMarkdownLinkPattern = Regex("\\[([^]]+)]\\(([^)]*)\\)")
+private val NoteMarkdownBoldItalicPattern = Regex("\\*\\*\\*(.+?)\\*\\*\\*")
 private val NoteMarkdownBoldPattern = Regex("\\*\\*(.+?)\\*\\*")
+private val NoteMarkdownStrikePattern = Regex("~~(.+?)~~")
+private val NoteMarkdownUnderlinePattern = Regex("<u>(.+?)</u>")
+private val NoteMarkdownInlineCodePattern = Regex("`([^`\\n]+)`")
 private val NoteMarkdownItalicPattern = Regex("(?<!\\*)\\*([^*\\n]+)\\*")
 private val NoteMarkdownBulletPattern = Regex("(?m)^\\s*[-*]\\s+")
 private val NoteMarkdownCheckboxPattern = Regex("(?m)^\\s*\\[(?: |x|X)]\\s*")
@@ -1482,8 +1490,12 @@ private fun noteReadableMarkdown(source: String): String = source
     .replace(NoteMarkdownImageContentPattern, "▧ $1")
     .replace(NoteMarkdownImagePattern, "▧ $1")
     .replace(NoteMarkdownLinkPattern, "$1")
+    .replace(NoteMarkdownBoldItalicPattern, "$1")
     .replace(NoteMarkdownBoldPattern, "$1")
     .replace(NoteMarkdownItalicPattern, "$1")
+    .replace(NoteMarkdownStrikePattern, "$1")
+    .replace(NoteMarkdownUnderlinePattern, "$1")
+    .replace(NoteMarkdownInlineCodePattern, "$1")
     .replace(NoteChecklistPreviewPattern) { if (it.groupValues[1] == " ") "☐ " else "☑ " }
     .replace(NoteMarkdownBulletPattern, "• ")
     .replace(NoteMarkdownCheckboxPattern, "☐ ")
@@ -1535,20 +1547,20 @@ private fun fenceRanges(text: String): List<Pair<Int, Int>> {
 private fun isInFence(text: String, offset: Int): Boolean = fenceRanges(text).any { offset >= it.first && offset <= it.second }
 
 private val NoteEditorTokenPattern = Regex(
-    """^([ \t]*)(?:- )?\[( |x|X)](?: |$)|^[ \t]*[-•] |\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\([^)]*\)|^(#{1,3}) |^(>) |^(---)[ \t]*$""",
+    """^([ \t]*)(?:- )?\[( |x|X)](?: |$)|^[ \t]*[-•] |\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|~~(.+?)~~|<u>(.+?)</u>|`([^`\n]+)`|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\([^)]*\)|^(#{1,3}) |^(>) |^(---)[ \t]*$""",
     RegexOption.MULTILINE
 )
-// groups: 1 indent, 2 check char, 3 bold, 4 italic, 5 image alt, 6 link text, 7 heading, 8 quote, 9 divider
+// groups: 1 indent, 2 check char, 3 bold+italic, 4 bold, 5 italic, 6 strike, 7 underline, 8 inline code, 9 image alt, 10 link, 11 heading, 12 quote, 13 divider
 
-private val NoteInlinePattern = Regex("""\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\(([^)]*)\)""")
-// groups: 1 bold, 2 italic, 3 image alt, 4 link text, 5 url
+private val NoteInlinePattern = Regex("""\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|~~(.+?)~~|<u>(.+?)</u>|`([^`\n]+)`|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\(([^)]*)\)""")
+// groups: 1 bold+italic, 2 bold, 3 italic, 4 strike, 5 underline, 6 inline code, 7 image alt, 8 link text, 9 url
 
 // ---- 2. visual transformation (editor) ---------------------------------------------
 // Fix: the old version mapped offsets proportionally, so the caret could land inside hidden "**"/URL
 // text. Now: bold/italic/link content maps 1:1, markers collapse to the nearest edge, and atomic
 // tokens (list prefix, checkbox, image) snap to their start/end. List prefixes now render too.
 
-private val NoteMarkdownVisualTransformation = VisualTransformation { source ->
+private fun noteMarkdownVisualTransformation(dividerLength: Int): VisualTransformation = VisualTransformation { source ->
     val raw = source.text
     val out = AnnotatedString.Builder()
     val s2o = IntArray(raw.length + 1)
@@ -1601,26 +1613,30 @@ private val NoteMarkdownVisualTransformation = VisualTransformation { source ->
                     atomic(start, end, m.groups[1]!!.value + if (checked) "☑ " else "☐ ",
                         SpanStyle(color = if (checked) NotesTokens.OkGreen else NotesTokens.TextSecondary))
                 }
-                m.groups[3] != null -> wrapped(start, end, 2, 2, m.groups[3]!!.value, SpanStyle(fontWeight = FontWeight.Bold))
-                m.groups[4] != null -> wrapped(start, end, 1, 1, m.groups[4]!!.value, SpanStyle(fontStyle = FontStyle.Italic))
-                m.groups[5] != null -> atomic(start, end, "▧ ${m.groups[5]!!.value.ifBlank { "Image" }}", SpanStyle(color = NotesTokens.AccentBlue))
-                m.groups[6] != null -> {
-                    val label = m.groups[6]!!.value
+                m.groups[3] != null -> wrapped(start, end, 3, 3, m.groups[3]!!.value, SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic))
+                m.groups[4] != null -> wrapped(start, end, 2, 2, m.groups[4]!!.value, SpanStyle(fontWeight = FontWeight.Bold))
+                m.groups[5] != null -> wrapped(start, end, 1, 1, m.groups[5]!!.value, SpanStyle(fontStyle = FontStyle.Italic))
+                m.groups[6] != null -> wrapped(start, end, 2, 2, m.groups[6]!!.value, SpanStyle(textDecoration = TextDecoration.LineThrough))
+                m.groups[7] != null -> wrapped(start, end, 3, 4, m.groups[7]!!.value, SpanStyle(textDecoration = TextDecoration.Underline))
+                m.groups[8] != null -> wrapped(start, end, 1, 1, m.groups[8]!!.value, SpanStyle(fontFamily = FontFamily.Monospace, background = NotesTokens.SurfaceRaised))
+                m.groups[9] != null -> atomic(start, end, "▧ ${m.groups[9]!!.value.ifBlank { "Image" }}", SpanStyle(color = NotesTokens.AccentBlue))
+                m.groups[10] != null -> {
+                    val label = m.groups[10]!!.value
                     wrapped(start, end, 1, end - start - 1 - label.length, label,
                         SpanStyle(color = NotesTokens.AccentBlue, textDecoration = TextDecoration.Underline))
                 }
-                m.groups[7] != null -> {
+                m.groups[11] != null -> {
                     val contentStart = end
                     for (i in start..end) s2o[i] = out.length
                     o2s[o2s.lastIndex] = end
-                    val size = when (m.groups[7]!!.value.length) { 1 -> 21.sp; 2 -> 18.sp; else -> 16.5.sp }
+                    val size = when (m.groups[11]!!.value.length) { 1 -> 21.sp; 2 -> 18.sp; else -> 16.5.sp }
                     lineStyles += Triple(contentStart, lineEnd(contentStart), SpanStyle(fontSize = size, fontWeight = FontWeight.Bold))
                 }
-                m.groups[8] != null -> {
+                m.groups[12] != null -> {
                     atomic(start, end, "▎ ", SpanStyle(color = NotesTokens.TextTertiary))
                     lineStyles += Triple(end, lineEnd(end), SpanStyle(fontStyle = FontStyle.Italic, color = NotesTokens.TextSecondary))
                 }
-                m.groups[9] != null -> atomic(start, end, "──────────────", SpanStyle(color = NotesTokens.TextFaint))
+                m.groups[13] != null -> atomic(start, end, "─".repeat(dividerLength), SpanStyle(color = NotesTokens.TextFaint))
                 else -> atomic(start, end, m.value.takeWhile { it == ' ' || it == '\t' } + "• ", null)
             }
             cursor = end
@@ -1659,38 +1675,89 @@ private fun toggleWrap(v: TextFieldValue, marker: String, placeholder: String): 
     val text = v.text
     val s = minOf(v.selection.start, v.selection.end).coerceIn(0, text.length)
     val e = maxOf(v.selection.start, v.selection.end).coerceIn(s, text.length)
-    val m = marker.length
-    val italic = marker == "*"
-    fun markerAt(i: Int) = i >= 0 && i + m <= text.length && text.startsWith(marker, i)
+    val bold = marker == "**"
 
-    val wrappedOutside = markerAt(s - m) && markerAt(e) &&
-        (!italic || ((s - 2 < 0 || text[s - 2] != '*') && (e + 1 >= text.length || text[e + 1] != '*')))
-    if (wrappedOutside) {
-        return TextFieldValue(text.removeRange(e, e + m).removeRange(s - m, s), TextRange(s - m, e - m))
+    fun nextMarkerCount(current: Int): Int = if (bold) when (current) {
+        1 -> 3 // italic -> bold + italic
+        2 -> 0 // bold -> plain
+        3 -> 1 // bold + italic -> italic
+        else -> 2
+    } else when (current) {
+        1 -> 0 // italic -> plain
+        2 -> 3 // bold -> bold + italic
+        3 -> 2 // bold + italic -> bold
+        else -> 1
     }
-    // With a collapsed caret, treat a caret inside *italic* as a toggle-off action too.
-    // The selection mapper hides markdown markers, so toolbar actions commonly arrive here
-    // with an empty selection even though the caret is inside formatted text.
-    if (italic && s == e) {
-        val open = text.lastIndexOf('*', (s - 1).coerceAtMost(text.lastIndex))
-        val close = text.indexOf('*', s.coerceAtMost(text.length))
-        if (open >= 0 && close >= s && close > open + 1 && text.substring(open + 1, close).none { it == '*' || it == '\n' } &&
-            (open == 0 || text[open - 1] != '*') && (close == text.lastIndex || text[close + 1] != '*')) {
-            val unwrapped = text.removeRange(close, close + 1).removeRange(open, open + 1)
-            return TextFieldValue(unwrapped, TextRange((s - 1).coerceIn(open, close - 1)))
+
+    fun formattedRange(start: Int, end: Int, current: Int, target: Int): TextFieldValue {
+        val content = text.substring(start, end)
+        val updated = text.substring(0, start) + "*".repeat(target) + content + "*".repeat(target) + text.substring(end)
+        val contentStart = start + target
+        return TextFieldValue(updated, TextRange(contentStart, contentStart + content.length))
+    }
+
+    // A collapsed caret inside existing Markdown toggles the mark around that word. Otherwise
+    // create a selected placeholder so typing replaces the label while retaining the markers.
+    if (s == e) {
+        val match = NoteInlinePattern.findAll(text).firstOrNull { candidate ->
+            val isFormat = candidate.groups[1] != null || candidate.groups[2] != null || candidate.groups[3] != null
+            isFormat && s in candidate.range.first..candidate.range.last
         }
+        if (match != null) {
+            val current = when {
+                match.groups[1] != null -> 3
+                match.groups[2] != null -> 2
+                else -> 1
+            }
+            val prefix = current
+            val contentStart = match.range.first + prefix
+            val contentEnd = match.range.last + 1 - prefix
+            val target = nextMarkerCount(current)
+            val updated = text.substring(0, match.range.first) + "*".repeat(target) +
+                text.substring(contentStart, contentEnd) + "*".repeat(target) + text.substring(match.range.last + 1)
+            val relativeCaret = (s - contentStart).coerceIn(0, contentEnd - contentStart)
+            return TextFieldValue(updated, TextRange(match.range.first + target + relativeCaret))
+        }
+        val inner = placeholder
+        return TextFieldValue(text.replaceRange(s, e, marker + inner + marker), TextRange(s + marker.length, s + marker.length + inner.length))
     }
+
     val selected = text.substring(s, e)
-    if (!italic && selected.length > 2 * m && selected.startsWith(marker) && selected.endsWith(marker)) {
-        val inner = selected.substring(m, selected.length - m)
-        return TextFieldValue(text.replaceRange(s, e, inner), TextRange(s, s + inner.length))
-    }
     if (selected.contains('\n')) {
-        val wrapped = selected.split("\n").joinToString("\n") { if (it.isBlank()) it else marker + it + marker }
+        val wrapped = selected.split('\n').joinToString("\n") { line -> if (line.isBlank()) line else marker + line + marker }
         return TextFieldValue(text.replaceRange(s, e, wrapped), TextRange(s, s + wrapped.length))
     }
-    val inner = selected.ifEmpty { placeholder }
-    return TextFieldValue(text.replaceRange(s, e, marker + inner + marker), TextRange(s + m, s + m + inner.length))
+
+    val leadingStars = text.substring(0, s).takeLastWhile { it == '*' }.length
+    val trailingStars = text.substring(e).takeWhile { it == '*' }.length
+    val current = if (leadingStars == trailingStars && leadingStars in 1..3) leadingStars else 0
+    val target = nextMarkerCount(current)
+    val replaceStart = s - current
+    val replaceEnd = e + current
+    return formattedRange(replaceStart, replaceEnd, current, target)
+}
+
+private fun toggleDelimitedStyle(v: TextFieldValue, opening: String, closing: String, placeholder: String): TextFieldValue {
+    val text = v.text
+    val start = minOf(v.selection.start, v.selection.end).coerceIn(0, text.length)
+    val end = maxOf(v.selection.start, v.selection.end).coerceIn(start, text.length)
+    if (start == end) {
+        val insert = opening + placeholder + closing
+        return TextFieldValue(text.replaceRange(start, end, insert), TextRange(start + opening.length, start + opening.length + placeholder.length))
+    }
+    val selected = text.substring(start, end)
+    if (selected.contains('\n')) {
+        val formatted = selected.split('\n').joinToString("\n") { line -> if (line.isBlank()) line else opening + line + closing }
+        return TextFieldValue(text.replaceRange(start, end, formatted), TextRange(start, start + formatted.length))
+    }
+    val alreadyWrapped = start >= opening.length && text.substring(start - opening.length, start) == opening && text.startsWith(closing, end)
+    if (alreadyWrapped) {
+        val updated = text.removeRange(end, end + closing.length).removeRange(start - opening.length, start)
+        val newStart = start - opening.length
+        return TextFieldValue(updated, TextRange(newStart, newStart + selected.length))
+    }
+    val wrapped = opening + selected + closing
+    return TextFieldValue(text.replaceRange(start, end, wrapped), TextRange(start + opening.length, start + opening.length + selected.length))
 }
 
 /** Bullet / checklist toolbar buttons: act on every line touched by the selection, toggle off if all already have [kind]. */
@@ -1864,10 +1931,10 @@ private fun toggleChecklistLine(content: String, lineIndex: Int): String {
 }
 
 /** Tap on a ☐/☑ glyph in the editor. Returns the updated field, or null when the tap wasn't on a checkbox. */
-private fun checklistToggleAt(field: TextFieldValue, layout: TextLayoutResult, pos: Offset, slopPx: Float): TextFieldValue? {
+private fun checklistToggleAt(field: TextFieldValue, layout: TextLayoutResult, pos: Offset, slopPx: Float, dividerLength: Int): TextFieldValue? {
     val text = field.text
     if (text.isEmpty() || pos.y < 0f || pos.y > layout.size.height) return null
-    val mapping = NoteMarkdownVisualTransformation.filter(AnnotatedString(text)).offsetMapping
+    val mapping = noteMarkdownVisualTransformation(dividerLength).filter(AnnotatedString(text)).offsetMapping
     val visualLine = layout.getLineForVerticalPosition(pos.y)
     val lineStartOut = layout.getLineStart(visualLine)
     val srcLineStart = mapping.transformedToOriginal(lineStartOut)
@@ -1889,7 +1956,7 @@ private fun checklistToggleAt(field: TextFieldValue, layout: TextLayoutResult, p
     )
 }
 
-private enum class SlashAction { TEXT, H1, H2, BULLET, CHECK, QUOTE, CODE, DIVIDER, IMAGE, LINK }
+private enum class SlashAction { TEXT, BOLD, ITALIC, UNDERLINE, STRIKETHROUGH, INLINE_CODE, H1, H2, BULLET, CHECK, QUOTE, CODE, DIVIDER, IMAGE, LINK }
 
 private data class SlashItem(
     val action: SlashAction,
@@ -1901,6 +1968,11 @@ private data class SlashItem(
 
 private val SlashItems = listOf(
     SlashItem(SlashAction.TEXT, "Text", "Plain paragraph", "paragraph plain normal", Icons.Default.TextFields),
+    SlashItem(SlashAction.BOLD, "Bold", "Emphasize text", "strong format", Icons.Default.FormatBold),
+    SlashItem(SlashAction.ITALIC, "Italic", "Emphasize text", "emphasis format", Icons.Default.FormatItalic),
+    SlashItem(SlashAction.UNDERLINE, "Underline", "Underline selected text", "underline format", Icons.Default.FormatUnderlined),
+    SlashItem(SlashAction.STRIKETHROUGH, "Strikethrough", "Cross out selected text", "strike format", Icons.Default.StrikethroughS),
+    SlashItem(SlashAction.INLINE_CODE, "Inline code", "Format as code", "inline code monospace", Icons.Default.Code),
     SlashItem(SlashAction.H1, "Heading 1", "Large section title", "h1 title big", Icons.Default.Title),
     SlashItem(SlashAction.H2, "Heading 2", "Medium section title", "h2 subtitle", Icons.Default.Title),
     SlashItem(SlashAction.BULLET, "Bullet list", "Simple list", "ul unordered dash", Icons.Default.FormatListBulleted),
@@ -1941,6 +2013,11 @@ private fun applySlashAction(value: TextFieldValue, action: SlashAction): TextFi
     val cleared = removeSlashToken(value)
     return when (action) {
         SlashAction.TEXT, SlashAction.IMAGE, SlashAction.LINK -> cleared
+        SlashAction.BOLD -> toggleWrap(cleared, "**", "bold")
+        SlashAction.ITALIC -> toggleWrap(cleared, "*", "italic")
+        SlashAction.UNDERLINE -> toggleDelimitedStyle(cleared, "<u>", "</u>", "underline")
+        SlashAction.STRIKETHROUGH -> toggleDelimitedStyle(cleared, "~~", "~~", "strikethrough")
+        SlashAction.INLINE_CODE -> toggleDelimitedStyle(cleared, "`", "`", "code")
         SlashAction.H1 -> applyBlockPrefix(cleared, "# ")
         SlashAction.H2 -> applyBlockPrefix(cleared, "## ")
         SlashAction.BULLET -> applyBlockPrefix(cleared, "- ")
@@ -2010,12 +2087,16 @@ private fun noteRichText(source: String, accent: Color): AnnotatedString = build
         if (m.range.first < cursor) return@forEach
         append(source.substring(cursor, m.range.first))
         when {
-            m.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groups[1]!!.value) }
-            m.groups[2] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groups[2]!!.value) }
-            m.groups[3] != null -> append("▧ ${m.groups[3]!!.value.ifBlank { "Image" }}")
+            m.groups[1] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)) { append(m.groups[1]!!.value) }
+            m.groups[2] != null -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(m.groups[2]!!.value) }
+            m.groups[3] != null -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(m.groups[3]!!.value) }
+            m.groups[4] != null -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(m.groups[4]!!.value) }
+            m.groups[5] != null -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(m.groups[5]!!.value) }
+            m.groups[6] != null -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = NotesTokens.SurfaceRaised)) { append(m.groups[6]!!.value) }
+            m.groups[7] != null -> append("▧ ${m.groups[7]!!.value.ifBlank { "Image" }}")
             else -> {
-                pushStringAnnotation("URL", m.groups[5]?.value.orEmpty())
-                withStyle(SpanStyle(color = accent, textDecoration = TextDecoration.Underline)) { append(m.groups[4]!!.value) }
+                pushStringAnnotation("URL", m.groups[9]?.value.orEmpty())
+                withStyle(SpanStyle(color = accent, textDecoration = TextDecoration.Underline)) { append(m.groups[8]!!.value) }
                 pop()
             }
         }
@@ -2197,6 +2278,14 @@ private fun NotesColorPickerButton(colorHex: String?, onClick: () -> Unit) {
 private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, taskLabel: String?, colorHex: String?, accent: Color, reminderTimeMillis: Long?, reminderMode: String, body: String, locked: Boolean, dirty: Boolean, hasSavedChanges: Boolean, onTitle: (String) -> Unit, onBody: (String) -> Unit, onColorClick: () -> Unit, onReminder: () -> Unit, onBack: () -> Unit, onSave: () -> Unit, onProject: () -> Unit, onTask: () -> Unit, onLock: () -> Unit) {
     val context = LocalContext.current
     val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val textMeasurer = rememberTextMeasurer()
+    val dividerGlyphWidthPx = textMeasurer.measure("─", style = LocalTextStyle.current.copy(fontSize = 15.5.sp)).size.width.coerceAtLeast(1)
+    val dividerAvailableWidthPx = with(density) {
+        (configuration.screenWidthDp.dp - NotesTokens.PageHorizontal - NotesTokens.PageHorizontal).toPx()
+    }
+    val dividerLength = (dividerAvailableWidthPx / dividerGlyphWidthPx).toInt().coerceIn(4, 256)
+    val markdownVisualTransformation = remember(dividerLength) { noteMarkdownVisualTransformation(dividerLength) }
     val keyboardController = LocalSoftwareKeyboardController.current
     val bodyFocusRequester = remember { FocusRequester() }
     var restoreEditorFocus by remember { mutableStateOf(false) }
@@ -2289,23 +2378,32 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
 
     fun onToolbar(index: Int) {
         when (index) {
-            0 -> commit(toggleWrap(bodyField, "**", "bold"), refocus = true)
-            1 -> commit(toggleWrap(bodyField, "*", "italic"), refocus = true)
-            2 -> commit(applyLinePrefix(bodyField, LineKind.BULLET), refocus = true)
-            3 -> commit(applyLinePrefix(bodyField, LineKind.CHECK), refocus = true)
-            4 -> { pendingImageSelection = bodyField.selection; imagePicker.launch(arrayOf("image/*")) }
-            5 -> {
+            0 -> commit(applyLinePrefix(bodyField, LineKind.BULLET), refocus = true)
+            1 -> commit(applyLinePrefix(bodyField, LineKind.CHECK), refocus = true)
+            2 -> { pendingImageSelection = bodyField.selection; imagePicker.launch(arrayOf("image/*")) }
+            3 -> {
                 val start = minOf(bodyField.selection.start, bodyField.selection.end).coerceIn(0, bodyField.text.length)
                 val end = maxOf(bodyField.selection.start, bodyField.selection.end).coerceIn(start, bodyField.text.length)
                 openLinkDialog(TextRange(start, end), bodyField.text.substring(start, end).ifBlank { "Link" })
             }
+            4 -> commit(toggleDelimitedStyle(bodyField, "`", "`", "code"), refocus = true)
             else -> commit(startSlash(bodyField), refocus = true)
         }
     }
 
+    fun onSelectionFormat(action: String) {
+        val updated = when (action) {
+            "bold" -> toggleWrap(bodyField, "**", "bold")
+            "italic" -> toggleWrap(bodyField, "*", "italic")
+            "underline" -> toggleDelimitedStyle(bodyField, "<u>", "</u>", "underline")
+            else -> toggleDelimitedStyle(bodyField, "~~", "~~", "strikethrough")
+        }
+        commit(updated, refocus = true)
+    }
+
     val onBodyTap = rememberUpdatedState<(Offset) -> Unit> { pos ->
         val layout = bodyLayout
-        if (layout != null) checklistToggleAt(bodyField, layout, pos, with(density) { 14.dp.toPx() })?.let { commit(it) }
+        if (layout != null) checklistToggleAt(bodyField, layout, pos, with(density) { 14.dp.toPx() }, dividerLength)?.let { commit(it) }
     }
 
     Column(
@@ -2359,9 +2457,9 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
         // ---- toolbar (now docked above the keyboard) ----
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space18)).background(accent.copy(alpha = .055f)).border(.75.dp, accent.copy(alpha = .17f), RoundedCornerShape(NotesTokens.Space18)).padding(vertical = NotesTokens.Space4, horizontal = NotesTokens.Space6), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             val toolbar = listOf(
-                Icons.Default.FormatBold to "Bold", Icons.Default.FormatItalic to "Italic",
                 Icons.Default.FormatListBulleted to "Bulleted list", Icons.Default.Checklist to "Checklist",
                 Icons.Default.Image to "Insert image", Icons.Default.Link to "Insert link",
+                Icons.Default.Code to "Inline code",
                 Icons.Default.Add to "Insert block (/)"
             )
             toolbar.forEachIndexed { index, (icon, label) ->
@@ -2386,29 +2484,72 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
 
         // ---- body ----
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(bodyScroll).padding(top = NotesTokens.Space12)) {
-            BasicTextField(
-                value = bodyField,
-                onValueChange = { newValue ->
-                    if (slashItems.isNotEmpty() && isPlainEnter(bodyField, newValue)) onSlashSelect(slashItems.first().action)
-                    else commit(processListEdit(bodyField, newValue))
-                },
-                onTextLayout = { bodyLayout = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).focusRequester(bodyFocusRequester)
-                    .pointerInput(Unit) {
-                        // Observe-only (Initial pass, nothing consumed) so caret placement still works.
-                        awaitEachGesture {
-                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            val up = waitForUpOrCancellation(PointerEventPass.Initial)
-                            if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
-                                onBodyTap.value(down.position)
+            BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 240.dp)) {
+                val selection = bodyField.selection
+                val hasSelection = selection.start != selection.end && bodyLayout != null
+                val densityScale = density.density
+                val selectionBox = if (hasSelection) {
+                    val start = minOf(selection.start, selection.end).coerceIn(0, bodyField.text.length)
+                    val end = maxOf(selection.start, selection.end).coerceIn(1, bodyField.text.length)
+                    runCatching {
+                        val first = bodyLayout!!.getBoundingBox(start)
+                        val last = bodyLayout!!.getBoundingBox(end - 1)
+                        first.top to maxOf(first.bottom, last.bottom)
+                    }.getOrNull()
+                } else null
+                BasicTextField(
+                    value = bodyField,
+                    onValueChange = { newValue ->
+                        if (slashItems.isNotEmpty() && isPlainEnter(bodyField, newValue)) onSlashSelect(slashItems.first().action)
+                        else commit(processListEdit(bodyField, newValue))
+                    },
+                    onTextLayout = { bodyLayout = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).focusRequester(bodyFocusRequester)
+                        .pointerInput(Unit) {
+                            // Observe-only (Initial pass, nothing consumed) so caret placement still works.
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val up = waitForUpOrCancellation(PointerEventPass.Initial)
+                                if (up != null && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) {
+                                    onBodyTap.value(down.position)
+                                }
+                            }
+                        },
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                    textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = 15.5.sp, lineHeight = 26.sp),
+                    visualTransformation = markdownVisualTransformation,
+                    decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing… or type / for blocks", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } }
+                )
+                if (selectionBox != null) {
+                    val toolbarWidthPx = with(density) { 4 * 40.dp.roundToPx() }
+                    val parentWidthPx = with(density) { maxWidth.roundToPx() }
+                    val xPx = (((bodyLayout?.getBoundingBox(minOf(selection.start, selection.end))?.left ?: 0f) +
+                        (bodyLayout?.getBoundingBox((maxOf(selection.start, selection.end) - 1).coerceAtLeast(0))?.right ?: 0f)) / 2f - toolbarWidthPx / 2f)
+                        .toInt().coerceIn(0, (parentWidthPx - toolbarWidthPx).coerceAtLeast(0))
+                    val abovePx = (selectionBox.first - with(density) { 48.dp.toPx() }).toInt()
+                    val yPx = if (abovePx >= 0) abovePx else (selectionBox.second + with(density) { 8.dp.toPx() }).toInt()
+                    Surface(
+                        Modifier.offset { IntOffset(xPx, yPx) }.zIndex(2f),
+                        color = NotesTokens.SurfaceRaised,
+                        shape = RoundedCornerShape(NotesTokens.Space12),
+                        shadowElevation = 8.dp,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = .3f))
+                    ) {
+                        Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf(
+                                Triple(Icons.Default.FormatBold, "Bold", "bold"),
+                                Triple(Icons.Default.FormatItalic, "Italic", "italic"),
+                                Triple(Icons.Default.FormatUnderlined, "Underline", "underline"),
+                                Triple(Icons.Default.StrikethroughS, "Strikethrough", "strike")
+                            ).forEach { (icon, label, action) ->
+                                IconButton(onClick = { onSelectionFormat(action) }, modifier = Modifier.size(40.dp)) {
+                                    Icon(icon, label, tint = NotesTokens.TextPrimary, modifier = Modifier.size(19.dp))
+                                }
                             }
                         }
-                    },
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
-                textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = 15.5.sp, lineHeight = 26.sp),
-                visualTransformation = NoteMarkdownVisualTransformation,
-                decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing… or type / for blocks", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } }
-            )
+                    }
+                }
+            }
         }
         val editorWordCount = bodyField.text.trim().split(NoteWordBoundaryPattern).count { it.isNotBlank() }
         Text("$editorWordCount words · ${((editorWordCount + 199) / 200).coerceAtLeast(1)} min read · ${if (isNew) "not saved" else "autosaves"}", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type10, modifier = Modifier.padding(vertical = NotesTokens.Space4))
