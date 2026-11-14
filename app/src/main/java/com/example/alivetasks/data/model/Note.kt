@@ -36,6 +36,8 @@ data class Note(
     val content: String,
     val projectId: String? = null,
     val taskId: String? = null,
+    /** JSON array of linked task IDs; taskId remains the primary legacy relation. */
+    val taskIdsJson: String? = null,
     val colorHex: String? = null,
     val isPinned: Boolean = false,
     val isEncrypted: Boolean = false,

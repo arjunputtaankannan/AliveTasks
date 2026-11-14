@@ -58,7 +58,7 @@ fun NotesNoteCard(
     modifier: Modifier = Modifier
 ) {
     val note = item.note
-    val cardColorHex = if (note.isEncrypted) item.projectColor ?: note.colorHex else note.colorHex
+    val cardColorHex = note.colorHex
     val tint = noteTint(note.id, cardColorHex)
     val heartTint = noteHeartTint(if (cardColorHex != null) tint else NotesTokens.Surface, note.isPinned)
     NotesSurfaceCard(
@@ -118,7 +118,7 @@ fun NotesNoteRow(
     modifier: Modifier = Modifier
 ) {
     val note = item.note
-    val cardColorHex = if (note.isEncrypted) item.projectColor ?: note.colorHex else note.colorHex
+    val cardColorHex = note.colorHex
     val rowBackground = if (selected) NotesTokens.SurfaceHigh else if (cardColorHex != null) noteTint(note.id, cardColorHex) else NotesTokens.Surface
     val heartTint = noteHeartTint(rowBackground, note.isPinned)
     Surface(

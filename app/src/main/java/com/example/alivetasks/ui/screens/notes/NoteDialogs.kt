@@ -4,6 +4,7 @@ import android.widget.Toast
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +12,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +29,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.alivetasks.data.crypto.VaultCryptoManager
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -37,6 +42,103 @@ import java.util.Calendar
 
 @Composable
 fun NoteReminderScheduleDialog(
+    reminderMode: String,
+    onReminderModeChange: (String) -> Unit,
+    reminderTimeMillis: Long?,
+    onReminderTimeChange: (Long?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    NoteReminderTray(reminderMode, onReminderModeChange, reminderTimeMillis, onReminderTimeChange, onDismiss)
+}
+
+@Composable
+private fun NoteReminderTray(
+    reminderMode: String,
+    onReminderModeChange: (String) -> Unit,
+    reminderTimeMillis: Long?,
+    onReminderTimeChange: (Long?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedPreset by remember { mutableStateOf<String?>(null) }
+    var currentMode by remember { mutableStateOf(reminderMode) }
+    var currentTimeMillis by remember { mutableStateOf(reminderTimeMillis) }
+    val tonight8Pm = remember {
+        Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 20); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+    }
+    val presets = listOf(
+        Triple("15 min", "15m", 15 * 60_000L),
+        Triple("1 hour", "1h", 60 * 60_000L),
+        Triple("Tonight", "tonight", 0L)
+    )
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(NotesTokens.Scrim), contentAlignment = Alignment.BottomCenter) {
+            NotesSheetShell("Reminder", "Choose an alert and time", onDismiss, scrollable = true) {
+                Text("ALERT TYPE", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space11)).background(NotesTokens.SurfaceRaised).padding(NotesTokens.Space3), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
+                    listOf(
+                        Triple(ReminderManager.MODE_NOTIFICATION, "Notification", ModernIcons.Bell),
+                        Triple(ReminderManager.MODE_ALARM, "Alarm", ModernIcons.Clock),
+                        Triple(ReminderManager.MODE_CALL, "Call", ModernIcons.Phone)
+                    ).forEach { (mode, label, icon) ->
+                        val selected = currentMode == mode
+                        Surface(Modifier.weight(1f).heightIn(min = NotesTokens.Space40).clip(RoundedCornerShape(NotesTokens.Space9)).clickable { currentMode = mode; onReminderModeChange(mode) }, color = if (selected) NotesTokens.TextPrimary else Color.Transparent, shape = RoundedCornerShape(NotesTokens.Space9)) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space3, vertical = NotesTokens.Space7), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(icon, null, tint = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space13))
+                                Spacer(Modifier.width(NotesTokens.Space3))
+                                Text(label, color = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, fontSize = NotesTokens.Type9_5, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Text("QUICK TIMES", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
+                    presets.forEach { (label, key, delayMillis) ->
+                        val time = if (key == "tonight") tonight8Pm else System.currentTimeMillis() + delayMillis
+                        val selected = selectedPreset == key
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedPreset = key; currentTimeMillis = time; onReminderTimeChange(time) },
+                            label = { Text(label, fontSize = NotesTokens.Type10, maxLines = 1) },
+                            modifier = Modifier.weight(1f),
+                            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = NotesTokens.TextPrimary, selectedLabelColor = NotesTokens.Background)
+                        )
+                    }
+                }
+                Surface(
+                    Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space48).clip(RoundedCornerShape(NotesTokens.Space12)).clickable {
+                        val current = Calendar.getInstance().apply { currentTimeMillis?.let { timeInMillis = it } }
+                        android.app.DatePickerDialog(context, { _, year, month, day ->
+                            val selectedDate = Calendar.getInstance().apply { set(Calendar.YEAR, year); set(Calendar.MONTH, month); set(Calendar.DAY_OF_MONTH, day) }
+                            android.app.TimePickerDialog(context, { _, hour, minute ->
+                                selectedDate.set(Calendar.HOUR_OF_DAY, hour); selectedDate.set(Calendar.MINUTE, minute); selectedDate.set(Calendar.SECOND, 0); selectedDate.set(Calendar.MILLISECOND, 0)
+                                if (selectedDate.timeInMillis <= System.currentTimeMillis()) Toast.makeText(context, "Choose a future date and time", Toast.LENGTH_SHORT).show()
+                                else { selectedPreset = "custom"; currentTimeMillis = selectedDate.timeInMillis; onReminderTimeChange(selectedDate.timeInMillis) }
+                            }, current.get(Calendar.HOUR_OF_DAY), current.get(Calendar.MINUTE), false).show()
+                        }, current.get(Calendar.YEAR), current.get(Calendar.MONTH), current.get(Calendar.DAY_OF_MONTH)).apply { datePicker.minDate = System.currentTimeMillis() }.show()
+                    }, color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space10), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(ModernIcons.Clock, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space16))
+                        Text(currentTimeMillis?.let { java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Choose date and time", color = if (currentTimeMillis == null) NotesTokens.TextSecondary else NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.KeyboardArrowDown, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
+                    OutlinedButton(onClick = { currentTimeMillis = null; selectedPreset = null; onReminderTimeChange(null); onDismiss() }, modifier = Modifier.weight(1f).heightIn(min = NotesTokens.Space44)) { Text("Clear") }
+                    Button(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = NotesTokens.Space44), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Done") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoteReminderScheduleDialogLegacy(
     reminderMode: String,
     onReminderModeChange: (String) -> Unit,
     reminderTimeMillis: Long?,
@@ -65,7 +167,11 @@ fun NoteReminderScheduleDialog(
     }
 
     AlertDialog(
+        modifier = Modifier.fillMaxWidth(),
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        containerColor = NotesTokens.Surface,
+        tonalElevation = 0.dp,
         title = {
             SideEffect {
                 (reminderDialogView.parent as? DialogWindowProvider)?.window?.let { window ->
