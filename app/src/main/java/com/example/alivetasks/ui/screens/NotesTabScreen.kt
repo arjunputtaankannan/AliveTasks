@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Update
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FormatBold
@@ -106,14 +105,13 @@ import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.ui.screens.notes.NoteReminderScheduleDialog
-import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.notes.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.roundToInt
 
-private enum class NotesV2Page(val label: String) {
+private enum class NotesPage(val label: String) {
     GRID("01 · Notes grid"), LIST("02 · Notes list"), SEARCH_RESULTS("03 · Search results"), SEARCH_START("04 · Search start"),
     SELECT("05 · Multi-select"), EDITOR("06 · Note editor"), DETAIL("07 · Note detail"), TASK_PICKER("08 · Link task"),
     PROJECT_PICKER("09 · Project picker"), NOTE_MENU("10 · Note menu"), LOCK_CONFIRM("11 · Lock note"), LOCKED("12 · Locked note")
@@ -126,9 +124,21 @@ private sealed interface PendingVaultAction {
     data class Delete(val notes: List<NoteWithRelatedNames>) : PendingVaultAction
 }
 
+private val NoteImageMarkdownPattern = Regex("!\\[[^]]*]\\([^)]*\\)")
+private val NoteWordBoundaryPattern = Regex("\\s+")
+private val NoteCustomColorPattern = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
+private val NoteMarkdownImageContentPattern = Regex("!\\[([^]]*)]\\((?:content|https?)://[^)]*\\)")
+private val NoteMarkdownImagePattern = Regex("!\\[([^]]*)]\\(([^)]*)\\)")
+private val NoteMarkdownLinkPattern = Regex("\\[([^]]+)]\\(([^)]*)\\)")
+private val NoteMarkdownBoldPattern = Regex("\\*\\*(.+?)\\*\\*")
+private val NoteMarkdownItalicPattern = Regex("(?<!\\*)\\*([^*\\n]+)\\*")
+private val NoteMarkdownBulletPattern = Regex("(?m)^\\s*[-*]\\s+")
+private val NoteMarkdownCheckboxPattern = Regex("(?m)^\\s*\\[(?: |x|X)]\\s*")
+private val NoteMarkdownTokenPattern = Regex("""\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\([^)]*\)|\[(?: |x|X)]""")
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun NotesV2Screen(
+fun NotesTabScreen(
     mainViewModel: MainViewModel,
     projects: List<Project>,
     allTasks: List<TaskWithRelatedNames>,
@@ -150,13 +160,13 @@ fun NotesV2Screen(
         outline = NotesTokens.TextTertiary,
         error = NotesTokens.Destructive
     )) {
-        NotesV2ScreenContent(mainViewModel, projects, allTasks, initialAddNote, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged)
+        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun NotesV2ScreenContent(
+private fun NotesTabContent(
     mainViewModel: MainViewModel,
     projects: List<Project>,
     allTasks: List<TaskWithRelatedNames>,
@@ -186,7 +196,7 @@ private fun NotesV2ScreenContent(
     val savedQuickFilter by mainViewModel.notesQuickFilter.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf(if (savedLayout == "LIST") NotesV2Page.LIST else NotesV2Page.GRID) }
+    var page by remember { mutableStateOf(if (savedLayout == "LIST") NotesPage.LIST else NotesPage.GRID) }
     var noteId by remember { mutableStateOf<String?>(null) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var lockTargetIds by remember { mutableStateOf(setOf<String>()) }
@@ -203,7 +213,6 @@ private fun NotesV2ScreenContent(
     var showSetPin by remember { mutableStateOf(false) }
     var showUnlockPin by remember { mutableStateOf(false) }
     var showReminderPicker by remember { mutableStateOf(false) }
-    val reminderPickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis() + 60 * 60 * 1000L)
     var pendingVaultAction by remember { mutableStateOf<PendingVaultAction?>(null) }
     var pickerQuery by remember { mutableStateOf("") }
     var editorTitle by remember { mutableStateOf("") }
@@ -215,24 +224,24 @@ private fun NotesV2ScreenContent(
     var editorTaskId by remember { mutableStateOf<String?>(null) }
     var editorReminder by remember { mutableStateOf<Long?>(null) }
     var editorReminderMode by remember { mutableStateOf(ReminderManager.MODE_NOTIFICATION) }
-    var pickerReturnPage by remember { mutableStateOf(NotesV2Page.DETAIL) }
+    var pickerReturnPage by remember { mutableStateOf(NotesPage.DETAIL) }
     var searchLoading by remember { mutableStateOf(false) }
 
-    val currentItem = notes.firstOrNull { it.note.id == noteId }
+    val notesById = remember(notes) { notes.associateBy { it.note.id } }
+    val currentItem = noteId?.let(notesById::get)
     val currentNote = currentItem?.note
     val advancedFilteredNotes = remember(notes, panelFilters, panelProjectFilters) {
         notes.filter { matchesNotePanelFilters(it, panelFilters, panelProjectFilters) }
     }
     val favoriteNotes = remember(advancedFilteredNotes) { advancedFilteredNotes.filter { it.note.isPinned } }
-    val filtered = remember(advancedFilteredNotes, activeFilter, query, sort, newestFirst) {
-        val filters = setOf(activeFilter)
+    val filtered = remember(advancedFilteredNotes, activeFilter, query, sort, newestFirst, page, unlockedIds) {
         var result = advancedFilteredNotes.filter { item ->
-            ("Favorites" !in filters || item.note.isPinned) &&
-                (("Vault" !in filters && "Locked" !in filters) || item.note.isEncrypted) &&
-                ("Reminders" !in filters || item.note.reminderTimeMillis != null)
+            (activeFilter != "Favorites" || item.note.isPinned) &&
+                ((activeFilter != "Vault" && activeFilter != "Locked") || item.note.isEncrypted) &&
+                (activeFilter != "Reminders" || item.note.reminderTimeMillis != null)
         }
         val q = query.trim()
-        if (q.length >= 2 && page == NotesV2Page.SEARCH_RESULTS) result = result.filter {
+        if (q.length >= 2 && page == NotesPage.SEARCH_RESULTS) result = result.filter {
             (!it.note.isEncrypted || unlockedIds.contains(it.note.id)) &&
                 (it.note.title.contains(q, true) || it.note.content.contains(q, true) || it.projectName?.contains(q, true) == true)
         }
@@ -250,26 +259,37 @@ private fun NotesV2ScreenContent(
         if (item.note.isEncrypted && !unlockedIds.contains(item.note.id)) {
             pendingVaultAction = PendingVaultAction.Open(item.note.id)
             if (VaultCryptoManager.isVaultPinSet(context)) showUnlockPin = true else showSetPin = true
-        } else page = NotesV2Page.DETAIL
+        } else page = NotesPage.DETAIL
     }
-    fun openProjectPicker() { pickerReturnPage = page; page = NotesV2Page.PROJECT_PICKER }
-    fun openTaskPicker() { pickerReturnPage = page; page = NotesV2Page.TASK_PICKER }
+    fun openProjectPicker() { pickerReturnPage = page; page = NotesPage.PROJECT_PICKER }
+    fun openTaskPicker() { pickerReturnPage = page; page = NotesPage.TASK_PICKER }
     fun openReminderPicker() {
         editorReminder = currentNote?.reminderTimeMillis ?: editorReminder
         editorReminderMode = currentNote?.reminderMode ?: editorReminderMode
         showReminderPicker = true
     }
+    fun persistEditorDraft() {
+        val id = noteId ?: UUID.randomUUID().toString().also { noteId = it }
+        val old = notesById[id]?.note
+        val stored = if (old?.isEncrypted == true) VaultCryptoManager.encryptNoteContent(editorBody) else editorBody
+        val draft = (old ?: Note(id = id, title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId, reminderTimeMillis = editorReminder)).copy(
+            title = editorTitle,
+            content = stored,
+            projectId = editorProjectId,
+            taskId = editorTaskId,
+            reminderTimeMillis = editorReminder,
+            reminderMode = editorReminderMode,
+            isMockCall = editorReminderMode == ReminderManager.MODE_CALL,
+            colorHex = editorColorHex
+        )
+        mainViewModel.upsertNoteDraft(draft)
+        editorIsNew = false
+        editorDirty = false
+    }
     fun openLockFlow() {
-        if ((page == NotesV2Page.EDITOR || page == NotesV2Page.LOCKED) && (editorDirty || editorIsNew)) {
-            val old = notes.firstOrNull { it.note.id == noteId }?.note
-            val stored = if (old?.isEncrypted == true) VaultCryptoManager.encryptNoteContent(editorBody) else editorBody
-            val draft = (old ?: Note(id = noteId ?: UUID.randomUUID().toString(), title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId, reminderTimeMillis = editorReminder)).copy(
-                title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId, reminderTimeMillis = editorReminder,
-                reminderMode = editorReminderMode, isMockCall = editorReminderMode == ReminderManager.MODE_CALL, colorHex = editorColorHex
-            )
-            mainViewModel.upsertNoteDraft(draft)
-            editorDirty = false
-            page = NotesV2Page.GRID
+        if ((page == NotesPage.EDITOR || page == NotesPage.LOCKED) && (editorDirty || editorIsNew)) {
+            persistEditorDraft()
+            page = NotesPage.GRID
         }
         val noteToChange = currentNote
         if (noteToChange?.isEncrypted == true) {
@@ -279,7 +299,7 @@ private fun NotesV2ScreenContent(
         }
         lockTargetIds = if (selectedIds.isNotEmpty()) selectedIds else setOfNotNull(noteId)
         pendingVaultAction = PendingVaultAction.Lock(lockTargetIds)
-        page = NotesV2Page.LOCK_CONFIRM
+        page = NotesPage.LOCK_CONFIRM
     }
     fun startEditor(item: NoteWithRelatedNames? = null) {
         noteId = item?.note?.id ?: UUID.randomUUID().toString()
@@ -296,20 +316,11 @@ private fun NotesV2ScreenContent(
             else -> item.note.content
         }
         editorDirty = false
-        page = if (item?.note?.isEncrypted == true) NotesV2Page.LOCKED else NotesV2Page.EDITOR
+        page = if (item?.note?.isEncrypted == true) NotesPage.LOCKED else NotesPage.EDITOR
     }
     fun saveEditor() {
-        val old = notes.firstOrNull { it.note.id == noteId }?.note
-        val stored = if (old?.isEncrypted == true) VaultCryptoManager.encryptNoteContent(editorBody) else editorBody
-        val draft = (old ?: Note(id = noteId ?: UUID.randomUUID().toString(), title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId, reminderTimeMillis = editorReminder)).copy(
-            title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId,
-            reminderTimeMillis = editorReminder, reminderMode = editorReminderMode,
-            isMockCall = editorReminderMode == ReminderManager.MODE_CALL, colorHex = editorColorHex
-        )
-        mainViewModel.upsertNoteDraft(draft)
-        editorIsNew = false
-        editorDirty = false
-        page = NotesV2Page.GRID
+        persistEditorDraft()
+        page = NotesPage.GRID
     }
     fun toggleFavorite(item: NoteWithRelatedNames) {
         val wasFavorite = item.note.isPinned
@@ -321,7 +332,7 @@ private fun NotesV2ScreenContent(
     }
     fun finishDelete(items: List<NoteWithRelatedNames>) {
         items.forEach { mainViewModel.deleteNote(it.note.id) }
-        page = NotesV2Page.GRID
+        page = NotesPage.GRID
         selectedIds = emptySet()
         scope.launch {
             if (snackbar.showSnackbar("Deleted ${items.size} ${if (items.size == 1) "note" else "notes"}", "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
@@ -350,12 +361,12 @@ private fun NotesV2ScreenContent(
         finishDelete(items)
     }
     fun unlockNotePermanently(id: String) {
-        val encryptedNote = notes.firstOrNull { it.note.id == id }?.note ?: return
+        val encryptedNote = notesById[id]?.note ?: return
         val plainText = VaultCryptoManager.decryptNoteContent(encryptedNote.content)
         mainViewModel.updateNote(encryptedNote.copy(content = plainText, isEncrypted = false))
         unlockedIds = unlockedIds - id
         noteId = id
-        page = NotesV2Page.DETAIL
+        page = NotesPage.DETAIL
         scope.launch { snackbar.showSnackbar("Note unlocked", duration = SnackbarDuration.Short) }
     }
     fun continueAfterVaultPin() {
@@ -365,13 +376,13 @@ private fun NotesV2ScreenContent(
             is PendingVaultAction.Open -> {
                 unlockedIds = unlockedIds + action.noteId
                 noteId = action.noteId
-                page = NotesV2Page.DETAIL
+                page = NotesPage.DETAIL
             }
             is PendingVaultAction.Unlock -> unlockNotePermanently(action.noteId)
             is PendingVaultAction.Lock -> {
                 finishLock(action.noteIds)
                 selectedIds = emptySet()
-                page = NotesV2Page.GRID
+                page = NotesPage.GRID
             }
             is PendingVaultAction.Delete -> finishDelete(action.notes)
             null -> Unit
@@ -385,58 +396,49 @@ private fun NotesV2ScreenContent(
         if (autoFocusQuickAdd) { startEditor(); onAutoFocusHandled() }
     }
     LaunchedEffect(page, editorTitle, editorBody, editorProjectId, editorTaskId, editorReminder, editorReminderMode, editorColorHex, editorDirty, noteId) {
-        if ((page == NotesV2Page.EDITOR || page == NotesV2Page.LOCKED) && editorDirty) {
+        if ((page == NotesPage.EDITOR || page == NotesPage.LOCKED) && editorDirty) {
             delay(600)
-            val old = notes.firstOrNull { it.note.id == noteId }?.note
-            val stored = if (old?.isEncrypted == true) VaultCryptoManager.encryptNoteContent(editorBody) else editorBody
-            val draft = (old ?: Note(id = noteId ?: UUID.randomUUID().toString(), title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId, reminderTimeMillis = editorReminder)).copy(
-                title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskId,
-                reminderTimeMillis = editorReminder, reminderMode = editorReminderMode,
-                isMockCall = editorReminderMode == ReminderManager.MODE_CALL, colorHex = editorColorHex
-            )
-            mainViewModel.upsertNoteDraft(draft)
-            editorIsNew = false
-            editorDirty = false
+            persistEditorDraft()
         }
     }
     LaunchedEffect(page, query) {
-        if (page == NotesV2Page.SEARCH_RESULTS && query.length >= 2) {
+        if (page == NotesPage.SEARCH_RESULTS && query.length >= 2) {
             searchLoading = true
             delay(250)
             searchLoading = false
         }
     }
-    LaunchedEffect(page) { mainViewModel.setNoteEditorOpen(page !in setOf(NotesV2Page.GRID, NotesV2Page.LIST)) }
+    LaunchedEffect(page) { mainViewModel.setNoteEditorOpen(page !in setOf(NotesPage.GRID, NotesPage.LIST)) }
     DisposableEffect(Unit) { onDispose { mainViewModel.setNoteEditorOpen(false) } }
-    BackHandler(page != NotesV2Page.GRID && page != NotesV2Page.LIST) {
+    BackHandler(page != NotesPage.GRID && page != NotesPage.LIST) {
         page = when (page) {
-            NotesV2Page.SEARCH_START, NotesV2Page.SEARCH_RESULTS, NotesV2Page.SELECT -> NotesV2Page.GRID
-            NotesV2Page.DETAIL, NotesV2Page.EDITOR, NotesV2Page.LOCKED -> NotesV2Page.GRID
-            else -> NotesV2Page.DETAIL
+            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS, NotesPage.SELECT -> NotesPage.GRID
+            NotesPage.DETAIL, NotesPage.EDITOR, NotesPage.LOCKED -> NotesPage.GRID
+            else -> NotesPage.DETAIL
         }
     }
 
     Box(Modifier.fillMaxSize().background(NotesTokens.Background)) {
         when (page) {
-            NotesV2Page.GRID, NotesV2Page.LIST -> NotesHomeV2(
+            NotesPage.GRID, NotesPage.LIST -> NotesHome(
                 notes = advancedFilteredNotes,
                 favorites = favoriteNotes,
                 visible = filtered,
-                isGrid = page == NotesV2Page.GRID,
+                isGrid = page == NotesPage.GRID,
                 activeFilter = activeFilter,
                 activeFilterCount = panelFilters.size + panelProjectFilters.size,
                 query = query,
                 onQueryChange = { mainViewModel.setSearchQuery(it) },
-                onSearch = { mainViewModel.setSearchQuery(""); page = NotesV2Page.SEARCH_START },
+                onSearch = { mainViewModel.setSearchQuery(""); page = NotesPage.SEARCH_START },
                 onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
                 onFilterMenu = { showSort = true },
                 onOpen = ::openItem,
                 onFavorite = ::toggleFavorite,
-                onLongPress = { item -> noteId = item.note.id; selectedIds = setOf(item.note.id); page = NotesV2Page.SELECT },
+                onLongPress = { item -> noteId = item.note.id; selectedIds = setOf(item.note.id); page = NotesPage.SELECT },
                 onCreate = { startEditor() },
                 onRecentOpen = { item -> openItem(item) }
             )
-            NotesV2Page.SEARCH_START, NotesV2Page.SEARCH_RESULTS -> NotesSearchV2(
+            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS -> NotesSearch(
                 page = page,
                 query = query,
                 recentSearches = recentSearches,
@@ -445,11 +447,11 @@ private fun NotesV2ScreenContent(
                 projects = projects,
                 results = filtered,
                 loading = searchLoading,
-                onQuery = { mainViewModel.setSearchQuery(it); page = if (it.isBlank()) NotesV2Page.SEARCH_START else NotesV2Page.SEARCH_RESULTS },
+                onQuery = { mainViewModel.setSearchQuery(it); page = if (it.isBlank()) NotesPage.SEARCH_START else NotesPage.SEARCH_RESULTS },
                 onSearchSubmit = mainViewModel::addRecentNoteSearch,
-                onRecentSearch = { mainViewModel.setSearchQuery(it); page = NotesV2Page.SEARCH_RESULTS },
+                onRecentSearch = { mainViewModel.setSearchQuery(it); page = NotesPage.SEARCH_RESULTS },
                 onClearRecentSearches = mainViewModel::clearRecentNoteSearches,
-                onBack = { mainViewModel.setSearchQuery(""); page = NotesV2Page.GRID },
+                onBack = { mainViewModel.setSearchQuery(""); page = NotesPage.GRID },
                 onOpen = ::openItem,
                 onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
                 onProjectOpen = { project ->
@@ -458,13 +460,13 @@ private fun NotesV2ScreenContent(
                     mainViewModel.setNotesQuickFilter("All")
                     mainViewModel.setNotesPanelFilters(emptySet())
                     mainViewModel.setNotesPanelProjectFilters(setOf(project.id))
-                    page = NotesV2Page.GRID
+                    page = NotesPage.GRID
                 }
             )
-            NotesV2Page.SELECT -> NotesSelectionV2(
+            NotesPage.SELECT -> NotesSelection(
                 notes = notes,
                 selected = selectedIds,
-                onBack = { page = NotesV2Page.GRID; selectedIds = emptySet() },
+                onBack = { page = NotesPage.GRID; selectedIds = emptySet() },
                 onToggle = { id -> selectedIds = if (selectedIds.contains(id)) selectedIds - id else selectedIds + id },
                 onSelectAll = { selectedIds = if (selectedIds.size == notes.size) emptySet() else notes.map { it.note.id }.toSet() },
                 onFavorite = {
@@ -475,27 +477,27 @@ private fun NotesV2ScreenContent(
                             affected.forEach { mainViewModel.toggleNotePinned(it.note.id, it.note.isPinned) }
                         }
                     }
-                    selectedIds = emptySet(); page = NotesV2Page.GRID
+                    selectedIds = emptySet(); page = NotesPage.GRID
                 },
-                onMove = { pickerReturnPage = NotesV2Page.SELECT; page = NotesV2Page.PROJECT_PICKER },
-                onDuplicate = { notes.filter { selectedIds.contains(it.note.id) }.forEach { item -> mainViewModel.createNote("${item.note.title} copy", if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content, item.note.projectId, item.note.taskId, item.note.colorHex) }; page = NotesV2Page.GRID; selectedIds = emptySet() },
+                onMove = { pickerReturnPage = NotesPage.SELECT; page = NotesPage.PROJECT_PICKER },
+                onDuplicate = { notes.filter { selectedIds.contains(it.note.id) }.forEach { item -> mainViewModel.createNote("${item.note.title} copy", if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content, item.note.projectId, item.note.taskId, item.note.colorHex) }; page = NotesPage.GRID; selectedIds = emptySet() },
                 onDelete = { softDelete(notes.filter { selectedIds.contains(it.note.id) }) },
-                onLock = { lockTargetIds = selectedIds; noteId = selectedIds.firstOrNull(); pendingVaultAction = PendingVaultAction.Lock(selectedIds); page = NotesV2Page.LOCK_CONFIRM }
+                onLock = { lockTargetIds = selectedIds; noteId = selectedIds.firstOrNull(); pendingVaultAction = PendingVaultAction.Lock(selectedIds); page = NotesPage.LOCK_CONFIRM }
             )
-            NotesV2Page.DETAIL -> currentItem?.let { item -> NotesDetailV2(
+            NotesPage.DETAIL -> currentItem?.let { item -> NotesDetail(
                 item = item,
                 content = if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content,
-                onBack = { page = NotesV2Page.GRID },
+                onBack = { page = NotesPage.GRID },
                 onEdit = { startEditor(item) },
-                onMenu = { page = NotesV2Page.NOTE_MENU },
+                onMenu = { page = NotesPage.NOTE_MENU },
                 onFavorite = { toggleFavorite(item) },
                 onCopy = { val text = if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content; clipboard.setText(AnnotatedString("${item.note.title}\n\n$text")); Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show() },
                 onShare = { val text = if (item.note.isEncrypted) VaultCryptoManager.decryptNoteContent(item.note.content) else item.note.content; context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${item.note.title}\n\n$text"), "Share note")) },
                 onProject = ::openProjectPicker,
                 onTask = ::openTaskPicker,
                 onReminder = ::openReminderPicker
-            ) } ?: EmptyRoute("Choose a note from the list.", onBack = { page = NotesV2Page.GRID })
-        NotesV2Page.EDITOR, NotesV2Page.LOCKED -> NotesEditorV2(
+            ) } ?: EmptyRoute("Choose a note from the list.", onBack = { page = NotesPage.GRID })
+        NotesPage.EDITOR, NotesPage.LOCKED -> NotesEditor(
                 title = editorTitle,
             isNew = editorIsNew,
                 projectLabel = projects.firstOrNull { it.id == (currentNote?.projectId ?: editorProjectId) }?.name,
@@ -506,7 +508,7 @@ private fun NotesV2ScreenContent(
                 createdTime = currentNote?.createdTime,
                 modifiedTime = currentNote?.lastEditedTime,
                 body = editorBody,
-                locked = page == NotesV2Page.LOCKED,
+                locked = page == NotesPage.LOCKED,
                 dirty = editorDirty,
                 onTitle = { editorTitle = it; editorDirty = true },
                 onBody = { editorBody = it; editorDirty = true },
@@ -518,42 +520,42 @@ private fun NotesV2ScreenContent(
                 onReminder = ::openReminderPicker,
                 onLock = ::openLockFlow
             )
-            NotesV2Page.TASK_PICKER -> NotesPickerV2(
+            NotesPage.TASK_PICKER -> NotesPicker(
                 title = "Link a task", subtitle = "A note links to one task. Pick the task it belongs to.",
                 query = pickerQuery, onQuery = { pickerQuery = it }, onClose = { page = pickerReturnPage },
                 rows = listOf("No task" to null) + allTasks.filter { pickerQuery.isBlank() || it.task.taskName.contains(pickerQuery, true) }.map { it.task.taskName to it.task.id },
-                selected = currentNote?.taskId ?: editorTaskId, onSelect = { id -> editorTaskId = id; currentNote?.let { mainViewModel.updateNote(it.copy(taskId = id)) }; if (pickerReturnPage == NotesV2Page.EDITOR || pickerReturnPage == NotesV2Page.LOCKED) editorDirty = true; pickerQuery = ""; page = pickerReturnPage }
+                selected = currentNote?.taskId ?: editorTaskId, onSelect = { id -> editorTaskId = id; currentNote?.let { mainViewModel.updateNote(it.copy(taskId = id)) }; if (pickerReturnPage == NotesPage.EDITOR || pickerReturnPage == NotesPage.LOCKED) editorDirty = true; pickerQuery = ""; page = pickerReturnPage }
             )
-            NotesV2Page.PROJECT_PICKER -> NotesPickerV2(
+            NotesPage.PROJECT_PICKER -> NotesPicker(
                 title = "Move to project", subtitle = "Move this note, or keep it independent.",
                 query = pickerQuery, onQuery = { pickerQuery = it }, onClose = { pickerQuery = ""; page = pickerReturnPage },
                 rows = listOf("No project" to null) + projects.filter { pickerQuery.isBlank() || it.name.contains(pickerQuery, true) }.map { it.name to it.id },
                 selected = currentNote?.projectId ?: editorProjectId, onSelect = { id ->
-                    if (selectedIds.isNotEmpty() && pickerReturnPage == NotesV2Page.SELECT) {
+                    if (selectedIds.isNotEmpty() && pickerReturnPage == NotesPage.SELECT) {
                         val moved = notes.filter { selectedIds.contains(it.note.id) }
                         moved.forEach { mainViewModel.updateNote(it.note.copy(projectId = id)) }
                         scope.launch { if (snackbar.showSnackbar("Moved ${moved.size} notes", "Undo") == SnackbarResult.ActionPerformed) moved.forEach { mainViewModel.updateNote(it.note) } }
-                        selectedIds = emptySet(); page = NotesV2Page.GRID
+                        selectedIds = emptySet(); page = NotesPage.GRID
                     } else {
                         editorProjectId = id
                         currentNote?.let { old -> mainViewModel.updateNote(old.copy(projectId = id)); scope.launch { if (snackbar.showSnackbar("Project updated", "Undo") == SnackbarResult.ActionPerformed) mainViewModel.updateNote(old) } }
-                        if (pickerReturnPage == NotesV2Page.EDITOR || pickerReturnPage == NotesV2Page.LOCKED) editorDirty = true
+                        if (pickerReturnPage == NotesPage.EDITOR || pickerReturnPage == NotesPage.LOCKED) editorDirty = true
                         page = pickerReturnPage
                     }
                     pickerQuery = ""
                 }
             )
-            NotesV2Page.NOTE_MENU -> NotesManagementV2(
+            NotesPage.NOTE_MENU -> NotesManagement(
                 note = currentNote,
-                onClose = { page = NotesV2Page.DETAIL },
+                onClose = { page = NotesPage.DETAIL },
                 onMove = ::openProjectPicker,
                 onLock = ::openLockFlow,
-                onDuplicate = { currentNote?.let { mainViewModel.createNote("${it.title} copy", if (it.isEncrypted) VaultCryptoManager.decryptNoteContent(it.content) else it.content, it.projectId, it.taskId, it.colorHex) }; page = NotesV2Page.GRID },
+                onDuplicate = { currentNote?.let { mainViewModel.createNote("${it.title} copy", if (it.isEncrypted) VaultCryptoManager.decryptNoteContent(it.content) else it.content, it.projectId, it.taskId, it.colorHex) }; page = NotesPage.GRID },
                 onDelete = { currentItem?.let { softDelete(listOf(it)) } },
                 onDetails = { showNoteDetails = true }
             )
-            NotesV2Page.LOCK_CONFIRM -> NotesLockV2(
-                onClose = { pendingVaultAction = null; page = if (currentNote == null) NotesV2Page.GRID else NotesV2Page.DETAIL },
+            NotesPage.LOCK_CONFIRM -> NotesLock(
+                onClose = { pendingVaultAction = null; page = if (currentNote == null) NotesPage.GRID else NotesPage.DETAIL },
                 onConfirm = {
                     val ids = lockTargetIds.ifEmpty { setOfNotNull(noteId) }
                     pendingVaultAction = PendingVaultAction.Lock(ids)
@@ -561,7 +563,7 @@ private fun NotesV2ScreenContent(
                         finishLock(ids)
                         selectedIds = emptySet()
                         pendingVaultAction = null
-                        page = NotesV2Page.GRID
+                        page = NotesPage.GRID
                     } else showSetPin = true
                 }
             )
@@ -601,9 +603,9 @@ private fun NotesV2ScreenContent(
                 Text("LAYOUT", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space12)).background(NotesTokens.SurfaceRaised).padding(NotesTokens.Space3), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                     listOf("Grid", "List").forEach { layout ->
-                        val selected = (layout == "Grid") == (page != NotesV2Page.LIST)
+                        val selected = (layout == "Grid") == (page != NotesPage.LIST)
                         Surface(Modifier.weight(1f).height(NotesTokens.Space36).clickable {
-                            page = if (layout == "Grid") NotesV2Page.GRID else NotesV2Page.LIST
+                            page = if (layout == "Grid") NotesPage.GRID else NotesPage.LIST
                             mainViewModel.setNotesLayout(layout.uppercase())
                         }, color = if (selected) NotesTokens.TextPrimary else Color.Transparent, shape = RoundedCornerShape(NotesTokens.Space9)) {
                             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -756,13 +758,13 @@ private fun NotesV2ScreenContent(
         onReminderModeChange = { mode ->
             editorReminderMode = mode
             currentNote?.let { mainViewModel.updateNote(it.copy(reminderMode = mode, isMockCall = mode == ReminderManager.MODE_CALL)) }
-            editorDirty = page == NotesV2Page.EDITOR || page == NotesV2Page.LOCKED
+            editorDirty = page == NotesPage.EDITOR || page == NotesPage.LOCKED
         },
         reminderTimeMillis = editorReminder,
         onReminderTimeChange = { time ->
             editorReminder = time
             currentNote?.let { mainViewModel.updateNote(it.copy(reminderTimeMillis = time, reminderMode = editorReminderMode, isMockCall = editorReminderMode == ReminderManager.MODE_CALL)) }
-            editorDirty = page == NotesV2Page.EDITOR || page == NotesV2Page.LOCKED
+            editorDirty = page == NotesPage.EDITOR || page == NotesPage.LOCKED
         },
         onDismiss = { showReminderPicker = false }
     )
@@ -802,7 +804,7 @@ private fun NotesV2ScreenContent(
 }
 
 @Composable
-private fun BoxScope.NotesHomeV2(
+private fun BoxScope.NotesHome(
     notes: List<NoteWithRelatedNames>, favorites: List<NoteWithRelatedNames>, visible: List<NoteWithRelatedNames>,
     isGrid: Boolean, activeFilter: String, activeFilterCount: Int, query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit,
     onFilter: (String) -> Unit, onFilterMenu: () -> Unit,
@@ -886,8 +888,8 @@ private fun NotesEmptyState(noNotes: Boolean, onCreate: () -> Unit, modifier: Mo
 }
 
 @Composable
-private fun NotesSearchV2(
-    page: NotesV2Page,
+private fun NotesSearch(
+    page: NotesPage,
     query: String,
     recentSearches: List<String>,
     notes: List<NoteWithRelatedNames>,
@@ -912,7 +914,7 @@ private fun NotesSearchV2(
         keyboardController?.show()
     }
     LaunchedEffect(query, page) {
-        if (page == NotesV2Page.SEARCH_RESULTS && query.trim().length >= 2) {
+        if (page == NotesPage.SEARCH_RESULTS && query.trim().length >= 2) {
             delay(700)
             onSearchSubmit(query)
         }
@@ -941,7 +943,7 @@ private fun NotesSearchV2(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) { listOf("Everything", "Favorites", "Vault", "This week").forEach { NotesFilterChip(it, 0, it == "Everything", { onFilter(if (it == "Everything") "All" else it) }, it == "Favorites", Modifier.weight(1f), showCount = false) } }
         Spacer(Modifier.height(NotesTokens.Space14))
-        if (page == NotesV2Page.SEARCH_START || query.isBlank()) {
+        if (page == NotesPage.SEARCH_START || query.isBlank()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("RECENT", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = NotesTokens.Type1, modifier = Modifier.weight(1f))
                 if (recentSearches.isNotEmpty()) Text("Clear", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, modifier = Modifier.clickable(onClick = onClearRecentSearches).padding(NotesTokens.Space4))
@@ -999,7 +1001,7 @@ private fun NotesSearchV2(
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun NotesDetailV2(item: NoteWithRelatedNames, content: String, onBack: () -> Unit, onEdit: () -> Unit, onMenu: () -> Unit, onFavorite: () -> Unit, onReminder: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onProject: () -> Unit, onTask: () -> Unit) {
+private fun NotesDetail(item: NoteWithRelatedNames, content: String, onBack: () -> Unit, onEdit: () -> Unit, onMenu: () -> Unit, onFavorite: () -> Unit, onReminder: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onProject: () -> Unit, onTask: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.Space20)) {
         Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space10, bottom = NotesTokens.Space12), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
             NotesTopIcon(Icons.Default.ArrowBack, "Back", onBack, size = NotesTokens.Space36)
@@ -1017,7 +1019,7 @@ private fun NotesDetailV2(item: NoteWithRelatedNames, content: String, onBack: (
             }
             NotesMetaChip(if (item.note.isEncrypted) "Locked" else "Lock", onMenu, Icons.Default.Lock, trailingArrow = false, selected = item.note.isEncrypted)
         }
-        val words = content.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        val words = content.trim().split(NoteWordBoundaryPattern).count { it.isNotBlank() }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Created · ${noteShortDateTime(item.note.createdTime)}", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type9, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("Edited · ${noteEditedTime(item.note.lastEditedTime)}", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type9, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1086,7 +1088,7 @@ private fun NotesDateInfoRow(
 private fun noteDateTime(timeMillis: Long): String = java.text.SimpleDateFormat("MMM d, yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
 private fun noteShortDateTime(timeMillis: Long): String = java.text.SimpleDateFormat("MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
 private fun noteEditedWithinWeek(timeMillis: Long): Boolean = timeMillis >= System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
-private fun noteContainsImage(content: String): Boolean = Regex("!\\[[^]]*]\\([^)]*\\)").containsMatchIn(content) || content.contains("content://", ignoreCase = true)
+private fun noteContainsImage(content: String): Boolean = NoteImageMarkdownPattern.containsMatchIn(content) || content.contains("content://", ignoreCase = true)
 private fun projectFilterTint(project: Project): Color = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
     ?: when (project.priority?.uppercase()) {
         "HIGH" -> Color(0xFFFF718A)
@@ -1120,20 +1122,20 @@ private fun noteEditedTime(timeMillis: Long): String {
 }
 
 private fun noteReadableMarkdown(source: String): String = source
-    .replace(Regex("!\\[([^]]*)]\\((?:content|https?)://[^)]*\\)"), "▧ $1")
-    .replace(Regex("!\\[([^]]*)]\\(([^)]*)\\)"), "▧ $1")
-    .replace(Regex("\\[([^]]+)]\\(([^)]*)\\)"), "$1")
-    .replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
-    .replace(Regex("(?<!\\*)\\*([^*\\n]+)\\*"), "$1")
-    .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
-    .replace(Regex("(?m)^\\s*\\[(?: |x|X)]\\s*"), "☐ ")
+    .replace(NoteMarkdownImageContentPattern, "▧ $1")
+    .replace(NoteMarkdownImagePattern, "▧ $1")
+    .replace(NoteMarkdownLinkPattern, "$1")
+    .replace(NoteMarkdownBoldPattern, "$1")
+    .replace(NoteMarkdownItalicPattern, "$1")
+    .replace(NoteMarkdownBulletPattern, "• ")
+    .replace(NoteMarkdownCheckboxPattern, "☐ ")
 
 private val NoteMarkdownVisualTransformation = VisualTransformation { source ->
     val raw = source.text
     val output = AnnotatedString.Builder()
     val sourceToOutput = IntArray(raw.length + 1)
     val outputToSource = mutableListOf(0)
-    val tokenPattern = Regex("""\*\*(.+?)\*\*|(?<!\*)\*([^*\n]+)\*|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\([^)]*\)|\[(?: |x|X)]""")
+    val tokenPattern = NoteMarkdownTokenPattern
     var sourceCursor = 0
 
     fun appendMapped(start: Int, end: Int, visible: String, style: SpanStyle? = null) {
@@ -1187,7 +1189,7 @@ private fun NotesRailAction(label: String, icon: androidx.compose.ui.graphics.ve
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun NotesEditorV2(title: String, isNew: Boolean, projectLabel: String?, taskLabel: String?, colorHex: String?, reminderTimeMillis: Long?, reminderMode: String, createdTime: Long?, modifiedTime: Long?, body: String, locked: Boolean, dirty: Boolean, onTitle: (String) -> Unit, onBody: (String) -> Unit, onColorClick: () -> Unit, onBack: () -> Unit, onSave: () -> Unit, onProject: () -> Unit, onTask: () -> Unit, onReminder: () -> Unit, onLock: () -> Unit) {
+private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, taskLabel: String?, colorHex: String?, reminderTimeMillis: Long?, reminderMode: String, createdTime: Long?, modifiedTime: Long?, body: String, locked: Boolean, dirty: Boolean, onTitle: (String) -> Unit, onBody: (String) -> Unit, onColorClick: () -> Unit, onBack: () -> Unit, onSave: () -> Unit, onProject: () -> Unit, onTask: () -> Unit, onReminder: () -> Unit, onLock: () -> Unit) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val bodyFocusRequester = remember { FocusRequester() }
@@ -1274,7 +1276,7 @@ private fun NotesEditorV2(title: String, isNew: Boolean, projectLabel: String?, 
         if (createdTime != null && modifiedTime != null) NotesDateInfoRow(Icons.Default.CalendarMonth, "Created", createdTime, Icons.Default.Update, "Edited", modifiedTime)
         HorizontalDivider(color = NotesTokens.Hairline)
         BasicTextField(value = bodyField, onValueChange = { bodyField = it; onBody(it.text) }, modifier = Modifier.fillMaxWidth().weight(1f).padding(top = NotesTokens.Space14).focusRequester(bodyFocusRequester), cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary), textStyle = LocalTextStyle.current.copy(color = NotesTokens.EditorBody, fontSize = NotesTokens.Type14, lineHeight = NotesTokens.Type23), visualTransformation = NoteMarkdownVisualTransformation, decorationBox = { inner -> Box { if (bodyField.text.isBlank()) Text("Start writing…", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14); inner() } })
-        val editorWordCount = bodyField.text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        val editorWordCount = bodyField.text.trim().split(NoteWordBoundaryPattern).count { it.isNotBlank() }
         Row(Modifier.fillMaxWidth().padding(vertical = NotesTokens.Space3), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("$editorWordCount words · ${((editorWordCount + 199) / 200).coerceAtLeast(1)} min read", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type9)
             Text(if (modifiedTime != null) "Edited · ${noteEditedTime(modifiedTime)}" else "Not saved yet", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type9)
@@ -1344,7 +1346,7 @@ private fun NotesColorPickerRow(selectedHex: String?, onClick: () -> Unit) {
 @Composable
 private fun NotesDetailsSheet(item: NoteWithRelatedNames, onClose: () -> Unit) {
     val note = item.note
-    val words = note.content.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+    val words = note.content.trim().split(NoteWordBoundaryPattern).count { it.isNotBlank() }
     Column(Modifier.fillMaxSize().clickable(onClick = onClose), verticalArrangement = Arrangement.Bottom) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius)).background(NotesTokens.Surface).clickable(enabled = false) {}.padding(horizontal = NotesTokens.Space16, vertical = NotesTokens.Space12), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
             Box(Modifier.align(Alignment.CenterHorizontally).size(width = NotesTokens.Space36, height = NotesTokens.Space4).clip(CircleShape).background(NotesTokens.TextFaint))
@@ -1392,7 +1394,7 @@ private fun NotesColorPickerDialog(selectedHex: String?, previewTitle: String, p
             }
         }
         OutlinedTextField(value = customHex, onValueChange = { customHex = it.take(9); if (it.isNotBlank()) draftHex = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Custom color · #RRGGBB") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = NotesTokens.TextPrimary, unfocusedTextColor = NotesTokens.TextPrimary, focusedBorderColor = NotesTokens.AccentBlue, unfocusedBorderColor = NotesTokens.Hairline, focusedLabelColor = NotesTokens.AccentBlue, unfocusedLabelColor = NotesTokens.TextTertiary))
-        val validCustom = customHex.isBlank() || Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$").matches(customHex)
+        val validCustom = customHex.isBlank() || NoteCustomColorPattern.matches(customHex)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { draftHex = null; customHex = "" }) { Text("Reset", color = NotesTokens.TextSecondary) }
             Button(onClick = { onSelect(if (customHex.isBlank()) draftHex else customHex.uppercase()) }, enabled = validCustom, colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Apply") }
@@ -1424,7 +1426,7 @@ private fun noteColorLabel(hex: String): String = when (hex.uppercase()) {
 }
 
 @Composable
-private fun NotesPickerV2(title: String, subtitle: String, query: String, onQuery: (String) -> Unit, onClose: () -> Unit, rows: List<Pair<String, String?>>, selected: String?, onSelect: (String?) -> Unit) {
+private fun NotesPicker(title: String, subtitle: String, query: String, onQuery: (String) -> Unit, onClose: () -> Unit, rows: List<Pair<String, String?>>, selected: String?, onSelect: (String?) -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.Space16)) {
         NotesSheetShell(title, subtitle, onClose) {
             if (title == "Link a task") Surface(Modifier.fillMaxWidth(), color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(NotesTokens.Space12)) { BasicTextField(value = query, onValueChange = onQuery, singleLine = true, textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary), decorationBox = { inner -> Box(Modifier.padding(NotesTokens.Space12)) { if (query.isEmpty()) Text("Search tasks in every project", color = NotesTokens.TextTertiary); inner() } }) }
@@ -1435,13 +1437,13 @@ private fun NotesPickerV2(title: String, subtitle: String, query: String, onQuer
 }
 
 @Composable
-private fun NotesManagementV2(note: Note?, onClose: () -> Unit, onMove: () -> Unit, onLock: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onDetails: () -> Unit) {
+private fun NotesManagement(note: Note?, onClose: () -> Unit, onMove: () -> Unit, onLock: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onDetails: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
         NotesSheetShell(note?.title ?: "Manage note", "Manage this note", onClose) {
             NotesManagementRow("Move to project", note?.projectId ?: "No project", Icons.Default.Folder, onMove)
             NotesManagementRow(if (note?.isEncrypted == true) "Unlock note" else "Lock note", if (note?.isEncrypted == true) "Remove PIN protection" else "Require your PIN to open", Icons.Default.Lock, onLock)
             NotesManagementRow("Duplicate", null, Icons.Default.ContentCopy, onDuplicate)
-            NotesManagementRow("Details", "${note?.content?.split(Regex("\\s+")).orEmpty().size ?: 0} words", Icons.Default.Info, onDetails)
+            NotesManagementRow("Details", "${note?.content?.split(NoteWordBoundaryPattern).orEmpty().size ?: 0} words", Icons.Default.Info, onDetails)
             NotesManagementRow("Delete note", "Moves to trash · undo available", Icons.Default.Delete, onDelete, destructive = true)
             Button(onClick = onClose, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.SurfaceRaised, contentColor = NotesTokens.TextPrimary)) { Text("Cancel") }
         }
@@ -1459,7 +1461,7 @@ private fun NotesManagementRow(title: String, detail: String?, icon: androidx.co
 }
 
 @Composable
-private fun NotesLockV2(onClose: () -> Unit, onConfirm: () -> Unit) {
+private fun NotesLock(onClose: () -> Unit, onConfirm: () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
         NotesSheetShell("Lock this note", "Require your PIN to open it again", onClose) {
             listOf("Hide it from note previews", "Ask for your PIN when opening", "Unlock it later from the note menu").forEach { Text("•  $it", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type13) }
@@ -1469,7 +1471,7 @@ private fun NotesLockV2(onClose: () -> Unit, onConfirm: () -> Unit) {
 }
 
 @Composable
-private fun NotesSelectionV2(notes: List<NoteWithRelatedNames>, selected: Set<String>, onBack: () -> Unit, onToggle: (String) -> Unit, onSelectAll: () -> Unit, onFavorite: () -> Unit, onMove: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onLock: () -> Unit) {
+private fun NotesSelection(notes: List<NoteWithRelatedNames>, selected: Set<String>, onBack: () -> Unit, onToggle: (String) -> Unit, onSelectAll: () -> Unit, onFavorite: () -> Unit, onMove: () -> Unit, onDuplicate: () -> Unit, onDelete: () -> Unit, onLock: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.Space16)) {
         Row(Modifier.fillMaxWidth().padding(vertical = NotesTokens.Space8), verticalAlignment = Alignment.CenterVertically) { NotesTopIcon(Icons.Default.Close, "Exit selection", onBack); Text("${selected.size} selected", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type18, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = NotesTokens.Space10)); TextButton(onClick = onSelectAll) { Text("Select all", color = NotesTokens.TextSecondary) } }
         Text("Tap notes to add or remove", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type11, modifier = Modifier.padding(bottom = NotesTokens.Space10))

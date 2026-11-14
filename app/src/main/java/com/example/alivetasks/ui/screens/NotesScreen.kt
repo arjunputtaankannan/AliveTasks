@@ -16,7 +16,7 @@ fun NotesScreen(
     onAutoFocusHandled: () -> Unit = {},
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> }
 ) {
-    NotesV2Screen(
+    NotesTabScreen(
         mainViewModel = mainViewModel,
         projects = projects,
         allTasks = allTasks,

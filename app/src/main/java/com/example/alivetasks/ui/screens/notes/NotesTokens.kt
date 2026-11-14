@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Notes V2 design tokens from DESIGN & DOC/Notes/notes-handoff.md §3. */
+/** Notes tab design tokens from DESIGN & DOC/Notes/notes-handoff.md §3. */
 object NotesTokens {
     val Background = Color(0xFF121216)
     val Surface = Color(0xFF1B1B21)
@@ -114,5 +114,5 @@ object NotesTokens {
     val Type30 = 30.sp
     val Type31 = 31.sp
 
-    // TODO: Add a light palette when a light-mode Notes V2 design is approved.
+    // TODO: Add a light palette when a light-mode Notes design is approved.
 }

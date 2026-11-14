@@ -10,23 +10,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-enum class NoteFilterType {
-    ALL, PINNED, VAULT, RECENT, PROJECT
-}
-
-data class NoteCapsuleItem(
-    val id: String,
-    val title: String,
-    val count: Int,
-    val subLabel: String,
-    val icon: ImageVector,
-    val type: NoteFilterType,
-    val projectId: String? = null
-)
 
 fun Modifier.simpleVerticalScrollbar(
     state: LazyListState,

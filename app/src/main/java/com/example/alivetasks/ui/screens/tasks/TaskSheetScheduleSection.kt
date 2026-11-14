@@ -15,7 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.alivetasks.DateUtils
+import com.example.alivetasks.util.DateUtils
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.util.RecurrenceHelper

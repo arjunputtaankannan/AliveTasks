@@ -3,7 +3,6 @@ package com.example.alivetasks
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -24,10 +23,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -36,7 +32,6 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
@@ -48,7 +43,6 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
@@ -64,18 +58,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.example.alivetasks.data.model.Project
-import com.example.alivetasks.util.TaskNaturalLanguageParser
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.CalendarScreen
@@ -93,43 +80,6 @@ import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.QuickActionWidgetProvider
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
-import java.text.ParseException
-import java.text.SimpleDateFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-
-object DateUtils {
-    private const val UTC_TIMEZONE = "UTC"
-    private val sdfOutput = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
-        timeZone = TimeZone.getTimeZone(UTC_TIMEZONE)
-    }
-    private val sdfDisplay = SimpleDateFormat("MMM dd, yyyy", Locale.US).apply {
-        timeZone = TimeZone.getDefault()
-    }
-
-    fun getTodayMillis(): Long = Calendar.getInstance().timeInMillis
-
-    fun formatMillisToUTCString(milliseconds: Long?): String? {
-        return milliseconds?.let { sdfOutput.format(Date(it)) }
-    }
-
-    fun formatMillisToDisplayDate(milliseconds: Long?): String {
-        return milliseconds?.let { sdfDisplay.format(Date(it)) } ?: "Not set"
-    }
-
-    fun parseUTCStringToMillis(dateString: String?): Long? {
-        if (dateString.isNullOrBlank()) return null
-        return try {
-            sdfOutput.parse(dateString)?.time
-        } catch (e: ParseException) {
-            null
-        }
-    }
-}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {

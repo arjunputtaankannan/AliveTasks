@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 
+private val NotePreviewPrefixPattern = Regex("(?m)^#{1,6}\\s*|^[-*]\\s*|^\\[x]\\s*|^\\[ ]\\s*")
+
 @Composable
 fun NotesSurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
@@ -293,7 +295,7 @@ fun reminderNoteIcon(mode: String): androidx.compose.ui.graphics.vector.ImageVec
     else -> Icons.Filled.Notifications
 }
 
-fun String.cleanNotePreview(): String = replace(Regex("(?m)^#{1,6}\\s*|^[-*]\\s*|^\\[x]\\s*|^\\[ ]\\s*"), "")
+fun String.cleanNotePreview(): String = replace(NotePreviewPrefixPattern, "")
     .lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }?.take(250).orEmpty()
 
 private fun com.example.alivetasks.data.model.Note.maskedTitle(): String = title.takeIf { it.isNotBlank() }?.take(2)?.plus(" •••••") ?: "•••••"
