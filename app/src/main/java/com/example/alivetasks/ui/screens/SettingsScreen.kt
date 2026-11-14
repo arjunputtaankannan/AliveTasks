@@ -59,7 +59,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
     val projects by mainViewModel.projects.collectAsStateWithLifecycle()
     val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
-    val notes by mainViewModel.notes.collectAsStateWithLifecycle()
+    val activeNoteCount by mainViewModel.activeNoteCount.collectAsStateWithLifecycle()
     val defaultLaunchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
     val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
     val trashCount by mainViewModel.trashCount.collectAsStateWithLifecycle()
@@ -94,7 +94,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     }
 
     // Calculate database size / storage string
-    val dbSizeFormatted = remember(allTasks.size, notes.size, projects.size) {
+    val dbSizeFormatted = remember(allTasks.size, activeNoteCount, projects.size) {
         try {
             val dbFile = context.getDatabasePath("alive_tasks_database")
             if (dbFile != null && dbFile.exists()) {
@@ -105,10 +105,10 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     "${bytes / 1024} KB"
                 }
             } else {
-                "${allTasks.size + notes.size} Items"
+                "${allTasks.size + activeNoteCount} Items"
             }
         } catch (e: Exception) {
-            "${allTasks.size + notes.size} Items"
+            "${allTasks.size + activeNoteCount} Items"
         }
     }
 

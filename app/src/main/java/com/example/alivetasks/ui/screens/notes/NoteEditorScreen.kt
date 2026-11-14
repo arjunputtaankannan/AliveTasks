@@ -67,7 +67,6 @@ fun FullScreenNoteEditor(
     val colors = AppTheme.colors
     val context = LocalContext.current
     val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
-    val allNotes by mainViewModel.notes.collectAsStateWithLifecycle()
 
     var selectedProjectForDetails by remember { mutableStateOf<ProjectWithStats?>(null) }
     var selectedTaskForDetails by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
@@ -625,6 +624,7 @@ fun FullScreenNoteEditor(
 
         // Project Detail Bottom Sheet
         if (selectedProjectForDetails != null) {
+            val allNotes by mainViewModel.notes.collectAsStateWithLifecycle()
             ProjectDetailSheet(
                 projectWithStats = selectedProjectForDetails!!,
                 allTasks = allTasks,

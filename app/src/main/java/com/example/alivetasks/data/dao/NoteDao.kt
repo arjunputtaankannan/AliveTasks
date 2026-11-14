@@ -43,6 +43,24 @@ interface NoteDao {
     fun getAllNotesWithRelatedNames(): Flow<List<NoteWithRelatedNames>>
 
     @Query("""
+        SELECT
+            notes.*,
+            projects.name AS projectName,
+            projects.colorHex AS projectColor,
+            tasks.taskName AS taskName
+        FROM notes
+        LEFT JOIN projects ON notes.projectId = projects.id
+        LEFT JOIN tasks ON notes.taskId = tasks.id
+        WHERE notes.deletedAt IS NULL
+        ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
+        LIMIT 4
+    """)
+    fun getRecentNotesWithRelatedNames(): Flow<List<NoteWithRelatedNames>>
+
+    @Query("SELECT COUNT(*) FROM notes WHERE deletedAt IS NULL")
+    fun observeActiveNoteCount(): Flow<Int>
+
+    @Query("""
         SELECT 
             notes.*,
             projects.name AS projectName,

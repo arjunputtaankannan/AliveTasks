@@ -50,7 +50,7 @@ fun HomeScreen(
     val overdueTasks by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
     val overcrossedTasks by mainViewModel.overcrossedTasks.collectAsStateWithLifecycle()
     val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
-    val notes by mainViewModel.notes.collectAsStateWithLifecycle()
+    val recentNotes by mainViewModel.recentNotes.collectAsStateWithLifecycle()
 
     var showAddHabitDialog by remember { mutableStateOf(false) }
     var showRescheduleGame by remember { mutableStateOf(false) }
@@ -352,7 +352,7 @@ fun HomeScreen(
 
         // ── RECENT NOTES ───────────────────────────────────────────────────
         HomeRecentNotesSection(
-            notes = notes,
+            notes = recentNotes,
             onNoteClick = { note -> activeReadNote = note },
             onTogglePin = { noteId, isPinned -> mainViewModel.toggleNotePinned(noteId, isPinned) },
             onSeeAllNotes = { onNavigateToTab(MainViewModel.ENTITY_NOTES) }
@@ -363,10 +363,11 @@ fun HomeScreen(
 
     // ── PROJECT DETAIL BOTTOM SHEET ────────────────────────────────────────
     if (selectedProjectForDetails != null) {
+        val projectDetailNotes by mainViewModel.notes.collectAsStateWithLifecycle()
         ProjectDetailSheet(
             projectWithStats = selectedProjectForDetails!!,
             allTasks = allTasks,
-            allNotes = notes,
+            allNotes = projectDetailNotes,
             mainViewModel = mainViewModel,
             onDismiss = { selectedProjectForDetails = null },
             onTaskStatusChange = { taskId, isDone ->

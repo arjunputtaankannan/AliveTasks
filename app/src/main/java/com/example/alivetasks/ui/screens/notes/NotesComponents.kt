@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,8 +36,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 
-private val NotePreviewPrefixPattern = Regex("(?m)^#{1,6}\\s*|^[-*]\\s*|^\\[x]\\s*|^\\[ ]\\s*")
-
 @Composable
 fun NotesSurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
@@ -47,6 +46,26 @@ fun NotesSurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnS
     ) { Column(content = content) }
 }
 
+@Composable
+fun NotesLoadingCard(modifier: Modifier = Modifier) {
+    val placeholder = NotesTokens.TextTertiary.copy(alpha = .18f)
+    NotesSurfaceCard(modifier) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space13, vertical = NotesTokens.Space10),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space8)
+        ) {
+            Box(Modifier.fillMaxWidth(.64f).height(13.dp).clip(RoundedCornerShape(NotesTokens.Space6)).background(placeholder))
+            Box(Modifier.fillMaxWidth(.88f).height(10.dp).clip(RoundedCornerShape(NotesTokens.Space5)).background(placeholder))
+            Box(Modifier.fillMaxWidth(.72f).height(10.dp).clip(RoundedCornerShape(NotesTokens.Space5)).background(placeholder))
+            Spacer(Modifier.height(2.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.width(68.dp).height(17.dp).clip(RoundedCornerShape(NotesTokens.Space6)).background(placeholder))
+                Box(Modifier.width(34.dp).height(9.dp).clip(RoundedCornerShape(NotesTokens.Space5)).background(placeholder))
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NotesNoteCard(
@@ -55,12 +74,13 @@ fun NotesNoteCard(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onFavorite: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewText: String? = null
 ) {
     val note = item.note
     val cardColorHex = note.colorHex
-    val tint = noteTint(note.id, cardColorHex)
-    val heartTint = noteHeartTint(if (cardColorHex != null) tint else NotesTokens.Surface, note.isPinned)
+    val tint = remember(note.id, cardColorHex) { noteTint(note.id, cardColorHex) }
+    val heartTint = remember(tint, cardColorHex, note.isPinned) { noteHeartTint(if (cardColorHex != null) tint else NotesTokens.Surface, note.isPinned) }
     NotesSurfaceCard(
         modifier = modifier
             .clip(RoundedCornerShape(NotesTokens.CardRadius))
@@ -94,7 +114,7 @@ fun NotesNoteCard(
                 LockedNoteSkeleton(Modifier.fillMaxWidth())
                 LockedNoteFooter(note.lastEditedTime.toRelativeNoteTime())
             } else {
-                val preview = note.content.cleanNotePreview()
+                val preview = previewText ?: remember(note.content) { note.content.cleanNotePreview() }
                 if (preview.isNotBlank()) Text(preview, color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, lineHeight = NotesTokens.Type18, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Column(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                     item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
@@ -115,12 +135,13 @@ fun NotesNoteRow(
     onClick: () -> Unit,
     onLongPress: () -> Unit,
     onFavorite: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previewText: String? = null
 ) {
     val note = item.note
     val cardColorHex = note.colorHex
-    val rowBackground = if (selected) NotesTokens.SurfaceHigh else if (cardColorHex != null) noteTint(note.id, cardColorHex) else NotesTokens.Surface
-    val heartTint = noteHeartTint(rowBackground, note.isPinned)
+    val rowBackground = remember(note.id, cardColorHex, selected) { if (selected) NotesTokens.SurfaceHigh else if (cardColorHex != null) noteTint(note.id, cardColorHex) else NotesTokens.Surface }
+    val heartTint = remember(rowBackground, note.isPinned) { noteHeartTint(rowBackground, note.isPinned) }
     Surface(
         modifier = modifier.fillMaxWidth()
             .clip(RoundedCornerShape(NotesTokens.CardRadius))
@@ -151,8 +172,9 @@ fun NotesNoteRow(
                     Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1)
                 }
             } else {
+                val preview = previewText ?: remember(note.content) { note.content.cleanNotePreview() }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
-                    Text(note.content.cleanNotePreview().ifBlank { "Empty note" }, color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(preview.ifBlank { "Empty note" }, color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
                 if (item.projectName != null || item.taskName != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                     item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
@@ -295,8 +317,22 @@ fun reminderNoteIcon(mode: String): androidx.compose.ui.graphics.vector.ImageVec
     else -> Icons.Filled.Notifications
 }
 
-fun String.cleanNotePreview(): String = replace(NotePreviewPrefixPattern, "")
-    .lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }?.take(250).orEmpty()
+fun String.cleanNotePreview(): String {
+    lineSequence().forEach { rawLine ->
+        var line = rawLine.trimStart()
+        when {
+            line.startsWith('#') -> {
+                val markerCount = line.takeWhile { it == '#' }.length.coerceAtMost(6)
+                line = line.drop(markerCount).trimStart()
+            }
+            line.startsWith('-') || line.startsWith('*') -> line = line.drop(1).trimStart()
+            line.startsWith("[x]") || line.startsWith("[ ]") -> line = line.drop(3).trimStart()
+        }
+        line = line.trim()
+        if (line.isNotBlank()) return line.take(250)
+    }
+    return ""
+}
 
 private fun com.example.alivetasks.data.model.Note.maskedTitle(): String = title.takeIf { it.isNotBlank() }?.take(2)?.plus(" •••••") ?: "•••••"
 

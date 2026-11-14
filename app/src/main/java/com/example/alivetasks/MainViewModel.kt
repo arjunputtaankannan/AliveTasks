@@ -38,6 +38,12 @@ enum class CalendarViewMode {
     AGENDA, FULL_WEEK, MONTH_GRID, TIMELINE
 }
 
+data class NotesFeedState(
+    val notes: List<NoteWithRelatedNames> = emptyList(),
+    val loaded: Boolean = false,
+    val previews: Map<String, String> = emptyMap()
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -222,6 +228,15 @@ class MainViewModel @Inject constructor(
     val notesQuickFilter: StateFlow<String> = settingsRepository.notesQuickFilterFlow
     val recentNoteSearches: StateFlow<List<String>> = settingsRepository.recentNoteSearchesFlow
 
+    /** Small Home preview; keep the full Notes query scoped to screens that need every note. */
+    val recentNotes: StateFlow<List<NoteWithRelatedNames>> = appRepository.observeRecentNotes()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val activeNoteCount: StateFlow<Int> = appRepository.observeActiveNoteCount()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
+
     fun setNotesPanelFilters(filters: Set<String>) {
         settingsRepository.updateNotesPanelFilters(filters)
     }
@@ -240,7 +255,7 @@ class MainViewModel @Inject constructor(
     fun clearRecentNoteSearches() = settingsRepository.clearRecentNoteSearches()
 
     @OptIn(FlowPreview::class)
-    val notes: StateFlow<List<NoteWithRelatedNames>> = _noteSearchQuery
+    val notesFeed: StateFlow<NotesFeedState> = _noteSearchQuery
         .debounce(250L)
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -250,8 +265,36 @@ class MainViewModel @Inject constructor(
                 appRepository.searchNotes(query.trim())
             }
         }
+        .map { rows ->
+            NotesFeedState(
+                notes = rows,
+                loaded = true,
+                previews = rows.associate { item -> item.note.id to noteListPreview(item.note.content) }
+            )
+        }
         .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), NotesFeedState())
+
+    val notes: StateFlow<List<NoteWithRelatedNames>> = notesFeed
+        .map { it.notes }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val notesLoaded: StateFlow<Boolean> = notesFeed
+        .map { it.loaded }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
+
+    private fun noteListPreview(content: String): String {
+        content.lineSequence().forEach { raw ->
+            var line = raw.trimStart()
+            when {
+                line.startsWith('#') -> line = line.dropWhile { it == '#' }.trimStart()
+                line.startsWith("[x]", true) || line.startsWith("[ ]") -> line = line.drop(3).trimStart()
+                line.startsWith('-') || line.startsWith('*') -> line = line.drop(1).trimStart()
+            }
+            if (line.isNotBlank()) return line.trim().take(250)
+        }
+        return ""
+    }
 
     // --- Habits StateFlow ---
     val habits: StateFlow<List<Habit>> = appRepository.observeHabits()

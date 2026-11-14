@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
@@ -505,7 +506,7 @@ private fun BottomNavTabItem(
 }
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel,
@@ -524,7 +525,6 @@ fun MainScreen(
     val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
     val projects by mainViewModel.projects.collectAsStateWithLifecycle()
     val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
-    val allNotes by mainViewModel.notes.collectAsStateWithLifecycle()
     val hasPromptedName by mainViewModel.hasPromptedName.collectAsStateWithLifecycle()
     val isNoteEditorOpen by mainViewModel.isNoteEditorOpen.collectAsStateWithLifecycle()
     val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
@@ -625,15 +625,18 @@ fun MainScreen(
         pageCount = { bottomNavRoutes.size }
     )
 
-    // Sync pager when selectedRoute changes from outside (e.g. click on tab or shortcut)
+    val selectMainTab: (String) -> Unit = { route ->
+        val targetIndex = bottomNavRoutes.indexOf(route)
+        if (targetIndex >= 0) pagerState.requestScrollToPage(targetIndex)
+        mainViewModel.selectEntityType(route)
+    }
+
+    // A tab selection is a destination change, not a swipe through every intervening tab.
+    // Keep gestures on HorizontalPager animated, but jump directly for route changes.
     LaunchedEffect(selectedRoute) {
         val targetIdx = bottomNavRoutes.indexOf(selectedRoute)
         if (targetIdx >= 0 && pagerState.currentPage != targetIdx) {
-            if (uiAnimationsEnabled) {
-                pagerState.animateScrollToPage(targetIdx)
-            } else {
-                pagerState.scrollToPage(targetIdx)
-            }
+            pagerState.requestScrollToPage(targetIdx)
         }
     }
 
@@ -649,7 +652,7 @@ fun MainScreen(
         val currentIdx = bottomNavRoutes.indexOf(selectedRoute)
         if (currentIdx in 0 until bottomNavRoutes.lastIndex) {
             val nextRoute = bottomNavRoutes[currentIdx + 1]
-            mainViewModel.selectEntityType(nextRoute)
+            selectMainTab(nextRoute)
         }
     }
 
@@ -657,7 +660,7 @@ fun MainScreen(
         val currentIdx = bottomNavRoutes.indexOf(selectedRoute)
         if (currentIdx > 0) {
             val prevRoute = bottomNavRoutes[currentIdx - 1]
-            mainViewModel.selectEntityType(prevRoute)
+            selectMainTab(prevRoute)
         }
     }
 
@@ -699,13 +702,15 @@ fun MainScreen(
                         HorizontalPager(
                             state = pagerState,
                             userScrollEnabled = !isNoteEditorOpen,
-                            beyondViewportPageCount = 1,
+                            // Compose only the visible page and the active swipe destination.
+                            // Precomposing both adjacent pages was loading Notes before entry.
+                            beyondViewportPageCount = 0,
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
                                 0 -> HomeScreen(
                                     mainViewModel = mainViewModel,
-                                    onNavigateToTab = { route -> mainViewModel.selectEntityType(route) },
+                                    onNavigateToTab = selectMainTab,
                                     onAddNewTask = onAddTaskLambda,
                                     onAddNewTaskForProject = { projId ->
                                         taskToEdit = null
@@ -739,26 +744,29 @@ fun MainScreen(
                                         quickAddSubmitAction = submitAction
                                     }
                                 )
-                                2 -> ProjectsScreen(
-                                    mainViewModel = mainViewModel,
-                                    projectsWithStats = projectsWithStats,
-                                    allTasks = allTasks,
-                                    allNotes = allNotes,
-                                    onTaskStatusChange = onTaskStatusChangeLambda,
-                                    onEditTask = onEditTaskLambda,
-                                    onAddNewTaskForProject = { projId ->
-                                        taskToEdit = null
-                                        presetProjectIdForNewTask = projId
-                                        presetDateForNewTask = null
-                                        showTaskBottomSheet = true
-                                    },
-                                    onAddNewNoteForProject = { projId ->
-                                        mainViewModel.createNote("New Note", "", projectId = projId)
-                                        mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
-                                    },
-                                    initialAddProject = initialAddProjectForProjectsScreen,
-                                    onAddProjectHandled = { initialAddProjectForProjectsScreen = false }
-                                )
+                                2 -> {
+                                    val projectNotes by mainViewModel.notes.collectAsStateWithLifecycle()
+                                    ProjectsScreen(
+                                        mainViewModel = mainViewModel,
+                                        projectsWithStats = projectsWithStats,
+                                        allTasks = allTasks,
+                                        allNotes = projectNotes,
+                                        onTaskStatusChange = onTaskStatusChangeLambda,
+                                        onEditTask = onEditTaskLambda,
+                                        onAddNewTaskForProject = { projId ->
+                                            taskToEdit = null
+                                            presetProjectIdForNewTask = projId
+                                            presetDateForNewTask = null
+                                            showTaskBottomSheet = true
+                                        },
+                                        onAddNewNoteForProject = { projId ->
+                                            mainViewModel.createNote("New Note", "", projectId = projId)
+                                            selectMainTab(MainViewModel.ENTITY_NOTES)
+                                        },
+                                        initialAddProject = initialAddProjectForProjectsScreen,
+                                        onAddProjectHandled = { initialAddProjectForProjectsScreen = false }
+                                    )
+                                }
                                 3 -> NotesScreen(
                                     mainViewModel = mainViewModel,
                                     projects = projects,
@@ -800,7 +808,7 @@ fun MainScreen(
                 ) {
                     AppBottomBar(
                         selectedRoute = selectedRoute,
-                        onRouteSelected = { route -> mainViewModel.selectEntityType(route) },
+                        onRouteSelected = selectMainTab,
                         onSwipeNext = onSwipeNext,
                         onSwipePrev = onSwipePrev,
                         isQuickInputActive = isQuickInputActive,

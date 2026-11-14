@@ -148,6 +148,8 @@ import com.example.alivetasks.ui.screens.notes.*
 import com.example.alivetasks.ui.screens.home.ProjectDetailSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import org.json.JSONArray
@@ -165,6 +167,36 @@ private sealed interface PendingVaultAction {
     data class Lock(val noteIds: Set<String>) : PendingVaultAction
     data class Delete(val notes: List<NoteWithRelatedNames>) : PendingVaultAction
 }
+
+private class NotesDisplayKey(
+    val source: List<NoteWithRelatedNames>,
+    val panelFilters: Set<String>,
+    val projectFilters: Set<String>,
+    val activeFilter: String,
+    val query: String,
+    val sort: String,
+    val newestFirst: Boolean,
+    val page: NotesPage,
+    val unlockedIds: Set<String>
+) {
+    fun matches(other: NotesDisplayKey): Boolean = source === other.source &&
+        panelFilters == other.panelFilters && projectFilters == other.projectFilters &&
+        activeFilter == other.activeFilter && query == other.query && sort == other.sort &&
+        newestFirst == other.newestFirst && page == other.page && unlockedIds == other.unlockedIds
+
+    override fun equals(other: Any?): Boolean = other is NotesDisplayKey && matches(other)
+
+    override fun hashCode(): Int = listOf(
+        System.identityHashCode(source), panelFilters, projectFilters, activeFilter, query,
+        sort, newestFirst, page, unlockedIds
+    ).hashCode()
+}
+
+private data class NotesDisplayState(
+    val key: NotesDisplayKey? = null,
+    val panelNotes: List<NoteWithRelatedNames> = emptyList(),
+    val visibleNotes: List<NoteWithRelatedNames> = emptyList()
+)
 
 private val NoteImageMarkdownPattern = Regex("!\\[[^]]*]\\([^)]*\\)")
 private val NoteWordBoundaryPattern = Regex("\\s+")
@@ -225,7 +257,9 @@ private fun NotesTabContent(
     val context = LocalContext.current
     val view = LocalView.current
     val clipboard = LocalClipboardManager.current
-    val notes by mainViewModel.notes.collectAsStateWithLifecycle()
+    val notesFeed by mainViewModel.notesFeed.collectAsStateWithLifecycle()
+    val notes = notesFeed.notes
+    val notesLoaded = notesFeed.loaded
     val query by mainViewModel.noteSearchQuery.collectAsStateWithLifecycle()
     val recentSearches by mainViewModel.recentNoteSearches.collectAsStateWithLifecycle()
     val panelFilters by mainViewModel.notesPanelFilters.collectAsStateWithLifecycle()
@@ -271,8 +305,8 @@ private fun NotesTabContent(
     var selectedProjectDetails by remember { mutableStateOf<ProjectWithStats?>(null) }
     val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
 
-    val notesById = remember(notes) { notes.associateBy { it.note.id } }
-    val currentItem = noteId?.let(notesById::get)
+    // Avoid allocating a full index on every Notes entry; resolve one note only when opened.
+    val currentItem = remember(notes, noteId) { noteId?.let { id -> notes.firstOrNull { it.note.id == id } } }
     val currentNote = currentItem?.note
     val statusBarNoteHex = when (page) {
         NotesPage.DETAIL -> currentNote?.colorHex
@@ -287,29 +321,39 @@ private fun NotesTabContent(
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
         }
     }
-    val advancedFilteredNotes = remember(notes, panelFilters, panelProjectFilters) {
-        notes.filter { matchesNotePanelFilters(it, panelFilters, panelProjectFilters) }
+    val displayKey = NotesDisplayKey(
+        notes, panelFilters, panelProjectFilters, activeFilter, query, sort, newestFirst, page, unlockedIds
+    )
+    val displayState by produceState(initialValue = NotesDisplayState(), displayKey) {
+        val calculated = withContext(Dispatchers.Default) {
+            val panelNotes = notes.filter { matchesNotePanelFilters(it, panelFilters, panelProjectFilters) }
+            var visible = panelNotes.filter { item ->
+                (activeFilter != "Favorites" || item.note.isPinned) &&
+                    ((activeFilter != "Vault" && activeFilter != "Locked") || item.note.isEncrypted) &&
+                    (activeFilter != "Reminders" || item.note.reminderTimeMillis != null)
+            }
+            val q = query.trim()
+            if (q.length >= 2 && page == NotesPage.SEARCH_RESULTS) visible = visible.filter {
+                (!it.note.isEncrypted || unlockedIds.contains(it.note.id)) &&
+                    (it.note.title.contains(q, true) || it.note.content.contains(q, true) || it.projectName?.contains(q, true) == true)
+            }
+            // Keep favorites grouped first to match Room's initial query order.
+            val pinned = visible.filter { it.note.isPinned }
+            val unpinned = visible.filterNot { it.note.isPinned }
+            fun sortGroup(group: List<NoteWithRelatedNames>) = when (sort) {
+                "Created" -> if (newestFirst) group.sortedByDescending { it.note.createdTime } else group.sortedBy { it.note.createdTime }
+                "Title" -> if (newestFirst) group.sortedBy { it.note.title.lowercase() } else group.sortedByDescending { it.note.title.lowercase() }
+                "Project" -> if (newestFirst) group.sortedBy { it.projectName.orEmpty().lowercase() } else group.sortedByDescending { it.projectName.orEmpty().lowercase() }
+                else -> if (newestFirst) group.sortedByDescending { it.note.lastEditedTime } else group.sortedBy { it.note.lastEditedTime }
+            }
+            NotesDisplayState(displayKey, panelNotes, sortGroup(pinned) + sortGroup(unpinned))
+        }
+        value = calculated
     }
+    val displayReady = displayState.key?.matches(displayKey) == true
+    val advancedFilteredNotes = if (displayReady) displayState.panelNotes else emptyList()
     val favoriteNotes = remember(advancedFilteredNotes) { advancedFilteredNotes.filter { it.note.isPinned } }
-    val filtered = remember(advancedFilteredNotes, activeFilter, query, sort, newestFirst, page, unlockedIds) {
-        var result = advancedFilteredNotes.filter { item ->
-            (activeFilter != "Favorites" || item.note.isPinned) &&
-                ((activeFilter != "Vault" && activeFilter != "Locked") || item.note.isEncrypted) &&
-                (activeFilter != "Reminders" || item.note.reminderTimeMillis != null)
-        }
-        val q = query.trim()
-        if (q.length >= 2 && page == NotesPage.SEARCH_RESULTS) result = result.filter {
-            (!it.note.isEncrypted || unlockedIds.contains(it.note.id)) &&
-                (it.note.title.contains(q, true) || it.note.content.contains(q, true) || it.projectName?.contains(q, true) == true)
-        }
-        when (sort) {
-            "Created" -> result = if (newestFirst) result.sortedByDescending { it.note.createdTime } else result.sortedBy { it.note.createdTime }
-            "Title" -> result = if (newestFirst) result.sortedBy { it.note.title.lowercase() } else result.sortedByDescending { it.note.title.lowercase() }
-            "Project" -> result = if (newestFirst) result.sortedBy { it.projectName.orEmpty().lowercase() } else result.sortedByDescending { it.projectName.orEmpty().lowercase() }
-            else -> result = if (newestFirst) result.sortedByDescending { it.note.lastEditedTime } else result.sortedBy { it.note.lastEditedTime }
-        }
-        result
-    }
+    val filtered = if (displayReady) displayState.visibleNotes else emptyList()
 
     fun openItem(item: NoteWithRelatedNames) {
         noteId = item.note.id
@@ -327,7 +371,7 @@ private fun NotesTabContent(
     }
     fun persistEditorDraft() {
         val id = noteId ?: UUID.randomUUID().toString().also { noteId = it }
-        val old = notesById[id]?.note
+        val old = notes.firstOrNull { it.note.id == id }?.note
         val stored = if (old?.isEncrypted == true) VaultCryptoManager.encryptNoteContent(editorBody) else editorBody
         val draft = (old ?: Note(id = id, title = editorTitle, content = stored, projectId = editorProjectId, taskId = editorTaskIds.firstOrNull(), reminderTimeMillis = editorReminder)).copy(
             title = editorTitle,
@@ -430,7 +474,7 @@ private fun NotesTabContent(
         finishDelete(items)
     }
     fun unlockNotePermanently(id: String) {
-        val encryptedNote = notesById[id]?.note ?: return
+        val encryptedNote = notes.firstOrNull { it.note.id == id }?.note ?: return
         val plainText = VaultCryptoManager.decryptNoteContent(encryptedNote.content)
         mainViewModel.updateNote(encryptedNote.copy(content = plainText, isEncrypted = false))
         unlockedIds = unlockedIds - id
@@ -524,12 +568,17 @@ private fun NotesTabContent(
         when (page) {
             NotesPage.GRID, NotesPage.LIST -> NotesHome(
                 notes = advancedFilteredNotes,
+                previews = notesFeed.previews,
                 favorites = favoriteNotes,
                 visible = filtered,
                 isGrid = page == NotesPage.GRID,
                 activeFilter = activeFilter,
                 activeFilterCount = panelFilters.size + panelProjectFilters.size,
                 query = query,
+                // Keep the placeholder visible until both the database feed and the
+                // background filter/sort pass are ready. Otherwise the empty state can
+                // flash between skeletons and the first visible cards.
+                isLoading = !notesLoaded || !displayReady,
                 onQueryChange = { mainViewModel.setSearchQuery(it) },
                 onSearch = { mainViewModel.setSearchQuery(""); page = NotesPage.SEARCH_START },
                 onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
@@ -981,8 +1030,8 @@ private fun NotesTabContent(
 
 @Composable
 private fun BoxScope.NotesHome(
-    notes: List<NoteWithRelatedNames>, favorites: List<NoteWithRelatedNames>, visible: List<NoteWithRelatedNames>,
-    isGrid: Boolean, activeFilter: String, activeFilterCount: Int, query: String, onQueryChange: (String) -> Unit, onSearch: () -> Unit,
+    notes: List<NoteWithRelatedNames>, previews: Map<String, String>, favorites: List<NoteWithRelatedNames>, visible: List<NoteWithRelatedNames>,
+    isGrid: Boolean, activeFilter: String, activeFilterCount: Int, query: String, isLoading: Boolean, onQueryChange: (String) -> Unit, onSearch: () -> Unit,
     onFilter: (String) -> Unit, onFilterMenu: () -> Unit,
     onOpen: (NoteWithRelatedNames) -> Unit, onFavorite: (NoteWithRelatedNames) -> Unit, onLongPress: (NoteWithRelatedNames) -> Unit, onCreate: () -> Unit, onRecentOpen: (NoteWithRelatedNames) -> Unit
 ) {
@@ -990,7 +1039,11 @@ private fun BoxScope.NotesHome(
         Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space10, bottom = NotesTokens.Space10), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Notes", color = NotesTokens.TextPrimary, fontSize = NotesTokens.TitleSize, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.9).sp)
-        Text("${notes.size} notes · ${favorites.size} ${if (favorites.size == 1) "favorite" else "favorites"}", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type12)
+                Text(
+                    if (isLoading) "Loading notes…" else "${notes.size} notes · ${favorites.size} ${if (favorites.size == 1) "favorite" else "favorites"}",
+                    color = NotesTokens.TextTertiary,
+                    fontSize = NotesTokens.Type12
+                )
             }
             Box(Modifier.size(NotesTokens.Space40)) {
                 NotesTopIcon(Icons.Default.Tune, "Filters and sort", onFilterMenu, size = NotesTokens.Space40)
@@ -1020,20 +1073,49 @@ private fun BoxScope.NotesHome(
                             icon?.let { Icon(it, null, tint = if (selected) NotesTokens.Background else NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space12)); Spacer(Modifier.width(NotesTokens.Space4)) }
                             Text(label, color = if (selected) NotesTokens.Background else NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             Spacer(Modifier.width(NotesTokens.Space3))
-                            Text(count.toString(), color = if (selected) NotesTokens.Background.copy(alpha = .65f) else NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(if (isLoading) "—" else count.toString(), color = if (selected) NotesTokens.Background.copy(alpha = .65f) else NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
                     }
                 }
             }
         }
         Spacer(Modifier.height(NotesTokens.Space7))
-        if (isGrid) {
+        if (isLoading) {
+            if (isGrid) {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(2),
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(NotesTokens.GridGap),
+                    verticalItemSpacing = NotesTokens.GridGap,
+                    contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104)
+                ) {
+                    items(6, key = { "notes_loading_$it" }) { index ->
+                        NotesLoadingCard(Modifier.fillMaxWidth().height(if (index % 2 == 0) 132.dp else 156.dp))
+                    }
+                }
+            } else {
+                LazyColumn(
+                    Modifier.weight(1f),
+                    contentPadding = PaddingValues(top = NotesTokens.Space2, bottom = NotesTokens.Space104),
+                    verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
+                ) {
+                    items(6, key = { "notes_loading_$it" }) {
+                        NotesLoadingCard(Modifier.fillMaxWidth().height(82.dp))
+                    }
+                }
+            }
+        } else if (isGrid) {
             val gridNotes = visible
             if (gridNotes.isEmpty()) NotesEmptyState(notes.isEmpty(), onCreate, Modifier.weight(1f)) else LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(NotesTokens.GridGap), verticalItemSpacing = NotesTokens.GridGap,
                 contentPadding = PaddingValues(top = NotesTokens.Space4, bottom = NotesTokens.Space104)
             ) {
-                items(gridNotes, key = { it.note.id }) { item -> NotesNoteCard(item, false, { onOpen(item) }, { onLongPress(item) }, { onFavorite(item) }) }
+                items(gridNotes, key = { it.note.id }, contentType = { "note-card" }) { item ->
+                    NotesNoteCard(
+                        item, false, { onOpen(item) }, { onLongPress(item) }, { onFavorite(item) },
+                        modifier = Modifier.animateItem(), previewText = previews[item.note.id]
+                    )
+                }
             }
         } else {
             if (visible.isEmpty()) NotesEmptyState(notes.isEmpty(), onCreate, Modifier.weight(1f)) else LazyColumn(
@@ -1041,7 +1123,12 @@ private fun BoxScope.NotesHome(
                 contentPadding = PaddingValues(top = NotesTokens.Space2, bottom = NotesTokens.Space104),
                 verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
             ) {
-                items(visible, key = { it.note.id }) { item -> NotesNoteRow(item, false, { onOpen(item) }, { onLongPress(item) }, { onFavorite(item) }) }
+                items(visible, key = { it.note.id }, contentType = { "note-row" }) { item ->
+                    NotesNoteRow(
+                        item, false, { onOpen(item) }, { onLongPress(item) }, { onFavorite(item) },
+                        modifier = Modifier.animateItem(), previewText = previews[item.note.id]
+                    )
+                }
             }
         }
     }
@@ -2794,14 +2881,22 @@ private fun NotesEditor(title: String, isNew: Boolean, projectLabel: String?, ta
                     BasicTextField(
                         value = bodyField,
                         onValueChange = { newValue ->
-                            if (newValue.text != bodyField.text) {
+                            val adjustedValue = moveTrailingSpaceOutsideInlineFormat(bodyField, newValue)
+                            if (slashItems.isNotEmpty() && isPlainEnter(bodyField, adjustedValue)) {
+                                onSlashSelect(slashItems.first().action)
+                            } else if (adjustedValue.text != bodyField.text) {
                                 showClipboardToolbar = false
                                 toolbarSelection = null
                                 fixedSelectionActions = false
+                                commit(processListEdit(bodyField, adjustedValue))
+                            } else if (fixedSelectionActions && toolbarSelection != null) {
+                                // BasicTextField may report its old caret after Select All
+                                // (for example when the IME is dismissed). Keep the range
+                                // owned by our fixed selection toolbar instead of collapsing it.
+                                bodyField = bodyField.copy(selection = toolbarSelection!!)
+                            } else {
+                                commit(processListEdit(bodyField, adjustedValue))
                             }
-                            val adjustedValue = moveTrailingSpaceOutsideInlineFormat(bodyField, newValue)
-                            if (slashItems.isNotEmpty() && isPlainEnter(bodyField, adjustedValue)) onSlashSelect(slashItems.first().action)
-                            else commit(processListEdit(bodyField, adjustedValue))
                         },
                         onTextLayout = { bodyLayout = it },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).focusRequester(bodyFocusRequester)

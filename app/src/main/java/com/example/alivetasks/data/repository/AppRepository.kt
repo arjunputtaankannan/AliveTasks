@@ -346,6 +346,10 @@ class AppRepository @Inject constructor(
     // --- Notes ---
     fun observeAllNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getAllNotesWithRelatedNames()
 
+    fun observeRecentNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getRecentNotesWithRelatedNames()
+
+    fun observeActiveNoteCount(): Flow<Int> = noteDao.observeActiveNoteCount()
+
     fun observeNotesForProject(projectId: String): Flow<List<NoteWithRelatedNames>> =
         noteDao.getNotesByProjectId(projectId)
 
