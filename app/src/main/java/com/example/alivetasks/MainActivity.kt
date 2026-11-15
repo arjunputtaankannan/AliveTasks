@@ -551,6 +551,7 @@ fun MainScreen(
     var isAddTaskFromWidget by remember { mutableStateOf(false) }
     var showTaskBottomSheet by remember { mutableStateOf(false) }
     var initialAddNoteForNotesScreen by remember { mutableStateOf(false) }
+    var initialAddNoteProjectId by remember { mutableStateOf<String?>(null) }
     var initialAddProjectForProjectsScreen by remember { mutableStateOf(false) }
     var autoFocusQuickTask by remember { mutableStateOf(false) }
     var autoFocusQuickNote by remember { mutableStateOf(false) }
@@ -684,8 +685,8 @@ fun MainScreen(
                     val accent = Color(argb)
                     drawRect(
                         Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = .18f), accent.copy(alpha = .07f), Color.Transparent),
-                            center = Offset(size.width * .3f, -size.height * .05f),
+                            colors = listOf(accent.copy(alpha = .20f), accent.copy(alpha = .07f), Color.Transparent),
+                            center = Offset(size.width * .28f, -size.height * .04f),
                             radius = size.width * 1.2f
                         )
                     )
@@ -781,7 +782,8 @@ fun MainScreen(
                                             showTaskBottomSheet = true
                                         },
                                         onAddNewNoteForProject = { projId ->
-                                            mainViewModel.createNote("New Note", "", projectId = projId)
+                                            initialAddNoteProjectId = projId
+                                            initialAddNoteForNotesScreen = true
                                             selectMainTab(MainViewModel.ENTITY_NOTES)
                                         },
                                         initialAddProject = initialAddProjectForProjectsScreen,
@@ -793,7 +795,11 @@ fun MainScreen(
                                     projects = projects,
                                     allTasks = allTasks,
                                     initialAddNote = initialAddNoteForNotesScreen,
-                                    onClearInitialAddNote = { initialAddNoteForNotesScreen = false },
+                                    initialProjectId = initialAddNoteProjectId,
+                                    onClearInitialAddNote = {
+                                        initialAddNoteForNotesScreen = false
+                                        initialAddNoteProjectId = null
+                                    },
                                     autoFocusQuickAdd = autoFocusQuickNote,
                                     onAutoFocusHandled = { autoFocusQuickNote = false },
                                     onQuickAddStateChanged = { hasText, submitAction ->

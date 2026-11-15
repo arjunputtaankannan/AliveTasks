@@ -34,8 +34,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +58,7 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.screens.notes.NotesTokens
+import com.example.alivetasks.ui.screens.notes.noteTint
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -111,8 +118,8 @@ fun ProjectsFeatureScreen(
     var activeReadNote by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
     var showScreenIndex by remember { mutableStateOf(false) }
 
-    LaunchedEffect(editorProject, activeReadNote) {
-        mainViewModel.setTabFullscreenOpen(editorProject != null || activeReadNote != null)
+    LaunchedEffect(editorProject, activeReadNote, selectedProjectId) {
+        mainViewModel.setTabFullscreenOpen(editorProject != null || activeReadNote != null || selectedProjectId != null)
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -286,11 +293,50 @@ fun ProjectsFeatureScreen(
         }
     }
 
+    val density = LocalDensity.current
+    val statusBarResourceId = remember(hostView) {
+        hostView.resources.getIdentifier("status_bar_height", "dimen", "android")
+    }
+    val statusBarInsetPx = remember(hostView, statusBarResourceId) {
+        if (statusBarResourceId != 0) hostView.resources.getDimensionPixelSize(statusBarResourceId).toFloat() else 0f
+    }
+    val navigationInsetPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val configuration = LocalConfiguration.current
+    val statusBarHeight = with(density) { statusBarInsetPx.toDp() }
+    val gradientContentHeightPx = with(density) {
+        (configuration.screenHeightDp.dp.toPx() - statusBarInsetPx - navigationInsetPx).coerceAtLeast(0f)
+    }
+
     BackHandler(enabled = editorProject != null || selectedProjectId != null) {
         if (editorProject != null) editorProject = null else selectedProjectId = null
     }
 
     Box(Modifier.fillMaxSize().background(NotesTokens.Background)) {
+        if (ambientAccent != null && statusBarHeight > 0.dp) {
+            Box(
+                Modifier.align(Alignment.TopCenter)
+                    .offset(y = -statusBarHeight)
+                    .fillMaxWidth()
+                    .height(statusBarHeight)
+                    .drawBehind {
+                        drawRect(NotesTokens.Background)
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    ambientAccent.copy(alpha = .20f),
+                                    ambientAccent.copy(alpha = .07f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(
+                                    size.width * .28f,
+                                    statusBarInsetPx - gradientContentHeightPx * .04f
+                                ),
+                                radius = size.width * 1.2f
+                            )
+                        )
+                    }
+            )
+        }
         when {
             activeReadNote != null -> {
                 val note = activeReadNote!!
@@ -496,7 +542,12 @@ private fun ProjectsHome(
     onPinProject: (ProjectEntry) -> Unit
 ) {
     val allEntries = entries.values.flatten()
-    val scrollPadding = PaddingValues(bottom = 24.dp)
+    val scrollPadding = PaddingValues(
+        start = NotesTokens.PageHorizontal,
+        end = NotesTokens.PageHorizontal,
+        top = NotesTokens.Space2,
+        bottom = NotesTokens.Space104
+    )
     Column(Modifier.fillMaxSize().background(NotesTokens.Background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 10.dp),
@@ -606,9 +657,9 @@ private fun ProjectsHome(
             }
         } else if (layout == ProjectLayout.LIST) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f),
                 contentPadding = scrollPadding,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
             ) {
                 entries.forEach { (heading, projects) ->
                     if (heading.isNotBlank()) item(key = "project-section-$heading") { ProjectSectionLabel(heading, projects.size) }
@@ -625,10 +676,15 @@ private fun ProjectsHome(
         } else {
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalItemSpacing = 10.dp
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(
+                    start = NotesTokens.PageHorizontal,
+                    end = NotesTokens.PageHorizontal,
+                    top = NotesTokens.Space4,
+                    bottom = NotesTokens.Space104
+                ),
+                horizontalArrangement = Arrangement.spacedBy(NotesTokens.GridGap),
+                verticalItemSpacing = NotesTokens.GridGap
             ) {
                 entries.forEach { (heading, projects) ->
                     if (heading.isNotBlank()) item(span = StaggeredGridItemSpan.FullLine, key = "grid-section-$heading") {
@@ -689,38 +745,54 @@ private fun ProjectSectionLabel(label: String, count: Int) {
 private fun ProjectGoalCard(entry: ProjectEntry, onClick: () -> Unit, onPin: () -> Unit, onMenu: () -> Unit) {
     val project = entry.item.project
     val accent = projectAccent(project.colorHex)
-    val border = if (project.isPinned) BorderStroke(1.dp, NotesTokens.HeartActive.copy(alpha = .34f)) else BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
+    val cardColor = projectCardTint(project)
+    val pinTint = projectPinTint(cardColor, project.isPinned)
     Surface(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = NotesTokens.Surface,
-        border = border
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
+        color = cardColor,
+        border = BorderStroke(NotesTokens.Space1, NotesTokens.Hairline)
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ProjectIconTile(project, accent, 34.dp)
-                Column(Modifier.weight(1f).padding(start = 9.dp)) {
+        Column(
+            Modifier.padding(horizontal = NotesTokens.Space13, vertical = NotesTokens.Space8),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9)) {
+                ProjectIconTile(project, accent, NotesTokens.Space30)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
                     Text(project.name, color = NotesTokens.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(relativeTouched(project.lastEditedTime), color = NotesTokens.TextTertiary, fontSize = 10.5.sp, maxLines = 1)
+                    Text(
+                        project.description?.takeIf { it.isNotBlank() } ?: relativeTouched(project.lastEditedTime),
+                        color = if (project.description.isNullOrBlank()) NotesTokens.TextTertiary else NotesTokens.TextSecondary,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                IconButton(onClick = onPin, modifier = Modifier.size(32.dp)) {
-                    Icon(if (project.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "${if (project.isPinned) "Unpin" else "Pin"} ${project.name}", tint = if (project.isPinned) NotesTokens.HeartActive else NotesTokens.HeartInactive, modifier = Modifier.size(17.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onPin, modifier = Modifier.size(26.dp)) {
+                        Icon(if (project.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "${if (project.isPinned) "Unpin" else "Pin"} ${project.name}", tint = pinTint, modifier = Modifier.size(NotesTokens.Space14))
+                    }
+                    IconButton(onClick = onMenu, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Filled.MoreVert, "Manage ${project.name}", tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
+                    }
                 }
             }
             GoalTrack(entry.metrics.progress, entry.metrics.elapsed, accent)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${(entry.metrics.progress * 100).toInt()}% done", color = NotesTokens.TextSecondary, fontSize = 10.5.sp)
-                Text(dayPosition(project, entry.metrics.elapsed), color = NotesTokens.TextTertiary, fontSize = 10.sp)
+                Text(
+                    "${(entry.metrics.progress * 100).toInt()}% · ${entry.item.completedTasks}/${entry.item.totalTasks} tasks",
+                    color = NotesTokens.TextSecondary,
+                    fontSize = NotesTokens.TimestampSize,
+                    maxLines = 1
+                )
+                Text(remainingLabel(entry.metrics.daysLeft), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
                 MilestoneRatio(entry.milestones, accent)
-                PriorityTag(project.priority)
-                HealthTag(entry.health, entry.metrics)
                 Spacer(Modifier.weight(1f))
-                Text("${entry.item.completedTasks}/${entry.item.totalTasks}", color = NotesTokens.TextTertiary, fontSize = 10.sp)
-                IconButton(onClick = onMenu, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.MoreVert, "Manage ${project.name}", tint = NotesTokens.TextTertiary, modifier = Modifier.size(17.dp))
-                }
+                HealthTag(entry.health, entry.metrics, compact = true)
+                PriorityTag(project.priority)
             }
         }
     }
@@ -730,34 +802,59 @@ private fun ProjectGoalCard(entry: ProjectEntry, onClick: () -> Unit, onPin: () 
 private fun ProjectGoalGridCard(entry: ProjectEntry, onClick: () -> Unit, onPin: () -> Unit, onMenu: () -> Unit) {
     val project = entry.item.project
     val accent = projectAccent(project.colorHex)
+    val cardColor = projectCardTint(project)
+    val pinTint = projectPinTint(cardColor, project.isPinned)
     Surface(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = NotesTokens.Surface,
-        border = if (project.isPinned) BorderStroke(1.dp, NotesTokens.HeartActive.copy(alpha = .34f)) else BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
+        color = cardColor,
+        border = BorderStroke(NotesTokens.Space1, NotesTokens.Hairline)
     ) {
-        Column(Modifier.padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space8),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ProjectIconTile(project, accent, 30.dp)
+                ProjectIconTile(project, accent, 28.dp)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onPin, modifier = Modifier.size(28.dp)) {
-                    Icon(if (project.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "${if (project.isPinned) "Unpin" else "Pin"} ${project.name}", tint = if (project.isPinned) NotesTokens.HeartActive else NotesTokens.HeartInactive, modifier = Modifier.size(16.dp))
+                IconButton(onClick = onPin, modifier = Modifier.size(NotesTokens.Space24)) {
+                    Icon(if (project.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "${if (project.isPinned) "Unpin" else "Pin"} ${project.name}", tint = pinTint, modifier = Modifier.size(NotesTokens.Space14))
+                }
+                IconButton(onClick = onMenu, modifier = Modifier.size(NotesTokens.Space24)) {
+                    Icon(Icons.Filled.MoreVert, "Manage ${project.name}", tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
                 }
             }
-            Text(project.name, color = NotesTokens.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(relativeTouched(project.lastEditedTime), color = NotesTokens.TextTertiary, fontSize = 10.sp, maxLines = 1)
+            Text(project.name, color = NotesTokens.TextPrimary, fontSize = NotesTokens.CardTitleSize, lineHeight = NotesTokens.Type17, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                project.description?.takeIf { it.isNotBlank() } ?: relativeTouched(project.lastEditedTime),
+                color = if (project.description.isNullOrBlank()) NotesTokens.TextTertiary else NotesTokens.TextSecondary,
+                fontSize = NotesTokens.BodySize,
+                lineHeight = NotesTokens.Type16,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
             GoalTrack(entry.metrics.progress, entry.metrics.elapsed, accent)
-            Text("${(entry.metrics.progress * 100).toInt()}% · ${remainingLabel(entry.metrics.daysLeft)}", color = NotesTokens.TextSecondary, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("${(entry.metrics.progress * 100).toInt()}% · ${entry.item.completedTasks}/${entry.item.totalTasks}", color = NotesTokens.TextSecondary, fontSize = NotesTokens.TimestampSize, maxLines = 1)
+                Text(remainingLabel(entry.metrics.daysLeft), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5)) {
                 MilestoneRatio(entry.milestones, accent)
+                HealthTag(entry.health, entry.metrics, compact = true)
                 Spacer(Modifier.weight(1f))
                 PriorityTag(project.priority)
-                IconButton(onClick = onMenu, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.MoreVert, "Manage ${project.name}", tint = NotesTokens.TextTertiary, modifier = Modifier.size(17.dp))
-                }
             }
         }
     }
+}
+
+private fun projectCardTint(project: Project): Color =
+    if (project.colorHex.isNullOrBlank()) NotesTokens.Surface else noteTint(project.id, project.colorHex)
+
+private fun projectPinTint(background: Color, isPinned: Boolean): Color = when {
+    isPinned -> NotesTokens.HeartActive
+    background.luminance() > .28f -> Color(0xFF555762)
+    else -> Color(0xFF9294A0)
 }
 
 @Composable
@@ -771,7 +868,7 @@ private fun ProjectIconTile(project: Project, accent: Color, size: androidx.comp
 
 @Composable
 private fun GoalTrack(progress: Float, elapsed: Float, accent: Color, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth().height(8.dp)) {
+    BoxWithConstraints(modifier.fillMaxWidth().height(4.dp)) {
         val width = maxWidth
         Box(Modifier.fillMaxSize().clip(CircleShape).background(NotesTokens.ProjectProgressTrack))
         Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(accent))
@@ -807,9 +904,9 @@ private fun PriorityTag(priority: String?) {
 }
 
 @Composable
-private fun HealthTag(health: ProjectHealth, metrics: ProjectProductivityHelper.Metrics) {
+private fun HealthTag(health: ProjectHealth, metrics: ProjectProductivityHelper.Metrics, compact: Boolean = false) {
     val label = when (health) {
-        ProjectHealth.BEHIND -> metrics.daysBehind?.let { "$it days behind" } ?: "Behind"
+        ProjectHealth.BEHIND -> if (compact) "Behind" else metrics.daysBehind?.let { "$it days behind" } ?: "Behind"
         ProjectHealth.AT_RISK -> "At risk"
         ProjectHealth.ON_TRACK -> "On track"
         ProjectHealth.PAUSED -> "Paused"
@@ -822,7 +919,7 @@ private fun HealthTag(health: ProjectHealth, metrics: ProjectProductivityHelper.
         ProjectHealth.COMPLETED -> NotesTokens.AccentBlue
     }
     Surface(shape = RoundedCornerShape(6.dp), color = tint.copy(alpha = .12f)) {
-        Text(label, color = tint, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp), maxLines = 1)
+        Text(label, color = tint, fontSize = if (compact) 8.5.sp else 9.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp), maxLines = 1)
     }
 }
 

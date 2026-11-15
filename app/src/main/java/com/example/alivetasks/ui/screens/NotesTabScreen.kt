@@ -221,6 +221,7 @@ fun NotesTabScreen(
     projects: List<Project>,
     allTasks: List<TaskWithRelatedNames>,
     initialAddNote: Boolean = false,
+    initialProjectId: String? = null,
     onClearInitialAddNote: () -> Unit = {},
     autoFocusQuickAdd: Boolean = false,
     onAutoFocusHandled: () -> Unit = {},
@@ -238,7 +239,7 @@ fun NotesTabScreen(
         outline = NotesTokens.TextTertiary,
         error = NotesTokens.Destructive
     )) {
-        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged)
+        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, initialProjectId, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged)
     }
 }
 
@@ -249,6 +250,7 @@ private fun NotesTabContent(
     projects: List<Project>,
     allTasks: List<TaskWithRelatedNames>,
     initialAddNote: Boolean,
+    initialProjectId: String?,
     onClearInitialAddNote: () -> Unit,
     autoFocusQuickAdd: Boolean,
     onAutoFocusHandled: () -> Unit,
@@ -404,11 +406,11 @@ private fun NotesTabContent(
         pendingVaultAction = PendingVaultAction.Lock(lockTargetIds)
         page = NotesPage.LOCK_CONFIRM
     }
-    fun startEditor(item: NoteWithRelatedNames? = null) {
+    fun startEditor(item: NoteWithRelatedNames? = null, presetProjectId: String? = null) {
         noteId = item?.note?.id ?: UUID.randomUUID().toString()
         editorIsNew = item == null
         editorHasSavedChanges = false
-        editorProjectId = item?.note?.projectId
+        editorProjectId = item?.note?.projectId ?: presetProjectId
         editorColorHex = item?.note?.colorHex
         editorTaskIds = item?.note?.linkedTaskIds().orEmpty().toSet()
         editorReminder = item?.note?.reminderTimeMillis
@@ -502,8 +504,8 @@ private fun NotesTabContent(
         }
     }
 
-    LaunchedEffect(initialAddNote) {
-        if (initialAddNote) { startEditor(); onClearInitialAddNote() }
+    LaunchedEffect(initialAddNote, initialProjectId) {
+        if (initialAddNote) { startEditor(presetProjectId = initialProjectId); onClearInitialAddNote() }
     }
     LaunchedEffect(autoFocusQuickAdd) {
         if (autoFocusQuickAdd) { startEditor(); onAutoFocusHandled() }

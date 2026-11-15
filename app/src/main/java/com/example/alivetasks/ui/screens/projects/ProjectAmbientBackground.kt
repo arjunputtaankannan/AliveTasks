@@ -22,8 +22,8 @@ internal fun ProjectAmbientBackground(
         Box(Modifier.fillMaxSize().drawBehind {
             drawRect(
                 Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = .18f), accent.copy(alpha = .07f), Color.Transparent),
-                    center = Offset(size.width * .3f, -size.height * .05f),
+                    colors = listOf(accent.copy(alpha = .20f), accent.copy(alpha = .07f), Color.Transparent),
+                    center = Offset(size.width * .28f, -size.height * .04f),
                     radius = size.width * 1.2f
                 )
             )

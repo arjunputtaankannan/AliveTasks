@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -204,13 +205,32 @@ internal fun ProjectDetailScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("MILESTONES ${entry.milestones.count { it.completedAt != null }}/${entry.milestones.size}", color = NotesTokens.TextTertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { showMilestones = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                        Text("${if (entry.milestones.any { it.completedAt == null }) "Mark done" else "Manage"}  ›", color = accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${when {
+                                entry.milestones.size > 3 -> "View all"
+                                entry.milestones.any { it.completedAt == null } -> "Mark done"
+                                else -> "Manage"
+                            }}  ›",
+                            color = accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
                 if (entry.milestones.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(top = 1.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                        entry.milestones.take(3).forEachIndexed { index, milestone ->
-                            MilestonePreview(milestone, index == entry.milestones.lastIndex.coerceAtMost(2), entry.milestones.getOrNull(index + 1)?.completedAt != null, accent, Modifier.weight(1f))
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
+                        horizontalArrangement = Arrangement.spacedBy(0.dp),
+                        contentPadding = PaddingValues(end = 8.dp)
+                    ) {
+                        itemsIndexed(entry.milestones, key = { _, milestone -> milestone.id }) { index, milestone ->
+                            MilestonePreview(
+                                milestone = milestone,
+                                last = index == entry.milestones.lastIndex,
+                                nextDone = entry.milestones.getOrNull(index + 1)?.completedAt != null,
+                                accent = accent,
+                                modifier = Modifier.width(118.dp)
+                            )
                         }
                     }
                 }
@@ -662,9 +682,11 @@ private fun HealthLabel(label: String, color: Color) {
 private fun MilestonePreview(milestone: ProjectMilestone, last: Boolean, nextDone: Boolean, accent: Color, modifier: Modifier = Modifier) {
     Column(modifier.widthIn(min = 0.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(9.dp).clip(CircleShape).background(if (milestone.completedAt != null) accent else NotesTokens.Background).then(if (milestone.completedAt == null) Modifier.background(NotesTokens.Background, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(if (milestone.completedAt != null) accent else NotesTokens.Background).then(if (milestone.completedAt == null) Modifier.background(NotesTokens.Background, CircleShape) else Modifier))
-            }
+            Box(
+                Modifier.size(9.dp)
+                    .clip(CircleShape)
+                    .background(if (milestone.completedAt != null) accent else NotesTokens.Hairline)
+            )
             if (!last) Box(Modifier.weight(1f).padding(horizontal = 4.dp).height(1.dp).background(if (nextDone) accent else NotesTokens.Hairline))
         }
         Text(milestone.title, color = if (milestone.completedAt != null) NotesTokens.TextPrimary else NotesTokens.TextSecondary, fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
