@@ -1,6 +1,7 @@
 package com.example.alivetasks.data.model
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -22,7 +23,10 @@ data class Project(
     val priority: String? = "MEDIUM",
     val status: String = "IN_PROGRESS",
     val createdTime: Long = System.currentTimeMillis(),
-    val lastEditedTime: Long = System.currentTimeMillis()
+    val lastEditedTime: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
+    val archivedAt: Long? = null,
+    val deletedAt: Long? = null
 )
 
 fun Project.formatSchedule(): String? {

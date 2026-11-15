@@ -587,7 +587,7 @@ fun ProjectDetailSheet(
 
                             // Health badge: On Track is Blue, Done is Green, At Risk is Red
                             when (health) {
-                                ProjectHealth.AT_RISK -> {
+                                ProjectHealth.BEHIND, ProjectHealth.AT_RISK -> {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = Color(0xFFEF4444).copy(alpha = 0.12f),
@@ -635,6 +635,7 @@ fun ProjectDetailSheet(
                                         }
                                     }
                                 }
+                                ProjectHealth.PAUSED -> Unit
                             }
 
                             // Priority chip

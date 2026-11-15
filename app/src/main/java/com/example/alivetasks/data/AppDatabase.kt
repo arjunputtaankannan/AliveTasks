@@ -9,20 +9,26 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.alivetasks.data.dao.HabitDao
 import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
+import com.example.alivetasks.data.dao.ProjectAttachmentDao
+import com.example.alivetasks.data.dao.ProjectMilestoneDao
 import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.ProjectAttachment
+import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.Task
 
 @Database(
-    entities = [Project::class, Task::class, Note::class, Habit::class],
-    version = 19,
+    entities = [Project::class, Task::class, Note::class, Habit::class, ProjectMilestone::class, ProjectAttachment::class],
+    version = 20,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun projectDao(): ProjectDao
+    abstract fun projectMilestoneDao(): ProjectMilestoneDao
+    abstract fun projectAttachmentDao(): ProjectAttachmentDao
     abstract fun taskDao(): TaskDao
     abstract fun noteDao(): NoteDao
     abstract fun habitDao(): HabitDao
@@ -126,6 +132,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE projects ADD COLUMN isPinned INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE projects ADD COLUMN archivedAt INTEGER")
+                db.execSQL("ALTER TABLE projects ADD COLUMN deletedAt INTEGER")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS project_milestones (
+                        id TEXT NOT NULL,
+                        projectId TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        plannedAt TEXT,
+                        completedAt INTEGER,
+                        linkedTaskIdsJson TEXT,
+                        autoCompleted INTEGER NOT NULL DEFAULT 0,
+                        position INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(projectId) REFERENCES projects(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_project_milestones_projectId ON project_milestones(projectId)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS project_attachments (
+                        id TEXT NOT NULL,
+                        projectId TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        uriOrUrl TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        sizeBytes INTEGER,
+                        addedAt INTEGER NOT NULL,
+                        PRIMARY KEY(id),
+                        FOREIGN KEY(projectId) REFERENCES projects(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_project_attachments_projectId ON project_attachments(projectId)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -137,7 +180,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
                         MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
                         MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
-                        MIGRATION_17_18, MIGRATION_18_19
+                        MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20
                     )
                     .fallbackToDestructiveMigration()
                     .build()

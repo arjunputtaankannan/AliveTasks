@@ -34,8 +34,10 @@ enum class ProjectStatus(val id: String, val displayName: String, val colorLong:
 }
 
 enum class ProjectHealth(val label: String) {
-    ON_TRACK("On Track"),
+    BEHIND("Behind"),
     AT_RISK("At Risk"),
+    ON_TRACK("On Track"),
+    PAUSED("Paused"),
     COMPLETED("Completed")
 }
 
@@ -70,28 +72,67 @@ enum class ProjectBoardStage(val title: String, val colorLong: Long) {
 
 object ProjectProductivityHelper {
 
+    data class Metrics(
+        val progress: Float,
+        val elapsed: Float,
+        val daysLeft: Long?,
+        val daysBehind: Int?
+    )
+
+    fun metrics(
+        projectWithStats: ProjectWithStats,
+        todayDateStr: String,
+        milestoneCount: Int = 0,
+        completedMilestoneCount: Int = 0
+    ): Metrics {
+        val total = projectWithStats.totalTasks
+        val progress = when {
+            total > 0 -> projectWithStats.completedTasks.toFloat() / total
+            milestoneCount > 0 -> completedMilestoneCount.toFloat() / milestoneCount
+            else -> 0f
+        }
+        val elapsed = runCatching {
+            val start = LocalDate.parse(projectWithStats.project.startDate)
+            val end = LocalDate.parse(projectWithStats.project.endDate)
+            val today = LocalDate.parse(todayDateStr)
+            val span = ChronoUnit.DAYS.between(start, end)
+            if (span <= 0) 1f else (ChronoUnit.DAYS.between(start, today).toFloat() / span).coerceIn(0f, 1f)
+        }.getOrDefault(0f)
+        val daysLeft = runCatching {
+            ChronoUnit.DAYS.between(LocalDate.parse(todayDateStr), LocalDate.parse(projectWithStats.project.endDate))
+        }.getOrNull()
+        val behind = ((elapsed - progress) * 100).toInt().takeIf { it > 10 }
+        return Metrics(progress, elapsed, daysLeft, behind)
+    }
+
     fun computeHealth(
         projectWithStats: ProjectWithStats,
         projectTasks: List<TaskWithRelatedNames>,
-        todayDateStr: String
+        todayDateStr: String,
+        milestoneCount: Int = 0,
+        completedMilestoneCount: Int = 0
     ): ProjectHealth {
         val total = projectWithStats.totalTasks
         val completed = projectWithStats.completedTasks
         val project = projectWithStats.project
 
-        if (total > 0 && completed == total) {
+        if (project.status.equals("DONE", ignoreCase = true) ||
+            (milestoneCount > 0 && completedMilestoneCount == milestoneCount)) {
             return ProjectHealth.COMPLETED
         }
+        if (project.status.equals("ON_HOLD", ignoreCase = true)) return ProjectHealth.PAUSED
 
-        val endDate = project.endDate
-        val isDeadlineOverdue = !endDate.isNullOrBlank() && endDate < todayDateStr && (completed < total || total == 0)
         val hasOverdueTask = projectTasks.any {
             it.task.status != UiConstants.TaskStatus.DONE &&
-            !it.task.dueStartDate.isNullOrBlank() &&
-            it.task.dueStartDate < todayDateStr
+            (it.task.dueEndDate ?: it.task.dueStartDate)?.let { due -> due < todayDateStr } == true
         }
 
-        if (isDeadlineOverdue || hasOverdueTask) {
+        val metrics = metrics(projectWithStats, todayDateStr, milestoneCount, completedMilestoneCount)
+        // Any overdue task or a lead greater than ten percentage points puts the goal behind.
+        if (hasOverdueTask || metrics.daysBehind != null) return ProjectHealth.BEHIND
+
+        if ((metrics.daysLeft != null && metrics.daysLeft in 0..7 && metrics.progress < .70f) ||
+            metrics.elapsed > metrics.progress) {
             return ProjectHealth.AT_RISK
         }
 
@@ -119,7 +160,8 @@ object ProjectProductivityHelper {
     ): ProjectBoardStage {
         return when {
             health == ProjectHealth.COMPLETED -> ProjectBoardStage.COMPLETED
-            health == ProjectHealth.AT_RISK -> ProjectBoardStage.REVIEW
+            health == ProjectHealth.AT_RISK || health == ProjectHealth.BEHIND -> ProjectBoardStage.REVIEW
+            health == ProjectHealth.PAUSED -> ProjectBoardStage.PLANNING
             projectWithStats.completedTasks > 0 || (projectWithStats.totalTasks > 0 && !projectWithStats.project.startDate.isNullOrBlank()) -> ProjectBoardStage.IN_PROGRESS
             else -> ProjectBoardStage.PLANNING
         }

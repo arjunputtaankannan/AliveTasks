@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+data class AccentSwatch(val label: String, val hex: String, val color: Color)
+
 /** Notes tab design tokens from DESIGN & DOC/Notes/notes-handoff.md §3. */
 object NotesTokens {
     val Background = Color(0xFF121216)
@@ -32,6 +34,25 @@ object NotesTokens {
     val AccentBlue = Color(0xFF7FB8E8)
     val AccentPurple = Color(0xFFB69CF0)
     val AccentAmber = Color(0xFFF2C063)
+    val AccentTeal = Color(0xFF6FD3C6)
+    val AccentRose = Color(0xFFFF6E8A)
+    val AccentSlate = Color(0xFF71717C)
+    val ProjectPalette = listOf(
+        AccentSwatch("Sky", "#7FB8E8", AccentBlue),
+        AccentSwatch("Mint", "#8FD3A6", AccentGreen),
+        AccentSwatch("Sand", "#F2C063", AccentAmber),
+        AccentSwatch("Lavender", "#B69CF0", AccentPurple),
+        AccentSwatch("Teal", "#6FD3C6", AccentTeal),
+        AccentSwatch("Rose", "#FF6E8A", AccentRose),
+        AccentSwatch("Slate", "#71717C", AccentSlate)
+    )
+    val PriorityHigh = Color(0xFFFF9AAD)
+    val PriorityMedium = Color(0xFFE2C286)
+    val PriorityLow = Color(0xFFA9C6DC)
+    val HealthOnTrack = Color(0xFF8FD3A6)
+    val HealthBehind = Color(0xFFFF6E8A)
+    val ProjectProgressTrack = Color(0xFF2D2D35)
+    val ProjectTodayTick = Color(0xFFE4E4EA)
     val NeutralRail = Color(0xFF3A3A44)
     val Scrim = Color(0x990B0B0E)
     val Destructive = Color(0xFFFF6E8A)

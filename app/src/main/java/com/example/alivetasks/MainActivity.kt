@@ -17,6 +17,8 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +47,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -72,6 +75,7 @@ import com.example.alivetasks.ui.screens.HomeScreen
 import com.example.alivetasks.ui.screens.IncomingShareDialog
 import com.example.alivetasks.ui.screens.SharedIncomingContent
 import com.example.alivetasks.ui.screens.NotesScreen
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.screens.ProjectsScreen
 import com.example.alivetasks.ui.screens.SettingsScreen
 import com.example.alivetasks.ui.screens.TrashScreen
@@ -526,7 +530,8 @@ fun MainScreen(
     val projects by mainViewModel.projects.collectAsStateWithLifecycle()
     val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
     val hasPromptedName by mainViewModel.hasPromptedName.collectAsStateWithLifecycle()
-    val isNoteEditorOpen by mainViewModel.isNoteEditorOpen.collectAsStateWithLifecycle()
+    val isTabFullscreenOpen by mainViewModel.isTabFullscreenOpen.collectAsStateWithLifecycle()
+    val projectAmbientColorArgb by mainViewModel.projectAmbientColorArgb.collectAsStateWithLifecycle()
     val uiAnimationsEnabled by mainViewModel.uiAnimationsEnabled.collectAsStateWithLifecycle()
     var showNameDialog by remember { mutableStateOf(false) }
 
@@ -671,6 +676,22 @@ fun MainScreen(
     }
 
     Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawBehind {
+                drawRect(NotesTokens.Background)
+                projectAmbientColorArgb?.let { argb ->
+                    val accent = Color(argb)
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(accent.copy(alpha = .18f), accent.copy(alpha = .07f), Color.Transparent),
+                            center = Offset(size.width * .3f, -size.height * .05f),
+                            radius = size.width * 1.2f
+                        )
+                    )
+                }
+            },
+        containerColor = Color.Transparent,
         content = { paddingValues ->
             Box(
                 modifier = Modifier
@@ -701,7 +722,7 @@ fun MainScreen(
                     else -> {
                         HorizontalPager(
                             state = pagerState,
-                            userScrollEnabled = !isNoteEditorOpen,
+                            userScrollEnabled = !isTabFullscreenOpen,
                             // Compose only the visible page and the active swipe destination.
                             // Precomposing both adjacent pages was loading Notes before entry.
                             beyondViewportPageCount = 0,
@@ -788,7 +809,7 @@ fun MainScreen(
                 // Modern Floating Dock Overlay (Pure compact pill floating above content)
                 // Automatically hides when FullScreenNoteEditor / Read Mode / Trash is open!
                 AnimatedVisibility(
-                    visible = !isNoteEditorOpen && selectedRoute != MainViewModel.ENTITY_TRASH,
+                    visible = !isTabFullscreenOpen && selectedRoute != MainViewModel.ENTITY_TRASH,
                     enter = if (uiAnimationsEnabled) {
                         slideInVertically(
                             initialOffsetY = { it },

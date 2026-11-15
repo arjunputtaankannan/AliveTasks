@@ -10,9 +10,12 @@ import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.ProjectAttachment
+import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.Task
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,11 +54,52 @@ class DataBackupManager @Inject constructor(
                     put("name", p.name)
                     put("description", p.description ?: "")
                     put("colorHex", p.colorHex ?: "")
+                    put("iconName", p.iconName ?: "")
+                    put("startDate", p.startDate ?: "")
+                    put("endDate", p.endDate ?: "")
+                    put("priority", p.priority ?: "MEDIUM")
+                    put("status", p.status)
+                    put("isPinned", p.isPinned)
+                    put("archivedAt", p.archivedAt ?: JSONObject.NULL)
+                    put("deletedAt", p.deletedAt ?: JSONObject.NULL)
                     put("createdTime", p.createdTime)
                     put("lastEditedTime", p.lastEditedTime)
                 })
             }
             put("projects", projArr)
+
+            val milestoneArr = JSONArray()
+            projects.forEach { project ->
+                appDatabase.projectMilestoneDao().getForProject(project.id).forEach { milestone ->
+                    milestoneArr.put(JSONObject().apply {
+                        put("id", milestone.id)
+                        put("projectId", milestone.projectId)
+                        put("title", milestone.title)
+                        put("plannedAt", milestone.plannedAt ?: "")
+                        put("completedAt", milestone.completedAt ?: JSONObject.NULL)
+                        put("linkedTaskIdsJson", milestone.linkedTaskIdsJson ?: "")
+                        put("autoCompleted", milestone.autoCompleted)
+                        put("position", milestone.position)
+                    })
+                }
+            }
+            put("projectMilestones", milestoneArr)
+
+            val attachmentArr = JSONArray()
+            projects.forEach { project ->
+                appDatabase.projectAttachmentDao().observeForProject(project.id).first().forEach { attachment ->
+                    attachmentArr.put(JSONObject().apply {
+                        put("id", attachment.id)
+                        put("projectId", attachment.projectId)
+                        put("kind", attachment.kind)
+                        put("uriOrUrl", attachment.uriOrUrl)
+                        put("name", attachment.name)
+                        put("sizeBytes", attachment.sizeBytes ?: JSONObject.NULL)
+                        put("addedAt", attachment.addedAt)
+                    })
+                }
+            }
+            put("projectAttachments", attachmentArr)
 
             val taskArr = JSONArray()
             tasks.forEach { t ->
@@ -125,6 +169,8 @@ class DataBackupManager @Inject constructor(
             val taskArr = root.optJSONArray("tasks") ?: JSONArray()
             val noteArr = root.optJSONArray("notes") ?: JSONArray()
             val habitArr = root.optJSONArray("habits") ?: JSONArray()
+            val milestoneArr = root.optJSONArray("projectMilestones") ?: JSONArray()
+            val attachmentArr = root.optJSONArray("projectAttachments") ?: JSONArray()
 
             val projects = mutableListOf<Project>()
             for (i in 0 until projArr.length()) {
@@ -135,6 +181,14 @@ class DataBackupManager @Inject constructor(
                         name = obj.getString("name"),
                         description = obj.optString("description").ifBlank { null },
                         colorHex = obj.optString("colorHex").ifBlank { null },
+                        iconName = obj.optString("iconName").ifBlank { null },
+                        startDate = obj.optString("startDate").ifBlank { null },
+                        endDate = obj.optString("endDate").ifBlank { null },
+                        priority = obj.optString("priority", "MEDIUM"),
+                        status = obj.optString("status", "IN_PROGRESS"),
+                        isPinned = obj.optBoolean("isPinned", false),
+                        archivedAt = if (obj.has("archivedAt") && !obj.isNull("archivedAt")) obj.optLong("archivedAt") else null,
+                        deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null,
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis())
                     )
@@ -201,8 +255,38 @@ class DataBackupManager @Inject constructor(
                 )
             }
 
+            val milestones = mutableListOf<ProjectMilestone>()
+            for (i in 0 until milestoneArr.length()) {
+                val obj = milestoneArr.getJSONObject(i)
+                milestones += ProjectMilestone(
+                    id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    projectId = obj.getString("projectId"),
+                    title = obj.optString("title"),
+                    plannedAt = obj.optString("plannedAt").ifBlank { null },
+                    completedAt = if (obj.has("completedAt") && !obj.isNull("completedAt")) obj.optLong("completedAt") else null,
+                    linkedTaskIdsJson = obj.optString("linkedTaskIdsJson").ifBlank { null },
+                    autoCompleted = obj.optBoolean("autoCompleted", false),
+                    position = obj.optInt("position", i)
+                )
+            }
+            val attachments = mutableListOf<ProjectAttachment>()
+            for (i in 0 until attachmentArr.length()) {
+                val obj = attachmentArr.getJSONObject(i)
+                attachments += ProjectAttachment(
+                    id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                    projectId = obj.getString("projectId"),
+                    kind = obj.optString("kind", "FILE"),
+                    uriOrUrl = obj.optString("uriOrUrl"),
+                    name = obj.optString("name"),
+                    sizeBytes = if (obj.has("sizeBytes") && !obj.isNull("sizeBytes")) obj.optLong("sizeBytes") else null,
+                    addedAt = obj.optLong("addedAt", System.currentTimeMillis())
+                )
+            }
+
             // Save to database
             projects.forEach { appDatabase.projectDao().insertProject(it) }
+            milestones.forEach { appDatabase.projectMilestoneDao().insert(it) }
+            attachments.forEach { appDatabase.projectAttachmentDao().insert(it) }
             tasks.forEach { appDatabase.taskDao().insertTask(it) }
             notes.forEach { appDatabase.noteDao().insertNote(it) }
             habits.forEach { appDatabase.habitDao().insertHabit(it) }

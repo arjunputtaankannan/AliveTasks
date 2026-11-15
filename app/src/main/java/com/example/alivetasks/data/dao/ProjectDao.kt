@@ -28,7 +28,7 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE id = :projectId")
     suspend fun getProjectByIdDirect(projectId: String): Project?
 
-    @Query("SELECT * FROM projects ORDER BY createdTime DESC")
+    @Query("SELECT * FROM projects WHERE archivedAt IS NULL AND deletedAt IS NULL ORDER BY createdTime DESC")
     fun getAllProjects(): Flow<List<Project>>
 
     @Query("SELECT * FROM projects ORDER BY createdTime DESC")
@@ -41,9 +41,24 @@ interface ProjectDao {
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
             (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes
         FROM projects p
+        WHERE p.archivedAt IS NULL AND p.deletedAt IS NULL
         ORDER BY p.createdTime DESC
     """)
     fun getAllProjectsWithStats(): Flow<List<ProjectWithStats>>
+
+    @Query("""
+        SELECT p.*,
+            (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.deletedAt IS NULL) AS totalTasks,
+            (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
+            (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes
+        FROM projects p
+        WHERE p.archivedAt IS NOT NULL AND p.deletedAt IS NULL
+        ORDER BY p.archivedAt DESC
+    """)
+    fun getArchivedProjectsWithStats(): Flow<List<ProjectWithStats>>
+
+    @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")
+    suspend fun getProjectByIdOnce(projectId: String): Project?
 
     @Query("DELETE FROM projects WHERE id = :projectId")
     suspend fun deleteProjectById(projectId: String)

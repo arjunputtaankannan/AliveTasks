@@ -521,8 +521,8 @@ private fun NotesTabContent(
             searchLoading = false
         }
     }
-    LaunchedEffect(page) { mainViewModel.setNoteEditorOpen(page !in setOf(NotesPage.GRID, NotesPage.LIST)) }
-    DisposableEffect(Unit) { onDispose { mainViewModel.setNoteEditorOpen(false) } }
+    LaunchedEffect(page) { mainViewModel.setTabFullscreenOpen(page !in setOf(NotesPage.GRID, NotesPage.LIST)) }
+    DisposableEffect(Unit) { onDispose { mainViewModel.setTabFullscreenOpen(false) } }
     BackHandler(page != NotesPage.GRID && page != NotesPage.LIST && selectedTaskDetails == null && selectedProjectDetails == null) {
         when (page) {
             NotesPage.TASK_PICKER, NotesPage.PROJECT_PICKER -> page = pickerReturnPage

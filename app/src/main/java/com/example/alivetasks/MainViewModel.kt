@@ -9,6 +9,8 @@ import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.ProjectAttachment
+import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -213,6 +215,12 @@ class MainViewModel @Inject constructor(
     val projectsWithStats: StateFlow<List<ProjectWithStats>> = appRepository.observeProjectsWithStats()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
+    val archivedProjectsWithStats: StateFlow<List<ProjectWithStats>> = appRepository.observeArchivedProjectsWithStats()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val projectMilestones: StateFlow<List<ProjectMilestone>> = appRepository.observeAllProjectMilestones()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     val projects: StateFlow<List<Project>> = appRepository.observeProjects()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
@@ -347,11 +355,18 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private val _isNoteEditorOpen = MutableStateFlow(false)
-    val isNoteEditorOpen: StateFlow<Boolean> = _isNoteEditorOpen.asStateFlow()
+    private val _isTabFullscreenOpen = MutableStateFlow(false)
+    val isTabFullscreenOpen: StateFlow<Boolean> = _isTabFullscreenOpen.asStateFlow()
 
-    fun setNoteEditorOpen(open: Boolean) {
-        _isNoteEditorOpen.value = open
+    private val _projectAmbientColorArgb = MutableStateFlow<Int?>(null)
+    val projectAmbientColorArgb: StateFlow<Int?> = _projectAmbientColorArgb.asStateFlow()
+
+    fun setTabFullscreenOpen(open: Boolean) {
+        _isTabFullscreenOpen.value = open
+    }
+
+    fun setProjectAmbientColor(argb: Int?) {
+        _projectAmbientColorArgb.value = argb
     }
 
     // --- Backup & Export Helpers ---
@@ -626,10 +641,66 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun saveProject(project: Project, isNew: Boolean) {
+        viewModelScope.launch {
+            if (isNew) appRepository.insertProject(project) else appRepository.updateProject(project)
+        }
+    }
+
+    fun saveProjectDraft(
+        project: Project,
+        isNew: Boolean,
+        taskIds: Set<String>,
+        noteIds: Set<String>,
+        milestones: List<ProjectMilestone>,
+        attachments: List<ProjectAttachment>,
+        onSaved: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            appRepository.saveProjectDraft(project, isNew, taskIds, noteIds, milestones, attachments)
+            onSaved()
+        }
+    }
+
+    fun setTaskProject(taskId: String, projectId: String?) {
+        viewModelScope.launch { appRepository.setTaskProject(taskId, projectId) }
+    }
+
+    fun observeProjectMilestones(projectId: String) = appRepository.observeProjectMilestones(projectId)
+    fun observeProjectAttachments(projectId: String) = appRepository.observeProjectAttachments(projectId)
+
+    fun saveProjectMilestone(milestone: ProjectMilestone) {
+        viewModelScope.launch { appRepository.saveProjectMilestone(milestone) }
+    }
+
+    fun updateProjectMilestone(milestone: ProjectMilestone) {
+        viewModelScope.launch { appRepository.updateProjectMilestone(milestone) }
+    }
+
+    fun toggleProjectMilestone(milestoneId: String, completed: Boolean) {
+        viewModelScope.launch { appRepository.toggleProjectMilestone(milestoneId, completed) }
+    }
+
+    fun deleteProjectMilestone(milestoneId: String) {
+        viewModelScope.launch { appRepository.deleteProjectMilestone(milestoneId) }
+    }
+
+    fun saveProjectAttachment(attachment: ProjectAttachment) {
+        viewModelScope.launch { appRepository.saveProjectAttachment(attachment) }
+    }
+
+    fun deleteProjectAttachment(attachmentId: String) {
+        viewModelScope.launch { appRepository.deleteProjectAttachment(attachmentId) }
+    }
+
     fun deleteProject(projectId: String) {
         viewModelScope.launch {
             appRepository.deleteProject(projectId)
         }
+    }
+
+    fun restoreProject(projectId: String) {
+        viewModelScope.launch { appRepository.restoreProject(projectId) }
     }
 
     // --- Note Actions ---

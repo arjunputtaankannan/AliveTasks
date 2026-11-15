@@ -178,7 +178,7 @@ fun ProjectCard(
                         ) {
                             // Health Status Highlight: At Risk is Red, Done is Green, On Track is Blue
                             when (health) {
-                                ProjectHealth.AT_RISK -> {
+                                ProjectHealth.BEHIND, ProjectHealth.AT_RISK -> {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (colors.isDark) Color(0xFF2C1E20) else Color(0xFFFEF2F2),
@@ -260,6 +260,7 @@ fun ProjectCard(
                                         }
                                     }
                                 }
+                                ProjectHealth.PAUSED -> Unit
                             }
 
                             // Target Countdown

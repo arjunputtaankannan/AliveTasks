@@ -5,6 +5,8 @@ import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.dao.HabitDao
 import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
+import com.example.alivetasks.data.dao.ProjectAttachmentDao
+import com.example.alivetasks.data.dao.ProjectMilestoneDao
 import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.repository.AppRepository
 import dagger.Module
@@ -30,6 +32,16 @@ object DatabaseModule {
     }
 
     @Provides
+    fun provideProjectMilestoneDao(appDatabase: AppDatabase): ProjectMilestoneDao {
+        return appDatabase.projectMilestoneDao()
+    }
+
+    @Provides
+    fun provideProjectAttachmentDao(appDatabase: AppDatabase): ProjectAttachmentDao {
+        return appDatabase.projectAttachmentDao()
+    }
+
+    @Provides
     fun provideTaskDao(appDatabase: AppDatabase): TaskDao {
         return appDatabase.taskDao()
     }
@@ -48,11 +60,14 @@ object DatabaseModule {
     @Singleton
     fun provideAppRepository(
         @ApplicationContext context: Context,
+        appDatabase: AppDatabase,
         projectDao: ProjectDao,
+        projectMilestoneDao: ProjectMilestoneDao,
+        projectAttachmentDao: ProjectAttachmentDao,
         taskDao: TaskDao,
         noteDao: NoteDao,
         habitDao: HabitDao
     ): AppRepository {
-        return AppRepository(context, projectDao, taskDao, noteDao, habitDao)
+        return AppRepository(context, appDatabase, projectDao, projectMilestoneDao, projectAttachmentDao, taskDao, noteDao, habitDao)
     }
 }

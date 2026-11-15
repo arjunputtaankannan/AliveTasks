@@ -108,7 +108,7 @@ fun HomeScreen(
     val bestHabitStreak = remember(habits) { habits.maxOfOrNull { it.streak } ?: 0 }
 
     LaunchedEffect(activeReadNote) {
-        mainViewModel.setNoteEditorOpen(activeReadNote != null)
+        mainViewModel.setTabFullscreenOpen(activeReadNote != null)
     }
 
     if (activeReadNote != null) {
@@ -120,7 +120,7 @@ fun HomeScreen(
             mainViewModel = mainViewModel,
             onBack = {
                 activeReadNote = null
-                mainViewModel.setNoteEditorOpen(false)
+                mainViewModel.setTabFullscreenOpen(false)
             },
             onSave = { title, content, projId, taskId, colorHex, isPinned, reminderTimeMillis, reminderMode, isEncrypted ->
                 if (activeReadNote != null) {
@@ -139,12 +139,12 @@ fun HomeScreen(
                     )
                 }
                 activeReadNote = null
-                mainViewModel.setNoteEditorOpen(false)
+                mainViewModel.setTabFullscreenOpen(false)
             },
             onDelete = { noteId ->
                 mainViewModel.deleteNote(noteId)
                 activeReadNote = null
-                mainViewModel.setNoteEditorOpen(false)
+                mainViewModel.setTabFullscreenOpen(false)
             }
         )
         return
