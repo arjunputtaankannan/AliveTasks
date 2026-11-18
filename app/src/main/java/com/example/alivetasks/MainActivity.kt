@@ -62,11 +62,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.CalendarScreen
@@ -552,6 +554,8 @@ fun MainScreen(
     var showTaskBottomSheet by remember { mutableStateOf(false) }
     var initialAddNoteForNotesScreen by remember { mutableStateOf(false) }
     var initialAddNoteProjectId by remember { mutableStateOf<String?>(null) }
+    var initialNoteToOpenInNotes by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
+    var noteReturnRoute by remember { mutableStateOf<String?>(null) }
     var initialAddProjectForProjectsScreen by remember { mutableStateOf(false) }
     var autoFocusQuickTask by remember { mutableStateOf(false) }
     var autoFocusQuickNote by remember { mutableStateOf(false) }
@@ -636,6 +640,17 @@ fun MainScreen(
         if (targetIndex >= 0) pagerState.requestScrollToPage(targetIndex)
         mainViewModel.selectEntityType(route)
     }
+    fun openNoteInNotesTab(note: NoteWithRelatedNames, returnRoute: String) {
+        noteReturnRoute = returnRoute
+        initialNoteToOpenInNotes = note
+        selectMainTab(MainViewModel.ENTITY_NOTES)
+    }
+    val openNoteFromHome: (NoteWithRelatedNames) -> Unit = { note ->
+        openNoteInNotesTab(note, MainViewModel.ENTITY_HOME)
+    }
+    val openNoteFromProjects: (NoteWithRelatedNames) -> Unit = { note ->
+        openNoteInNotesTab(note, MainViewModel.ENTITY_PROJECTS)
+    }
 
     // A tab selection is a destination change, not a swipe through every intervening tab.
     // Keep gestures on HorizontalPager animated, but jump directly for route changes.
@@ -646,12 +661,20 @@ fun MainScreen(
         }
     }
 
-    // When pager finishes settling on a page, update selectedEntityType in ViewModel
-    LaunchedEffect(pagerState.settledPage) {
-        val newRoute = bottomNavRoutes[pagerState.settledPage]
-        if (selectedRoute in bottomNavRoutes && selectedRoute != newRoute) {
-            mainViewModel.selectEntityType(newRoute)
-        }
+    // Only user swipes should drive tab selection from the pager. Programmatic jumps
+    // (opening a linked note and returning to its source tab) already update the route;
+    // reflecting a stale settled page back into the ViewModel can send Back to Tasks.
+    LaunchedEffect(pagerState) {
+        var userSwipeInProgress = false
+        snapshotFlow { pagerState.isScrollInProgress to pagerState.settledPage }
+            .collect { (isScrolling, settledPage) ->
+                if (isScrolling) {
+                    userSwipeInProgress = true
+                } else if (userSwipeInProgress) {
+                    userSwipeInProgress = false
+                    bottomNavRoutes.getOrNull(settledPage)?.let(mainViewModel::selectEntityType)
+                }
+            }
     }
 
     val onSwipeNext = {
@@ -733,6 +756,7 @@ fun MainScreen(
                                 0 -> HomeScreen(
                                     mainViewModel = mainViewModel,
                                     onNavigateToTab = selectMainTab,
+                                    onOpenNote = openNoteFromHome,
                                     onAddNewTask = onAddTaskLambda,
                                     onAddNewTaskForProject = { projId ->
                                         taskToEdit = null
@@ -775,6 +799,7 @@ fun MainScreen(
                                         allNotes = projectNotes,
                                         onTaskStatusChange = onTaskStatusChangeLambda,
                                         onEditTask = onEditTaskLambda,
+                                        onOpenNote = openNoteFromProjects,
                                         onAddNewTaskForProject = { projId ->
                                             taskToEdit = null
                                             presetProjectIdForNewTask = projId
@@ -805,6 +830,13 @@ fun MainScreen(
                                     onQuickAddStateChanged = { hasText, submitAction ->
                                         isQuickInputActive = hasText
                                         quickAddSubmitAction = submitAction
+                                    },
+                                    initialNoteToOpen = initialNoteToOpenInNotes,
+                                    onExternalNoteBack = {
+                                        val returnRoute = noteReturnRoute
+                                        noteReturnRoute = null
+                                        initialNoteToOpenInNotes = null
+                                        if (returnRoute != null) selectMainTab(returnRoute)
                                     }
                                 )
                             }
@@ -813,7 +845,7 @@ fun MainScreen(
                 }
 
                 // Modern Floating Dock Overlay (Pure compact pill floating above content)
-                // Automatically hides when FullScreenNoteEditor / Read Mode / Trash is open!
+                // Automatically hides when a full-screen note, project, or trash view is open.
                 AnimatedVisibility(
                     visible = !isTabFullscreenOpen && selectedRoute != MainViewModel.ENTITY_TRASH,
                     enter = if (uiAnimationsEnabled) {

@@ -41,6 +41,7 @@ class SettingsRepository @Inject constructor(
         private const val KEY_NOTES_SORT = "notes_sort"
         private const val KEY_NOTES_NEWEST_FIRST = "notes_newest_first"
         private const val KEY_NOTES_LAYOUT = "notes_layout"
+        private const val KEY_PROJECT_RELATED_LAYOUT = "project_related_layout"
         private const val KEY_NOTES_QUICK_FILTER = "notes_quick_filter"
     }
 
@@ -126,6 +127,11 @@ class SettingsRepository @Inject constructor(
     private val _notesLayoutFlow = MutableStateFlow(prefs.getString(KEY_NOTES_LAYOUT, "GRID") ?: "GRID")
     val notesLayoutFlow: StateFlow<String> = _notesLayoutFlow.asStateFlow()
 
+    private val _projectRelatedLayoutFlow = MutableStateFlow(
+        prefs.getString(KEY_PROJECT_RELATED_LAYOUT, "LIST") ?: "LIST"
+    )
+    val projectRelatedLayoutFlow: StateFlow<String> = _projectRelatedLayoutFlow.asStateFlow()
+
     private val _notesQuickFilterFlow = MutableStateFlow(prefs.getString(KEY_NOTES_QUICK_FILTER, "All") ?: "All")
     val notesQuickFilterFlow: StateFlow<String> = _notesQuickFilterFlow.asStateFlow()
 
@@ -161,6 +167,12 @@ class SettingsRepository @Inject constructor(
         val safeLayout = layout.takeIf { it == "GRID" || it == "LIST" } ?: "GRID"
         prefs.edit().putString(KEY_NOTES_LAYOUT, safeLayout).apply()
         _notesLayoutFlow.value = safeLayout
+    }
+
+    fun updateProjectRelatedLayout(layout: String) {
+        val safeLayout = layout.takeIf { it == "GRID" || it == "LIST" } ?: "LIST"
+        prefs.edit().putString(KEY_PROJECT_RELATED_LAYOUT, safeLayout).apply()
+        _projectRelatedLayoutFlow.value = safeLayout
     }
 
     fun updateNotesQuickFilter(filter: String) {

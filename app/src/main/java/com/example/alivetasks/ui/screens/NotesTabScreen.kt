@@ -146,6 +146,7 @@ import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.ui.screens.notes.NoteReminderScheduleDialog
 import com.example.alivetasks.ui.screens.notes.*
 import com.example.alivetasks.ui.screens.home.ProjectDetailSheet
+import com.example.alivetasks.ui.common.ColorPickerTray
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -200,7 +201,6 @@ private data class NotesDisplayState(
 
 private val NoteImageMarkdownPattern = Regex("!\\[[^]]*]\\([^)]*\\)")
 private val NoteWordBoundaryPattern = Regex("\\s+")
-private val NoteCustomColorPattern = Regex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
 private val NoteMarkdownImageContentPattern = Regex("!\\[([^]]*)]\\((?:content|https?)://[^)]*\\)")
 private val NoteMarkdownImagePattern = Regex("!\\[([^]]*)]\\(([^)]*)\\)")
 private val NoteMarkdownLinkPattern = Regex("\\[([^]]+)]\\(([^)]*)\\)")
@@ -225,7 +225,9 @@ fun NotesTabScreen(
     onClearInitialAddNote: () -> Unit = {},
     autoFocusQuickAdd: Boolean = false,
     onAutoFocusHandled: () -> Unit = {},
-    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> }
+    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> },
+    initialNoteToOpen: NoteWithRelatedNames? = null,
+    onExternalNoteBack: () -> Unit = {}
 ) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = NotesTokens.TextPrimary,
@@ -239,7 +241,7 @@ fun NotesTabScreen(
         outline = NotesTokens.TextTertiary,
         error = NotesTokens.Destructive
     )) {
-        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, initialProjectId, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged)
+        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, initialProjectId, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged, initialNoteToOpen, onExternalNoteBack)
     }
 }
 
@@ -254,7 +256,9 @@ private fun NotesTabContent(
     onClearInitialAddNote: () -> Unit,
     autoFocusQuickAdd: Boolean,
     onAutoFocusHandled: () -> Unit,
-    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit
+    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit,
+    initialNoteToOpen: NoteWithRelatedNames?,
+    onExternalNoteBack: () -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -272,8 +276,17 @@ private fun NotesTabContent(
     val savedQuickFilter by mainViewModel.notesQuickFilter.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var page by remember { mutableStateOf(if (savedLayout == "LIST") NotesPage.LIST else NotesPage.GRID) }
-    var noteId by remember { mutableStateOf<String?>(null) }
+    var page by remember {
+        mutableStateOf(
+            when {
+                initialNoteToOpen != null -> NotesPage.DETAIL
+                savedLayout == "LIST" -> NotesPage.LIST
+                else -> NotesPage.GRID
+            }
+        )
+    }
+    var noteId by remember { mutableStateOf(initialNoteToOpen?.note?.id) }
+    var openedNoteFallback by remember { mutableStateOf(initialNoteToOpen) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var lockTargetIds by remember { mutableStateOf(setOf<String>()) }
     var unlockedIds by remember { mutableStateOf(setOf<String>()) }
@@ -308,7 +321,9 @@ private fun NotesTabContent(
     val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
 
     // Avoid allocating a full index on every Notes entry; resolve one note only when opened.
-    val currentItem = remember(notes, noteId) { noteId?.let { id -> notes.firstOrNull { it.note.id == id } } }
+    val currentItem = remember(notes, noteId, openedNoteFallback) {
+        noteId?.let { id -> notes.firstOrNull { it.note.id == id } ?: openedNoteFallback?.takeIf { it.note.id == id } }
+    }
     val currentNote = currentItem?.note
     val statusBarNoteHex = when (page) {
         NotesPage.DETAIL -> currentNote?.colorHex
@@ -363,6 +378,16 @@ private fun NotesTabContent(
             pendingVaultAction = PendingVaultAction.Open(item.note.id)
             if (VaultCryptoManager.isVaultPinSet(context)) showUnlockPin = true else showSetPin = true
         } else page = NotesPage.DETAIL
+    }
+    fun closeDetail() {
+        val wasOpenedFromAnotherTab = openedNoteFallback != null
+        openedNoteFallback = null
+        if (wasOpenedFromAnotherTab) onExternalNoteBack() else page = NotesPage.GRID
+    }
+    LaunchedEffect(initialNoteToOpen?.note?.id) {
+        val requestedNote = initialNoteToOpen ?: return@LaunchedEffect
+        openedNoteFallback = requestedNote
+        openItem(requestedNote)
     }
     fun openProjectPicker() { pickerReturnPage = page; page = NotesPage.PROJECT_PICKER }
     fun openTaskPicker() { if (page == NotesPage.DETAIL) editorTaskIds = currentNote?.linkedTaskIds().orEmpty().toSet(); pickerQuery = ""; pickerReturnPage = page; page = NotesPage.TASK_PICKER }
@@ -528,7 +553,8 @@ private fun NotesTabContent(
     BackHandler(page != NotesPage.GRID && page != NotesPage.LIST && selectedTaskDetails == null && selectedProjectDetails == null) {
         when (page) {
             NotesPage.TASK_PICKER, NotesPage.PROJECT_PICKER -> page = pickerReturnPage
-            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS, NotesPage.SELECT, NotesPage.DETAIL -> page = NotesPage.GRID
+            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS, NotesPage.SELECT -> page = NotesPage.GRID
+            NotesPage.DETAIL -> closeDetail()
             NotesPage.EDITOR, NotesPage.LOCKED -> closeEditor()
             else -> page = NotesPage.DETAIL
         }
@@ -645,7 +671,7 @@ private fun NotesTabContent(
                 project = projects.firstOrNull { it.id == item.note.projectId },
                 content = detailContent,
                 accent = noteAccentColor(item.note.colorHex),
-                onBack = { page = NotesPage.GRID },
+                onBack = ::closeDetail,
                 onEdit = { startEditor(item) },
                 onMenu = { page = NotesPage.NOTE_MENU },
                 onFavorite = { toggleFavorite(item) },
@@ -661,7 +687,7 @@ private fun NotesTabContent(
                         mainViewModel.updateNote(note.copy(content = if (note.isEncrypted) VaultCryptoManager.encryptNoteContent(updated) else updated))
                     }
                 }
-            ) } ?: EmptyRoute("Choose a note from the list.", onBack = { page = NotesPage.GRID })
+            ) } ?: EmptyRoute("Choose a note from the list.", onBack = ::closeDetail)
         NotesPage.EDITOR, NotesPage.LOCKED -> NotesEditor(
             title = editorTitle,
             isNew = editorIsNew,
@@ -969,17 +995,15 @@ private fun NotesTabContent(
     if (showNoteDetails && currentItem != null) androidx.compose.ui.window.Dialog(onDismissRequest = { showNoteDetails = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         NotesDetailsSheet(currentItem, onClose = { showNoteDetails = false })
     }
-    if (showColorPicker) androidx.compose.ui.window.Dialog(onDismissRequest = { showColorPicker = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)), contentAlignment = Alignment.BottomCenter) {
-            NotesColorPickerDialog(
-                selectedHex = editorColorHex,
-                previewTitle = editorTitle,
-                previewBody = editorBody,
-                onSelect = { editorColorHex = it; editorDirty = true; showColorPicker = false },
-                onDismiss = { showColorPicker = false }
-            )
-        }
-    }
+    if (showColorPicker) ColorPickerTray(
+        title = "Note color",
+        subtitle = "Tints the card in lists, grid and widgets",
+        selectedHex = editorColorHex,
+        previewTitle = editorTitle,
+        previewBody = editorBody,
+        onSelect = { editorColorHex = it; editorDirty = true; showColorPicker = false },
+        onDismiss = { showColorPicker = false }
+    )
     if (showReminderPicker) NoteReminderScheduleDialog(
         reminderMode = editorReminderMode,
         onReminderModeChange = { mode ->
@@ -3107,42 +3131,6 @@ private fun NotesDetailsSheet(item: NoteWithRelatedNames, onClose: () -> Unit) {
             )
             details.forEach { (label, value) -> Row(Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space24), verticalAlignment = Alignment.CenterVertically) { Text(label, color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, modifier = Modifier.weight(1f)); Text(value, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type10, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
             Button(onClick = onClose, modifier = Modifier.align(Alignment.End), colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Done") }
-        }
-    }
-}
-
-@Composable
-private fun NotesColorPickerDialog(selectedHex: String?, previewTitle: String, previewBody: String, onSelect: (String?) -> Unit, onDismiss: () -> Unit) {
-    val choices = listOf(
-        Triple("Auto", null, null), Triple("Mint", "#8FD3A6", Color(0xFF8FD3A6)), Triple("Sky", "#7FB8E8", Color(0xFF7FB8E8)), Triple("Lavender", "#B69CF0", Color(0xFFB69CF0)),
-        Triple("Sand", "#F2C063", Color(0xFFF2C063)), Triple("Rose", "#FF6E8A", Color(0xFFFF6E8A)), Triple("Slate", "#71717C", Color(0xFF71717C)), Triple("Teal", "#6BCFC2", Color(0xFF6BCFC2))
-    )
-    var draftHex by remember(selectedHex) { mutableStateOf(selectedHex) }
-    var customHex by remember(selectedHex) { mutableStateOf(selectedHex?.takeIf { value -> choices.none { it.second?.equals(value, true) == true } } ?: "") }
-    NotesSheetShell("Note color", "Tints the card in lists, grid and widgets", onDismiss) {
-        val previewTint = draftHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)).copy(alpha = .20f) }.getOrNull() } ?: NotesTokens.SurfaceRaised
-        Surface(Modifier.fillMaxWidth(), color = previewTint, shape = RoundedCornerShape(NotesTokens.Space12)) {
-            Column(Modifier.padding(NotesTokens.Space12), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
-                Text(previewTitle.ifBlank { "Untitled" }, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(previewBody.ifBlank { "Start writing…" }, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        choices.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
-                row.forEach { (name, hex, color) ->
-                    val selected = draftHex.equals(hex, true)
-                    Column(Modifier.weight(1f).heightIn(min = NotesTokens.Space56).clip(RoundedCornerShape(NotesTokens.Space8)).clickable { onSelect(hex) }.padding(vertical = NotesTokens.Space3), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
-                        Box(Modifier.size(NotesTokens.Space30).clip(CircleShape).background(color ?: NotesTokens.SurfaceHigh).border(if (selected) 2.dp else 1.dp, if (selected) NotesTokens.TextPrimary else NotesTokens.TextFaint, CircleShape), contentAlignment = Alignment.Center) { if (hex == null) Text("∅", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type14) }
-                        Text(name, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type9, maxLines = 1)
-                    }
-                }
-            }
-        }
-        OutlinedTextField(value = customHex, onValueChange = { customHex = it.take(9); if (it.isNotBlank()) draftHex = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Custom color · #RRGGBB") }, colors = OutlinedTextFieldDefaults.colors(focusedTextColor = NotesTokens.TextPrimary, unfocusedTextColor = NotesTokens.TextPrimary, focusedBorderColor = NotesTokens.AccentBlue, unfocusedBorderColor = NotesTokens.Hairline, focusedLabelColor = NotesTokens.AccentBlue, unfocusedLabelColor = NotesTokens.TextTertiary))
-        val validCustom = customHex.isBlank() || NoteCustomColorPattern.matches(customHex)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onSelect(null) }) { Text("Reset", color = NotesTokens.TextSecondary) }
-            Button(onClick = { onSelect(if (customHex.isBlank()) draftHex else customHex.uppercase()) }, enabled = validCustom, colors = ButtonDefaults.buttonColors(containerColor = NotesTokens.TextPrimary, contentColor = NotesTokens.Background)) { Text("Apply") }
         }
     }
 }

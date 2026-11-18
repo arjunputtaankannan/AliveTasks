@@ -48,6 +48,7 @@ import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ProjectIcons
+import com.example.alivetasks.ui.common.ColorPickerTray
 import com.example.alivetasks.ui.screens.notes.NotesTokens
 import java.time.Instant
 import java.time.LocalDate
@@ -74,7 +75,7 @@ internal fun ProjectEditorScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     var name by remember(project.id) { mutableStateOf(project.name) }
     var why by remember(project.id) { mutableStateOf(project.description.orEmpty()) }
-    var colorHex by remember(project.id) { mutableStateOf(project.colorHex ?: NotesTokens.ProjectPalette.first().hex) }
+    var colorHex by remember(project.id) { mutableStateOf(project.colorHex) }
     var iconName by remember(project.id) { mutableStateOf(project.iconName ?: ProjectIcons.ALL.first().id) }
     var status by remember(project.id) { mutableStateOf(project.status) }
     var priority by remember(project.id) { mutableStateOf(project.priority ?: "MEDIUM") }
@@ -94,7 +95,7 @@ internal fun ProjectEditorScreen(
     val accent = projectAccent(colorHex)
     val isDirty = name.trim() != project.name ||
         why.trim().ifBlank { null } != project.description ||
-        colorHex != (project.colorHex ?: NotesTokens.ProjectPalette.first().hex) ||
+        colorHex != project.colorHex ||
         iconName != (project.iconName ?: ProjectIcons.ALL.first().id) ||
         status != project.status ||
         priority != (project.priority ?: "MEDIUM") ||
@@ -313,7 +314,15 @@ internal fun ProjectEditorScreen(
     }
 
     if (showColorPicker) {
-        ProjectColorPickerSheet(colorHex, onDismiss = { showColorPicker = false }, onSelect = { colorHex = it; showColorPicker = false })
+        ColorPickerTray(
+            title = "Project colour",
+            subtitle = "Sets the accent used for this project and its progress.",
+            selectedHex = colorHex,
+            previewTitle = name,
+            previewBody = why,
+            onSelect = { colorHex = it; showColorPicker = false },
+            onDismiss = { showColorPicker = false }
+        )
     }
     if (showIconPicker) {
         ProjectIconPickerSheet(iconName, onDismiss = { showIconPicker = false }, onSelect = { iconName = it; showIconPicker = false })
@@ -384,30 +393,7 @@ internal fun ProjectEditorScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProjectColorPickerSheet(selected: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = NotesTokens.Surface, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = { EditorHandle() }) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-            Text("Project colour", color = NotesTokens.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("Colours identify this project in lists and progress.", color = NotesTokens.TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 13.dp))
-            NotesTokens.ProjectPalette.chunked(4).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                    row.forEach { swatch ->
-                        Column(Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).clickable { onSelect(swatch.hex) }.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(30.dp).background(swatch.color, CircleShape), contentAlignment = Alignment.Center) {
-                                if (selected.equals(swatch.hex, true)) androidx.compose.material3.Icon(Icons.Filled.Check, "Selected", tint = NotesTokens.Background, modifier = Modifier.size(17.dp))
-                            }
-                            Text(swatch.label, color = NotesTokens.TextSecondary, fontSize = 9.5.sp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ProjectIconPickerSheet(selected: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+internal fun ProjectIconPickerSheet(selected: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = NotesTokens.Surface, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = { EditorHandle() }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
             Text("Project icon", color = NotesTokens.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
@@ -430,7 +416,7 @@ private fun ProjectIconPickerSheet(selected: String, onDismiss: () -> Unit, onSe
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProjectLinkSelectionSheet(title: String, subtitle: String, rows: List<Pair<String, String>>, selected: Set<String>, onDismiss: () -> Unit, onSelected: (Set<String>) -> Unit) {
+internal fun ProjectLinkSelectionSheet(title: String, subtitle: String, rows: List<Pair<String, String>>, selected: Set<String>, onDismiss: () -> Unit, onSelected: (Set<String>) -> Unit) {
     var draft by remember(selected) { mutableStateOf(selected) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = NotesTokens.Surface, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = { EditorHandle() }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {

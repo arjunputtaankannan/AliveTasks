@@ -84,6 +84,7 @@ fun ProjectsFeatureScreen(
     allNotes: List<NoteWithRelatedNames>,
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
+    onOpenNote: (NoteWithRelatedNames) -> Unit,
     onAddNewTaskForProject: (String) -> Unit,
     onAddNewNoteForProject: (String) -> Unit,
     initialAddProject: Boolean,
@@ -111,15 +112,15 @@ fun ProjectsFeatureScreen(
     var includeCompleted by rememberSaveable { mutableStateOf(true) }
     var selectedPriorities by rememberSaveable { mutableStateOf(setOf("HIGH", "MEDIUM", "LOW")) }
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var inlineTitleEditProjectId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorProject by remember { mutableStateOf<Project?>(null) }
     var editorIsNew by remember { mutableStateOf(false) }
     var menuProject by remember { mutableStateOf<ProjectWithStats?>(null) }
     var pendingDeleteUndo by remember { mutableStateOf<Project?>(null) }
-    var activeReadNote by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
     var showScreenIndex by remember { mutableStateOf(false) }
 
-    LaunchedEffect(editorProject, activeReadNote, selectedProjectId) {
-        mainViewModel.setTabFullscreenOpen(editorProject != null || activeReadNote != null || selectedProjectId != null)
+    LaunchedEffect(editorProject, selectedProjectId) {
+        mainViewModel.setTabFullscreenOpen(editorProject != null || selectedProjectId != null)
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -338,27 +339,6 @@ fun ProjectsFeatureScreen(
             )
         }
         when {
-            activeReadNote != null -> {
-                val note = activeReadNote!!
-                com.example.alivetasks.ui.screens.notes.FullScreenNoteEditor(
-                    noteToEdit = note,
-                    projects = projectsWithStats.map { it.project },
-                    allTasks = allTasks,
-                    mainViewModel = mainViewModel,
-                    onBack = { activeReadNote = null },
-                    onSave = { title, content, projectId, taskId, colorHex, isPinned, reminderTimeMillis, reminderMode, isEncrypted ->
-                        mainViewModel.updateNote(
-                            note.note.copy(
-                                title = title, content = content, projectId = projectId, taskId = taskId,
-                                colorHex = colorHex, isPinned = isPinned, reminderTimeMillis = reminderTimeMillis,
-                                reminderMode = reminderMode, isEncrypted = isEncrypted
-                            )
-                        )
-                        activeReadNote = null
-                    },
-                    onDelete = { noteId -> mainViewModel.deleteNote(noteId); activeReadNote = null }
-                )
-            }
             editorProject != null -> {
                 val project = editorProject!!
                 val currentMilestones = milestones.filter { it.projectId == project.id }
@@ -399,14 +379,15 @@ fun ProjectsFeatureScreen(
                     allNotes = allNotes,
                     mainViewModel = mainViewModel,
                     onBack = { selectedProjectId = null },
-                    onEdit = { editorProject = selectedEntry.item.project; editorIsNew = false },
                     onOpenMenu = { menuProject = selectedEntry.item },
                     onUpdateProject = { mainViewModel.updateProject(it.project) },
+                    startTitleEditing = inlineTitleEditProjectId == selectedEntry.item.project.id,
+                    onTitleEditStarted = { inlineTitleEditProjectId = null },
                     onTaskStatusChange = onTaskStatusChange,
                     onEditTask = onEditTask,
                     onAddTask = { onAddNewTaskForProject(selectedEntry.item.project.id) },
                     onAddNote = { onAddNewNoteForProject(selectedEntry.item.project.id) },
-                    onOpenNote = { activeReadNote = it }
+                    onOpenNote = onOpenNote
                 )
             }
             else -> {
@@ -488,7 +469,10 @@ fun ProjectsFeatureScreen(
                 menuProject = null
                 when (action) {
                     ProjectMenuAction.COMPLETE -> mainViewModel.updateProject(project.copy(status = "DONE"))
-                    ProjectMenuAction.EDIT -> { editorProject = project; editorIsNew = false }
+                    ProjectMenuAction.EDIT -> {
+                        selectedProjectId = project.id
+                        inlineTitleEditProjectId = project.id
+                    }
                     ProjectMenuAction.PIN -> mainViewModel.updateProject(project.copy(isPinned = !project.isPinned))
                     ProjectMenuAction.DUPLICATE -> mainViewModel.saveProject(
                         project.copy(
@@ -925,7 +909,7 @@ private fun HealthTag(health: ProjectHealth, metrics: ProjectProductivityHelper.
 
 internal fun projectAccent(hex: String?): Color = hex?.let {
     runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
-} ?: NotesTokens.AccentBlue
+} ?: NotesTokens.TextPrimary
 
 private fun dayPosition(project: Project, elapsed: Float): String {
     val days = runCatching {

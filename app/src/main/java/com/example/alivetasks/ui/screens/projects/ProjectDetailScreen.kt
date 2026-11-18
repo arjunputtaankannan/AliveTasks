@@ -9,18 +9,23 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -28,9 +33,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
@@ -40,30 +47,43 @@ import androidx.compose.material.icons.filled.Scanner
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.R
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ProjectIcons
+import com.example.alivetasks.ui.common.ColorPickerTray
 import com.example.alivetasks.ui.screens.notes.NotesTokens
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
+import com.example.alivetasks.util.DateUtils
+
+private val ProjectRelatedListRowHeight = 64.dp
+private val ProjectRelatedGridRowHeight = 128.dp
 
 @Composable
 internal fun ProjectDetailScreen(
@@ -74,9 +94,10 @@ internal fun ProjectDetailScreen(
     allNotes: List<NoteWithRelatedNames>,
     mainViewModel: MainViewModel,
     onBack: () -> Unit,
-    onEdit: () -> Unit,
     onOpenMenu: () -> Unit,
     onUpdateProject: (ProjectWithStats) -> Unit,
+    startTitleEditing: Boolean = false,
+    onTitleEditStarted: () -> Unit = {},
     onTaskStatusChange: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddTask: () -> Unit,
@@ -88,14 +109,58 @@ internal fun ProjectDetailScreen(
     val context = LocalContext.current
     val attachments by remember(project.id, mainViewModel) { mainViewModel.observeProjectAttachments(project.id) }
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    var selectedTab by remember(project.id) { mutableStateOf("TASKS") }
+    val relatedLayout by mainViewModel.projectRelatedLayout.collectAsStateWithLifecycle()
+    var selectedTab by rememberSaveable(project.id) { mutableStateOf("TASKS") }
+    val tabSwipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val relatedRowCount = if (relatedLayout == "GRID") {
+        maxOf((tasks.size + 1) / 2, (notes.size + 1) / 2).coerceAtLeast(1)
+    } else {
+        maxOf(tasks.size, notes.size).coerceAtLeast(1)
+    }
+    val relatedRowHeight = if (relatedLayout == "GRID") ProjectRelatedGridRowHeight else ProjectRelatedListRowHeight
+    val relatedContentHeight = relatedRowHeight * relatedRowCount + 8.dp * (relatedRowCount - 1)
     var showStatusSheet by remember { mutableStateOf(false) }
     var showPrioritySheet by remember { mutableStateOf(false) }
+    var showColorPicker by remember { mutableStateOf(false) }
+    var showIconPicker by remember { mutableStateOf(false) }
+    var showDateRangePicker by remember { mutableStateOf(false) }
     var showMilestones by remember { mutableStateOf(false) }
     var showAttachments by remember { mutableStateOf(false) }
+    var linkTarget by remember { mutableStateOf<String?>(null) }
     var linkDialog by remember { mutableStateOf(false) }
     var linkValue by remember { mutableStateOf("") }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var editingTitle by remember(project.id) { mutableStateOf(false) }
+    var titleDraft by remember(project.id) { mutableStateOf(project.name) }
+    var editingDescription by remember(project.id) { mutableStateOf(false) }
+    var descriptionDraft by remember(project.id) { mutableStateOf(project.description.orEmpty()) }
+
+    fun saveProject(updated: com.example.alivetasks.data.model.Project) {
+        onUpdateProject(entry.item.copy(project = updated.copy(lastEditedTime = System.currentTimeMillis())))
+    }
+
+    LaunchedEffect(project.name) {
+        if (!editingTitle) titleDraft = project.name
+    }
+    LaunchedEffect(project.description) {
+        if (!editingDescription) descriptionDraft = project.description.orEmpty()
+    }
+    LaunchedEffect(startTitleEditing, project.id) {
+        if (startTitleEditing) {
+            titleDraft = project.name
+            editingTitle = true
+            onTitleEditStarted()
+        }
+    }
+    androidx.activity.compose.BackHandler(editingTitle || editingDescription) {
+        if (editingTitle) {
+            titleDraft = project.name
+            editingTitle = false
+        } else {
+            descriptionDraft = project.description.orEmpty()
+            editingDescription = false
+        }
+    }
 
     fun saveAttachment(kind: String, uri: Uri, name: String, size: Long? = null) {
         mainViewModel.saveProjectAttachment(
@@ -141,11 +206,11 @@ internal fun ProjectDetailScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     ProjectIconAction(Icons.Filled.ArrowBack, "Back", onBack)
                     Spacer(Modifier.weight(1f))
+                    ProjectColorAction(project.colorHex) { showColorPicker = true }
+                    Spacer(Modifier.width(8.dp))
                     ProjectIconAction(if (project.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, "${if (project.isPinned) "Unpin" else "Pin"} project") {
                         onUpdateProject(entry.item.copy(project = project.copy(isPinned = !project.isPinned)))
                     }
-                    Spacer(Modifier.width(8.dp))
-                    ProjectIconAction(Icons.Filled.Edit, "Edit project", onEdit)
                     Spacer(Modifier.width(8.dp))
                     ProjectIconAction(Icons.Filled.MoreVert, "Project actions", onOpenMenu)
                 }
@@ -155,27 +220,123 @@ internal fun ProjectDetailScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Surface(
-                            modifier = Modifier.size(50.dp),
+                            modifier = Modifier.size(50.dp).clip(RoundedCornerShape(15.dp)).clickable(onClickLabel = "Edit project icon") { showIconPicker = true },
                             shape = RoundedCornerShape(15.dp),
                             color = accent.copy(alpha = .14f),
                             border = BorderStroke(1.dp, accent.copy(alpha = .25f))
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Icon(ProjectIcons.getIcon(project.iconName, project.name, project.description), null, tint = accent, modifier = Modifier.size(25.dp))
                             }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(project.name, color = NotesTokens.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp, letterSpacing = (-.6).sp)
-                            project.description?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, color = NotesTokens.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            if (editingTitle) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    BasicTextField(
+                                        value = titleDraft,
+                                        onValueChange = { titleDraft = it },
+                                        modifier = Modifier.weight(1f),
+                                        textStyle = androidx.compose.ui.text.TextStyle(color = NotesTokens.TextPrimary, fontSize = 25.sp, lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-.6).sp),
+                                        cursorBrush = SolidColor(accent),
+                                        decorationBox = { inner -> Box { if (titleDraft.isBlank()) Text("Project name", color = NotesTokens.TextTertiary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold); inner() } }
+                                    )
+                                    ProjectInlineEditAction(
+                                        icon = Icons.Filled.Check,
+                                        label = "Save title",
+                                        accent = accent,
+                                        primary = true,
+                                        enabled = titleDraft.isNotBlank()
+                                    ) {
+                                        if (titleDraft.isNotBlank()) {
+                                            saveProject(project.copy(name = titleDraft.trim()))
+                                            editingTitle = false
+                                        }
+                                    }
+                                    ProjectInlineEditAction(Icons.Filled.Close, "Cancel title edit", accent) {
+                                        titleDraft = project.name
+                                        editingTitle = false
+                                    }
+                                }
+                            } else {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                    Text(project.name, color = NotesTokens.TextPrimary, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 29.sp, letterSpacing = (-.6).sp, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { titleDraft = project.name; editingTitle = true }, modifier = Modifier.size(30.dp).align(Alignment.Top)) {
+                                        Icon(Icons.Filled.Edit, "Edit project title", tint = NotesTokens.TextTertiary, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (editingDescription) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            BasicTextField(
+                                value = descriptionDraft,
+                                onValueChange = { descriptionDraft = it },
+                                modifier = Modifier.weight(1f),
+                                textStyle = androidx.compose.ui.text.TextStyle(color = NotesTokens.TextSecondary, fontSize = 12.sp, lineHeight = 17.sp),
+                                cursorBrush = SolidColor(accent),
+                                decorationBox = { inner -> Box { if (descriptionDraft.isBlank()) Text("Describe this project…", color = NotesTokens.TextTertiary, fontSize = 12.sp); inner() } }
+                            )
+                            ProjectInlineEditAction(
+                                icon = Icons.Filled.Check,
+                                label = "Save description",
+                                accent = accent,
+                                primary = true
+                            ) {
+                                saveProject(project.copy(description = descriptionDraft.trim().ifBlank { null }))
+                                editingDescription = false
+                            }
+                            ProjectInlineEditAction(Icons.Filled.Close, "Cancel description edit", accent) {
+                                descriptionDraft = project.description.orEmpty()
+                                editingDescription = false
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            Text(
+                                project.description?.takeIf { it.isNotBlank() } ?: "Add project description",
+                                color = if (project.description.isNullOrBlank()) NotesTokens.TextTertiary else NotesTokens.TextSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.weight(1f).clickable { descriptionDraft = project.description.orEmpty(); editingDescription = true }
+                            )
+                            IconButton(onClick = { descriptionDraft = project.description.orEmpty(); editingDescription = true }, modifier = Modifier.size(26.dp).align(Alignment.Top)) {
+                                Icon(Icons.Filled.Edit, "Edit project description", tint = NotesTokens.TextTertiary, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
                     Text("Created ${formatDate(project.createdTime)} · edited ${relativeTouched(project.lastEditedTime).removePrefix("touched ")}", color = NotesTokens.TextTertiary, fontSize = 10.5.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 2.dp)) {
-                        ClickableProjectChip(statusName(project.status), statusAccent(project.status), { showStatusSheet = true })
-                        ClickableProjectChip(priorityName(project.priority), priorityAccent(project.priority), { showPrioritySheet = true })
-                        if (project.isPinned) ClickableProjectChip("♥ Pinned", NotesTokens.HeartActive, {})
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Surface(
+                            Modifier.weight(2.2f).heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp))
+                                .clickable(onClickLabel = "Edit project dates") { showDateRangePicker = true },
+                            color = accent.copy(alpha = .12f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, accent.copy(alpha = .24f))
+                        ) {
+                            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Icon(Icons.Filled.CalendarMonth, null, tint = accent, modifier = Modifier.size(14.dp))
+                                Text(
+                                    if (project.startDate.isNullOrBlank() && project.endDate.isNullOrBlank()) "Pick date range" else "${project.startDate?.let(::fullDate) ?: "Start"} → ${project.endDate?.let(::fullDate) ?: "End"}",
+                                    color = NotesTokens.TextSecondary,
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        ClickableProjectChip(
+                            statusName(project.status), statusAccent(project.status),
+                            { showStatusSheet = true }, Modifier.weight(1f)
+                        )
+                        ClickableProjectChip(
+                            priorityName(project.priority), priorityAccent(project.priority),
+                            { showPrioritySheet = true }, Modifier.weight(.85f)
+                        )
                     }
                 }
             }
@@ -204,18 +365,15 @@ internal fun ProjectDetailScreen(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("MILESTONES ${entry.milestones.count { it.completedAt != null }}/${entry.milestones.size}", color = NotesTokens.TextTertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showMilestones = true }, contentPadding = PaddingValues(horizontal = 5.dp)) {
-                        Text(
-                            "${when {
-                                entry.milestones.size > 3 -> "View all"
-                                entry.milestones.any { it.completedAt == null } -> "Mark done"
-                                else -> "Manage"
-                            }}  ›",
-                            color = accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    ProjectSectionManageButton(
+                        label = when {
+                            entry.milestones.size > 3 -> "View all"
+                            entry.milestones.any { it.completedAt == null } -> "Mark done"
+                            else -> "Manage"
+                        },
+                        accent = accent,
+                        onClick = { showMilestones = true }
+                    )
                 }
                 if (entry.milestones.isNotEmpty()) {
                     LazyRow(
@@ -239,12 +397,13 @@ internal fun ProjectDetailScreen(
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("ATTACHMENTS ${attachments.size}", color = NotesTokens.TextTertiary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { showAttachments = true }, contentPadding = PaddingValues(horizontal = 5.dp)) { Text("Manage", color = NotesTokens.TextSecondary, fontSize = 11.sp) }
+                    ProjectSectionManageButton(label = "Manage", accent = accent) { showAttachments = true }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(attachments, key = { it.id }) { attachment ->
                         AttachmentTile(
-                            attachment,
+                            attachment = attachment,
+                            projectAccent = accent,
                             onClick = {
                                 val attachmentUri = Uri.parse(attachment.uriOrUrl)
                                 if (attachment.kind in setOf("PHOTO", "SCAN") && attachmentUri.scheme == "file") {
@@ -269,14 +428,14 @@ internal fun ProjectDetailScreen(
                     }
                     item {
                         Surface(
-                            modifier = Modifier.size(width = 78.dp, height = 62.dp).clip(RoundedCornerShape(12.dp)).clickable { showAttachments = true },
-                            color = NotesTokens.SurfaceRaised,
+                            modifier = Modifier.size(width = 88.dp, height = 72.dp).clip(RoundedCornerShape(12.dp)).clickable { showAttachments = true },
+                            color = accent.copy(alpha = .12f),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
+                            border = BorderStroke(1.dp, accent.copy(alpha = .28f))
                         ) {
                             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                Icon(Icons.Filled.Add, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(18.dp))
-                                Text("Add", color = NotesTokens.TextTertiary, fontSize = 9.sp)
+                                Icon(Icons.Filled.Add, null, tint = accent, modifier = Modifier.size(20.dp))
+                                Text("Add", color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -284,34 +443,176 @@ internal fun ProjectDetailScreen(
             }
 
             item {
-                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProjectTab("Tasks", tasks.size, selectedTab == "TASKS") { selectedTab = "TASKS" }
-                    ProjectTab("Notes", notes.size, selectedTab == "NOTES") { selectedTab = "NOTES" }
+                Row(
+                    Modifier.fillMaxWidth().height(64.dp).projectSectionSwipe(selectedTab, tabSwipeThresholdPx) { selectedTab = it },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ProjectTab("Tasks", tasks.size, selectedTab == "TASKS", accent) { selectedTab = "TASKS" }
+                    ProjectTab("Notes", notes.size, selectedTab == "NOTES", accent) { selectedTab = "NOTES" }
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = if (selectedTab == "TASKS") onAddTask else onAddNote, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Filled.Add, "Add ${selectedTab.lowercase().dropLast(1)}", tint = NotesTokens.TextSecondary, modifier = Modifier.size(19.dp))
+                    Row(
+                        Modifier.offset(y = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        ProjectRelatedLayoutButton(relatedLayout, mainViewModel::setProjectRelatedLayout)
+                        ProjectRelatedActionButton(
+                            contentDescription = if (selectedTab == "TASKS") "Add task" else "Add note",
+                            useDockAddIcon = true
+                        ) {
+                            if (selectedTab == "TASKS") onAddTask() else onAddNote()
+                        }
+                        ProjectRelatedActionButton(contentDescription = if (selectedTab == "TASKS") "Link task" else "Link note") {
+                            linkTarget = selectedTab
+                        }
                     }
                 }
                 HorizontalDivider(color = NotesTokens.Hairline, thickness = 1.dp)
             }
 
-            if (selectedTab == "TASKS") {
-                if (tasks.isEmpty()) item { EmptyDetailSection("No linked tasks", "Add a task or link an existing one.") }
-                items(tasks, key = { it.task.id }) { task ->
-                    ProjectTaskRow(
-                        task = task,
-                        onClick = { onEditTask(task) },
-                        onToggle = { onTaskStatusChange(task.task.id, task.task.status != "Done") }
-                    )
-                }
-            } else {
-                if (notes.isEmpty()) item { EmptyDetailSection("No linked notes", "Add a note or link an existing one.") }
-                items(notes, key = { it.note.id }) { note ->
-                    ProjectNoteRow(note, onClick = { onOpenNote(note) })
+            item {
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(relatedContentHeight)
+                        .projectSectionSwipe(selectedTab, tabSwipeThresholdPx) { selectedTab = it }
+                ) {
+                    if (selectedTab == "TASKS") {
+                        if (tasks.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                EmptyDetailSection("No linked tasks", "Add a task or link an existing one.")
+                            }
+                        } else if (relatedLayout == "GRID") {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                tasks.chunked(2).forEach { rowTasks ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ProjectTaskGridCard(
+                                            rowTasks[0],
+                                            onClick = { onEditTask(rowTasks[0]) },
+                                            onToggle = { onTaskStatusChange(rowTasks[0].task.id, rowTasks[0].task.status != "Done") },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (rowTasks.size > 1) {
+                                            ProjectTaskGridCard(
+                                                rowTasks[1],
+                                                onClick = { onEditTask(rowTasks[1]) },
+                                                onToggle = { onTaskStatusChange(rowTasks[1].task.id, rowTasks[1].task.status != "Done") },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        } else Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                tasks.forEach { task ->
+                                    ProjectTaskRow(
+                                        task = task,
+                                        onClick = { onEditTask(task) },
+                                        onToggle = { onTaskStatusChange(task.task.id, task.task.status != "Done") }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        if (notes.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                EmptyDetailSection("No linked notes", "Add a note or link an existing one.")
+                            }
+                        } else if (relatedLayout == "GRID") {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                notes.chunked(2).forEach { rowNotes ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ProjectNoteGridCard(rowNotes[0], onClick = { onOpenNote(rowNotes[0]) }, modifier = Modifier.weight(1f))
+                                        if (rowNotes.size > 1) {
+                                            ProjectNoteGridCard(rowNotes[1], onClick = { onOpenNote(rowNotes[1]) }, modifier = Modifier.weight(1f))
+                                        } else Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        } else {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                notes.forEach { note ->
+                                    ProjectNoteRow(note, onClick = { onOpenNote(note) })
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+    }
+
+    if (showColorPicker) {
+        ColorPickerTray(
+            title = "Project colour",
+            subtitle = "Sets the accent used for this project and its progress.",
+            selectedHex = project.colorHex,
+            previewTitle = project.name,
+            previewBody = project.description.orEmpty(),
+            onSelect = { color -> saveProject(project.copy(colorHex = color)); showColorPicker = false },
+            onDismiss = { showColorPicker = false },
+        )
+    }
+    if (showIconPicker) {
+        ProjectIconPickerSheet(
+            selected = project.iconName ?: ProjectIcons.ALL.first().id,
+            onDismiss = { showIconPicker = false },
+            onSelect = { icon -> saveProject(project.copy(iconName = icon)); showIconPicker = false }
+        )
+    }
+    if (showDateRangePicker) {
+        ProjectDateRangePickerDialog(
+            startDate = project.startDate,
+            endDate = project.endDate,
+            accent = accent,
+            onDismiss = { showDateRangePicker = false },
+            onApply = { start, end ->
+                saveProject(project.copy(startDate = start, endDate = end))
+                showDateRangePicker = false
+            },
+            onClear = {
+                saveProject(project.copy(startDate = null, endDate = null))
+                showDateRangePicker = false
+            }
+        )
+    }
+    when (linkTarget) {
+        "TASKS" -> ProjectLinkSelectionSheet(
+            title = "Link tasks",
+            subtitle = "Tasks remain in Tasks and count once toward progress.",
+            rows = allTasks.filter { it.task.projectId == null || it.task.projectId == project.id }
+                .map { it.task.id to it.task.taskName },
+            selected = tasks.mapTo(linkedSetOf()) { it.task.id },
+            onDismiss = { linkTarget = null },
+            onSelected = { selected ->
+                allTasks.filter { it.task.projectId == null || it.task.projectId == project.id }.forEach { task ->
+                    when {
+                        task.task.projectId == project.id && task.task.id !in selected -> mainViewModel.setTaskProject(task.task.id, null)
+                        task.task.projectId != project.id && task.task.id in selected -> mainViewModel.setTaskProject(task.task.id, project.id)
+                    }
+                }
+                linkTarget = null
+            }
+        )
+        "NOTES" -> ProjectLinkSelectionSheet(
+            title = "Link notes",
+            subtitle = "Notes remain in Notes; locked notes stay hidden in previews.",
+            rows = allNotes.filter { it.note.projectId == null || it.note.projectId == project.id }
+                .map { it.note.id to if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled" } },
+            selected = notes.mapTo(linkedSetOf()) { it.note.id },
+            onDismiss = { linkTarget = null },
+            onSelected = { selected ->
+                allNotes.filter { it.note.projectId == null || it.note.projectId == project.id }.forEach { note ->
+                    when {
+                        note.note.projectId == project.id && note.note.id !in selected -> mainViewModel.updateNote(note.note.copy(projectId = null))
+                        note.note.projectId != project.id && note.note.id in selected -> mainViewModel.updateNote(note.note.copy(projectId = project.id))
+                    }
+                }
+                linkTarget = null
+            }
+        )
+        else -> Unit
     }
 
     if (showStatusSheet) {
@@ -346,6 +647,8 @@ internal fun ProjectDetailScreen(
     }
     if (showAttachments) {
         AddProjectAttachmentSheet(
+            attachments = attachments,
+            onRemove = { mainViewModel.deleteProjectAttachment(it.id) },
             onDismiss = { showAttachments = false },
             onPhoto = { showAttachments = false; photoPicker.launch("image/*") },
             onFile = { showAttachments = false; filePicker.launch(arrayOf("*/*")) },
@@ -428,6 +731,61 @@ private fun ProjectValuePickerSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun ProjectDateRangePickerDialog(
+    startDate: String?,
+    endDate: String?,
+    accent: Color,
+    onDismiss: () -> Unit,
+    onApply: (String?, String?) -> Unit,
+    onClear: () -> Unit
+) {
+    val rangeState = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = DateUtils.parseUTCStringToMillis(startDate),
+        initialSelectedEndDateMillis = DateUtils.parseUTCStringToMillis(endDate)
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = NotesTokens.Surface,
+        shape = RoundedCornerShape(22.dp),
+        title = { Text("Project date range", color = NotesTokens.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+        text = {
+            Box(Modifier.fillMaxWidth().height(420.dp)) {
+                DateRangePicker(
+                    state = rangeState,
+                    modifier = Modifier.fillMaxSize(),
+                    title = null,
+                    headline = null,
+                    showModeToggle = false,
+                    colors = DatePickerDefaults.colors(
+                        containerColor = NotesTokens.Surface,
+                        selectedDayContainerColor = accent,
+                        selectedDayContentColor = NotesTokens.Background,
+                        todayDateBorderColor = accent
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onApply(
+                    DateUtils.formatMillisToUTCString(rangeState.selectedStartDateMillis),
+                    DateUtils.formatMillisToUTCString(rangeState.selectedEndDateMillis)
+                )
+            }) { Text("Apply", color = accent, fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = {
+            Row {
+                if (!startDate.isNullOrBlank() || !endDate.isNullOrBlank()) {
+                    TextButton(onClick = onClear) { Text("Clear", color = NotesTokens.TextSecondary) }
+                }
+                TextButton(onClick = onDismiss) { Text("Cancel", color = NotesTokens.TextSecondary) }
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun ProjectMilestonesSheet(
     projectId: String,
     milestones: List<ProjectMilestone>,
@@ -473,6 +831,9 @@ private fun ProjectMilestonesSheet(
                             mainViewModel.updateProjectMilestone(next.copy(position = milestone.position))
                         }
                     }, enabled = index < milestones.lastIndex, modifier = Modifier.size(32.dp)) { Icon(Icons.Filled.ArrowDownward, "Move down", tint = NotesTokens.TextTertiary, modifier = Modifier.size(16.dp)) }
+                    IconButton(onClick = { mainViewModel.deleteProjectMilestone(milestone.id) }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Filled.DeleteOutline, "Delete milestone", tint = NotesTokens.TextTertiary, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
             OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth().padding(top = 9.dp), shape = RoundedCornerShape(12.dp)) {
@@ -556,11 +917,35 @@ private fun AddMilestoneDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddProjectAttachmentSheet(onDismiss: () -> Unit, onPhoto: () -> Unit, onFile: () -> Unit, onLink: () -> Unit, onScan: () -> Unit) {
+private fun AddProjectAttachmentSheet(
+    attachments: List<ProjectAttachment>,
+    onRemove: (ProjectAttachment) -> Unit,
+    onDismiss: () -> Unit,
+    onPhoto: () -> Unit,
+    onFile: () -> Unit,
+    onLink: () -> Unit,
+    onScan: () -> Unit
+) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = NotesTokens.Surface, shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp), dragHandle = { FeatureHandle() }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 18.dp)) {
-            Text("Add attachment", color = NotesTokens.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("Project attachments", color = NotesTokens.TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Text("Files stay on this device · links preview inline", color = NotesTokens.TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 10.dp))
+            if (attachments.isNotEmpty()) {
+                Text("ATTACHED", color = NotesTokens.TextTertiary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 3.dp))
+                LazyColumn(Modifier.heightIn(max = 176.dp)) {
+                    items(attachments, key = { it.id }) { attachment ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(attachment.name, color = NotesTokens.TextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(attachment.kind.lowercase().replaceFirstChar(Char::uppercase), color = NotesTokens.TextTertiary, fontSize = 9.5.sp)
+                            IconButton(onClick = { onRemove(attachment) }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.Filled.Close, "Remove ${attachment.name}", tint = NotesTokens.TextTertiary, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+                HorizontalDivider(color = NotesTokens.Hairline, modifier = Modifier.padding(vertical = 7.dp))
+            }
+            Text("ADD", color = NotesTokens.TextTertiary, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 3.dp))
             AttachmentAction(Icons.Filled.Photo, "Photo", "From gallery · JPG, PNG, HEIC", NotesTokens.AccentBlue, onPhoto)
             AttachmentAction(Icons.Filled.Description, "File", "PDF, docs, anything", NotesTokens.HeartActive, onFile)
             AttachmentAction(Icons.Filled.Link, "Link", "Paste a URL · opens in browser", NotesTokens.AccentGreen, onLink)
@@ -579,12 +964,12 @@ private fun AttachmentAction(icon: androidx.compose.ui.graphics.vector.ImageVect
 }
 
 @Composable
-private fun ProjectTaskRow(task: TaskWithRelatedNames, onClick: () -> Unit, onToggle: () -> Unit) {
+private fun ProjectTaskRow(task: TaskWithRelatedNames, onClick: () -> Unit, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val done = task.task.status == "Done"
     val overdue = isOverdue(task)
     val priorityColor = priorityAccent(task.task.priority)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if (overdue) NotesTokens.HealthBehind.copy(alpha = .08f) else NotesTokens.Surface).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 6.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(if (overdue) NotesTokens.HealthBehind.copy(alpha = .08f) else NotesTokens.Surface).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -610,8 +995,8 @@ private fun ProjectTaskRow(task: TaskWithRelatedNames, onClick: () -> Unit, onTo
 }
 
 @Composable
-private fun ProjectNoteRow(note: NoteWithRelatedNames, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(NotesTokens.Surface).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun ProjectNoteRow(note: NoteWithRelatedNames, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(NotesTokens.Surface).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(shape = RoundedCornerShape(9.dp), color = NotesTokens.AccentBlue.copy(alpha = .12f), modifier = Modifier.size(30.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Description, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(16.dp)) } }
         Column(Modifier.weight(1f)) {
             Text(if (note.note.isEncrypted) "Locked note" else note.note.title.ifBlank { "Untitled" }, color = NotesTokens.TextPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -622,44 +1007,281 @@ private fun ProjectNoteRow(note: NoteWithRelatedNames, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AttachmentTile(attachment: ProjectAttachment, onClick: () -> Unit) {
-    Surface(Modifier.size(width = 78.dp, height = 62.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, NotesTokens.WhiteOverlay6)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            val (icon, accent) = when (attachment.kind) {
-                "PHOTO" -> Icons.Filled.Photo to NotesTokens.AccentBlue
-                "LINK" -> Icons.Filled.Link to NotesTokens.AccentGreen
-                "SCAN" -> Icons.Filled.Scanner to NotesTokens.AccentAmber
-                else -> Icons.Filled.InsertDriveFile to NotesTokens.HeartActive
+private fun ProjectTaskGridCard(
+    task: TaskWithRelatedNames,
+    onClick: () -> Unit,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val done = task.task.status == "Done"
+    val overdue = isOverdue(task)
+    val priorityColor = priorityAccent(task.task.priority)
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        modifier = modifier.heightIn(min = 112.dp).clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        color = if (overdue) NotesTokens.HealthBehind.copy(alpha = .08f) else NotesTokens.Surface
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onToggle, modifier = Modifier.size(27.dp)) {
+                    Icon(
+                        if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                        if (done) "Mark incomplete" else "Mark complete",
+                        tint = if (done) NotesTokens.AccentBlue else NotesTokens.TextTertiary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.width(3.dp).height(20.dp).clip(CircleShape).background(priorityColor))
             }
-            Icon(icon, null, tint = accent, modifier = Modifier.size(17.dp))
-            Text(attachment.name, color = NotesTokens.TextSecondary, fontSize = 8.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+            Text(
+                task.task.taskName,
+                color = if (done) NotesTokens.TextTertiary else NotesTokens.TextPrimary,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                when {
+                    overdue -> "Overdue · ${shortDate(task.task.dueEndDate ?: task.task.dueStartDate)}"
+                    !task.task.dueStartDate.isNullOrBlank() -> "${shortDate(task.task.dueStartDate)} · ${task.task.priority}"
+                    else -> task.task.priority
+                },
+                color = if (overdue) NotesTokens.HealthBehind else NotesTokens.TextTertiary,
+                fontSize = 9.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 @Composable
-private fun ProjectTab(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
-    Column(Modifier.widthIn(min = 76.dp).fillMaxHeight().clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-        Text("$label  $count", color = if (selected) NotesTokens.TextPrimary else NotesTokens.TextTertiary, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(bottom = 9.dp))
-        Box(Modifier.width(40.dp).height(2.dp).background(if (selected) NotesTokens.AccentBlue else Color.Transparent, CircleShape))
+private fun ProjectNoteGridCard(
+    note: NoteWithRelatedNames,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        modifier = modifier.heightIn(min = 112.dp).clip(shape).clickable(onClick = onClick),
+        shape = shape,
+        color = NotesTokens.Surface
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(Icons.Filled.Description, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(18.dp))
+            Text(
+                if (note.note.isEncrypted) "Locked note" else note.note.title.ifBlank { "Untitled" },
+                color = NotesTokens.TextPrimary,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                if (note.note.isEncrypted) "Hidden from preview" else note.note.content.take(72).replace('\n', ' '),
+                color = NotesTokens.TextTertiary,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
 @Composable
-private fun EmptyDetailSection(title: String, message: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun AttachmentTile(attachment: ProjectAttachment, projectAccent: Color, onClick: () -> Unit) {
+    Surface(Modifier.size(width = 88.dp, height = 72.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick), color = NotesTokens.SurfaceRaised, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, projectAccent.copy(alpha = .18f))) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            val icon = when (attachment.kind) {
+                "PHOTO" -> Icons.Filled.Photo
+                "LINK" -> Icons.Filled.Link
+                "SCAN" -> Icons.Filled.Scanner
+                else -> Icons.Filled.InsertDriveFile
+            }
+            Icon(icon, null, tint = projectAccent, modifier = Modifier.size(19.dp))
+            Text(attachment.name, color = NotesTokens.TextSecondary, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProjectTab(label: String, count: Int, selected: Boolean, accent: Color, onClick: () -> Unit) {
+    Column(Modifier.widthIn(min = 76.dp).fillMaxHeight().clickable(onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+        Text("$label  $count", color = if (selected) NotesTokens.TextPrimary else NotesTokens.TextTertiary, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(bottom = 9.dp))
+        Box(Modifier.width(40.dp).height(2.dp).background(if (selected) accent else Color.Transparent, CircleShape))
+    }
+}
+
+@Composable
+private fun ProjectSectionManageButton(label: String, accent: Color, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(9.dp)
+    Surface(
+        modifier = Modifier.clip(shape).clickable(onClick = onClick),
+        color = accent.copy(alpha = .12f),
+        shape = shape,
+        border = BorderStroke(1.dp, accent.copy(alpha = .24f))
+    ) {
+        Row(
+            Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(label, color = accent, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Filled.ArrowForward, contentDescription = null, tint = accent, modifier = Modifier.size(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProjectRelatedLayoutButton(layout: String, onLayoutChange: (String) -> Unit) {
+    val switchingToGrid = layout != "GRID"
+    val description = if (switchingToGrid) "Switch to grid view" else "Switch to list view"
+    val shape = RoundedCornerShape(8.dp)
+    Surface(
+        modifier = Modifier.size(30.dp).clip(shape)
+            .clickable(onClickLabel = description) {
+                onLayoutChange(if (switchingToGrid) "GRID" else "LIST")
+            },
+        shape = shape,
+        color = NotesTokens.SurfaceRaised,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (layout == "GRID") Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
+                contentDescription = description,
+                tint = NotesTokens.TextSecondary,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProjectRelatedActionButton(
+    contentDescription: String,
+    useDockAddIcon: Boolean = false,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Surface(
+        modifier = Modifier.size(30.dp).clip(shape)
+            .clickable(onClickLabel = contentDescription, onClick = onClick),
+        color = NotesTokens.SurfaceRaised,
+        shape = shape,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (useDockAddIcon) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_dock_sparkles),
+                    contentDescription = contentDescription,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(14.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Link,
+                    contentDescription = contentDescription,
+                    tint = NotesTokens.TextSecondary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.projectSectionSwipe(
+    selectedTab: String,
+    thresholdPx: Float,
+    onTabChange: (String) -> Unit
+): Modifier = pointerInput(selectedTab, thresholdPx) {
+    var dragDistance = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { dragDistance = 0f },
+        onHorizontalDrag = { _, dragAmount -> dragDistance += dragAmount },
+        onDragEnd = {
+            when {
+                selectedTab == "TASKS" && dragDistance < -thresholdPx -> onTabChange("NOTES")
+                selectedTab == "NOTES" && dragDistance > thresholdPx -> onTabChange("TASKS")
+            }
+        },
+        onDragCancel = { dragDistance = 0f }
+    )
+}
+
+@Composable
+private fun EmptyDetailSection(title: String, message: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(title, color = NotesTokens.TextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Text(message, color = NotesTokens.TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun ClickableProjectChip(label: String, accent: Color, onClick: () -> Unit) {
-    Surface(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick), color = accent.copy(alpha = .12f), shape = RoundedCornerShape(8.dp), border = BorderStroke(1.dp, accent.copy(alpha = .28f))) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.size(5.dp).background(accent, CircleShape))
-            Text(label, color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-            Text("⌄", color = accent, fontSize = 10.sp)
+private fun ClickableProjectChip(label: String, accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier.fillMaxWidth().heightIn(min = 34.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        color = accent.copy(alpha = .12f),
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = .28f))
+    ) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = accent, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ProjectInlineEditAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    accent: Color,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val actionSize = 36.dp
+    val shape = RoundedCornerShape(10.dp)
+    val container = if (primary) accent.copy(alpha = if (enabled) .18f else .08f) else NotesTokens.Surface
+    val tint = if (primary && enabled) accent else NotesTokens.TextSecondary
+    Surface(
+        modifier = Modifier.size(actionSize).clip(shape).clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
+        color = container,
+        shape = shape,
+        border = BorderStroke(1.dp, if (primary) accent.copy(alpha = if (enabled) .34f else .16f) else NotesTokens.WhiteOverlay6)
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProjectColorAction(colorHex: String?, onClick: () -> Unit) {
+    val swatch = colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: NotesTokens.SurfaceHigh
+    Surface(
+        Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).clickable(onClickLabel = "Change project colour", onClick = onClick),
+        color = NotesTokens.Surface,
+        shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, NotesTokens.WhiteOverlay6)
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(20.dp).clip(CircleShape).background(swatch).border(1.dp, NotesTokens.TextFaint.copy(alpha = .55f), CircleShape))
         }
     }
 }
@@ -731,6 +1353,7 @@ internal fun priorityName(priority: String?) = when (priority?.uppercase()) { "H
 internal fun priorityAccent(priority: String?) = when (priority?.uppercase()) { "HIGH" -> NotesTokens.PriorityHigh; "LOW" -> NotesTokens.PriorityLow; else -> NotesTokens.PriorityMedium }
 private fun isOverdue(task: TaskWithRelatedNames): Boolean = task.task.status != "Done" && (task.task.dueEndDate ?: task.task.dueStartDate)?.let { it < LocalDate.now().toString() } == true
 private fun shortDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).let { parsed -> "${parsed.month.name.take(3).lowercase().replaceFirstChar(Char::uppercase)} ${parsed.dayOfMonth}" } }.getOrDefault(it) } ?: ""
+private fun fullDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) }.getOrDefault(it) } ?: ""
 private fun formatDate(time: Long): String = runCatching { java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(time)) }.getOrDefault("")
 private fun displayName(context: android.content.Context, uri: Uri): String? = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 private fun displaySize(context: android.content.Context, uri: Uri): Long? = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null }

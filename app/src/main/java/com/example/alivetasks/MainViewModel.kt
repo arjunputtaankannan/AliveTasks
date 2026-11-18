@@ -233,6 +233,7 @@ class MainViewModel @Inject constructor(
     val notesSort: StateFlow<String> = settingsRepository.notesSortFlow
     val notesNewestFirst: StateFlow<Boolean> = settingsRepository.notesNewestFirstFlow
     val notesLayout: StateFlow<String> = settingsRepository.notesLayoutFlow
+    val projectRelatedLayout: StateFlow<String> = settingsRepository.projectRelatedLayoutFlow
     val notesQuickFilter: StateFlow<String> = settingsRepository.notesQuickFilterFlow
     val recentNoteSearches: StateFlow<List<String>> = settingsRepository.recentNoteSearchesFlow
 
@@ -256,6 +257,7 @@ class MainViewModel @Inject constructor(
     fun setNotesSort(sort: String) = settingsRepository.updateNotesSort(sort)
     fun setNotesNewestFirst(newestFirst: Boolean) = settingsRepository.updateNotesNewestFirst(newestFirst)
     fun setNotesLayout(layout: String) = settingsRepository.updateNotesLayout(layout)
+    fun setProjectRelatedLayout(layout: String) = settingsRepository.updateProjectRelatedLayout(layout)
     fun setNotesQuickFilter(filter: String) = settingsRepository.updateNotesQuickFilter(filter)
 
     fun addRecentNoteSearch(query: String) = settingsRepository.addRecentNoteSearch(query)

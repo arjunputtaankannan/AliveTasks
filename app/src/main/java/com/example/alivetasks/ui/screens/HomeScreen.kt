@@ -26,7 +26,6 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.home.*
-import com.example.alivetasks.ui.screens.notes.FullScreenNoteEditor
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -38,6 +37,7 @@ import java.util.Locale
 fun HomeScreen(
     mainViewModel: MainViewModel,
     onNavigateToTab: (String) -> Unit,
+    onOpenNote: (NoteWithRelatedNames) -> Unit,
     onAddNewTask: () -> Unit,
     onAddNewTaskForProject: ((String) -> Unit)? = null,
     onEditTask: (TaskWithRelatedNames) -> Unit
@@ -54,7 +54,6 @@ fun HomeScreen(
 
     var showAddHabitDialog by remember { mutableStateOf(false) }
     var showRescheduleGame by remember { mutableStateOf(false) }
-    var activeReadNote by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
     var selectedProjectForDetails by remember { mutableStateOf<ProjectWithStats?>(null) }
 
     val userName by mainViewModel.userName.collectAsStateWithLifecycle()
@@ -106,49 +105,6 @@ fun HomeScreen(
         habits.count { it.lastCompletionDate == todayDateStr }
     }
     val bestHabitStreak = remember(habits) { habits.maxOfOrNull { it.streak } ?: 0 }
-
-    LaunchedEffect(activeReadNote) {
-        mainViewModel.setTabFullscreenOpen(activeReadNote != null)
-    }
-
-    if (activeReadNote != null) {
-        val projectsList = remember(projectsWithStats) { projectsWithStats.map { it.project } }
-        FullScreenNoteEditor(
-            noteToEdit = activeReadNote,
-            projects = projectsList,
-            allTasks = allTasks,
-            mainViewModel = mainViewModel,
-            onBack = {
-                activeReadNote = null
-                mainViewModel.setTabFullscreenOpen(false)
-            },
-            onSave = { title, content, projId, taskId, colorHex, isPinned, reminderTimeMillis, reminderMode, isEncrypted ->
-                if (activeReadNote != null) {
-                    mainViewModel.updateNote(
-                        activeReadNote!!.note.copy(
-                            title = title,
-                            content = content,
-                            projectId = projId,
-                            taskId = taskId,
-                            colorHex = colorHex,
-                            isPinned = isPinned,
-                            reminderTimeMillis = reminderTimeMillis,
-                            reminderMode = reminderMode,
-                            isEncrypted = isEncrypted
-                        )
-                    )
-                }
-                activeReadNote = null
-                mainViewModel.setTabFullscreenOpen(false)
-            },
-            onDelete = { noteId ->
-                mainViewModel.deleteNote(noteId)
-                activeReadNote = null
-                mainViewModel.setTabFullscreenOpen(false)
-            }
-        )
-        return
-    }
 
     Column(
         modifier = Modifier
@@ -353,7 +309,7 @@ fun HomeScreen(
         // ── RECENT NOTES ───────────────────────────────────────────────────
         HomeRecentNotesSection(
             notes = recentNotes,
-            onNoteClick = { note -> activeReadNote = note },
+            onNoteClick = onOpenNote,
             onTogglePin = { noteId, isPinned -> mainViewModel.toggleNotePinned(noteId, isPinned) },
             onSeeAllNotes = { onNavigateToTab(MainViewModel.ENTITY_NOTES) }
         )
@@ -396,7 +352,7 @@ fun HomeScreen(
             },
             onOpenNote = { note ->
                 selectedProjectForDetails = null
-                activeReadNote = note
+                onOpenNote(note)
             },
             onStartFocus = { task ->
                 selectedProjectForDetails = null

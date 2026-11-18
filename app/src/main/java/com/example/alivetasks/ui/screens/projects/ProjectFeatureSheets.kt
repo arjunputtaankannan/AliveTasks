@@ -207,7 +207,7 @@ internal fun ProjectActionSheet(
             Text("$taskCount ${if (taskCount == 1) "task" else "tasks"} · manage this project", color = NotesTokens.TextTertiary, fontSize = 11.sp, modifier = Modifier.padding(bottom = 8.dp))
             Text("ORGANISE", style = sectionStyle(), modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
             ProjectActionRow("Mark complete", "Sets status to Done · keeps tasks and notes", NotesTokens.AccentGreen, onClick = { onAction(ProjectMenuAction.COMPLETE) })
-            ProjectActionRow("Edit project", "Name, status, colour, timeline", NotesTokens.TextSecondary, onClick = { onAction(ProjectMenuAction.EDIT) })
+            ProjectActionRow("Edit project", "Edit its details inline", NotesTokens.TextSecondary, onClick = { onAction(ProjectMenuAction.EDIT) })
             ProjectActionRow(if (project.isPinned) "Remove from top" else "Pin to top", if (project.isPinned) "Pinned" else "Keeps this goal easy to find", NotesTokens.HeartActive, onClick = { onAction(ProjectMenuAction.PIN) })
             ProjectActionRow("Duplicate", "Creates a separate goal; tasks stay linked once", NotesTokens.TextSecondary, onClick = { onAction(ProjectMenuAction.DUPLICATE) })
             Text("SHARE", style = sectionStyle(), modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
