@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.theme.AppTheme
 
 @Composable
@@ -65,7 +66,7 @@ fun DailySummaryCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = colors.cardBackground,
         border = colors.cardBorder,
         shadowElevation = if (colors.isDark) 0.dp else 1.5.dp

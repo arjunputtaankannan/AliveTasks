@@ -91,27 +91,27 @@ val LightAppColors = AppColors(
 
 val DarkAppColors = AppColors(
     isDark = true,
-    screenBackground = DarkBackground,  // Deep Slate #1F1E23
-    cardBackground = DarkSurface,       // Dark Slate #28272D
-    cardSurfaceSubtle = Color(0xFF383742),
-    cardBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
-    textPrimary = DarkOnBackground,     // Crisp Light #F3F3F5
-    textSecondary = DarkOnSurfaceVariant, // Muted Slate #A1A0A9
-    textMuted = Color(0xFF76757F),
-    circleButtonBackground = Color(0xFF28272D),
-    circleButtonBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+    screenBackground = DarkBackground,
+    cardBackground = DarkSurface,
+    cardSurfaceSubtle = DarkSurfaceVariant,
+    cardBorder = BorderStroke(1.dp, Color(0xFF26262E)),
+    textPrimary = DarkOnBackground,
+    textSecondary = DarkOnSurfaceVariant,
+    textMuted = Color(0xFF71717C),
+    circleButtonBackground = DarkSurface,
+    circleButtonBorder = BorderStroke(1.dp, Color(0xFF26262E)),
     circleButtonTint = Color.White,
     actionPillBackground = Color.White, // Signature pure white capsule in Dark theme
     actionPillContent = Color(0xFF19191C), // Inverted dark charcoal on white capsule
     actionPillMutedContent = Color(0xFF5A5862),
     actionPillSubtleBadgeBg = Color(0xFF151418).copy(alpha = 0.12f),
     actionPillSubtleBadgeText = Color(0xFF151418),
-    secondaryPillBackground = Color(0xFF28272D),
-    secondaryPillBorder = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+    secondaryPillBackground = DarkSurface,
+    secondaryPillBorder = BorderStroke(1.dp, Color(0xFF26262E)),
     secondaryPillText = Color(0xFFF3F3F5),
     secondaryPillTextMuted = Color(0xFFA1A0A9),
     dashedBorderColor = Color.White.copy(alpha = 0.22f),
-    dividerColor = Color.White.copy(alpha = 0.08f)
+    dividerColor = Color(0xFF26262E)
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightAppColors }
@@ -139,7 +139,7 @@ fun buildAppColorScheme(isDark: Boolean): ColorScheme {
             onBackground = DarkOnBackground,
             surface = DarkSurface,
             onSurface = DarkOnSurface,
-            surfaceVariant = Color(0xFF383742),
+            surfaceVariant = DarkSurfaceVariant,
             onSurfaceVariant = DarkOnSurfaceVariant,
             outline = Color.White.copy(alpha = 0.15f),
             error = Color(0xFFF87171),
@@ -196,7 +196,9 @@ fun AliveTasksTheme(
         SideEffect {
             val window = (view.context as Activity).window
             window.statusBarColor = colorScheme.background.toArgb()
-            window.navigationBarColor = colorScheme.surface.toArgb()
+            // Keep the system navigation strip on its original dark surface. The app's
+            // shared Notes surface changed, but that should not recolor the device bar.
+            window.navigationBarColor = (if (darkTheme) Color(0xFF28272D) else colorScheme.surface).toArgb()
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !darkTheme
             controller.isAppearanceLightNavigationBars = !darkTheme

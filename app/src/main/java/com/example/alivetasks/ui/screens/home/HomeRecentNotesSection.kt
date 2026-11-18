@@ -5,7 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
-import com.example.alivetasks.ui.NoteCardItem
+import com.example.alivetasks.ui.screens.notes.NotesNoteCard
 
 @Composable
 fun HomeRecentNotesSection(
@@ -31,19 +31,23 @@ fun HomeRecentNotesSection(
             val rightNotes = previewNotes.filterIndexed { i, _ -> i % 2 != 0 }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 leftNotes.forEach { n ->
-                    NoteCardItem(
-                        noteWithRelated = n,
-                        onTogglePin = { id, p -> onTogglePin(id, p) },
-                        onClick = { onNoteClick(n) }
+                    NotesNoteCard(
+                        item = n,
+                        selected = false,
+                        onClick = { onNoteClick(n) },
+                        onLongPress = { onNoteClick(n) },
+                        onFavorite = { onTogglePin(n.note.id, !n.note.isPinned) }
                     )
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 rightNotes.forEach { n ->
-                    NoteCardItem(
-                        noteWithRelated = n,
-                        onTogglePin = { id, p -> onTogglePin(id, p) },
-                        onClick = { onNoteClick(n) }
+                    NotesNoteCard(
+                        item = n,
+                        selected = false,
+                        onClick = { onNoteClick(n) },
+                        onLongPress = { onNoteClick(n) },
+                        onFavorite = { onTogglePin(n.note.id, !n.note.isPinned) }
                     )
                 }
             }

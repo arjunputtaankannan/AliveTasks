@@ -44,48 +44,32 @@ fun HomeInboxAttentionSection(
         // Section Header with Needs Attention Badge
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    "Inbox • Needs Attention",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = colors.textPrimary
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFF59E0B).copy(alpha = 0.18f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.4f))
-                ) {
-                    Text(
-                        text = "${inboxTasks.size}",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFF59E0B),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
+            Text(
+                "Inbox • Needs Attention",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    letterSpacing = (-0.3).sp
+                ),
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = colors.cardSurfaceSubtle,
-                border = colors.cardBorder
+                shape = RoundedCornerShape(9.dp),
+                color = Color(0xFFF59E0B).copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f))
             ) {
                 Text(
-                    text = "Configure",
+                    text = inboxTasks.size.toString(),
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textSecondary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFF59E0B),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }
@@ -262,12 +246,13 @@ private fun InboxAttentionCard(
             ) {
                 // Unassigned / Inbox Pill
                 Surface(
+                    modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(8.dp),
                     color = colors.cardSurfaceSubtle,
                     border = colors.cardBorder
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -281,7 +266,9 @@ private fun InboxAttentionCard(
                             text = item.projectName ?: "Unassigned (Inbox)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = colors.textSecondary
+                            color = colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -298,23 +285,24 @@ private fun InboxAttentionCard(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFFF59E0B),
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 7.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.weight(1f))
-
                 // Quick "Schedule Today" action chip
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.actionPillBackground,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onScheduleToday() }
+                        .widthIn(min = 78.dp)
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable { onScheduleToday() },
+                    shape = RoundedCornerShape(9.dp),
+                    color = colors.actionPillBackground,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -328,7 +316,8 @@ private fun InboxAttentionCard(
                             text = "Today",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = colors.actionPillContent
+                            color = colors.actionPillContent,
+                            maxLines = 1
                         )
                     }
                 }

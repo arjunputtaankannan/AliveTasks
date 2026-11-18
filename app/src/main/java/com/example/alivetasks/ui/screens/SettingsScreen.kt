@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.theme.AppColors
 import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.ui.theme.ThemePreference
@@ -115,50 +116,61 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(colors.screenBackground)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(horizontal = NotesTokens.PageHorizontal, vertical = NotesTokens.Space12),
+        verticalArrangement = Arrangement.spacedBy(NotesTokens.Space14)
     ) {
         // --- Header with Back Button ---
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space12)
         ) {
-            Box(
+            Surface(
+                shape = RoundedCornerShape(NotesTokens.Space12),
+                color = colors.circleButtonBackground,
+                border = colors.circleButtonBorder,
                 modifier = Modifier
-                    .size(38.dp)
-                    .background(colors.cardSurfaceSubtle, CircleShape)
-                    .clip(CircleShape)
-                    .clickable { mainViewModel.selectEntityType(MainViewModel.ENTITY_HOME) },
-                contentAlignment = Alignment.Center
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(NotesTokens.Space12))
+                    .clickable { mainViewModel.selectEntityType(MainViewModel.ENTITY_HOME) }
             ) {
-                Icon(
-                    imageVector = ModernIcons.ArrowLeft,
-                    contentDescription = "Back to Home",
-                    tint = colors.textPrimary,
-                    modifier = Modifier.size(18.dp)
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = ModernIcons.ArrowLeft,
+                        contentDescription = "Back to Home",
+                        tint = colors.circleButtonTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Settings",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "Profile, appearance, and data",
+                    fontSize = 12.5.sp,
+                    color = colors.textSecondary
                 )
             }
-            Text(
-                text = "Settings",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.5).sp,
-                color = colors.textPrimary
-            )
         }
 
-        // --- 1. INSTAGRAM / GOOGLE PROFILE HEADER CARD ---
+        // --- PROFILE SUMMARY ---
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(NotesTokens.CardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
             border = colors.cardBorder
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Top row: Avatar + Name & Info
                 Row(
@@ -169,13 +181,13 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     // Profile Avatar Container with Unclipped Edit Badge
                     Box(
                         modifier = Modifier
-                            .size(78.dp)
+                            .size(68.dp)
                             .clickable { showEditProfileDialog = true }
                     ) {
-                        // Avatar Circle (72dp)
+                        // Avatar with a small edit affordance.
                         Box(
                             modifier = Modifier
-                                .size(72.dp)
+                                .size(62.dp)
                                 .align(Alignment.Center)
                                 .clip(CircleShape)
                                 .background(colors.cardSurfaceSubtle)
@@ -185,7 +197,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                             if (currentUserName.isNotBlank()) {
                                 Text(
                                     text = currentUserName.trim().take(1).uppercase(),
-                                    fontSize = 28.sp,
+                                fontSize = 24.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.textPrimary
                                 )
@@ -194,7 +206,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                     imageVector = Icons.Default.Person,
                                     contentDescription = "Profile Avatar",
                                     tint = colors.textSecondary,
-                                    modifier = Modifier.size(36.dp)
+                                    modifier = Modifier.size(30.dp)
                                 )
                             }
                         }
@@ -202,7 +214,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         // Prominent, unclipped edit pencil badge at bottom right
                         Box(
                             modifier = Modifier
-                                .size(26.dp)
+                                .size(23.dp)
                                 .align(Alignment.BottomEnd)
                                 .background(colors.actionPillBackground, CircleShape)
                                 .border(2.dp, colors.cardBackground, CircleShape),
@@ -212,7 +224,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                 imageVector = ModernIcons.PenNib,
                                 contentDescription = "Edit Profile",
                                 tint = colors.actionPillContent,
-                                modifier = Modifier.size(13.dp)
+                                modifier = Modifier.size(12.dp)
                             )
                         }
                     }
@@ -228,7 +240,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         ) {
                             Text(
                                 text = if (currentUserName.isNotBlank()) currentUserName else "Alive User",
-                                fontSize = 20.sp,
+                        fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.textPrimary,
                                 maxLines = 1,
@@ -282,40 +294,9 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     }
                 }
 
-                // Edit Profile Button (Instagram profile style)
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(CircleShape)
-                        .clickable { showEditProfileDialog = true },
-                    shape = CircleShape,
-                    color = colors.secondaryPillBackground,
-                    border = colors.secondaryPillBorder
-                ) {
-                    Row(
-                        modifier = Modifier.padding(vertical = 10.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = ModernIcons.PenNib,
-                            contentDescription = null,
-                            tint = colors.textPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Edit Profile Name",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.textPrimary
-                        )
-                    }
-                }
-
                 HorizontalDivider(color = colors.dividerColor)
 
-                // 3-Column Profile Stats Strip (Instagram style: Tasks Done | Projects | Storage)
+                // Compact profile stats strip: tasks, projects, and local storage.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -365,23 +346,17 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         }
 
         // --- 2. APPEARANCE & DISPLAY ---
-        Text(
-            text = "APPEARANCE & DISPLAY",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-            color = colors.textMuted
-        )
+        SettingsSectionLabel("APPEARANCE & DISPLAY", colors)
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(NotesTokens.CardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
             border = colors.cardBorder
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Theme Mode Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -451,7 +426,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .background(colors.cardSurfaceSubtle, CircleShape),
+                                .background(colors.cardSurfaceSubtle, RoundedCornerShape(11.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -499,7 +474,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .background(colors.cardSurfaceSubtle, CircleShape),
+                                .background(colors.cardSurfaceSubtle, RoundedCornerShape(11.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -547,23 +522,17 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         }
 
         // --- 3. DATA & BACKUP ---
-        Text(
-            text = "DATA & BACKUP",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-            color = colors.textMuted
-        )
+        SettingsSectionLabel("DATA & BACKUP", colors)
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(NotesTokens.CardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
             border = colors.cardBorder
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Primary: Encrypted Vault
                 Row(
@@ -573,7 +542,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .background(colors.cardSurfaceSubtle, CircleShape),
+                            .background(colors.cardSurfaceSubtle, RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -607,13 +576,13 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 vaultPassphraseInput = ""
                                 vaultErrorMessage = null
                                 showExportVaultDialog = true
                             },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.actionPillBackground
                     ) {
                         Row(
@@ -641,11 +610,11 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 vaultFilePicker.launch("*/*")
                             },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.secondaryPillBackground,
                         border = colors.secondaryPillBorder
                     ) {
@@ -691,7 +660,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 coroutineScope.launch {
                                     isProcessingExport = true
@@ -706,7 +675,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                     }
                                 }
                             },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.secondaryPillBackground,
                         border = colors.secondaryPillBorder
                     ) {
@@ -730,12 +699,12 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 restoreJsonInput = ""
                                 showRestoreDialog = true
                             },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.secondaryPillBackground,
                         border = colors.secondaryPillBorder
                     ) {
@@ -764,7 +733,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 coroutineScope.launch {
                                     try {
@@ -776,7 +745,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                     }
                                 }
                             },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.secondaryPillBackground,
                         border = colors.secondaryPillBorder
                     ) {
@@ -794,7 +763,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 coroutineScope.launch {
                                     try {
@@ -806,7 +775,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                                     }
                                 }
                             },
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = colors.secondaryPillBackground,
                         border = colors.secondaryPillBorder
                     ) {
@@ -840,7 +809,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .background(colors.cardSurfaceSubtle, CircleShape),
+                                .background(colors.cardSurfaceSubtle, RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -866,7 +835,7 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = if (trashCount > 0) colors.actionPillBackground else colors.secondaryPillBackground,
                         border = if (trashCount > 0) null else colors.secondaryPillBorder
                     ) {
@@ -894,22 +863,16 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
         }
 
         // --- 4. ABOUT & SYSTEM INFO ---
-        Text(
-            text = "SYSTEM & ABOUT",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-            color = colors.textMuted
-        )
+        SettingsSectionLabel("SYSTEM & ABOUT", colors)
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
+            shape = RoundedCornerShape(NotesTokens.CardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
             border = colors.cardBorder
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
@@ -1376,6 +1339,17 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
             }
         )
     }
+}
+
+@Composable
+private fun SettingsSectionLabel(title: String, colors: AppColors) {
+    Text(
+        text = title,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        color = colors.textMuted
+    )
 }
 
 @Composable

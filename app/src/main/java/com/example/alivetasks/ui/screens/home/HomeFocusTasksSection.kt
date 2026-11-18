@@ -26,6 +26,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -36,8 +37,6 @@ import kotlin.math.roundToInt
 @Composable
 fun HomeFocusTasksSection(
     activeTodayTasks: List<TaskWithRelatedNames>,
-    todayDate: LocalDate,
-    todayDateStr: String,
     onAddNewTask: () -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onCheckTask: (taskId: String) -> Unit,
@@ -66,8 +65,6 @@ fun HomeFocusTasksSection(
                 displayedFocusTasks.forEach { taskWithRelated ->
                     HomeFocusTaskCard(
                         task = taskWithRelated,
-                        todayDate = todayDate,
-                        todayDateStr = todayDateStr,
                         onCheck = { onCheckTask(taskWithRelated.task.id) },
                         onClick = { onEditTask(taskWithRelated) },
                         onFocus = { onFocusTask(taskWithRelated) }
@@ -107,8 +104,6 @@ fun HomeFocusTasksSection(
 @Composable
 fun HomeFocusTaskCard(
     task: TaskWithRelatedNames,
-    todayDate: LocalDate,
-    todayDateStr: String,
     onCheck: () -> Unit,
     onClick: () -> Unit,
     onFocus: () -> Unit
@@ -186,7 +181,7 @@ fun OvercrossedTasksCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = if (colors.isDark) Color(0xFF332014) else Color(0xFFFFF7ED),
         border = BorderStroke(
             1.dp,
@@ -567,7 +562,7 @@ fun RescheduleGameDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(NotesTokens.CardRadius),
                             color = colors.cardSurfaceSubtle,
                             border = borderHighlight,
                             shadowElevation = 6.dp,

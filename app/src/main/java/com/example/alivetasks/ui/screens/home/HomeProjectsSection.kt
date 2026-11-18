@@ -51,6 +51,7 @@ import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
 import com.example.alivetasks.ui.screens.TaskSheetContent
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.screens.projects.ProjectHealth
 import com.example.alivetasks.ui.screens.projects.ProjectProductivityHelper
 import com.example.alivetasks.ui.theme.AppTheme
@@ -94,19 +95,22 @@ fun HomeProjectsSection(
             onAction = onSeeAllClick
         )
 
-        LazyHorizontalGrid(
-            state = projGridState,
-            rows = GridCells.Fixed(projGridRows),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(projGridHeight),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 0.dp)
-        ) {
-            items(projectsWithStats, key = { it.project.id }) { item ->
-                ProjectMiniCard(item = item) {
-                    onProjectClick(item)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val miniCardWidth = ((maxWidth - 10.dp).coerceAtLeast(0.dp) / 2).coerceAtLeast(120.dp)
+            LazyHorizontalGrid(
+                state = projGridState,
+                rows = GridCells.Fixed(projGridRows),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(projGridHeight),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 0.dp)
+            ) {
+                items(projectsWithStats, key = { it.project.id }) { item ->
+                    ProjectMiniCard(item = item, cardWidth = miniCardWidth) {
+                        onProjectClick(item)
+                    }
                 }
             }
         }
@@ -152,6 +156,7 @@ fun HomeProjectsSection(
 @Composable
 fun ProjectMiniCard(
     item: ProjectWithStats,
+    cardWidth: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit
 ) {
     val colors = AppTheme.colors
@@ -165,11 +170,11 @@ fun ProjectMiniCard(
 
     Surface(
         modifier = Modifier
-            .width(172.dp)
+            .width(cardWidth)
             .height(86.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(NotesTokens.CardRadius))
             .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = colors.cardBackground,
         border = colors.cardBorder,
         shadowElevation = if (colors.isDark) 0.dp else 1.dp

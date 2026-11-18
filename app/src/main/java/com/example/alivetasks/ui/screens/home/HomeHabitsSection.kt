@@ -141,25 +141,29 @@ fun HomeHabitsSection(
                 }
             }
 
-            LazyHorizontalGrid(
-                state = habitGridState,
-                rows = GridCells.Fixed(gridRows),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(gridHeight),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = 0.dp)
-            ) {
-                items(sortedHabits, key = { it.id }) { habit ->
-                    val isDone = habit.lastCompletionDate == todayDateStr
-                    HabitCompactCard(
-                        habit = habit,
-                        isDone = isDone,
-                        todayStr = todayDateStr,
-                        onCheck = { onToggleCompletion(habit.id, !isDone) },
-                        onDetail = { selectedHabit = habit }
-                    )
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compactCardWidth = ((maxWidth - 10.dp).coerceAtLeast(0.dp) / 2).coerceAtLeast(120.dp)
+                LazyHorizontalGrid(
+                    state = habitGridState,
+                    rows = GridCells.Fixed(gridRows),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(gridHeight),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 0.dp)
+                ) {
+                    items(sortedHabits, key = { it.id }) { habit ->
+                        val isDone = habit.lastCompletionDate == todayDateStr
+                        HabitCompactCard(
+                            habit = habit,
+                            isDone = isDone,
+                            todayStr = todayDateStr,
+                            cardWidth = compactCardWidth,
+                            onCheck = { onToggleCompletion(habit.id, !isDone) },
+                            onDetail = { selectedHabit = habit }
+                        )
+                    }
                 }
             }
 
@@ -227,6 +231,7 @@ fun HabitCompactCard(
     habit: Habit,
     isDone: Boolean,
     todayStr: String,
+    cardWidth: androidx.compose.ui.unit.Dp = 176.dp,
     onCheck: () -> Unit,
     onDetail: () -> Unit
 ) {
@@ -267,11 +272,11 @@ fun HabitCompactCard(
 
     Surface(
         modifier = Modifier
-            .width(176.dp)
+            .width(cardWidth)
             .height(118.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onDetail() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = colors.cardBackground,
         border = if (isDone)
             BorderStroke(1.2.dp, Color(0xFF10B981).copy(alpha = if (colors.isDark) 0.55f else 0.45f))

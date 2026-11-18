@@ -312,7 +312,9 @@ fun AppBottomBar(
                 ),
             shape = RoundedCornerShape(22.dp),
             color = dockBgColor,
-            tonalElevation = 6.dp,
+            // Keep the dock's explicit Notes surface color. Material tonal elevation
+            // applies an overlay when this matches colorScheme.surface.
+            tonalElevation = 0.dp,
             shadowElevation = 16.dp,
             border = androidx.compose.foundation.BorderStroke(
                 width = 1.dp,

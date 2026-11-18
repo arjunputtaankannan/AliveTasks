@@ -192,7 +192,11 @@ private fun NoteCardFooter(item: NoteWithRelatedNames) {
     val note = item.note
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         note.reminderTimeMillis?.let { reminder ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
+            Row(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space2)
+            ) {
                 Icon(reminderNoteIcon(note.reminderMode), null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space10))
                 Text(
                     reminder.toShortNoteDate(),
@@ -200,12 +204,20 @@ private fun NoteCardFooter(item: NoteWithRelatedNames) {
                     fontSize = NotesTokens.TimestampSize,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Clip
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(Modifier.width(NotesTokens.Space6))
+        } ?: run {
+            Spacer(Modifier.weight(1f))
         }
-        Spacer(Modifier.weight(1f))
-        Text(note.lastEditedTime.toRelativeNoteTime(), color = NotesTokens.TextTertiary, fontSize = NotesTokens.TimestampSize, maxLines = 1, softWrap = false)
+        Text(
+            note.lastEditedTime.toRelativeNoteTime(),
+            color = NotesTokens.TextTertiary,
+            fontSize = NotesTokens.TimestampSize,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

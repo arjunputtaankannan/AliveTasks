@@ -33,13 +33,13 @@ fun HomeDashedOpenSlotCard(
             .dashedBorder(
                 width = 1.5.dp,
                 color = colors.dashedBorderColor,
-                cornerRadius = 20.dp,
+                cornerRadius = 16.dp,
                 dashLength = 7.dp,
                 gapLength = 5.dp
             )
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color.Transparent
     ) {
         Row(

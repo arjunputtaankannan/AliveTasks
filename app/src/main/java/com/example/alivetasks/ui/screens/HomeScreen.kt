@@ -4,10 +4,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +25,7 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.home.*
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -77,13 +77,13 @@ fun HomeScreen(
     val allScheduledTodayTasks = remember(todayTasks, allTasks, todayDateStr) {
         (todayTasks + allTasks.filter { it.task.dueStartDate == todayDateStr }).distinctBy { it.task.id }
     }
-    val todayCompletedTasks by derivedStateOf {
+    val todayCompletedTasks = remember(allScheduledTodayTasks) {
         allScheduledTodayTasks.count { it.task.status == UiConstants.TaskStatus.DONE }
     }
-    val todayTotalTasks by derivedStateOf { allScheduledTodayTasks.size }
+    val todayTotalTasks = allScheduledTodayTasks.size
 
     // Today's Focus strictly focuses on tasks scheduled for Today:
-    val activeTodayTasks by derivedStateOf {
+    val activeTodayTasks = remember(allScheduledTodayTasks) {
         allScheduledTodayTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
     }
 
@@ -106,59 +106,49 @@ fun HomeScreen(
     }
     val bestHabitStreak = remember(habits) { habits.maxOfOrNull { it.streak } ?: 0 }
 
-    Column(
+    LazyColumn(
+        state = rememberLazyListState(),
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.screenBackground)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .background(colors.screenBackground),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // ── EDITORIAL HEADER ──────────────────────────────────────────────
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = greeting,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 28.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = displayDateStr,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 13.5.sp
-                    ),
-                    color = colors.textSecondary
-                )
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-
+        item(key = "home_header") {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 3.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Settings Circular Button
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = greeting,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 30.sp,
+                            letterSpacing = (-0.5).sp
+                        ),
+                        color = colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = displayDateStr,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.5.sp
+                        ),
+                        color = colors.textSecondary
+                    )
+                }
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(14.dp),
                     color = colors.circleButtonBackground,
                     border = colors.circleButtonBorder,
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
+                        .padding(start = 10.dp)
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable { onNavigateToTab(MainViewModel.ENTITY_SETTINGS) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -166,155 +156,165 @@ fun HomeScreen(
                             imageVector = ModernIcons.RoundedSettings,
                             contentDescription = "Settings",
                             tint = colors.circleButtonTint,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                 }
             }
         }
 
-        // ── HERO PROGRESS CARD ─────────────────────────────────────────────
-        DailySummaryCard(
-            todayCompletedTasks = todayCompletedTasks,
-            todayTotalTasks = todayTotalTasks,
-            habitsDoneToday = habitsDoneToday,
-            totalHabits = habits.size,
-            overdueCount = overdueTasks.size,
-            bestStreak = bestHabitStreak,
-            onNavigateToTasks = { onNavigateToTab(MainViewModel.ENTITY_TODOS) }
-        )
+        item(key = "daily_summary") {
+            DailySummaryCard(
+                todayCompletedTasks = todayCompletedTasks,
+                todayTotalTasks = todayTotalTasks,
+                habitsDoneToday = habitsDoneToday,
+                totalHabits = habits.size,
+                overdueCount = overdueTasks.size,
+                bestStreak = bestHabitStreak,
+                onNavigateToTasks = { onNavigateToTab(MainViewModel.ENTITY_TODOS) }
+            )
+        }
 
-        // ── OVERDUE BANNER ─────────────────────────────────────────────────
         if (overdueTasks.isNotEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = if (colors.isDark) Color(0xFF2C1E20) else Color(0xFFFEF2F2),
-                border = BorderStroke(
-                    1.dp,
-                    if (colors.isDark) Color(0xFFEF4444).copy(alpha = 0.35f) else Color(0xFFFCA5A5).copy(alpha = 0.55f)
-                ),
-                shadowElevation = if (colors.isDark) 0.dp else 1.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            item(key = "overdue_tasks") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(NotesTokens.CardRadius),
+                    color = if (colors.isDark) Color(0xFF2C1E20) else Color(0xFFFEF2F2),
+                    border = BorderStroke(
+                        1.dp,
+                        if (colors.isDark) Color(0xFFEF4444).copy(alpha = 0.35f) else Color(0xFFFCA5A5).copy(alpha = 0.55f)
+                    ),
+                    shadowElevation = if (colors.isDark) 0.dp else 1.dp
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(0xFFEF4444).copy(alpha = 0.14f),
-                            modifier = Modifier.size(36.dp)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = ModernIcons.Zap,
-                                    contentDescription = null,
-                                    tint = Color(0xFFEF4444),
-                                    modifier = Modifier.size(16.dp)
+                            Surface(
+                                shape = RoundedCornerShape(11.dp),
+                                color = Color(0xFFEF4444).copy(alpha = 0.14f),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = ModernIcons.Zap,
+                                        contentDescription = null,
+                                        tint = Color(0xFFEF4444),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "${overdueTasks.size} overdue task${if (overdueTasks.size != 1) "s" else ""}",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (colors.isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    "Tap to reschedule to today",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                        Column {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = colors.actionPillBackground,
+                            modifier = Modifier
+                                .padding(start = 10.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showRescheduleGame = true }
+                        ) {
                             Text(
-                                "${overdueTasks.size} overdue task${if (overdueTasks.size != 1) "s" else ""}",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (colors.isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                            )
-                            Text(
-                                "Tap to reschedule to today",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
+                                "Reschedule",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.actionPillContent,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                             )
                         }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = colors.actionPillBackground,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { showRescheduleGame = true }
-                    ) {
-                        Text(
-                            "Reschedule",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.actionPillContent,
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                        )
                     }
                 }
             }
         }
 
-        // ── OVERCROSSED TASKS (Rescheduled >3 Times) ───────────────────────
         if (overcrossedTasks.isNotEmpty()) {
-            OvercrossedTasksCard(
-                tasks = overcrossedTasks,
-                onRescheduleToday = { t -> mainViewModel.rescheduleTask(t.task.id, todayDateStr) },
-                onEdit = { t -> onEditTask(t) },
-                onDelete = { t -> mainViewModel.deleteTask(t.task.id) }
-            )
-        }
-
-        // ── INBOX • NEEDS ATTENTION (Config & Setup Section) ───────────────
-        if (inboxAttentionTasks.isNotEmpty()) {
-            HomeInboxAttentionSection(
-                inboxTasks = inboxAttentionTasks,
-                onScheduleToday = { taskId -> mainViewModel.rescheduleTask(taskId, todayDateStr) },
-                onStatusToggle = { taskId, isDone -> mainViewModel.updateTaskStatus(taskId, isDone) },
-                onEditTask = { task -> onEditTask(task) },
-                onStartFocus = { task -> mainViewModel.setActiveFocusTask(task) }
-            )
-        }
-
-        // ── DAILY HABITS ───────────────────────────────────────────────────
-        HomeHabitsSection(
-            habits = habits,
-            todayDateStr = todayDateStr,
-            onAddHabitClick = { showAddHabitDialog = true },
-            onToggleCompletion = { habitId, isDone ->
-                mainViewModel.updateHabitCompletionStatus(habitId, isDone)
-            },
-            onDeleteHabit = { habit ->
-                mainViewModel.deleteHabit(habit)
+            item(key = "overcrossed_tasks") {
+                OvercrossedTasksCard(
+                    tasks = overcrossedTasks,
+                    onRescheduleToday = { t -> mainViewModel.rescheduleTask(t.task.id, todayDateStr) },
+                    onEdit = { t -> onEditTask(t) },
+                    onDelete = { t -> mainViewModel.deleteTask(t.task.id) }
+                )
             }
-        )
+        }
 
-        // ── TODAY'S FOCUS ──────────────────────────────────────────────────
-        HomeFocusTasksSection(
-            activeTodayTasks = activeTodayTasks,
-            todayDate = todayDate,
-            todayDateStr = todayDateStr,
-            onAddNewTask = onAddNewTask,
-            onEditTask = onEditTask,
-            onCheckTask = { taskId -> mainViewModel.updateTaskStatus(taskId, true) },
-            onFocusTask = { task -> mainViewModel.setActiveFocusTask(task) },
-            onViewAllTasks = { onNavigateToTab(MainViewModel.ENTITY_TODOS) }
-        )
+        if (inboxAttentionTasks.isNotEmpty()) {
+            item(key = "inbox_attention") {
+                HomeInboxAttentionSection(
+                    inboxTasks = inboxAttentionTasks,
+                    onScheduleToday = { taskId -> mainViewModel.rescheduleTask(taskId, todayDateStr) },
+                    onStatusToggle = { taskId, isDone -> mainViewModel.updateTaskStatus(taskId, isDone) },
+                    onEditTask = { task -> onEditTask(task) },
+                    onStartFocus = { task -> mainViewModel.setActiveFocusTask(task) }
+                )
+            }
+        }
 
-        // ── ACTIVE PROJECTS ────────────────────────────────────────────────
-        HomeProjectsSection(
-            projectsWithStats = projectsWithStats,
-            onProjectClick = { item -> selectedProjectForDetails = item },
-            onSeeAllClick = { onNavigateToTab(MainViewModel.ENTITY_PROJECTS) }
-        )
+        item(key = "daily_habits") {
+            HomeHabitsSection(
+                habits = habits,
+                todayDateStr = todayDateStr,
+                onAddHabitClick = { showAddHabitDialog = true },
+                onToggleCompletion = { habitId, isDone -> mainViewModel.updateHabitCompletionStatus(habitId, isDone) },
+                onDeleteHabit = { habit -> mainViewModel.deleteHabit(habit) }
+            )
+        }
 
-        // ── RECENT NOTES ───────────────────────────────────────────────────
-        HomeRecentNotesSection(
-            notes = recentNotes,
-            onNoteClick = onOpenNote,
-            onTogglePin = { noteId, isPinned -> mainViewModel.toggleNotePinned(noteId, isPinned) },
-            onSeeAllNotes = { onNavigateToTab(MainViewModel.ENTITY_NOTES) }
-        )
+        item(key = "todays_focus") {
+            HomeFocusTasksSection(
+                activeTodayTasks = activeTodayTasks,
+                onAddNewTask = onAddNewTask,
+                onEditTask = onEditTask,
+                onCheckTask = { taskId -> mainViewModel.updateTaskStatus(taskId, true) },
+                onFocusTask = { task -> mainViewModel.setActiveFocusTask(task) },
+                onViewAllTasks = { onNavigateToTab(MainViewModel.ENTITY_TODOS) }
+            )
+        }
 
-        Spacer(modifier = Modifier.height(110.dp))
+        if (projectsWithStats.isNotEmpty()) {
+            item(key = "active_projects") {
+                HomeProjectsSection(
+                    projectsWithStats = projectsWithStats,
+                    onProjectClick = { item -> selectedProjectForDetails = item },
+                    onSeeAllClick = { onNavigateToTab(MainViewModel.ENTITY_PROJECTS) }
+                )
+            }
+        }
+
+        if (recentNotes.isNotEmpty()) {
+            item(key = "recent_notes") {
+                HomeRecentNotesSection(
+                    notes = recentNotes,
+                    onNoteClick = onOpenNote,
+                    onTogglePin = { noteId, isPinned -> mainViewModel.toggleNotePinned(noteId, isPinned) },
+                    onSeeAllNotes = { onNavigateToTab(MainViewModel.ENTITY_NOTES) }
+                )
+            }
+        }
     }
 
     // ── PROJECT DETAIL BOTTOM SHEET ────────────────────────────────────────
