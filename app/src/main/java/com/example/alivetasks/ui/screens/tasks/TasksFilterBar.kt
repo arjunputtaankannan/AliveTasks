@@ -52,12 +52,11 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun TasksSearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.fillMaxWidth().height(NotesTokens.Space46),
+        modifier = modifier.fillMaxWidth().height(NotesTokens.Space46).clickable(onClick = onOpenSearch),
         color = NotesTokens.Surface,
         shape = RoundedCornerShape(NotesTokens.Space16)
     ) {
@@ -67,25 +66,7 @@ fun TasksSearchField(
             horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9)
         ) {
             Icon(Icons.Filled.Search, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space17))
-            Box(Modifier.weight(1f)) {
-                if (query.isBlank()) Text("Search tasks", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type13)
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    cursorBrush = SolidColor(NotesTokens.TextPrimary),
-                    textStyle = androidx.compose.ui.text.TextStyle(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type13),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            if (query.isNotBlank()) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Clear search",
-                    tint = NotesTokens.TextTertiary,
-                    modifier = Modifier.size(NotesTokens.Space18).clickable { onQueryChange("") }
-                )
-            }
+            Text("Search tasks, notes, projects", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type13, modifier = Modifier.weight(1f))
         }
     }
 }

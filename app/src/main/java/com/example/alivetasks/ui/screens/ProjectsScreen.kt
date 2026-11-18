@@ -18,6 +18,7 @@ fun ProjectsScreen(
     onOpenNote: (NoteWithRelatedNames) -> Unit,
     onAddNewTaskForProject: (projectId: String) -> Unit,
     onAddNewNoteForProject: (projectId: String) -> Unit,
+    onOpenGlobalSearch: () -> Unit = {},
     initialAddProject: Boolean = false,
     onAddProjectHandled: () -> Unit = {}
 ) {
@@ -31,6 +32,7 @@ fun ProjectsScreen(
         onOpenNote = onOpenNote,
         onAddNewTaskForProject = onAddNewTaskForProject,
         onAddNewNoteForProject = onAddNewNoteForProject,
+        onOpenGlobalSearch = onOpenGlobalSearch,
         initialAddProject = initialAddProject,
         onAddProjectHandled = onAddProjectHandled
     )

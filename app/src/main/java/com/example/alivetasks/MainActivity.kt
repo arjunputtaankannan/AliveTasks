@@ -83,6 +83,7 @@ import com.example.alivetasks.ui.screens.SettingsScreen
 import com.example.alivetasks.ui.screens.TrashScreen
 import com.example.alivetasks.ui.screens.TaskSheetContent
 import com.example.alivetasks.ui.screens.TasksScreen
+import com.example.alivetasks.ui.common.GlobalSearchRequest
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.QuickActionWidgetProvider
 import com.example.alivetasks.widget.TaskWidgetProvider
@@ -558,6 +559,8 @@ fun MainScreen(
     var initialAddNoteProjectId by remember { mutableStateOf<String?>(null) }
     var initialNoteToOpenInNotes by remember { mutableStateOf<NoteWithRelatedNames?>(null) }
     var noteReturnRoute by remember { mutableStateOf<String?>(null) }
+    var globalSearchRequest by remember { mutableStateOf<GlobalSearchRequest?>(null) }
+    var globalSearchRequestId by remember { mutableLongStateOf(0L) }
     var initialAddProjectForProjectsScreen by remember { mutableStateOf(false) }
     var autoFocusQuickTask by remember { mutableStateOf(false) }
     var autoFocusQuickNote by remember { mutableStateOf(false) }
@@ -641,6 +644,22 @@ fun MainScreen(
         val targetIndex = bottomNavRoutes.indexOf(route)
         if (targetIndex >= 0) pagerState.requestScrollToPage(targetIndex)
         mainViewModel.selectEntityType(route)
+    }
+    val openGlobalSearch: (String) -> Unit = { originRoute ->
+        globalSearchRequestId += 1
+        globalSearchRequest = GlobalSearchRequest(
+            id = globalSearchRequestId,
+            originRoute = originRoute,
+            preferredRoute = if (originRoute == MainViewModel.ENTITY_CALENDAR) MainViewModel.ENTITY_TODOS else originRoute
+        )
+        mainViewModel.setGlobalSearchQuery("")
+        mainViewModel.selectEntityType(MainViewModel.ENTITY_NOTES)
+    }
+    val closeGlobalSearch: () -> Unit = {
+        val originRoute = globalSearchRequest?.originRoute ?: MainViewModel.ENTITY_HOME
+        globalSearchRequest = null
+        mainViewModel.setGlobalSearchQuery("")
+        mainViewModel.selectEntityType(originRoute)
     }
     fun openNoteInNotesTab(note: NoteWithRelatedNames, returnRoute: String) {
         noteReturnRoute = returnRoute
@@ -738,9 +757,10 @@ fun MainScreen(
                             }
                             showTaskBottomSheet = true
                         },
-                        onEditTask = onEditTaskLambda
+                        onEditTask = onEditTaskLambda,
+                        onOpenGlobalSearch = { openGlobalSearch(MainViewModel.ENTITY_CALENDAR) }
                     )
-                    MainViewModel.ENTITY_SETTINGS -> SettingsScreen(mainViewModel)
+                    MainViewModel.ENTITY_SETTINGS -> SettingsScreen(mainViewModel, onOpenSearch = { openGlobalSearch(MainViewModel.ENTITY_SETTINGS) })
                     MainViewModel.ENTITY_TRASH -> TrashScreen(
                         mainViewModel = mainViewModel,
                         onBack = { mainViewModel.selectEntityType(MainViewModel.ENTITY_SETTINGS) }
@@ -758,6 +778,7 @@ fun MainScreen(
                                 0 -> HomeScreen(
                                     mainViewModel = mainViewModel,
                                     onNavigateToTab = selectMainTab,
+                                    onOpenSearch = { openGlobalSearch(MainViewModel.ENTITY_HOME) },
                                     onOpenNote = openNoteFromHome,
                                     onAddNewTask = onAddTaskLambda,
                                     onAddNewTaskForProject = { projId ->
@@ -774,6 +795,7 @@ fun MainScreen(
                                     onTaskStatusChange = onTaskStatusChangeLambda,
                                     onEditTask = onEditTaskLambda,
                                     onAddTaskClicked = onAddTaskLambda,
+                                    onOpenSearch = { openGlobalSearch(MainViewModel.ENTITY_TODOS) },
                                     onAddNewTaskForDate = { date, hourStr ->
                                         taskToEdit = null
                                         presetDateForNewTask = date.toString()
@@ -809,6 +831,7 @@ fun MainScreen(
                                             initialAddNoteForNotesScreen = true
                                             selectMainTab(MainViewModel.ENTITY_NOTES)
                                         },
+                                        onOpenGlobalSearch = { openGlobalSearch(MainViewModel.ENTITY_PROJECTS) },
                                         initialAddProject = initialAddProjectForProjectsScreen,
                                         onAddProjectHandled = { initialAddProjectForProjectsScreen = false }
                                     )
@@ -830,6 +853,8 @@ fun MainScreen(
                                         quickAddSubmitAction = submitAction
                                     },
                                     initialNoteToOpen = initialNoteToOpenInNotes,
+                                    externalSearchRequest = globalSearchRequest,
+                                    onExternalSearchBack = closeGlobalSearch,
                                     onExternalNoteBack = {
                                         val returnRoute = noteReturnRoute
                                         noteReturnRoute = null

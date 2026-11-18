@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.NoteWithRelatedNames
+import com.example.alivetasks.ui.text.highlightSearchMatches
 
 @Composable
 fun NotesSurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -136,7 +137,8 @@ fun NotesNoteRow(
     onLongPress: () -> Unit,
     onFavorite: () -> Unit,
     modifier: Modifier = Modifier,
-    previewText: String? = null
+    previewText: String? = null,
+    highlightQuery: String = ""
 ) {
     val note = item.note
     val cardColorHex = note.colorHex
@@ -156,7 +158,20 @@ fun NotesNoteRow(
       ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (note.isEncrypted) note.maskedTitle() else note.title.ifBlank { "Untitled" }, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type14, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(
+                    highlightSearchMatches(
+                        if (note.isEncrypted) note.maskedTitle() else note.title.ifBlank { "Untitled" },
+                        highlightQuery,
+                        NotesTokens.SearchMatch.copy(alpha = .86f),
+                        NotesTokens.Background
+                    ),
+                    color = NotesTokens.TextPrimary,
+                    fontSize = NotesTokens.Type14,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
                     IconButton(onClick = onFavorite, modifier = Modifier.size(NotesTokens.Space24)) {
                     Icon(if (note.isPinned) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (note.isPinned) "Remove from favorites" else "Add to favorites", tint = heartTint, modifier = Modifier.size(NotesTokens.Space14))
@@ -174,7 +189,19 @@ fun NotesNoteRow(
             } else {
                 val preview = previewText ?: remember(note.content) { note.content.cleanNotePreview() }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
-                    Text(preview.ifBlank { "Empty note" }, color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(
+                        highlightSearchMatches(
+                            preview.ifBlank { "Empty note" },
+                            highlightQuery,
+                            NotesTokens.SearchMatch.copy(alpha = .86f),
+                            NotesTokens.Background
+                        ),
+                        color = NotesTokens.TextSecondary,
+                        fontSize = NotesTokens.BodySize,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 if (item.projectName != null || item.taskName != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                     item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }

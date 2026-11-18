@@ -149,6 +149,8 @@ import com.example.alivetasks.ui.screens.notes.NoteReminderScheduleDialog
 import com.example.alivetasks.ui.screens.notes.*
 import com.example.alivetasks.ui.screens.home.ProjectDetailSheet
 import com.example.alivetasks.ui.common.ColorPickerTray
+import com.example.alivetasks.ui.common.GlobalSearchRequest
+import com.example.alivetasks.ui.common.UnifiedSearchScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -176,22 +178,19 @@ private class NotesDisplayKey(
     val panelFilters: Set<String>,
     val projectFilters: Set<String>,
     val activeFilter: String,
-    val query: String,
     val sort: String,
-    val newestFirst: Boolean,
-    val page: NotesPage,
-    val unlockedIds: Set<String>
+    val newestFirst: Boolean
 ) {
     fun matches(other: NotesDisplayKey): Boolean = source === other.source &&
         panelFilters == other.panelFilters && projectFilters == other.projectFilters &&
-        activeFilter == other.activeFilter && query == other.query && sort == other.sort &&
-        newestFirst == other.newestFirst && page == other.page && unlockedIds == other.unlockedIds
+        activeFilter == other.activeFilter && sort == other.sort &&
+        newestFirst == other.newestFirst
 
     override fun equals(other: Any?): Boolean = other is NotesDisplayKey && matches(other)
 
     override fun hashCode(): Int = listOf(
-        System.identityHashCode(source), panelFilters, projectFilters, activeFilter, query,
-        sort, newestFirst, page, unlockedIds
+        System.identityHashCode(source), panelFilters, projectFilters, activeFilter,
+        sort, newestFirst
     ).hashCode()
 }
 
@@ -229,7 +228,9 @@ fun NotesTabScreen(
     onAutoFocusHandled: () -> Unit = {},
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> },
     initialNoteToOpen: NoteWithRelatedNames? = null,
-    onExternalNoteBack: () -> Unit = {}
+    onExternalNoteBack: () -> Unit = {},
+    externalSearchRequest: GlobalSearchRequest? = null,
+    onExternalSearchBack: () -> Unit = {}
 ) {
     MaterialTheme(colorScheme = darkColorScheme(
         primary = NotesTokens.TextPrimary,
@@ -243,7 +244,7 @@ fun NotesTabScreen(
         outline = NotesTokens.TextTertiary,
         error = NotesTokens.Destructive
     )) {
-        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, initialProjectId, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged, initialNoteToOpen, onExternalNoteBack)
+        NotesTabContent(mainViewModel, projects, allTasks, initialAddNote, initialProjectId, onClearInitialAddNote, autoFocusQuickAdd, onAutoFocusHandled, onQuickAddStateChanged, initialNoteToOpen, onExternalNoteBack, externalSearchRequest, onExternalSearchBack)
     }
 }
 
@@ -260,7 +261,9 @@ private fun NotesTabContent(
     onAutoFocusHandled: () -> Unit,
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit,
     initialNoteToOpen: NoteWithRelatedNames?,
-    onExternalNoteBack: () -> Unit
+    onExternalNoteBack: () -> Unit,
+    externalSearchRequest: GlobalSearchRequest?,
+    onExternalSearchBack: () -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -268,8 +271,8 @@ private fun NotesTabContent(
     val notesFeed by mainViewModel.notesFeed.collectAsStateWithLifecycle()
     val notes = notesFeed.notes
     val notesLoaded = notesFeed.loaded
-    val query by mainViewModel.noteSearchQuery.collectAsStateWithLifecycle()
-    val recentSearches by mainViewModel.recentNoteSearches.collectAsStateWithLifecycle()
+    val query by mainViewModel.globalSearchQuery.collectAsStateWithLifecycle()
+    val recentSearches by mainViewModel.recentSearches.collectAsStateWithLifecycle()
     val panelFilters by mainViewModel.notesPanelFilters.collectAsStateWithLifecycle()
     val panelProjectFilters by mainViewModel.notesPanelProjectFilters.collectAsStateWithLifecycle()
     val savedSort by mainViewModel.notesSort.collectAsStateWithLifecycle()
@@ -318,6 +321,8 @@ private fun NotesTabContent(
     var editorReminderMode by remember { mutableStateOf(ReminderManager.MODE_NOTIFICATION) }
     var pickerReturnPage by remember { mutableStateOf(NotesPage.DETAIL) }
     var searchLoading by remember { mutableStateOf(false) }
+    var searchReturnPage by remember { mutableStateOf<NotesPage?>(null) }
+    var activeExternalSearchId by remember { mutableStateOf<Long?>(null) }
     var selectedTaskDetails by remember { mutableStateOf<TaskWithRelatedNames?>(null) }
     var selectedProjectDetails by remember { mutableStateOf<ProjectWithStats?>(null) }
     val projectsWithStats by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
@@ -341,7 +346,7 @@ private fun NotesTabContent(
         }
     }
     val displayKey = NotesDisplayKey(
-        notes, panelFilters, panelProjectFilters, activeFilter, query, sort, newestFirst, page, unlockedIds
+        notes, panelFilters, panelProjectFilters, activeFilter, sort, newestFirst
     )
     val displayState by produceState(initialValue = NotesDisplayState(), displayKey) {
         val calculated = withContext(Dispatchers.Default) {
@@ -350,11 +355,6 @@ private fun NotesTabContent(
                 (activeFilter != "Favorites" || item.note.isPinned) &&
                     ((activeFilter != "Vault" && activeFilter != "Locked") || item.note.isEncrypted) &&
                     (activeFilter != "Reminders" || item.note.reminderTimeMillis != null)
-            }
-            val q = query.trim()
-            if (q.length >= 2 && page == NotesPage.SEARCH_RESULTS) visible = visible.filter {
-                (!it.note.isEncrypted || unlockedIds.contains(it.note.id)) &&
-                    (it.note.title.contains(q, true) || it.note.content.contains(q, true) || it.projectName?.contains(q, true) == true)
             }
             // Keep favorites grouped first to match Room's initial query order.
             val pinned = visible.filter { it.note.isPinned }
@@ -382,6 +382,11 @@ private fun NotesTabContent(
         } else page = NotesPage.DETAIL
     }
     fun closeDetail() {
+        searchReturnPage?.let { returnPage ->
+            searchReturnPage = null
+            page = returnPage
+            return
+        }
         val wasOpenedFromAnotherTab = openedNoteFallback != null
         openedNoteFallback = null
         if (wasOpenedFromAnotherTab) onExternalNoteBack() else page = NotesPage.GRID
@@ -390,6 +395,24 @@ private fun NotesTabContent(
         val requestedNote = initialNoteToOpen ?: return@LaunchedEffect
         openedNoteFallback = requestedNote
         openItem(requestedNote)
+    }
+    LaunchedEffect(externalSearchRequest?.id) {
+        val request = externalSearchRequest
+        if (request == null) {
+            if (activeExternalSearchId != null) {
+                activeExternalSearchId = null
+                mainViewModel.setGlobalSearchQuery("")
+                searchReturnPage = null
+                page = NotesPage.GRID
+            }
+            return@LaunchedEffect
+        }
+        if (request.originRoute == MainViewModel.ENTITY_NOTES) return@LaunchedEffect
+        activeExternalSearchId = request.id
+        openedNoteFallback = null
+        mainViewModel.setGlobalSearchQuery(request.initialQuery)
+        activeFilter = "All"
+        page = if (request.initialQuery.isBlank()) NotesPage.SEARCH_START else NotesPage.SEARCH_RESULTS
     }
     fun openProjectPicker() { pickerReturnPage = page; page = NotesPage.PROJECT_PICKER }
     fun openTaskPicker() { if (page == NotesPage.DETAIL) editorTaskIds = currentNote?.linkedTaskIds().orEmpty().toSet(); pickerQuery = ""; pickerReturnPage = page; page = NotesPage.TASK_PICKER }
@@ -555,7 +578,11 @@ private fun NotesTabContent(
     BackHandler(page != NotesPage.GRID && page != NotesPage.LIST && selectedTaskDetails == null && selectedProjectDetails == null) {
         when (page) {
             NotesPage.TASK_PICKER, NotesPage.PROJECT_PICKER -> page = pickerReturnPage
-            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS, NotesPage.SELECT -> page = NotesPage.GRID
+            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS -> {
+                if (externalSearchRequest != null && externalSearchRequest.originRoute != MainViewModel.ENTITY_NOTES) onExternalSearchBack()
+                else { mainViewModel.setGlobalSearchQuery(""); page = NotesPage.GRID }
+            }
+            NotesPage.SELECT -> page = NotesPage.GRID
             NotesPage.DETAIL -> closeDetail()
             NotesPage.EDITOR, NotesPage.LOCKED -> closeEditor()
             else -> page = NotesPage.DETAIL
@@ -609,8 +636,8 @@ private fun NotesTabContent(
                 // background filter/sort pass are ready. Otherwise the empty state can
                 // flash between skeletons and the first visible cards.
                 isLoading = !notesLoaded || !displayReady,
-                onQueryChange = { mainViewModel.setSearchQuery(it) },
-                onSearch = { mainViewModel.setSearchQuery(""); page = NotesPage.SEARCH_START },
+                onQueryChange = { mainViewModel.setGlobalSearchQuery(it) },
+                onSearch = { mainViewModel.setGlobalSearchQuery(""); page = NotesPage.SEARCH_START },
                 onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
                 onFilterMenu = { showSort = true },
                 onOpen = ::openItem,
@@ -619,29 +646,37 @@ private fun NotesTabContent(
                 onCreate = { startEditor() },
                 onRecentOpen = { item -> openItem(item) }
             )
-            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS -> NotesSearch(
-                page = page,
+            NotesPage.SEARCH_START, NotesPage.SEARCH_RESULTS -> UnifiedSearchScreen(
                 query = query,
                 recentSearches = recentSearches,
-                notes = notes,
+                noteResults = if (query.trim().length >= 2) {
+                    notes.filter { !it.note.isEncrypted || unlockedIds.contains(it.note.id) }
+                } else notes,
                 tasks = allTasks,
                 projects = projects,
-                results = filtered,
+                preferredRoute = externalSearchRequest?.preferredRoute ?: MainViewModel.ENTITY_NOTES,
+                activeFilter = activeFilter,
                 loading = searchLoading,
-                onQuery = { mainViewModel.setSearchQuery(it); page = if (it.isBlank()) NotesPage.SEARCH_START else NotesPage.SEARCH_RESULTS },
-                onSearchSubmit = mainViewModel::addRecentNoteSearch,
-                onRecentSearch = { mainViewModel.setSearchQuery(it); page = NotesPage.SEARCH_RESULTS },
-                onClearRecentSearches = mainViewModel::clearRecentNoteSearches,
-                onBack = { mainViewModel.setSearchQuery(""); page = NotesPage.GRID },
-                onOpen = ::openItem,
+                onQuery = { mainViewModel.setGlobalSearchQuery(it); page = if (it.isBlank()) NotesPage.SEARCH_START else NotesPage.SEARCH_RESULTS },
+                onSearchSubmit = mainViewModel::addRecentSearch,
+                onRecentSearch = { mainViewModel.setGlobalSearchQuery(it); page = NotesPage.SEARCH_RESULTS },
+                onClearRecentSearches = mainViewModel::clearRecentSearches,
                 onFilter = { activeFilter = it; mainViewModel.setNotesQuickFilter(it) },
-                onProjectOpen = { project ->
-                    mainViewModel.setSearchQuery("")
-                    activeFilter = "All"
-                    mainViewModel.setNotesQuickFilter("All")
-                    mainViewModel.setNotesPanelFilters(emptySet())
-                    mainViewModel.setNotesPanelProjectFilters(setOf(project.id))
-                    page = NotesPage.GRID
+                onClose = {
+                    mainViewModel.setGlobalSearchQuery("")
+                    if (externalSearchRequest != null && externalSearchRequest.originRoute != MainViewModel.ENTITY_NOTES) {
+                        onExternalSearchBack()
+                    } else page = NotesPage.GRID
+                },
+                onOpenNote = { item ->
+                    mainViewModel.addRecentSearch(query)
+                    searchReturnPage = page
+                    openItem(item)
+                },
+                onOpenTask = { item -> mainViewModel.addRecentSearch(query); selectedTaskDetails = item },
+                onOpenProject = { project ->
+                    mainViewModel.addRecentSearch(query)
+                    selectedProjectDetails = projectsWithStats.firstOrNull { it.project.id == project.id }
                 }
             )
             NotesPage.SELECT -> NotesSelection(
@@ -1186,118 +1221,6 @@ private fun NotesEmptyState(noNotes: Boolean, onCreate: () -> Unit, modifier: Mo
         Text(if (noNotes) "Nothing written yet" else "No notes in this filter", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type16, fontWeight = FontWeight.SemiBold)
         Text(if (noNotes) "Capture a thought before it slips away." else "Try another filter or create a note.", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type12)
         TextButton(onClick = onCreate) { Text("Create a note", color = NotesTokens.TextPrimary) }
-    }
-}
-
-@Composable
-private fun NotesSearch(
-    page: NotesPage,
-    query: String,
-    recentSearches: List<String>,
-    notes: List<NoteWithRelatedNames>,
-    tasks: List<TaskWithRelatedNames>,
-    projects: List<Project>,
-    results: List<NoteWithRelatedNames>,
-    loading: Boolean,
-    onQuery: (String) -> Unit,
-    onSearchSubmit: (String) -> Unit,
-    onRecentSearch: (String) -> Unit,
-    onClearRecentSearches: () -> Unit,
-    onBack: () -> Unit,
-    onOpen: (NoteWithRelatedNames) -> Unit,
-    onFilter: (String) -> Unit,
-    onProjectOpen: (Project) -> Unit
-) {
-    val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        delay(120)
-        focusRequester.requestFocus()
-        keyboardController?.show()
-    }
-    LaunchedEffect(query, page) {
-        if (page == NotesPage.SEARCH_RESULTS && query.trim().length >= 2) {
-            delay(700)
-            onSearchSubmit(query)
-        }
-    }
-    Column(Modifier.fillMaxSize().padding(horizontal = NotesTokens.PageHorizontal)) {
-        Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space12, bottom = NotesTokens.Space14), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
-            Surface(Modifier.weight(1f).height(NotesTokens.Space46), shape = RoundedCornerShape(NotesTokens.Space16), color = NotesTokens.Surface) {
-                Row(Modifier.padding(horizontal = NotesTokens.Space14), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Search, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space17))
-                    Spacer(Modifier.width(NotesTokens.Space8))
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQuery,
-                        modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onSearchSubmit(query); keyboardController?.hide() }),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary),
-                        textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type14),
-                        decorationBox = { inner -> Box { if (query.isEmpty()) Text("Search notes, tasks, links", color = NotesTokens.TextTertiary); inner() } }
-                    )
-                    Icon(Icons.Default.Mic, "Voice search", tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
-                }
-            }
-            TextButton(onClick = onBack) { Text("Cancel", color = NotesTokens.TextSecondary) }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) { listOf("Everything", "Favorites", "Vault", "This week").forEach { NotesFilterChip(it, 0, it == "Everything", { onFilter(if (it == "Everything") "All" else it) }, it == "Favorites", Modifier.weight(1f), showCount = false) } }
-        Spacer(Modifier.height(NotesTokens.Space14))
-        if (page == NotesPage.SEARCH_START || query.isBlank()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("RECENT", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = NotesTokens.Type1, modifier = Modifier.weight(1f))
-                if (recentSearches.isNotEmpty()) Text("Clear", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, modifier = Modifier.clickable(onClick = onClearRecentSearches).padding(NotesTokens.Space4))
-            }
-            if (recentSearches.isEmpty()) Text("No recent searches", color = NotesTokens.TextSecondary, modifier = Modifier.padding(top = NotesTokens.Space12))
-            else LazyRow(Modifier.fillMaxWidth().padding(top = NotesTokens.Space6), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) {
-                items(recentSearches) { search ->
-                    Surface(Modifier.clickable { onRecentSearch(search) }, color = NotesTokens.Surface, shape = RoundedCornerShape(NotesTokens.Space10)) {
-                        Row(Modifier.padding(horizontal = NotesTokens.Space10, vertical = NotesTokens.Space7), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5)) {
-                            Icon(Icons.Default.Search, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space12))
-                            Text(search, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type10, maxLines = 1)
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(NotesTokens.Space22))
-            Text("QUICK FILTERS", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = NotesTokens.Type1)
-            Row(Modifier.fillMaxWidth().padding(top = NotesTokens.Space10), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6)) { listOf("Favorites", "Vault", "Reminders", "This week").forEach { NotesFilterChip(it, 0, false, { onFilter(it) }, it == "Favorites", Modifier.weight(1f), showCount = false) } }
-            Spacer(Modifier.height(NotesTokens.Space22))
-            Text("SEARCH INSIDE", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, letterSpacing = NotesTokens.Type1)
-            projects.forEach { project ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space10)).clickable { onProjectOpen(project) }.padding(vertical = NotesTokens.Space10, horizontal = NotesTokens.Space8),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)
-                ) {
-                    Icon(Icons.Default.Folder, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space14))
-                    Text(project.name, color = NotesTokens.TextSecondary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${notes.count { n -> n.note.projectId == project.id }} notes", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type9)
-                }
-            }
-        } else {
-            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NotesTokens.TextPrimary, trackColor = NotesTokens.SurfaceHigh)
-            Text("${results.size + tasks.count { it.task.taskName.contains(query, true) } + projects.count { it.name.contains(query, true) }} results", color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type12, modifier = Modifier.padding(vertical = NotesTokens.Space10))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
-                if (results.isNotEmpty()) item { NotesSectionHeader("NOTES", results.size) }
-                items(results, key = { "n_${it.note.id}" }) { item -> NotesNoteRow(item, false, { onSearchSubmit(query); onOpen(item) }, {}, {}, Modifier) }
-                val taskResults = tasks.filter { it.task.taskName.contains(query, true) }
-                if (taskResults.isNotEmpty()) item { NotesSectionHeader("TASKS", taskResults.size) }
-                items(taskResults, key = { "t_${it.task.id}" }) { Text("✓  ${it.task.taskName}", color = NotesTokens.TextPrimary, modifier = Modifier.fillMaxWidth().background(NotesTokens.Surface, RoundedCornerShape(NotesTokens.Space15)).padding(NotesTokens.Space14)) }
-                val projectResults = projects.filter { it.name.contains(query, true) }
-                if (projectResults.isNotEmpty()) item { NotesSectionHeader("PROJECTS", projectResults.size) }
-                items(projectResults, key = { "p_${it.id}" }) { project ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space15)).background(NotesTokens.Surface).clickable { onSearchSubmit(query); onProjectOpen(project) }.padding(NotesTokens.Space14), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
-                        Icon(Icons.Default.Folder, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
-                        Text(project.name, color = NotesTokens.TextPrimary)
-                    }
-                }
-                if (results.isEmpty() && taskResults.isEmpty() && projectResults.isEmpty() && !loading) item { Text("No matches", color = NotesTokens.TextSecondary, modifier = Modifier.padding(NotesTokens.Space16)) }
-                item { Text("Titles, bodies, tasks and projects are searched", color = NotesTokens.TextFaint, fontSize = NotesTokens.Type10, modifier = Modifier.padding(NotesTokens.Space8)) }
-            }
-        }
     }
 }
 

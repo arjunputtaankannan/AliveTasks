@@ -72,6 +72,7 @@ fun CalendarScreen(
     mainViewModel: MainViewModel,
     onAddNewTaskForDate: (LocalDate, String?) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
+    onOpenGlobalSearch: () -> Unit = {},
     onSwitchToTasksList: (() -> Unit)? = null,
     onSwitchToTasksMatrix: (() -> Unit)? = null
 ) {
@@ -84,8 +85,6 @@ fun CalendarScreen(
     val today = remember { LocalDate.now() }
     var currentMonthDate by remember { mutableStateOf(selectedDate) }
     var currentWeekDate by remember { mutableStateOf(selectedDate) }
-    var timelineSearchQuery by remember { mutableStateOf("") }
-    var isTimelineSearchVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewMode) {
         if (viewMode == CalendarViewMode.AGENDA) {
@@ -493,21 +492,18 @@ fun CalendarScreen(
 
                                     Surface(
                                         shape = RoundedCornerShape(NotesTokens.Space10),
-                                        color = if (isTimelineSearchVisible) colors.actionPillBackground else colors.circleButtonBackground,
-                                        border = if (isTimelineSearchVisible) null else colors.circleButtonBorder,
+                                        color = colors.circleButtonBackground,
+                                        border = colors.circleButtonBorder,
                                         modifier = Modifier
                                             .size(34.dp)
                                             .clip(RoundedCornerShape(NotesTokens.Space10))
-                                            .clickable {
-                                                isTimelineSearchVisible = !isTimelineSearchVisible
-                                                if (!isTimelineSearchVisible) timelineSearchQuery = ""
-                                            }
+                                            .clickable(onClick = onOpenGlobalSearch)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
                                                 imageVector = Icons.Default.Search,
-                                                contentDescription = "Search Tasks",
-                                                tint = if (isTimelineSearchVisible) colors.actionPillContent else colors.circleButtonTint,
+                                                contentDescription = "Search all",
+                                                tint = colors.circleButtonTint,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -515,60 +511,7 @@ fun CalendarScreen(
                                 }
                             }
 
-                            if (isTimelineSearchVisible) {
-                                Surface(
-                                    shape = RoundedCornerShape(NotesTokens.Space10),
-                                    color = colors.secondaryPillBackground,
-                                    border = colors.secondaryPillBorder,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Search,
-                                            contentDescription = null,
-                                            tint = colors.textMuted,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        TextField(
-                                            value = timelineSearchQuery,
-                                            onValueChange = { timelineSearchQuery = it },
-                                            placeholder = {
-                                                Text(
-                                                    "Search today's schedule...",
-                                                    fontSize = 13.sp,
-                                                    color = colors.textMuted
-                                                )
-                                            },
-                                            colors = TextFieldDefaults.colors(
-                                                focusedContainerColor = Color.Transparent,
-                                                unfocusedContainerColor = Color.Transparent,
-                                                focusedIndicatorColor = Color.Transparent,
-                                                unfocusedIndicatorColor = Color.Transparent
-                                            ),
-                                            singleLine = true,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (timelineSearchQuery.isNotEmpty()) {
-                                            Icon(
-                                                imageVector = Icons.Default.Close,
-                                                contentDescription = "Clear",
-                                                tint = colors.textMuted,
-                                                modifier = Modifier
-                                                    .size(16.dp)
-                                                    .clickable { timelineSearchQuery = "" }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+
                         }
                     }
                 }
@@ -638,7 +581,6 @@ fun CalendarScreen(
                             tasksForDay = tasksForDay,
                             datesWithTasks = datesWithTasks,
                             today = today,
-                            searchQuery = timelineSearchQuery,
                             onSelectDate = { date -> mainViewModel.selectCalendarDate(date) },
                             onAddNewTaskForDate = onAddNewTaskForDate,
                             onStatusToggle = { id, isDone -> mainViewModel.updateTaskStatus(id, isDone) },
@@ -1512,22 +1454,14 @@ private fun TimelineContentView(
     tasksForDay: List<TaskWithRelatedNames>,
     datesWithTasks: Set<String>,
     today: LocalDate,
-    searchQuery: String = "",
     onSelectDate: (LocalDate) -> Unit,
     onAddNewTaskForDate: (LocalDate, String?) -> Unit,
     onStatusToggle: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit
 ) {
     val colors = TaskUiPalette.colors
-    val filteredTasksForDay = remember(tasksForDay, searchQuery) {
-        if (searchQuery.isBlank()) tasksForDay
-        else tasksForDay.filter {
-            it.task.taskName.contains(searchQuery, ignoreCase = true) ||
-            (it.task.taskDescription?.contains(searchQuery, ignoreCase = true) == true)
-        }
-    }
-    val (timedEvents, untimedTasks) = remember(filteredTasksForDay) {
-        parseTimelineEvents(filteredTasksForDay)
+    val (timedEvents, untimedTasks) = remember(tasksForDay) {
+        parseTimelineEvents(tasksForDay)
     }
 
     val startOfWeek = remember(selectedDate) {

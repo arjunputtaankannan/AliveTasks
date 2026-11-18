@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,6 +39,7 @@ import java.util.Locale
 fun HomeScreen(
     mainViewModel: MainViewModel,
     onNavigateToTab: (String) -> Unit,
+    onOpenSearch: () -> Unit = {},
     onOpenNote: (NoteWithRelatedNames) -> Unit,
     onAddNewTask: () -> Unit,
     onAddNewTaskForProject: ((String) -> Unit)? = null,
@@ -141,23 +144,22 @@ fun HomeScreen(
                         color = colors.textSecondary
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = colors.circleButtonBackground,
-                    border = colors.circleButtonBorder,
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onNavigateToTab(MainViewModel.ENTITY_SETTINGS) }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = ModernIcons.RoundedSettings,
-                            contentDescription = "Settings",
-                            tint = colors.circleButtonTint,
-                            modifier = Modifier.size(19.dp)
-                        )
+                Row(modifier = Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp), color = colors.circleButtonBackground, border = colors.circleButtonBorder,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpenSearch)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Search, "Search all", tint = colors.circleButtonTint, modifier = Modifier.size(19.dp))
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp), color = colors.circleButtonBackground, border = colors.circleButtonBorder,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).clickable { onNavigateToTab(MainViewModel.ENTITY_SETTINGS) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(ModernIcons.RoundedSettings, "Settings", tint = colors.circleButtonTint, modifier = Modifier.size(19.dp))
+                        }
                     }
                 }
             }

@@ -87,6 +87,7 @@ fun ProjectsFeatureScreen(
     onOpenNote: (NoteWithRelatedNames) -> Unit,
     onAddNewTaskForProject: (String) -> Unit,
     onAddNewNoteForProject: (String) -> Unit,
+    onOpenGlobalSearch: () -> Unit = {},
     initialAddProject: Boolean,
     onAddProjectHandled: () -> Unit
 ) {
@@ -103,7 +104,6 @@ fun ProjectsFeatureScreen(
     var order by rememberSaveable { mutableStateOf(ProjectOrder.DEADLINE.name) }
     var newestFirst by rememberSaveable { mutableStateOf(false) }
     var grouping by rememberSaveable { mutableStateOf(ProjectGrouping.HEALTH.name) }
-    var query by rememberSaveable { mutableStateOf("") }
     var showFilters by remember { mutableStateOf(false) }
     var showArchived by rememberSaveable { mutableStateOf(false) }
     var onlyBehind by rememberSaveable { mutableStateOf(false) }
@@ -166,20 +166,11 @@ fun ProjectsFeatureScreen(
     }
 
     val filtered = remember(
-        scopeEntries, query, onlyBehind, onlyOverdue, dueThisMonth, includeCompleted,
+        scopeEntries, onlyBehind, onlyOverdue, dueThisMonth, includeCompleted,
         selectedPriorities, allTasks, allNotes, todayText
     ) {
-        val q = query.trim().lowercase()
         scopeEntries.filter { entry ->
             val project = entry.item.project
-            val relatedTaskMatches = allTasks.any {
-                it.task.projectId == project.id && it.task.taskName.lowercase().contains(q)
-            }
-            val relatedNoteMatches = allNotes.any {
-                it.note.projectId == project.id && it.note.title.lowercase().contains(q)
-            }
-            val matchesSearch = q.isBlank() || project.name.lowercase().contains(q) ||
-                project.description.orEmpty().lowercase().contains(q) || relatedTaskMatches || relatedNoteMatches
             val priority = project.priority?.uppercase() ?: "MEDIUM"
             val tasks = allTasks.filter { it.task.projectId == project.id }
             val hasOverdue = tasks.any {
@@ -187,7 +178,7 @@ fun ProjectsFeatureScreen(
             }
             val monthEnd = today.withDayOfMonth(today.lengthOfMonth()).toString()
             val dueThisMonthMatch = !project.endDate.isNullOrBlank() && project.endDate >= todayText && project.endDate <= monthEnd
-            matchesSearch && (!onlyBehind || entry.health == ProjectHealth.BEHIND || entry.health == ProjectHealth.AT_RISK) &&
+            (!onlyBehind || entry.health == ProjectHealth.BEHIND || entry.health == ProjectHealth.AT_RISK) &&
                 (!onlyOverdue || hasOverdue || entry.health == ProjectHealth.BEHIND) &&
                 (!dueThisMonth || dueThisMonthMatch) &&
                 (includeCompleted || entry.health != ProjectHealth.COMPLETED) &&
@@ -398,11 +389,10 @@ fun ProjectsFeatureScreen(
                     hasProjects = projectsWithStats.isNotEmpty() || archivedProjects.isNotEmpty(),
                     scope = ProjectScope.valueOf(selectedScope),
                     layout = ProjectLayout.valueOf(layout),
-                    query = query,
                     order = ProjectOrder.valueOf(order),
                     onOpenScreenIndex = if (BuildConfig.DEBUG) ({ showScreenIndex = true }) else null,
                     onScope = { selectedScope = it.name },
-                    onQuery = { query = it },
+                    onSearch = onOpenGlobalSearch,
                     onFilter = { showFilters = true },
                     onOpenProject = { selectedProjectId = it.item.project.id },
                     onMenuProject = { menuProject = it.item },
@@ -515,11 +505,10 @@ private fun ProjectsHome(
     hasProjects: Boolean,
     scope: ProjectScope,
     layout: ProjectLayout,
-    query: String,
     order: ProjectOrder,
     onOpenScreenIndex: (() -> Unit)?,
     onScope: (ProjectScope) -> Unit,
-    onQuery: (String) -> Unit,
+    onSearch: () -> Unit,
     onFilter: () -> Unit,
     onOpenProject: (ProjectEntry) -> Unit,
     onMenuProject: (ProjectEntry) -> Unit,
@@ -552,7 +541,7 @@ private fun ProjectsHome(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(46.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(46.dp).clickable(onClick = onSearch),
             color = NotesTokens.Surface,
             shape = RoundedCornerShape(16.dp)
         ) {
@@ -562,24 +551,8 @@ private fun ProjectsHome(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Icon(Icons.Filled.Search, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(18.dp))
-                Box(Modifier.weight(1f)) {
-                    if (query.isBlank()) Text("Search goals, tasks, notes", color = NotesTokens.TextTertiary, fontSize = 13.sp)
-                    BasicTextField(
-                        value = query,
-                        onValueChange = onQuery,
-                        singleLine = true,
-                        textStyle = LocalTextStyle.current.copy(color = NotesTokens.TextPrimary, fontSize = 13.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(NotesTokens.TextPrimary),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (query.isNotBlank()) {
-                    IconButton(onClick = { onQuery("") }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Filled.Clear, "Clear search", tint = NotesTokens.TextSecondary, modifier = Modifier.size(17.dp))
-                    }
-                } else {
-                    Icon(Icons.Filled.Mic, "Voice search", tint = NotesTokens.TextTertiary, modifier = Modifier.size(16.dp))
-                }
+                Text("Search projects, tasks, notes", color = NotesTokens.TextTertiary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.Filled.Mic, "Voice search", tint = NotesTokens.TextTertiary, modifier = Modifier.size(16.dp))
             }
         }
 
@@ -634,7 +607,7 @@ private fun ProjectsHome(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                val showNoResults = query.isNotBlank() || hasProjects
+                val showNoResults = hasProjects
                 Text(if (showNoResults) "No matching projects" else "No projects yet", color = NotesTokens.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Text(if (showNoResults) "Try another name or adjust the filters." else "Start with one goal and a few useful milestones.", color = NotesTokens.TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 if (!hasProjects) Text("Use the + button to create your first goal.", color = NotesTokens.TextTertiary, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))

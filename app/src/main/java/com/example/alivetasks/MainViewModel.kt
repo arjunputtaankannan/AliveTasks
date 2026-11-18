@@ -18,11 +18,9 @@ import com.example.alivetasks.data.repository.AppRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
 import java.io.File
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -46,7 +44,6 @@ data class NotesFeedState(
     val previews: Map<String, String> = emptyMap()
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val appRepository: AppRepository,
@@ -225,8 +222,9 @@ class MainViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     // --- Notes StateFlows ---
-    private val _noteSearchQuery = MutableStateFlow("")
-    val noteSearchQuery: StateFlow<String> = _noteSearchQuery.asStateFlow()
+    private val _globalSearchQuery = MutableStateFlow("")
+    val globalSearchQuery: StateFlow<String> = _globalSearchQuery.asStateFlow()
+    val noteSearchQuery: StateFlow<String> = globalSearchQuery
 
     val notesPanelFilters: StateFlow<Set<String>> = settingsRepository.notesPanelFiltersFlow
     val notesPanelProjectFilters: StateFlow<Set<String>> = settingsRepository.notesPanelProjectFiltersFlow
@@ -235,7 +233,8 @@ class MainViewModel @Inject constructor(
     val notesLayout: StateFlow<String> = settingsRepository.notesLayoutFlow
     val projectRelatedLayout: StateFlow<String> = settingsRepository.projectRelatedLayoutFlow
     val notesQuickFilter: StateFlow<String> = settingsRepository.notesQuickFilterFlow
-    val recentNoteSearches: StateFlow<List<String>> = settingsRepository.recentNoteSearchesFlow
+    val recentSearches: StateFlow<List<String>> = settingsRepository.recentSearchesFlow
+    val recentNoteSearches: StateFlow<List<String>> = recentSearches
 
     /** Small Home preview; keep the full Notes query scoped to screens that need every note. */
     val recentNotes: StateFlow<List<NoteWithRelatedNames>> = appRepository.observeRecentNotes()
@@ -260,21 +259,18 @@ class MainViewModel @Inject constructor(
     fun setProjectRelatedLayout(layout: String) = settingsRepository.updateProjectRelatedLayout(layout)
     fun setNotesQuickFilter(filter: String) = settingsRepository.updateNotesQuickFilter(filter)
 
-    fun addRecentNoteSearch(query: String) = settingsRepository.addRecentNoteSearch(query)
+    fun addRecentSearch(query: String) = settingsRepository.addRecentSearch(query)
 
-    fun clearRecentNoteSearches() = settingsRepository.clearRecentNoteSearches()
+    fun clearRecentSearches() = settingsRepository.clearRecentSearches()
 
-    @OptIn(FlowPreview::class)
-    val notesFeed: StateFlow<NotesFeedState> = _noteSearchQuery
-        .debounce(250L)
-        .distinctUntilChanged()
-        .flatMapLatest { query ->
-            if (query.isBlank()) {
-                appRepository.observeAllNotes()
-            } else {
-                appRepository.searchNotes(query.trim())
-            }
-        }
+    fun addRecentNoteSearch(query: String) = addRecentSearch(query)
+    fun clearRecentNoteSearches() = clearRecentSearches()
+
+    // Keep the Notes collection stable while search is open. Previously this feed
+    // switched to a query-only Room flow for every keystroke, then briefly rendered
+    // those few matches as the Notes home grid when Back cleared the query. The full
+    // collection lets the search screen filter locally without replacing home data.
+    val notesFeed: StateFlow<NotesFeedState> = appRepository.observeAllNotes()
         .map { rows ->
             NotesFeedState(
                 notes = rows,
@@ -706,9 +702,11 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Note Actions ---
-    fun setSearchQuery(query: String) {
-        _noteSearchQuery.value = query
+    fun setGlobalSearchQuery(query: String) {
+        _globalSearchQuery.value = query
     }
+
+    fun setSearchQuery(query: String) = setGlobalSearchQuery(query)
 
     fun createNote(
         title: String,

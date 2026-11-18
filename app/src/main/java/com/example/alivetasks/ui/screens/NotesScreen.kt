@@ -6,6 +6,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.common.GlobalSearchRequest
 
 @Composable
 fun NotesScreen(
@@ -19,7 +20,9 @@ fun NotesScreen(
     onAutoFocusHandled: () -> Unit = {},
     onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> },
     initialNoteToOpen: NoteWithRelatedNames? = null,
-    onExternalNoteBack: () -> Unit = {}
+    onExternalNoteBack: () -> Unit = {},
+    externalSearchRequest: GlobalSearchRequest? = null,
+    onExternalSearchBack: () -> Unit = {}
 ) {
     // A cross-tab note handoff must create the detail page as its initial content.
     // Re-keying prevents a previously composed Notes home page from flashing first.
@@ -35,7 +38,9 @@ fun NotesScreen(
             onAutoFocusHandled = onAutoFocusHandled,
             onQuickAddStateChanged = onQuickAddStateChanged,
             initialNoteToOpen = initialNoteToOpen,
-            onExternalNoteBack = onExternalNoteBack
+            onExternalNoteBack = onExternalNoteBack,
+            externalSearchRequest = externalSearchRequest,
+            onExternalSearchBack = onExternalSearchBack
         )
     }
 }

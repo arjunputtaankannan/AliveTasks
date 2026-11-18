@@ -58,6 +58,7 @@ fun TasksScreen(
     onTaskStatusChange: (taskId: String, isDone: Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onAddTaskClicked: () -> Unit,
+    onOpenSearch: () -> Unit = {},
     onAddNewTaskForDate: ((LocalDate, String?) -> Unit)? = null,
     autoFocusQuickAdd: Boolean = false,
     onAutoFocusHandled: () -> Unit = {}
@@ -77,20 +78,19 @@ fun TasksScreen(
     val overdueTasks by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
 
     var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    val matchingTasks = remember(allTasks, searchQuery, selectedProjectId) {
-        allTasks.filter { matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    val matchingTasks = remember(allTasks, selectedProjectId) {
+        allTasks.filter { matchesTaskFilters(it, selectedProjectId) }
     }
     val activeTasks = remember(matchingTasks) { matchingTasks.filterNot { it.task.status.equals(UiConstants.TaskStatus.DONE, true) } }
     val completedTasks = remember(matchingTasks) { matchingTasks.filter { it.task.status.equals(UiConstants.TaskStatus.DONE, true) } }
-    val filteredTodayTasks = remember(todayTasks, selectedProjectId, searchQuery) {
-        todayTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    val filteredTodayTasks = remember(todayTasks, selectedProjectId) {
+        todayTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId) }
     }
-    val filteredUpcomingTasks = remember(upcomingTasks, selectedProjectId, searchQuery) {
-        upcomingTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    val filteredUpcomingTasks = remember(upcomingTasks, selectedProjectId) {
+        upcomingTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId) }
     }
-    val filteredInboxTasks = remember(inboxTasks, selectedProjectId, searchQuery) {
-        inboxTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    val filteredInboxTasks = remember(inboxTasks, selectedProjectId) {
+        inboxTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId) }
     }
     val currentTasks = remember(quickFilter, activeTasks, completedTasks, filteredTodayTasks, filteredUpcomingTasks, filteredInboxTasks) {
         val base = when (quickFilter) {
@@ -102,8 +102,8 @@ fun TasksScreen(
         }
         base
     }
-    val filteredOverdueTasks = remember(overdueTasks, selectedProjectId, searchQuery) {
-        overdueTasks.filter { matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    val filteredOverdueTasks = remember(overdueTasks, selectedProjectId) {
+        overdueTasks.filter { matchesTaskFilters(it, selectedProjectId) }
     }
 
     LaunchedEffect(autoFocusQuickAdd) {
@@ -119,7 +119,8 @@ fun TasksScreen(
             onAddNewTaskForDate = { date, time -> onAddNewTaskForDate?.invoke(date, time) ?: onAddTaskClicked() },
             onEditTask = onEditTask,
             onSwitchToTasksList = { mainViewModel.updateTodosLayoutMode(TasksLayoutMode.LIST.name) },
-            onSwitchToTasksMatrix = { mainViewModel.updateTodosLayoutMode(TasksLayoutMode.EISENHOWER.name) }
+            onSwitchToTasksMatrix = { mainViewModel.updateTodosLayoutMode(TasksLayoutMode.EISENHOWER.name) },
+            onOpenGlobalSearch = onOpenSearch
         )
         return
     }
@@ -156,7 +157,7 @@ fun TasksScreen(
             }
         }
 
-        TasksSearchField(searchQuery, { searchQuery = it })
+        TasksSearchField(onOpenSearch = onOpenSearch)
         Spacer(Modifier.height(NotesTokens.Space10))
 
         if (layoutMode == TasksLayoutMode.LIST) {
@@ -282,10 +283,5 @@ private fun TasksEmptyState(filter: TaskQuickFilter) {
     }
 }
 
-private fun matchesTaskFilters(item: TaskWithRelatedNames, projectId: String?, queryValue: String): Boolean {
-    if (projectId != null && item.task.projectId != projectId) return false
-    val query = queryValue.trim()
-    return query.isBlank() || item.task.taskName.contains(query, ignoreCase = true) ||
-        item.task.taskDescription?.contains(query, ignoreCase = true) == true ||
-        item.projectName?.contains(query, ignoreCase = true) == true
-}
+private fun matchesTaskFilters(item: TaskWithRelatedNames, projectId: String?): Boolean =
+    projectId == null || item.task.projectId == projectId

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,7 +47,7 @@ import com.example.alivetasks.ui.theme.ThemePreference
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(mainViewModel: MainViewModel) {
+fun SettingsScreen(mainViewModel: MainViewModel, onOpenSearch: () -> Unit = {}) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val colors = AppTheme.colors
@@ -158,6 +159,16 @@ fun SettingsScreen(mainViewModel: MainViewModel) {
                     fontSize = 12.5.sp,
                     color = colors.textSecondary
                 )
+            }
+            Surface(
+                shape = RoundedCornerShape(NotesTokens.Space12),
+                color = colors.circleButtonBackground,
+                border = colors.circleButtonBorder,
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(NotesTokens.Space12)).clickable(onClick = onOpenSearch)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Search, contentDescription = "Search all", tint = colors.circleButtonTint, modifier = Modifier.size(19.dp))
+                }
             }
         }
 

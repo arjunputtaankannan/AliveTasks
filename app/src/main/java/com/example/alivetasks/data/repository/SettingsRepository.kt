@@ -147,10 +147,10 @@ class SettingsRepository @Inject constructor(
     private val _notesQuickFilterFlow = MutableStateFlow(prefs.getString(KEY_NOTES_QUICK_FILTER, "All") ?: "All")
     val notesQuickFilterFlow: StateFlow<String> = _notesQuickFilterFlow.asStateFlow()
 
-    private val _recentNoteSearchesFlow = MutableStateFlow(
+    private val _recentSearchesFlow = MutableStateFlow(
         prefs.getString(KEY_RECENT_NOTE_SEARCHES, null)?.split('\n')?.filter(String::isNotBlank).orEmpty()
     )
-    val recentNoteSearchesFlow: StateFlow<List<String>> = _recentNoteSearchesFlow.asStateFlow()
+    val recentSearchesFlow: StateFlow<List<String>> = _recentSearchesFlow.asStateFlow()
 
     fun updateNotesPanelFilters(filters: Set<String>) {
         val safeFilters = filters.toSet()
@@ -193,18 +193,23 @@ class SettingsRepository @Inject constructor(
         _notesQuickFilterFlow.value = safeFilter
     }
 
-    fun addRecentNoteSearch(query: String) {
+    fun addRecentSearch(query: String) {
         val normalized = query.trim().replace('\n', ' ').take(100)
         if (normalized.length < 2) return
-        val updated = (_recentNoteSearchesFlow.value.filterNot { it.equals(normalized, ignoreCase = true) } + normalized).takeLast(8)
+        val updated = (_recentSearchesFlow.value.filterNot { it.equals(normalized, ignoreCase = true) } + normalized).takeLast(8)
         prefs.edit().putString(KEY_RECENT_NOTE_SEARCHES, updated.joinToString("\n")).apply()
-        _recentNoteSearchesFlow.value = updated
+        _recentSearchesFlow.value = updated
     }
 
-    fun clearRecentNoteSearches() {
+    fun clearRecentSearches() {
         prefs.edit().remove(KEY_RECENT_NOTE_SEARCHES).apply()
-        _recentNoteSearchesFlow.value = emptyList()
+        _recentSearchesFlow.value = emptyList()
     }
+
+    /** Compatibility aliases for callers compiled against the old Notes-only search names. */
+    val recentNoteSearchesFlow: StateFlow<List<String>> get() = recentSearchesFlow
+    fun addRecentNoteSearch(query: String) = addRecentSearch(query)
+    fun clearRecentNoteSearches() = clearRecentSearches()
 
     private val _calendarViewModeFlow = MutableStateFlow(
         prefs.getString(KEY_CALENDAR_VIEW_MODE, "MONTH_GRID") ?: "MONTH_GRID"
