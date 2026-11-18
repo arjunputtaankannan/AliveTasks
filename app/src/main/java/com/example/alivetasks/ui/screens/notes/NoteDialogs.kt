@@ -124,7 +124,7 @@ private fun NoteReminderTray(
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space10), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.CenterVertically) {
                         Icon(ModernIcons.Clock, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space16))
-                        Text(currentTimeMillis?.let { java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Choose date and time", color = if (currentTimeMillis == null) NotesTokens.TextSecondary else NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, modifier = Modifier.weight(1f))
+                        Text(currentTimeMillis?.let { java.text.SimpleDateFormat("EEE, MMM d, yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "Choose date and time", color = if (currentTimeMillis == null) NotesTokens.TextSecondary else NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, modifier = Modifier.weight(1f))
                         Icon(Icons.Default.KeyboardArrowDown, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space16))
                     }
                 }
@@ -373,7 +373,7 @@ private fun NoteReminderScheduleDialogLegacy(
                     ) {
                         Text(
                             text = if (currentTimeMillis != null) {
-                                java.text.SimpleDateFormat("EEE, MMM d • h:mm a", java.util.Locale.getDefault())
+                                java.text.SimpleDateFormat("EEE, MMM d, yyyy • h:mm a", java.util.Locale.getDefault())
                                     .format(java.util.Date(currentTimeMillis!!))
                             } else "Pick custom time...",
                             style = MaterialTheme.typography.bodySmall.copy(

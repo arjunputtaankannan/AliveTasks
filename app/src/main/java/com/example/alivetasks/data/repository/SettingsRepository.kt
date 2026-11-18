@@ -13,6 +13,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private fun normalizeTaskLayoutMode(mode: String?): String = when (mode?.uppercase()) {
+    "EISENHOWER" -> "EISENHOWER"
+    "CALENDAR" -> "CALENDAR"
+    else -> "LIST"
+}
+
 @Singleton
 class SettingsRepository @Inject constructor(
     @ApplicationContext private val context: Context
@@ -97,10 +103,16 @@ class SettingsRepository @Inject constructor(
     private val _groupByOptionFlow = MutableStateFlow(prefs.getString(KEY_GROUP_BY_OPTION, null))
     val groupByOptionFlow: StateFlow<String?> = _groupByOptionFlow.asStateFlow()
 
-    private val _todosLayoutModeFlow = MutableStateFlow(
-        prefs.getString(KEY_TODOS_LAYOUT_MODE, "LIST") ?: "LIST"
-    )
+    private val rawTodosLayoutMode = prefs.getString(KEY_TODOS_LAYOUT_MODE, "LIST") ?: "LIST"
+    private val _todosLayoutModeFlow = MutableStateFlow(normalizeTaskLayoutMode(rawTodosLayoutMode))
     val todosLayoutModeFlow: StateFlow<String> = _todosLayoutModeFlow.asStateFlow()
+
+    init {
+        // Older builds persisted KANBAN. Migrate it to the retained List view.
+        if (rawTodosLayoutMode != _todosLayoutModeFlow.value) {
+            prefs.edit().putString(KEY_TODOS_LAYOUT_MODE, _todosLayoutModeFlow.value).apply()
+        }
+    }
 
     private val _todosQuickFilterFlow = MutableStateFlow(
         prefs.getString(KEY_TODOS_QUICK_FILTER, "ALL") ?: "ALL"
@@ -200,8 +212,9 @@ class SettingsRepository @Inject constructor(
     val calendarViewModeFlow: StateFlow<String> = _calendarViewModeFlow.asStateFlow()
 
     suspend fun updateTodosLayoutMode(mode: String) {
-        prefs.edit().putString(KEY_TODOS_LAYOUT_MODE, mode).apply()
-        _todosLayoutModeFlow.value = mode
+        val normalized = normalizeTaskLayoutMode(mode)
+        prefs.edit().putString(KEY_TODOS_LAYOUT_MODE, normalized).apply()
+        _todosLayoutModeFlow.value = normalized
     }
 
     suspend fun updateTodosQuickFilter(filter: String) {

@@ -1,21 +1,34 @@
 package com.example.alivetasks.ui.screens
 
-import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,14 +36,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.TaskWithRelatedNames
-import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.screens.tasks.*
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
+import com.example.alivetasks.ui.screens.tasks.EisenhowerMatrixView
+import com.example.alivetasks.ui.screens.tasks.TasksFilterBar
+import com.example.alivetasks.ui.screens.tasks.TasksProjectFilterButton
+import com.example.alivetasks.ui.screens.tasks.TasksSearchField
+import com.example.alivetasks.ui.screens.tasks.TasksTabCard
+import com.example.alivetasks.ui.screens.tasks.TasksViewMenu
 import java.time.LocalDate
 
-// Re-export enums so existing callers across the codebase remain 100% compatible
+// Preserve existing references from other screens while the enums live with task UI.
 typealias TaskQuickFilter = com.example.alivetasks.ui.screens.tasks.TaskQuickFilter
 typealias TasksLayoutMode = com.example.alivetasks.ui.screens.tasks.TasksLayoutMode
 
@@ -43,30 +60,51 @@ fun TasksScreen(
     onAddTaskClicked: () -> Unit,
     onAddNewTaskForDate: ((LocalDate, String?) -> Unit)? = null,
     autoFocusQuickAdd: Boolean = false,
-    onAutoFocusHandled: () -> Unit = {},
-    onQuickAddStateChanged: (Boolean, () -> Unit) -> Unit = { _, _ -> }
+    onAutoFocusHandled: () -> Unit = {}
 ) {
-    val layoutModeStr by mainViewModel.todosLayoutMode.collectAsStateWithLifecycle()
-    val layoutMode = remember(layoutModeStr) {
-        try {
-            TasksLayoutMode.valueOf(layoutModeStr)
-        } catch (_: Exception) {
-            TasksLayoutMode.LIST
-        }
+    val storedLayoutMode by mainViewModel.todosLayoutMode.collectAsStateWithLifecycle()
+    val layoutMode = remember(storedLayoutMode) {
+        runCatching { TasksLayoutMode.valueOf(storedLayoutMode) }.getOrDefault(TasksLayoutMode.LIST)
     }
-
-    val quickFilterStr by mainViewModel.todosQuickFilter.collectAsStateWithLifecycle()
-    val quickFilter = remember(quickFilterStr) {
-        try {
-            TaskQuickFilter.valueOf(quickFilterStr)
-        } catch (_: Exception) {
-            TaskQuickFilter.ALL
-        }
+    val quickFilterValue by mainViewModel.todosQuickFilter.collectAsStateWithLifecycle()
+    val quickFilter = remember(quickFilterValue) {
+        runCatching { TaskQuickFilter.valueOf(quickFilterValue) }.getOrDefault(TaskQuickFilter.ALL)
     }
+    val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
+    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
+    val upcomingTasks by mainViewModel.upcomingTasks.collectAsStateWithLifecycle()
+    val inboxTasks by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
+    val overdueTasks by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
 
-    var selectedProjectIdFilter by remember { mutableStateOf<String?>(null) }
-    var isSearchActive by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val matchingTasks = remember(allTasks, searchQuery, selectedProjectId) {
+        allTasks.filter { matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    }
+    val activeTasks = remember(matchingTasks) { matchingTasks.filterNot { it.task.status.equals(UiConstants.TaskStatus.DONE, true) } }
+    val completedTasks = remember(matchingTasks) { matchingTasks.filter { it.task.status.equals(UiConstants.TaskStatus.DONE, true) } }
+    val filteredTodayTasks = remember(todayTasks, selectedProjectId, searchQuery) {
+        todayTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    }
+    val filteredUpcomingTasks = remember(upcomingTasks, selectedProjectId, searchQuery) {
+        upcomingTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    }
+    val filteredInboxTasks = remember(inboxTasks, selectedProjectId, searchQuery) {
+        inboxTasks.filter { !it.task.status.equals(UiConstants.TaskStatus.DONE, true) && matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    }
+    val currentTasks = remember(quickFilter, activeTasks, completedTasks, filteredTodayTasks, filteredUpcomingTasks, filteredInboxTasks) {
+        val base = when (quickFilter) {
+            TaskQuickFilter.ALL -> activeTasks
+            TaskQuickFilter.TODAY -> filteredTodayTasks
+            TaskQuickFilter.UPCOMING -> filteredUpcomingTasks
+            TaskQuickFilter.NO_DATE -> filteredInboxTasks
+            TaskQuickFilter.COMPLETED -> completedTasks
+        }
+        base
+    }
+    val filteredOverdueTasks = remember(overdueTasks, selectedProjectId, searchQuery) {
+        overdueTasks.filter { matchesTaskFilters(it, selectedProjectId, searchQuery) }
+    }
 
     LaunchedEffect(autoFocusQuickAdd) {
         if (autoFocusQuickAdd) {
@@ -75,146 +113,42 @@ fun TasksScreen(
         }
     }
 
-    val todayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
-    val upcomingTasks by mainViewModel.upcomingTasks.collectAsStateWithLifecycle()
-    val tasksNoDueDate by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
-    val allTasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
-    val overdueTasks by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
-
-    val currentTasks = remember(quickFilter, selectedProjectIdFilter, searchQuery, allTasks, todayTasks, upcomingTasks, tasksNoDueDate) {
-        val baseList = when (quickFilter) {
-            TaskQuickFilter.ALL -> allTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
-            TaskQuickFilter.TODAY -> todayTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
-            TaskQuickFilter.UPCOMING -> upcomingTasks.filter { it.task.status != UiConstants.TaskStatus.DONE }
-            TaskQuickFilter.NO_DATE -> tasksNoDueDate.filter { it.task.status != UiConstants.TaskStatus.DONE }
-            TaskQuickFilter.COMPLETED -> allTasks.filter { it.task.status == UiConstants.TaskStatus.DONE }
-        }
-        val projectFiltered = if (selectedProjectIdFilter == null) {
-            baseList
-        } else {
-            baseList.filter { it.task.projectId == selectedProjectIdFilter }
-        }
-        if (searchQuery.isBlank()) {
-            projectFiltered
-        } else {
-            val q = searchQuery.trim()
-            projectFiltered.filter { item ->
-                item.task.taskName.contains(q, ignoreCase = true) ||
-                        (item.task.taskDescription?.contains(q, ignoreCase = true) == true) ||
-                        (item.projectName?.contains(q, ignoreCase = true) == true)
-            }
-        }
-    }
-
-    val filteredAllTasks = remember(allTasks, searchQuery, selectedProjectIdFilter) {
-        var list = allTasks
-        if (selectedProjectIdFilter != null) {
-            list = list.filter { it.task.projectId == selectedProjectIdFilter }
-        }
-        if (searchQuery.isNotBlank()) {
-            val q = searchQuery.trim()
-            list = list.filter { item ->
-                item.task.taskName.contains(q, ignoreCase = true) ||
-                        (item.task.taskDescription?.contains(q, ignoreCase = true) == true) ||
-                        (item.projectName?.contains(q, ignoreCase = true) == true)
-            }
-        }
-        list
-    }
-
-    val totalCount by derivedStateOf { allTasks.size }
-    val doneCount by derivedStateOf { allTasks.count { it.task.status == UiConstants.TaskStatus.DONE } }
-
-    val colors = AppTheme.colors
-
     if (layoutMode == TasksLayoutMode.CALENDAR) {
         CalendarScreen(
             mainViewModel = mainViewModel,
-            onAddNewTaskForDate = { date, hourStr ->
-                onAddNewTaskForDate?.invoke(date, hourStr) ?: onAddTaskClicked()
-            },
+            onAddNewTaskForDate = { date, time -> onAddNewTaskForDate?.invoke(date, time) ?: onAddTaskClicked() },
             onEditTask = onEditTask,
-            onSwitchToTasksList = {
-                mainViewModel.updateTodosLayoutMode(TasksLayoutMode.LIST.name)
-            }
+            onSwitchToTasksList = { mainViewModel.updateTodosLayoutMode(TasksLayoutMode.LIST.name) },
+            onSwitchToTasksMatrix = { mainViewModel.updateTodosLayoutMode(TasksLayoutMode.EISENHOWER.name) }
         )
         return
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.screenBackground)
-            .padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxSize().background(NotesTokens.Background)
+            .padding(horizontal = NotesTokens.Space20)
     ) {
-        // Header Row: Screen Title, Search, View Switcher & Add Task Action
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth().padding(top = NotesTokens.Space10, bottom = NotesTokens.Space10),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space2)) {
                 Text(
-                    text = when (layoutMode) {
-                        TasksLayoutMode.LIST -> "Tasks"
-                        TasksLayoutMode.EISENHOWER -> "Matrix"
-                        TasksLayoutMode.KANBAN -> "Kanban"
-                        TasksLayoutMode.CALENDAR -> "Calendar"
-                    },
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 30.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = colors.textPrimary
+                    if (layoutMode == TasksLayoutMode.EISENHOWER) "Task matrix" else "Tasks",
+                    color = NotesTokens.TextPrimary,
+                    fontSize = 30.sp,
+                    lineHeight = 34.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.6).sp
                 )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.cardSurfaceSubtle
-                ) {
-                    Text(
-                        text = "${currentTasks.size}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        ),
-                        color = colors.textSecondary,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                    )
-                }
+                Text(
+                    "${activeTasks.size} active · ${completedTasks.size} done",
+                    color = NotesTokens.TextTertiary,
+                    fontSize = NotesTokens.Type12
+                )
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (isSearchActive) colors.actionPillBackground else colors.circleButtonBackground,
-                    border = if (isSearchActive) null else colors.circleButtonBorder,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            isSearchActive = !isSearchActive
-                            if (!isSearchActive) searchQuery = ""
-                        }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (isSearchActive) ModernIcons.Close else ModernIcons.Search,
-                            contentDescription = if (isSearchActive) "Close Search" else "Search Tasks",
-                            tint = if (isSearchActive) colors.actionPillContent else colors.circleButtonTint,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-
+            Row(horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8), verticalAlignment = Alignment.CenterVertically) {
+                TasksProjectFilterButton(projects, selectedProjectId) { selectedProjectId = it }
                 TasksViewMenu(
                     currentMode = layoutMode,
                     onSelectMode = { mainViewModel.updateTodosLayoutMode(it.name) }
@@ -222,260 +156,136 @@ fun TasksScreen(
             }
         }
 
-        // Real-Time Search Bar
-        AnimatedVisibility(
-            visible = isSearchActive,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut()
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .padding(vertical = 2.dp),
-                shape = RoundedCornerShape(22.dp),
-                color = colors.secondaryPillBackground,
-                border = colors.secondaryPillBorder,
-                shadowElevation = if (colors.isDark) 0.dp else 1.dp
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = ModernIcons.Search,
-                        contentDescription = null,
-                        tint = colors.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = {
-                            Text(
-                                "Search tasks or notes...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textMuted
-                            )
-                        },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            focusedTextColor = colors.textPrimary,
-                            unfocusedTextColor = colors.textPrimary
-                        ),
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(
-                            onClick = { searchQuery = "" },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(
-                                imageVector = ModernIcons.Close,
-                                contentDescription = "Clear search",
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(14.dp)
+        TasksSearchField(searchQuery, { searchQuery = it })
+        Spacer(Modifier.height(NotesTokens.Space10))
+
+        if (layoutMode == TasksLayoutMode.LIST) {
+            TasksFilterBar(
+                quickFilter = quickFilter,
+                onSelectQuickFilter = { mainViewModel.updateTodosQuickFilter(it.name) },
+                activeTasksCount = activeTasks.size,
+                todayTasksCount = filteredTodayTasks.size,
+                upcomingTasksCount = filteredUpcomingTasks.size,
+                inboxTasksCount = filteredInboxTasks.size,
+                doneTasksCount = completedTasks.size
+            )
+            Spacer(Modifier.height(NotesTokens.Space9))
+        }
+
+        if (layoutMode == TasksLayoutMode.LIST && quickFilter != TaskQuickFilter.COMPLETED && filteredOverdueTasks.isNotEmpty()) {
+            OverdueTasksBanner(filteredOverdueTasks.size) { mainViewModel.rescheduleOverdueTasksToToday() }
+            Spacer(Modifier.height(NotesTokens.Space8))
+        }
+
+        when (layoutMode) {
+            TasksLayoutMode.LIST -> {
+                if (currentTasks.isEmpty()) {
+                    TasksEmptyState(quickFilter)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = NotesTokens.Space2, bottom = NotesTokens.Space110),
+                        verticalArrangement = Arrangement.spacedBy(NotesTokens.Space7)
+                    ) {
+                        items(currentTasks, key = { it.task.id }) { task ->
+                            TasksTabCard(
+                                item = task,
+                                onStatusToggle = onTaskStatusChange,
+                                onOpen = { onEditTask(task) },
+                                onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                                onToggleSubtask = { taskId, subtaskId -> mainViewModel.toggleSubtaskCompletion(taskId, subtaskId) },
+                                onDelete = { mainViewModel.deleteTask(it) }
                             )
                         }
                     }
                 }
             }
-        }
-
-        // Overdue Tasks Warning Banner
-        if (overdueTasks.isNotEmpty()) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = if (colors.isDark) Color(0xFF382326) else Color(0xFFFDE8E8),
-                border = BorderStroke(1.dp, if (colors.isDark) Color(0xFFF87171).copy(alpha = 0.35f) else Color(0xFFFCA5A5))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = ModernIcons.Zap,
-                            contentDescription = null,
-                            tint = Color(0xFFEF4444),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "${overdueTasks.size} overdue tasks",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (colors.isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
-                            )
-                            Text(
-                                text = "From previous days",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.actionPillBackground,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { mainViewModel.rescheduleOverdueTasksToToday() }
-                    ) {
-                        Text(
-                            text = "Reschedule",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.actionPillContent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            TasksLayoutMode.EISENHOWER -> {
+                EisenhowerMatrixView(
+                    allTasks = matchingTasks,
+                    onStatusToggle = onTaskStatusChange,
+                    onEditTask = onEditTask,
+                    onStartFocus = { mainViewModel.setActiveFocusTask(it) },
+                    onToggleSubtask = { taskId, subtaskId -> mainViewModel.toggleSubtaskCompletion(taskId, subtaskId) },
+                    onDeleteTask = { mainViewModel.deleteTask(it) },
+                    onAddNewTaskForPriority = { priority, isToday ->
+                        mainViewModel.createTask(
+                            name = "New Task",
+                            description = null,
+                            startDate = if (isToday) LocalDate.now().toString() else null,
+                            endDate = null,
+                            projectId = selectedProjectId,
+                            priority = priority
                         )
                     }
-                }
+                )
             }
+            TasksLayoutMode.CALENDAR -> Unit
         }
+    }
+}
 
-        // Main Content Area
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+@Composable
+private fun OverdueTasksBanner(count: Int, onReschedule: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = NotesTokens.HealthBehind.copy(alpha = .12f),
+        shape = RoundedCornerShape(NotesTokens.Space13),
+        border = BorderStroke(NotesTokens.Space1, NotesTokens.HealthBehind.copy(alpha = .3f))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space9),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)
         ) {
-            when (layoutMode) {
-                TasksLayoutMode.CALENDAR -> {
-                    // Handled above
-                }
-                TasksLayoutMode.EISENHOWER -> {
-                    EisenhowerMatrixView(
-                        allTasks = filteredAllTasks,
-                        onStatusToggle = onTaskStatusChange,
-                        onEditTask = onEditTask,
-                        onStartFocus = { mainViewModel.setActiveFocusTask(it) },
-                        onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) },
-                        onAddNewTaskForPriority = { prio, isToday ->
-                            mainViewModel.createTask(
-                                name = "New Task",
-                                description = null,
-                                startDate = if (isToday) LocalDate.now().toString() else null,
-                                endDate = null,
-                                projectId = null,
-                                priority = prio
-                            )
-                        }
-                    )
-                }
-
-                TasksLayoutMode.KANBAN -> {
-                    KanbanContentView(
-                        allTasks = filteredAllTasks,
-                        onStatusChange = { taskId, newStatus ->
-                            mainViewModel.updateTaskStatusDirect(taskId, newStatus)
-                        },
-                        onEditTask = onEditTask,
-                        onAddNewTaskInStatus = { status ->
-                            mainViewModel.createTask(
-                                name = "New Task",
-                                description = null,
-                                startDate = LocalDate.now().toString(),
-                                endDate = null,
-                                projectId = null,
-                                priority = "Medium",
-                                status = status
-                            )
-                        }
-                    )
-                }
-
-                TasksLayoutMode.LIST -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        TasksFilterBar(
-                            projects = projects,
-                            selectedProjectIdFilter = selectedProjectIdFilter,
-                            onSelectProjectFilter = { selectedProjectIdFilter = it },
-                            quickFilter = quickFilter,
-                            onSelectQuickFilter = { mainViewModel.updateTodosQuickFilter(it.name) },
-                            activeTasksCount = allTasks.count { it.task.status != UiConstants.TaskStatus.DONE },
-                            todayTasksCount = todayTasks.count { it.task.status != UiConstants.TaskStatus.DONE },
-                            upcomingTasksCount = upcomingTasks.count { it.task.status != UiConstants.TaskStatus.DONE },
-                            inboxTasksCount = tasksNoDueDate.count { it.task.status != UiConstants.TaskStatus.DONE },
-                            doneTasksCount = doneCount
-                        )
-
-                        if (currentTasks.isEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(64.dp)
-                                            .background(colors.cardSurfaceSubtle, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = ModernIcons.RoundedTasks,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(32.dp),
-                                            tint = colors.textMuted
-                                        )
-                                    }
-                                    Text(
-                                        text = if (quickFilter == TaskQuickFilter.COMPLETED) "No completed tasks yet" else "All tasks caught up!",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.textPrimary
-                                    )
-                                    Text(
-                                        text = "Tap + below to create a task",
-                                        fontSize = 12.sp,
-                                        color = colors.textMuted
-                                    )
-                                }
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentPadding = PaddingValues(bottom = 104.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(currentTasks, key = { it.task.id }) { taskWithProject ->
-                                    TaskCardItem(
-                                        taskWithProject = taskWithProject,
-                                        onStatusToggle = onTaskStatusChange,
-                                        onClick = { onEditTask(taskWithProject) },
-                                        onStartFocus = { mainViewModel.setActiveFocusTask(it) },
-                                        onToggleSubtask = { tId, sId -> mainViewModel.toggleSubtaskCompletion(tId, sId) },
-                                        onDelete = { id -> mainViewModel.deleteTask(id) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            Icon(ModernIcons.Zap, null, tint = NotesTokens.HealthBehind, modifier = Modifier.size(NotesTokens.Space17))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space1)) {
+                Text("$count overdue", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.SemiBold)
+                Text("Move overdue tasks to today", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
+            }
+            Surface(
+                modifier = Modifier.background(NotesTokens.HealthBehind, RoundedCornerShape(NotesTokens.Space9)),
+                color = NotesTokens.HealthBehind,
+                shape = RoundedCornerShape(NotesTokens.Space9),
+                onClick = onReschedule
+            ) {
+                Text("Reschedule", color = NotesTokens.Background, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = NotesTokens.Space10, vertical = NotesTokens.Space7))
             }
         }
     }
+}
+
+@Composable
+private fun TasksEmptyState(filter: TaskQuickFilter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(NotesTokens.Space8)) {
+            Surface(Modifier.size(NotesTokens.Space56), shape = CircleShape, color = NotesTokens.Surface) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(ModernIcons.RoundedTasks, null, tint = NotesTokens.TextTertiary, modifier = Modifier.size(NotesTokens.Space24))
+                }
+            }
+            Text(
+                when (filter) {
+                    TaskQuickFilter.COMPLETED -> "No completed tasks yet"
+                    TaskQuickFilter.TODAY -> "Nothing due today"
+                    TaskQuickFilter.UPCOMING -> "No upcoming tasks"
+                    TaskQuickFilter.NO_DATE -> "Inbox is clear"
+                    TaskQuickFilter.ALL -> "All tasks caught up"
+                },
+                color = NotesTokens.TextPrimary,
+                fontSize = NotesTokens.Type15,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text("Use + below to add a task", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type11)
+        }
+    }
+}
+
+private fun matchesTaskFilters(item: TaskWithRelatedNames, projectId: String?, queryValue: String): Boolean {
+    if (projectId != null && item.task.projectId != projectId) return false
+    val query = queryValue.trim()
+    return query.isBlank() || item.task.taskName.contains(query, ignoreCase = true) ||
+        item.task.taskDescription?.contains(query, ignoreCase = true) == true ||
+        item.projectName?.contains(query, ignoreCase = true) == true
 }

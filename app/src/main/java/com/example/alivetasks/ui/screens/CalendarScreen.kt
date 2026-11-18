@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -38,7 +37,8 @@ import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.*
 import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
+import com.example.alivetasks.ui.screens.tasks.TaskUiPalette
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +64,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-import kotlin.math.absoluteValue
 import com.example.alivetasks.ui.UiConstants
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,7 +72,8 @@ fun CalendarScreen(
     mainViewModel: MainViewModel,
     onAddNewTaskForDate: (LocalDate, String?) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
-    onSwitchToTasksList: (() -> Unit)? = null
+    onSwitchToTasksList: (() -> Unit)? = null,
+    onSwitchToTasksMatrix: (() -> Unit)? = null
 ) {
     val selectedDate by mainViewModel.selectedCalendarDate.collectAsStateWithLifecycle()
     val viewMode by mainViewModel.calendarViewMode.collectAsStateWithLifecycle()
@@ -101,15 +101,15 @@ fun CalendarScreen(
     }
 
     val monthFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()) }
-    val dayFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()) }
-    val weekRangeFormatter = remember { DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()) }
+    val dayFormatter = remember { DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.getDefault()) }
+    val weekRangeFormatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()) }
 
     val dateStripDays = remember(today) {
         val start = today.minusDays(14)
         (0..UiConstants.DATE_STRIP_DAYS).map { start.plusDays(it.toLong()) }
     }
 
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -139,7 +139,8 @@ fun CalendarScreen(
                             CalendarViewMenu(
                                 currentMode = viewMode,
                                 onSelectMode = { mainViewModel.setCalendarViewMode(it) },
-                                onSwitchToTasksList = onSwitchToTasksList
+                                onSwitchToTasksList = onSwitchToTasksList,
+                                onSwitchToTasksMatrix = onSwitchToTasksMatrix
                             )
                         }
 
@@ -152,7 +153,7 @@ fun CalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(NotesTokens.Space10),
                                 color = colors.cardSurfaceSubtle,
                                 border = colors.secondaryPillBorder
                             ) {
@@ -171,10 +172,10 @@ fun CalendarScreen(
                             ) {
                                 if (selectedDate != today) {
                                     Surface(
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(NotesTokens.Space10),
                                         color = colors.actionPillBackground,
                                         modifier = Modifier
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(NotesTokens.Space10))
                                             .clickable {
                                                 mainViewModel.selectCalendarDate(today)
                                             }
@@ -192,8 +193,8 @@ fun CalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(colors.cardSurfaceSubtle, CircleShape)
-                                        .clip(CircleShape)
+                                        .background(colors.cardSurfaceSubtle, RoundedCornerShape(NotesTokens.Space10))
+                                        .clip(RoundedCornerShape(NotesTokens.Space10))
                                         .clickable {
                                             mainViewModel.selectCalendarDate(selectedDate.minusWeeks(1))
                                         },
@@ -210,8 +211,8 @@ fun CalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(colors.cardSurfaceSubtle, CircleShape)
-                                        .clip(CircleShape)
+                                        .background(colors.cardSurfaceSubtle, RoundedCornerShape(NotesTokens.Space10))
+                                        .clip(RoundedCornerShape(NotesTokens.Space10))
                                         .clickable {
                                             mainViewModel.selectCalendarDate(selectedDate.plusWeeks(1))
                                         },
@@ -246,7 +247,8 @@ fun CalendarScreen(
                             CalendarViewMenu(
                                 currentMode = viewMode,
                                 onSelectMode = { mainViewModel.setCalendarViewMode(it) },
-                                onSwitchToTasksList = onSwitchToTasksList
+                                onSwitchToTasksList = onSwitchToTasksList,
+                                onSwitchToTasksMatrix = onSwitchToTasksMatrix
                             )
                         }
 
@@ -259,7 +261,7 @@ fun CalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(NotesTokens.Space10),
                                 color = colors.cardSurfaceSubtle,
                                 border = colors.secondaryPillBorder
                             ) {
@@ -279,10 +281,10 @@ fun CalendarScreen(
                                 val isCurrentMonth = currentMonthDate.year == today.year && currentMonthDate.month == today.month
                                 if (!isCurrentMonth) {
                                     Surface(
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(NotesTokens.Space10),
                                         color = colors.actionPillBackground,
                                         modifier = Modifier
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(NotesTokens.Space10))
                                             .clickable {
                                                 currentMonthDate = today
                                                 mainViewModel.selectCalendarDate(today)
@@ -301,8 +303,8 @@ fun CalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(colors.cardSurfaceSubtle, CircleShape)
-                                        .clip(CircleShape)
+                                        .background(colors.cardSurfaceSubtle, RoundedCornerShape(NotesTokens.Space10))
+                                        .clip(RoundedCornerShape(NotesTokens.Space10))
                                         .clickable {
                                             currentMonthDate = currentMonthDate.minusMonths(1)
                                         },
@@ -319,8 +321,8 @@ fun CalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(colors.cardSurfaceSubtle, CircleShape)
-                                        .clip(CircleShape)
+                                        .background(colors.cardSurfaceSubtle, RoundedCornerShape(NotesTokens.Space10))
+                                        .clip(RoundedCornerShape(NotesTokens.Space10))
                                         .clickable {
                                             currentMonthDate = currentMonthDate.plusMonths(1)
                                         },
@@ -359,7 +361,8 @@ fun CalendarScreen(
                             CalendarViewMenu(
                                 currentMode = viewMode,
                                 onSelectMode = { mainViewModel.setCalendarViewMode(it) },
-                                onSwitchToTasksList = onSwitchToTasksList
+                                onSwitchToTasksList = onSwitchToTasksList,
+                                onSwitchToTasksMatrix = onSwitchToTasksMatrix
                             )
                         }
 
@@ -372,7 +375,7 @@ fun CalendarScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(NotesTokens.Space10),
                                 color = colors.cardSurfaceSubtle,
                                 border = colors.secondaryPillBorder
                             ) {
@@ -391,10 +394,10 @@ fun CalendarScreen(
                             ) {
                                 if (!isCurrentWeek) {
                                     Surface(
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(NotesTokens.Space10),
                                         color = colors.actionPillBackground,
                                         modifier = Modifier
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(NotesTokens.Space10))
                                             .clickable {
                                                 currentWeekDate = today
                                                 mainViewModel.selectCalendarDate(today)
@@ -413,8 +416,8 @@ fun CalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(colors.cardSurfaceSubtle, CircleShape)
-                                        .clip(CircleShape)
+                                        .background(colors.cardSurfaceSubtle, RoundedCornerShape(NotesTokens.Space10))
+                                        .clip(RoundedCornerShape(NotesTokens.Space10))
                                         .clickable { currentWeekDate = currentWeekDate.minusWeeks(1) },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -429,8 +432,8 @@ fun CalendarScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .background(colors.cardSurfaceSubtle, CircleShape)
-                                        .clip(CircleShape)
+                                        .background(colors.cardSurfaceSubtle, RoundedCornerShape(NotesTokens.Space10))
+                                        .clip(RoundedCornerShape(NotesTokens.Space10))
                                         .clickable { currentWeekDate = currentWeekDate.plusWeeks(1) },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -484,16 +487,17 @@ fun CalendarScreen(
                                     CalendarViewMenu(
                                         currentMode = viewMode,
                                         onSelectMode = { mainViewModel.setCalendarViewMode(it) },
-                                        onSwitchToTasksList = onSwitchToTasksList
+                                        onSwitchToTasksList = onSwitchToTasksList,
+                                        onSwitchToTasksMatrix = onSwitchToTasksMatrix
                                     )
 
                                     Surface(
-                                        shape = CircleShape,
+                                        shape = RoundedCornerShape(NotesTokens.Space10),
                                         color = if (isTimelineSearchVisible) colors.actionPillBackground else colors.circleButtonBackground,
                                         border = if (isTimelineSearchVisible) null else colors.circleButtonBorder,
                                         modifier = Modifier
                                             .size(34.dp)
-                                            .clip(CircleShape)
+                                            .clip(RoundedCornerShape(NotesTokens.Space10))
                                             .clickable {
                                                 isTimelineSearchVisible = !isTimelineSearchVisible
                                                 if (!isTimelineSearchVisible) timelineSearchQuery = ""
@@ -513,7 +517,7 @@ fun CalendarScreen(
 
                             if (isTimelineSearchVisible) {
                                 Surface(
-                                    shape = CircleShape,
+                                    shape = RoundedCornerShape(NotesTokens.Space10),
                                     color = colors.secondaryPillBackground,
                                     border = colors.secondaryPillBorder,
                                     modifier = Modifier
@@ -647,158 +651,99 @@ fun CalendarScreen(
 }
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 private fun CalendarViewMenu(
     currentMode: CalendarViewMode,
     onSelectMode: (CalendarViewMode) -> Unit,
-    onSwitchToTasksList: (() -> Unit)? = null
+    onSwitchToTasksList: (() -> Unit)? = null,
+    onSwitchToTasksMatrix: (() -> Unit)? = null
 ) {
-    val colors = AppTheme.colors
     var expanded by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(NotesTokens.Space10)
+    Surface(
+        modifier = Modifier.size(NotesTokens.Space36).clip(shape).clickable { expanded = true },
+        shape = shape,
+        color = NotesTokens.Surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, NotesTokens.Hairline)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.CalendarMonth, "Choose calendar view", tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18))
+        }
+    }
 
-    Box {
-        Surface(
-            shape = CircleShape,
-            color = colors.secondaryPillBackground,
-            border = colors.secondaryPillBorder,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable { expanded = true }
+    if (expanded) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val scope = rememberCoroutineScope()
+        ModalBottomSheet(
+            onDismissRequest = { expanded = false },
+            sheetState = sheetState,
+            containerColor = NotesTokens.Surface,
+            contentColor = NotesTokens.TextPrimary,
+            shape = RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius),
+            scrimColor = NotesTokens.Scrim,
+            dragHandle = {
+                Box(Modifier.padding(top = NotesTokens.Space8, bottom = NotesTokens.Space12).size(width = NotesTokens.Space36, height = NotesTokens.Space4).clip(CircleShape).background(NotesTokens.TextFaint))
+            }
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = NotesTokens.SheetHorizontal)
+                    .padding(bottom = NotesTokens.Space18),
+                verticalArrangement = Arrangement.spacedBy(NotesTokens.Space6)
             ) {
-                Icon(
-                    imageVector = when (currentMode) {
-                        CalendarViewMode.MONTH_GRID -> ModernIcons.RoundedCalendar
-                        CalendarViewMode.AGENDA -> ModernIcons.RoundedTasks
-                        CalendarViewMode.TIMELINE -> ModernIcons.Zap
-                        CalendarViewMode.FULL_WEEK -> ModernIcons.Asterisk
-                    },
-                    contentDescription = null,
-                    tint = colors.textPrimary,
-                    modifier = Modifier.size(14.dp)
+                Text("Calendar views", color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type17, fontWeight = FontWeight.Bold)
+                Text("Choose how to plan your schedule", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type11, modifier = Modifier.padding(bottom = NotesTokens.Space5))
+                val options = listOf(
+                    Triple(CalendarViewMode.AGENDA, "Agenda", ModernIcons.RoundedTasks) to "Review one day's tasks",
+                    Triple(CalendarViewMode.TIMELINE, "Day timeline", ModernIcons.Zap) to "See timed tasks hour by hour",
+                    Triple(CalendarViewMode.FULL_WEEK, "Full week", ModernIcons.Asterisk) to "Compare all seven days",
+                    Triple(CalendarViewMode.MONTH_GRID, "Month", ModernIcons.RoundedCalendar) to "Browse dates and task density"
                 )
-                Text(
-                    text = when (currentMode) {
-                        CalendarViewMode.MONTH_GRID -> "Month"
-                        CalendarViewMode.AGENDA -> "Agenda"
-                        CalendarViewMode.TIMELINE -> "Timeline"
-                        CalendarViewMode.FULL_WEEK -> "Week"
-                    },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.textPrimary
-                )
-                Icon(
-                    imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "Switch Calendar View",
-                    tint = colors.textMuted,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false }
-        ) {
-            DropdownMenuItem(
-                text = { Text("Agenda View") },
-                leadingIcon = {
-                    Icon(
-                        ModernIcons.RoundedTasks,
-                        contentDescription = null,
-                        tint = if (currentMode == CalendarViewMode.AGENDA) colors.textPrimary else colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                trailingIcon = if (currentMode == CalendarViewMode.AGENDA) {
-                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
-                } else null,
-                onClick = {
-                    onSelectMode(CalendarViewMode.AGENDA)
-                    expanded = false
-                }
-            )
-
-            DropdownMenuItem(
-                text = { Text("Timeline Schedule") },
-                leadingIcon = {
-                    Icon(
-                        ModernIcons.Zap,
-                        contentDescription = null,
-                        tint = if (currentMode == CalendarViewMode.TIMELINE) colors.textPrimary else colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                trailingIcon = if (currentMode == CalendarViewMode.TIMELINE) {
-                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
-                } else null,
-                onClick = {
-                    onSelectMode(CalendarViewMode.TIMELINE)
-                    expanded = false
-                }
-            )
-
-            DropdownMenuItem(
-                text = { Text("Full Week (7 Days)") },
-                leadingIcon = {
-                    Icon(
-                        ModernIcons.Asterisk,
-                        contentDescription = null,
-                        tint = if (currentMode == CalendarViewMode.FULL_WEEK) colors.textPrimary else colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                trailingIcon = if (currentMode == CalendarViewMode.FULL_WEEK) {
-                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
-                } else null,
-                onClick = {
-                    onSelectMode(CalendarViewMode.FULL_WEEK)
-                    expanded = false
-                }
-            )
-
-            DropdownMenuItem(
-                text = { Text("Month Grid") },
-                leadingIcon = {
-                    Icon(
-                        ModernIcons.RoundedCalendar,
-                        contentDescription = null,
-                        tint = if (currentMode == CalendarViewMode.MONTH_GRID) colors.textPrimary else colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                trailingIcon = if (currentMode == CalendarViewMode.MONTH_GRID) {
-                    { Icon(ModernIcons.Check, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp)) }
-                } else null,
-                onClick = {
-                    onSelectMode(CalendarViewMode.MONTH_GRID)
-                    expanded = false
-                }
-            )
-
-            if (onSwitchToTasksList != null) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                DropdownMenuItem(
-                    text = { Text("Task List View") },
-                    leadingIcon = {
-                        Icon(
-                            ModernIcons.RoundedTasks,
-                            contentDescription = null,
-                            tint = colors.textMuted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    onClick = {
-                        onSwitchToTasksList()
-                        expanded = false
+                options.forEach { (option, subtitle) ->
+                    val (mode, title, icon) = option
+                    CalendarModeOption(title, subtitle, icon, currentMode == mode) {
+                        onSelectMode(mode)
+                        scope.launch { sheetState.hide() }.invokeOnCompletion { expanded = false }
                     }
-                )
+                }
+                if (onSwitchToTasksList != null || onSwitchToTasksMatrix != null) {
+                    HorizontalDivider(Modifier.padding(vertical = NotesTokens.Space6), color = NotesTokens.Hairline)
+                    if (onSwitchToTasksList != null) {
+                        CalendarModeOption("Task list", "Return to your task list", ModernIcons.RoundedTasks, false) {
+                            onSwitchToTasksList()
+                            scope.launch { sheetState.hide() }.invokeOnCompletion { expanded = false }
+                        }
+                    }
+                    if (onSwitchToTasksMatrix != null) {
+                        CalendarModeOption("Task matrix", "Group tasks by urgency", ModernIcons.Asterisk, false) {
+                            onSwitchToTasksMatrix()
+                            scope.launch { sheetState.hide() }.invokeOnCompletion { expanded = false }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun CalendarModeOption(title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(NotesTokens.Space12))
+            .background(if (selected) NotesTokens.SurfaceRaised else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = NotesTokens.Space10, vertical = NotesTokens.Space9),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space10)
+    ) {
+        Surface(Modifier.size(NotesTokens.Space36), color = NotesTokens.SurfaceHigh, shape = RoundedCornerShape(NotesTokens.Space10)) {
+            Box(contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (selected) NotesTokens.TextPrimary else NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space18)) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space1)) {
+            Text(title, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type13, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
+        }
+        if (selected) Icon(Icons.Default.Check, "Selected", tint = NotesTokens.TextPrimary, modifier = Modifier.size(NotesTokens.Space18))
     }
 }
 
@@ -820,7 +765,7 @@ private fun AgendaContentView(
     onStartFocus: (TaskWithRelatedNames) -> Unit,
     onToggleSubtask: (String, String) -> Unit
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
 
     Column(
         modifier = Modifier
@@ -856,7 +801,7 @@ private fun AgendaContentView(
                         }
                     )
                 },
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(NotesTokens.CardRadius),
             color = colors.cardBackground,
             border = colors.cardBorder
         ) {
@@ -944,12 +889,12 @@ private fun AgendaContentView(
             )
 
             Surface(
-                shape = CircleShape,
+                shape = RoundedCornerShape(NotesTokens.Space9),
                 color = colors.cardSurfaceSubtle,
                 border = colors.secondaryPillBorder
             ) {
                 Text(
-                    text = "${tasksForDay.size} items",
+                    text = "${tasksForDay.size} task${if (tasksForDay.size == 1) "" else "s"}",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.textSecondary,
@@ -1056,7 +1001,7 @@ private fun FullWeekContentView(
     onStartFocus: (TaskWithRelatedNames) -> Unit,
     onToggleSubtask: (String, String) -> Unit
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
     val fullWeekMonday = remember(currentWeekDate) {
         currentWeekDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
@@ -1067,102 +1012,77 @@ private fun FullWeekContentView(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 10.dp, bottom = 110.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = NotesTokens.PageHorizontal),
+        contentPadding = PaddingValues(top = NotesTokens.Space8, bottom = NotesTokens.Space110),
+        verticalArrangement = Arrangement.spacedBy(NotesTokens.Space7)
     ) {
         items(fullWeekDays) { day ->
-            val dayTasks = tasksByDate[day.toString()] ?: emptyList()
+            val dayTasks = tasksByDate[day.toString()].orEmpty()
             val isToday = day == today
-            val dayName = day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-            val dayFormatted = day.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
+            val isSelected = day == selectedDate
+            val dayName = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase()
+            val dayFormatted = day.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+            val dayShape = RoundedCornerShape(NotesTokens.CardRadius)
 
-            Card(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.cardBackground),
-                border = if (isToday) BorderStroke(1.5.dp, colors.actionPillBackground) else colors.cardBorder
+                shape = dayShape,
+                color = if (isSelected) NotesTokens.SurfaceRaised else NotesTokens.Surface,
+                border = when {
+                    isSelected -> BorderStroke(1.dp, NotesTokens.AccentBlue.copy(alpha = .7f))
+                    isToday -> BorderStroke(1.dp, NotesTokens.AccentBlue.copy(alpha = .4f))
+                    else -> BorderStroke(1.dp, NotesTokens.Hairline)
+                }
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    // Day Header Row
+                Column(
+                    Modifier.padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space9),
+                    verticalArrangement = Arrangement.spacedBy(NotesTokens.Space6)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Surface(
+                            onClick = { onSelectDate(day) },
+                            shape = RoundedCornerShape(NotesTokens.Space9),
+                            color = if (isToday) NotesTokens.AccentBlue else NotesTokens.SurfaceHigh,
+                            modifier = Modifier.size(width = 44.dp, height = 38.dp)
                         ) {
-                            Text(
-                                text = dayName,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = dayFormatted,
-                                fontSize = 12.sp,
-                                color = colors.textMuted
-                            )
-                            if (isToday) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = colors.actionPillBackground
-                                ) {
-                                    Text(
-                                        text = "TODAY",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.actionPillContent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                    )
-                                }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                Text(dayName, color = if (isToday) NotesTokens.Background else NotesTokens.TextTertiary, fontSize = NotesTokens.Type9, fontWeight = FontWeight.Bold)
+                                Text(day.dayOfMonth.toString(), color = if (isToday) NotesTokens.Background else NotesTokens.TextPrimary, fontSize = NotesTokens.Type14, fontWeight = FontWeight.Bold)
                             }
                         }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space1)) {
+                            Text(if (isToday) "Today" else day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()), color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type14, fontWeight = FontWeight.SemiBold)
+                            Text(dayFormatted, color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10_5)
+                        }
+                        Surface(color = NotesTokens.SurfaceHigh, shape = RoundedCornerShape(NotesTokens.Space8)) {
                             Text(
-                                text = "${dayTasks.size} tasks",
-                                fontSize = 11.sp,
-                                color = colors.textMuted
+                                "${dayTasks.size} task${if (dayTasks.size == 1) "" else "s"}",
+                                color = NotesTokens.TextSecondary,
+                                fontSize = NotesTokens.Type10,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = NotesTokens.Space8, vertical = NotesTokens.Space5)
                             )
-                            Surface(
-                                shape = CircleShape,
-                                color = colors.circleButtonBackground,
-                                border = colors.circleButtonBorder,
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onAddNewTaskForDate(day) }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = ModernIcons.Sparkle,
-                                        contentDescription = "Add task for $dayName",
-                                        tint = colors.circleButtonTint,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
+                        }
+                        Surface(
+                            onClick = { onAddNewTaskForDate(day) },
+                            shape = RoundedCornerShape(NotesTokens.Space9),
+                            color = NotesTokens.SurfaceHigh,
+                            modifier = Modifier.size(NotesTokens.Space32)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(ModernIcons.RoundedPlus, "Add task for ${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())}", tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space16))
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Tasks inside this day's card
                     if (dayTasks.isEmpty()) {
-                        Text(
-                            text = "No work tasks scheduled",
-                            fontSize = 12.sp,
-                            color = colors.textMuted,
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
+                        Text("No tasks scheduled", color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type11, modifier = Modifier.padding(start = NotesTokens.Space52))
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)) {
                             dayTasks.forEach { taskItem ->
                                 TaskCardItem(
                                     taskWithProject = taskItem,
@@ -1197,7 +1117,7 @@ private fun MonthGridContentView(
     onStatusToggle: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
     val firstDayOfMonth = remember(currentMonthDate) { currentMonthDate.withDayOfMonth(1) }
     val daysInMonth = remember(firstDayOfMonth) { firstDayOfMonth.lengthOfMonth() }
     val startDayOfWeek = remember(firstDayOfMonth) { firstDayOfMonth.dayOfWeek.value } // 1 = Monday, 7 = Sunday
@@ -1258,12 +1178,12 @@ private fun MonthGridContentView(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(NotesTokens.Space12))
                             .clickable {
                                 onSelectDate(date)
                                 onSelectMode(CalendarViewMode.TIMELINE)
                             },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(NotesTokens.Space12),
                         color = if (isSelected) colors.cardSurfaceSubtle
                         else if (isToday) colors.cardSurfaceSubtle.copy(alpha = 0.5f)
                         else if (isCurrentMonth) colors.cardBackground
@@ -1351,7 +1271,7 @@ private fun MonthGridContentView(
                                             val pillColor = if (isDone) Color.Gray else getTaskPriorityColor(task.priority)
 
                                             Surface(
-                                                shape = RoundedCornerShape(4.dp),
+                                                shape = RoundedCornerShape(NotesTokens.Space5),
                                                 color = pillColor.copy(alpha = if (isDone) 0.15f else 0.22f),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
@@ -1399,158 +1319,12 @@ private fun MonthGridContentView(
     }
 }
 
-// -------------------------------------------------------------
-// Microsoft Teams Style Event / Task Card with colored left border
-// -------------------------------------------------------------
-@Composable
-fun TeamsEventCard(
-    taskWithProject: TaskWithRelatedNames,
-    onStatusToggle: (taskId: String, isDone: Boolean) -> Unit,
-    onClick: () -> Unit
-) {
-    val colors = AppTheme.colors
-    val task = taskWithProject.task
-    val isDone = task.status == "Done"
-    val primaryColor = colors.actionPillBackground
-
-    val stripeColor = remember(taskWithProject.projectColor, task.priority, primaryColor) {
-        if (!taskWithProject.projectColor.isNullOrBlank()) {
-            try { Color(android.graphics.Color.parseColor(taskWithProject.projectColor)) }
-            catch (e: Exception) { primaryColor }
-        } else {
-            when (task.priority) {
-                "High" -> Color(0xFFEF4444)
-                "Medium" -> Color(0xFFF59E0B)
-                "Low" -> Color(0xFF10B981)
-                else -> primaryColor
-            }
-        }
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDone) colors.cardBackground.copy(alpha = 0.5f)
-            else colors.cardBackground
-        ),
-        border = colors.cardBorder,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Accent Stripe
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .width(4.dp)
-                    .background(if (isDone) Color.Gray.copy(alpha = 0.4f) else stripeColor)
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { onStatusToggle(task.id, !isDone) },
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isDone) ModernIcons.Check else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = null,
-                        tint = if (isDone) colors.actionPillBackground else colors.textMuted
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = task.taskName,
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = if (isDone) FontWeight.Normal else FontWeight.SemiBold,
-                            textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                        ),
-                        color = if (isDone) colors.textMuted else colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    if (!task.taskDescription.isNullOrBlank()) {
-                        Text(
-                            text = task.taskDescription,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        taskWithProject.projectName?.let { projName ->
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = stripeColor.copy(alpha = 0.15f)
-                            ) {
-                                Text(
-                                    text = projName,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = stripeColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        if (task.totalSubtasksCount > 0) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = stripeColor.copy(alpha = 0.12f)
-                            ) {
-                                Text(
-                                    text = "${task.completedSubtasksCount}/${task.totalSubtasksCount}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = stripeColor,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = stripeColor.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = task.priority,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                                color = stripeColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 fun getTaskPriorityColor(priority: String?): Color {
     return when (priority) {
-        "High" -> Color(0xFFEF4444)
-        "Medium" -> Color(0xFFF59E0B)
-        "Low" -> Color(0xFF10B981)
-        else -> Color(0xFF3B82F6)
+        "High", "Must Do" -> NotesTokens.PriorityHigh
+        "Medium", "Should Do" -> NotesTokens.PriorityMedium
+        "Low", "Nice to Do" -> NotesTokens.PriorityLow
+        else -> NotesTokens.AccentBlue
     }
 }
 
@@ -1564,73 +1338,6 @@ data class TimelineEvent(
     val endHour: Float,
     val timeLabel: String,
     val displayTitle: String,
-    val colorIndex: Int
-)
-
-private data class TimelineCardPalette(
-    val stripeColor: Color,
-    val lightBg: Color,
-    val darkBg: Color,
-    val textLightColor: Color
-)
-
-private val TIMELINE_COLOR_PALETTES = listOf(
-    // 0: Soft Pink / Rose (FREE TIME: Get Ready)
-    TimelineCardPalette(
-        stripeColor = Color(0xFFF43F5E),
-        lightBg = Color(0xFFFFF1F2),
-        darkBg = Color(0xFF38141C),
-        textLightColor = Color(0xFFBE123C)
-    ),
-    // 1: Mint / Emerald (WORKOUT)
-    TimelineCardPalette(
-        stripeColor = Color(0xFF0D9488),
-        lightBg = Color(0xFFF0FDFA),
-        darkBg = Color(0xFF0A2B25),
-        textLightColor = Color(0xFF0F766E)
-    ),
-    // 2: Warm Tan / Amber (DAY PREP / COOK)
-    TimelineCardPalette(
-        stripeColor = Color(0xFFB45309),
-        lightBg = Color(0xFFFEF3C7),
-        darkBg = Color(0xFF38230B),
-        textLightColor = Color(0xFF92400E)
-    ),
-    // 3: Soft Blue (ORGANISE / BOOK ADMIN)
-    TimelineCardPalette(
-        stripeColor = Color(0xFF2563EB),
-        lightBg = Color(0xFFEFF6FF),
-        darkBg = Color(0xFF132242),
-        textLightColor = Color(0xFF1D4ED8)
-    ),
-    // 4: Coral / Rose (ERRANDS)
-    TimelineCardPalette(
-        stripeColor = Color(0xFFE11D48),
-        lightBg = Color(0xFFFFF1F2),
-        darkBg = Color(0xFF3D131D),
-        textLightColor = Color(0xFFBE123C)
-    ),
-    // 5: Violet / Purple (BLOCK: Edit 2 Videos)
-    TimelineCardPalette(
-        stripeColor = Color(0xFF7C3AED),
-        lightBg = Color(0xFFF5F3FF),
-        darkBg = Color(0xFF261642),
-        textLightColor = Color(0xFF6D28D9)
-    ),
-    // 6: Amber / Brown (COOK: Dinner)
-    TimelineCardPalette(
-        stripeColor = Color(0xFFD97706),
-        lightBg = Color(0xFFFEF3C7),
-        darkBg = Color(0xFF3B2508),
-        textLightColor = Color(0xFFB45309)
-    ),
-    // 7: Indigo
-    TimelineCardPalette(
-        stripeColor = Color(0xFF4F46E5),
-        lightBg = Color(0xFFEEF2FF),
-        darkBg = Color(0xFF1A1B40),
-        textLightColor = Color(0xFF3730A3)
-    )
 )
 
 private fun parseTimelineEvents(tasks: List<TaskWithRelatedNames>): Pair<List<TimelineEvent>, List<TaskWithRelatedNames>> {
@@ -1741,24 +1448,13 @@ private fun parseTimelineEvents(tasks: List<TaskWithRelatedNames>): Pair<List<Ti
         }
 
         if (startH != null && endH != null && label != null) {
-            val lowerName = name.lowercase()
-            val colorIdx = when {
-                lowerName.contains("free time") || lowerName.contains("chill") || lowerName.contains("relax") || lowerName.contains("break") -> 0
-                lowerName.contains("workout") || lowerName.contains("run") || lowerName.contains("gym") || lowerName.contains("walk") || lowerName.contains("exercise") -> 1
-                lowerName.contains("day prep") || lowerName.contains("prep") || lowerName.contains("cook") || lowerName.contains("lunch") || lowerName.contains("dinner") || lowerName.contains("breakfast") -> 2
-                lowerName.contains("organise") || lowerName.contains("organize") || lowerName.contains("admin") || lowerName.contains("book") || lowerName.contains("email") -> 3
-                lowerName.contains("errand") || lowerName.contains("shop") || lowerName.contains("store") || lowerName.contains("garage") || lowerName.contains("post office") -> 4
-                lowerName.contains("block") || lowerName.contains("video") || lowerName.contains("code") || lowerName.contains("dev") || lowerName.contains("sprint") || lowerName.contains("planning") -> 5
-                else -> item.task.id.hashCode().absoluteValue % TIMELINE_COLOR_PALETTES.size
-            }
             timed.add(
                 TimelineEvent(
                     taskWithProject = item,
                     startHour = startH,
                     endHour = endH,
                     timeLabel = label,
-                    displayTitle = if (cleanTitle.isNotBlank()) cleanTitle else name,
-                    colorIndex = colorIdx
+                    displayTitle = if (cleanTitle.isNotBlank()) cleanTitle else name
                 )
             )
         } else {
@@ -1822,7 +1518,7 @@ private fun TimelineContentView(
     onStatusToggle: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
     val filteredTasksForDay = remember(tasksForDay, searchQuery) {
         if (searchQuery.isBlank()) tasksForDay
         else tasksForDay.filter {
@@ -1905,69 +1601,45 @@ private fun TimelineContentView(
                     val isCurrentDay = date == today
                     val hasTasks = datesWithTasks.contains(date.toString())
 
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { onSelectDate(date) }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    val dateShape = RoundedCornerShape(NotesTokens.Space12)
+                    Surface(
+                        onClick = { onSelectDate(date) },
+                        modifier = Modifier.weight(1f),
+                        shape = dateShape,
+                        color = if (isSelected) NotesTokens.AccentBlue else if (isCurrentDay) NotesTokens.SurfaceRaised else Color.Transparent,
+                        border = when {
+                            isSelected -> null
+                            isCurrentDay -> BorderStroke(1.dp, NotesTokens.AccentBlue.copy(alpha = .55f))
+                            else -> null
+                        }
                     ) {
-                        Text(
-                            text = dayLetters[index],
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isSelected) colors.textPrimary else colors.textMuted
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .then(
-                                    if (isSelected) {
-                                        Modifier.background(
-                                            colors.actionPillBackground,
-                                            CircleShape
-                                        )
-                                    } else if (isCurrentDay) {
-                                        Modifier.border(
-                                            1.5.dp,
-                                            colors.actionPillBackground.copy(alpha = 0.6f),
-                                            CircleShape
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
+                        Column(
+                            modifier = Modifier.padding(vertical = NotesTokens.Space7),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space4)
                         ) {
                             Text(
+                                text = dayLetters[index],
+                                fontSize = NotesTokens.Type9,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) NotesTokens.Background else NotesTokens.TextTertiary
+                            )
+                            Text(
                                 text = date.dayOfMonth.toString(),
-                                fontSize = 13.sp,
+                                fontSize = NotesTokens.Type13,
                                 fontWeight = if (isSelected || isCurrentDay) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) {
-                                    colors.actionPillContent
-                                } else if (isCurrentDay) {
-                                    colors.textPrimary
-                                } else {
-                                    colors.textPrimary
-                                }
+                                color = if (isSelected) NotesTokens.Background else NotesTokens.TextPrimary
+                            )
+                            Box(
+                                Modifier.size(NotesTokens.Space4).clip(CircleShape).background(
+                                    when {
+                                        !hasTasks -> Color.Transparent
+                                        isSelected -> NotesTokens.Background
+                                        else -> NotesTokens.AccentBlue
+                                    }
+                                )
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(4.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (hasTasks) {
-                                        if (isSelected) colors.actionPillBackground else colors.textMuted
-                                    } else Color.Transparent
-                                )
-                        )
                     }
                 }
             }
@@ -1982,7 +1654,7 @@ private fun TimelineContentView(
         // 2. DAY HEADER (e.g. "Tuesday – 3 Feb 2026")
         // ---------------------------------------------------------
         Text(
-            text = selectedDate.format(DateTimeFormatter.ofPattern("EEEE – d MMM yyyy", Locale.getDefault())),
+            text = selectedDate.format(DateTimeFormatter.ofPattern("EEEE – MMM d, yyyy", Locale.getDefault())),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.textSecondary,
@@ -2006,7 +1678,7 @@ private fun TimelineContentView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(NotesTokens.CardRadius),
                 color = colors.cardBackground,
                 border = colors.cardBorder
             ) {
@@ -2056,100 +1728,16 @@ private fun TimelineContentView(
                     }
 
                     if (isAllDayExpanded) {
-                        // Display each all-day task stacked vertically in a COLUMN!
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             untimedTasks.forEach { item ->
-                                val isDone = item.task.status == "Done"
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { onEditTask(item) },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = colors.cardSurfaceSubtle,
-                                    border = colors.cardBorder
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = if (isDone) colors.actionPillBackground else colors.circleButtonBackground,
-                                            border = if (isDone) null else colors.circleButtonBorder,
-                                            modifier = Modifier
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .clickable { onStatusToggle(item.task.id, !isDone) }
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = ModernIcons.Check,
-                                                    contentDescription = if (isDone) "Mark Undone" else "Mark Done",
-                                                    tint = if (isDone) colors.actionPillContent else colors.circleButtonTint,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                            }
-                                        }
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = item.task.taskName,
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    fontWeight = if (isDone) FontWeight.Normal else FontWeight.SemiBold,
-                                                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
-                                                    fontSize = 13.5.sp
-                                                ),
-                                                color = if (isDone) colors.textMuted else colors.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (!item.task.taskDescription.isNullOrBlank()) {
-                                                Text(
-                                                    text = item.task.taskDescription,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.textSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-
-                                        item.projectName?.let { projName ->
-                                            Surface(
-                                                shape = RoundedCornerShape(6.dp),
-                                                color = colors.cardBackground,
-                                                border = colors.cardBorder
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = ModernIcons.RoundedFolder,
-                                                        contentDescription = null,
-                                                        tint = colors.textSecondary,
-                                                        modifier = Modifier.size(10.dp)
-                                                    )
-                                                    Text(
-                                                        text = projName,
-                                                        fontSize = 10.5.sp,
-                                                        color = colors.textSecondary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
+                                TaskCardItem(
+                                    taskWithProject = item,
+                                    onStatusToggle = onStatusToggle,
+                                    onClick = { onEditTask(item) }
+                                )
                             }
                         }
                     }
@@ -2232,7 +1820,6 @@ private fun TimelineContentView(
 
                     // Overlapping Layout mapping
                     val layoutColumns = remember(timedEvents) { layoutTimelineEvents(timedEvents) }
-                    val isDark = isSystemInDarkTheme()
 
                     // Render Timed Event Cards
                     timedEvents.forEach { event ->
@@ -2251,7 +1838,6 @@ private fun TimelineContentView(
                                 .width(colWidth)
                                 .height(cardHeight)
                                 .padding(horizontal = 2.dp),
-                            isDark = isDark,
                             onStatusToggle = onStatusToggle,
                             onClick = { onEditTask(event.taskWithProject) }
                         )
@@ -2286,7 +1872,7 @@ private fun TimelineContentView(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(start = 20.dp, bottom = 104.dp),
-                shape = CircleShape,
+                shape = RoundedCornerShape(NotesTokens.ChipRadius),
                 color = colors.cardBackground,
                 shadowElevation = 6.dp,
                 border = colors.cardBorder
@@ -2321,7 +1907,7 @@ private fun TimelineContentView(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 20.dp, bottom = 104.dp),
-                shape = CircleShape,
+                shape = RoundedCornerShape(NotesTokens.ChipRadius),
                 color = colors.cardBackground,
                 shadowElevation = 6.dp,
                 border = colors.cardBorder
@@ -2353,11 +1939,10 @@ private fun TimelineContentView(
 private fun TimelineEventCard(
     event: TimelineEvent,
     modifier: Modifier = Modifier,
-    isDark: Boolean,
     onStatusToggle: (String, Boolean) -> Unit,
     onClick: () -> Unit
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
     val task = event.taskWithProject.task
     val isDone = task.status == "Done"
 
@@ -2365,9 +1950,9 @@ private fun TimelineEventCard(
         if (isDone) {
             colors.textMuted.copy(alpha = 0.4f)
         } else when {
-            task.priority.equals("High", ignoreCase = true) || task.priority.equals("Must Do", ignoreCase = true) -> Color(0xFFEF4444)
-            task.priority.equals("Medium", ignoreCase = true) || task.priority.equals("Should Do", ignoreCase = true) -> Color(0xFFF59E0B)
-            task.priority.equals("Low", ignoreCase = true) || task.priority.equals("Nice to Do", ignoreCase = true) -> Color(0xFF10B981)
+            task.priority.equals("High", ignoreCase = true) || task.priority.equals("Must Do", ignoreCase = true) -> NotesTokens.PriorityHigh
+            task.priority.equals("Medium", ignoreCase = true) || task.priority.equals("Should Do", ignoreCase = true) -> NotesTokens.PriorityMedium
+            task.priority.equals("Low", ignoreCase = true) || task.priority.equals("Nice to Do", ignoreCase = true) -> NotesTokens.PriorityLow
             else -> colors.actionPillBackground
         }
     }
@@ -2386,9 +1971,9 @@ private fun TimelineEventCard(
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(NotesTokens.CardRadius))
             .clickable { onClick() },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = containerColor,
         border = colors.cardBorder
     ) {
@@ -2400,7 +1985,7 @@ private fun TimelineEventCard(
                 modifier = Modifier
                     .fillMaxHeight()
                     .width(4.5.dp)
-                    .clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
+                    .clip(RoundedCornerShape(topStart = NotesTokens.Space9, bottomStart = NotesTokens.Space9))
                     .background(stripeColor)
             )
 
@@ -2412,6 +1997,8 @@ private fun TimelineEventCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    TimelineTaskCheckbox(task.id, isDone, onStatusToggle)
+                    Spacer(modifier = Modifier.width(NotesTokens.Space6))
                     Text(
                         text = event.displayTitle,
                         style = MaterialTheme.typography.bodySmall.copy(
@@ -2463,16 +2050,8 @@ private fun TimelineEventCard(
                             modifier = Modifier.weight(1f)
                         )
 
-                        if (isDone) {
-                            Icon(
-                                imageVector = ModernIcons.Check,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier
-                                    .padding(start = 4.dp)
-                                    .size(13.dp)
-                            )
-                        }
+                        Spacer(Modifier.width(NotesTokens.Space6))
+                        TimelineTaskCheckbox(task.id, isDone, onStatusToggle)
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
@@ -2501,6 +2080,21 @@ private fun TimelineEventCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TimelineTaskCheckbox(taskId: String, isDone: Boolean, onStatusToggle: (String, Boolean) -> Unit) {
+    Surface(
+        modifier = Modifier.size(NotesTokens.Space18).clip(RoundedCornerShape(NotesTokens.Space7))
+            .clickable { onStatusToggle(taskId, !isDone) },
+        shape = RoundedCornerShape(NotesTokens.Space7),
+        color = if (isDone) NotesTokens.OkGreen else Color.Transparent,
+        border = if (isDone) null else BorderStroke(1.dp, NotesTokens.TextFaint)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isDone) Icon(ModernIcons.Check, "Mark incomplete", tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space12))
         }
     }
 }

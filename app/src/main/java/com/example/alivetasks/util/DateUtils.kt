@@ -11,7 +11,7 @@ import java.util.Locale
 /** Converts task and project dates between persisted UTC dates and local display dates. */
 object DateUtils {
     private val utcDateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.US)
-    private val displayDateFormatter = DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.getDefault())
+    private val displayDateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
 
     fun getTodayMillis(): Long = Calendar.getInstance().timeInMillis
 

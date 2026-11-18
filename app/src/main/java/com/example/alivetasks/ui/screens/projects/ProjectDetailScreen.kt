@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -487,6 +488,7 @@ internal fun ProjectDetailScreen(
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ProjectTaskGridCard(
                                             rowTasks[0],
+                                            accent = accent,
                                             onClick = { onEditTask(rowTasks[0]) },
                                             onToggle = { onTaskStatusChange(rowTasks[0].task.id, rowTasks[0].task.status != "Done") },
                                             modifier = Modifier.weight(1f)
@@ -494,6 +496,7 @@ internal fun ProjectDetailScreen(
                                         if (rowTasks.size > 1) {
                                             ProjectTaskGridCard(
                                                 rowTasks[1],
+                                                accent = accent,
                                                 onClick = { onEditTask(rowTasks[1]) },
                                                 onToggle = { onTaskStatusChange(rowTasks[1].task.id, rowTasks[1].task.status != "Done") },
                                                 modifier = Modifier.weight(1f)
@@ -507,6 +510,7 @@ internal fun ProjectDetailScreen(
                                 tasks.forEach { task ->
                                     ProjectTaskRow(
                                         task = task,
+                                        accent = accent,
                                         onClick = { onEditTask(task) },
                                         onToggle = { onTaskStatusChange(task.task.id, task.task.status != "Done") }
                                     )
@@ -964,7 +968,7 @@ private fun AttachmentAction(icon: androidx.compose.ui.graphics.vector.ImageVect
 }
 
 @Composable
-private fun ProjectTaskRow(task: TaskWithRelatedNames, onClick: () -> Unit, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+private fun ProjectTaskRow(task: TaskWithRelatedNames, accent: Color, onClick: () -> Unit, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val done = task.task.status == "Done"
     val overdue = isOverdue(task)
     val priorityColor = priorityAccent(task.task.priority)
@@ -974,7 +978,7 @@ private fun ProjectTaskRow(task: TaskWithRelatedNames, onClick: () -> Unit, onTo
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         IconButton(onClick = onToggle, modifier = Modifier.size(36.dp)) {
-            Icon(if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, if (done) "Mark incomplete" else "Mark complete", tint = if (done) NotesTokens.AccentBlue else NotesTokens.TextTertiary, modifier = Modifier.size(21.dp))
+            ProjectTaskCheckbox(done = done, size = 22.dp, accent = accent)
         }
         Box(Modifier.width(4.dp).height(26.dp).clip(CircleShape).background(priorityColor))
         Column(Modifier.weight(1f)) {
@@ -995,6 +999,23 @@ private fun ProjectTaskRow(task: TaskWithRelatedNames, onClick: () -> Unit, onTo
 }
 
 @Composable
+private fun ProjectTaskCheckbox(done: Boolean, size: Dp, accent: Color) {
+    val shape = RoundedCornerShape(size * 0.32f)
+    Surface(
+        modifier = Modifier.size(size).clip(shape),
+        shape = shape,
+        color = if (done) accent else NotesTokens.SurfaceHigh,
+        border = if (done) null else BorderStroke(1.dp, NotesTokens.TextTertiary)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (done) {
+                Icon(Icons.Filled.Check, "Mark incomplete", tint = NotesTokens.Background, modifier = Modifier.size(size * 0.6f))
+            }
+        }
+    }
+}
+
+@Composable
 private fun ProjectNoteRow(note: NoteWithRelatedNames, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(NotesTokens.Surface).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Surface(shape = RoundedCornerShape(9.dp), color = NotesTokens.AccentBlue.copy(alpha = .12f), modifier = Modifier.size(30.dp)) { Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Description, null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(16.dp)) } }
@@ -1009,6 +1030,7 @@ private fun ProjectNoteRow(note: NoteWithRelatedNames, onClick: () -> Unit, modi
 @Composable
 private fun ProjectTaskGridCard(
     task: TaskWithRelatedNames,
+    accent: Color,
     onClick: () -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
@@ -1028,12 +1050,7 @@ private fun ProjectTaskGridCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onToggle, modifier = Modifier.size(27.dp)) {
-                    Icon(
-                        if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
-                        if (done) "Mark incomplete" else "Mark complete",
-                        tint = if (done) NotesTokens.AccentBlue else NotesTokens.TextTertiary,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    ProjectTaskCheckbox(done = done, size = 19.dp, accent = accent)
                 }
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.width(3.dp).height(20.dp).clip(CircleShape).background(priorityColor))
@@ -1352,9 +1369,9 @@ internal fun statusAccent(status: String) = when (status.uppercase()) {
 internal fun priorityName(priority: String?) = when (priority?.uppercase()) { "HIGH" -> "High"; "LOW" -> "Low"; else -> "Medium" }
 internal fun priorityAccent(priority: String?) = when (priority?.uppercase()) { "HIGH" -> NotesTokens.PriorityHigh; "LOW" -> NotesTokens.PriorityLow; else -> NotesTokens.PriorityMedium }
 private fun isOverdue(task: TaskWithRelatedNames): Boolean = task.task.status != "Done" && (task.task.dueEndDate ?: task.task.dueStartDate)?.let { it < LocalDate.now().toString() } == true
-private fun shortDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).let { parsed -> "${parsed.month.name.take(3).lowercase().replaceFirstChar(Char::uppercase)} ${parsed.dayOfMonth}" } }.getOrDefault(it) } ?: ""
+private fun shortDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) }.getOrDefault(it) } ?: ""
 private fun fullDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) }.getOrDefault(it) } ?: ""
-private fun formatDate(time: Long): String = runCatching { java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(time)) }.getOrDefault("")
+private fun formatDate(time: Long): String = runCatching { java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.getDefault()).format(java.util.Date(time)) }.getOrDefault("")
 private fun displayName(context: android.content.Context, uri: Uri): String? = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
 private fun displaySize(context: android.content.Context, uri: Uri): Long? = context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null }
 private fun contentType(attachment: ProjectAttachment): String? = when (attachment.kind) { "PHOTO", "SCAN" -> "image/*"; "LINK" -> "text/html"; else -> null }

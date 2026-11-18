@@ -1,6 +1,8 @@
 package com.example.alivetasks.ui.screens.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -33,7 +35,7 @@ fun HomeInboxAttentionSection(
 ) {
     if (inboxTasks.isEmpty()) return
 
-    val colors = AppTheme.colors
+    val colors = com.example.alivetasks.ui.screens.tasks.TaskUiPalette.colors
     var isExpanded by remember { mutableStateOf(false) }
     val displayTasks = if (isExpanded || inboxTasks.size <= 3) inboxTasks else inboxTasks.take(3)
     val remainingCount = inboxTasks.size - displayTasks.size
@@ -139,24 +141,25 @@ private fun InboxAttentionCard(
     onEdit: () -> Unit,
     onStartFocus: () -> Unit
 ) {
-    val colors = AppTheme.colors
+    val colors = com.example.alivetasks.ui.screens.tasks.TaskUiPalette.colors
     val task = item.task
+    val isDone = task.status.equals("Done", ignoreCase = true)
     val now = System.currentTimeMillis()
     val daysOld = TimeUnit.MILLISECONDS.toDays(now - task.createdTime).coerceAtLeast(0)
 
     val priorityColor = when {
-        task.priority.equals("High", ignoreCase = true) -> Color(0xFFEF4444)
-        task.priority.equals("Medium", ignoreCase = true) -> Color(0xFFF59E0B)
-        task.priority.equals("Low", ignoreCase = true) -> Color(0xFF10B981)
+        task.priority.equals("High", ignoreCase = true) || task.priority.equals("Must Do", ignoreCase = true) -> NotesTokens.PriorityHigh
+        task.priority.equals("Medium", ignoreCase = true) || task.priority.equals("Should Do", ignoreCase = true) -> NotesTokens.PriorityMedium
+        task.priority.equals("Low", ignoreCase = true) || task.priority.equals("Nice to Do", ignoreCase = true) -> NotesTokens.PriorityLow
         else -> colors.textMuted
     }
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(NotesTokens.CardRadius))
             .clickable { onEdit() },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = colors.cardBackground,
         border = colors.cardBorder,
         shadowElevation = if (colors.isDark) 0.dp else 1.dp
@@ -171,21 +174,39 @@ private fun InboxAttentionCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Priority circle
-                Surface(
-                    shape = CircleShape,
-                    color = colors.cardSurfaceSubtle,
-                    modifier = Modifier.size(36.dp)
+                // Check Completion
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(NotesTokens.Space9))
+                        .clickable(onClickLabel = if (isDone) "Mark incomplete" else "Mark complete") {
+                            onStatusToggle(!isDone)
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = ModernIcons.RoundedTasks,
-                            contentDescription = null,
-                            tint = priorityColor,
-                            modifier = Modifier.size(16.dp)
-                        )
+                    Surface(
+                        modifier = Modifier.size(NotesTokens.Space22),
+                        shape = RoundedCornerShape(NotesTokens.Space7),
+                        color = if (isDone) NotesTokens.OkGreen else Color.Transparent,
+                        border = if (isDone) null else BorderStroke(1.dp, NotesTokens.TextFaint)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (isDone) {
+                                Icon(
+                                    ModernIcons.Check,
+                                    contentDescription = null,
+                                    tint = NotesTokens.Background,
+                                    modifier = Modifier.size(NotesTokens.Space14)
+                                )
+                            }
+                        }
                     }
                 }
+
+                Box(
+                    Modifier.width(NotesTokens.Space3).height(30.dp)
+                        .clip(RoundedCornerShape(NotesTokens.Space3)).background(priorityColor)
+                )
 
                 // Title & Hint
                 Column(modifier = Modifier.weight(1f)) {
@@ -211,12 +232,12 @@ private fun InboxAttentionCard(
 
                 // Focus Action
                 Surface(
-                    shape = CircleShape,
+                    shape = RoundedCornerShape(NotesTokens.Space9),
                     color = colors.circleButtonBackground,
                     border = colors.circleButtonBorder,
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(NotesTokens.Space9))
                         .clickable { onStartFocus() }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -229,25 +250,6 @@ private fun InboxAttentionCard(
                     }
                 }
 
-                // Check Completion
-                Surface(
-                    shape = CircleShape,
-                    color = colors.circleButtonBackground,
-                    border = colors.circleButtonBorder,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable { onStatusToggle(true) }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = ModernIcons.Check,
-                            contentDescription = "Mark Done",
-                            tint = colors.circleButtonTint,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))

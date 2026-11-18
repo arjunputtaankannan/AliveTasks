@@ -3,6 +3,7 @@ package com.example.alivetasks.util
 import com.example.alivetasks.data.model.Project
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Calendar
 import java.util.Locale
@@ -43,6 +44,7 @@ object TaskNaturalLanguageParser {
 
         var workingText = input
         val today = LocalDate.now()
+        val dateBadgeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())
         var detectedDate: LocalDate? = null
         var dateBadge: String? = null
 
@@ -172,15 +174,17 @@ object TaskNaturalLanguageParser {
 
         if (todayRegex.containsMatchIn(workingText)) {
             detectedDate = today
-            dateBadge = "Today"
+            dateBadge = "Today · ${today.format(dateBadgeFormatter)}"
             workingText = workingText.replace(todayRegex, "").trim()
         } else if (tomorrowRegex.containsMatchIn(workingText)) {
-            detectedDate = today.plusDays(1)
-            dateBadge = "Tomorrow"
+            val tomorrow = today.plusDays(1)
+            detectedDate = tomorrow
+            dateBadge = "Tomorrow · ${tomorrow.format(dateBadgeFormatter)}"
             workingText = workingText.replace(tomorrowRegex, "").trim()
         } else if (nextWeekRegex.containsMatchIn(workingText)) {
-            detectedDate = today.plusDays(7)
-            dateBadge = "Next Week"
+            val nextWeek = today.plusDays(7)
+            detectedDate = nextWeek
+            dateBadge = "Next Week · ${nextWeek.format(dateBadgeFormatter)}"
             workingText = workingText.replace(nextWeekRegex, "").trim()
         } else {
             // Days of the week (e.g. "on monday", "next friday", "friday")
@@ -206,8 +210,9 @@ object TaskNaturalLanguageParser {
                 if (dayRegex.containsMatchIn(workingText)) {
                     val nextDate = today.with(TemporalAdjusters.next(dayEnum))
                     detectedDate = nextDate
-                    dateBadge = dayEnum.name.lowercase(Locale.getDefault())
+                    val weekday = dayEnum.name.lowercase(Locale.getDefault())
                         .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                    dateBadge = "$weekday · ${nextDate.format(dateBadgeFormatter)}"
                     workingText = workingText.replace(dayRegex, "").trim()
                     break
                 }

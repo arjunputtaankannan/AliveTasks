@@ -2,17 +2,28 @@ package com.example.alivetasks.ui.screens.tasks
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,13 +31,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.TaskWithRelatedNames
-import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import java.time.LocalDate
+
+private data class TaskQuadrant(
+    val id: Int?,
+    val title: String,
+    val subtitle: String,
+    val accent: Color,
+    val icon: ImageVector,
+    val tasks: List<TaskWithRelatedNames>,
+    val addPriority: String,
+    val addForToday: Boolean
+)
 
 @Composable
 fun EisenhowerMatrixView(
@@ -35,310 +55,144 @@ fun EisenhowerMatrixView(
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onStartFocus: (TaskWithRelatedNames) -> Unit,
     onToggleSubtask: (String, String) -> Unit,
+    onDeleteTask: (String) -> Unit,
     onAddNewTaskForPriority: (priority: String, isToday: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val todayStr = remember { LocalDate.now().toString() }
-    val activeTasks = remember(allTasks) { allTasks.filter { it.task.status != UiConstants.TaskStatus.DONE } }
-
-    // Q1: Do First (Urgent & Important)
-    val q1Tasks = remember(activeTasks, todayStr) {
-        activeTasks.filter {
-            it.task.priority.equals("High", ignoreCase = true) &&
-                    (!it.task.dueStartDate.isNullOrBlank() && it.task.dueStartDate <= todayStr)
+    val today = remember { LocalDate.now().toString() }
+    val quadrants = remember(allTasks, today) {
+        val active = allTasks.filterNot { it.task.status.equals(UiConstants.TaskStatus.DONE, ignoreCase = true) }
+        val urgent: (TaskWithRelatedNames) -> Boolean = { item ->
+            val deadline = item.task.dueEndDate?.takeIf(String::isNotBlank) ?: item.task.dueStartDate
+            !deadline.isNullOrBlank() && deadline <= today
         }
-    }
-
-    // Q2: Schedule (Important, Not Urgent)
-    val q2Tasks = remember(activeTasks, todayStr) {
-        activeTasks.filter {
-            (it.task.priority.equals("High", ignoreCase = true) && (it.task.dueStartDate.isNullOrBlank() || it.task.dueStartDate > todayStr)) ||
-                    (it.task.priority.equals("Medium", ignoreCase = true) && (it.task.dueStartDate.isNullOrBlank() || it.task.dueStartDate > todayStr))
+        val low: (TaskWithRelatedNames) -> Boolean = { item ->
+            item.task.priority.equals("Low", true) || item.task.priority.equals("Nice to Do", true)
         }
+        val important: (TaskWithRelatedNames) -> Boolean = { item -> !low(item) }
+        val doFirst = active.filter { urgent(it) && important(it) }
+        val schedule = active.filter { !urgent(it) && important(it) }
+        val delegate = active.filter { urgent(it) && low(it) }
+        val backlog = active.filter { !urgent(it) && low(it) }
+        listOf(
+            TaskQuadrant(1, "Do First", "Urgent and important", NotesTokens.HealthBehind, ModernIcons.RoundedFlame, doFirst, "High", true),
+            TaskQuadrant(2, "Schedule", "Important, not urgent", NotesTokens.AccentPurple, ModernIcons.RoundedCalendar, schedule, "High", false),
+            TaskQuadrant(3, "Delegate", "Urgent, lower priority", NotesTokens.PriorityMedium, ModernIcons.Zap, delegate, "Low", true),
+            TaskQuadrant(4, "Backlog", "Not urgent, lower priority", NotesTokens.TextTertiary, ModernIcons.RoundedFolder, backlog, "Low", false)
+        )
     }
+    val activeCount = remember(allTasks) { allTasks.count { !it.task.status.equals(UiConstants.TaskStatus.DONE, ignoreCase = true) } }
+    var selectedQuadrant by rememberSaveable { mutableStateOf<Int?>(null) }
+    val filters = listOf<Pair<Int?, String>>(null to "All $activeCount") + quadrants.map { it.id to "${it.title} ${it.tasks.size}" }
 
-    // Q3: Delegate / Quick (Urgent, Not Important)
-    val q3Tasks = remember(activeTasks, todayStr) {
-        activeTasks.filter {
-            it.task.priority.equals("Low", ignoreCase = true) &&
-                    (!it.task.dueStartDate.isNullOrBlank() && it.task.dueStartDate <= todayStr)
-        }
-    }
-
-    // Q4: Backlog / Don't Do (Not Urgent, Not Important)
-    val q4Tasks = remember(activeTasks, todayStr) {
-        activeTasks.filter {
-            it.task.priority.equals("Low", ignoreCase = true) &&
-                    (it.task.dueStartDate.isNullOrBlank() || it.task.dueStartDate > todayStr)
-        }
-    }
-
-    var selectedQuadrantFilter by remember { mutableStateOf<Int?>(null) }
-    val colors = AppTheme.colors
-
-    data class QuadrantMeta(val idx: Int?, val label: String, val count: Int, val accent: Color?, val icon: ImageVector? = null)
-    val quadrantFilters = listOf(
-        QuadrantMeta(null, "All", activeTasks.size, null, null),
-        QuadrantMeta(1, "Do First", q1Tasks.size, Color(0xFFEF4444), ModernIcons.RoundedFlame),
-        QuadrantMeta(2, "Schedule", q2Tasks.size, Color(0xFF6366F1), ModernIcons.RoundedCalendar),
-        QuadrantMeta(3, "Delegate", q3Tasks.size, Color(0xFFF59E0B), ModernIcons.Zap),
-        QuadrantMeta(4, "Backlog", q4Tasks.size, Color(0xFF64748B), ModernIcons.RoundedFolder)
-    )
-
-    Column(modifier = modifier.fillMaxSize()) {
-        // Horizontal quadrant switcher bar
+    Column(modifier.fillMaxSize()) {
         LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = NotesTokens.Space7, bottom = NotesTokens.Space6),
+            horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space6),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items(quadrantFilters) { meta ->
-                val isSelected = selectedQuadrantFilter == meta.idx
-                val pillBorder = if (isSelected)
-                    BorderStroke(1.dp, meta.accent?.copy(alpha = 0.5f) ?: Color.Transparent)
-                else
-                    colors.secondaryPillBorder
+            items(filters) { (id, label) ->
+                val selected = selectedQuadrant == id
+                val accent = quadrants.firstOrNull { it.id == id }?.accent ?: NotesTokens.TextPrimary
                 Surface(
-                    shape = CircleShape,
-                    color = if (isSelected) (meta.accent?.copy(alpha = 0.2f) ?: colors.actionPillBackground) else colors.secondaryPillBackground,
-                    border = pillBorder,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable {
-                            selectedQuadrantFilter = if (isSelected && meta.idx != null) null else meta.idx
-                        }
+                    modifier = Modifier.clip(RoundedCornerShape(NotesTokens.Space16)).clickable { selectedQuadrant = id },
+                    shape = RoundedCornerShape(NotesTokens.Space16),
+                    color = if (selected) accent.copy(alpha = .16f) else NotesTokens.Surface,
+                    border = BorderStroke(1.dp, if (selected) accent.copy(alpha = .35f) else NotesTokens.Hairline)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        if (meta.icon != null) {
-                            Icon(
-                                imageVector = meta.icon,
-                                contentDescription = null,
-                                tint = if (isSelected) (meta.accent ?: colors.actionPillContent) else colors.textSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                        }
-                        Text(
-                            text = "${meta.label} (${meta.count})",
-                            fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) (meta.accent ?: colors.actionPillContent) else colors.textSecondary
-                        )
-                    }
+                    Text(
+                        label,
+                        modifier = Modifier.padding(horizontal = NotesTokens.Space11, vertical = NotesTokens.Space7),
+                        color = if (selected) accent else NotesTokens.TextSecondary,
+                        fontSize = NotesTokens.Type10,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1
+                    )
                 }
             }
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = NotesTokens.Space3, bottom = NotesTokens.Space104),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space8)
         ) {
-            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 1) {
-                item {
-                    EisenhowerQuadrantCard(
-                        icon = ModernIcons.RoundedFlame,
-                        title = "Do First",
-                        subtitle = "Urgent & Important",
-                        accentColor = Color(0xFFEF4444),
-                        tasks = q1Tasks,
-                        onStatusToggle = onStatusToggle,
-                        onEditTask = onEditTask,
-                        onStartFocus = onStartFocus,
-                        onToggleSubtask = onToggleSubtask,
-                        onAdd = { onAddNewTaskForPriority("High", true) }
-                    )
-                }
-            }
-            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 2) {
-                item {
-                    EisenhowerQuadrantCard(
-                        icon = ModernIcons.RoundedCalendar,
-                        title = "Schedule",
-                        subtitle = "Important, Not Urgent",
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        tasks = q2Tasks,
-                        onStatusToggle = onStatusToggle,
-                        onEditTask = onEditTask,
-                        onStartFocus = onStartFocus,
-                        onToggleSubtask = onToggleSubtask,
-                        onAdd = { onAddNewTaskForPriority("High", false) }
-                    )
-                }
-            }
-            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 3) {
-                item {
-                    EisenhowerQuadrantCard(
-                        icon = ModernIcons.Zap,
-                        title = "Delegate",
-                        subtitle = "Urgent, Not Important",
-                        accentColor = Color(0xFFF59E0B),
-                        tasks = q3Tasks,
-                        onStatusToggle = onStatusToggle,
-                        onEditTask = onEditTask,
-                        onStartFocus = onStartFocus,
-                        onToggleSubtask = onToggleSubtask,
-                        onAdd = { onAddNewTaskForPriority("Low", true) }
-                    )
-                }
-            }
-            if (selectedQuadrantFilter == null || selectedQuadrantFilter == 4) {
-                item {
-                    EisenhowerQuadrantCard(
-                        icon = ModernIcons.RoundedFolder,
-                        title = "Backlog",
-                        subtitle = "Not Urgent, Not Important",
-                        accentColor = Color(0xFF64748B),
-                        tasks = q4Tasks,
-                        onStatusToggle = onStatusToggle,
-                        onEditTask = onEditTask,
-                        onStartFocus = onStartFocus,
-                        onToggleSubtask = onToggleSubtask,
-                        onAdd = { onAddNewTaskForPriority("Low", false) }
-                    )
-                }
+            items(quadrants.filter { selectedQuadrant == null || it.id == selectedQuadrant }, key = { "quadrant_${it.id}" }) { quadrant ->
+                TaskQuadrantCard(
+                    quadrant = quadrant,
+                    onStatusToggle = onStatusToggle,
+                    onEditTask = onEditTask,
+                    onStartFocus = onStartFocus,
+                    onToggleSubtask = onToggleSubtask,
+                    onDeleteTask = onDeleteTask,
+                    onAdd = { onAddNewTaskForPriority(quadrant.addPriority, quadrant.addForToday) }
+                )
             }
         }
     }
 }
 
 @Composable
-fun EisenhowerQuadrantCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    accentColor: Color,
-    tasks: List<TaskWithRelatedNames>,
+private fun TaskQuadrantCard(
+    quadrant: TaskQuadrant,
     onStatusToggle: (String, Boolean) -> Unit,
     onEditTask: (TaskWithRelatedNames) -> Unit,
     onStartFocus: (TaskWithRelatedNames) -> Unit,
     onToggleSubtask: (String, String) -> Unit,
-    onAdd: () -> Unit,
-    modifier: Modifier = Modifier
+    onDeleteTask: (String) -> Unit,
+    onAdd: () -> Unit
 ) {
-    val colors = AppTheme.colors
+    val shape = RoundedCornerShape(NotesTokens.CardRadius)
     Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = colors.cardBackground,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.3f))
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = NotesTokens.Surface,
+        border = BorderStroke(1.dp, quadrant.accent.copy(alpha = .24f))
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            Modifier.fillMaxWidth().padding(horizontal = NotesTokens.Space12, vertical = NotesTokens.Space10),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space7)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = accentColor.copy(alpha = 0.15f),
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = accentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-
-                    Column {
-                        Text(
-                            text = title,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor
-                        )
-                        Text(
-                            text = subtitle,
-                            fontSize = 11.sp,
-                            color = colors.textMuted
-                        )
-                    }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space9)) {
+                Surface(Modifier.size(NotesTokens.Space32), color = quadrant.accent.copy(alpha = .13f), shape = RoundedCornerShape(NotesTokens.Space10)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(quadrant.icon, null, tint = quadrant.accent, modifier = Modifier.size(NotesTokens.Space16)) }
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space1)) {
+                    Text(quadrant.title, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type13, fontWeight = FontWeight.Bold)
+                    Text(quadrant.subtitle, color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10)
+                }
+                Surface(
+                    shape = RoundedCornerShape(NotesTokens.Space8),
+                    color = quadrant.accent.copy(alpha = .12f)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = accentColor.copy(alpha = 0.15f)
-                    ) {
-                        Text(
-                            text = "${tasks.size}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = colors.cardSurfaceSubtle,
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onAdd)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = ModernIcons.RoundedPlus,
-                                contentDescription = "Add to quadrant",
-                                tint = accentColor,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
+                    Text("${quadrant.tasks.size}", color = quadrant.accent, fontSize = NotesTokens.Type10, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = NotesTokens.Space7, vertical = NotesTokens.Space4))
+                }
+                Surface(
+                    Modifier.size(NotesTokens.Space30).clip(RoundedCornerShape(NotesTokens.Space9)).clickable(onClickLabel = "Add task to ${quadrant.title}", onClick = onAdd),
+                    color = quadrant.accent.copy(alpha = .12f),
+                    shape = RoundedCornerShape(NotesTokens.Space9)
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Icon(ModernIcons.RoundedPlus, "Add task", tint = quadrant.accent, modifier = Modifier.size(NotesTokens.Space16)) }
                 }
             }
 
-            if (tasks.isEmpty()) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.cardSurfaceSubtle
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp, horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Text(
-                            text = "All caught up in this quadrant",
-                            fontSize = 12.sp,
-                            color = colors.textMuted
-                        )
-                    }
-                }
+            if (quadrant.tasks.isEmpty()) {
+                Text(
+                    "No tasks in this group",
+                    color = NotesTokens.TextTertiary,
+                    fontSize = NotesTokens.Type11,
+                    modifier = Modifier.fillMaxWidth().padding(start = NotesTokens.Space40, top = NotesTokens.Space3, bottom = NotesTokens.Space3)
+                )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    tasks.forEach { taskItem ->
-                        TaskCardItem(
-                            taskWithProject = taskItem,
+                Column(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space5)) {
+                    quadrant.tasks.forEach { item ->
+                        TasksTabCard(
+                            item = item,
                             onStatusToggle = onStatusToggle,
-                            onClick = { onEditTask(taskItem) },
+                            onOpen = { onEditTask(item) },
                             onStartFocus = onStartFocus,
-                            onToggleSubtask = onToggleSubtask
+                            onToggleSubtask = onToggleSubtask,
+                            onDelete = onDeleteTask
                         )
                     }
                 }

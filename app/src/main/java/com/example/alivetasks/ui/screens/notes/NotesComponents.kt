@@ -20,7 +20,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -118,7 +118,7 @@ fun NotesNoteCard(
                 if (preview.isNotBlank()) Text(preview, color = NotesTokens.TextSecondary, fontSize = NotesTokens.BodySize, lineHeight = NotesTokens.Type18, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Column(verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                     item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
-                    item.taskName?.let { NoteRelationLabel(it, Icons.Filled.CheckCircle) }
+                    item.taskName?.let { NoteRelationLabel(it, isTask = true) }
                 }
                 NoteCardFooter(item)
             }
@@ -178,7 +178,7 @@ fun NotesNoteRow(
                 }
                 if (item.projectName != null || item.taskName != null) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space5), verticalArrangement = Arrangement.spacedBy(NotesTokens.Space3)) {
                     item.projectName?.let { NoteRelationLabel(it, Icons.Filled.Folder) }
-                    item.taskName?.let { NoteRelationLabel(it, Icons.Filled.CheckCircle) }
+                    item.taskName?.let { NoteRelationLabel(it, isTask = true) }
                 }
                 NoteCardFooter(item)
             }
@@ -300,16 +300,32 @@ fun NotesSheetShell(title: String, subtitle: String? = null, onDismiss: () -> Un
 }
 
 @Composable
-private fun NoteRelationLabel(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun NoteRelationLabel(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    isTask: Boolean = false
+) {
     Surface(color = NotesTokens.WhiteOverlay6, shape = RoundedCornerShape(NotesTokens.Space7)) {
         Row(Modifier.padding(horizontal = NotesTokens.Space6, vertical = NotesTokens.Space3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space4)) {
-            Icon(icon, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space10))
+            if (isTask) {
+                val checkboxShape = RoundedCornerShape(4.dp)
+                Box(
+                    Modifier.size(NotesTokens.Space12)
+                        .clip(checkboxShape)
+                        .background(NotesTokens.TextSecondary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Check, null, tint = NotesTokens.Surface, modifier = Modifier.size(8.dp))
+                }
+            } else {
+                icon?.let { Icon(it, null, tint = NotesTokens.TextSecondary, modifier = Modifier.size(NotesTokens.Space10)) }
+            }
             Text(text, color = NotesTokens.TextSecondary, fontSize = NotesTokens.Type9, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-private fun Long.toShortNoteDate(): String = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(this))
+private fun Long.toShortNoteDate(): String = java.text.SimpleDateFormat("MMM d, yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(this))
 
 fun reminderNoteIcon(mode: String): androidx.compose.ui.graphics.vector.ImageVector = when (mode) {
     com.example.alivetasks.reminder.ReminderManager.MODE_CALL -> Icons.Filled.Call

@@ -784,11 +784,7 @@ fun MainScreen(
                                         showTaskBottomSheet = true
                                     },
                                     autoFocusQuickAdd = autoFocusQuickTask,
-                                    onAutoFocusHandled = { autoFocusQuickTask = false },
-                                    onQuickAddStateChanged = { hasText, submitAction ->
-                                        isQuickInputActive = hasText
-                                        quickAddSubmitAction = submitAction
-                                    }
+                                    onAutoFocusHandled = { autoFocusQuickTask = false }
                                 )
                                 2 -> {
                                     val projectNotes by mainViewModel.notes.collectAsStateWithLifecycle()
@@ -900,9 +896,18 @@ fun MainScreen(
             onDismissRequest = { showTaskBottomSheet = false },
             sheetState = sheetState,
             modifier = Modifier.statusBarsPadding(),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            shape = RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius),
+            containerColor = NotesTokens.Surface,
+            contentColor = NotesTokens.TextPrimary,
+            scrimColor = NotesTokens.Scrim,
+            dragHandle = {
+                Box(
+                    Modifier.padding(top = NotesTokens.Space8, bottom = NotesTokens.Space8)
+                        .size(width = NotesTokens.Space36, height = NotesTokens.Space4)
+                        .clip(RoundedCornerShape(NotesTokens.Space4))
+                        .background(NotesTokens.TextFaint)
+                )
+            }
         ) {
             TaskSheetContent(
                 taskToEdit = taskToEdit,

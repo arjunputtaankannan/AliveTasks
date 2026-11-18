@@ -682,7 +682,7 @@ fun HabitDetailSheet(
                         habit.lastCompletionDate?.let { dateStr ->
                             runCatching {
                                 LocalDate.parse(dateStr).format(
-                                    DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault())
+                                    DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault())
                                 )
                             }.getOrElse { dateStr }
                         } ?: "Never",

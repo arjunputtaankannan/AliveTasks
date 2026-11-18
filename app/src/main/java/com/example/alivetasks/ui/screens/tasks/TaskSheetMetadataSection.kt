@@ -3,8 +3,11 @@ package com.example.alivetasks.ui.screens.tasks
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
@@ -16,15 +19,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 
-private val COLOR_PRIORITY_HIGH = Color(0xFFEF4444)
-private val COLOR_PRIORITY_MEDIUM = Color(0xFFF59E0B)
-private val COLOR_PRIORITY_LOW = Color(0xFF10B981)
+private val COLOR_PRIORITY_HIGH = NotesTokens.PriorityHigh
+private val COLOR_PRIORITY_MEDIUM = NotesTokens.PriorityMedium
+private val COLOR_PRIORITY_LOW = NotesTokens.PriorityLow
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun TaskSheetMetadataSection(
     projects: List<Project>,
     selectedProjectId: String?,
@@ -33,8 +38,8 @@ fun TaskSheetMetadataSection(
     onSelectPriority: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = AppTheme.colors
-    var isProjectDropdownExpanded by remember { mutableStateOf(false) }
+    val colors = TaskUiPalette.colors
+    var showProjectPicker by remember { mutableStateOf(false) }
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -45,8 +50,8 @@ fun TaskSheetMetadataSection(
         val selectedProj = projects.find { it.id == selectedProjectId }
         Box(modifier = Modifier.weight(1f)) {
             Surface(
-                onClick = { isProjectDropdownExpanded = true },
-                shape = RoundedCornerShape(12.dp),
+                onClick = { showProjectPicker = true },
+                shape = RoundedCornerShape(NotesTokens.CardRadius),
                 color = colors.secondaryPillBackground,
                 border = colors.secondaryPillBorder,
                 modifier = Modifier.fillMaxWidth()
@@ -54,12 +59,12 @@ fun TaskSheetMetadataSection(
                 Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = ModernIcons.RoundedFolder,
@@ -71,60 +76,18 @@ fun TaskSheetMetadataSection(
                             text = selectedProj?.name ?: "Inbox",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.textPrimary,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Default.ArrowDropDown,
-                        contentDescription = null,
-                        tint = colors.textMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-
-            DropdownMenu(
-                expanded = isProjectDropdownExpanded,
-                onDismissRequest = { isProjectDropdownExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                            Text("Inbox (No Project)")
-                        }
-                    },
-                    onClick = {
-                        onSelectProjectId(null)
-                        isProjectDropdownExpanded = false
-                    }
-                )
-                projects.forEach { proj ->
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                                Text(proj.name)
-                            }
-                        },
-                        onClick = {
-                            onSelectProjectId(proj.id)
-                            isProjectDropdownExpanded = false
-                        }
-                    )
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Choose project", tint = colors.textMuted, modifier = Modifier.size(18.dp))
                 }
             }
         }
 
         // Priority Segmented Selector
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(NotesTokens.CardRadius),
             color = colors.secondaryPillBackground,
             border = colors.secondaryPillBorder,
             modifier = Modifier.weight(1.15f)
@@ -143,7 +106,7 @@ fun TaskSheetMetadataSection(
                     val isSelected = selectedPriority.equals(prio, ignoreCase = true)
                     Surface(
                         onClick = { onSelectPriority(prio) },
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(NotesTokens.Space9),
                         color = if (isSelected) color.copy(alpha = 0.18f) else Color.Transparent,
                         border = if (isSelected) BorderStroke(1.dp, color.copy(alpha = 0.6f)) else null,
                         modifier = Modifier.weight(1f)
@@ -168,6 +131,65 @@ fun TaskSheetMetadataSection(
                                 ),
                                 color = if (isSelected) color else colors.textSecondary
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showProjectPicker) {
+        ModalBottomSheet(
+            onDismissRequest = { showProjectPicker = false },
+            containerColor = NotesTokens.Surface,
+            contentColor = NotesTokens.TextPrimary,
+            scrimColor = NotesTokens.Scrim,
+            shape = RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius),
+            dragHandle = {
+                Box(
+                    Modifier.padding(top = NotesTokens.Space8, bottom = NotesTokens.Space8)
+                        .size(width = NotesTokens.Space36, height = NotesTokens.Space4)
+                        .clip(RoundedCornerShape(NotesTokens.Space4))
+                        .background(NotesTokens.TextFaint)
+                )
+            }
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 620.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = NotesTokens.SheetHorizontal)
+                    .padding(bottom = NotesTokens.Space20),
+                verticalArrangement = Arrangement.spacedBy(NotesTokens.Space7)
+            ) {
+                Text("Choose project", color = NotesTokens.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Place this task in a project or keep it in your inbox", color = NotesTokens.TextTertiary, fontSize = 13.sp)
+
+                val options: List<Pair<String?, String>> = buildList {
+                    add(null to "Inbox")
+                    projects.forEach { add(it.id to it.name) }
+                }
+                options.forEach { (projectId, name) ->
+                    val selected = projectId == selectedProjectId
+                    Surface(
+                        onClick = {
+                            onSelectProjectId(projectId)
+                            showProjectPicker = false
+                        },
+                        shape = RoundedCornerShape(NotesTokens.CardRadius),
+                        color = if (selected) NotesTokens.SurfaceRaised else NotesTokens.Surface,
+                        border = if (selected) BorderStroke(1.dp, NotesTokens.AccentBlue.copy(alpha = .45f)) else BorderStroke(1.dp, NotesTokens.Hairline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = NotesTokens.Space14, vertical = NotesTokens.Space12),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space10)
+                        ) {
+                            Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space18))
+                            Text(name, color = NotesTokens.TextPrimary, fontSize = NotesTokens.Type14, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (selected) Icon(Icons.Default.Check, contentDescription = "Selected", tint = NotesTokens.AccentBlue, modifier = Modifier.size(NotesTokens.Space18))
                         }
                     }
                 }

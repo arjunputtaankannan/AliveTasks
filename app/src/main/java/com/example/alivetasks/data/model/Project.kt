@@ -38,7 +38,7 @@ fun Project.formatSchedule(): String? {
         if (isoDate.isNullOrBlank()) return null
         return try {
             val inSdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-            val outSdf = SimpleDateFormat("MMM d", Locale.US).apply { timeZone = TimeZone.getDefault() }
+            val outSdf = SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).apply { timeZone = TimeZone.getDefault() }
             inSdf.parse(isoDate)?.let { outSdf.format(it) }
         } catch (_: Exception) {
             isoDate

@@ -1,6 +1,8 @@
 package com.example.alivetasks.ui.screens.tasks
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.util.DateUtils
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.util.RecurrenceHelper
 import java.time.LocalTime
 import java.util.Calendar
@@ -40,7 +42,7 @@ fun TaskSheetScheduleSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
 
     val todayMillis = remember {
         val cal = Calendar.getInstance()
@@ -55,38 +57,56 @@ fun TaskSheetScheduleSection(
 
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
+    val hasScheduleDetails = selectedEndDateMillis != null || startTime != null || endTime != null || recurrenceRule != null
+    var expanded by remember { mutableStateOf(hasScheduleDetails) }
+    val scheduleSummary = buildList {
+        selectedStartDateMillis?.let { add(DateUtils.formatMillisToDisplayDate(it)) }
+        if (startTime != null) add(TaskSheetUtils.formatDisplayTime(startTime) ?: "Timed")
+        else add("All day")
+        if (selectedEndDateMillis != null && selectedStartDateMillis != null &&
+            !TaskSheetUtils.isSameDay(selectedStartDateMillis, selectedEndDateMillis)
+        ) add("Until ${DateUtils.formatMillisToDisplayDate(selectedEndDateMillis)}")
+        recurrenceRule?.let { add(RecurrenceHelper.getLabel(it)) }
+    }.joinToString(" · ").ifBlank { "No date or time" }
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = colors.cardBackground,
         border = colors.cardBorder,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(NotesTokens.Space12).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space10)
         ) {
-            // Section Header
+            // Compact summary stays visible; detailed scheduling controls expand on demand.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f).clickable { expanded = !expanded },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space10)
                 ) {
                     Icon(
                         imageVector = ModernIcons.RoundedCalendar,
                         contentDescription = null,
-                        tint = colors.textSecondary,
+                        tint = if (hasScheduleDetails) colors.actionPillBackground else colors.textSecondary,
                         modifier = Modifier.size(18.dp)
                     )
-                    Text(
-                        text = "SCHEDULE & TIME BLOCK",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textSecondary
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Schedule", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+                        Text(
+                            scheduleSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (hasScheduleDetails) colors.actionPillBackground else colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(if (expanded) "Hide" else "Edit", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.actionPillBackground)
                 }
 
                 if (selectedStartDateMillis != null || selectedEndDateMillis != null || startTime != null || endTime != null || recurrenceRule != null) {
@@ -103,6 +123,7 @@ fun TaskSheetScheduleSection(
                 }
             }
 
+            if (expanded) {
             // Quick Date Chips (Set Start Date)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -126,7 +147,7 @@ fun TaskSheetScheduleSection(
                                 onRelativeReminderRequested(15)
                             }
                         },
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(NotesTokens.Space10),
                         color = if (isSelected) colors.actionPillBackground.copy(alpha = 0.12f) else colors.secondaryPillBackground,
                         border = if (isSelected) BorderStroke(1.dp, colors.actionPillBackground) else colors.secondaryPillBorder
                     ) {
@@ -151,13 +172,13 @@ fun TaskSheetScheduleSection(
                 Surface(
                     onClick = { showStartDatePicker = true },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(NotesTokens.Space12),
                     color = if (selectedStartDateMillis != null) colors.actionPillBackground.copy(alpha = 0.12f)
                     else colors.secondaryPillBackground,
                     border = if (selectedStartDateMillis != null) BorderStroke(1.dp, colors.actionPillBackground)
                     else colors.secondaryPillBorder
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "Start Date",
                             style = MaterialTheme.typography.labelSmall,
@@ -204,13 +225,13 @@ fun TaskSheetScheduleSection(
                         ).show()
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(NotesTokens.Space12),
                     color = if (startTime != null) colors.actionPillBackground.copy(alpha = 0.12f)
                     else colors.secondaryPillBackground,
                     border = if (startTime != null) BorderStroke(1.dp, colors.actionPillBackground)
                     else colors.secondaryPillBorder
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "Start Time",
                             style = MaterialTheme.typography.labelSmall,
@@ -246,13 +267,13 @@ fun TaskSheetScheduleSection(
                 Surface(
                     onClick = { showEndDatePicker = true },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(NotesTokens.Space12),
                     color = if (hasMultiDayEnd) colors.actionPillBackground.copy(alpha = 0.12f)
                     else colors.secondaryPillBackground,
                     border = if (hasMultiDayEnd) BorderStroke(1.dp, colors.actionPillBackground)
                     else colors.secondaryPillBorder
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "End Date",
                             style = MaterialTheme.typography.labelSmall,
@@ -295,13 +316,13 @@ fun TaskSheetScheduleSection(
                         ).show()
                     },
                     modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(NotesTokens.Space12),
                     color = if (endTime != null) colors.actionPillBackground.copy(alpha = 0.12f)
                     else colors.secondaryPillBackground,
                     border = if (endTime != null) BorderStroke(1.dp, colors.actionPillBackground)
                     else colors.secondaryPillBorder
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(
                             text = "End Time",
                             style = MaterialTheme.typography.labelSmall,
@@ -355,7 +376,7 @@ fun TaskSheetScheduleSection(
                             onSelectEndTime(TaskSheetUtils.addMinutesToTime(baseStart, mins))
                             onRelativeReminderRequested(15)
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(NotesTokens.Space10),
                         color = colors.secondaryPillBackground,
                         border = colors.secondaryPillBorder
                     ) {
@@ -383,7 +404,7 @@ fun TaskSheetScheduleSection(
                             if (selectedStartDateMillis == null) onSelectStartDateMillis(baseStart)
                             onSelectEndDateMillis(baseStart + (days * 86400000L))
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(NotesTokens.Space10),
                         color = if (isDaySelected) colors.actionPillBackground.copy(alpha = 0.12f) else colors.secondaryPillBackground,
                         border = if (isDaySelected) BorderStroke(1.dp, colors.actionPillBackground) else colors.secondaryPillBorder
                     ) {
@@ -446,7 +467,7 @@ fun TaskSheetScheduleSection(
                         val isSelected = (recurrenceRule == null && ruleKey == null) || (recurrenceRule == ruleKey)
                         Surface(
                             onClick = { onSelectRecurrenceRule(ruleKey) },
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(NotesTokens.Space10),
                             color = if (isSelected && ruleKey != null) colors.actionPillBackground.copy(alpha = 0.15f)
                             else if (isSelected) colors.actionPillBackground.copy(alpha = 0.10f)
                             else colors.secondaryPillBackground,
@@ -463,6 +484,7 @@ fun TaskSheetScheduleSection(
                         }
                     }
                 }
+            }
             }
         }
     }

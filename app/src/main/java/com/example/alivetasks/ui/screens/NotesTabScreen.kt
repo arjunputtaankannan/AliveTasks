@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,7 +65,6 @@ import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ContentCopy
@@ -104,6 +104,8 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -964,7 +966,18 @@ private fun NotesTabContent(
             onDismissRequest = { selectedTaskDetails = null },
             sheetState = taskSheetState,
             modifier = Modifier.statusBarsPadding(),
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            shape = RoundedCornerShape(topStart = NotesTokens.SheetRadius, topEnd = NotesTokens.SheetRadius),
+            containerColor = NotesTokens.Surface,
+            contentColor = NotesTokens.TextPrimary,
+            scrimColor = NotesTokens.Scrim,
+            dragHandle = {
+                Box(
+                    Modifier.padding(top = NotesTokens.Space8, bottom = NotesTokens.Space8)
+                        .size(width = NotesTokens.Space36, height = NotesTokens.Space4)
+                        .clip(RoundedCornerShape(NotesTokens.Space4))
+                        .background(NotesTokens.TextFaint)
+                )
+            }
         ) {
             TaskSheetContent(
                 taskToEdit = taskWithNames,
@@ -1409,28 +1422,45 @@ private fun NotesDetail(
                                     "low", "nice to do" -> NotesTokens.OkGreen
                                     else -> NotesTokens.SearchMatch
                                 }
+                                val taskDueDate = task.dueEndDate ?: task.dueStartDate
+                                val overdue = !completed && !taskDueDate.isNullOrBlank() && runCatching {
+                                    java.time.LocalDate.parse(taskDueDate.take(10)).isBefore(java.time.LocalDate.now())
+                                }.getOrDefault(false)
+                                val taskMeta = when {
+                                    overdue -> "Overdue · ${taskDueLabel(taskDueDate)} · ${task.priority}"
+                                    !task.dueStartDate.isNullOrBlank() -> "${taskDueLabel(task.dueStartDate)} · ${task.priority}"
+                                    else -> task.priority
+                                }
                                 Row(
                                     Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space48).clickable { onOpenTask(linkedTask) },
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space8)
                                 ) {
                                     Surface(
-                                        Modifier.size(NotesTokens.Space36).clickable { onToggleTask(linkedTask) },
-                                        color = NotesTokens.SurfaceRaised,
+                                        Modifier.size(NotesTokens.Space36)
+                                            .clickable { onToggleTask(linkedTask) }
+                                            .semantics { contentDescription = if (completed) "Mark incomplete" else "Mark complete" },
+                                        color = Color.Transparent,
                                         shape = RoundedCornerShape(NotesTokens.Space10)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                if (completed) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                                if (completed) "Mark incomplete" else "Mark complete",
-                                                tint = if (completed) NotesTokens.OkGreen else NotesTokens.AccentBlue,
-                                                modifier = Modifier.size(NotesTokens.Space20)
-                                            )
+                                            val checkboxShape = RoundedCornerShape(6.dp)
+                                            Box(
+                                                Modifier.size(NotesTokens.Space20)
+                                                    .clip(checkboxShape)
+                                                    .background(if (completed) accent else NotesTokens.SurfaceHigh)
+                                                    .then(if (completed) Modifier else Modifier.border(1.5.dp, NotesTokens.TextTertiary, checkboxShape)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (completed) Icon(Icons.Default.Check, "Completed", tint = NotesTokens.Background, modifier = Modifier.size(NotesTokens.Space14))
+                                            }
                                         }
                                     }
                                     Box(Modifier.width(3.dp).height(22.dp).clip(CircleShape).background(priorityColor))
-                                    Text(task.taskName, color = if (completed) NotesTokens.TextTertiary else NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    Text(taskDueLabel(task.dueStartDate), color = NotesTokens.TextTertiary, fontSize = NotesTokens.Type10_5, maxLines = 1)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(task.taskName, color = if (completed) NotesTokens.TextTertiary else NotesTokens.TextPrimary, fontSize = NotesTokens.Type12, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(taskMeta, color = if (overdue) NotesTokens.HealthBehind else NotesTokens.TextTertiary, fontSize = NotesTokens.Type10_5, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                             }
                         }
@@ -1482,12 +1512,7 @@ private fun taskDueLabel(date: String?): String {
     if (date.isNullOrBlank()) return ""
     return runCatching {
         val due = java.time.LocalDate.parse(date.take(10))
-        val today = java.time.LocalDate.now()
-        when (due) {
-            today -> "Today"
-            today.plusDays(1) -> "Tomorrow"
-            else -> due.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.getDefault()))
-        }
+        due.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.getDefault()))
     }.getOrDefault(date.take(10))
 }
 
@@ -1508,12 +1533,12 @@ private fun pickerDateLabel(date: String?): String? {
     if (date.isNullOrBlank()) return null
     val isoDate = date.take(10)
     return runCatching {
-        java.time.LocalDate.parse(isoDate).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.getDefault()))
+        java.time.LocalDate.parse(isoDate).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.getDefault()))
     }.getOrDefault(date)
 }
 
 private fun noteMonthDay(timeMillis: Long): String =
-    java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
+    java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
 
 private fun noteClockTime(timeMillis: Long): String =
     java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
@@ -1562,7 +1587,7 @@ private fun NotesDateInfoRow(
 }
 
 private fun noteDateTime(timeMillis: Long): String = java.text.SimpleDateFormat("MMM d, yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
-private fun noteShortDateTime(timeMillis: Long): String = java.text.SimpleDateFormat("MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
+private fun noteShortDateTime(timeMillis: Long): String = java.text.SimpleDateFormat("MMM d, yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
 private fun noteEditedWithinWeek(timeMillis: Long): Boolean = timeMillis >= System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
 private fun noteContainsImage(content: String): Boolean = NoteImageMarkdownPattern.containsMatchIn(content) || content.contains("content://", ignoreCase = true)
 private fun projectFilterTint(project: Project): Color = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
@@ -1593,7 +1618,7 @@ private fun noteEditedTime(timeMillis: Long): String {
             else -> "${minutes / 1440}d ago"
         }
     } else {
-        java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
+        java.text.SimpleDateFormat("MMM d, yyyy", java.util.Locale.getDefault()).format(java.util.Date(timeMillis))
     }
 }
 

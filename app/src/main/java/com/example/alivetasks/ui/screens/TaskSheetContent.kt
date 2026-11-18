@@ -1,9 +1,11 @@
 package com.example.alivetasks.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,8 +22,8 @@ import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import com.example.alivetasks.ui.screens.tasks.*
-import com.example.alivetasks.ui.theme.AppTheme
 import com.example.alivetasks.util.TaskNaturalLanguageParser
 import java.util.Calendar
 
@@ -54,7 +56,7 @@ fun TaskSheetContent(
     presetTaskName: String? = null,
     presetDescription: String? = null
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
 
     val todayMillis = remember {
         val cal = Calendar.getInstance()
@@ -150,10 +152,17 @@ fun TaskSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .imePadding()
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = NotesTokens.SheetHorizontal)
+                .padding(top = NotesTokens.Space8),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space12)
+        ) {
         // -------------------------------------------------------------
         // Top Action Header Bar
         // -------------------------------------------------------------
@@ -165,39 +174,46 @@ fun TaskSheetContent(
             Column {
                 Text(
                     text = if (taskToEdit == null) "New Task" else "Edit Task",
-                    style = MaterialTheme.typography.titleLarge.copy(
+                    style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp
+                        fontSize = 18.sp
                     ),
                     color = colors.textPrimary
-                )
-                Text(
-                    text = if (taskToEdit == null) "Smart schedule & modern task details" else "Modify schedule, alerts & checklist",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary
                 )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (taskToEdit != null) {
-                    IconButton(
-                        onClick = { onDelete(taskToEdit.task.id) }
+                    Surface(
+                        onClick = { onDelete(taskToEdit.task.id) },
+                        modifier = Modifier.size(40.dp),
+                        shape = RoundedCornerShape(NotesTokens.Space12),
+                        color = NotesTokens.SurfaceHigh
                     ) {
+                        Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = ModernIcons.Trash,
                             contentDescription = "Delete Task",
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = NotesTokens.Destructive,
                             modifier = Modifier.size(20.dp)
                         )
+                        }
                     }
                 }
-                IconButton(onClick = onDismissRequest) {
+                Surface(
+                    onClick = onDismissRequest,
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(NotesTokens.Space12),
+                    color = NotesTokens.SurfaceHigh
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = ModernIcons.Close,
                         contentDescription = "Close",
                         tint = colors.textSecondary,
                         modifier = Modifier.size(20.dp)
                     )
+                    }
                 }
             }
         }
@@ -205,39 +221,35 @@ fun TaskSheetContent(
         // -------------------------------------------------------------
         // Modern Clean Hero Title & Description Input
         // -------------------------------------------------------------
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = colors.cardBackground,
-            border = colors.cardBorder,
-            modifier = Modifier.fillMaxWidth()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = NotesTokens.Space4),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space4)
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                TextField(
+                BasicTextField(
                     value = taskName,
                     onValueChange = {
                         taskName = it
                         if (it.isNotBlank()) taskNameError = null
                     },
-                    placeholder = {
-                        Text(
-                            "What do you want to accomplish?",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                color = colors.textMuted
-                            )
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
                         color = colors.textPrimary
                     ),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                    modifier = Modifier.fillMaxWidth().padding(vertical = NotesTokens.Space6),
+                    singleLine = true,
+                    decorationBox = { innerTextField ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (taskName.isBlank()) {
+                                Text(
+                                    "What do you want to accomplish?",
+                                    style = MaterialTheme.typography.titleLarge.copy(color = colors.textMuted)
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
 
                 if (taskNameError != null) {
@@ -374,29 +386,26 @@ fun TaskSheetContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                HorizontalDivider(color = NotesTokens.Hairline)
 
-                TextField(
+                BasicTextField(
                     value = taskDescription,
                     onValueChange = { taskDescription = it },
-                    placeholder = {
-                        Text(
-                            "Add notes, description or links...",
-                            style = MaterialTheme.typography.bodyMedium.copy(color = colors.textMuted)
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2,
-                    maxLines = 4
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.textPrimary),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = NotesTokens.Space48).padding(vertical = NotesTokens.Space6),
+                    maxLines = 3,
+                    decorationBox = { innerTextField ->
+                        Box(contentAlignment = Alignment.TopStart) {
+                            if (taskDescription.isBlank()) {
+                                Text(
+                                    "Add notes, description or links...",
+                                    style = MaterialTheme.typography.bodyLarge.copy(color = colors.textMuted)
+                                )
+                            }
+                            innerTextField()
+                        }
+                    }
                 )
-            }
         }
 
         // -------------------------------------------------------------
@@ -478,24 +487,25 @@ fun TaskSheetContent(
             subtasks = subtasks,
             onSubtasksChange = { subtasks = it }
         )
-
-        Spacer(modifier = Modifier.height(4.dp))
+        }
 
         // -------------------------------------------------------------
-        // Save & Cancel Action Buttons
+        // Persistent save actions stay reachable while the form scrolls.
         // -------------------------------------------------------------
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 12.dp),
+                .navigationBarsPadding()
+                .background(NotesTokens.Surface)
+                .padding(horizontal = NotesTokens.SheetHorizontal, vertical = NotesTokens.Space10),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedButton(
                 onClick = onDismissRequest,
                 modifier = Modifier
                     .weight(1f)
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .height(48.dp),
+                shape = RoundedCornerShape(NotesTokens.Space12),
                 border = colors.secondaryPillBorder
             ) {
                 Text(
@@ -535,8 +545,8 @@ fun TaskSheetContent(
                 },
                 modifier = Modifier
                     .weight(1.4f)
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
+                    .height(48.dp),
+                shape = RoundedCornerShape(NotesTokens.Space12),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.actionPillBackground,
                     contentColor = colors.actionPillContent

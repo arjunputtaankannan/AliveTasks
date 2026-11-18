@@ -60,7 +60,7 @@ fun HomeScreen(
     val todayDate = remember { LocalDate.now() }
     val todayDateStr = remember(todayDate) { todayDate.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) }
     val displayDateStr = remember(todayDate) {
-        DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefault()).format(todayDate)
+        DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()).format(todayDate)
     }
 
     val greeting = remember(userName) {

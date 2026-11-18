@@ -714,6 +714,6 @@ private fun formatDeletedTimestamp(timestamp: Long?): String {
         hours < 24 -> "${hours}h ago"
         days == 1L -> "yesterday"
         days < 7 -> "${days}d ago"
-        else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timestamp))
+        else -> SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(timestamp))
     }
 }

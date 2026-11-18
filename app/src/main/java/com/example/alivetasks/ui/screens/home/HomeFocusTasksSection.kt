@@ -113,212 +113,16 @@ fun HomeFocusTaskCard(
     onClick: () -> Unit,
     onFocus: () -> Unit
 ) {
-    val colors = AppTheme.colors
-    val t = task.task
-
-    val priorityColor = when (t.priority) {
-        "High", "Must Do" -> Color(0xFFEF4444)
-        "Medium", "Should Do" -> Color(0xFFF59E0B)
-        "Low", "Nice to Do" -> Color(0xFF10B981)
-        else -> colors.textMuted
-    }
-
-    val isOverdue = remember(t.dueStartDate, todayDateStr, t.status) {
-        t.status != UiConstants.TaskStatus.DONE && !t.dueStartDate.isNullOrBlank() && t.dueStartDate < todayDateStr
-    }
-
-    val timelineText = remember(t.dueStartDate, t.dueEndDate, t.startTime, t.endTime, todayDate) {
-        formatTaskTimeline(t.dueStartDate, t.dueEndDate, t.startTime, t.endTime, todayDate)
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .clickable { onClick() },
-        shape = RoundedCornerShape(22.dp),
-        color = colors.cardBackground,
-        border = colors.cardBorder,
-        shadowElevation = if (colors.isDark) 0.dp else 1.5.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
-        ) {
-            // Main Row: Icon container + Title & details + Focus Target button & Check button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                // Circle Icon Container
-                Surface(
-                    shape = CircleShape,
-                    color = colors.cardSurfaceSubtle,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = ModernIcons.RoundedTasks,
-                            contentDescription = null,
-                            tint = priorityColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                // Task Name & Subtitle
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = t.taskName,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.5.sp
-                        ),
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val subtitle = when {
-                        !t.taskDescription.isNullOrBlank() -> t.taskDescription
-                        task.projectName != null -> task.projectName
-                        else -> "Scheduled for today"
-                    }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                // Quick Focus Action (FocusTarget bullseye icon)
-                Surface(
-                    shape = CircleShape,
-                    color = colors.circleButtonBackground,
-                    border = colors.circleButtonBorder,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable { onFocus() }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = ModernIcons.FocusTarget,
-                            contentDescription = "Start Focus Mode",
-                            tint = colors.circleButtonTint,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                // Quick Check Complete Action
-                Surface(
-                    shape = CircleShape,
-                    color = colors.circleButtonBackground,
-                    border = colors.circleButtonBorder,
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable { onCheck() }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = ModernIcons.Check,
-                            contentDescription = "Complete",
-                            tint = colors.circleButtonTint,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Badges row: Timeline Chip (1st), Project Tag (2nd) — Priority shown via circle color
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 1. Timeline / Due Date / Date Range Chip (First)
-                if (timelineText != null) {
-                    val overdueBg = if (colors.isDark) Color(0xFF2C1E20) else Color(0xFFFEF2F2)
-                    val overdueBorder = BorderStroke(
-                        1.dp,
-                        if (colors.isDark) Color(0xFFEF4444).copy(alpha = 0.30f) else Color(0xFFFECACA)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isOverdue) overdueBg else colors.cardSurfaceSubtle,
-                        border = if (isOverdue) overdueBorder else colors.cardBorder
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isOverdue) ModernIcons.Zap else ModernIcons.RoundedCalendar,
-                                contentDescription = null,
-                                tint = if (isOverdue) Color(0xFFEF4444) else colors.textSecondary,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = timelineText,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 10.5.sp
-                                ),
-                                color = if (isOverdue) Color(0xFFEF4444) else colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-
-                // 2. Project Tag Chip (Second)
-                if (task.projectName != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = colors.cardSurfaceSubtle,
-                        border = colors.cardBorder
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = ModernIcons.RoundedFolder,
-                                contentDescription = null,
-                                tint = colors.textSecondary,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = task.projectName,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 10.5.sp
-                                ),
-                                color = colors.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    com.example.alivetasks.ui.screens.tasks.TasksTabCard(
+        item = task,
+        onStatusToggle = { _, _ -> onCheck() },
+        onOpen = onClick,
+        onStartFocus = { onFocus() },
+        onToggleSubtask = null,
+        onDelete = null
+    )
 }
 
-// -------------------------------------------------------------
-// TIMELINE & DATE FORMATTER HELPERS FOR HOME TASK CARDS
-// -------------------------------------------------------------
 fun formatTaskTimeline(
     startDateStr: String?,
     endDateStr: String?,
@@ -334,8 +138,8 @@ fun formatTaskTimeline(
             if (start == end) {
                 formatRelativeDate(start, today)
             } else {
-                val startFmt = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()).format(start)
-                val endFmt = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()).format(end)
+                val startFmt = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()).format(start)
+                val endFmt = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()).format(end)
                 "$startFmt – $endFmt"
             }
         }
@@ -360,12 +164,11 @@ fun formatTaskTimeline(
 
 fun formatRelativeDate(date: LocalDate, today: LocalDate): String {
     val diff = ChronoUnit.DAYS.between(today, date)
+    val fullDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()).format(date)
     return when (diff) {
-        0L -> "Today"
-        1L -> "Tomorrow"
-        -1L -> "Overdue (Yesterday)"
-        in -365L..-2L -> "Overdue (${DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()).format(date)})"
-        else -> "Due ${DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()).format(date)}"
+        0L -> "Today · $fullDate"
+        1L -> "Tomorrow · $fullDate"
+        else -> if (diff < 0L) "Overdue · $fullDate" else "Due $fullDate"
     }
 }
 

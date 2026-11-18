@@ -1,6 +1,8 @@
 package com.example.alivetasks.ui.screens.tasks
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -39,7 +41,7 @@ fun TaskSheetReminderSection(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
 
     val todayMillis = remember {
         val cal = Calendar.getInstance()
@@ -50,26 +52,32 @@ fun TaskSheetReminderSection(
         cal.timeInMillis
     }
     val tomorrowMillis = remember(todayMillis) { todayMillis + 24 * 60 * 60 * 1000L }
+    val hasReminder = reminderTimeMillis != null
+    var expanded by remember { mutableStateOf(hasReminder) }
+    val reminderSummary = reminderTimeMillis?.let {
+        SimpleDateFormat("EEE, MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(it))
+    } ?: "No reminder set"
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = colors.cardBackground,
         border = colors.cardBorder,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(NotesTokens.Space12).animateContentSize(),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space10)
         ) {
-            // Section Header
+            // Keep reminder status compact until the user opens its controls.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f).clickable { expanded = !expanded },
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(NotesTokens.Space10)
                 ) {
                     val headerIcon = when (reminderMode) {
                         ReminderManager.MODE_ALARM -> ModernIcons.Clock
@@ -79,17 +87,22 @@ fun TaskSheetReminderSection(
                     Icon(
                         imageVector = headerIcon,
                         contentDescription = null,
-                        tint = colors.actionPillBackground,
+                        tint = if (hasReminder) colors.actionPillBackground else colors.textSecondary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
-                        text = "REMINDERS & ALERTS",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textSecondary
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Reminder", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = colors.textPrimary)
+                        Text(
+                            reminderSummary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (hasReminder) colors.actionPillBackground else colors.textSecondary,
+                            maxLines = 1
+                        )
+                    }
+                    Text(if (expanded) "Hide" else "Edit", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = colors.actionPillBackground)
                 }
 
-                if (reminderTimeMillis != null || reminderOffsetMinutes != null || selectedUntimedPreset != null) {
+                if (hasReminder || reminderOffsetMinutes != null || selectedUntimedPreset != null) {
                     TextButton(
                         onClick = onClearReminder,
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
@@ -103,9 +116,10 @@ fun TaskSheetReminderSection(
                 }
             }
 
+            if (expanded) {
             // 1. Alert Type Segmented Selector: Notification, Alarm, Call Alert
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(NotesTokens.Space12),
                 color = colors.secondaryPillBackground,
                 border = colors.secondaryPillBorder,
                 modifier = Modifier.fillMaxWidth()
@@ -126,7 +140,7 @@ fun TaskSheetReminderSection(
                         val isSelected = reminderMode == mode
                         Surface(
                             onClick = { onSelectReminderMode(mode) },
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(NotesTokens.Space10),
                             color = if (isSelected) colors.actionPillBackground else Color.Transparent,
                             modifier = Modifier.weight(1f)
                         ) {
@@ -197,7 +211,7 @@ fun TaskSheetReminderSection(
                                         )
                                     }
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(NotesTokens.Space10),
                                 color = if (isSelected) colors.actionPillBackground.copy(alpha = 0.12f) else colors.secondaryPillBackground,
                                 border = if (isSelected) BorderStroke(1.dp, colors.actionPillBackground) else colors.secondaryPillBorder
                             ) {
@@ -238,7 +252,7 @@ fun TaskSheetReminderSection(
                                         }
                                     }
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(NotesTokens.Space10),
                                 color = if (isSelected) colors.actionPillBackground.copy(alpha = 0.12f) else colors.secondaryPillBackground,
                                 border = if (isSelected) BorderStroke(1.dp, colors.actionPillBackground) else colors.secondaryPillBorder
                             ) {
@@ -286,7 +300,7 @@ fun TaskSheetReminderSection(
                     ).show()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(NotesTokens.Space12),
                 color = if (reminderTimeMillis != null) colors.actionPillBackground.copy(alpha = 0.12f)
                 else colors.secondaryPillBackground,
                 border = if (reminderTimeMillis != null) BorderStroke(1.dp, colors.actionPillBackground)
@@ -327,7 +341,7 @@ fun TaskSheetReminderSection(
                                 color = colors.textSecondary
                             )
                             val reminderSummary = if (reminderTimeMillis != null) {
-                                val timeFormat = SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault())
+                                val timeFormat = SimpleDateFormat("EEE, MMM d, yyyy • h:mm a", Locale.getDefault())
                                     .format(Date(reminderTimeMillis))
                                 val relativeLabel = when {
                                     reminderOffsetMinutes != null && startTime != null -> {
@@ -381,6 +395,7 @@ fun TaskSheetReminderSection(
                         )
                     }
                 }
+            }
             }
         }
     }

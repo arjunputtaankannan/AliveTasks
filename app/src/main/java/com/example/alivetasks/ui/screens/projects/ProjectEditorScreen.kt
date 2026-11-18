@@ -52,9 +52,11 @@ import com.example.alivetasks.ui.common.ColorPickerTray
 import com.example.alivetasks.ui.screens.notes.NotesTokens
 import java.time.Instant
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.ZoneId
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -616,4 +618,4 @@ private fun EditorHandle() {
     Box(Modifier.padding(top = 9.dp, bottom = 9.dp).size(width = 36.dp, height = 4.dp).clip(CircleShape).background(NotesTokens.TextTertiary.copy(alpha = .5f)))
 }
 
-private fun shortDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).let { parsed -> "${parsed.month.name.take(3).lowercase().replaceFirstChar(Char::uppercase)} ${parsed.dayOfMonth}" } }.getOrDefault(it) } ?: ""
+private fun shortDate(date: String?): String = date?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault())) }.getOrDefault(it) } ?: ""

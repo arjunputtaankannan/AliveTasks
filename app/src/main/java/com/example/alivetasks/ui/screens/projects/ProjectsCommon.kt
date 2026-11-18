@@ -5,7 +5,9 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.UiConstants
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 enum class ProjectFilterType {
     ALL,
@@ -172,16 +174,13 @@ object ProjectProductivityHelper {
         return try {
             val target = LocalDate.parse(endDateStr)
             val diff = ChronoUnit.DAYS.between(today, target)
+            val fullDate = target.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
             when {
-                diff < -1 -> "${-diff}d Overdue"
-                diff == -1L -> "Yesterday"
-                diff == 0L -> "Due Today"
-                diff == 1L -> "Tomorrow"
-                diff in 2..7 -> "${diff}d left"
-                else -> {
-                    val month = target.month.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
-                    "$month ${target.dayOfMonth}"
-                }
+                diff < 0L -> "Overdue · $fullDate"
+                diff == 0L -> "Due today · $fullDate"
+                diff == 1L -> "Tomorrow · $fullDate"
+                diff in 2..7 -> "$diff d left · $fullDate"
+                else -> fullDate
             }
         } catch (_: Exception) {
             endDateStr

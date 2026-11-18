@@ -477,7 +477,7 @@ class MainViewModel @Inject constructor(
                     if (displayDateKey == "Not set") {
                         Long.MIN_VALUE
                     } else {
-                        val parser = SimpleDateFormat("MMM dd, yyyy", Locale.US).apply {
+                        val parser = SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).apply {
                             timeZone = TimeZone.getDefault()
                         }
                         try {

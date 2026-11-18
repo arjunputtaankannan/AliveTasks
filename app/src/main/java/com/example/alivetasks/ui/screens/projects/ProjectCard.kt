@@ -28,12 +28,12 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.NoteCardItem
-import com.example.alivetasks.ui.TaskCardItem
 import com.example.alivetasks.ui.LongPressActionMenu
 import com.example.alivetasks.ui.LongPressMenuAction
 import com.example.alivetasks.ui.UiConstants
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.icons.ProjectIcons
+import com.example.alivetasks.ui.screens.tasks.TasksTabCard
 import com.example.alivetasks.ui.theme.AppTheme
 import java.time.LocalDate
 
@@ -559,12 +559,13 @@ fun ProjectCard(
                                     }
                                 }
 
-                                TaskCardItem(
-                                    taskWithProject = taskWithProject,
+                                TasksTabCard(
+                                    item = taskWithProject,
                                     onStatusToggle = onTaskStatusChange,
-                                    onClick = { onEditTask(taskWithProject) },
+                                    onOpen = { onEditTask(taskWithProject) },
                                     onStartFocus = onStartFocus,
-                                    onToggleSubtask = onToggleSubtask
+                                    onToggleSubtask = onToggleSubtask,
+                                    onDelete = null
                                 )
                             }
                         }

@@ -5,5 +5,5 @@ enum class TaskQuickFilter {
 }
 
 enum class TasksLayoutMode {
-    LIST, EISENHOWER, KANBAN, CALENDAR
+    LIST, EISENHOWER, CALENDAR
 }

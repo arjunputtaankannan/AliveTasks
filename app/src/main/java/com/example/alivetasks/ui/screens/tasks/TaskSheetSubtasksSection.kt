@@ -20,7 +20,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.Subtask
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.AppTheme
+import com.example.alivetasks.ui.screens.notes.NotesTokens
 
 @Composable
 fun TaskSheetSubtasksSection(
@@ -28,7 +28,7 @@ fun TaskSheetSubtasksSection(
     onSubtasksChange: (List<Subtask>) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = AppTheme.colors
+    val colors = TaskUiPalette.colors
     var newSubtaskInput by remember { mutableStateOf("") }
 
     val doneCount = subtasks.count { it.isDone }
@@ -36,7 +36,7 @@ fun TaskSheetSubtasksSection(
     val checklistProgress = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(NotesTokens.CardRadius),
         color = colors.cardBackground,
         border = colors.cardBorder,
         modifier = modifier.fillMaxWidth()
@@ -44,8 +44,8 @@ fun TaskSheetSubtasksSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(NotesTokens.Space12),
+            verticalArrangement = Arrangement.spacedBy(NotesTokens.Space7)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -91,7 +91,7 @@ fun TaskSheetSubtasksSection(
                     Box(
                         modifier = Modifier
                             .size(22.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(NotesTokens.Space7))
                             .clickable {
                                 val updated = subtasks.toMutableList()
                                 updated[index] = st.copy(isDone = !st.isDone)
@@ -100,7 +100,7 @@ fun TaskSheetSubtasksSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(
-                            shape = CircleShape,
+                            shape = RoundedCornerShape(NotesTokens.Space7),
                             color = if (st.isDone) colors.actionPillBackground else Color.Transparent,
                             border = if (!st.isDone) BorderStroke(1.5.dp, colors.textMuted) else null,
                             modifier = Modifier.fillMaxSize()
