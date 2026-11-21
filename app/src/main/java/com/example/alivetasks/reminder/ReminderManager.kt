@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.example.alivetasks.data.AppDatabase
 
 object ReminderManager {
 
@@ -69,32 +70,50 @@ object ReminderManager {
         val deltaSeconds = (triggerTimeMillis - System.currentTimeMillis()) / 1000
         Log.d(TAG, "Scheduling reminder [$reminderMode] for '$taskTitle' ($type) in ${deltaSeconds}s (at $triggerTimeMillis)")
 
-        try {
-            // setAlarmClock is guaranteed on Android 14 Vivo/Samsung/Pixel to wake up from Doze and screen off
-            val targetActivity = if (reminderMode == MODE_NOTIFICATION) com.example.alivetasks.MainActivity::class.java else MockCallActivity::class.java
-            val showIntent = Intent(context, targetActivity).apply {
-                putExtra(EXTRA_ID, taskId)
-                putExtra(EXTRA_TITLE, taskTitle)
-                putExtra(EXTRA_DESCRIPTION, description)
-                putExtra(EXTRA_TYPE, type)
-                putExtra(EXTRA_PRIORITY, priority)
-                putExtra(EXTRA_PROJECT, projectName)
-                putExtra(EXTRA_IS_MOCK_CALL, isMockCall)
-                putExtra(EXTRA_REMINDER_MODE, reminderMode)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val showPendingIntent = PendingIntent.getActivity(
-                context,
-                requestCode,
-                showIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+            Log.w(TAG, "Exact alarm access is unavailable; scheduling an idle-allowed inexact reminder for '$taskTitle'")
+            scheduleIdleAllowedFallback(alarmManager, triggerTimeMillis, pendingIntent)
+            return
+        }
 
-            val alarmClockInfo = AlarmManager.AlarmClockInfo(triggerTimeMillis, showPendingIntent)
-            alarmManager.setAlarmClock(alarmClockInfo, pendingIntent)
-            Log.d(TAG, "Successfully scheduled with AlarmClockInfo: '$taskTitle' ($reminderMode)")
+        try {
+            if (reminderMode == MODE_ALARM) {
+                // Only explicit Alarm reminders should appear as the device's next clock alarm.
+                val showIntent = Intent(context, MockCallActivity::class.java).apply {
+                    putExtra(EXTRA_ID, taskId)
+                    putExtra(EXTRA_TITLE, taskTitle)
+                    putExtra(EXTRA_DESCRIPTION, description)
+                    putExtra(EXTRA_TYPE, type)
+                    putExtra(EXTRA_PRIORITY, priority)
+                    putExtra(EXTRA_PROJECT, projectName)
+                    putExtra(EXTRA_IS_MOCK_CALL, isMockCall)
+                    putExtra(EXTRA_REMINDER_MODE, reminderMode)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                val showPendingIntent = PendingIntent.getActivity(
+                    context,
+                    requestCode,
+                    showIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                alarmManager.setAlarmClock(
+                    AlarmManager.AlarmClockInfo(triggerTimeMillis, showPendingIntent),
+                    pendingIntent
+                )
+                Log.d(TAG, "Scheduled explicit alarm clock for '$taskTitle'")
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                // Calls and normal reminders need idle delivery, but are not clock alarms.
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerTimeMillis,
+                    pendingIntent
+                )
+                Log.d(TAG, "Scheduled exact idle-allowed $reminderMode reminder for '$taskTitle'")
+            } else {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "setAlarmClock failed (${e.message}), trying setExactAndAllowWhileIdle")
+            Log.w(TAG, "Exact reminder scheduling failed for '$taskTitle' (${e.message}), trying idle-allowed fallback")
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     alarmManager.setExactAndAllowWhileIdle(
@@ -110,10 +129,75 @@ object ReminderManager {
                     )
                 }
             } catch (e2: Exception) {
-                Log.e(TAG, "setExact failed (${e2.message}), fallback to set()")
-                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
+                Log.e(TAG, "Exact scheduling failed (${e2.message}), fallback to idle-allowed inexact alarm")
+                scheduleIdleAllowedFallback(alarmManager, triggerTimeMillis, pendingIntent)
             }
         }
+    }
+
+    private fun scheduleIdleAllowedFallback(
+        alarmManager: AlarmManager,
+        triggerTimeMillis: Long,
+        pendingIntent: PendingIntent
+    ) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                // Unlike set(), this can still be delivered while the device is idle.
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
+            } else {
+                alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Idle-allowed fallback failed (${e.message}); using the platform inexact alarm")
+            alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
+        }
+    }
+
+    /** Rebuild OS alarms from Room after Android clears them or the process is restarted. */
+    fun rescheduleSavedReminders(context: Context) {
+        val database = AppDatabase.getDatabase(context.applicationContext)
+        val now = System.currentTimeMillis()
+        var scheduledCount = 0
+
+        database.taskDao().getAllTasksWithRelatedNamesDirect().forEach { item ->
+            val task = item.task
+            val reminderTime = task.reminderTimeMillis
+            if (reminderTime != null && reminderTime > now && task.status != "Done") {
+                scheduleReminder(
+                    context = context,
+                    taskId = task.id,
+                    taskTitle = task.taskName,
+                    priority = task.priority,
+                    projectName = item.projectName,
+                    description = task.taskDescription,
+                    type = "TASK",
+                    reminderMode = task.reminderMode,
+                    triggerTimeMillis = reminderTime
+                )
+                scheduledCount++
+            }
+        }
+
+        database.noteDao().getAllNotesWithRelatedNamesDirect().forEach { item ->
+            val note = item.note
+            val reminderTime = note.reminderTimeMillis
+            if (reminderTime != null && reminderTime > now) {
+                scheduleReminder(
+                    context = context,
+                    taskId = note.id,
+                    taskTitle = note.title,
+                    priority = "Note",
+                    projectName = item.projectName,
+                    description = note.content,
+                    type = "NOTE",
+                    reminderMode = note.reminderMode,
+                    triggerTimeMillis = reminderTime
+                )
+                scheduledCount++
+            }
+        }
+
+        Log.i(TAG, "Restored $scheduledCount upcoming task and note reminders")
     }
 
     fun launchMockCallImmediately(

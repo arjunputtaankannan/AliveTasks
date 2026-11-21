@@ -322,16 +322,34 @@ class TaskReminderReceiver : BroadcastReceiver() {
             }
         }
 
-        notificationManager.notify(entityId.hashCode(), builder.build())
+        if (!notificationManager.areNotificationsEnabled()) {
+            Log.e(TAG, "Notifications are disabled for AliveTasks; reminder '$title' cannot be shown")
+            return
+        }
 
-        // 5. For ALARM or CALL modes, launch full-screen MockCallActivity
-        if (reminderMode == ReminderManager.MODE_ALARM || reminderMode == ReminderManager.MODE_CALL) {
-            try {
-                context.startActivity(callIntent)
-                Log.d(TAG, "Launched MockCallActivity ($reminderMode) directly")
-            } catch (e: Exception) {
-                Log.e(TAG, "Direct startActivity failed: ${e.message}")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = notificationManager.getNotificationChannel(targetChannelId)
+            if (channel == null || channel.importance == NotificationManager.IMPORTANCE_NONE) {
+                Log.e(TAG, "Notification channel '$targetChannelId' is disabled; reminder '$title' cannot alert")
+                return
             }
         }
+
+        if (Build.VERSION.SDK_INT >= 34 &&
+            (reminderMode == ReminderManager.MODE_ALARM || reminderMode == ReminderManager.MODE_CALL) &&
+            !notificationManager.canUseFullScreenIntent()
+        ) {
+            Log.w(TAG, "Full-screen access is disabled; '$title' will be delivered as a notification instead of opening its full-screen alert")
+        }
+
+        try {
+            notificationManager.notify(entityId.hashCode(), builder.build())
+            Log.i(TAG, "Posted $reminderMode reminder notification for '$title' ($type)")
+        } catch (error: SecurityException) {
+            Log.e(TAG, "Notification permission denied while posting reminder '$title'", error)
+        }
+
+        // Android restricts starting activities directly from a background receiver.
+        // The full-screen PendingIntent above is the supported path for call/alarm alerts.
     }
 }
