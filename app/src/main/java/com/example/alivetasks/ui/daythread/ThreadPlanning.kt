@@ -3,6 +3,7 @@ package com.example.alivetasks.ui.daythread
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -10,20 +11,20 @@ import androidx.compose.ui.*
 import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.*
 import java.time.LocalDate
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import kotlin.math.*
 
 
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Caption("DAILY RITUALS") }
-        TextButton(onClick = history) { Text("Week history ↗", color = Accent) }
+        Caption("DAILY RITUALS")
+        TextButton(onClick = history) { Text("↗", color = Accent) }
+        Spacer(Modifier.weight(1f))
+        Caption("SWIPE →")
     }
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -44,54 +45,112 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
 }
 
 @Composable
-internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, energy: Boolean, details: () -> Unit) {
-    var minutes by rememberSaveable(item.task.id, energy) { mutableIntStateOf(if (energy) energyMinutes(timer.energy) else 20) }
-    val active = timer.taskId == item.task.id
-    val left = if (active) timer.left(now) else minutes * 60_000L
-    Heading(if (!energy) "Focus Deck" else if (active) "Stay with one thing." else "Find your focus.")
-    Box(Modifier.fillMaxWidth().height(255.dp), contentAlignment = Alignment.Center) {
-        val ring = androidx.compose.foundation.shape.CircleShape
-        if (energy) {
-            val fraction = energyFraction(timer.energy)
-            Canvas(Modifier.size(224.dp)) {
-                val radius = size.minDimension * .46f
-                for (i in 0..32) {
-                    val angle = Math.PI * (1 + i / 32.0)
-                    drawCircle(if (i / 32f <= fraction) Accent else Muted.copy(alpha = .3f),
-                        if (i / 32f <= fraction) 3.dp.toPx() else 2.dp.toPx(),
-                        Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat()))
+internal fun HourlyTimeline(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
+                           row: @Composable (TaskWithRelatedNames, String, Boolean) -> Unit) {
+    val anytime = tasks.filter { it.task.startTime == null }
+    val timed = tasks.filter { it.task.startTime != null }
+        .groupBy { runCatching { java.time.LocalTime.parse(it.task.startTime).hour }.getOrDefault(-1) }
+    if (anytime.isNotEmpty()) {
+        Caption("ANYTIME / ALL-DAY · ${anytime.size}")
+        Column {
+            anytime.forEach { task ->
+                row(task, "ANYTIME", true)
+            }
+        }
+    }
+    Column {
+        (0..23).forEach { hour ->
+            val entries = timed[hour].orEmpty().sortedBy { it.task.startTime }
+            val color = entries.firstOrNull()?.let { entry ->
+                when (entry.task.priority.lowercase()) {
+                    "high" -> androidx.compose.ui.graphics.Color(0xffa64d3f)
+                    "low" -> Muted
+                    else -> Accent
+                }
+            } ?: androidx.compose.ui.graphics.Color(0xffbdc9d5)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
+                Caption("%02d:00".format(hour), Modifier.width(46.dp).padding(top = 1.dp))
+                Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val x = center.x
+                        drawLine(color, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+                    }
+                    Spacer(Modifier.padding(top = 1.dp).size(11.dp).background(Paper, CircleShape).border(3.dp, color, CircleShape))
+                }
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    if (entries.isEmpty()) Spacer(Modifier.height(44.dp))
+                    else entries.forEach { entry -> row(entry, entry.task.startTime.orEmpty(), false) }
                 }
             }
-        } else {
-        Spacer(Modifier.size(226.dp).border(1.dp, Tile, ring))
-        Spacer(Modifier.size(212.dp).border(1.dp, Tile, ring))
-        CircularProgressIndicator(progress = { if (active && timer.duration > 0) left.toFloat() / timer.duration else 1f },
-            modifier = Modifier.size(192.dp), color = Accent, trackColor = Tile, strokeWidth = 3.dp)
+        }
+    }
+}
+
+@Composable
+internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, estimate: Int?, details: () -> Unit) {
+    var minutes by rememberSaveable(item.task.id) { mutableIntStateOf(energyMinutes(timer.energy)) }
+    var customMinutes by rememberSaveable(item.task.id) { mutableStateOf(minutes.toString()) }
+    val active = timer.taskId == item.task.id
+    val left = if (active) timer.left(now) else minutes * 60_000L
+    Heading(if (active) "Stay with one thing." else "Find your focus.")
+    BodyCaption(if (active) "Your place is saved if you step away." else "How much attention can you give?")
+    Box(Modifier.fillMaxWidth().height(228.dp), contentAlignment = Alignment.Center) {
+        val fraction = energyFraction(timer.energy)
+        Canvas(Modifier.size(224.dp)) {
+            val radius = size.minDimension * .46f
+            for (i in 0..32) {
+                val angle = Math.PI * (1 + i / 32.0)
+                drawCircle(if (i / 32f <= fraction) Accent else Muted.copy(alpha = .3f),
+                    if (i / 32f <= fraction) 2.7.dp.toPx() else 2.dp.toPx(),
+                    Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat()))
+            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val seconds = (left + 999) / 1000
+            if (!active) Caption(timer.energy.uppercase())
             Heading("%02d:%02d".format(seconds / 60, seconds % 60))
-            Caption(if (!active) "READY TO FOCUS" else if (timer.deadline == 0L) "PAUSED" else "IN SESSION")
+            Caption(if (!active) "SUGGESTED SESSION" else "%02d:%02d ELAPSED".format(
+                ((timer.duration - left).coerceAtLeast(0L) / 60_000L),
+                ((timer.duration - left).coerceAtLeast(0L) / 1000L) % 60L))
         }
     }
-    Caption(item.projectName ?: "PERSONAL")
+    if (!active) {
+        EnergyChoices(timer.energy) { label ->
+            timer.selectEnergy(label)
+            minutes = energyMinutes(label)
+            customMinutes = minutes.toString()
+        }
+        OutlinedTextField(
+            value = customMinutes,
+            onValueChange = { value ->
+                customMinutes = value.filter(Char::isDigit).take(3)
+                customMinutes.toIntOrNull()?.takeIf { it in 1..720 }?.let { minutes = it }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Custom focus minutes") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
+    }
+    val focusedMillis = timer.focusedMillis(item.task.id, now)
+    estimate?.let { minutesEstimate ->
+        val remaining = timer.estimateRemaining(item.task.id, minutesEstimate, now)
+        val focusedMinutes = ((focusedMillis + 59_999L) / 60_000L)
+        BodyCaption(if (remaining > 0) "$minutesEstimate min estimate · ${(remaining + 59_999L) / 60_000L} min remaining"
+            else "$minutesEstimate min estimate · ${focusedMinutes - minutesEstimate} min over estimate")
+    }
+    Caption(item.projectName?.uppercase() ?: "PERSONAL")
     Heading(item.task.taskName)
     Command("Task details & notes ↗", action = details)
-    if (energy) EnergyChoices(timer.energy) { label ->
-        timer.selectEnergy(label)
-        if (!active) minutes = energyMinutes(label)
-    }
     if (active) {
         Command(if (timer.deadline == 0L) "Resume session" else "Pause session", true) {
             if (timer.deadline == 0L) timer.resume() else timer.pause()
         }
+        BodyCaption("${timer.duration / 60_000L}-minute session · ${timer.energy.lowercase()} energy.\nTask completion remains a separate choice.")
         Command("End session", action = timer::end)
     } else if (timer.taskId == null) {
-        if (!energy) CommandStrip { listOf(15, 25, 45).forEach { value ->
-            Command("$value min", minutes == value) { minutes = value }
-        } }
         Command("▷  Start $minutes-minute session", true) {
-            timer.start(item.task.id, minutes, if (energy) timer.energy else null)
+            timer.start(item.task.id, minutes, timer.energy)
         }
     } else {
         Caption("Another task has the active session.")
@@ -119,29 +178,6 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (mode) {
-                "Essential" -> {
-                    var selected by rememberSaveable { mutableStateOf(plan.essential) }
-                    var confirmReplacement by rememberSaveable { mutableStateOf(false) }
-                    Heading("One essential.")
-                    Caption("What would make today feel worthwhile?")
-                    tasks.forEach { row -> Record((if (selected == row.task.id) "◉  " else "○  ") + row.task.taskName, row.projectName ?: "Personal") {
-                        selected = row.task.id
-                    } }
-                    Command("Save essential", true) {
-                        if (plan.essential != null && plan.essential != selected) confirmReplacement = true
-                        else { plan.choose(selected); dismiss() }
-                    }
-                    Command("Keep today without an essential") { plan.choose(null); dismiss() }
-                    if (confirmReplacement) AlertDialog(
-                        onDismissRequest = { confirmReplacement = false },
-                        title = { Text("Replace today’s essential?") },
-                        text = { Text("The current essential will be replaced with the task you selected.") },
-                        confirmButton = {
-                            TextButton(onClick = { plan.choose(selected); confirmReplacement = false; dismiss() }) { Text("Replace") }
-                        },
-                        dismissButton = { TextButton(onClick = { confirmReplacement = false }) { Text("Keep current") } }
-                    )
-                }
                 else -> {
                     var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
                     val estimates = remember { mutableStateMapOf<String, Int>().apply {
@@ -161,7 +197,7 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
                         estimates[row.task.id]?.let { minutes ->
                             val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
                                 .getOrDefault(Accent)
-                            minutes to color
+                            BudgetAllocation(minutes, color)
                         }
                     })
                     if (planned > capacity) Caption("${planned - capacity} minutes over. Choose a task below to schedule on another day.")
@@ -194,26 +230,5 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
             Command("Close", action = dismiss)
             Spacer(Modifier.height(12.dp))
         }
-    }
-}
-
-@Composable
-internal fun ReorderTask(item: TaskWithRelatedNames, index: Int, ids: List<String>, plan: DayPlan) {
-    val height = with(LocalDensity.current) { 78.dp.toPx() }
-    var shift by remember(item.task.id) { mutableFloatStateOf(0f) }
-    fun move(to: Int) {
-        if (to != index) plan.prioritize(ids.toMutableList().apply { add(to, removeAt(index)) })
-        shift = 0f
-    }
-    Row(Modifier.fillMaxWidth().height(68.dp).graphicsLayer { translationY = shift }.background(Tile),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(item.task.taskName, Modifier.weight(1f).padding(8.dp), maxLines = 2, color = Ink)
-        if (index > 0) TextButton(onClick = { move(index - 1) }) { Text("↑") }
-        if (index < ids.lastIndex) TextButton(onClick = { move(index + 1) }) { Text("↓") }
-        Box(Modifier.size(48.dp).pointerInput(ids) {
-            detectVerticalDragGestures(onDragEnd = {
-                move((index + (shift / height).roundToInt()).coerceIn(ids.indices))
-            }, onDragCancel = { shift = 0f }) { change, amount -> change.consume(); shift += amount }
-        }, contentAlignment = Alignment.Center) { Text("☰", color = Accent) }
     }
 }

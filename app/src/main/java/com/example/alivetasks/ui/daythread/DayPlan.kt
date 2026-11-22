@@ -10,8 +10,6 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
     private fun key(field: String) = "$day/$field"
     var capacity by mutableIntStateOf(prefs.getInt(key("capacity"), if (day.dayOfWeek.value >= 6) 90 else 120))
         private set
-    var essential by mutableStateOf(prefs.getString(key("essential"), null))
-        private set
     var order by mutableStateOf(prefs.getString(key("order"), "").orEmpty().split(",").filter(String::isNotEmpty))
         private set
     private val estimates = mutableStateMapOf<String, Int>()
@@ -24,10 +22,6 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
     fun limit(minutes: Int) {
         capacity = minutes
         prefs.edit().putInt(key("capacity"), minutes).apply()
-    }
-    fun choose(id: String?) {
-        essential = id
-        prefs.edit().putString(key("essential"), id).apply()
     }
     fun prioritize(ids: List<String>) {
         order = ids
@@ -88,6 +82,10 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
     var energy by mutableStateOf(prefs.getString("focus.energy", "Steady") ?: "Steady")
         private set
     fun left(now: Long) = if (deadline == 0L) remaining else (deadline - now).coerceAtLeast(0)
+    fun focusedMillis(task: String, now: Long): Long =
+        prefs.getLong("focus.total/$task", 0L) + if (taskId == task) (duration - left(now)).coerceAtLeast(0L) else 0L
+    fun estimateRemaining(task: String, estimateMinutes: Int, now: Long): Long =
+        (estimateMinutes * 60_000L - focusedMillis(task, now)).coerceAtLeast(0L)
     fun selectEnergy(value: String) {
         energy = value
         prefs.edit().putString("focus.energy", value).apply()
@@ -109,6 +107,10 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         save()
     }
     fun end() {
+        taskId?.let { id ->
+            val elapsed = (duration - left(System.currentTimeMillis())).coerceAtLeast(0L)
+            prefs.edit().putLong("focus.total/$id", prefs.getLong("focus.total/$id", 0L) + elapsed).apply()
+        }
         taskId = null
         remaining = 0
         deadline = 0
