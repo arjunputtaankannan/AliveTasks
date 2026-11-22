@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
@@ -252,7 +253,9 @@ internal fun DayThreadScreen(
                         if (!allComplete) item {
                             val planned = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
                             val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
-                            Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(top = 8.dp, bottom = 10.dp)) {
+                            val budgetPadding = if (timelineMode) PaddingValues(top = 8.dp, bottom = 10.dp)
+                                else PaddingValues(top = 14.dp, bottom = 16.dp)
+                            Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(budgetPadding)) {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         "${planned} mins estimated / ${plan.capacity} mins", Modifier.weight(1f),
@@ -320,7 +323,7 @@ internal fun DayThreadScreen(
                                         ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
                                         ThreadIconCompact(
                                             if (timelineMode) "Switch to list" else "Switch to calendar timeline",
-                                            if (timelineMode) Icons.Outlined.ViewList else Icons.Outlined.CalendarMonth
+                                            if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth
                                         ) { timelineMode = !timelineMode }
                                     }
                                 }
