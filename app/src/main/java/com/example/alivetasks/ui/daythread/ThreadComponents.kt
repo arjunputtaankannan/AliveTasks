@@ -223,8 +223,7 @@ internal fun TaskRowContent(
             fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (focusElapsed != null) {
-                Text("Open focus ↗ · $focusElapsed", Modifier.weight(1f).clickable(onClick = focus),
-                    color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1)
+                Text(focusElapsed, Modifier.weight(1f), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1)
             } else {
                 Text(buildString {
                     append(estimate?.let { "$it min" } ?: "Estimate needed")

@@ -171,7 +171,7 @@ internal fun DayThreadScreen(
             reorder = { direction -> movePriority(item, direction) },
             railStartsAtDot = pending.firstOrNull()?.task?.id == item.task.id,
             focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-            focusControl = if (focused) ({ if (timer.deadline > 0) timer.pause() else timer.resume() }) else null,
+            focusControl = if (focused) ({ visit("Energy/${item.task.id}") }) else null,
             focusPaused = focused && timer.deadline == 0L)
     }
     val item = tasks.find { it.task.id == id }
@@ -343,7 +343,7 @@ internal fun DayThreadScreen(
                                     reorder = { direction -> movePriority(entry, direction) },
                                     timeLabel = timeLabel, drawRail = drawRail,
                                     focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-                                    focusControl = if (focused) ({ if (timer.deadline > 0) timer.pause() else timer.resume() }) else null,
+                                    focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
                                     focusPaused = focused && timer.deadline == 0L)
                             }
                         }
