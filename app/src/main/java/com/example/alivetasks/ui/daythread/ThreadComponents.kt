@@ -26,13 +26,6 @@ import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.R
 
-internal val Paper = Color(0xffeaf0f5)
-internal val Ink = Color(0xff192d45)
-internal val Accent = Color(0xff425bc1)
-internal val Muted = Color(0xff596e84)
-internal val Tile = Color(0xffdce5f0)
-private val RailRed = Color(0xffa64d3f)
-private val RailPlum = Color(0xff70658b)
 internal val ManropeFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W200),
     androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W300),
@@ -44,6 +37,7 @@ internal val ManropeFamily = FontFamily(
 )
 internal val PlexMonoFamily = FontFamily(androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular))
 
+@Composable
 private fun taskRailColor(item: TaskWithRelatedNames): Color {
     val projectColor = item.projectColor?.let { value ->
         runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrNull()
@@ -94,7 +88,7 @@ internal fun Command(label: String, primary: Boolean = false, action: () -> Unit
         color = if (primary) Ink else Tile, shape = RoundedCornerShape(8.dp)
     ) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (primary) Color.White else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text(label, color = if (primary) OnFilled else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
     }
 }
@@ -117,9 +111,10 @@ internal fun Record(title: String, detail: String, open: () -> Unit) {
 internal fun DoneTrailEntry(time: String, title: String, context: String, open: () -> Unit, undo: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            val accentColor = Accent
             Canvas(Modifier.fillMaxSize()) {
                 drawLine(
-                    Accent,
+                    accentColor,
                     androidx.compose.ui.geometry.Offset(center.x, 0f),
                     androidx.compose.ui.geometry.Offset(center.x, size.height),
                     2.dp.toPx()
@@ -164,7 +159,7 @@ internal fun ThreadRow(
     focusControl: (() -> Unit)? = null,
     focusPaused: Boolean = false
 ) {
-    val tint = remember(item.projectColor, item.task.projectId, item.task.priority) { taskRailColor(item) }
+    val tint = taskRailColor(item)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         if (drawRail) {
             Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -201,7 +196,7 @@ internal fun TaskRowContent(
 ) {
     val task = item.task
     val done = task.status == "Done"
-    val tint = remember(item.projectColor, item.task.projectId, item.task.priority) { taskRailColor(item) }
+    val tint = taskRailColor(item)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -295,6 +290,8 @@ internal fun CapacityStrip(
     val slots = ((maxOf(plannedMinutes, capacityMinutes) + 4) / 5).coerceIn(1, 72)
     val allocationEnds = allocations.runningFold(0) { total, allocation -> total + allocation.minutes }
     val overCapacity = MaterialTheme.colorScheme.error
+    val accentColor = Accent
+    val tileColor = Tile
     Canvas(Modifier.fillMaxWidth().height(12.dp)) {
         val gap = 2.dp.toPx()
         val width = (size.width - gap * (slots - 1)) / slots
@@ -308,10 +305,10 @@ internal fun CapacityStrip(
                         val allocationStart = allocationEnds.getOrNull(allocationIndex) ?: 0
                         if (start < allocationStart + allocation.focusedMinutes) allocation.color
                         else allocation.color.copy(alpha = .34f)
-                    } ?: Accent
+                    } ?: accentColor
                 }
-                start < plannedMinutes -> Accent
-                else -> Tile
+                start < plannedMinutes -> accentColor
+                else -> tileColor
             }
             val left = index * (width + gap)
             drawRect(color, androidx.compose.ui.geometry.Offset(left, 0f), androidx.compose.ui.geometry.Size(width, size.height))
@@ -372,8 +369,9 @@ internal fun ThreadTheme(content: @Composable () -> Unit) {
         labelMedium = defaults.labelMedium.copy(fontFamily = ManropeFamily),
         labelSmall = defaults.labelSmall.copy(fontFamily = ManropeFamily)
     )
-    MaterialTheme(colorScheme = lightColorScheme(primary = Accent, onSurface = Ink,
-        surface = Paper, background = Paper, onBackground = Ink, outline = Muted), typography = typography) {
+    val scheme = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) darkColorScheme(primary = Accent, onPrimary = Paper, surface = Paper, background = Paper, onBackground = Ink, onSurface = Ink, surfaceVariant = Tile, onSurfaceVariant = Muted, outline = Muted, error = RailRed) else lightColorScheme(primary = Accent, onSurface = Ink,
+        surface = Paper, background = Paper, onBackground = Ink, outline = Muted)
+    MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(
             LocalContentColor provides Ink,
             LocalTextStyle provides TextStyle(fontFamily = ManropeFamily, color = Ink, fontSize = 14.sp),

@@ -213,11 +213,11 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     focusedTextColor = Ink, unfocusedTextColor = Ink,
                                     focusedBorderColor = Accent, unfocusedBorderColor = Muted,
                                     focusedLabelColor = Accent, unfocusedLabelColor = Muted,
-                                    cursorColor = Accent, errorBorderColor = Color(0xffa64d3f)
+                                    cursorColor = Accent, errorBorderColor = RailRed
                                 )
                             )
                             if (dateEntryInvalid) {
-                                Text("Enter a valid date", color = Color(0xffa64d3f), fontFamily = ManropeFamily, fontSize = 12.sp)
+                                Text("Enter a valid date", color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(14.dp))
                             val today = LocalDate.now()
@@ -551,7 +551,7 @@ internal fun DayThreadScreen(
                                     Text(
                                         "Overdue ${overdue.size} ↗",
                                         Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Overdue") },
-                                        color = if (overdue.isEmpty()) Muted else androidx.compose.ui.graphics.Color(0xffa64d3f),
+                                        color = if (overdue.isEmpty()) Muted else RailRed,
                                         fontFamily = PlexMonoFamily,
                                         fontSize = 11.sp,
                                         maxLines = 1,

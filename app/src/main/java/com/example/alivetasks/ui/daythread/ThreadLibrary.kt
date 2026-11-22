@@ -34,7 +34,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import org.json.JSONArray
 
-private val FBorder = Color(0xffcad5e0)
+
 
 @Composable
 private fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
@@ -68,7 +68,7 @@ private fun LibraryTabs(values: List<String>, selected: String, choose: (String)
             Surface(Modifier.weight(1f).height(40.dp).appHapticClickable { choose(value) },
                 color = if (value == selected) Accent else Tile, shape = RoundedCornerShape(5.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(value, color = if (value == selected) Color.White else Ink,
+                    Text(value, color = if (value == selected) OnFilled else Ink,
                         fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
                 }
             }
@@ -80,7 +80,7 @@ private fun LibraryTabs(values: List<String>, selected: String, choose: (String)
 private fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
     Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = Ink, shape = RoundedCornerShape(6.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, color = Color.White, fontFamily = ManropeFamily, fontSize = 13.sp)
+            Text(label, color = OnFilled, fontFamily = ManropeFamily, fontSize = 13.sp)
         }
     }
 }
@@ -117,7 +117,7 @@ private fun LibraryCollectionRow(title: String, count: Int?, description: String
 }
 
 @Composable
-private fun AppSettingsScreen(back: () -> Unit) {
+private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
     var hapticLevel by remember {
@@ -148,6 +148,11 @@ private fun AppSettingsScreen(back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text("Make the app feel right for you.", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
+        val appearance by vm.themePreference.collectAsStateWithLifecycle()
+        Caption("THEME")
+        Spacer(Modifier.height(8.dp))
+        LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
+        Spacer(Modifier.height(20.dp))
         Caption("INTERACTION")
         Spacer(Modifier.height(8.dp))
         Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
@@ -207,7 +212,7 @@ private fun LibraryCollectionScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.weight(1f))
             Surface(Modifier.size(44.dp).appHapticClickable { visit("Create task") }, color = Ink, shape = RoundedCornerShape(6.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "New task", tint = Color.White) }
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "New task", tint = OnFilled) }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -360,8 +365,9 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, last: Boolean, open: (
     val tint = entry.project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
     Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).appHapticClickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(18.dp).height(70.dp), contentAlignment = Alignment.TopCenter) {
+            val borderColor = FBorder
             Canvas(Modifier.fillMaxSize()) {
-                if (!last) drawLine(FBorder, androidx.compose.ui.geometry.Offset(center.x, 8.dp.toPx()),
+                if (!last) drawLine(borderColor, androidx.compose.ui.geometry.Offset(center.x, 8.dp.toPx()),
                     androidx.compose.ui.geometry.Offset(center.x, size.height), 1.dp.toPx())
             }
             Spacer(Modifier.padding(top = 4.dp).size(12.dp).background(Paper, CircleShape).border(3.dp, tint, CircleShape))
@@ -503,8 +509,9 @@ private fun ProjectWorkRow(
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).appHapticClickable(onClick = open), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(18.dp).height(78.dp), contentAlignment = Alignment.TopCenter) {
+            val borderColor = FBorder
             Canvas(Modifier.fillMaxSize()) {
-                drawLine(FBorder, androidx.compose.ui.geometry.Offset(center.x, 10.dp.toPx()),
+                drawLine(borderColor, androidx.compose.ui.geometry.Offset(center.x, 10.dp.toPx()),
                     androidx.compose.ui.geometry.Offset(center.x, size.height), 1.dp.toPx())
             }
             Spacer(Modifier.padding(top = 4.dp).size(if (emphasized) 14.dp else 11.dp)
@@ -528,7 +535,7 @@ private fun ProjectWorkRow(
 @Composable
 private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
     Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) Ink else Tile, shape = RoundedCornerShape(6.dp)) {
-        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) Color.White else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
+        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) OnFilled else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
     }
 }
 
@@ -781,7 +788,7 @@ private fun HabitHistoryScreen(
                         if (date == today) toggle(habit)
                         else { editDate = date.toString(); editHabitId = habit.id }
                     }, contentAlignment = Alignment.Center) {
-                    Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) Color.White else Accent,
+                    Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) OnFilled else Accent,
                         fontFamily = ManropeFamily, fontSize = 16.sp)
                 }
             }
@@ -860,7 +867,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 }
             }
         }
-        "Settings" -> item { AppSettingsScreen(back) }
+        "Settings" -> item { AppSettingsScreen(vm, back) }
         "Search" -> item { ThreadSearch(tasks, projects, notes.notes, habits, visit) }
         "Create task", "Create dated task", "Create project task", "Edit task" -> item {
             TaskDraftScreen(

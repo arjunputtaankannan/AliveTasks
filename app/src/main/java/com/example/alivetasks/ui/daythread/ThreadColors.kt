@@ -1,0 +1,35 @@
+package com.example.alivetasks.ui.daythread
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
+
+internal val Paper: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffeaf0f5)
+
+internal val Ink: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffe5edf6) else Color(0xff192d45)
+
+internal val Accent: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffa6b7ff) else Color(0xff425bc1)
+
+internal val Muted: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffadbfd1) else Color(0xff596e84)
+
+internal val Tile: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff243244) else Color(0xffdce5f0)
+
+internal val RailRed: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffffab99) else Color(0xffa64d3f)
+
+internal val RailPlum: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffc7b5df) else Color(0xff70658b)
+
+internal val FBorder: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff405268) else Color(0xffcad5e0)
+
+internal val IdleRail: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff536476) else Color(0xffbdc9d5)
+
+internal val OnFilled: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffffffff)

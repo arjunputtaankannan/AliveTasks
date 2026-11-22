@@ -97,11 +97,11 @@ internal fun HourlyTimeline(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             val entries = timed[hour].orEmpty().sortedBy { it.task.startTime }
             val color = entries.firstOrNull()?.let { entry ->
                 when (entry.task.priority.lowercase()) {
-                    "high" -> androidx.compose.ui.graphics.Color(0xffa64d3f)
+                    "high" -> RailRed
                     "low" -> Muted
                     else -> Accent
                 }
-            } ?: androidx.compose.ui.graphics.Color(0xffbdc9d5)
+            } ?: IdleRail
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
                 Caption("%02d:00".format(hour), Modifier.width(46.dp).padding(top = 1.dp))
                 Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -130,11 +130,13 @@ internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long
     BodyCaption(if (active) "Your place is saved if you step away." else "How much attention can you give?")
     Box(Modifier.fillMaxWidth().height(228.dp), contentAlignment = Alignment.Center) {
         val fraction = energyFraction(timer.energy)
+        val activeColor = Accent
+        val idleColor = Muted.copy(alpha = .3f)
         Canvas(Modifier.size(224.dp)) {
             val radius = size.minDimension * .46f
             for (i in 0..32) {
                 val angle = Math.PI * (1 + i / 32.0)
-                drawCircle(if (i / 32f <= fraction) Accent else Muted.copy(alpha = .3f),
+                drawCircle(if (i / 32f <= fraction) activeColor else idleColor,
                     if (i / 32f <= fraction) 2.7.dp.toPx() else 2.dp.toPx(),
                     Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat()))
             }
@@ -233,7 +235,7 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
                     Spacer(Modifier.height(3.dp))
                     Caption(if (planned > capacity) "OVER CAPACITY" else "UNALLOCATED TODAY")
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${kotlin.math.abs(capacity - planned)}", color = if (planned > capacity) Color(0xffa64d3f) else Accent,
+                        Text("${kotlin.math.abs(capacity - planned)}", color = if (planned > capacity) RailRed else Accent,
                             fontFamily = ManropeFamily, fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.width(7.dp))
                         Text("min", Modifier.padding(bottom = 6.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 18.sp)

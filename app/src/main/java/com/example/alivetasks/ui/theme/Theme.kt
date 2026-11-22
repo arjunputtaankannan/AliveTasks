@@ -170,6 +170,8 @@ fun buildAppColorScheme(isDark: Boolean): ColorScheme {
     }
 }
 
+internal val LocalDarkAppearance = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 enum class ThemePreference(val value: String) {
     SYSTEM("System"),
     LIGHT("Light"),
@@ -195,19 +197,19 @@ fun AliveTasksTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = Color(0xFFEAF0F5).toArgb()
+            window.statusBarColor = (if (darkTheme) Color(0xff111923) else Color(0xFFEAF0F5)).toArgb()
             // Keep the system navigation strip on its original dark surface. The app's
             // shared Notes surface changed, but that should not recolor the device bar.
             window.navigationBarColor = (if (darkTheme) Color(0xFF28272D) else colorScheme.surface).toArgb()
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = true
+            controller.isAppearanceLightStatusBars = !darkTheme
             controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 
     val appColors = if (darkTheme) DarkAppColors else LightAppColors
 
-    CompositionLocalProvider(LocalAppColors provides appColors) {
+    CompositionLocalProvider(LocalDarkAppearance provides darkTheme, LocalAppColors provides appColors) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
