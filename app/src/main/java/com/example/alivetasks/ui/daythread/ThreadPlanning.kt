@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -30,6 +29,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
     val ritualScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val atRitualEnd = ritualScroll.maxValue > 0 && ritualScroll.value >= ritualScroll.maxValue
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
@@ -40,14 +40,14 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
         }
         Spacer(Modifier.weight(1f))
         Text(
-            "SWIPE →",
-            Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
-                .appHapticClickable(enabled = habits.size > 1) {
+            if (atRitualEnd) "← SWIPE" else "SWIPE →",
+            Modifier.padding(vertical = 7.dp)
+                .appHapticClickable(enabled = ritualScroll.maxValue > 0) {
                     scope.launch {
-                        ritualScroll.animateScrollBy(with(density) { 122.dp.toPx() })
+                        val direction = if (atRitualEnd) -1f else 1f
+                        ritualScroll.animateScrollBy(direction * with(density) { 122.dp.toPx() })
                     }
-                }
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                },
             color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily
         )
     }
