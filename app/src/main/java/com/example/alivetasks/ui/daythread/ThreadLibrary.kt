@@ -77,7 +77,7 @@ private fun LibraryTabs(values: List<String>, selected: String, choose: (String)
 }
 
 @Composable
-private fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
+internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
     Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = Ink, shape = RoundedCornerShape(6.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, color = OnFilled, fontFamily = ManropeFamily, fontSize = 13.sp)

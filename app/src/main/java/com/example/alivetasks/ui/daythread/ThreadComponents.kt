@@ -285,15 +285,16 @@ internal fun Meter(done: Int, total: Int) {
 internal fun CapacityStrip(
     plannedMinutes: Int,
     capacityMinutes: Int,
-    allocations: List<BudgetAllocation> = emptyList()
+    allocations: List<BudgetAllocation> = emptyList(),
+    allocationTray: Boolean = false
 ) {
-    val slots = ((maxOf(plannedMinutes, capacityMinutes) + 4) / 5).coerceIn(1, 72)
+    val slots = ((maxOf(plannedMinutes, capacityMinutes) + 4) / 5).coerceIn(1, if (allocationTray) Int.MAX_VALUE else 72)
     val allocationEnds = allocations.runningFold(0) { total, allocation -> total + allocation.minutes }
     val overCapacity = MaterialTheme.colorScheme.error
     val accentColor = Accent
-    val tileColor = Tile
-    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
-        val gap = 2.dp.toPx()
+    val tileColor = if (allocationTray) Color(0xffdab456) else Tile
+    Canvas(Modifier.fillMaxWidth().height(if (allocationTray) 28.dp else 12.dp)) {
+        val gap = minOf(2.dp.toPx(), size.width / slots / 4)
         val width = (size.width - gap * (slots - 1)) / slots
         repeat(slots) { index ->
             val start = index * 5
@@ -303,7 +304,7 @@ internal fun CapacityStrip(
                     val allocationIndex = allocationEnds.indexOfFirst { start < it }.coerceAtLeast(1) - 1
                     allocations.getOrNull(allocationIndex)?.let { allocation ->
                         val allocationStart = allocationEnds.getOrNull(allocationIndex) ?: 0
-                        if (start < allocationStart + allocation.focusedMinutes) allocation.color
+                        if (allocationTray || start < allocationStart + allocation.focusedMinutes) allocation.color
                         else allocation.color.copy(alpha = .34f)
                     } ?: accentColor
                 }

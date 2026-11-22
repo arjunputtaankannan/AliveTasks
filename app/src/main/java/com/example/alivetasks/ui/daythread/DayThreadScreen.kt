@@ -692,7 +692,7 @@ internal fun DayThreadScreen(
             }
         }
         }
-        if (sheet.isNotEmpty()) PlanningSheet(sheet, dayRows, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
+        if (sheet.isNotEmpty()) PlanningSheet(dayRows, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
         if (quickCapture) {
             AlertDialog(
                 onDismissRequest = { quickCapture = false; quickTitle = "" },

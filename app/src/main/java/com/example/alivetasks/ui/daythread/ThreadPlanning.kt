@@ -26,8 +26,27 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
+    var selectedId by rememberSaveable(today) { mutableStateOf<String?>(null) }
+    val feedback = rememberAppHapticFeedback()
+    habits.find { it.id == selectedId }?.let { habit ->
+        val dates = plan.history(habit)
+        val checked = today.toString() in dates
+        ModalBottomSheet(onDismissRequest = { selectedId = null }, containerColor = Paper) {
+            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Heading(habit.name)
+                Caption("${habit.streak} day streak · Best ${habit.maximumStreak} days")
+                BodyCaption("$today · " + if (checked) "Checked in" else "No check-in")
+                if (today <= LocalDate.now()) Command(if (checked) "Undo check-in" else "Check in", true) {
+                    selectedId = null
+                    toggle(habit)
+                }
+                Command("Close") { selectedId = null }
+            }
+        }
+    }
     val ritualScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -67,7 +86,8 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val checked = today.toString() in dates
             val editable = today <= LocalDate.now()
             Column(Modifier.width(114.dp).heightIn(min = 98.dp).background(Tile, RoundedCornerShape(9.dp))
-                .appHapticClickable(enabled = editable, onClickLabel = if (checked) "Undo check-in" else "Check in") { toggle(habit) }.padding(11.dp)) {
+                .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
+                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp)) {
                 Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}", color = if (editable) Ink else Muted)
                 Spacer(Modifier.height(7.dp))
                 val monday = today.minusDays(today.dayOfWeek.value - 1L)
@@ -212,79 +232,81 @@ private fun EnergyChoices(selected: String, choose: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan: DayPlan,
+internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                           move: (TaskWithRelatedNames) -> Unit, dismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            when (mode) {
-                else -> {
-                    var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
-                    val estimates = remember { mutableStateMapOf<String, Int>().apply {
-                        tasks.forEach { row -> plan.estimateOrNull(row.task.id)?.let { put(row.task.id, it) } }
-                    } }
-                    val planned = estimates.values.sum()
-                    val unestimated = tasks.count { it.task.status != "Done" && it.task.id !in estimates }
-                    fun save() {
-                        plan.limit(capacity)
-                        estimates.forEach(plan::allocate)
-                    }
-                    Text(if (planned > capacity) "A little too much today" else "Today’s time budget",
-                        color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 30.sp)
-                    Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
-                    Spacer(Modifier.height(3.dp))
-                    Caption(if (planned > capacity) "OVER CAPACITY" else "UNALLOCATED TODAY")
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text("${kotlin.math.abs(capacity - planned)}", color = if (planned > capacity) RailRed else Accent,
-                            fontFamily = ManropeFamily, fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Medium)
-                        Spacer(Modifier.width(7.dp))
-                        Text("min", Modifier.padding(bottom = 6.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 18.sp)
-                    }
-                    CapacityStrip(planned, capacity, tasks.mapNotNull { row ->
-                        estimates[row.task.id]?.let { minutes ->
-                            val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
-                                .getOrDefault(Accent)
-                            BudgetAllocation(minutes, color)
-                        }
-                    })
-                    Spacer(Modifier.height(7.dp))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Caption("${planned}m planned")
-                        Spacer(Modifier.weight(1f))
-                        Caption("${capacity}m capacity")
-                    }
-                    if (unestimated > 0) Caption("$unestimated ${if (unestimated == 1) "task" else "tasks"} not estimated")
-                    if (planned > capacity) Caption("${planned - capacity} minutes over. Shorten estimates or move a task.")
-                    CommandStrip {
-                        Command("− 5") { capacity = (capacity - 5).coerceAtLeast(5) }
-                        Caption("${capacity} min capacity")
-                        Command("+ 5") { capacity += 5 }
-                    }
-                    tasks.forEach { row ->
-                        Text(row.task.taskName, color = Ink)
-                        if (row.task.status == "Done") {
-                            Caption("Completed · ${estimates[row.task.id]?.let { "$it min allocated" } ?: "not estimated"}")
-                        } else if (row.task.id !in estimates) {
-                            CommandStrip {
-                                Caption("Not estimated")
-                                Command("Set 20 min") { estimates[row.task.id] = 20 }
-                                if (planned > capacity) Command("Reschedule ↗") { save(); dismiss(); move(row) }
-                            }
-                        } else {
-                            val value = estimates.getValue(row.task.id)
-                            CommandStrip {
-                                Command("−") { estimates[row.task.id] = (value - 5).coerceAtLeast(5) }
-                                Caption("$value min")
-                                Command("+") { estimates[row.task.id] = value + 5 }
-                                if (planned > capacity) Command("Reschedule ↗") { save(); dismiss(); move(row) }
-                            }
-                        }
-                    }
-                    Command("Save allocation", true) { save(); dismiss() }
-                }
+    var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
+    val estimates = remember { mutableStateMapOf<String, Int>().apply {
+        tasks.forEach { row -> plan.estimateOrNull(row.task.id)?.let { put(row.task.id, it) } }
+    } }
+    val planned = estimates.values.sum()
+    val over = planned > capacity
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var choosingMove by rememberSaveable { mutableStateOf(false) }
+    fun save() {
+        plan.limit(capacity)
+        estimates.forEach(plan::allocate)
+    }
+    val moving = choosingMove && over
+    val groups = tasks.groupBy { it.projectName ?: "Personal" }
+    val allocations = groups.values.map { rows ->
+        val tint = rows.first().projectColor?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: RailPlum
+        BudgetAllocation(rows.sumOf { estimates[it.task.id] ?: 0 }, tint)
+    }.filter { it.minutes > 0 }
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = null, containerColor = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Tile else Color(0xfff5f8fb)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 28.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (moving) "Choose a task to move" else if (over) "A little too much today" else "Today’s time budget",
+                    Modifier.weight(1f), color = Ink, fontSize = 25.sp)
+                Text("×", Modifier.appHapticClickable(onClickLabel = "Close", onClick = dismiss).padding(10.dp), color = Muted, fontSize = 22.sp)
             }
-            Command("Close", action = dismiss)
+            Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
+            Spacer(Modifier.height(16.dp))
+            Caption(if (over) "OVER CAPACITY" else "UNALLOCATED TODAY")
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(abs(capacity - planned).toString(), color = if (over) RailRed else Accent, fontSize = 64.sp, lineHeight = 72.sp)
+                Text(" min", color = Muted, fontSize = 22.sp)
+            }
             Spacer(Modifier.height(12.dp))
+            CapacityStrip(planned, capacity, allocations, allocationTray = true)
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Caption("${planned}m planned")
+                Spacer(Modifier.weight(1f))
+                Text("${capacity}m capacity · Edit ↗", Modifier.appHapticClickable { editing = "capacity" }.padding(vertical = 8.dp),
+                    color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+            }
+            tasks.filter { !moving || it.task.status != "Done" }.forEach { row ->
+                val editable = row.task.status != "Done"
+                Row(Modifier.fillMaxWidth().appHapticClickable(enabled = editable) {
+                    if (moving) { save(); dismiss(); move(row) } else editing = row.task.id
+                }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                    Text(if (moving) "Move ↗" else (estimates[row.task.id]?.let { "${it}m" } ?: "Set time") + if (editable) " ⌄" else "",
+                        color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                }
+                HorizontalDivider(color = FBorder)
+            }
+            Spacer(Modifier.height(14.dp))
+            val breakdown = groups.mapNotNull { (name, rows) -> rows.sumOf { estimates[it.task.id] ?: 0 }.takeIf { it > 0 }?.let { "$name ${it}m" } }
+            Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it. Shorten estimates or move a task."
+                else "Each bar = 5 minutes. " + (breakdown + "Free ${capacity-planned}m").joinToString(" · ") + ".",
+                color = if (over) RailRed else Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Spacer(Modifier.height(16.dp))
+            val canMove = over && tasks.any { it.task.status != "Done" }
+            FPrimaryButton(if (moving) "Back to allocation" else if (canMove) "Choose a task to move" else "Save today’s allocation") {
+                if (canMove) choosingMove = !choosingMove else { save(); dismiss() }
+            }
         }
+    }
+    editing?.let { key ->
+        var input by rememberSaveable(key) { mutableStateOf((if (key == "capacity") capacity else estimates[key])?.toString().orEmpty()) }
+        val minutes = input.toIntOrNull()?.takeIf { it > 0 }
+        AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (key == "capacity") "Edit capacity" else "Task estimate") },
+            text = { OutlinedTextField(input, { input = it.filter(Char::isDigit).take(4) }, singleLine = true, label = { Text("Minutes") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)) },
+            confirmButton = { HapticTextButton(enabled = minutes != null, onClick = {
+                minutes?.let { if (key == "capacity") capacity = it else estimates[key] = it }
+                editing = null
+            }) { Text("Apply") } }, dismissButton = { HapticTextButton(onClick = { editing = null }) { Text("Cancel") } })
     }
 }
