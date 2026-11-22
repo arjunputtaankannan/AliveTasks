@@ -1,0 +1,231 @@
+package com.example.alivetasks.ui.daythread
+
+import android.app.DatePickerDialog
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.data.model.*
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+internal fun pickDate(context: Context, day: LocalDate, picked: (LocalDate) -> Unit) {
+    DatePickerDialog(context, { _, y, m, d -> picked(LocalDate.of(y, m + 1, d)) },
+        day.year, day.monthValue - 1, day.dayOfMonth).show()
+}
+
+internal class ThreadEditors(
+    val onNavigateToTab: (String) -> Unit,
+    val onOpenSearch: () -> Unit,
+    val onOpenNote: (NoteWithRelatedNames) -> Unit,
+    val onAddNewTask: () -> Unit,
+    val onAddNewTaskForProject: (String) -> Unit,
+    val onAddDatedTask: (LocalDate, String?) -> Unit,
+    val onNewProject: () -> Unit,
+    val onNewNote: (String?) -> Unit,
+    val onEditTask: (TaskWithRelatedNames) -> Unit
+)
+
+@Composable
+internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditors) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val timer = remember { ThreadTimer(prefs) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timer.deadline) {
+        while (true) {
+            now = System.currentTimeMillis()
+            today = LocalDate.now()
+            if (timer.deadline > 0 && timer.left(now) == 0L) timer.end()
+            delay(if (timer.deadline > 0) 500L else 30000L)
+        }
+    }
+    LaunchedEffect(today) { mainViewModel.loadInitialData() }
+    val plan = remember(today) { DayPlan(prefs, today) }
+    val tasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
+    val dayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
+    val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
+    val overdueCandidates by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
+    val habits by mainViewModel.habits.collectAsStateWithLifecycle()
+    val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
+    val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
+    val dayRows = remember(dayTasks, plan.order) {
+        val ranks = plan.order.withIndex().associate { it.value to it.index }
+        dayTasks.sortedWith(compareBy({ ranks[it.task.id] ?: Int.MAX_VALUE }, { it.task.startTime ?: "24:00" }))
+    }
+    val pending = dayRows.filter { it.task.status != "Done" }
+    val overdue = overdueCandidates.filter { (it.task.dueEndDate ?: it.task.dueStartDate.orEmpty()) < today.toString() }
+    val waiting = backlog.filter { it.task.status != "Done" }
+    val completed = remember(tasks, dayRows, today) {
+        val scheduled = dayRows.mapTo(mutableSetOf()) { it.task.id }
+        tasks.filter { it.task.status == "Done" && (it.task.id in scheduled || plan.completedToday(it.task.id)) }
+            .sortedByDescending { plan.completedAt(it.task.id) }
+    }
+    var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
+    val screen = stack.last()
+    val kind = screen.substringBefore("/")
+    val id = screen.substringAfter("/", "")
+    val visit: (String) -> Unit = { if (it != screen) stack = ArrayList(stack + it) }
+    val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
+    var reorder by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf("") }
+    BackHandler(stack.size > 1 && sheet.isEmpty(), back)
+    val dayState = rememberLazyListState()
+    val toggle: (Habit) -> Unit = {
+        val check = it.lastCompletionDate != today.toString()
+        plan.record(it, check)
+        mainViewModel.updateHabitCompletionStatus(it.id, check)
+    }
+    val complete: (TaskWithRelatedNames) -> Unit = {
+        if (timer.taskId == it.task.id) timer.end()
+        plan.recordCompletion(it.task.id, it.task.status != "Done")
+        mainViewModel.updateTaskStatus(it.task.id, it.task.status != "Done")
+    }
+    val taskNotes = remember(notes.notes) {
+        notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
+            .groupBy({ it.first }, { it.second })
+    }
+    val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
+        val linked = taskNotes[item.task.id].orEmpty()
+        ThreadRow(item, plan.estimate(item.task.id), plan.essential == item.task.id, linked.size,
+            { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${item.task.id}") },
+            { visit("Task/${item.task.id}") }, { visit("Project/${item.task.projectId}") },
+            { visit("Focus/${item.task.id}") }, { complete(item) })
+    }
+    val item = tasks.find { it.task.id == id }
+    val state = rememberSaveableStateHolder()
+    ThreadTheme {
+        state.SaveableStateProvider(screen) {
+            val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+            val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
+            LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).navigationBarsPadding(),
+                state = scroll, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (kind != "Day thread") item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                when (kind) {
+                    "Day thread" -> {
+                        val done = dayRows.size - pending.size
+                        val trailCount = completed.size
+                        val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
+                        val heading = when {
+                            active != null && timer.deadline > 0 -> "In your flow"
+                            active != null -> "Pick up where you left off."
+                            done > 0 && pending.isEmpty() -> "You did enough."
+                            done > 0 && pending.size == 1 -> "Finish the day"
+                            today.dayOfWeek.value >= 6 -> "Recovery day"
+                            else -> "Day thread"
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = { pickDate(context, today) { visit("Timeline/$it") } }) {
+                                    Caption(today.format(DateTimeFormatter.ofPattern("EEE  dd MMM")).uppercase() + "  ⌄")
+                                }
+                                TextButton(onClick = { visit("Library") }) { Text("Library  ◈", color = Ink) }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { Heading(heading) }
+                                Heading("$done/${dayRows.size}")
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            DayProgress(done, dayRows.size)
+                            Spacer(Modifier.height(7.dp))
+                            Caption(if (today.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.")
+                            RitualCards(habits, today, plan, { visit("Habits") }, toggle)
+                        }
+                        item {
+                            val planned = pending.sumOf { plan.estimate(it.task.id) }
+                            Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(vertical = 12.dp)) {
+                                Caption("${planned}m planned / ${plan.capacity}m     ·     ${kotlin.math.abs(plan.capacity - planned)}m " +
+                                    if (planned > plan.capacity) "over ↗" else "left ↗")
+                                Spacer(Modifier.height(8.dp))
+                                Meter(planned, plan.capacity)
+                            }
+                            CommandStrip {
+                                TextButton(onClick = { visit("Overdue") }) { Text("Overdue ${overdue.size}", color = if (overdue.isEmpty()) Muted else androidx.compose.ui.graphics.Color(0xff994934)) }
+                                TextButton(onClick = { visit("Waiting room") }) { Text("Waiting room ${waiting.size}", color = Ink) }
+                                TextButton(onClick = editors.onAddNewTask) { Text("+ Capture", color = Ink) }
+                            }
+                        }
+                        if (active != null) item { Record(active.task.taskName, if (timer.deadline > 0) "Return to session ↗" else "Resume session ↗") { visit("Focus/${active.task.id}") } }
+                        item { CommandStrip {
+                            Command("☆ Essential") { sheet = "Essential" }
+                            Command(if (reorder) "✓ Done" else "Reorder", reorder) { reorder = !reorder }
+                            ThreadIcon("Search", Icons.Outlined.Search, editors.onOpenSearch)
+                            ThreadIcon("Calendar timeline", Icons.Outlined.CalendarMonth) { visit("Timeline/$today") }
+                        } }
+                        if (reorder) {
+                            val ids = pending.map { it.task.id }
+                            itemsIndexed(pending, key = { _, task -> task.task.id }) { index, task ->
+                                ReorderTask(task, index, ids, plan)
+                            }
+                        } else items(pending, key = { it.task.id }) { row(it) }
+                        if (pending.isEmpty()) item {
+                            Heading(if (done > 0) "Your day’s work is done." else "Room for something new.")
+                            Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
+                                visit(if (done > 0) "Timeline/${today.plusDays(1)}" else "Waiting room")
+                            }
+                        }
+                        if (trailCount > 0) item { Record("✓  $trailCount completed tasks", "Open Done Trail ↗") { visit("Done Trail") } }
+                    }
+                    "Focus", "Energy" -> item { if (item != null) FocusDeck(item, timer, now, kind == "Energy") { visit("Task/$id") } else Caption("Task unavailable") }
+                    "Timeline", "Waiting room", "Overdue", "Done Trail" -> {
+                        val date = if (kind == "Timeline") LocalDate.parse(id) else today
+                        val rows = when (kind) {
+                            "Timeline" -> tasks.filter {
+                                val start = it.task.dueStartDate
+                                start != null && start <= id && (it.task.dueEndDate ?: start) >= id
+                            }.sortedBy { it.task.startTime ?: "24:00" }
+                            "Waiting room" -> waiting
+                            "Overdue" -> overdue
+                            else -> completed
+                        }
+                        item { Heading(kind)
+                            if (kind == "Timeline") CommandStrip {
+                                Command("←") { stack = ArrayList(stack.dropLast(1) + "Timeline/${date.minusDays(1)}") }
+                                Command(date.toString()) { pickDate(context, date) { stack = ArrayList(stack.dropLast(1) + "Timeline/$it") } }
+                                Command("→") { stack = ArrayList(stack.dropLast(1) + "Timeline/${date.plusDays(1)}") }
+                            }
+                            if (kind == "Timeline") Command(if (date < today) "Add to today" else "Add to this day") {
+                                editors.onAddDatedTask(if (date < today) today else date, null)
+                            }
+                            if (kind == "Waiting room") Caption("Captured work waiting for a date.")
+                            if (rows.isEmpty()) Caption("No tasks here.")
+                        }
+                        itemsIndexed(rows, key = { _, it -> it.task.id }) { index, it ->
+                            if (kind == "Timeline") {
+                                val previousEnd = rows.getOrNull(index - 1)?.task?.endTime
+                                val start = it.task.startTime
+                                if (previousEnd != null && start != null && previousEnd < start) {
+                                    if (date < today) Caption("Open window   $previousEnd – $start")
+                                    else Record("Open window", "$previousEnd – $start   ·   Schedule here") { editors.onAddDatedTask(date, previousEnd) }
+                                }
+                            }
+                            row(it)
+                            if (kind == "Waiting room" || kind == "Overdue") CommandStrip {
+                                if (kind == "Waiting room") Command("Today") { mainViewModel.rescheduleTask(it.task.id, today.toString()) }
+                                Command("Schedule or assign") { visit("Schedule/${it.task.id}") }
+                            }
+                        }
+                    }
+                    else -> threadLibrary(kind, id, filters, today, tasks, projects + archived, notes, habits, plan, visit,
+                        row, toggle, complete, editors, mainViewModel, back)
+                }
+            }
+        }
+        if (sheet.isNotEmpty()) PlanningSheet(sheet, pending, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
+    }
+}
