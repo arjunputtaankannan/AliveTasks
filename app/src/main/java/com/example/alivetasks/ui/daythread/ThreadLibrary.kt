@@ -118,12 +118,12 @@ private fun LibraryCollectionRow(title: String, count: Int?, description: String
 @Composable
 private fun AppSettingsScreen(back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
+    var hapticLevel by remember { mutableStateOf(AppHaptics.level(context)) }
 
-    fun updateHaptics(enabled: Boolean) {
-        hapticsEnabled = enabled
-        AppHaptics.setEnabled(context, enabled)
-        if (enabled) AppHaptics.perform(context)
+    fun updateHapticLevel(level: AppHaptics.Level) {
+        hapticLevel = level
+        AppHaptics.setLevel(context, level)
+        if (level != AppHaptics.Level.DISABLED) AppHaptics.perform(context)
     }
 
     Column(Modifier.fillMaxWidth()) {
@@ -136,18 +136,31 @@ private fun AppSettingsScreen(back: () -> Unit) {
         Caption("INTERACTION")
         Spacer(Modifier.height(8.dp))
         Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
-            Row(
-                Modifier.fillMaxWidth().clickable { updateHaptics(!hapticsEnabled) }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
-                    Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(14.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Touch vibration", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
+                        Text("Choose the strength for app interactions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                    }
                 }
-                Switch(checked = hapticsEnabled, onCheckedChange = ::updateHaptics)
+                Spacer(Modifier.height(12.dp))
+                listOf(
+                    AppHaptics.Level.HIGH to "High",
+                    AppHaptics.Level.MEDIUM to "Medium",
+                    AppHaptics.Level.LOW to "Low",
+                    AppHaptics.Level.DISABLED to "Disable"
+                ).forEachIndexed { index, (level, label) ->
+                    if (index > 0) HorizontalDivider(color = FBorder.copy(alpha = 0.65f))
+                    Row(
+                        Modifier.fillMaxWidth().height(54.dp).clickable { updateHapticLevel(level) },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp)
+                        RadioButton(selected = hapticLevel == level, onClick = null)
+                    }
+                }
             }
         }
     }

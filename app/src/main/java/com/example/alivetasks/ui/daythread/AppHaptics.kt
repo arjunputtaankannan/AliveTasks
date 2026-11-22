@@ -14,17 +14,36 @@ import androidx.compose.ui.platform.LocalView
 internal object AppHaptics {
     private const val PREFERENCES = "alive_tasks_settings"
     private const val HAPTIC_FEEDBACK_ENABLED = "haptic_feedback_enabled"
+    private const val HAPTIC_FEEDBACK_LEVEL = "haptic_feedback_level"
 
-    fun isEnabled(context: Context): Boolean = preferences(context).getBoolean(HAPTIC_FEEDBACK_ENABLED, true)
+    enum class Level { HIGH, MEDIUM, LOW, DISABLED }
 
-    fun setEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(HAPTIC_FEEDBACK_ENABLED, enabled).apply()
+    fun level(context: Context): Level {
+        val prefs = preferences(context)
+        val savedLevel = prefs.getString(HAPTIC_FEEDBACK_LEVEL, null)
+        if (savedLevel != null) return runCatching { Level.valueOf(savedLevel) }.getOrDefault(Level.MEDIUM)
+        // Carry forward the original on/off setting for existing installs.
+        return if (prefs.getBoolean(HAPTIC_FEEDBACK_ENABLED, true)) Level.MEDIUM else Level.DISABLED
+    }
+
+    fun setLevel(context: Context, level: Level) {
+        preferences(context).edit()
+            .putString(HAPTIC_FEEDBACK_LEVEL, level.name)
+            .putBoolean(HAPTIC_FEEDBACK_ENABLED, level != Level.DISABLED)
+            .apply()
     }
 
     fun perform(context: Context, view: View? = null) {
-        if (!isEnabled(context)) return
+        val level = level(context)
+        if (level == Level.DISABLED) return
         val target = view ?: (context as? android.app.Activity)?.window?.decorView ?: return
-        target.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        val feedback = when (level) {
+            Level.HIGH -> HapticFeedbackConstants.LONG_PRESS
+            Level.MEDIUM -> HapticFeedbackConstants.CONTEXT_CLICK
+            Level.LOW -> HapticFeedbackConstants.CLOCK_TICK
+            Level.DISABLED -> return
+        }
+        target.performHapticFeedback(feedback)
     }
 
     private fun preferences(context: Context) =
