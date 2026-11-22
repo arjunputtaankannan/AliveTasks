@@ -149,10 +149,10 @@ internal fun ThreadRow(
             Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 Canvas(Modifier.fillMaxSize()) {
                     val x = center.x
-                    val startY = if (railStartsAtDot) 30.dp.toPx() else 0f
+                    val startY = if (railStartsAtDot) 18.dp.toPx() else 0f
                     drawLine(tint, androidx.compose.ui.geometry.Offset(x, startY), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
                 }
-                Spacer(Modifier.padding(top = 14.dp).size(16.dp).background(Paper, CircleShape).border(4.dp, tint, CircleShape))
+                Spacer(Modifier.padding(top = 2.dp).size(16.dp).background(Paper, CircleShape).border(4.dp, tint, CircleShape))
             }
         }
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
@@ -189,7 +189,7 @@ internal fun TaskRowContent(
                 val dragDistance = remember(task.id) { mutableFloatStateOf(0f) }
                 val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
                 Box(
-                    Modifier.size(44.dp).draggable(
+                    Modifier.width(44.dp).height(20.dp).draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { delta ->
                             var remaining = dragDistance.floatValue + delta
@@ -211,7 +211,7 @@ internal fun TaskRowContent(
                 }
             }
         }
-        Text(task.taskName, Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 3.dp),
+        Text(task.taskName, Modifier.fillMaxWidth().clickable(onClick = open),
             color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
             fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         Row(verticalAlignment = Alignment.CenterVertically) {

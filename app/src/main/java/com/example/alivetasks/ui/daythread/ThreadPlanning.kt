@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.*
 import java.time.LocalDate
@@ -21,11 +22,13 @@ import kotlin.math.*
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
-        Text(
-            "↗", Modifier.padding(start = 4.dp).clickable(onClick = history),
-            color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp
-        )
+        Row(
+            Modifier.clickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
+            Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp)
+        }
         Spacer(Modifier.weight(1f))
         Text("SWIPE →", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
     }
