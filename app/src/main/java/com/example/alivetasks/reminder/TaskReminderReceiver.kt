@@ -140,7 +140,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
                             val db = AppDatabase.getDatabase(context.applicationContext)
-                            db.taskDao().updateTaskStatus(entityId, "Done", System.currentTimeMillis())
+                            val completedAt = System.currentTimeMillis()
+                            db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
                             try {
                                 val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context.applicationContext)
                                 val componentName = android.content.ComponentName(context.applicationContext, TaskWidgetProvider::class.java)

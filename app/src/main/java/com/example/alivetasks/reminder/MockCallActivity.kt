@@ -120,7 +120,8 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 CoroutineScope(Dispatchers.IO).launch {
                                     try {
                                         val db = AppDatabase.getDatabase(applicationContext)
-                                        db.taskDao().updateTaskStatus(entityId, "Done", System.currentTimeMillis())
+                                        val completedAt = System.currentTimeMillis()
+                                        db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
                                     } catch (e: Exception) {
                                         e.printStackTrace()
                                     }
@@ -171,7 +172,8 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                 CoroutineScope(Dispatchers.IO).launch {
                                     try {
                                         val db = AppDatabase.getDatabase(applicationContext)
-                                        db.taskDao().updateTaskStatus(entityId, "Done", System.currentTimeMillis())
+                                        val completedAt = System.currentTimeMillis()
+                                        db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
                                     } catch (e: Exception) {
                                         e.printStackTrace()
                                     }

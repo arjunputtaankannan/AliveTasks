@@ -28,11 +28,12 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         habits.forEach { habit ->
-            val checked = habit.lastCompletionDate == today.toString()
             val dates = plan.history(habit)
+            val checked = today.toString() in dates
+            val editable = today <= LocalDate.now()
             Column(Modifier.widthIn(min = 128.dp).background(Tile, RoundedCornerShape(9.dp))
-                .clickable(onClickLabel = if (checked) "Undo check-in" else "Check in") { toggle(habit) }.padding(11.dp)) {
-                Text(if (checked) "✓   ${habit.name}" else "＋   ${habit.name}", color = Ink)
+                .clickable(enabled = editable, onClickLabel = if (checked) "Undo check-in" else "Check in") { toggle(habit) }.padding(11.dp)) {
+                Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}", color = if (editable) Ink else Muted)
                 Spacer(Modifier.height(7.dp))
                 val monday = today.minusDays(today.dayOfWeek.value - 1L)
                 Caption((0L..6L).joinToString(" ") { if (monday.plusDays(it).toString() in dates) "●" else "·" })

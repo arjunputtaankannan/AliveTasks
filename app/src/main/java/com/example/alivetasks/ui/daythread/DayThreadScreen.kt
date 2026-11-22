@@ -43,6 +43,8 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
     var today by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
     val timer = remember { ThreadTimer(prefs) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timer.deadline) {
@@ -54,26 +56,34 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
         }
     }
     LaunchedEffect(today) { mainViewModel.loadInitialData() }
-    val plan = remember(today) { DayPlan(prefs, today) }
+    val plan = remember(selectedDay) { DayPlan(prefs, selectedDay) }
     val tasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
-    val dayTasks by mainViewModel.todayTasks.collectAsStateWithLifecycle()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val overdueCandidates by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
     val habits by mainViewModel.habits.collectAsStateWithLifecycle()
     val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
     val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
     val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
-    val dayRows = remember(dayTasks, plan.order) {
+    val dayRows = remember(tasks, selectedDay, plan.order) {
+        val dayText = selectedDay.toString()
         val ranks = plan.order.withIndex().associate { it.value to it.index }
-        dayTasks.sortedWith(compareBy({ ranks[it.task.id] ?: Int.MAX_VALUE }, { it.task.startTime ?: "24:00" }))
+        tasks.filter { item ->
+            val start = item.task.dueStartDate
+            val end = item.task.dueEndDate ?: start
+            !start.isNullOrBlank() && start <= dayText && !end.isNullOrBlank() && dayText <= end
+        }.sortedWith(compareBy({ ranks[it.task.id] ?: Int.MAX_VALUE }, { it.task.startTime ?: "24:00" }))
     }
     val pending = dayRows.filter { it.task.status != "Done" }
     val overdue = overdueCandidates.filter { (it.task.dueEndDate ?: it.task.dueStartDate.orEmpty()) < today.toString() }
     val waiting = backlog.filter { it.task.status != "Done" }
-    val completed = remember(tasks, dayRows, today) {
+    val completed = remember(tasks, dayRows, selectedDay) {
         val scheduled = dayRows.mapTo(mutableSetOf()) { it.task.id }
-        tasks.filter { it.task.status == "Done" && (it.task.id in scheduled || plan.completedToday(it.task.id)) }
-            .sortedByDescending { plan.completedAt(it.task.id) }
+        tasks.filter { item ->
+            if (item.task.status != "Done") false
+            else item.task.completedAt?.let { completedAt ->
+                java.time.Instant.ofEpochMilli(completedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == selectedDay
+            } ?: (item.task.id in scheduled || plan.completedToday(item.task.id))
+        }.sortedByDescending { it.task.completedAt ?: plan.completedAt(it.task.id) }
     }
     var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
     val screen = stack.last()
@@ -85,12 +95,18 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
     var sheet by rememberSaveable { mutableStateOf("") }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var quickTitle by rememberSaveable { mutableStateOf("") }
+    var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
     BackHandler(stack.size > 1 && sheet.isEmpty(), back)
     val dayState = rememberLazyListState()
-    val toggle: (Habit) -> Unit = {
-        val check = it.lastCompletionDate != today.toString()
-        plan.record(it, check)
-        mainViewModel.updateHabitCompletionStatus(it.id, check)
+    val toggle: (Habit) -> Unit = { habit ->
+        if (selectedDay <= today) {
+            val checked = selectedDay.toString() in plan.history(habit)
+            if (selectedDay < today) habitAwaitingHistoryConfirmation = habit
+            else {
+                plan.record(habit, !checked)
+                mainViewModel.updateHabitCompletionStatus(habit.id, !checked)
+            }
+        }
     }
     val complete: (TaskWithRelatedNames) -> Unit = {
         if (timer.taskId == it.task.id) timer.end()
@@ -128,13 +144,13 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                             active != null && timer.deadline == 0L -> "Pick up where you left off."
                             dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / dayRows.size >= .75f -> "Finish the day."
                             active != null && timer.deadline > 0 -> "In your flow."
-                            today.dayOfWeek.value >= 6 -> "Recovery day"
+                            selectedDay.dayOfWeek.value >= 6 -> "Recovery day"
                             else -> "Day thread"
                         }
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(onClick = { pickDate(context, today) { visit("Timeline/$it") } }) {
-                                    Caption(today.format(DateTimeFormatter.ofPattern("EEE  dd MMM")).uppercase() + "  ⌄")
+                                TextButton(onClick = { pickDate(context, selectedDay) { selectedDayText = it.toString() } }) {
+                                    Caption(selectedDay.format(DateTimeFormatter.ofPattern("EEE  dd MMM")).uppercase() + "  ⌄")
                                 }
                                 TextButton(onClick = { visit("Library") }) { Text("Library  ◈", color = Ink) }
                             }
@@ -145,8 +161,8 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                             Spacer(Modifier.height(10.dp))
                             DayProgress(done, dayRows.size)
                             Spacer(Modifier.height(7.dp))
-                            Caption(if (today.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.")
-                            RitualCards(habits, today, plan, { visit("Habits") }, toggle)
+                            Caption(if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.")
+                            RitualCards(habits, selectedDay, plan, { visit("Habits") }, toggle)
                         }
                         item {
                             val planned = pending.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
@@ -174,7 +190,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                             Command("☆ Essential") { sheet = "Essential" }
                             Command(if (reorder) "✓ Done" else "Reorder", reorder) { reorder = !reorder }
                             ThreadIcon("Search", Icons.Outlined.Search, editors.onOpenSearch)
-                            ThreadIcon("Calendar timeline", Icons.Outlined.CalendarMonth) { visit("Timeline/$today") }
+                            ThreadIcon("Calendar timeline", Icons.Outlined.CalendarMonth) { visit("Timeline/$selectedDay") }
                         } }
                         if (reorder) {
                             val ids = pending.map { it.task.id }
@@ -185,14 +201,14 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                         if (pending.isEmpty()) item {
                             Heading(if (done > 0) "Your day’s work is done." else "Room for something new.")
                             Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
-                                visit(if (done > 0) "Timeline/${today.plusDays(1)}" else "Waiting room")
+                                visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
                             }
                         }
                         if (trailCount > 0) item { Record("✓  $trailCount completed tasks", "Open Done Trail ↗") { visit("Done Trail") } }
                     }
                     "Focus", "Energy" -> item { if (item != null) FocusDeck(item, timer, now, kind == "Energy") { visit("Task/$id") } else Caption("Task unavailable") }
                     "Timeline", "Waiting room", "Overdue", "Done Trail" -> {
-                        val date = if (kind == "Timeline") LocalDate.parse(id) else today
+                        val date = if (kind == "Timeline") LocalDate.parse(id) else selectedDay
                         val rows = when (kind) {
                             "Timeline" -> tasks.filter {
                                 val start = it.task.dueStartDate
@@ -204,9 +220,20 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                         }
                         item { Heading(kind)
                             if (kind == "Timeline") CommandStrip {
-                                Command("←") { stack = ArrayList(stack.dropLast(1) + "Timeline/${date.minusDays(1)}") }
-                                Command(date.toString()) { pickDate(context, date) { stack = ArrayList(stack.dropLast(1) + "Timeline/$it") } }
-                                Command("→") { stack = ArrayList(stack.dropLast(1) + "Timeline/${date.plusDays(1)}") }
+                                Command("←") {
+                                    val newDate = date.minusDays(1)
+                                    selectedDayText = newDate.toString()
+                                    stack = ArrayList(stack.dropLast(1) + "Timeline/$newDate")
+                                }
+                                Command(date.toString()) { pickDate(context, date) {
+                                    selectedDayText = it.toString()
+                                    stack = ArrayList(stack.dropLast(1) + "Timeline/$it")
+                                } }
+                                Command("→") {
+                                    val newDate = date.plusDays(1)
+                                    selectedDayText = newDate.toString()
+                                    stack = ArrayList(stack.dropLast(1) + "Timeline/$newDate")
+                                }
                             }
                             if (kind == "Timeline") Command(if (date < today) "Add to today" else "Add to this day") {
                                 editors.onAddDatedTask(if (date < today) today else date, null)
@@ -230,7 +257,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                             }
                         }
                     }
-                    else -> threadLibrary(kind, id, filters, today, tasks, projects + archived, notes, habits, plan, visit,
+                    else -> threadLibrary(kind, id, filters, selectedDay, tasks, projects + archived, notes, habits, plan, visit,
                         row, toggle, complete, editors, mainViewModel, back)
                 }
             }
@@ -261,6 +288,22 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                 dismissButton = {
                     TextButton(onClick = { quickCapture = false; quickTitle = "" }) { Text("Cancel") }
                 }
+            )
+        }
+        habitAwaitingHistoryConfirmation?.let { habit ->
+            val checked = selectedDay.toString() in plan.history(habit)
+            AlertDialog(
+                onDismissRequest = { habitAwaitingHistoryConfirmation = null },
+                title = { Text("Edit past check-in?") },
+                text = { Text("Change ${habit.name} for ${selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}?") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val revised = plan.reviseHistory(habit, selectedDay)
+                        mainViewModel.updateHabit(revised)
+                        habitAwaitingHistoryConfirmation = null
+                    }) { Text(if (checked) "Undo check-in" else "Mark complete") }
+                },
+                dismissButton = { TextButton(onClick = { habitAwaitingHistoryConfirmation = null }) { Text("Cancel") } }
             )
         }
     }

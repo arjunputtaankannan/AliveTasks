@@ -418,7 +418,8 @@ class AppRepository @Inject constructor(
                 ReminderManager.cancelReminder(context, taskId)
             }
         } else {
-            taskDao.updateTaskStatus(taskId, status, System.currentTimeMillis())
+            val updatedAt = System.currentTimeMillis()
+            taskDao.updateTaskStatus(taskId, status, updatedAt, updatedAt.takeIf { status == "Done" })
             if (status == "Done") {
                 ReminderManager.cancelReminder(context, taskId)
             }

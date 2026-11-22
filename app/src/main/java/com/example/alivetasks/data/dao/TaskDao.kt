@@ -182,8 +182,8 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE deletedAt IS NOT NULL")
     suspend fun emptyTrashTasks()
 
-    @Query("UPDATE tasks SET status = :status, lastEditedTime = :editedTime WHERE id = :taskId")
-    suspend fun updateTaskStatus(taskId: String, status: String, editedTime: Long = System.currentTimeMillis())
+    @Query("UPDATE tasks SET status = :status, lastEditedTime = :editedTime, completedAt = :completedAt WHERE id = :taskId")
+    suspend fun updateTaskStatus(taskId: String, status: String, editedTime: Long = System.currentTimeMillis(), completedAt: Long?)
 
     @Query("DELETE FROM tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: String)
