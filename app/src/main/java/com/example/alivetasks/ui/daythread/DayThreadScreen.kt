@@ -76,7 +76,6 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     val performHaptic = rememberAppHapticFeedback()
     val openPicker = remember {
         { date: LocalDate, onPicked: (LocalDate) -> Unit ->
-            performHaptic()
             request = DatePickerRequest(date, onPicked)
         }
     }
@@ -145,10 +144,10 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         "${visibleMonth.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${visibleMonth.year}",
                                         Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp
                                     )
-                                    IconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
+                                    HapticIconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Outlined.ChevronLeft, "Previous month", tint = Muted)
                                     }
-                                    IconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
+                                    HapticIconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
                                         Icon(Icons.Outlined.ChevronRight, "Next month", tint = Muted)
                                     }
                                 }
@@ -169,7 +168,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             Box(
                                                 Modifier.weight(1f).height(44.dp).clip(CircleShape)
                                                     .background(if (isSelected) Accent else Color.Transparent)
-                                                    .then(if (date != null) Modifier.clickable {
+                                                    .then(if (date != null) Modifier.appHapticClickable {
                                                         selectedDate = date
                                                         dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
                                                     } else Modifier),
@@ -232,7 +231,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         Box(
                                             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
                                                 .background(if (activeQuickChoice) Accent else Tile)
-                                                .clickable {
+                                                .appHapticClickable {
                                                     selectedDate = date
                                                     visibleMonth = java.time.YearMonth.from(date)
                                                     dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
@@ -253,10 +252,10 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             Modifier.fillMaxWidth().background(Tile).padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(onClick = { request = null }) {
+                            HapticTextButton(onClick = { request = null }) {
                                 Text("CANCEL", color = Muted, fontFamily = PlexMonoFamily)
                             }
-                            TextButton(enabled = canConfirm, onClick = {
+                            HapticTextButton(enabled = canConfirm, onClick = {
                                 request = null
                                 active.onPicked(parsedEntry ?: selectedDate)
                             }) { Text("DONE", color = if (canConfirm) Accent else Muted.copy(alpha = .55f), fontFamily = PlexMonoFamily) }
@@ -338,7 +337,6 @@ internal fun DayThreadScreen(
     val kind = screen.substringBefore("/")
     val id = screen.substringAfter("/", "")
     val visit: (String) -> Unit = { destination ->
-        if (destination != screen || destination.startsWith("Timeline/")) performHaptic()
         when {
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
@@ -377,7 +375,6 @@ internal fun DayThreadScreen(
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
-            performHaptic()
             val checked = selectedDay.toString() in plan.history(habit)
             if (selectedDay < today) habitAwaitingHistoryConfirmation = habit
             else {
@@ -387,7 +384,6 @@ internal fun DayThreadScreen(
         }
     }
     val complete: (TaskWithRelatedNames) -> Unit = {
-        performHaptic()
         if (timer.taskId == it.task.id) timer.end()
         plan.recordCompletion(it.task.id, it.task.status != "Done")
         mainViewModel.updateTaskStatus(it.task.id, it.task.status != "Done")
@@ -433,7 +429,7 @@ internal fun DayThreadScreen(
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
                 if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
-                    item { TextButton(onClick = { performHaptic(); back() }) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                    item { HapticTextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
                 }
                 when (kind) {
                     "Day thread" -> {
@@ -454,7 +450,7 @@ internal fun DayThreadScreen(
                                 val headerChipShape = RoundedCornerShape(12.dp)
                                 Row(
                                     Modifier.clip(headerChipShape).background(Tile)
-                                        .clickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
+                                        .appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -466,7 +462,7 @@ internal fun DayThreadScreen(
                                 Spacer(Modifier.weight(1f))
                                 Row(
                                     Modifier.clip(headerChipShape).background(Tile)
-                                        .clickable { visit("Library") }
+                                        .appHapticClickable { visit("Library") }
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -493,11 +489,11 @@ internal fun DayThreadScreen(
                                 Spacer(Modifier.height(12.dp))
                                 BodyCaption("No need to fill the space with another task.")
                                 Spacer(Modifier.height(20.dp))
-                                Text("Look at tomorrow →", Modifier.clickable { visit("Timeline/${selectedDay.plusDays(1)}") },
+                                Text("Look at tomorrow →", Modifier.appHapticClickable { visit("Timeline/${selectedDay.plusDays(1)}") },
                                     color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
                                 Spacer(Modifier.height(18.dp))
                                 Text("View $trailCount completed ${if (trailCount == 1) "task" else "tasks"} ↗",
-                                    Modifier.clickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                                    Modifier.appHapticClickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                             } else {
                                 Spacer(Modifier.height(7.dp))
                                 Text(
@@ -513,7 +509,7 @@ internal fun DayThreadScreen(
                             val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
                             val budgetPadding = if (timelineMode) PaddingValues(top = 8.dp, bottom = 10.dp)
                                 else PaddingValues(top = 14.dp, bottom = 16.dp)
-                            Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(budgetPadding)) {
+                            Column(Modifier.fillMaxWidth().appHapticClickable { sheet = "Budget" }.padding(budgetPadding)) {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         "${planned} mins estimated / ${plan.capacity} mins", Modifier.weight(1f),
@@ -521,7 +517,7 @@ internal fun DayThreadScreen(
                                     )
                                     Text(
                                         "${kotlin.math.abs(plan.capacity - planned)}m ${if (planned > plan.capacity) "over" else "left"} ↗",
-                                        Modifier.clickable { sheet = "Budget" }.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                                        Modifier.appHapticClickable { sheet = "Budget" }.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
                                         color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1
                                     )
                                 }
@@ -549,7 +545,7 @@ internal fun DayThreadScreen(
                                 ) {
                                     Text(
                                         "Overdue ${overdue.size} ↗",
-                                        Modifier.padding(vertical = 8.dp).clickable { visit("Overdue") },
+                                        Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Overdue") },
                                         color = if (overdue.isEmpty()) Muted else androidx.compose.ui.graphics.Color(0xffa64d3f),
                                         fontFamily = PlexMonoFamily,
                                         fontSize = 11.sp,
@@ -558,7 +554,7 @@ internal fun DayThreadScreen(
                                     )
                                     Text(
                                         "Waiting room ${waiting.size} ↗",
-                                        Modifier.padding(vertical = 8.dp).clickable { visit("Waiting room") },
+                                        Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Waiting room") },
                                         color = Muted,
                                         fontFamily = PlexMonoFamily,
                                         fontSize = 11.sp,
@@ -567,7 +563,7 @@ internal fun DayThreadScreen(
                                     )
                                     Text(
                                         "+ Quick capture",
-                                        Modifier.padding(vertical = 8.dp).clickable { quickCapture = true },
+                                        Modifier.padding(vertical = 8.dp).appHapticClickable { quickCapture = true },
                                         color = Ink,
                                         fontFamily = PlexMonoFamily,
                                         fontSize = 11.sp,
@@ -641,7 +637,7 @@ internal fun DayThreadScreen(
                                     Heading("Done Trail")
                                     Text(
                                         selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),
-                                        Modifier.clickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } },
+                                        Modifier.appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } },
                                         color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
                                     )
                                     Text(
@@ -710,14 +706,14 @@ internal fun DayThreadScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(enabled = quickTitle.isNotBlank(), onClick = {
+                    HapticTextButton(enabled = quickTitle.isNotBlank(), onClick = {
                         mainViewModel.createTask(quickTitle.trim(), null, null, null, null, "Medium")
                         quickTitle = ""
                         quickCapture = false
                     }) { Text("Save to Waiting Room") }
                 },
                 dismissButton = {
-                    TextButton(onClick = { quickCapture = false; quickTitle = "" }) { Text("Cancel") }
+                    HapticTextButton(onClick = { quickCapture = false; quickTitle = "" }) { Text("Cancel") }
                 }
             )
         }
@@ -728,13 +724,13 @@ internal fun DayThreadScreen(
                 title = { Text("Edit past check-in?") },
                 text = { Text("Change ${habit.name} for ${selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}?") },
                 confirmButton = {
-                    TextButton(onClick = {
+                    HapticTextButton(onClick = {
                         val revised = plan.reviseHistory(habit, selectedDay)
                         mainViewModel.updateHabit(revised)
                         habitAwaitingHistoryConfirmation = null
                     }) { Text(if (checked) "Undo check-in" else "Mark complete") }
                 },
-                dismissButton = { TextButton(onClick = { habitAwaitingHistoryConfirmation = null }) { Text("Cancel") } }
+                dismissButton = { HapticTextButton(onClick = { habitAwaitingHistoryConfirmation = null }) { Text("Cancel") } }
             )
         }
         shareAwaitingConfirmation?.let { share ->
@@ -743,12 +739,12 @@ internal fun DayThreadScreen(
                 title = { Text(share.title.orEmpty().ifBlank { "Save shared text?" }) },
                 text = { Text(share.text) },
                 confirmButton = {
-                    TextButton(onClick = {
+                    HapticTextButton(onClick = {
                         mainViewModel.createNote(share.title.orEmpty().ifBlank { "Shared note" }, share.text)
                         shareAwaitingConfirmation = null
                     }) { Text("Save as note") }
                 },
-                dismissButton = { TextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
+                dismissButton = { HapticTextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
             )
         }
     }

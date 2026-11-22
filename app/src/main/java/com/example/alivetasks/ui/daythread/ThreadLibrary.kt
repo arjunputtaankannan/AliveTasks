@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -64,7 +65,7 @@ private fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: 
 private fun LibraryTabs(values: List<String>, selected: String, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         values.forEach { value ->
-            Surface(Modifier.weight(1f).height(40.dp).clickable { choose(value) },
+            Surface(Modifier.weight(1f).height(40.dp).appHapticClickable { choose(value) },
                 color = if (value == selected) Accent else Tile, shape = RoundedCornerShape(5.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(value, color = if (value == selected) Color.White else Ink,
@@ -77,7 +78,7 @@ private fun LibraryTabs(values: List<String>, selected: String, choose: (String)
 
 @Composable
 private fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
-    Surface(modifier.fillMaxWidth().height(48.dp).clickable(onClick = action), color = Ink, shape = RoundedCornerShape(6.dp)) {
+    Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = Ink, shape = RoundedCornerShape(6.dp)) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, color = Color.White, fontFamily = ManropeFamily, fontSize = 13.sp)
         }
@@ -86,7 +87,7 @@ private fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action:
 
 @Composable
 private fun LibrarySearchPrompt(onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(6.dp)) {
+    Surface(Modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(6.dp)) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
@@ -97,7 +98,7 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 
 @Composable
 private fun LibraryCollectionRow(title: String, count: Int?, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = open)) {
+    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 78.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
@@ -118,12 +119,26 @@ private fun LibraryCollectionRow(title: String, count: Int?, description: String
 @Composable
 private fun AppSettingsScreen(back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var hapticLevel by remember { mutableStateOf(AppHaptics.level(context)) }
+    var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
+    var hapticLevel by remember {
+        mutableStateOf(AppHaptics.level(context).takeUnless { it == AppHaptics.Level.DISABLED } ?: AppHaptics.Level.LOW)
+    }
+
+    fun updateHapticsEnabled(enabled: Boolean) {
+        hapticsEnabled = enabled
+        if (enabled && hapticLevel == AppHaptics.Level.DISABLED) {
+            hapticLevel = AppHaptics.Level.LOW
+            AppHaptics.setLevel(context, hapticLevel)
+        }
+        AppHaptics.setEnabled(context, enabled)
+        if (enabled) AppHaptics.perform(context)
+    }
 
     fun updateHapticLevel(level: AppHaptics.Level) {
         hapticLevel = level
         AppHaptics.setLevel(context, level)
-        if (level != AppHaptics.Level.DISABLED) AppHaptics.perform(context)
+        AppHaptics.setEnabled(context, hapticsEnabled)
+        if (hapticsEnabled) AppHaptics.perform(context)
     }
 
     Column(Modifier.fillMaxWidth()) {
@@ -140,25 +155,34 @@ private fun AppSettingsScreen(back: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(14.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Touch vibration", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
-                        Text("Choose the strength for app interactions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
+                        Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                     }
+                    Switch(checked = hapticsEnabled, onCheckedChange = ::updateHapticsEnabled)
                 }
-                Spacer(Modifier.height(12.dp))
-                listOf(
-                    AppHaptics.Level.HIGH to "High",
-                    AppHaptics.Level.MEDIUM to "Medium",
-                    AppHaptics.Level.LOW to "Low",
-                    AppHaptics.Level.DISABLED to "Disable"
-                ).forEachIndexed { index, (level, label) ->
-                    if (index > 0) HorizontalDivider(color = FBorder.copy(alpha = 0.65f))
+                if (hapticsEnabled) {
+                    Spacer(Modifier.height(8.dp))
                     Row(
-                        Modifier.fillMaxWidth().height(54.dp).clickable { updateHapticLevel(level) },
-                        verticalAlignment = Alignment.CenterVertically
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp)
-                        RadioButton(selected = hapticLevel == level, onClick = null)
+                        listOf(
+                            AppHaptics.Level.HIGH to "High",
+                            AppHaptics.Level.MEDIUM to "Medium",
+                            AppHaptics.Level.LOW to "Low"
+                        ).forEach { (level, label) ->
+                            Surface(
+                                Modifier.weight(1f).height(40.dp).clickable { updateHapticLevel(level) },
+                                color = if (hapticLevel == level) Accent else Color.Transparent,
+                                shape = RoundedCornerShape(9.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(label, color = if (hapticLevel == level) Paper else Muted,
+                                        fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -182,7 +206,7 @@ private fun LibraryCollectionScreen(
     if (kind == "All tasks") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.weight(1f))
-            Surface(Modifier.size(44.dp).clickable { visit("Create task") }, color = Ink, shape = RoundedCornerShape(6.dp)) {
+            Surface(Modifier.size(44.dp).appHapticClickable { visit("Create task") }, color = Ink, shape = RoundedCornerShape(6.dp)) {
                 Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "New task", tint = Color.White) }
             }
         }
@@ -205,10 +229,10 @@ private fun LibraryCollectionScreen(
             Spacer(Modifier.width(6.dp))
             Text(
                 filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
-                Modifier.clickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
+                Modifier.appHapticClickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
                 color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
             )
-            if (filters.date.isNotEmpty()) Text("  ×", Modifier.clickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
+            if (filters.date.isNotEmpty()) Text("  ×", Modifier.appHapticClickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
         }
         when (kind) {
             "All tasks" -> {
@@ -216,14 +240,14 @@ private fun LibraryCollectionScreen(
                 Text("${source.count { matchesTask(it, filters) }} records", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
             }
             "Projects" -> Text(if (filters.targetSort) "Sort: target ↑" else "Sort & filter ↗",
-                Modifier.clickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+                Modifier.appHapticClickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
             "Notes" -> {
                 Spacer(Modifier.width(8.dp))
                 Text(projects.find { it.project.id == filters.project }?.project?.name ?: "Project: all ⌄",
-                    Modifier.clickable { projectMenu = true }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+                    Modifier.appHapticClickable { projectMenu = true }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
             DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
-                DropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; projectMenu = false })
-                projects.forEach { p -> DropdownMenuItem(text = { Text(p.project.name) }, onClick = { filters.project = p.project.id; projectMenu = false }) }
+                HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; projectMenu = false })
+                projects.forEach { p -> HapticDropdownMenuItem(text = { Text(p.project.name) }, onClick = { filters.project = p.project.id; projectMenu = false }) }
             }
             }
         }
@@ -250,7 +274,7 @@ private fun LibraryCollectionScreen(
             if (matches.isEmpty()) Text("No tasks match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
             if (filters.selection != "Archived" && deletedTasks.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Text("${deletedTasks.size} archived tasks ↗", Modifier.clickable { filters.selection = "Archived" }, color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
+                Text("${deletedTasks.size} archived tasks ↗", Modifier.appHapticClickable { filters.selection = "Archived" }, color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
             }
         }
         "Projects" -> {
@@ -312,16 +336,16 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         Row(Modifier.fillMaxWidth().heightIn(min = 74.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (isDone) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                 if (isDone) "Completed" else "Mark complete", tint = if (isDone) Accent else Muted,
-                modifier = Modifier.size(20.dp).clickable(onClick = complete))
+                modifier = Modifier.size(20.dp).appHapticClickable(onClick = complete))
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f).clickable(onClick = open), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f).appHapticClickable(onClick = open), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.task.taskName, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${item.task.dueStartDate?.let(::shortDate) ?: "Waiting Room"} · ${item.projectName ?: "Personal"}", color = Muted,
                     fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             Icon(if (isDone) Icons.Outlined.ChevronRight else Icons.Outlined.PlayArrow,
-                if (isDone) "Open task" else "Focus task", tint = Accent, modifier = Modifier.size(20.dp).clickable(onClick = if (isDone) open else focus))
+                if (isDone) "Open task" else "Focus task", tint = Accent, modifier = Modifier.size(20.dp).appHapticClickable(onClick = if (isDone) open else focus))
         }
         HorizontalDivider(color = FBorder)
     }
@@ -334,7 +358,7 @@ private fun shortDate(value: String): String = runCatching {
 @Composable
 private fun ProjectCollectionRow(entry: ProjectWithStats, last: Boolean, open: () -> Unit) {
     val tint = entry.project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
-    Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).appHapticClickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(18.dp).height(70.dp), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.fillMaxSize()) {
                 if (!last) drawLine(FBorder, androidx.compose.ui.geometry.Offset(center.x, 8.dp.toPx()),
@@ -354,7 +378,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, last: Boolean, open: (
 
 @Composable
 private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, open: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open).padding(vertical = 14.dp)) {
         Text(if (entry.note.isEncrypted) "Locked note" else entry.note.title.ifBlank { "Untitled" },
             color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
@@ -391,10 +415,10 @@ private fun ProjectDetailScreen(
 
     LibraryBack("← PROJECTS", back) {
         Box {
-            Text("•••", Modifier.clickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Edit project") }, onClick = { menu = false; visit("Edit project/${project.id}") })
-                DropdownMenuItem(text = { Text(if (project.archivedAt == null) "Archive project" else "Restore project") }, onClick = {
+                HapticDropdownMenuItem(text = { Text("Edit project") }, onClick = { menu = false; visit("Edit project/${project.id}") })
+                HapticDropdownMenuItem(text = { Text(if (project.archivedAt == null) "Archive project" else "Restore project") }, onClick = {
                     vm.updateProject(project.copy(archivedAt = if (project.archivedAt == null) System.currentTimeMillis() else null))
                     menu = false
                     back()
@@ -457,7 +481,7 @@ private fun ProjectDetailScreen(
         Caption("PROJECT NOTES · ${projectNotes.size}")
         Spacer(Modifier.height(6.dp))
         Text(projectNotes.joinToString(" · ") { it.note.title.ifBlank { "Untitled" } } + "  ↗",
-            Modifier.clickable { visit("Note/${projectNotes.first().note.id}") }, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+            Modifier.appHapticClickable { visit("Note/${projectNotes.first().note.id}") }, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
     }
     Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -477,7 +501,7 @@ private fun ProjectWorkRow(
     open: () -> Unit,
     focus: () -> Unit = open
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).clickable(onClick = open), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).appHapticClickable(onClick = open), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(18.dp).height(78.dp), contentAlignment = Alignment.TopCenter) {
             Canvas(Modifier.fillMaxSize()) {
                 drawLine(FBorder, androidx.compose.ui.geometry.Offset(center.x, 10.dp.toPx()),
@@ -497,13 +521,13 @@ private fun ProjectWorkRow(
             }.joinToString(" · ")
             if (details.isNotEmpty()) Text("$details ↗", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
         }
-        if (item.task.status != "Done") Text("▷ Focus", Modifier.clickable(onClick = focus).padding(top = 22.dp), color = Accent, fontFamily = ManropeFamily, fontSize = 10.sp)
+        if (item.task.status != "Done") Text("▷ Focus", Modifier.appHapticClickable(onClick = focus).padding(top = 22.dp), color = Accent, fontFamily = ManropeFamily, fontSize = 10.sp)
     }
 }
 
 @Composable
 private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
-    Surface(modifier.height(48.dp).clickable(onClick = action), color = if (primary) Ink else Tile, shape = RoundedCornerShape(6.dp)) {
+    Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) Ink else Tile, shape = RoundedCornerShape(6.dp)) {
         Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) Color.White else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
     }
 }
@@ -528,10 +552,10 @@ private fun TaskDetailScreen(
 
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
-            Text("•••", Modifier.clickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Edit task") }, onClick = { menu = false; visit("Edit task/${task.id}") })
-                DropdownMenuItem(text = { Text(if (task.deletedAt != null) "Restore task" else "Archive task") }, onClick = {
+                HapticDropdownMenuItem(text = { Text("Edit task") }, onClick = { menu = false; visit("Edit task/${task.id}") })
+                HapticDropdownMenuItem(text = { Text(if (task.deletedAt != null) "Restore task" else "Archive task") }, onClick = {
                     if (task.deletedAt != null) vm.restoreTask(task.id) else vm.deleteTask(task.id)
                     menu = false
                 })
@@ -544,7 +568,7 @@ private fun TaskDetailScreen(
     Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
     if (item.projectName != null && task.projectId != null) {
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().height(40.dp).clickable { visit("Project/${task.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(40.dp).appHapticClickable { visit("Project/${task.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(9.dp))
             Text(item.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
@@ -565,7 +589,7 @@ private fun TaskDetailScreen(
         Caption("SMALL STEPS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
         Spacer(Modifier.height(7.dp))
         task.subtasks.forEach { subtask ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).clickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).appHapticClickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (subtask.isDone) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null,
                     tint = if (subtask.isDone) Accent else Muted, modifier = Modifier.size(19.dp))
                 Spacer(Modifier.width(10.dp))
@@ -582,7 +606,7 @@ private fun TaskDetailScreen(
         Caption("LINKED NOTES · ${linked.size}")
         Spacer(Modifier.height(6.dp))
         linked.forEach { linkedNote ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).appHapticClickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
                 Text(linkedNote.note.title.ifBlank { "Untitled note" }, Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
                 Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
             }
@@ -610,7 +634,7 @@ private fun detailTimestamp(value: Long, today: LocalDate): String = runCatching
 
 @Composable
 private fun FDetailField(label: String, value: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(42.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(42.dp).appHapticClickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
         Text("$value ⌄", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -626,13 +650,13 @@ private fun NoteDetailScreen(
     var menu by rememberSaveable { mutableStateOf(false) }
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
-            Text("•••", Modifier.clickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("Edit note") }, onClick = { menu = false; visit("Edit note/${note.id}") })
-                DropdownMenuItem(text = { Text(if (note.isPinned) "Remove favorite" else "Add favorite") }, onClick = {
+                HapticDropdownMenuItem(text = { Text("Edit note") }, onClick = { menu = false; visit("Edit note/${note.id}") })
+                HapticDropdownMenuItem(text = { Text(if (note.isPinned) "Remove favorite" else "Add favorite") }, onClick = {
                     vm.toggleNotePinned(note.id, !note.isPinned); menu = false
                 })
-                if (note.deletedAt != null) DropdownMenuItem(text = { Text("Restore note") }, onClick = { vm.restoreNote(note.id); menu = false })
+                if (note.deletedAt != null) HapticDropdownMenuItem(text = { Text("Restore note") }, onClick = { vm.restoreNote(note.id); menu = false })
             }
         }
     }
@@ -650,7 +674,7 @@ private fun NoteDetailScreen(
     Text(note.title.ifBlank { "Untitled" }, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
     if (entry.projectName != null && note.projectId != null) {
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { visit("Project/${note.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).appHapticClickable { visit("Project/${note.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(entry.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
@@ -660,7 +684,7 @@ private fun NoteDetailScreen(
     }
     val linkedTasks = tasks.filter { it.task.id in note.links() }
     linkedTasks.forEach { linked ->
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { visit("Task/${linked.task.id}") }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).appHapticClickable { visit("Task/${linked.task.id}") }, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.CheckCircle, null, tint = Accent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(linked.task.taskName, Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
@@ -717,12 +741,12 @@ private fun HabitHistoryScreen(
         fontFamily = ManropeFamily, fontSize = 12.sp)
     Spacer(Modifier.height(22.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
+        HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
         Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
-            Modifier.weight(1f).clickable { openDatePicker(monday) { picked ->
+            Modifier.weight(1f).appHapticClickable { openDatePicker(monday) { picked ->
                 weekOffset = java.time.temporal.ChronoUnit.WEEKS.between(today.minusDays(today.dayOfWeek.value - 1L), picked.minusDays(picked.dayOfWeek.value - 1L)).toInt()
             } }, color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
-        IconButton(onClick = { if (weekOffset < 0) weekOffset++ }) {
+        HapticIconButton(onClick = { if (weekOffset < 0) weekOffset++ }) {
             Icon(Icons.Outlined.KeyboardArrowRight, "Next week", tint = if (weekOffset < 0) Muted else Tile)
         }
     }
@@ -740,9 +764,9 @@ private fun HabitHistoryScreen(
     visible.forEach { habit ->
         val dates = plan.history(habit)
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(habit.name, Modifier.weight(1f).clickable { editHabitId = habit.id; editDate = today.toString() },
+            Text(habit.name, Modifier.weight(1f).appHapticClickable { editHabitId = habit.id; editDate = today.toString() },
                 color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
-            Text("${habit.streak} day streak ↗", Modifier.clickable { editHabitId = habit.id; editDate = today.toString() },
+            Text("${habit.streak} day streak ↗", Modifier.appHapticClickable { editHabitId = habit.id; editDate = today.toString() },
                 color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -753,7 +777,7 @@ private fun HabitHistoryScreen(
                 Box(Modifier.weight(1f).height(42.dp)
                     .background(if (checked) Accent else Tile, RoundedCornerShape(5.dp))
                     .then(if (outlinedToday) Modifier.border(1.dp, Accent, RoundedCornerShape(5.dp)) else Modifier)
-                    .clickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
+                    .appHapticClickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
                         if (date == today) toggle(habit)
                         else { editDate = date.toString(); editHabitId = habit.id }
                     }, contentAlignment = Alignment.Center) {
@@ -780,7 +804,7 @@ private fun HabitHistoryScreen(
         OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("Habit name") }, singleLine = true)
     }
     Spacer(Modifier.height(14.dp))
-    Text(if (archivedView) "← Active habits" else "Archived habits ↗", Modifier.clickable { archivedView = !archivedView },
+    Text(if (archivedView) "← Active habits" else "Archived habits ↗", Modifier.appHapticClickable { archivedView = !archivedView },
         color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
 
     val edited = habits.find { it.id == editHabitId }
@@ -788,17 +812,17 @@ private fun HabitHistoryScreen(
         val checked = editDate in plan.history(edited)
         AlertDialog(onDismissRequest = { editHabitId = null }, title = { Text(edited.name) },
             text = { Text("$editDate · " + if (checked) "Checked in" else "No recorded check-in") },
-            confirmButton = { TextButton(onClick = {
+            confirmButton = { HapticTextButton(onClick = {
                 if (editDate == today.toString()) toggle(edited)
                 else update(plan.reviseHistory(edited, LocalDate.parse(editDate)))
                 editHabitId = null
             }) { Text(if (checked) "Undo check-in" else "Check in") } },
             dismissButton = {
                 Row {
-                    TextButton(onClick = { update(edited.copy(archivedAt = if (archivedView) null else System.currentTimeMillis())); editHabitId = null }) {
+                    HapticTextButton(onClick = { update(edited.copy(archivedAt = if (archivedView) null else System.currentTimeMillis())); editHabitId = null }) {
                         Text(if (archivedView) "Restore" else "Archive")
                     }
-                    TextButton(onClick = { editHabitId = null }) { Text("Close") }
+                    HapticTextButton(onClick = { editHabitId = null }) { Text("Close") }
                 }
             })
     }
@@ -1118,9 +1142,9 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
         }
         if (choosingProject) {
             androidx.compose.material3.DropdownMenu(expanded = true, onDismissRequest = { choosingProject = false }) {
-                DropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; choosingProject = false })
+                HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; choosingProject = false })
                 projects.forEach { entry ->
-                    DropdownMenuItem(text = { Text(entry.project.name) }, onClick = { filters.project = entry.project.id; choosingProject = false })
+                    HapticDropdownMenuItem(text = { Text(entry.project.name) }, onClick = { filters.project = entry.project.id; choosingProject = false })
                 }
             }
         }

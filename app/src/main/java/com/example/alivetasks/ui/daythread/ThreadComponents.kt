@@ -74,7 +74,10 @@ internal fun DayThreadHeading(value: String) = Text(
 
 @Composable
 internal fun Command(label: String, primary: Boolean = false, action: () -> Unit) {
-    Surface(onClick = action, color = if (primary) Ink else Tile, shape = RoundedCornerShape(8.dp)) {
+    Surface(
+        modifier = Modifier.appHapticClickable(onClick = action),
+        color = if (primary) Ink else Tile, shape = RoundedCornerShape(8.dp)
+    ) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
             Text(label, color = if (primary) Color.White else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
@@ -88,7 +91,7 @@ internal fun CommandStrip(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 internal fun Record(title: String, detail: String, open: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open).padding(vertical = 12.dp)) {
         Text(title, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium)
         if (detail.isNotBlank()) Caption(detail)
     }
@@ -115,13 +118,13 @@ internal fun DoneTrailEntry(time: String, title: String, context: String, open: 
         ) {
             Caption("$time · COMPLETED")
             Text(
-                title, Modifier.fillMaxWidth().clickable(onClick = open),
+                title, Modifier.fillMaxWidth().appHapticClickable(onClick = open),
                 color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                 fontSize = 22.sp, lineHeight = 28.sp
             )
             Text(context, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp)
             Text(
-                "Undo completion ↶", Modifier.clickable(onClick = undo).padding(vertical = 4.dp),
+                "Undo completion ↶", Modifier.appHapticClickable(onClick = undo).padding(vertical = 4.dp),
                 color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp
             )
         }
@@ -195,11 +198,11 @@ internal fun TaskRowContent(
             Spacer(Modifier.width(7.dp))
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.projectName?.uppercase() ?: "PERSONAL",
-                    Modifier.weight(1f, fill = false).clickable(enabled = task.projectId != null, onClick = project),
+                    Modifier.weight(1f, fill = false).appHapticClickable(enabled = task.projectId != null, onClick = project),
                     color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1,
                     softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (task.projectId != null && item.projectName != null) {
-                    Text("↗", Modifier.clickable(onClick = project).padding(start = 2.dp),
+                    Text("↗", Modifier.appHapticClickable(onClick = project).padding(start = 2.dp),
                         color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
                 }
             }
@@ -230,7 +233,7 @@ internal fun TaskRowContent(
                 }
             }
         }
-        Text(task.taskName, Modifier.fillMaxWidth().clickable(onClick = open),
+        Text(task.taskName, Modifier.fillMaxWidth().appHapticClickable(onClick = open),
             color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
             fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -238,15 +241,15 @@ internal fun TaskRowContent(
                 append(estimate?.let { "$it min" } ?: "Estimate needed")
                 append(" · ")
                 append(if (noteCount > 0) "$noteCount note${if (noteCount == 1) "" else "s"} ↗" else "Add a note ↗")
-            }, Modifier.weight(1f).clickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
+            }, Modifier.weight(1f).appHapticClickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
                 fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (focusElapsed != null && focusControl != null) Box(
-                Modifier.height(44.dp).clickable(onClick = focusControl).padding(horizontal = 5.dp),
+                Modifier.height(44.dp).appHapticClickable(onClick = focusControl).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
             } else if (!done) Box(
-                Modifier.height(44.dp).clickable(onClick = focus).padding(horizontal = 5.dp),
+                Modifier.height(44.dp).appHapticClickable(onClick = focus).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
@@ -319,7 +322,7 @@ internal fun DayProgress(done: Int, total: Int) {
 
 @Composable
 internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
-    Box(Modifier.size(44.dp).clickable(onClick = action), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).appHapticClickable(onClick = action), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp))
     }
 }
@@ -327,7 +330,7 @@ internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
 @Composable
 internal fun ThreadIconCompact(label: String, icon: ImageVector, action: () -> Unit) {
     Box(
-        Modifier.size(28.dp).clickable(onClick = action),
+        Modifier.size(28.dp).appHapticClickable(onClick = action),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(18.dp))

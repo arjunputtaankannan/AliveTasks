@@ -25,7 +25,7 @@ import kotlin.math.*
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.clickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
+            Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
@@ -42,7 +42,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val checked = today.toString() in dates
             val editable = today <= LocalDate.now()
             Column(Modifier.width(114.dp).heightIn(min = 98.dp).background(Tile, RoundedCornerShape(9.dp))
-                .clickable(enabled = editable, onClickLabel = if (checked) "Undo check-in" else "Check in") { toggle(habit) }.padding(11.dp)) {
+                .appHapticClickable(enabled = editable, onClickLabel = if (checked) "Undo check-in" else "Check in") { toggle(habit) }.padding(11.dp)) {
                 Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}", color = if (editable) Ink else Muted)
                 Spacer(Modifier.height(7.dp))
                 val monday = today.minusDays(today.dayOfWeek.value - 1L)
