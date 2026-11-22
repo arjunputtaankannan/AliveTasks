@@ -99,7 +99,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(14.dp), color = Paper, tonalElevation = 6.dp
+                    shape = RoundedCornerShape(24.dp), color = Paper, tonalElevation = 6.dp
                 ) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp)) {
@@ -189,6 +189,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
                                 singleLine = true,
                                 label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = PlexMonoFamily, fontSize = 11.sp) },
                                 placeholder = { Text("DD/MM/YYYY", fontFamily = PlexMonoFamily) },
@@ -221,7 +222,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     row.forEach { (label, date) ->
                                         val activeQuickChoice = selectedDate == date
                                         Box(
-                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(9.dp))
+                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
                                                 .background(if (activeQuickChoice) Accent else Tile)
                                                 .clickable {
                                                     selectedDate = date
@@ -441,9 +442,9 @@ internal fun DayThreadScreen(
                                         .clickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE  dd MMM yyyy")).uppercase(),
+                                    Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy")).uppercase(),
                                         color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
                                     Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                 }
@@ -453,7 +454,7 @@ internal fun DayThreadScreen(
                                         .clickable { visit("Library") }
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
                                     Icon(Icons.Outlined.Layers, contentDescription = "Open Library", tint = Ink, modifier = Modifier.size(17.dp))
