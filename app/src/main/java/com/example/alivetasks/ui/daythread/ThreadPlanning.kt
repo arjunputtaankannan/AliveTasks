@@ -1,6 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -9,9 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.LocalDensity
 import com.example.alivetasks.data.model.*
 import java.time.LocalDate
 import androidx.compose.foundation.Canvas
@@ -19,10 +22,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import kotlin.math.*
+import kotlinx.coroutines.launch
 
 
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
+    val ritualScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
@@ -32,11 +39,21 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.weight(1f))
-        Text("SWIPE →", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
+        Text(
+            "SWIPE →",
+            Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+                .appHapticClickable(enabled = habits.size > 1) {
+                    scope.launch {
+                        ritualScroll.animateScrollBy(with(density) { 122.dp.toPx() })
+                    }
+                }
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily
+        )
     }
     Spacer(Modifier.height(8.dp))
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
-    else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    else Row(Modifier.horizontalScroll(ritualScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         habits.forEach { habit ->
             val dates = plan.history(habit)
             val checked = today.toString() in dates

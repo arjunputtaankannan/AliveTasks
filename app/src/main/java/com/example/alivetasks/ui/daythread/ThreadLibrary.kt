@@ -720,7 +720,7 @@ private fun LazyListScope.noteRows(notes: List<NoteWithRelatedNames>, visit: (St
 @Composable
 private fun HabitHistoryScreen(
     habits: List<Habit>, today: LocalDate, plan: DayPlan, toggle: (Habit) -> Unit,
-    add: (String) -> Unit, update: (Habit) -> Unit, back: () -> Unit
+    add: (String) -> Unit, update: (Habit) -> Unit, backLabel: String, back: () -> Unit
 ) {
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var archivedView by rememberSaveable { mutableStateOf(false) }
@@ -733,7 +733,7 @@ private fun HabitHistoryScreen(
     val sunday = monday.plusDays(6)
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
 
-    LibraryBack("← LIBRARY", back)
+    LibraryBack(backLabel, back)
     Spacer(Modifier.height(10.dp))
     Heading("Habits")
     Spacer(Modifier.height(5.dp))
@@ -831,6 +831,7 @@ private fun HabitHistoryScreen(
 internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
     projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, timer: ThreadTimer, visit: (String) -> Unit,
     row: @Composable (TaskWithRelatedNames) -> Unit, toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
+    habitBackLabel: String,
     vm: MainViewModel, back: () -> Unit) {
     val project = projects.find { it.project.id == id }
     val task = (tasks + deletedTasks).find { it.task.id == id }
@@ -883,7 +884,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 onSaved = { back() }
             )
         }
-        "Habits" -> item { HabitHistoryScreen(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit, back) }
+        "Habits" -> item { HabitHistoryScreen(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit, habitBackLabel, back) }
         "All tasks", "Projects", "Notes" -> item {
             LibraryCollectionScreen(kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back, complete)
         }

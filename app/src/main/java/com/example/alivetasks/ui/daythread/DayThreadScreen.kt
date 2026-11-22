@@ -685,7 +685,9 @@ internal fun DayThreadScreen(
                         }
                     }
                     else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
-                        row, toggle, complete, mainViewModel, back)
+                        row, toggle, complete,
+                        if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
+                        mainViewModel, back)
                 }
             }
         }
