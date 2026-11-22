@@ -120,11 +120,15 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     var dragY = 0f
                                     detectDragGestures(
                                         onDragEnd = {
+                                            var changedMonth = false
                                             if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && kotlin.math.abs(dragX) >= swipeThreshold) {
                                                 visibleMonth = if (dragX < 0) visibleMonth.plusMonths(1) else visibleMonth.minusMonths(1)
+                                                changedMonth = true
                                             } else if (kotlin.math.abs(dragY) >= swipeThreshold) {
                                                 visibleMonth = if (dragY < 0) visibleMonth.plusYears(1) else visibleMonth.minusYears(1)
+                                                changedMonth = true
                                             }
+                                            if (changedMonth) performHaptic()
                                             dragX = 0f
                                             dragY = 0f
                                         },
@@ -345,12 +349,7 @@ internal fun DayThreadScreen(
             destination != screen -> stack = ArrayList(stack + destination)
         }
     }
-    val back: () -> Unit = {
-        if (stack.size > 1) {
-            performHaptic()
-            stack = ArrayList(stack.dropLast(1))
-        }
-    }
+    val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
     var sheet by rememberSaveable { mutableStateOf("") }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var quickTitle by rememberSaveable { mutableStateOf("") }
@@ -434,7 +433,7 @@ internal fun DayThreadScreen(
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
                 if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
-                    item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                    item { TextButton(onClick = { performHaptic(); back() }) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
                 }
                 when (kind) {
                     "Day thread" -> {
@@ -636,7 +635,7 @@ internal fun DayThreadScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text(
                                         "← FINISH THE DAY",
-                                        Modifier.clickable(onClick = back).padding(vertical = 6.dp),
+                                        Modifier.appHapticClickable { back() }.padding(vertical = 6.dp),
                                         color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp
                                     )
                                     Heading("Done Trail")
