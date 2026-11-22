@@ -213,7 +213,7 @@ internal fun DayThreadScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE  dd MMM yyyy")).uppercase(),
-                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
                                     Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -224,7 +224,7 @@ internal fun DayThreadScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+                                    Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
                                     Icon(Icons.Outlined.Layers, contentDescription = "Open Library", tint = Ink, modifier = Modifier.size(17.dp))
                                 }
                             }
