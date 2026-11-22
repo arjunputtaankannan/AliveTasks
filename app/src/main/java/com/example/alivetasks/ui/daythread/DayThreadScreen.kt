@@ -170,7 +170,9 @@ internal fun DayThreadScreen(
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding(),
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
-                if (kind != "Day thread" && kind != "Done Trail") item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                if (kind !in setOf("Day thread", "Done Trail", "Library", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
+                    item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                }
                 when (kind) {
                     "Day thread" -> {
                         val done = dayRows.size - pending.size

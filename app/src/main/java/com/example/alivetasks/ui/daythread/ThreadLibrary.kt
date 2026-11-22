@@ -1,18 +1,29 @@
 package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
@@ -20,7 +31,593 @@ import com.example.alivetasks.ui.text.NoteBodyKind
 import com.example.alivetasks.ui.text.noteRichText
 import com.example.alivetasks.ui.text.parseNoteBody
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import org.json.JSONArray
+
+private val FBorder = Color(0xffcad5e0)
+
+@Composable
+private fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).clickable(onClick = back), color = Muted,
+            fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+    Surface(modifier, color = Tile, shape = RoundedCornerShape(6.dp)) {
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            BasicTextField(value, onValueChange, modifier = Modifier.weight(1f), singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp),
+                decorationBox = { inner ->
+                    if (value.isEmpty()) Text(hint, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                    inner()
+                })
+        }
+    }
+}
+
+@Composable
+private fun LibraryTabs(values: List<String>, selected: String, choose: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        values.forEach { value ->
+            Surface(Modifier.weight(1f).height(40.dp).clickable { choose(value) },
+                color = if (value == selected) Accent else Tile, shape = RoundedCornerShape(5.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(value, color = if (value == selected) Color.White else Ink,
+                        fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
+    Surface(modifier.fillMaxWidth().height(48.dp).clickable(onClick = action), color = Ink, shape = RoundedCornerShape(6.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, color = Color.White, fontFamily = ManropeFamily, fontSize = 13.sp)
+        }
+    }
+}
+
+@Composable
+private fun LibrarySearchPrompt(onClick: () -> Unit) {
+    Surface(Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(6.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("Find a task, thought or project", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun LibraryCollectionRow(title: String, count: Int, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = open)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 78.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 14.sp)
+            }
+            Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
+        }
+        HorizontalDivider(color = FBorder)
+    }
+}
+
+@Composable
+private fun LibraryCollectionScreen(
+    kind: String, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
+    projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, deletedNotes: List<NoteWithRelatedNames>,
+    filters: CollectionFilter, visit: (String) -> Unit, back: () -> Unit,
+    complete: (TaskWithRelatedNames) -> Unit
+) {
+    var projectMenu by rememberSaveable { mutableStateOf(false) }
+    val title = if (kind == "All tasks") "All tasks" else kind
+    LibraryBack("← LIBRARY", back)
+    Spacer(Modifier.height(10.dp))
+    Heading(title)
+    Spacer(Modifier.height(14.dp))
+    if (kind == "All tasks") {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.weight(1f))
+            Surface(Modifier.size(44.dp).clickable { visit("Create task") }, color = Ink, shape = RoundedCornerShape(6.dp)) {
+                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "New task", tint = Color.White) }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
+    } else {
+        LibrarySearch(filters.query, { filters.query = it }, "Search ${if (kind == "Projects") projects.size else notes.size} ${kind.lowercase()}", Modifier.fillMaxWidth())
+        Spacer(Modifier.height(14.dp))
+        LibraryTabs(
+            if (kind == "Projects") listOf("All", "Active", "Done", "Archived") else listOf("All", "Favorites", "Archived"),
+            filters.selection
+        ) { filters.selection = it }
+    }
+    Spacer(Modifier.height(10.dp))
+
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
+                Modifier.clickable { pickDate(context, filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
+                color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
+            )
+            if (filters.date.isNotEmpty()) Text("  ×", Modifier.clickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
+        }
+        when (kind) {
+            "All tasks" -> {
+                val source = if (filters.selection == "Archived") deletedTasks else tasks
+                Text("${source.count { matchesTask(it, filters) }} records", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
+            }
+            "Projects" -> Text(if (filters.targetSort) "Sort: target ↑" else "Sort & filter ↗",
+                Modifier.clickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+            "Notes" -> {
+                Spacer(Modifier.width(8.dp))
+                Text(projects.find { it.project.id == filters.project }?.project?.name ?: "Project: all ⌄",
+                    Modifier.clickable { projectMenu = true }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                DropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; projectMenu = false })
+                projects.forEach { p -> DropdownMenuItem(text = { Text(p.project.name) }, onClick = { filters.project = p.project.id; projectMenu = false }) }
+            }
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+
+    when (kind) {
+        "All tasks" -> {
+            val source = if (filters.selection == "Archived") deletedTasks else tasks
+            val matches = source.filter { matchesTask(it, filters) }
+            val open = matches.filter { it.task.status != "Done" && filters.selection != "Done" }
+            val done = matches.filter { it.task.status == "Done" && filters.selection != "Open" }
+            if (open.isNotEmpty()) {
+                Caption("OPEN · ${open.size}")
+                Spacer(Modifier.height(4.dp))
+                open.forEach { LibraryTaskRow(it, isDone = false, open = { visit("Task/${it.task.id}") }, focus = { visit("Energy/${it.task.id}") }, complete = { complete(it) }) }
+            }
+            if (done.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Caption("COMPLETED · ${done.size}")
+                Spacer(Modifier.height(4.dp))
+                done.forEach { LibraryTaskRow(it, isDone = true, open = { visit("Task/${it.task.id}") }, focus = { visit("Task/${it.task.id}") }, complete = { complete(it) }) }
+            }
+            if (matches.isEmpty()) Text("No tasks match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+            if (filters.selection != "Archived" && deletedTasks.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text("${deletedTasks.size} archived tasks ↗", Modifier.clickable { filters.selection = "Archived" }, color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
+            }
+        }
+        "Projects" -> {
+            val matches = projects.filter { project ->
+                val archived = project.project.archivedAt != null
+                val completed = project.project.status.equals("DONE", true) || (project.totalTasks > 0 && project.completedTasks == project.totalTasks)
+                val statusMatches = when (filters.selection) {
+                    "Active" -> !archived && !completed
+                    "Done" -> !archived && completed
+                    "Archived" -> archived
+                    else -> true
+                }
+                statusMatches && project.project.name.contains(filters.query, true) &&
+                    (filters.date.isEmpty() || project.project.endDate == filters.date)
+            }
+            val sorted = if (filters.targetSort) matches.sortedBy { it.project.endDate ?: "9999" } else matches.sortedBy { it.project.name.lowercase() }
+            sorted.forEachIndexed { index, entry ->
+                ProjectCollectionRow(entry, index == sorted.lastIndex) { visit("Project/${entry.project.id}") }
+            }
+            if (matches.isEmpty()) Text("No projects match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp))
+            FPrimaryButton("+ New project") { visit("Create project") }
+        }
+        "Notes" -> {
+            val source = if (filters.selection == "Archived") deletedNotes else notes
+            val matches = source.filter { note ->
+                val isFavorite = note.note.isPinned
+                (filters.selection != "Favorites" || isFavorite) &&
+                    (filters.project.isEmpty() || note.note.projectId == filters.project) &&
+                    (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(note.note.lastEditedTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date) &&
+                    (filters.query.isBlank() || note.note.title.contains(filters.query, true) || (!note.note.isEncrypted && note.note.content.contains(filters.query, true)))
+            }.sortedByDescending { it.note.lastEditedTime }
+            matches.forEach { entry ->
+                NoteCollectionRow(entry, filters.selection == "Archived") { visit("Note/${entry.note.id}") }
+            }
+            if (matches.isEmpty()) Text("No notes match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+            Spacer(Modifier.height(18.dp))
+            FPrimaryButton("+ New note") { visit("Create note") }
+        }
+    }
+}
+
+private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter): Boolean {
+    val task = item.task
+    val dateMatch = filters.date.isEmpty() || task.dueStartDate?.let { start ->
+        start <= filters.date && filters.date <= (task.dueEndDate ?: start)
+    } == true
+    val statusMatch = when (filters.selection) {
+        "Open" -> task.status != "Done"
+        "Done" -> task.status == "Done"
+        else -> true
+    }
+    return task.taskName.contains(filters.query, true) && dateMatch && statusMatch
+}
+
+@Composable
+private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().heightIn(min = 74.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (isDone) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                if (isDone) "Completed" else "Mark complete", tint = if (isDone) Accent else Muted,
+                modifier = Modifier.size(20.dp).clickable(onClick = complete))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f).clickable(onClick = open), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(item.task.taskName, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${item.task.dueStartDate?.let(::shortDate) ?: "Waiting Room"} · ${item.projectName ?: "Personal"}", color = Muted,
+                    fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            Icon(if (isDone) Icons.Outlined.ChevronRight else Icons.Outlined.PlayArrow,
+                if (isDone) "Open task" else "Focus task", tint = Accent, modifier = Modifier.size(20.dp).clickable(onClick = if (isDone) open else focus))
+        }
+        HorizontalDivider(color = FBorder)
+    }
+}
+
+private fun shortDate(value: String): String = runCatching {
+    LocalDate.parse(value).format(DateTimeFormatter.ofPattern("MMM d"))
+}.getOrDefault(value)
+
+@Composable
+private fun ProjectCollectionRow(entry: ProjectWithStats, last: Boolean, open: () -> Unit) {
+    val tint = entry.project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
+    Row(Modifier.fillMaxWidth().heightIn(min = 88.dp).clickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(18.dp).height(70.dp), contentAlignment = Alignment.TopCenter) {
+            Canvas(Modifier.fillMaxSize()) {
+                if (!last) drawLine(FBorder, androidx.compose.ui.geometry.Offset(center.x, 8.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(center.x, size.height), 1.dp.toPx())
+            }
+            Spacer(Modifier.padding(top = 4.dp).size(12.dp).background(Paper, CircleShape).border(3.dp, tint, CircleShape))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(entry.project.name, color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val due = entry.project.endDate?.let { "Due ${shortDate(it)}" } ?: "No target date"
+            Text("${entry.completedTasks}/${entry.totalTasks} tasks · $due", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
+        }
+        Icon(Icons.Outlined.ArrowOutward, "Open project", tint = tint, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, open: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 14.dp)) {
+        Text(if (entry.note.isEncrypted) "Locked note" else entry.note.title.ifBlank { "Untitled" },
+            color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        val preview = if (entry.note.isEncrypted) "Encrypted on this device" else entry.note.content.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("> ")?.take(90).orEmpty()
+        if (preview.isNotBlank()) Text(preview, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        val context = entry.projectName ?: entry.taskName ?: "Personal"
+        val edited = runCatching {
+            java.time.Instant.ofEpochMilli(entry.note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("MMM d · HH:mm"))
+        }.getOrDefault("")
+        Text((if (archived) "Archived" else context) + " · " + edited, color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
+    }
+    HorizontalDivider(color = FBorder)
+}
+
+@Composable
+private fun ProjectDetailScreen(
+    entry: ProjectWithStats, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
+    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit
+) {
+    val project = entry.project
+    var menu by rememberSaveable { mutableStateOf(false) }
+    val milestones by vm.projectMilestones.collectAsStateWithLifecycle()
+    val projectMilestones = milestones.filter { it.projectId == project.id }.sortedBy { it.position }
+    val linkedTasks = tasks.filter { it.task.projectId == project.id && it.task.deletedAt == null }
+    val finished = linkedTasks.filter { it.task.status == "Done" }.sortedBy { it.task.completedAt ?: it.task.lastEditedTime }
+    val remaining = linkedTasks.filter { it.task.status != "Done" }
+    val current = remaining.firstOrNull { it.task.status.equals("In progress", true) }
+        ?: remaining.firstOrNull { it.task.dueStartDate == today.toString() }
+    val upcoming = remaining.filter { it.task.id != current?.task?.id }.sortedWith(
+        compareBy<TaskWithRelatedNames>({ it.task.dueStartDate ?: "9999" }, { it.task.startTime ?: "24:00" }, { it.task.createdTime })
+    )
+
+    LibraryBack("← PROJECTS", back) {
+        Box {
+            Text("•••", Modifier.clickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Edit project") }, onClick = { menu = false; visit("Edit project/${project.id}") })
+                DropdownMenuItem(text = { Text(if (project.archivedAt == null) "Archive project" else "Restore project") }, onClick = {
+                    vm.updateProject(project.copy(archivedAt = if (project.archivedAt == null) System.currentTimeMillis() else null))
+                    menu = false
+                    back()
+                })
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Heading(project.name)
+    Spacer(Modifier.height(5.dp))
+    project.description?.takeIf(String::isNotBlank)?.let {
+        Text(it, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
+        Spacer(Modifier.height(10.dp))
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("${entry.completedTasks} / ${entry.totalTasks} tasks complete", Modifier.weight(1f), color = Accent,
+            fontFamily = ManropeFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        project.endDate?.let { Text("Due ${shortDate(it)}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 8.sp) }
+    }
+    Spacer(Modifier.height(7.dp))
+    Meter(entry.completedTasks, entry.totalTasks)
+    if (projectMilestones.isNotEmpty()) {
+        Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Caption(projectMilestones.first().title.uppercase())
+            Spacer(Modifier.weight(1f))
+            Text("Date order⌄", color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
+        }
+        projectMilestones.forEach { milestone ->
+            Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (milestone.completedAt != null) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    null, tint = if (milestone.completedAt != null) Accent else Muted, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(milestone.title, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+                milestone.plannedAt?.let { Caption(shortDate(it)) }
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    finished.forEach { ProjectWorkRow(it, "DONE · ${it.task.completedAt?.let(::shortTimestamp) ?: shortDate(it.task.dueEndDate ?: today.toString())}", Accent, true,
+        estimateMinutes = plan.estimateOrNull(it.task.id), noteCount = notes.count { note -> it.task.id in note.note.links() },
+        open = { visit("Task/${it.task.id}") }) }
+    current?.let { entryTask ->
+        ProjectWorkRow(entryTask, "YOU ARE HERE · TODAY", Accent, true,
+            estimateMinutes = plan.estimateOrNull(entryTask.task.id), noteCount = notes.count { note -> entryTask.task.id in note.note.links() },
+            open = { visit("Task/${entryTask.task.id}") }, focus = { visit("Energy/${entryTask.task.id}") })
+    }
+    upcoming.forEach { entryTask ->
+        val date = entryTask.task.dueStartDate?.let(::shortDate) ?: "UNSCHEDULED"
+        ProjectWorkRow(entryTask, "UP NEXT · $date", Muted, false,
+            estimateMinutes = plan.estimateOrNull(entryTask.task.id), noteCount = notes.count { note -> entryTask.task.id in note.note.links() },
+            open = { visit("Task/${entryTask.task.id}") }, focus = { visit("Energy/${entryTask.task.id}") })
+    }
+    if (linkedTasks.isEmpty()) Text("No project tasks yet.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+    val projectNotes = notes.filter { it.note.projectId == project.id }
+    if (projectNotes.isNotEmpty()) {
+        Spacer(Modifier.height(18.dp))
+        HorizontalDivider(color = FBorder)
+        Spacer(Modifier.height(12.dp))
+        Caption("PROJECT NOTES · ${projectNotes.size}")
+        Spacer(Modifier.height(6.dp))
+        Text(projectNotes.joinToString(" · ") { it.note.title.ifBlank { "Untitled" } } + "  ↗",
+            Modifier.clickable { visit("Note/${projectNotes.first().note.id}") }, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+    }
+    Spacer(Modifier.height(20.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FActionButton("+ Task", Modifier.weight(1f)) { visit("Create project task/${project.id}") }
+        FActionButton("+ Note", Modifier.weight(1f)) { visit("Create project note/${project.id}") }
+    }
+}
+
+@Composable
+private fun ProjectWorkRow(
+    item: TaskWithRelatedNames,
+    label: String,
+    color: Color,
+    emphasized: Boolean,
+    estimateMinutes: Int?,
+    noteCount: Int,
+    open: () -> Unit,
+    focus: () -> Unit = open
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).clickable(onClick = open), verticalAlignment = Alignment.Top) {
+        Box(Modifier.width(18.dp).height(78.dp), contentAlignment = Alignment.TopCenter) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawLine(FBorder, androidx.compose.ui.geometry.Offset(center.x, 10.dp.toPx()),
+                    androidx.compose.ui.geometry.Offset(center.x, size.height), 1.dp.toPx())
+            }
+            Spacer(Modifier.padding(top = 4.dp).size(if (emphasized) 14.dp else 11.dp)
+                .background(Paper, CircleShape).border(if (emphasized) 3.dp else 2.dp, color, CircleShape))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, color = if (emphasized) Accent else Muted, fontFamily = ManropeFamily, fontSize = 8.sp, fontWeight = FontWeight.Medium)
+            Text(item.task.taskName, color = if (item.task.status == "Done") Muted else Ink, fontFamily = ManropeFamily,
+                fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp)
+            val details = buildList {
+                estimateMinutes?.let { add("$it min") }
+                if (noteCount > 0) add("$noteCount ${if (noteCount == 1) "note" else "notes"}")
+            }.joinToString(" · ")
+            if (details.isNotEmpty()) Text("$details ↗", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
+        }
+        if (item.task.status != "Done") Text("▷ Focus", Modifier.clickable(onClick = focus).padding(top = 22.dp), color = Accent, fontFamily = ManropeFamily, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
+    Surface(modifier.height(48.dp).clickable(onClick = action), color = if (primary) Ink else Tile, shape = RoundedCornerShape(6.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) Color.White else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
+    }
+}
+
+@Composable
+private fun TaskDetailScreen(
+    item: TaskWithRelatedNames, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
+    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, complete: () -> Unit
+) {
+    val task = item.task
+    var menu by rememberSaveable { mutableStateOf(false) }
+    val scheduled = tasks.filter { candidate ->
+        candidate.task.status != "Done" && candidate.task.dueStartDate?.let { start ->
+            start <= today.toString() && today.toString() <= (candidate.task.dueEndDate ?: start)
+        } == true
+    }.sortedWith(compareBy({ plan.order.indexOf(it.task.id).let { index -> if (index < 0) Int.MAX_VALUE else index } }, { it.task.startTime ?: "24:00" }))
+    val isEssential = scheduled.firstOrNull()?.task?.id == task.id
+    val dateLabel = task.dueStartDate?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(it) } ?: "WAITING ROOM"
+    val eyebrow = listOfNotNull(dateLabel, task.startTime, if (isEssential) "ESSENTIAL" else null).joinToString(" · ").uppercase()
+    val linked = notes.filter { task.id in it.note.links() }
+
+    LibraryBack("← BACK TO YOUR WORK", back) {
+        Box {
+            Text("•••", Modifier.clickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Edit task") }, onClick = { menu = false; visit("Edit task/${task.id}") })
+                DropdownMenuItem(text = { Text(if (task.deletedAt != null) "Restore task" else "Archive task") }, onClick = {
+                    if (task.deletedAt != null) vm.restoreTask(task.id) else vm.deleteTask(task.id)
+                    menu = false
+                })
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Text(eyebrow, color = Accent, fontFamily = ManropeFamily, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+    Spacer(Modifier.height(14.dp))
+    Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
+    if (item.projectName != null && task.projectId != null) {
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().height(40.dp).clickable { visit("Project/${task.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(9.dp))
+            Text(item.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
+            Spacer(Modifier.width(5.dp))
+            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    FDetailField("SCHEDULE", listOfNotNull(task.dueStartDate?.let(::shortDate), task.startTime).joinToString(" · ").ifBlank { "Unscheduled" }) { visit("Edit task/${task.id}") }
+    FDetailField("ESTIMATE", plan.estimateOrNull(task.id)?.let { "$it minutes" } ?: "Add estimate") { visit("Edit task/${task.id}") }
+    FDetailField("PRIORITY", if (isEssential) "Today’s essential" else "${task.priority} priority") { visit("Edit task/${task.id}") }
+    task.taskDescription?.takeIf(String::isNotBlank)?.let {
+        Spacer(Modifier.height(20.dp))
+        Text(it, color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 19.sp)
+    }
+    if (task.subtasks.isNotEmpty()) {
+        Spacer(Modifier.height(20.dp))
+        Caption("SMALL STEPS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
+        Spacer(Modifier.height(7.dp))
+        task.subtasks.forEach { subtask ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).clickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (subtask.isDone) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null,
+                    tint = if (subtask.isDone) Accent else Muted, modifier = Modifier.size(19.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+            }
+        }
+    }
+    if (linked.isNotEmpty()) {
+        Spacer(Modifier.height(20.dp))
+        Caption("LINKED NOTES · ${linked.size}")
+        Spacer(Modifier.height(6.dp))
+        linked.forEach { linkedNote ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
+                Text(linkedNote.note.title.ifBlank { "Untitled note" }, Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
+                Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
+        FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
+    }
+    Spacer(Modifier.height(14.dp))
+    Text("Created ${shortTimestamp(task.createdTime)} · Edited ${detailTimestamp(task.lastEditedTime, today)}", color = Muted,
+        fontFamily = ManropeFamily, fontSize = 9.sp)
+}
+
+private fun detailTimestamp(value: Long, today: LocalDate): String = runCatching {
+    val local = java.time.Instant.ofEpochMilli(value).atZone(java.time.ZoneId.systemDefault())
+    val date = local.toLocalDate()
+    val prefix = if (date == today) "today" else date.format(DateTimeFormatter.ofPattern("MMM d"))
+    "$prefix, ${local.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+}.getOrDefault("")
+
+@Composable
+private fun FDetailField(label: String, value: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(42.dp).clickable(onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
+        Text("$value ⌄", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    HorizontalDivider(color = FBorder)
+}
+
+@Composable
+private fun NoteDetailScreen(
+    entry: NoteWithRelatedNames, tasks: List<TaskWithRelatedNames>, today: LocalDate,
+    vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit
+) {
+    val note = entry.note
+    var menu by rememberSaveable { mutableStateOf(false) }
+    LibraryBack("← BACK TO YOUR WORK", back) {
+        Box {
+            Text("•••", Modifier.clickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Edit note") }, onClick = { menu = false; visit("Edit note/${note.id}") })
+                DropdownMenuItem(text = { Text(if (note.isPinned) "Remove favorite" else "Add favorite") }, onClick = {
+                    vm.toggleNotePinned(note.id, !note.isPinned); menu = false
+                })
+                if (note.deletedAt != null) DropdownMenuItem(text = { Text("Restore note") }, onClick = { vm.restoreNote(note.id); menu = false })
+            }
+        }
+    }
+    if (note.isEncrypted) {
+        Spacer(Modifier.height(18.dp))
+        Heading("Locked note")
+        Text("This note is encrypted on this device.", color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+        return
+    }
+    val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
+    val editedLabel = if (edited.toLocalDate() == today) "TODAY" else edited.format(DateTimeFormatter.ofPattern("MMM d")).uppercase()
+    Spacer(Modifier.height(5.dp))
+    Caption("NOTE · EDITED $editedLabel, ${edited.format(DateTimeFormatter.ofPattern("HH:mm"))}")
+    Spacer(Modifier.height(12.dp))
+    Text(note.title.ifBlank { "Untitled" }, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
+    if (entry.projectName != null && note.projectId != null) {
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).clickable { visit("Project/${note.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(entry.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
+        }
+    }
+    val linkedTasks = tasks.filter { it.task.id in note.links() }
+    linkedTasks.forEach { linked ->
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { visit("Task/${linked.task.id}") }, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircle, null, tint = Accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(linked.task.taskName, Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
+            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    NoteBlocks(note.content)
+    Spacer(Modifier.height(18.dp))
+    FPrimaryButton("Edit note") { visit("Edit note/${note.id}") }
+    Spacer(Modifier.height(12.dp))
+    Text("Created ${shortTimestamp(note.createdTime)} · Saved on this device", color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
+}
+
+private fun shortTimestamp(value: Long): String = runCatching {
+    java.time.Instant.ofEpochMilli(value).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d"))
+}.getOrDefault("")
 
 internal fun Note.links(): Set<String> = buildSet {
     taskId?.let(::add)
@@ -37,58 +634,114 @@ private fun LazyListScope.noteRows(notes: List<NoteWithRelatedNames>, visit: (St
 }
 
 @Composable
-private fun HabitWeek(habits: List<Habit>, today: LocalDate, plan: DayPlan, toggle: (Habit) -> Unit, add: (String) -> Unit, update: (Habit) -> Unit) {
-    var offset by rememberSaveable { mutableIntStateOf(0) }
-    var name by rememberSaveable { mutableStateOf("") }
-    val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(offset.toLong())
-    CommandStrip {
-        Command("← Week") { offset-- }
-        Caption(monday.toString())
-        if (offset < 0) Command("Next →") { offset++ }
-    }
+private fun HabitHistoryScreen(
+    habits: List<Habit>, today: LocalDate, plan: DayPlan, toggle: (Habit) -> Unit,
+    add: (String) -> Unit, update: (Habit) -> Unit, back: () -> Unit
+) {
+    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var archivedView by rememberSaveable { mutableStateOf(false) }
-    CommandStrip { Command("Active", !archivedView) { archivedView = false }; Command("Archived", archivedView) { archivedView = true } }
-    val visibleHabits = habits.filter { (it.archivedAt != null) == archivedView }
-    var editHabit by rememberSaveable { mutableStateOf<String?>(null) }
+    var newHabit by rememberSaveable { mutableStateOf(false) }
+    var newName by rememberSaveable { mutableStateOf("") }
+    var editHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var editDate by rememberSaveable { mutableStateOf("") }
-    visibleHabits.forEach { habit ->
-        val dates = plan.history(habit)
-        Record(habit.name, "${habit.streak} day streak · Personal best ${habit.maximumStreak}") {
-            editDate = today.toString()
-            editHabit = habit.id
+    val context = LocalContext.current
+    val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(weekOffset.toLong())
+    val sunday = monday.plusDays(6)
+    val visible = habits.filter { (it.archivedAt != null) == archivedView }
+
+    LibraryBack("← LIBRARY", back)
+    Spacer(Modifier.height(10.dp))
+    Heading("Habits")
+    Spacer(Modifier.height(5.dp))
+    Text("${habits.count { it.archivedAt == null }} active rituals · Every check-in kept", color = Muted,
+        fontFamily = ManropeFamily, fontSize = 12.sp)
+    Spacer(Modifier.height(22.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
+        Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
+            Modifier.weight(1f).clickable { pickDate(context, monday) { picked ->
+                weekOffset = java.time.temporal.ChronoUnit.WEEKS.between(today.minusDays(today.dayOfWeek.value - 1L), picked.minusDays(picked.dayOfWeek.value - 1L)).toInt()
+            } }, color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
+        IconButton(onClick = { if (weekOffset < 0) weekOffset++ }) {
+            Icon(Icons.Outlined.KeyboardArrowRight, "Next week", tint = if (weekOffset < 0) Muted else Tile)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (i in 0L..6L) {
-                val date = monday.plusDays(i)
-                val checked = date.toString() in dates
-                Box(Modifier.weight(1f).height(48.dp)
-                    .background(if (checked) Accent else Tile, RoundedCornerShape(5.dp))
-                    .clickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
-                        editDate = date.toString()
-                        editHabit = habit.id
-                    }, contentAlignment = Alignment.Center) {
-                    Text(date.dayOfWeek.name.take(1) + if (checked) " ✓" else "", color = if (checked) Color.White else Ink)
-                }
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        (0L..6L).forEach { dayIndex ->
+            val date = monday.plusDays(dayIndex)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("${date.dayOfWeek.name.take(1)} ${date.dayOfMonth}", color = if (date == today) Accent else Muted,
+                    fontFamily = PlexMonoFamily, fontSize = 8.sp, maxLines = 1)
             }
         }
     }
-    val inspected = habits.find { it.id == editHabit }
-    if (inspected != null) {
-        val checked = editDate in plan.history(inspected)
-        AlertDialog(onDismissRequest = { editHabit = null }, title = { Text(inspected.name) },
+    Spacer(Modifier.height(10.dp))
+    visible.forEach { habit ->
+        val dates = plan.history(habit)
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(habit.name, Modifier.weight(1f).clickable { editHabitId = habit.id; editDate = today.toString() },
+                color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text("${habit.streak} day streak ↗", Modifier.clickable { editHabitId = habit.id; editDate = today.toString() },
+                color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (0L..6L).forEach { dayIndex ->
+                val date = monday.plusDays(dayIndex)
+                val checked = date.toString() in dates
+                val outlinedToday = date == today && !checked
+                Box(Modifier.weight(1f).height(42.dp)
+                    .background(if (checked) Accent else Tile, RoundedCornerShape(5.dp))
+                    .then(if (outlinedToday) Modifier.border(1.dp, Accent, RoundedCornerShape(5.dp)) else Modifier)
+                    .clickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
+                        if (date == today) toggle(habit)
+                        else { editDate = date.toString(); editHabitId = habit.id }
+                    }, contentAlignment = Alignment.Center) {
+                    Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) Color.White else Accent,
+                        fontFamily = ManropeFamily, fontSize = 16.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+    if (visible.isEmpty()) Text(if (archivedView) "No archived habits." else "No habits yet.", color = Muted,
+        fontFamily = ManropeFamily, fontSize = 12.sp)
+    Spacer(Modifier.height(6.dp))
+    Text("Blue = checked in · Outline = today\nFuture dates stay empty. Tap a day to inspect.", color = Muted,
+        fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 14.sp)
+    Spacer(Modifier.height(18.dp))
+    FPrimaryButton(if (archivedView) "Active habits" else if (newHabit) "Save new habit" else "+ New habit") {
+        if (archivedView) archivedView = false
+        else if (!newHabit) newHabit = true
+        else if (newName.isNotBlank()) { add(newName.trim()); newName = ""; newHabit = false }
+    }
+    if (newHabit && !archivedView) {
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("Habit name") }, singleLine = true)
+    }
+    Spacer(Modifier.height(14.dp))
+    Text(if (archivedView) "← Active habits" else "Archived habits ↗", Modifier.clickable { archivedView = !archivedView },
+        color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
+
+    val edited = habits.find { it.id == editHabitId }
+    if (edited != null) {
+        val checked = editDate in plan.history(edited)
+        AlertDialog(onDismissRequest = { editHabitId = null }, title = { Text(edited.name) },
             text = { Text("$editDate · " + if (checked) "Checked in" else "No recorded check-in") },
             confirmButton = { TextButton(onClick = {
-                update(plan.reviseHistory(inspected, LocalDate.parse(editDate)))
-                editHabit = null
+                if (editDate == today.toString()) toggle(edited)
+                else update(plan.reviseHistory(edited, LocalDate.parse(editDate)))
+                editHabitId = null
             }) { Text(if (checked) "Undo check-in" else "Check in") } },
-            dismissButton = { TextButton(onClick = { editHabit = null }) { Text("Close") } })
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { update(edited.copy(archivedAt = if (archivedView) null else System.currentTimeMillis())); editHabitId = null }) {
+                        Text(if (archivedView) "Restore" else "Archive")
+                    }
+                    TextButton(onClick = { editHabitId = null }) { Text("Close") }
+                }
+            })
     }
-    if (visibleHabits.isEmpty()) Caption(if (archivedView) "No archived habits." else "No habits yet.")
-    visibleHabits.forEach { habit ->
-        Command(if (archivedView) "Restore ${habit.name}" else "Archive ${habit.name}") { update(habit.copy(archivedAt = if (archivedView) null else System.currentTimeMillis())) }
-    }
-    if (!archivedView) OutlinedTextField(name, { name = it }, label = { Text("New ritual") }, singleLine = true)
-    if (!archivedView && name.isNotBlank()) Command("Add ritual", true) { add(name.trim()); name = "" }
 }
 
 internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
@@ -100,9 +753,25 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
     val note = (notes.notes + deletedNotes).find { it.note.id == id }
     when (kind) {
         "Library" -> {
-            item { Heading("Library"); Caption("Everything you’ve kept."); Command("Find a task, thought or project") { visit("Search") } }
-            listOf("All tasks" to tasks.size, "Habits" to habits.size, "Projects" to projects.size, "Notes" to notes.notes.size).forEach { (title, count) ->
-                item { Record(title, "$count records  ↗") { visit(title) } }
+            item {
+                Column(Modifier.fillMaxWidth()) {
+                    LibraryBack("← DAY THREAD", back)
+                    Spacer(Modifier.height(12.dp))
+                    Heading("Library")
+                    Spacer(Modifier.height(7.dp))
+                    Text("Everything you’ve kept.\nNot just what’s on today.", color = Muted,
+                        fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(20.dp))
+                    LibrarySearchPrompt { visit("Search") }
+                    Spacer(Modifier.height(30.dp))
+                    LibraryCollectionRow("Tasks", tasks.size, "Open, completed and archived", Icons.Outlined.Checklist) { visit("All tasks") }
+                    LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", Icons.Outlined.Replay) { visit("Habits") }
+                    LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", Icons.Outlined.Layers) { visit("Projects") }
+                    LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", Icons.Outlined.EditNote) { visit("Notes") }
+                    Spacer(Modifier.height(18.dp))
+                    Text("Each collection includes its own date and status filters.\nNothing disappears when the day ends.",
+                        color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, lineHeight = 16.sp)
+                }
             }
         }
         "Search" -> item { ThreadSearch(tasks, projects, notes.notes, habits, visit) }
@@ -113,11 +782,13 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 initialProjectId = if (kind == "Create project task") id else if (kind == "Edit task") task?.task?.projectId else null,
                 projects = projects,
                 today = today,
+                plan = plan,
                 vm = vm,
                 onSaved = { back() }
             )
         }
-        "Create project" -> item { ProjectDraftScreen(projects = projects, vm = vm, onSaved = { back() }) }
+        "Create project" -> item { ProjectDraftScreen(project = null, vm = vm, onSaved = { back() }) }
+        "Edit project" -> project?.let { entry -> item { ProjectDraftScreen(project = entry.project, vm = vm, onSaved = { back() }) } }
         "Create note", "Create project note", "Edit note" -> item {
             NoteDraftScreen(
                 note = if (kind == "Edit note") note else null,
@@ -126,56 +797,19 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 onSaved = { back() }
             )
         }
-        "Habits" -> item { Heading("Habits"); HabitWeek(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit) }
-        "All tasks", "Projects", "Notes" -> collections(kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters,
-            visit)
-        "Project" -> if (project != null) {
-            item {
-                Heading(project.project.name)
-                project.project.description?.let { Text(it, color = Ink) }
-                Caption("${project.completedTasks}/${project.totalTasks} tasks complete")
-                Meter(project.completedTasks, project.totalTasks)
-                val milestones by vm.projectMilestones.collectAsStateWithLifecycle()
-                milestones.filter { it.projectId == id }.sortedBy { it.position }.forEach { Caption(it.title + "   " + (it.plannedAt ?: "")) }
-            }
-            items(tasks.filter { it.task.projectId == id }.sortedWith(compareBy<TaskWithRelatedNames>({ if (it.task.status == "Done") 0 else if (it.task.status == "IN_PROGRESS") 1 else 2 }, { if (it.task.status == "Done") -(it.task.completedAt ?: 0L) else 0L }, { it.task.dueStartDate ?: "9999" })), key = { it.task.id }) { row(it) }
-            noteRows(notes.notes.filter { it.note.projectId == id }, visit)
-            item { CommandStrip { Command("+ Task") { visit("Create project task/$id") }; Command("+ Note") { visit("Create project note/$id") } } }
+        "Habits" -> item { HabitHistoryScreen(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit, back) }
+        "All tasks", "Projects", "Notes" -> item {
+            LibraryCollectionScreen(kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back, complete)
         }
-        "Task" -> if (task != null) {
-            item {
-                Caption(task.task.dueStartDate ?: "WAITING ROOM")
-                if (task.task.deletedAt != null) Command("Restore task", true) { vm.restoreTask(id) }
-                Heading(task.task.taskName)
-                task.task.projectId?.let { pid -> Command(task.projectName ?: "Project") { visit("Project/$pid") } }
-                Record(task.task.priority + " priority", "Task settings ↗") { visit("Edit task/$id") }
-                Caption(plan.estimateOrNull(id)?.let { "$it min" } ?: "Estimate needed")
-                task.task.taskDescription?.let { Text(it, color = Ink) }
-                task.task.subtasks.forEach { step -> Record((if (step.isDone) "✓  " else "○  ") + step.title, "") { vm.toggleSubtaskCompletion(id, step.id) } }
-            }
-            noteRows(notes.notes.filter { id in it.note.links() }, visit)
-            item { CommandStrip {
-                if (task.task.status != "Done") Command("Start focus", true) { visit("Energy/$id") }
-                Command(if (task.task.status == "Done") "Reopen" else "Mark done") { complete(task) }
-                Command("Edit") { visit("Edit task/$id") }
-            } }
-        }
-        "Note" -> if (note != null) item {
-            if (note.note.deletedAt != null) Command("Restore note", true) { vm.restoreNote(id) }
-            if (note.note.isEncrypted) {
-                Heading("Locked note")
-                Caption("This note is encrypted on this device.")
-            } else {
-                Heading(note.note.title.ifBlank { "Untitled" })
-                note.note.projectId?.let { Command(note.projectName ?: "Project") { visit("Project/$it") } }
-                val linked = note.note.links()
-                tasks.filter { it.task.id in linked }.forEach { Record(it.task.taskName, "Linked task ↗") { visit("Task/${it.task.id}") } }
-                Text(note.note.content.lineSequence().take(2).joinToString(" ").take(140), color = Muted)
-                NoteBlocks(note.note.content)
-                Caption("Edited " + java.time.Instant.ofEpochMilli(note.note.lastEditedTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
-                Command("Edit note", true) { visit("Edit note/$id") }
-            }
-        }
+        "Project" -> project?.let { entry -> item {
+            ProjectDetailScreen(entry, tasks, notes.notes, today, plan, vm, visit, back)
+        } }
+        "Task" -> task?.let { entry -> item {
+            TaskDetailScreen(entry, tasks, notes.notes, today, plan, vm, visit, back) { complete(entry) }
+        } }
+        "Note" -> note?.let { entry -> item {
+            NoteDetailScreen(entry, tasks, today, vm, visit, back)
+        } }
         "Schedule" -> if (task != null) item {
             val context = LocalContext.current
             val original = task.task
@@ -220,6 +854,7 @@ private fun TaskDraftScreen(
     initialProjectId: String?,
     projects: List<ProjectWithStats>,
     today: LocalDate,
+    plan: DayPlan,
     vm: MainViewModel,
     onSaved: () -> Unit
 ) {
@@ -230,6 +865,8 @@ private fun TaskDraftScreen(
     var date by rememberSaveable(original?.id, initialDate) { mutableStateOf(initialDate ?: original?.dueStartDate) }
     var projectId by rememberSaveable(original?.id, initialProjectId) { mutableStateOf(initialProjectId) }
     var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: "Medium") }
+    var startTime by rememberSaveable(original?.id) { mutableStateOf(original?.startTime.orEmpty()) }
+    var estimate by rememberSaveable(original?.id) { mutableStateOf(original?.id?.let(plan::estimateOrNull)?.toString().orEmpty()) }
     Heading(if (original == null) "A task, captured." else "Task details")
     OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true)
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2)
@@ -238,6 +875,11 @@ private fun TaskDraftScreen(
         Command(date ?: "Waiting Room", date == null) { date = null }
         Command("Today") { date = today.toString() }
         Command("Choose date") { pickDate(context, date?.let(LocalDate::parse) ?: today) { date = it.toString() } }
+    }
+    OutlinedTextField(startTime, { startTime = it }, Modifier.fillMaxWidth(), label = { Text("Start time (HH:mm, optional)") }, singleLine = true)
+    if (original != null) {
+        OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
+            label = { Text("Estimate in minutes") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     }
     Caption("PROJECT")
     CommandStrip {
@@ -254,26 +896,31 @@ private fun TaskDraftScreen(
             else vm.updateTask(original, title.trim(), description.trim().ifBlank { null }, date,
                 if (date == original.dueStartDate) original.dueEndDate else date,
                 projectId, priority, original.subtasksJson, original.reminderTimeMillis,
-                original.reminderMode, original.startTime, original.endTime, original.recurrenceRule)
+                original.reminderMode, startTime.trim().ifBlank { null }, original.endTime, original.recurrenceRule)
+            if (original != null && estimate.isNotBlank()) plan.allocate(original.id, estimate.toIntOrNull()?.coerceAtLeast(1) ?: plan.estimate(original.id))
             onSaved()
         }
     }
 }
 
 @Composable
-private fun ProjectDraftScreen(projects: List<ProjectWithStats>, vm: MainViewModel, onSaved: () -> Unit) {
-    var name by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var targetDate by rememberSaveable { mutableStateOf<String?>(null) }
+private fun ProjectDraftScreen(project: Project?, vm: MainViewModel, onSaved: () -> Unit) {
+    var name by rememberSaveable(project?.id) { mutableStateOf(project?.name.orEmpty()) }
+    var description by rememberSaveable(project?.id) { mutableStateOf(project?.description.orEmpty()) }
+    var targetDate by rememberSaveable(project?.id) { mutableStateOf(project?.endDate) }
     val context = LocalContext.current
-    Heading("A project to work through.")
+    Heading(if (project == null) "A project to work through." else "Project details")
     OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project name") }, singleLine = true)
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
     Command("Target: ${targetDate ?: "Choose date"}") {
         pickDate(context, targetDate?.let(LocalDate::parse) ?: LocalDate.now()) { targetDate = it.toString() }
     }
-    Command("Create project", true) {
-        if (name.isNotBlank()) { vm.createProject(name.trim(), description.trim().ifBlank { null }, endDate = targetDate); onSaved() }
+    Command(if (project == null) "Create project" else "Save project", true) {
+        if (name.isNotBlank()) {
+            if (project == null) vm.createProject(name.trim(), description.trim().ifBlank { null }, endDate = targetDate)
+            else vm.updateProject(project.copy(name = name.trim(), description = description.trim().ifBlank { null }, endDate = targetDate, lastEditedTime = System.currentTimeMillis()))
+            onSaved()
+        }
     }
 }
 
@@ -308,13 +955,44 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
 @Composable
 private fun NoteBlocks(content: String) {
     remember(content) { parseNoteBody(content) }.forEach { block ->
+        val bodyText = cleanLegacyNoteText(block.text)
         when (block.kind) {
             NoteBodyKind.DIVIDER -> HorizontalDivider()
-            NoteBodyKind.CHECKLIST -> Text((if (block.checked) "☑ " else "☐ ") + block.text, color = Ink)
-            NoteBodyKind.HEADING -> Heading(block.text)
-            else -> Text(noteRichText(block.text, Accent), color = Ink)
+            NoteBodyKind.CHECKLIST -> Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (block.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null,
+                    tint = if (block.checked) Accent else Muted, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(9.dp))
+                Text(noteRichText(bodyText, Accent), color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
+            }
+            NoteBodyKind.HEADING -> Text(bodyText, color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            NoteBodyKind.QUOTE -> Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(3.dp).heightIn(min = 44.dp).background(Accent))
+                Text("“$bodyText”", Modifier.padding(start = 12.dp, top = 5.dp, bottom = 5.dp),
+                    color = Muted, fontFamily = ManropeFamily, fontSize = 17.sp, lineHeight = 23.sp)
+            }
+            NoteBodyKind.BULLET -> Text("•  $bodyText", color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+            NoteBodyKind.CODE -> Surface(color = Tile, shape = RoundedCornerShape(5.dp)) {
+                Text(bodyText, Modifier.fillMaxWidth().padding(12.dp), color = Ink, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+            }
+            NoteBodyKind.IMAGE -> Text("▧  ${bodyText.ifBlank { "Image" }}", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+            NoteBodyKind.LINK -> Text(bodyText, color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
+            NoteBodyKind.PARAGRAPH -> Text(noteRichText(bodyText, Accent), color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
+}
+
+private fun cleanLegacyNoteText(source: String): String {
+    val damagedMedia = Regex("(?i)!?\\[image|content://|image%3a").find(source)
+    val readable = if (damagedMedia != null) {
+        source.substring(0, damagedMedia.range.first).trimEnd() + "  ▧ Image"
+    } else source
+    return readable
+        .replace(Regex("\\*([^*]+)-\\*\\*([^*]+)\\*")) { "${it.groupValues[1]}-${it.groupValues[2]}" }
+        .replace("*", "")
+        .replace(Regex("(?i)\\.xid]?[ \\t]*"), "")
+        .replace(Regex("\\s*\\[\\s*]\\s*"), " ")
+        .replace(Regex("[ \\t]{2,}"), " ")
+        .trim()
 }
 
 internal class CollectionFilter(query: String = "", selection: String = "All", date: String = "", project: String = "") {
