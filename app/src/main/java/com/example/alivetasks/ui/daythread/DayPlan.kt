@@ -85,9 +85,16 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         private set
     var duration by mutableLongStateOf(prefs.getLong("focus.duration", 0))
         private set
+    var energy by mutableStateOf(prefs.getString("focus.energy", "Steady") ?: "Steady")
+        private set
     fun left(now: Long) = if (deadline == 0L) remaining else (deadline - now).coerceAtLeast(0)
-    fun start(id: String, minutes: Int) {
+    fun selectEnergy(value: String) {
+        energy = value
+        prefs.edit().putString("focus.energy", value).apply()
+    }
+    fun start(id: String, minutes: Int, energyChoice: String? = null) {
         taskId = id
+        energyChoice?.let(::selectEnergy)
         duration = minutes * 60_000L
         remaining = duration
         resume()
@@ -109,6 +116,7 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
     }
     private fun save() {
         prefs.edit().putString("focus.task", taskId).putLong("focus.end", deadline)
-            .putLong("focus.left", remaining).putLong("focus.duration", duration).apply()
+            .putLong("focus.left", remaining).putLong("focus.duration", duration)
+            .putString("focus.energy", energy).apply()
     }
 }

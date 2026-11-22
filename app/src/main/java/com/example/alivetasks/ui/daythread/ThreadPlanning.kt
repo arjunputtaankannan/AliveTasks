@@ -45,14 +45,14 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
 
 @Composable
 internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, energy: Boolean, details: () -> Unit) {
-    var minutes by rememberSaveable(item.task.id) { mutableIntStateOf(20) }
+    var minutes by rememberSaveable(item.task.id, energy) { mutableIntStateOf(if (energy) energyMinutes(timer.energy) else 20) }
     val active = timer.taskId == item.task.id
     val left = if (active) timer.left(now) else minutes * 60_000L
     Heading(if (!energy) "Focus Deck" else if (active) "Stay with one thing." else "Find your focus.")
     Box(Modifier.fillMaxWidth().height(255.dp), contentAlignment = Alignment.Center) {
         val ring = androidx.compose.foundation.shape.CircleShape
         if (energy) {
-            val fraction = if (active) 1f - left.toFloat() / timer.duration else minutes / 45f
+            val fraction = energyFraction(timer.energy)
             Canvas(Modifier.size(224.dp)) {
                 val radius = size.minDimension * .46f
                 for (i in 0..32) {
@@ -77,19 +77,37 @@ internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long
     Caption(item.projectName ?: "PERSONAL")
     Heading(item.task.taskName)
     Command("Task details & notes ↗", action = details)
+    if (energy) EnergyChoices(timer.energy) { label ->
+        timer.selectEnergy(label)
+        if (!active) minutes = energyMinutes(label)
+    }
     if (active) {
         Command(if (timer.deadline == 0L) "Resume session" else "Pause session", true) {
             if (timer.deadline == 0L) timer.resume() else timer.pause()
         }
         Command("End session", action = timer::end)
     } else if (timer.taskId == null) {
-        CommandStrip { listOf(10 to "Light", 20 to "Steady", 45 to "Deep").forEach { (value, label) ->
-            Command("$label · $value", minutes == value) { minutes = value }
+        if (!energy) CommandStrip { listOf(15, 25, 45).forEach { value ->
+            Command("$value min", minutes == value) { minutes = value }
         } }
-        Command("▷  Start $minutes-minute session", true) { timer.start(item.task.id, minutes) }
+        Command("▷  Start $minutes-minute session", true) {
+            timer.start(item.task.id, minutes, if (energy) timer.energy else null)
+        }
     } else {
         Caption("Another task has the active session.")
         Command("End current session", action = timer::end)
+    }
+}
+
+private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" -> 45; else -> 20 }
+private fun energyFraction(value: String) = when (value) { "Light" -> .34f; "Deep" -> 1f; else -> .67f }
+
+@Composable
+private fun EnergyChoices(selected: String, choose: (String) -> Unit) {
+    CommandStrip {
+        listOf("Light", "Steady", "Deep").forEach { label ->
+            Command("$label · ${energyMinutes(label)}", label == selected) { choose(label) }
+        }
     }
 }
 
