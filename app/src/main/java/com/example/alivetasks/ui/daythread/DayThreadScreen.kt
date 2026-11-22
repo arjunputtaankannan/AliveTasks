@@ -103,7 +103,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
     }
     val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
         val linked = taskNotes[item.task.id].orEmpty()
-        ThreadRow(item, plan.estimate(item.task.id), plan.essential == item.task.id, linked.size,
+        ThreadRow(item, plan.estimateOrNull(item.task.id), plan.essential == item.task.id, linked.size,
             { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${item.task.id}") },
             { visit("Task/${item.task.id}") }, { visit("Project/${item.task.projectId}") },
             { visit("Focus/${item.task.id}") }, { complete(item) })
@@ -149,12 +149,19 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                             RitualCards(habits, today, plan, { visit("Habits") }, toggle)
                         }
                         item {
-                            val planned = pending.sumOf { plan.estimate(it.task.id) }
+                            val planned = pending.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
+                            val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
                             Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(vertical = 12.dp)) {
-                                Caption("${planned}m planned / ${plan.capacity}m     ·     ${kotlin.math.abs(plan.capacity - planned)}m " +
-                                    if (planned > plan.capacity) "over ↗" else "left ↗")
+                                Caption("${planned}m estimated / ${plan.capacity}m     ·     ${kotlin.math.abs(plan.capacity - planned)}m " +
+                                    (if (planned > plan.capacity) "over" else "left") + if (unestimated > 0) " · $unestimated unestimated ↗" else " ↗")
                                 Spacer(Modifier.height(8.dp))
-                                Meter(planned, plan.capacity)
+                                CapacityStrip(planned, plan.capacity, pending.mapNotNull { row ->
+                                    plan.estimateOrNull(row.task.id)?.let { minutes ->
+                                        val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
+                                            .getOrDefault(Accent)
+                                        minutes to color
+                                    }
+                                })
                             }
                             CommandStrip {
                                 TextButton(onClick = { visit("Overdue") }) { Text("Overdue ${overdue.size}", color = if (overdue.isEmpty()) Muted else androidx.compose.ui.graphics.Color(0xff994934)) }

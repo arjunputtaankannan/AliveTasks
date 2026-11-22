@@ -15,7 +15,8 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
     var order by mutableStateOf(prefs.getString(key("order"), "").orEmpty().split(",").filter(String::isNotEmpty))
         private set
     private val estimates = mutableStateMapOf<String, Int>()
-    fun estimate(id: String) = estimates[id] ?: prefs.getInt(key("estimate/$id"), 20)
+    fun estimateOrNull(id: String): Int? = estimates[id] ?: if (prefs.contains(key("estimate/$id"))) prefs.getInt(key("estimate/$id"), 20) else null
+    fun estimate(id: String) = estimateOrNull(id) ?: 20
     fun allocate(id: String, minutes: Int) {
         estimates[id] = minutes
         prefs.edit().putInt(key("estimate/$id"), minutes).apply()

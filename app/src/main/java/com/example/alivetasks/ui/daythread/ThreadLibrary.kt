@@ -124,7 +124,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 Heading(task.task.taskName)
                 task.task.projectId?.let { pid -> Command(task.projectName ?: "Project") { visit("Project/$pid") } }
                 Record(task.task.priority + " priority", "Schedule & task settings ↗") { editors.onEditTask(task) }
-                Caption("${plan.estimate(id)} min" + if (plan.essential == id) "  ·  Today’s essential" else "")
+                Caption((plan.estimateOrNull(id)?.let { "$it min" } ?: "Estimate needed") + if (plan.essential == id) "  ·  Today’s essential" else "")
                 task.task.taskDescription?.let { Text(it, color = Ink) }
                 task.task.subtasks.forEach { step -> Record((if (step.isDone) "✓  " else "○  ") + step.title, "") { vm.toggleSubtaskCompletion(id, step.id) } }
             }

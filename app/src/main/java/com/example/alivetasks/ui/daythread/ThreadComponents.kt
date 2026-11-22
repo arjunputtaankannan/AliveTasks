@@ -1,6 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,7 +54,7 @@ internal fun Record(title: String, detail: String, open: () -> Unit) {
 }
 
 @Composable
-internal fun ThreadRow(item: TaskWithRelatedNames, estimate: Int, essential: Boolean, noteCount: Int, notes: () -> Unit, open: () -> Unit,
+internal fun ThreadRow(item: TaskWithRelatedNames, estimate: Int?, essential: Boolean, noteCount: Int, notes: () -> Unit, open: () -> Unit,
                       project: () -> Unit, focus: () -> Unit, toggle: () -> Unit) {
     val task = item.task
     val done = task.status == "Done"
@@ -73,7 +74,7 @@ internal fun ThreadRow(item: TaskWithRelatedNames, estimate: Int, essential: Boo
                 color = if (done) Muted else Ink, fontSize = if (essential) 27.sp else 22.sp, lineHeight = 28.sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Caption("$estimate min")
+                    Caption(estimate?.let { "$it min" } ?: "Estimate needed")
                     if (noteCount > 0) Text(if (noteCount == 1) "1 note ↗" else "$noteCount notes ↗",
                         Modifier.clickable(onClick = notes).padding(vertical = 4.dp), color = Accent, fontSize = 13.sp)
                 }
@@ -91,6 +92,41 @@ internal fun Meter(done: Int, total: Int) {
     val fraction by androidx.compose.animation.core.animateFloatAsState(progress, label = "Day progress")
     Box(Modifier.fillMaxWidth().height(5.dp).background(Tile)) {
         Spacer(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Accent))
+    }
+}
+
+@Composable
+internal fun CapacityStrip(
+    plannedMinutes: Int,
+    capacityMinutes: Int,
+    allocations: List<Pair<Int, Color>> = emptyList()
+) {
+    val slots = ((maxOf(plannedMinutes, capacityMinutes) + 4) / 5).coerceIn(1, 72)
+    val allocationEnds = allocations.runningFold(0) { total, allocation -> total + allocation.first }
+    val overCapacity = MaterialTheme.colorScheme.error
+    Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+        val gap = 2.dp.toPx()
+        val width = (size.width - gap * (slots - 1)) / slots
+        repeat(slots) { index ->
+            val start = index * 5
+            val color = when {
+                start >= capacityMinutes && start < plannedMinutes -> overCapacity
+                start < plannedMinutes && allocations.isNotEmpty() -> {
+                    val allocationIndex = allocationEnds.indexOfFirst { start < it }.coerceAtLeast(1) - 1
+                    allocations.getOrNull(allocationIndex)?.second ?: Accent
+                }
+                start < plannedMinutes -> Accent
+                else -> Tile
+            }
+            val left = index * (width + gap)
+            drawRect(color, androidx.compose.ui.geometry.Offset(left, 0f), androidx.compose.ui.geometry.Size(width, size.height))
+        }
+        if (capacityMinutes > 0 && capacityMinutes < maxOf(plannedMinutes, capacityMinutes)) {
+            val boundary = (capacityMinutes / 5).coerceIn(0, slots)
+            val x = boundary * (width + gap) - gap / 2
+            drawRect(overCapacity, androidx.compose.ui.geometry.Offset(x.coerceAtLeast(0f), 0f),
+                androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height))
+        }
     }
 }
 

@@ -102,39 +102,71 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
             when (mode) {
                 "Essential" -> {
                     var selected by rememberSaveable { mutableStateOf(plan.essential) }
+                    var confirmReplacement by rememberSaveable { mutableStateOf(false) }
                     Heading("One essential.")
                     Caption("What would make today feel worthwhile?")
                     tasks.forEach { row -> Record((if (selected == row.task.id) "◉  " else "○  ") + row.task.taskName, row.projectName ?: "Personal") {
                         selected = row.task.id
                     } }
-                    Command("Save essential", true) { plan.choose(selected); dismiss() }
+                    Command("Save essential", true) {
+                        if (plan.essential != null && plan.essential != selected) confirmReplacement = true
+                        else { plan.choose(selected); dismiss() }
+                    }
                     Command("Keep today without an essential") { plan.choose(null); dismiss() }
+                    if (confirmReplacement) AlertDialog(
+                        onDismissRequest = { confirmReplacement = false },
+                        title = { Text("Replace today’s essential?") },
+                        text = { Text("The current essential will be replaced with the task you selected.") },
+                        confirmButton = {
+                            TextButton(onClick = { plan.choose(selected); confirmReplacement = false; dismiss() }) { Text("Replace") }
+                        },
+                        dismissButton = { TextButton(onClick = { confirmReplacement = false }) { Text("Keep current") } }
+                    )
                 }
                 else -> {
                     var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
                     val estimates = remember { mutableStateMapOf<String, Int>().apply {
-                        tasks.forEach { put(it.task.id, plan.estimate(it.task.id)) }
+                        tasks.forEach { row -> plan.estimateOrNull(row.task.id)?.let { put(row.task.id, it) } }
                     } }
                     val planned = estimates.values.sum()
+                    val unestimated = tasks.count { it.task.id !in estimates }
                     fun save() {
                         plan.limit(capacity)
                         estimates.forEach(plan::allocate)
                     }
                     Heading(if (planned > capacity) "A little too much today" else "Today’s time budget")
-                    Caption("${kotlin.math.abs(capacity - planned)} min " + if (planned > capacity) "over capacity" else "available")
+                    Caption("${kotlin.math.abs(capacity - planned)} min " +
+                        (if (planned > capacity) "over capacity" else "available") +
+                        if (unestimated > 0) " · $unestimated tasks not estimated" else "")
+                    CapacityStrip(planned, capacity, tasks.mapNotNull { row ->
+                        estimates[row.task.id]?.let { minutes ->
+                            val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
+                                .getOrDefault(Accent)
+                            minutes to color
+                        }
+                    })
+                    if (planned > capacity) Caption("${planned - capacity} minutes over. Choose a task below to schedule on another day.")
                     CommandStrip {
                         Command("− 5") { capacity = (capacity - 5).coerceAtLeast(5) }
                         Caption("${capacity} min capacity")
                         Command("+ 5") { capacity += 5 }
                     }
                     tasks.forEach { row ->
-                        val value = estimates[row.task.id] ?: plan.estimate(row.task.id)
                         Text(row.task.taskName, color = Ink)
-                        CommandStrip {
-                            Command("−") { estimates[row.task.id] = (value - 5).coerceAtLeast(5) }
-                            Caption("$value min")
-                            Command("+") { estimates[row.task.id] = value + 5 }
-                            if (planned > capacity) Command("Reschedule ↗") { save(); dismiss(); move(row) }
+                        if (row.task.id !in estimates) {
+                            CommandStrip {
+                                Caption("Not estimated")
+                                Command("Set 20 min") { estimates[row.task.id] = 20 }
+                                if (planned > capacity) Command("Reschedule ↗") { save(); dismiss(); move(row) }
+                            }
+                        } else {
+                            val value = estimates.getValue(row.task.id)
+                            CommandStrip {
+                                Command("−") { estimates[row.task.id] = (value - 5).coerceAtLeast(5) }
+                                Caption("$value min")
+                                Command("+") { estimates[row.task.id] = value + 5 }
+                                if (planned > capacity) Command("Reschedule ↗") { save(); dismiss(); move(row) }
+                            }
                         }
                     }
                     Command("Save allocation", true) { save(); dismiss() }
