@@ -186,7 +186,10 @@ internal fun TaskRowContent(
     val tint = remember(item.projectColor, item.task.projectId, item.task.priority) { taskRailColor(item) }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(if (focusElapsed != null) "IN PROGRESS" else timeLabel, color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+            Text(
+                if (focusElapsed != null) "IN PROGRESS · ${focusElapsed.substringBefore(" elapsed")}" else timeLabel,
+                color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1
+            )
             Spacer(Modifier.width(7.dp))
             Text(item.projectName?.uppercase()?.let { if (task.projectId != null) "$it ↗" else it } ?: "PERSONAL",
                 Modifier.weight(1f).clickable(enabled = task.projectId != null, onClick = project),
