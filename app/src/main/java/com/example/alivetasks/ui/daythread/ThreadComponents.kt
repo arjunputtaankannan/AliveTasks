@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +66,20 @@ internal fun BodyCaption(value: String, modifier: Modifier = Modifier) = Text(
 
 @Composable
 internal fun Heading(value: String) = Text(value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-1).sp)
+
+@Composable
+internal fun ThemedBackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        label,
+        modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+            .appHapticClickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        color = Ink,
+        fontFamily = ManropeFamily,
+        fontSize = 11.sp,
+        maxLines = 1
+    )
+}
 
 @Composable
 internal fun DayThreadHeading(value: String) = Text(

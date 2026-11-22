@@ -429,7 +429,12 @@ internal fun DayThreadScreen(
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
                 if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
-                    item { HapticTextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                    item {
+                        ThemedBackButton(
+                            "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
+                            back
+                        )
+                    }
                 }
                 when (kind) {
                     "Day thread" -> {
@@ -629,11 +634,7 @@ internal fun DayThreadScreen(
                         if (kind == "Done Trail") {
                             item {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(
-                                        "← FINISH THE DAY",
-                                        Modifier.appHapticClickable { back() }.padding(vertical = 6.dp),
-                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp
-                                    )
+                                    ThemedBackButton("← FINISH THE DAY", back)
                                     Heading("Done Trail")
                                     Text(
                                         selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),

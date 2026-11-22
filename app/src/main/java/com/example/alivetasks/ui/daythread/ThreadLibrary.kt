@@ -39,8 +39,8 @@ private val FBorder = Color(0xffcad5e0)
 @Composable
 private fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f).appHapticClickable { back() }, color = Muted,
-            fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+        ThemedBackButton(label, back)
+        Spacer(Modifier.weight(1f))
         trailing?.invoke()
     }
 }
