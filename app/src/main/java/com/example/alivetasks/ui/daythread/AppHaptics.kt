@@ -1,14 +1,17 @@
 package com.example.alivetasks.ui.daythread
 
 import android.content.Context
-import android.view.HapticFeedbackConstants
-import android.view.View
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.VibrationAttributes
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 
 /** Shared haptic preference and light interaction feedback for current and future screens. */
 internal object AppHaptics {
@@ -33,17 +36,45 @@ internal object AppHaptics {
             .apply()
     }
 
-    fun perform(context: Context, view: View? = null) {
+    fun perform(context: Context) {
         val level = level(context)
         if (level == Level.DISABLED) return
-        val target = view ?: (context as? android.app.Activity)?.window?.decorView ?: return
-        val feedback = when (level) {
-            Level.HIGH -> HapticFeedbackConstants.LONG_PRESS
-            Level.MEDIUM -> HapticFeedbackConstants.CONTEXT_CLICK
-            Level.LOW -> HapticFeedbackConstants.CLOCK_TICK
+        // Direct vibration lets the levels differ in amplitude. Still honor Android's
+        // system-wide touch-feedback switch, which performHapticFeedback normally checks.
+        val systemFeedbackEnabled = runCatching {
+            Settings.System.getInt(context.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) == 1
+        }.getOrDefault(true)
+        if (!systemFeedbackEnabled) return
+
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator?.hasVibrator() != true) return
+
+        val (durationMs, amplitude) = when (level) {
+            Level.HIGH -> 32L to 230
+            Level.MEDIUM -> 22L to 115
+            Level.LOW -> 14L to 32
             Level.DISABLED -> return
         }
-        target.performHapticFeedback(feedback)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val appliedAmplitude = if (vibrator.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+            val effect = VibrationEffect.createOneShot(durationMs, appliedAmplitude)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val attributes = VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_TOUCH)
+                    .build()
+                vibrator.vibrate(effect, attributes)
+            } else {
+                vibrator.vibrate(effect)
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(durationMs)
+        }
     }
 
     private fun preferences(context: Context) =
@@ -54,8 +85,7 @@ internal object AppHaptics {
 @Composable
 internal fun rememberAppHapticFeedback(): () -> Unit {
     val context = LocalContext.current
-    val view = LocalView.current
-    return remember(context, view) { { AppHaptics.perform(context, view) } }
+    return remember(context) { { AppHaptics.perform(context) } }
 }
 
 /** A clickable modifier that follows the shared haptic preference. */
