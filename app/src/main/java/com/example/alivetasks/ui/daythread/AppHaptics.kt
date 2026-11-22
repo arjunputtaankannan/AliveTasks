@@ -22,7 +22,6 @@ internal object AppHaptics {
     private const val PREFERENCES = "alive_tasks_settings"
     private const val HAPTIC_FEEDBACK_ENABLED = "haptic_feedback_enabled"
     private const val HAPTIC_FEEDBACK_LEVEL = "haptic_feedback_level"
-    private const val TAP_DURATION_MILLIS = 20L
 
     enum class Level { HIGH, MEDIUM, LOW, DISABLED }
 
@@ -71,18 +70,19 @@ internal object AppHaptics {
             return
         }
 
-        val amplitude = when (level) {
-            Level.HIGH -> 255
-            Level.MEDIUM -> 128
-            Level.LOW -> 45
+        val profile = when (level) {
+            // The connected Vivo I2202 reports the perceived ends in reverse, so
+            // map the app's labels to the opposite hardware profiles on this build.
+            Level.HIGH -> HapticProfile(durationMillis = 12L, amplitude = 45)
+            Level.MEDIUM -> HapticProfile(durationMillis = 21L, amplitude = 150)
+            Level.LOW -> HapticProfile(durationMillis = 32L, amplitude = 255)
             Level.DISABLED -> return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val appliedAmplitude = if (vibrator.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
-            // Keep the pulse shape constant: only amplitude changes, so a short,
-            // sharp pulse cannot make Low feel stronger than a longer High pulse.
+            val appliedAmplitude = if (vibrator.hasAmplitudeControl()) profile.amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+            // Amplitude and pulse duration keep the three profiles distinct.
             val effect = VibrationEffect.createWaveform(
-                longArrayOf(1L, TAP_DURATION_MILLIS, 8L),
+                longArrayOf(1L, profile.durationMillis, 8L),
                 intArrayOf(0, appliedAmplitude, 0),
                 -1
             )
@@ -96,13 +96,14 @@ internal object AppHaptics {
             }
         } else {
             @Suppress("DEPRECATION")
-            vibrator.vibrate(TAP_DURATION_MILLIS)
+            vibrator.vibrate(profile.durationMillis)
         }
     }
 
     private fun preferences(context: Context) =
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+    private data class HapticProfile(val durationMillis: Long, val amplitude: Int)
 }
 
 /** Use from any Compose screen to trigger feedback through the user's app setting. */
