@@ -222,15 +222,12 @@ internal fun TaskRowContent(
             color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
             fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (focusElapsed != null) {
-                Text(focusElapsed, Modifier.weight(1f), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1)
-            } else {
-                Text(buildString {
-                    append(estimate?.let { "$it min" } ?: "Estimate needed")
-                    if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
-                }, Modifier.weight(1f).clickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
-                    fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            }
+            Text(buildString {
+                append(estimate?.let { "$it min" } ?: "Estimate needed")
+                append(" · ")
+                append(if (noteCount > 0) "$noteCount note${if (noteCount == 1) "" else "s"} ↗" else "Add a note ↗")
+            }, Modifier.weight(1f).clickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
+                fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (focusElapsed != null && focusControl != null) Box(
                 Modifier.height(44.dp).clickable(onClick = focusControl).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center
