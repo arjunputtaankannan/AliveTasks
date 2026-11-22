@@ -193,13 +193,15 @@ internal fun TaskRowContent(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             Spacer(Modifier.width(7.dp))
-            Text(item.projectName?.uppercase() ?: "PERSONAL",
-                Modifier.weight(1f).clickable(enabled = task.projectId != null, onClick = project),
-                color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1,
-                softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (task.projectId != null && item.projectName != null) {
-                Text("↗", Modifier.clickable(onClick = project).padding(start = 2.dp),
-                    color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(item.projectName?.uppercase() ?: "PERSONAL",
+                    Modifier.weight(1f, fill = false).clickable(enabled = task.projectId != null, onClick = project),
+                    color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1,
+                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (task.projectId != null && item.projectName != null) {
+                    Text("↗", Modifier.clickable(onClick = project).padding(start = 2.dp),
+                        color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+                }
             }
             if (reorder != null) {
                 val latestReorder = rememberUpdatedState(reorder)
