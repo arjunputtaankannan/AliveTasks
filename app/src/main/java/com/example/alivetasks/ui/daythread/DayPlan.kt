@@ -7,6 +7,7 @@ import com.example.alivetasks.data.model.Habit
 
 /** Only thread-specific preferences belong here. Room owns the underlying records. */
 internal class DayPlan(private val prefs: SharedPreferences, private val day: LocalDate) {
+    val date: LocalDate get() = day
     private fun key(field: String) = "$day/$field"
     var capacity by mutableIntStateOf(prefs.getInt(key("capacity"), if (day.dayOfWeek.value >= 6) 90 else 120))
         private set
@@ -79,11 +80,23 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         private set
     var duration by mutableLongStateOf(prefs.getLong("focus.duration", 0))
         private set
+    private var elapsedBeforeRun by mutableLongStateOf(prefs.getLong(
+        "focus.elapsed",
+        if (prefs.getLong("focus.end", 0L) == 0L)
+            (prefs.getLong("focus.duration", 0L) - prefs.getLong("focus.left", 0L)).coerceAtLeast(0L)
+        else 0L
+    ))
+    private var runningSince by mutableLongStateOf(
+        prefs.getLong("focus.runningSince", (prefs.getLong("focus.end", 0L) - prefs.getLong("focus.duration", 0L)).coerceAtLeast(0L))
+    )
     var energy by mutableStateOf(prefs.getString("focus.energy", "Steady") ?: "Steady")
         private set
+    var needsPickup by mutableStateOf(taskId != null)
+        private set
     fun left(now: Long) = if (deadline == 0L) remaining else (deadline - now).coerceAtLeast(0)
+    fun elapsed(now: Long) = elapsedBeforeRun + if (deadline > 0L) (now - runningSince).coerceAtLeast(0L) else 0L
     fun focusedMillis(task: String, now: Long): Long =
-        prefs.getLong("focus.total/$task", 0L) + if (taskId == task) (duration - left(now)).coerceAtLeast(0L) else 0L
+        prefs.getLong("focus.total/$task", 0L) + if (taskId == task) elapsed(now) else 0L
     fun estimateRemaining(task: String, estimateMinutes: Int, now: Long): Long =
         (estimateMinutes * 60_000L - focusedMillis(task, now)).coerceAtLeast(0L)
     fun selectEnergy(value: String) {
@@ -92,26 +105,38 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
     }
     fun start(id: String, minutes: Int, energyChoice: String? = null) {
         taskId = id
+        needsPickup = false
+        elapsedBeforeRun = 0L
         energyChoice?.let(::selectEnergy)
         duration = minutes * 60_000L
         remaining = duration
         resume()
     }
     fun resume() {
-        deadline = System.currentTimeMillis() + remaining
+        needsPickup = false
+        val now = System.currentTimeMillis()
+        runningSince = now
+        deadline = now + remaining
         save()
     }
+    fun markForPickup() {
+        if (taskId != null) needsPickup = true
+    }
     fun pause() {
-        remaining = left(System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        elapsedBeforeRun = elapsed(now)
+        remaining = (duration - elapsedBeforeRun).coerceAtLeast(0L)
         deadline = 0
         save()
     }
     fun end() {
         taskId?.let { id ->
-            val elapsed = (duration - left(System.currentTimeMillis())).coerceAtLeast(0L)
+            val elapsed = elapsed(System.currentTimeMillis())
             prefs.edit().putLong("focus.total/$id", prefs.getLong("focus.total/$id", 0L) + elapsed).apply()
         }
         taskId = null
+        elapsedBeforeRun = 0L
+        runningSince = 0L
         remaining = 0
         deadline = 0
         save()
@@ -119,7 +144,8 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
     private fun save() {
         prefs.edit().putString("focus.task", taskId).putLong("focus.end", deadline)
             .putLong("focus.left", remaining).putLong("focus.duration", duration)
-            .putString("focus.energy", energy).apply()
+            .putString("focus.energy", energy).putLong("focus.elapsed", elapsedBeforeRun)
+            .putLong("focus.runningSince", runningSince).apply()
     }
 }
 

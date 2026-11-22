@@ -459,7 +459,7 @@ private fun FActionButton(label: String, modifier: Modifier = Modifier, primary:
 @Composable
 private fun TaskDetailScreen(
     item: TaskWithRelatedNames, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
-    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, complete: () -> Unit
+    today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, complete: () -> Unit
 ) {
     val task = item.task
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -472,6 +472,7 @@ private fun TaskDetailScreen(
     val dateLabel = task.dueStartDate?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(it) } ?: "WAITING ROOM"
     val eyebrow = listOfNotNull(dateLabel, task.startTime, if (isEssential) "ESSENTIAL" else null).joinToString(" · ").uppercase()
     val linked = notes.filter { task.id in it.note.links() }
+    val focusActive = timer.taskId == task.id
 
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
@@ -520,6 +521,10 @@ private fun TaskDetailScreen(
             }
         }
     }
+    if (focusActive) {
+        Spacer(Modifier.height(14.dp))
+        Caption(if (timer.deadline == 0L) "FOCUS PAUSED · READY TO RESUME" else "FOCUS IN PROGRESS")
+    }
     if (linked.isNotEmpty()) {
         Spacer(Modifier.height(20.dp))
         Caption("LINKED NOTES · ${linked.size}")
@@ -533,7 +538,10 @@ private fun TaskDetailScreen(
     }
     Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
+        if (focusActive) {
+            FActionButton("Open focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
+            FActionButton("End session", Modifier.weight(1f), primary = false) { timer.end() }
+        } else if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
         FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
     }
     Spacer(Modifier.height(14.dp))
@@ -745,7 +753,7 @@ private fun HabitHistoryScreen(
 }
 
 internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
-    projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, visit: (String) -> Unit,
+    projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, timer: ThreadTimer, visit: (String) -> Unit,
     row: @Composable (TaskWithRelatedNames) -> Unit, toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
     vm: MainViewModel, back: () -> Unit) {
     val project = projects.find { it.project.id == id }
@@ -805,7 +813,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             ProjectDetailScreen(entry, tasks, notes.notes, today, plan, vm, visit, back)
         } }
         "Task" -> task?.let { entry -> item {
-            TaskDetailScreen(entry, tasks, notes.notes, today, plan, vm, visit, back) { complete(entry) }
+            TaskDetailScreen(entry, tasks, notes.notes, today, plan, timer, vm, visit, back) { complete(entry) }
         } }
         "Note" -> note?.let { entry -> item {
             NoteDetailScreen(entry, tasks, today, vm, visit, back)
@@ -954,8 +962,16 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
 
 @Composable
 private fun NoteBlocks(content: String) {
-    remember(content) { parseNoteBody(content) }.forEach { block ->
-        val bodyText = cleanLegacyNoteText(block.text)
+    remember(content) {
+        val malformedLegacyMedia = Regex("(?i)content://|image%3a|!\\[image").containsMatchIn(content)
+        parseNoteBody(content).mapNotNull { block ->
+            val cleaned = cleanLegacyNoteText(block.text)
+            if ((cleaned.isBlank() || (malformedLegacyMedia && cleaned.matches(Regex("[\\s.\\[\\]():/+t-]+")))) && block.kind != NoteBodyKind.DIVIDER) null
+            else if (malformedLegacyMedia && cleaned.contains("▧ Image")) block.copy(kind = NoteBodyKind.IMAGE, text = "Image attachment")
+            else block.copy(text = cleaned)
+        }
+    }.forEach { block ->
+        val bodyText = block.text
         when (block.kind) {
             NoteBodyKind.DIVIDER -> HorizontalDivider()
             NoteBodyKind.CHECKLIST -> Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -983,19 +999,21 @@ private fun NoteBlocks(content: String) {
 
 private fun cleanLegacyNoteText(source: String): String {
     val damagedMedia = Regex("(?i)!?\\[image|content://|image%3a").find(source)
-    val malformedMarkdown = Regex("(?i)\\burl\\b|xid|image%3a").containsMatchIn(source)
+    val malformedMarkdown = Regex("(?i)\\burl\\b|xid|image%3a|\\*\\*|\\[url]").containsMatchIn(source)
     if (damagedMedia != null || malformedMarkdown) {
         val readable = if (damagedMedia != null) {
             source.substring(0, damagedMedia.range.first).trimEnd() + "  ▧ Image"
         } else source
         return readable
-            .replace(Regex("\\[[^]]*]"), " ")
+            .replace(Regex("(?i)\\[url]|\\(url\\)|\\[[^]]*]"), " ")
             .replace(Regex("\\([^)]*\\)"), " ")
             .replace("*", "")
             .replace(Regex("(?i)(?:bold|italic)+j?|xid|url|image%3a\\S*"), " ")
-            .replace(Regex("^[./+t]+(?=\\s*▧)"), "")
+            .replace(Regex("(?i)\\.xid[^\\s]*"), " ")
+            .replace(Regex("^[\\s.\\[\\]():/+t-]+(?=▧)"), "")
             .replace(Regex("[\\[\\]():]+"), " ")
             .replace(Regex("[ \\t]{2,}"), " ")
+            .replace(Regex("^[\\s.\\[\\]():/+t-]+$"), "")
             .trim()
     }
     return source

@@ -8,7 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.*
 import java.time.LocalDate
@@ -116,17 +118,21 @@ internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long
             val seconds = (left + 999) / 1000
             if (!active) Caption(timer.energy.uppercase())
             Heading("%02d:%02d".format(seconds / 60, seconds % 60))
-            Caption(if (!active) "SUGGESTED SESSION" else "%02d:%02d ELAPSED".format(
-                ((timer.duration - left).coerceAtLeast(0L) / 60_000L),
-                ((timer.duration - left).coerceAtLeast(0L) / 1000L) % 60L))
+            Caption(if (!active) "SUGGESTED SESSION" else {
+                val elapsed = timer.elapsed(now)
+                if (left == 0L) "+%02d:%02d OVERTIME".format(elapsed / 60_000L, (elapsed / 1000L) % 60L)
+                else "%02d:%02d ELAPSED".format(elapsed / 60_000L, (elapsed / 1000L) % 60L)
+            })
         }
     }
-    if (!active) {
-        EnergyChoices(timer.energy) { label ->
-            timer.selectEnergy(label)
+    EnergyChoices(timer.energy) { label ->
+        timer.selectEnergy(label)
+        if (!active) {
             minutes = energyMinutes(label)
             customMinutes = minutes.toString()
         }
+    }
+    if (!active) {
         OutlinedTextField(
             value = customMinutes,
             onValueChange = { value ->
@@ -191,15 +197,22 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
                         tasks.forEach { row -> plan.estimateOrNull(row.task.id)?.let { put(row.task.id, it) } }
                     } }
                     val planned = estimates.values.sum()
-                    val unestimated = tasks.count { it.task.id !in estimates }
+                    val unestimated = tasks.count { it.task.status != "Done" && it.task.id !in estimates }
                     fun save() {
                         plan.limit(capacity)
                         estimates.forEach(plan::allocate)
                     }
-                    Heading(if (planned > capacity) "A little too much today" else "Today’s time budget")
-                    Caption("${kotlin.math.abs(capacity - planned)} min " +
-                        (if (planned > capacity) "over capacity" else "available") +
-                        if (unestimated > 0) " · $unestimated tasks not estimated" else "")
+                    Text(if (planned > capacity) "A little too much today" else "Today’s time budget",
+                        color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 30.sp)
+                    Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
+                    Spacer(Modifier.height(3.dp))
+                    Caption(if (planned > capacity) "OVER CAPACITY" else "UNALLOCATED TODAY")
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${kotlin.math.abs(capacity - planned)}", color = if (planned > capacity) Color(0xffa64d3f) else Accent,
+                            fontFamily = ManropeFamily, fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.width(7.dp))
+                        Text("min", Modifier.padding(bottom = 6.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 18.sp)
+                    }
                     CapacityStrip(planned, capacity, tasks.mapNotNull { row ->
                         estimates[row.task.id]?.let { minutes ->
                             val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
@@ -207,7 +220,14 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
                             BudgetAllocation(minutes, color)
                         }
                     })
-                    if (planned > capacity) Caption("${planned - capacity} minutes over. Choose a task below to schedule on another day.")
+                    Spacer(Modifier.height(7.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Caption("${planned}m planned")
+                        Spacer(Modifier.weight(1f))
+                        Caption("${capacity}m capacity")
+                    }
+                    if (unestimated > 0) Caption("$unestimated ${if (unestimated == 1) "task" else "tasks"} not estimated")
+                    if (planned > capacity) Caption("${planned - capacity} minutes over. Shorten estimates or move a task.")
                     CommandStrip {
                         Command("− 5") { capacity = (capacity - 5).coerceAtLeast(5) }
                         Caption("${capacity} min capacity")
@@ -215,7 +235,9 @@ internal fun PlanningSheet(mode: String, tasks: List<TaskWithRelatedNames>, plan
                     }
                     tasks.forEach { row ->
                         Text(row.task.taskName, color = Ink)
-                        if (row.task.id !in estimates) {
+                        if (row.task.status == "Done") {
+                            Caption("Completed · ${estimates[row.task.id]?.let { "$it min allocated" } ?: "not estimated"}")
+                        } else if (row.task.id !in estimates) {
                             CommandStrip {
                                 Caption("Not estimated")
                                 Command("Set 20 min") { estimates[row.task.id] = 20 }

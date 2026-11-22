@@ -41,12 +41,19 @@ internal fun DayThreadScreen(
     var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
     val timer = remember { ThreadTimer(prefs) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, timer) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) timer.markForPickup()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timer.deadline) {
         while (true) {
             now = System.currentTimeMillis()
             today = LocalDate.now()
-            if (timer.deadline > 0 && timer.left(now) == 0L) timer.end()
             delay(if (timer.deadline > 0) 500L else 30000L)
         }
     }
@@ -154,12 +161,17 @@ internal fun DayThreadScreen(
     }
     val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
         val linked = taskNotes[item.task.id].orEmpty()
+        val focused = timer.taskId == item.task.id
+        val elapsed = timer.elapsed(now)
         ThreadRow(item, plan.estimateOrNull(item.task.id), linked.size,
             { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${item.task.id}") },
             { visit("Task/${item.task.id}") }, { visit("Project/${item.task.projectId}") },
             { visit("Energy/${item.task.id}") }, { complete(item) },
             reorder = { direction -> movePriority(item, direction) },
-            railStartsAtDot = pending.firstOrNull()?.task?.id == item.task.id)
+            railStartsAtDot = pending.firstOrNull()?.task?.id == item.task.id,
+            focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
+            focusControl = if (focused) ({ if (timer.deadline > 0) timer.pause() else timer.resume() }) else null,
+            focusPaused = focused && timer.deadline == 0L)
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
@@ -177,11 +189,13 @@ internal fun DayThreadScreen(
                     "Day thread" -> {
                         val done = dayRows.size - pending.size
                         val trailCount = completed.size
+                        val allComplete = dayRows.isNotEmpty() && pending.isEmpty()
                         val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
                         val heading = when {
                             dayRows.isNotEmpty() && pending.isEmpty() -> "You did enough."
-                            active != null -> "Pick up where you left off."
+                            active != null && timer.needsPickup -> "Pick up where you left off."
                             dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / dayRows.size >= .75f -> "Finish the day."
+                            active != null -> "In your flow."
                             selectedDay.dayOfWeek.value >= 6 -> "Recovery day"
                             else -> "Day thread"
                         }
@@ -211,16 +225,32 @@ internal fun DayThreadScreen(
                             }
                             Spacer(Modifier.height(10.dp))
                             DayProgress(done, dayRows.size)
-                            Spacer(Modifier.height(7.dp))
-                            Text(
-                                if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
-                                color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            RitualCards(habits, selectedDay, plan, { visit("Habits") }, toggle)
+                            if (allComplete) {
+                                Spacer(Modifier.height(18.dp))
+                                Caption("ALL PLANNED TASKS COMPLETE")
+                                Spacer(Modifier.height(14.dp))
+                                Text("Your day’s work is done.\nMake a little room for yourself.",
+                                    color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp, lineHeight = 29.sp)
+                                Spacer(Modifier.height(12.dp))
+                                BodyCaption("No need to fill the space with another task.")
+                                Spacer(Modifier.height(20.dp))
+                                Text("Look at tomorrow →", Modifier.clickable { visit("Timeline/${selectedDay.plusDays(1)}") },
+                                    color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
+                                Spacer(Modifier.height(18.dp))
+                                Text("View $trailCount completed ${if (trailCount == 1) "task" else "tasks"} ↗",
+                                    Modifier.clickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                            } else {
+                                Spacer(Modifier.height(7.dp))
+                                Text(
+                                    if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
+                                    color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                RitualCards(habits, selectedDay, plan, { visit("Habits") }, toggle)
+                            }
                         }
-                        item {
-                            val planned = pending.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
+                        if (!allComplete) item {
+                            val planned = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
                             val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
                             Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(top = 8.dp, bottom = 10.dp)) {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +269,7 @@ internal fun DayThreadScreen(
                                     Modifier.padding(top = 2.dp)
                                 )
                                 Spacer(Modifier.height(6.dp))
-                                CapacityStrip(planned, plan.capacity, pending.mapNotNull { row ->
+                                CapacityStrip(planned, plan.capacity, dayRows.mapNotNull { row ->
                                     plan.estimateOrNull(row.task.id)?.let { minutes ->
                                         val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
                                             .getOrDefault(Accent)
@@ -249,12 +279,7 @@ internal fun DayThreadScreen(
                                 })
                             }
                         }
-                        if (active != null) item {
-                            Record(active.task.taskName, if (timer.deadline > 0) "FOCUS IN PROGRESS · Resume session ↗" else "FOCUS PAUSED · Resume session ↗") {
-                                visit("Energy/${active.task.id}")
-                            }
-                        }
-                        item {
+                        if (!allComplete) item {
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(
                                     Modifier.fillMaxWidth(),
@@ -302,15 +327,21 @@ internal fun DayThreadScreen(
                             }
                         }
                         item { Spacer(Modifier.height(2.dp)) }
-                        if (timelineMode) item {
-                            HourlyTimeline(pending, plan) { entry, timeLabel, drawRail ->
+                        if (!allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
+                        if (timelineMode && !allComplete) item {
+                            HourlyTimeline(dayRows, plan) { entry, timeLabel, drawRail ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
+                                val focused = timer.taskId == entry.task.id
+                                val elapsed = timer.elapsed(now)
                                 ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
                                     { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
                                     { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
                                     { visit("Energy/${entry.task.id}") }, { complete(entry) },
                                     reorder = { direction -> movePriority(entry, direction) },
-                                    timeLabel = timeLabel, drawRail = drawRail)
+                                    timeLabel = timeLabel, drawRail = drawRail,
+                                    focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
+                                    focusControl = if (focused) ({ if (timer.deadline > 0) timer.pause() else timer.resume() }) else null,
+                                    focusPaused = focused && timer.deadline == 0L)
                             }
                         }
                         else if (pending.isNotEmpty()) {
@@ -318,13 +349,13 @@ internal fun DayThreadScreen(
                                 Box(Modifier.animateItem()) { row(entry) }
                             }
                         }
-                        if (pending.isEmpty()) item {
-                            Heading(if (done > 0) "Your day’s work is done." else "Room for something new.")
+                        if (pending.isEmpty() && !allComplete) item {
+                            Heading("Room for something new.")
                             Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
                                 visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
                             }
                         }
-                        if (trailCount > 0) item {
+                        if (trailCount > 0 && !allComplete) item {
                             Record(
                                 "✓  $trailCount completed ${if (trailCount == 1) "task" else "tasks"}",
                                 "Open Done Trail ↗"
@@ -380,19 +411,6 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             }
-                            if (pending.isNotEmpty()) item {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    HorizontalDivider(color = Tile)
-                                    Caption("${if (pending.size == 1) "ONE" else pending.size.toString()} STILL OPEN")
-                                    pending.forEach { openTask ->
-                                        Text(
-                                            "${openTask.task.taskName} ↗",
-                                            Modifier.fillMaxWidth().clickable { visit("Task/${openTask.task.id}") },
-                                            color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp
-                                        )
-                                    }
-                                }
-                            }
                         } else {
                             item {
                                 Heading(kind)
@@ -408,12 +426,12 @@ internal fun DayThreadScreen(
                             }
                         }
                     }
-                    else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
+                    else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
                         row, toggle, complete, mainViewModel, back)
                 }
             }
         }
-        if (sheet.isNotEmpty()) PlanningSheet(sheet, pending, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
+        if (sheet.isNotEmpty()) PlanningSheet(sheet, dayRows, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
         if (quickCapture) {
             AlertDialog(
                 onDismissRequest = { quickCapture = false; quickTitle = "" },

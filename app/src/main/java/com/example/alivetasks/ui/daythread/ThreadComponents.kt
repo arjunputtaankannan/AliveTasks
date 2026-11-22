@@ -141,7 +141,10 @@ internal fun ThreadRow(
     reorder: ((Int) -> Unit)? = null,
     timeLabel: String = item.task.startTime ?: "ANYTIME",
     drawRail: Boolean = true,
-    railStartsAtDot: Boolean = false
+    railStartsAtDot: Boolean = false,
+    focusElapsed: String? = null,
+    focusControl: (() -> Unit)? = null,
+    focusPaused: Boolean = false
 ) {
     val tint = remember(item.projectColor, item.task.projectId, item.task.priority) { taskRailColor(item) }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -156,7 +159,8 @@ internal fun ThreadRow(
             }
         }
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
-            reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = 17.dp).weight(1f))
+            reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = 17.dp).weight(1f),
+            focusElapsed, focusControl, focusPaused)
     }
 }
 
@@ -172,14 +176,17 @@ internal fun TaskRowContent(
     toggle: () -> Unit,
     reorder: ((Int) -> Unit)? = null,
     timeLabel: String = item.task.startTime ?: "ANYTIME",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    focusElapsed: String? = null,
+    focusControl: (() -> Unit)? = null,
+    focusPaused: Boolean = false
 ) {
     val task = item.task
     val done = task.status == "Done"
     val tint = remember(item.projectColor, item.task.projectId, item.task.priority) { taskRailColor(item) }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(timeLabel, color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+            Text(if (focusElapsed != null) "IN PROGRESS" else timeLabel, color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
             Spacer(Modifier.width(7.dp))
             Text(item.projectName?.uppercase()?.let { if (task.projectId != null) "$it ↗" else it } ?: "PERSONAL",
                 Modifier.weight(1f).clickable(enabled = task.projectId != null, onClick = project),
@@ -215,12 +222,21 @@ internal fun TaskRowContent(
             color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
             fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(buildString {
-                append(estimate?.let { "$it min" } ?: "Estimate needed")
-                if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
-            }, Modifier.weight(1f).clickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
-                fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (!done) Box(
+            if (focusElapsed != null) {
+                Text(focusElapsed, Modifier.weight(1f), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1)
+            } else {
+                Text(buildString {
+                    append(estimate?.let { "$it min" } ?: "Estimate needed")
+                    if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
+                }, Modifier.weight(1f).clickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
+                    fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            if (focusElapsed != null && focusControl != null) Box(
+                Modifier.height(44.dp).clickable(onClick = focusControl).padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+            } else if (!done) Box(
                 Modifier.height(44.dp).clickable(onClick = focus).padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center
             ) {
