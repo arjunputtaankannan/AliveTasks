@@ -195,12 +195,12 @@ fun AliveTasksTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.background.toArgb()
+            window.statusBarColor = Color(0xFFEAF0F5).toArgb()
             // Keep the system navigation strip on its original dark surface. The app's
             // shared Notes surface changed, but that should not recolor the device bar.
             window.navigationBarColor = (if (darkTheme) Color(0xFF28272D) else colorScheme.surface).toArgb()
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightStatusBars = true
             controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }

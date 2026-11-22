@@ -144,23 +144,22 @@ internal fun DayThreadScreen(
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
     }
-    val movePriority: (TaskWithRelatedNames) -> Unit = { selected ->
+    val movePriority: (TaskWithRelatedNames, Int) -> Unit = { selected, direction ->
         val ids = pending.map { it.task.id }
         val index = ids.indexOf(selected.task.id)
         if (index >= 0 && ids.size > 1) {
-            val target = if (index == 0) 1 else index - 1
-            plan.prioritize(ids.toMutableList().apply { add(target, removeAt(index)) })
+            val target = (index + direction).coerceIn(0, ids.lastIndex)
+            if (target != index) plan.prioritize(ids.toMutableList().apply { add(target, removeAt(index)) })
         }
     }
     val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
         val linked = taskNotes[item.task.id].orEmpty()
-        val position = pending.indexOfFirst { it.task.id == item.task.id }
         ThreadRow(item, plan.estimateOrNull(item.task.id), linked.size,
             { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${item.task.id}") },
             { visit("Task/${item.task.id}") }, { visit("Project/${item.task.projectId}") },
             { visit("Energy/${item.task.id}") }, { complete(item) },
-            reorderLabel = if (position >= 0) if (position == 0) "↓" else "↑" else null,
-            reorder = { movePriority(item) })
+            reorder = { direction -> movePriority(item, direction) },
+            railStartsAtDot = pending.firstOrNull()?.task?.id == item.task.id)
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
@@ -169,9 +168,9 @@ internal fun DayThreadScreen(
             val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding(),
-                state = scroll, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (kind != "Day thread") item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
+                state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
+                if (kind != "Day thread" && kind != "Done Trail") item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
                 when (kind) {
                     "Day thread" -> {
                         val done = dayRows.size - pending.size
@@ -202,7 +201,7 @@ internal fun DayThreadScreen(
                                 }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { Heading(heading) }
+                                Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Heading("$done/${dayRows.size}")
                                     Caption("DONE")
@@ -211,19 +210,33 @@ internal fun DayThreadScreen(
                             Spacer(Modifier.height(10.dp))
                             DayProgress(done, dayRows.size)
                             Spacer(Modifier.height(7.dp))
-                            BodyCaption(if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.")
+                            Text(
+                                if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
+                                color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
+                            )
+                            Spacer(Modifier.height(14.dp))
                             RitualCards(habits, selectedDay, plan, { visit("Habits") }, toggle)
                         }
                         item {
                             val planned = pending.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
-                            Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(vertical = 12.dp)) {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Caption("${planned}m estimated / ${plan.capacity}m", Modifier.weight(1f))
-                                    TextButton(onClick = { sheet = "Budget" }) {
-                                        Text("${kotlin.math.abs(plan.capacity - planned)}m ${if (planned > plan.capacity) "over" else "left"} ↗", color = Accent)
-                                    }
+                            val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
+                            Column(Modifier.fillMaxWidth().clickable { sheet = "Budget" }.padding(top = 8.dp, bottom = 10.dp)) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${planned} mins estimated / ${plan.capacity} mins", Modifier.weight(1f),
+                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 14.sp, maxLines = 1, softWrap = false
+                                    )
+                                    Text(
+                                        "${kotlin.math.abs(plan.capacity - planned)}m ${if (planned > plan.capacity) "over" else "left"} ↗",
+                                        Modifier.clickable { sheet = "Budget" }.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                                        color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1
+                                    )
                                 }
-                                Spacer(Modifier.height(8.dp))
+                                if (unestimated > 0) Caption(
+                                    "$unestimated task${if (unestimated == 1) "" else "s"} not estimated",
+                                    Modifier.padding(top = 2.dp)
+                                )
+                                Spacer(Modifier.height(6.dp))
                                 CapacityStrip(planned, plan.capacity, pending.mapNotNull { row ->
                                     plan.estimateOrNull(row.task.id)?.let { minutes ->
                                         val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
@@ -240,14 +253,18 @@ internal fun DayThreadScreen(
                             }
                         }
                         item {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
                                         "Overdue ${overdue.size} ↗",
                                         Modifier.padding(vertical = 8.dp).clickable { visit("Overdue") },
                                         color = if (overdue.isEmpty()) Muted else androidx.compose.ui.graphics.Color(0xffa64d3f),
                                         fontFamily = PlexMonoFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -256,7 +273,7 @@ internal fun DayThreadScreen(
                                         Modifier.padding(vertical = 8.dp).clickable { visit("Waiting room") },
                                         color = Muted,
                                         fontFamily = PlexMonoFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -265,42 +282,52 @@ internal fun DayThreadScreen(
                                         Modifier.padding(vertical = 8.dp).clickable { quickCapture = true },
                                         color = Ink,
                                         fontFamily = PlexMonoFamily,
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 }
-                                Spacer(Modifier.weight(1f))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
-                                    ThreadIconCompact(
-                                        if (timelineMode) "Switch to list" else "Switch to calendar timeline",
-                                        if (timelineMode) Icons.Outlined.ViewList else Icons.Outlined.CalendarMonth
-                                    ) { timelineMode = !timelineMode }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Spacer(Modifier.weight(1f))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
+                                        ThreadIconCompact(
+                                            if (timelineMode) "Switch to list" else "Switch to calendar timeline",
+                                            if (timelineMode) Icons.Outlined.ViewList else Icons.Outlined.CalendarMonth
+                                        ) { timelineMode = !timelineMode }
+                                    }
                                 }
                             }
                         }
-                        if (pending.isNotEmpty()) item { Caption("☆ ESSENTIAL · ${pending.first().task.taskName}") }
+                        item { Spacer(Modifier.height(2.dp)) }
                         if (timelineMode) item {
                             HourlyTimeline(pending, plan) { entry, timeLabel, drawRail ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
-                                val position = pending.indexOfFirst { it.task.id == entry.task.id }
                                 ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
                                     { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
                                     { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
                                     { visit("Energy/${entry.task.id}") }, { complete(entry) },
-                                    reorderLabel = if (position >= 0) if (position == 0) "↓" else "↑" else null,
-                                    reorder = { movePriority(entry) }, timeLabel = timeLabel, drawRail = drawRail)
+                                    reorder = { direction -> movePriority(entry, direction) },
+                                    timeLabel = timeLabel, drawRail = drawRail)
                             }
                         }
-                        else if (pending.isNotEmpty()) item { Column { pending.forEach { row(it) } } }
+                        else if (pending.isNotEmpty()) {
+                            itemsIndexed(pending, key = { _, entry -> entry.task.id }) { _, entry ->
+                                Box(Modifier.animateItem()) { row(entry) }
+                            }
+                        }
                         if (pending.isEmpty()) item {
                             Heading(if (done > 0) "Your day’s work is done." else "Room for something new.")
                             Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
                                 visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
                             }
                         }
-                        if (trailCount > 0) item { Record("✓  $trailCount completed tasks", "Open Done Trail ↗") { visit("Done Trail") } }
+                        if (trailCount > 0) item {
+                            Record(
+                                "✓  $trailCount completed ${if (trailCount == 1) "task" else "tasks"}",
+                                "Open Done Trail ↗"
+                            ) { visit("Done Trail") }
+                        }
                     }
                     "Focus", "Energy" -> item { if (item != null) FocusDeck(item, timer, now, plan.estimateOrNull(id)) { visit("Task/$id") } else Caption("Task unavailable") }
                     "Waiting room", "Overdue", "Done Trail" -> {
@@ -309,25 +336,73 @@ internal fun DayThreadScreen(
                             "Overdue" -> overdue
                             else -> completed
                         }
-                        item { Heading(kind)
-                            if (kind == "Waiting room") Caption("Captured work waiting for a date.")
-                            if (rows.isEmpty()) Caption("No tasks here.")
-                        }
-                        itemsIndexed(rows, key = { _, it -> it.task.id }) { index, it ->
-                            if (kind == "Done Trail") {
-                                val at = it.task.completedAt?.let { millis ->
-                                    java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
-                                } ?: "COMPLETED"
-                                Caption("$at · COMPLETED")
-                                Record(it.task.taskName,
-                                    "${it.projectName ?: "Personal"} · ${plan.estimateOrNull(it.task.id)?.let { minutes -> "${minutes}m" } ?: "Estimate needed"} · ${taskNotes[it.task.id]?.size ?: 0} notes ↗") {
-                                    visit("Task/${it.task.id}")
+                        if (kind == "Done Trail") {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(
+                                        "← FINISH THE DAY",
+                                        Modifier.clickable(onClick = back).padding(vertical = 6.dp),
+                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp
+                                    )
+                                    Heading("Done Trail")
+                                    Text(
+                                        selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),
+                                        Modifier.clickable { pickDate(context, selectedDay) { selectedDayText = it.toString() } },
+                                        color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
+                                    )
+                                    Text(
+                                        "${rows.size} task${if (rows.size == 1) "" else "s"} completed.\nSmall steps, now behind you.",
+                                        color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp
+                                    )
                                 }
-                                Command("Undo completion ↶") { complete(it) }
-                            } else row(it)
-                            if (kind == "Waiting room" || kind == "Overdue") CommandStrip {
-                                if (kind == "Waiting room") Command("Today") { mainViewModel.rescheduleTask(it.task.id, today.toString()) }
-                                Command("Schedule or assign") { visit("Schedule/${it.task.id}") }
+                            }
+                            if (rows.isEmpty()) item { Caption("Nothing completed on this date.") }
+                            item {
+                                Column {
+                                    rows.forEach { completedTask ->
+                                        val at = completedTask.task.completedAt?.let { millis ->
+                                            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+                                                .format(DateTimeFormatter.ofPattern("HH:mm"))
+                                        } ?: "COMPLETED"
+                                        val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
+                                        val details = buildString {
+                                            append(completedTask.projectName ?: "Personal")
+                                            plan.estimateOrNull(completedTask.task.id)?.let { append(" · ${it}m") }
+                                            if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
+                                        }
+                                        DoneTrailEntry(
+                                            at, completedTask.task.taskName, details,
+                                            { visit("Task/${completedTask.task.id}") },
+                                            { complete(completedTask) }
+                                        )
+                                    }
+                                }
+                            }
+                            if (pending.isNotEmpty()) item {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    HorizontalDivider(color = Tile)
+                                    Caption("${if (pending.size == 1) "ONE" else pending.size.toString()} STILL OPEN")
+                                    pending.forEach { openTask ->
+                                        Text(
+                                            "${openTask.task.taskName} ↗",
+                                            Modifier.fillMaxWidth().clickable { visit("Task/${openTask.task.id}") },
+                                            color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            item {
+                                Heading(kind)
+                                if (kind == "Waiting room") Caption("Captured work waiting for a date.")
+                                if (rows.isEmpty()) Caption("No tasks here.")
+                            }
+                            itemsIndexed(rows, key = { _, it -> it.task.id }) { _, taskRow ->
+                                row(taskRow)
+                                CommandStrip {
+                                    if (kind == "Waiting room") Command("Today") { mainViewModel.rescheduleTask(taskRow.task.id, today.toString()) }
+                                    Command("Schedule or assign") { visit("Schedule/${taskRow.task.id}") }
+                                }
                             }
                         }
                     }

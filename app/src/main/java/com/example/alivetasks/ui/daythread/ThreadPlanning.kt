@@ -21,18 +21,22 @@ import kotlin.math.*
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Caption("DAILY RITUALS")
-        TextButton(onClick = history) { Text("↗", color = Accent) }
+        Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
+        Text(
+            "↗", Modifier.padding(start = 4.dp).clickable(onClick = history),
+            color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp
+        )
         Spacer(Modifier.weight(1f))
-        Caption("SWIPE →")
+        Text("SWIPE →", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
     }
+    Spacer(Modifier.height(8.dp))
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         habits.forEach { habit ->
             val dates = plan.history(habit)
             val checked = today.toString() in dates
             val editable = today <= LocalDate.now()
-            Column(Modifier.widthIn(min = 128.dp).background(Tile, RoundedCornerShape(9.dp))
+            Column(Modifier.width(114.dp).heightIn(min = 98.dp).background(Tile, RoundedCornerShape(9.dp))
                 .clickable(enabled = editable, onClickLabel = if (checked) "Undo check-in" else "Check in") { toggle(habit) }.padding(11.dp)) {
                 Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}", color = if (editable) Ink else Muted)
                 Spacer(Modifier.height(7.dp))

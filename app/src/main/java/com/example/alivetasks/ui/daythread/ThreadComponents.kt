@@ -2,6 +2,9 @@ package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,7 +15,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -20,11 +25,11 @@ import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.R
 
-internal val Paper = Color(0xffeaeef7)
-internal val Ink = Color(0xff192e43)
-internal val Accent = Color(0xff455ab3)
-internal val Muted = Color(0xff526373)
-internal val Tile = Color(0xffdce4ef)
+internal val Paper = Color(0xffeaf0f5)
+internal val Ink = Color(0xff192d45)
+internal val Accent = Color(0xff425bc1)
+internal val Muted = Color(0xff596e84)
+internal val Tile = Color(0xffdce5f0)
 private val RailRed = Color(0xffa64d3f)
 private val RailPlum = Color(0xff70658b)
 internal val ManropeFamily = FontFamily(
@@ -62,6 +67,12 @@ internal fun BodyCaption(value: String, modifier: Modifier = Modifier) = Text(
 internal fun Heading(value: String) = Text(value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-1).sp)
 
 @Composable
+internal fun DayThreadHeading(value: String) = Text(
+    value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+    fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1).sp
+)
+
+@Composable
 internal fun Command(label: String, primary: Boolean = false, action: () -> Unit) {
     Surface(onClick = action, color = if (primary) Ink else Tile, shape = RoundedCornerShape(8.dp)) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
@@ -85,6 +96,39 @@ internal fun Record(title: String, detail: String, open: () -> Unit) {
 }
 
 @Composable
+internal fun DoneTrailEntry(time: String, title: String, context: String, open: () -> Unit, undo: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawLine(
+                    Accent,
+                    androidx.compose.ui.geometry.Offset(center.x, 0f),
+                    androidx.compose.ui.geometry.Offset(center.x, size.height),
+                    2.dp.toPx()
+                )
+            }
+            Spacer(Modifier.size(12.dp).background(Paper, CircleShape).border(3.dp, Accent, CircleShape))
+        }
+        Column(
+            Modifier.weight(1f).padding(start = 12.dp, bottom = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Caption("$time · COMPLETED")
+            Text(
+                title, Modifier.fillMaxWidth().clickable(onClick = open),
+                color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                fontSize = 22.sp, lineHeight = 28.sp
+            )
+            Text(context, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp)
+            Text(
+                "Undo completion ↶", Modifier.clickable(onClick = undo).padding(vertical = 4.dp),
+                color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
 internal fun ThreadRow(
     item: TaskWithRelatedNames,
     estimate: Int?,
@@ -94,10 +138,10 @@ internal fun ThreadRow(
     project: () -> Unit,
     focus: () -> Unit,
     toggle: () -> Unit,
-    reorderLabel: String? = null,
-    reorder: () -> Unit = {},
+    reorder: ((Int) -> Unit)? = null,
     timeLabel: String = item.task.startTime ?: "ANYTIME",
-    drawRail: Boolean = true
+    drawRail: Boolean = true,
+    railStartsAtDot: Boolean = false
 ) {
     val tint = remember(item.projectColor, item.task.projectId, item.task.priority) { taskRailColor(item) }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -105,13 +149,14 @@ internal fun ThreadRow(
             Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 Canvas(Modifier.fillMaxSize()) {
                     val x = center.x
-                    drawLine(tint, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 3.dp.toPx())
+                    val startY = if (railStartsAtDot) 30.dp.toPx() else 0f
+                    drawLine(tint, androidx.compose.ui.geometry.Offset(x, startY), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
                 }
-                Spacer(Modifier.size(16.dp).background(Paper, CircleShape).border(4.dp, tint, CircleShape))
+                Spacer(Modifier.padding(top = 14.dp).size(16.dp).background(Paper, CircleShape).border(4.dp, tint, CircleShape))
             }
         }
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
-            reorderLabel, reorder, timeLabel, Modifier.padding(start = if (drawRail) 8.dp else 0.dp, bottom = 17.dp).weight(1f))
+            reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = 17.dp).weight(1f))
     }
 }
 
@@ -125,8 +170,7 @@ internal fun TaskRowContent(
     project: () -> Unit,
     focus: () -> Unit,
     toggle: () -> Unit,
-    reorderLabel: String? = null,
-    reorder: () -> Unit = {},
+    reorder: ((Int) -> Unit)? = null,
     timeLabel: String = item.task.startTime ?: "ANYTIME",
     modifier: Modifier = Modifier
 ) {
@@ -137,26 +181,50 @@ internal fun TaskRowContent(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(timeLabel, color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
             Spacer(Modifier.width(7.dp))
-            Text(item.projectName?.uppercase() ?: "PERSONAL",
+            Text(item.projectName?.uppercase()?.let { if (task.projectId != null) "$it ↗" else it } ?: "PERSONAL",
                 Modifier.weight(1f).clickable(enabled = task.projectId != null, onClick = project),
                 color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
-            if (reorderLabel != null) {
-                TextButton(onClick = reorder, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                    Text(reorderLabel, color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp)
+            if (reorder != null) {
+                val latestReorder = rememberUpdatedState(reorder)
+                val dragDistance = remember(task.id) { mutableFloatStateOf(0f) }
+                val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
+                Box(
+                    Modifier.size(44.dp).draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { delta ->
+                            var remaining = dragDistance.floatValue + delta
+                            while (remaining >= thresholdPx) {
+                                latestReorder.value(1)
+                                remaining -= thresholdPx
+                            }
+                            while (remaining <= -thresholdPx) {
+                                latestReorder.value(-1)
+                                remaining += thresholdPx
+                            }
+                            dragDistance.floatValue = remaining
+                        },
+                        onDragStopped = { dragDistance.floatValue = 0f }
+                    ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Outlined.DragIndicator, contentDescription = "Reorder task", tint = Accent, modifier = Modifier.size(20.dp).rotate(90f))
                 }
             }
         }
         Text(task.taskName, Modifier.fillMaxWidth().clickable(onClick = open).padding(vertical = 3.dp),
             color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
-            fontSize = 19.sp, lineHeight = 23.sp, softWrap = true)
+            fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(buildString {
                 append(estimate?.let { "$it min" } ?: "Estimate needed")
                 if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
             }, Modifier.weight(1f).clickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
-                fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (!done) TextButton(onClick = focus, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 0.dp)) {
-                Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+                fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (!done) Box(
+                Modifier.height(44.dp).clickable(onClick = focus).padding(horizontal = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
             }
             ThreadIcon(if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}",
                 if (done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, toggle)
@@ -226,7 +294,9 @@ internal fun DayProgress(done: Int, total: Int) {
 
 @Composable
 internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
-    IconButton(onClick = action) { Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp)) }
+    Box(Modifier.size(44.dp).clickable(onClick = action), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp))
+    }
 }
 
 @Composable
