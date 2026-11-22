@@ -292,7 +292,7 @@ internal fun CapacityStrip(
     val allocationEnds = allocations.runningFold(0) { total, allocation -> total + allocation.minutes }
     val overCapacity = MaterialTheme.colorScheme.error
     val accentColor = Accent
-    val tileColor = if (allocationTray) Color(0xffdab456) else Tile
+    val tileColor = if (allocationTray && com.example.alivetasks.ui.theme.LocalDarkAppearance.current) FBorder else Tile
     Canvas(Modifier.fillMaxWidth().height(if (allocationTray) 28.dp else 12.dp)) {
         val gap = minOf(2.dp.toPx(), size.width / slots / 4)
         val width = (size.width - gap * (slots - 1)) / slots

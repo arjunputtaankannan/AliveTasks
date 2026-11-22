@@ -506,7 +506,7 @@ internal fun DayThreadScreen(
                                     color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
                                 )
                                 Spacer(Modifier.height(14.dp))
-                                RitualCards(habits, selectedDay, plan, { visit("Habits") }, toggle)
+                                RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                             }
                         }
                         if (!allComplete) item {

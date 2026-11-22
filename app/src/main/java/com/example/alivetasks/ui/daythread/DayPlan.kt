@@ -47,7 +47,7 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
         return if (last == null) previous else previous + (0 until habit.streak).map { last.minusDays(it.toLong()).toString() }
     }
     fun reviseHistory(habit: Habit, target: LocalDate): Habit {
-        require(target < day)
+        require(target <= LocalDate.now())
         val dates = history(habit).toMutableSet()
         if (!dates.remove(target.toString())) dates.add(target.toString())
         val ordered = dates.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.sorted()

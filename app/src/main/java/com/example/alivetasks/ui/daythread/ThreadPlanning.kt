@@ -28,24 +28,11 @@ import kotlinx.coroutines.flow.collect
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
+internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, update: (Habit) -> Unit, toggle: (Habit) -> Unit) {
     var selectedId by rememberSaveable(today) { mutableStateOf<String?>(null) }
     val feedback = rememberAppHapticFeedback()
     habits.find { it.id == selectedId }?.let { habit ->
-        val dates = plan.history(habit)
-        val checked = today.toString() in dates
-        ModalBottomSheet(onDismissRequest = { selectedId = null }, containerColor = Paper) {
-            Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Heading(habit.name)
-                Caption("${habit.streak} day streak · Best ${habit.maximumStreak} days")
-                BodyCaption("$today · " + if (checked) "Checked in" else "No check-in")
-                if (today <= LocalDate.now()) Command(if (checked) "Undo check-in" else "Check in", true) {
-                    selectedId = null
-                    toggle(habit)
-                }
-                Command("Close") { selectedId = null }
-            }
-        }
+        RitualDetailSheet(habit, today, plan, update, toggle) { selectedId = null }
     }
     val ritualScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -96,6 +83,66 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
+                              toggle: (Habit) -> Unit, dismiss: () -> Unit) {
+    val dates = plan.history(habit)
+    val format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
+    var selected by rememberSaveable(habit.id) { mutableStateOf(day.toString()) }
+    val date = LocalDate.parse(selected)
+    val monday = date.minusDays(date.dayOfWeek.value - 1L)
+    val checked = selected in dates
+    var confirming by rememberSaveable { mutableStateOf(false) }
+    val checkAction = if (checked) "Undo check-in" else "Check in"
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Caption("DAILY RITUAL")
+            Heading(habit.name)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
+                    "Check-ins" to dates.size.toString()).forEach { (label, value) ->
+                    Column { Text(value, color = Ink, fontSize = 20.sp); BodyCaption(label) }
+                }
+            }
+            BodyCaption("Last check-in · " + (dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet"))
+            HorizontalDivider(color = FBorder)
+            Caption("CHECK-IN HISTORY")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HapticTextButton(onClick = { selected = date.minusWeeks(1).toString() }) { Text("‹") }
+                Text(monday.format(format), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                HapticTextButton(enabled = monday.plusWeeks(1) <= day, onClick = { selected = minOf(day, date.plusWeeks(1)).toString() }) { Text("›") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                (0L..6L).forEach { offset ->
+                    val cell = monday.plusDays(offset)
+                    val active = cell == date
+                    Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
+                        .appHapticClickable(enabled = cell <= day) { selected = cell.toString() }.padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        val fg = if (active) OnFilled else Muted
+                        Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
+                        Text(cell.dayOfMonth.toString(), color = fg, fontSize = 14.sp)
+                        Text(if (cell.toString() in dates) "✓" else "·", color = fg)
+                    }
+                }
+            }
+            BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in")
+            if (date <= LocalDate.now()) Command(checkAction, true) {
+                if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
+                else update(plan.reviseHistory(habit, date))
+            }
+            Command("Close", action = dismiss)
+        }
+    }
+    if (confirming) AlertDialog(onDismissRequest = { confirming = false }, title = { Text("Edit past check-in?") },
+        text = { Text("${habit.name} · ${date.format(format)}") },
+        confirmButton = { HapticTextButton(onClick = { update(plan.reviseHistory(habit, date)); confirming = false }) { Text(checkAction) } },
+        dismissButton = { HapticTextButton(onClick = { confirming = false }) { Text("Cancel") } })
 }
 
 @Composable
