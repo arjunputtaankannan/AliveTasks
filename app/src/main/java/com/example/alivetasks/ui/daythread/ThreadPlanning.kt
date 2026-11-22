@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.snapshotFlow
 import com.example.alivetasks.data.model.*
 import java.time.LocalDate
 import androidx.compose.foundation.Canvas
@@ -22,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import kotlin.math.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 
 
 @Composable
@@ -29,7 +31,13 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
     val ritualScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val atRitualEnd = ritualScroll.maxValue > 0 && ritualScroll.value >= ritualScroll.maxValue
+    var swipingBackward by remember { mutableStateOf(false) }
+    LaunchedEffect(ritualScroll) {
+        snapshotFlow { ritualScroll.value to ritualScroll.maxValue }.collect { (value, maxValue) ->
+            if (maxValue == 0 || value == 0) swipingBackward = false
+            else if (value >= maxValue) swipingBackward = true
+        }
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
@@ -40,11 +48,11 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
         }
         Spacer(Modifier.weight(1f))
         Text(
-            if (atRitualEnd) "← SWIPE" else "SWIPE →",
+            if (swipingBackward) "← SWIPE" else "SWIPE →",
             Modifier.padding(vertical = 7.dp)
                 .appHapticClickable(enabled = ritualScroll.maxValue > 0) {
                     scope.launch {
-                        val direction = if (atRitualEnd) -1f else 1f
+                        val direction = if (swipingBackward) -1f else 1f
                         ritualScroll.animateScrollBy(direction * with(density) { 122.dp.toPx() })
                     }
                 },
