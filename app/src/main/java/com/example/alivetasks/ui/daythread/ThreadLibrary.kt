@@ -983,14 +983,20 @@ private fun NoteBlocks(content: String) {
 
 private fun cleanLegacyNoteText(source: String): String {
     val damagedMedia = Regex("(?i)!?\\[image|content://|image%3a").find(source)
-    if (damagedMedia != null) {
-        val readablePrefix = source.substring(0, damagedMedia.range.first)
+    val malformedMarkdown = Regex("(?i)\\burl\\b|xid|image%3a").containsMatchIn(source)
+    if (damagedMedia != null || malformedMarkdown) {
+        val readable = if (damagedMedia != null) {
+            source.substring(0, damagedMedia.range.first).trimEnd() + "  ▧ Image"
+        } else source
+        return readable
+            .replace(Regex("\\[[^]]*]"), " ")
+            .replace(Regex("\\([^)]*\\)"), " ")
             .replace("*", "")
-            .replace(Regex("(?i)(?:bold|italic)+j?|xid|url"), "")
+            .replace(Regex("(?i)(?:bold|italic)+j?|xid|url|image%3a\\S*"), " ")
+            .replace(Regex("^[./+t]+(?=\\s*▧)"), "")
             .replace(Regex("[\\[\\]():]+"), " ")
             .replace(Regex("[ \\t]{2,}"), " ")
             .trim()
-        return "$readablePrefix  ▧ Image"
     }
     return source
         .replace(Regex("\\*([^*]+)-\\*\\*([^*]+)\\*")) { "${it.groupValues[1]}-${it.groupValues[2]}" }
