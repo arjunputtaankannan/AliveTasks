@@ -74,6 +74,8 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.screens.CalendarScreen
 import com.example.alivetasks.ui.screens.FocusModeDialog
 import com.example.alivetasks.ui.screens.HomeScreen
+import com.example.alivetasks.ui.daythread.DayThreadScreen
+import com.example.alivetasks.ui.daythread.ThreadEditors
 import com.example.alivetasks.ui.screens.IncomingShareDialog
 import com.example.alivetasks.ui.screens.SharedIncomingContent
 import com.example.alivetasks.ui.screens.NotesScreen
@@ -775,19 +777,38 @@ fun MainScreen(
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> HomeScreen(
+                                0 -> DayThreadScreen(
                                     mainViewModel = mainViewModel,
-                                    onNavigateToTab = selectMainTab,
-                                    onOpenSearch = { openGlobalSearch(MainViewModel.ENTITY_HOME) },
-                                    onOpenNote = openNoteFromHome,
-                                    onAddNewTask = onAddTaskLambda,
-                                    onAddNewTaskForProject = { projId ->
-                                        taskToEdit = null
-                                        presetProjectIdForNewTask = projId
-                                        presetDateForNewTask = null
-                                        showTaskBottomSheet = true
-                                    },
-                                    onEditTask = onEditTaskLambda
+                                    editors = ThreadEditors(
+                                        onNavigateToTab = selectMainTab,
+                                        onOpenSearch = { openGlobalSearch(MainViewModel.ENTITY_HOME) },
+                                        onOpenNote = openNoteFromHome,
+                                        onAddNewTask = onAddTaskLambda,
+                                        onAddNewTaskForProject = { projectId ->
+                                            taskToEdit = null
+                                            presetProjectIdForNewTask = projectId
+                                            presetDateForNewTask = null
+                                            showTaskBottomSheet = true
+                                        },
+                                        onAddDatedTask = { date, startTime ->
+                                            taskToEdit = null
+                                            presetProjectIdForNewTask = null
+                                            presetDateForNewTask = date.toString()
+                                            presetStartTimeForNewTask = startTime
+                                            presetEndTimeForNewTask = startTime?.let {
+                                                val hour = it.substringBefore(":").toIntOrNull() ?: 9
+                                                "%02d:00".format((hour + 1).coerceAtMost(23))
+                                            }
+                                            showTaskBottomSheet = true
+                                        },
+                                        onNewProject = { selectMainTab(MainViewModel.ENTITY_PROJECTS) },
+                                        onNewNote = { projectId ->
+                                            initialAddNoteProjectId = projectId
+                                            initialAddNoteForNotesScreen = true
+                                            selectMainTab(MainViewModel.ENTITY_NOTES)
+                                        },
+                                        onEditTask = onEditTaskLambda
+                                    )
                                 )
                                 1 -> TasksScreen(
                                     mainViewModel = mainViewModel,
@@ -870,7 +891,7 @@ fun MainScreen(
                 // Modern Floating Dock Overlay (Pure compact pill floating above content)
                 // Automatically hides when a full-screen note, project, or trash view is open.
                 AnimatedVisibility(
-                    visible = !isTabFullscreenOpen && selectedRoute != MainViewModel.ENTITY_TRASH,
+                    visible = !isTabFullscreenOpen && selectedRoute != MainViewModel.ENTITY_TRASH && selectedRoute != MainViewModel.ENTITY_HOME,
                     enter = if (uiAnimationsEnabled) {
                         slideInVertically(
                             initialOffsetY = { it },

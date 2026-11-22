@@ -1,0 +1,113 @@
+package com.example.alivetasks.ui.daythread
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.*
+import java.time.LocalDate
+import com.example.alivetasks.data.model.Habit
+
+/** Only thread-specific preferences belong here. Room owns the underlying records. */
+internal class DayPlan(private val prefs: SharedPreferences, private val day: LocalDate) {
+    private fun key(field: String) = "$day/$field"
+    var capacity by mutableIntStateOf(prefs.getInt(key("capacity"), if (day.dayOfWeek.value >= 6) 90 else 120))
+        private set
+    var essential by mutableStateOf(prefs.getString(key("essential"), null))
+        private set
+    var order by mutableStateOf(prefs.getString(key("order"), "").orEmpty().split(",").filter(String::isNotEmpty))
+        private set
+    private val estimates = mutableStateMapOf<String, Int>()
+    fun estimate(id: String) = estimates[id] ?: prefs.getInt(key("estimate/$id"), 20)
+    fun allocate(id: String, minutes: Int) {
+        estimates[id] = minutes
+        prefs.edit().putInt(key("estimate/$id"), minutes).apply()
+    }
+    fun limit(minutes: Int) {
+        capacity = minutes
+        prefs.edit().putInt(key("capacity"), minutes).apply()
+    }
+    fun choose(id: String?) {
+        essential = id
+        prefs.edit().putString(key("essential"), id).apply()
+    }
+    fun prioritize(ids: List<String>) {
+        order = ids
+        prefs.edit().putString(key("order"), ids.joinToString(",")).apply()
+    }
+
+    fun completedAt(id: String) = prefs.getLong("completion/$id", 0L)
+    fun completedToday(id: String): Boolean {
+        val time = completedAt(id)
+        return time > 0 && java.time.Instant.ofEpochMilli(time).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day
+    }
+    fun recordCompletion(id: String, done: Boolean) {
+        val edit = prefs.edit()
+        if (done) edit.putLong("completion/$id", System.currentTimeMillis()) else edit.remove("completion/$id")
+        edit.apply()
+    }
+
+    private val recentHistory = mutableStateMapOf<String, Set<String>>()
+    fun history(habit: Habit): Set<String> {
+        val previous = recentHistory[habit.id] ?: prefs.getStringSet("ritual/${habit.id}", emptySet()).orEmpty()
+        val last = habit.lastCompletionDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        return if (last == null) previous else previous + (0 until habit.streak).map { last.minusDays(it.toLong()).toString() }
+    }
+    fun reviseHistory(habit: Habit, target: LocalDate): Habit {
+        require(target < day)
+        val dates = history(habit).toMutableSet()
+        if (!dates.remove(target.toString())) dates.add(target.toString())
+        val ordered = dates.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.sorted()
+        var run = 0
+        var best = 0
+        ordered.forEachIndexed { index, date ->
+            run = if (ordered.getOrNull(index - 1) == date.minusDays(1)) run + 1 else 1
+            best = maxOf(best, run)
+        }
+        recentHistory[habit.id] = dates.toSet()
+        prefs.edit().putStringSet("ritual/${habit.id}", dates).apply()
+        return habit.copy(lastCompletionDate = ordered.lastOrNull()?.toString(), streak = run,
+            maximumStreak = maxOf(habit.maximumStreak, best))
+    }
+
+    fun record(habit: Habit, checked: Boolean) {
+        val dates = history(habit).toMutableSet()
+        if (checked) dates.add(day.toString()) else dates.remove(day.toString())
+        recentHistory[habit.id] = dates.toSet()
+        prefs.edit().putStringSet("ritual/${habit.id}", dates).apply()
+    }
+}
+
+internal class ThreadTimer(private val prefs: SharedPreferences) {
+    var taskId by mutableStateOf(prefs.getString("focus.task", null))
+        private set
+    var deadline by mutableLongStateOf(prefs.getLong("focus.end", 0))
+        private set
+    var remaining by mutableLongStateOf(prefs.getLong("focus.left", 0))
+        private set
+    var duration by mutableLongStateOf(prefs.getLong("focus.duration", 0))
+        private set
+    fun left(now: Long) = if (deadline == 0L) remaining else (deadline - now).coerceAtLeast(0)
+    fun start(id: String, minutes: Int) {
+        taskId = id
+        duration = minutes * 60_000L
+        remaining = duration
+        resume()
+    }
+    fun resume() {
+        deadline = System.currentTimeMillis() + remaining
+        save()
+    }
+    fun pause() {
+        remaining = left(System.currentTimeMillis())
+        deadline = 0
+        save()
+    }
+    fun end() {
+        taskId = null
+        remaining = 0
+        deadline = 0
+        save()
+    }
+    private fun save() {
+        prefs.edit().putString("focus.task", taskId).putLong("focus.end", deadline)
+            .putLong("focus.left", remaining).putLong("focus.duration", duration).apply()
+    }
+}
