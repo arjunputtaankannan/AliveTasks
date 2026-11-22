@@ -120,3 +120,4 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
             .putString("focus.energy", energy).apply()
     }
 }
+

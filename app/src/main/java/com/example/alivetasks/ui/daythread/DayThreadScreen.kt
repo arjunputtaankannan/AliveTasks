@@ -55,7 +55,10 @@ internal fun DayThreadScreen(
     val tasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val overdueCandidates by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
-    val habits by mainViewModel.habits.collectAsStateWithLifecycle()
+    val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
+    val habits = allHabits.filter { it.archivedAt == null }
+    val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
+    val deletedNotes by mainViewModel.deletedNotes.collectAsStateWithLifecycle()
     val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
     val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
     val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
@@ -271,7 +274,7 @@ internal fun DayThreadScreen(
                             }
                         }
                     }
-                    else -> threadLibrary(kind, id, filters, selectedDay, tasks, projects + archived, notes, habits, plan, visit,
+                    else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                         row, toggle, complete, mainViewModel, back)
                 }
             }
@@ -336,3 +339,5 @@ internal fun DayThreadScreen(
         }
     }
 }
+
+
