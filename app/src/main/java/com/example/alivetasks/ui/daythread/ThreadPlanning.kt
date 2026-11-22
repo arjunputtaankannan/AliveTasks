@@ -132,11 +132,14 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                 }
             }
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in")
-            if (date <= LocalDate.now()) Command(checkAction, true) {
-                if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
-                else update(plan.reviseHistory(habit, date))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (date <= LocalDate.now()) Command(checkAction, true) {
+                    if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
+                    else update(plan.reviseHistory(habit, date))
+                }
+                Spacer(Modifier.weight(1f))
+                Command("Close", action = dismiss)
             }
-            Command("Close", action = dismiss)
         }
     }
     if (confirming) AlertDialog(onDismissRequest = { confirming = false }, title = { Text("Edit past check-in?") },
