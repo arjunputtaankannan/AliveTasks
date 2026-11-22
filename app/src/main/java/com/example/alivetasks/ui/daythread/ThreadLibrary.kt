@@ -14,11 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.alivetasks.ui.screens.NoteBodyKind
-import com.example.alivetasks.ui.screens.parseNoteBody
-import com.example.alivetasks.ui.screens.noteRichText
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.ui.text.NoteBodyKind
+import com.example.alivetasks.ui.text.noteRichText
+import com.example.alivetasks.ui.text.parseNoteBody
 import java.time.LocalDate
 import org.json.JSONArray
 
@@ -90,21 +90,41 @@ private fun HabitWeek(habits: List<Habit>, today: LocalDate, plan: DayPlan, togg
 internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>,
     projects: List<ProjectWithStats>, notes: NotesFeedState, habits: List<Habit>, plan: DayPlan, visit: (String) -> Unit,
     row: @Composable (TaskWithRelatedNames) -> Unit, toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
-    editors: ThreadEditors, vm: MainViewModel, back: () -> Unit) {
+    vm: MainViewModel, back: () -> Unit) {
     val project = projects.find { it.project.id == id }
     val task = tasks.find { it.task.id == id }
     val note = notes.notes.find { it.note.id == id }
     when (kind) {
         "Library" -> {
-            item { Heading("Library"); Caption("Everything you’ve kept."); Command("Find a task, thought or project", action = editors.onOpenSearch) }
+            item { Heading("Library"); Caption("Everything you’ve kept."); Command("Find a task, thought or project") { visit("Search") } }
             listOf("All tasks" to tasks.size, "Habits" to habits.size, "Projects" to projects.size, "Notes" to notes.notes.size).forEach { (title, count) ->
                 item { Record(title, "$count records  ↗") { visit(title) } }
             }
-            item { Command("Settings") { editors.onNavigateToTab(MainViewModel.ENTITY_SETTINGS) } }
+        }
+        "Search" -> item { ThreadSearch(tasks, projects, notes.notes, visit) }
+        "Create task", "Create dated task", "Create project task", "Edit task" -> item {
+            TaskDraftScreen(
+                task = if (kind == "Edit task") task else null,
+                initialDate = when (kind) { "Create dated task" -> id; "Edit task" -> task?.task?.dueStartDate; else -> null },
+                initialProjectId = if (kind == "Create project task") id else if (kind == "Edit task") task?.task?.projectId else null,
+                projects = projects,
+                today = today,
+                vm = vm,
+                onSaved = { back() }
+            )
+        }
+        "Create project" -> item { ProjectDraftScreen(projects = projects, vm = vm, onSaved = { back() }) }
+        "Create note", "Create project note", "Edit note" -> item {
+            NoteDraftScreen(
+                note = if (kind == "Edit note") note else null,
+                projectId = when (kind) { "Create project note" -> id; "Edit note" -> note?.note?.projectId; else -> null },
+                vm = vm,
+                onSaved = { back() }
+            )
         }
         "Habits" -> item { Heading("Habits"); HabitWeek(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit) }
         "All tasks", "Projects", "Notes" -> collections(kind, tasks, projects, notes.notes, filters,
-            visit, editors.onAddNewTask, editors.onNewProject, editors.onNewNote)
+            visit)
         "Project" -> if (project != null) {
             item {
                 Heading(project.project.name)
@@ -116,14 +136,14 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
             items(tasks.filter { it.task.projectId == id }.sortedWith(compareBy({ it.task.status != "Done" }, { it.task.dueStartDate ?: "9999" })), key = { it.task.id }) { row(it) }
             noteRows(notes.notes.filter { it.note.projectId == id }, visit)
-            item { CommandStrip { Command("+ Task") { editors.onAddNewTaskForProject(id) }; Command("+ Note") { editors.onNewNote(id) } } }
+            item { CommandStrip { Command("+ Task") { visit("Create project task/$id") }; Command("+ Note") { visit("Create project note/$id") } } }
         }
         "Task" -> if (task != null) {
             item {
                 Caption(task.task.dueStartDate ?: "WAITING ROOM")
                 Heading(task.task.taskName)
                 task.task.projectId?.let { pid -> Command(task.projectName ?: "Project") { visit("Project/$pid") } }
-                Record(task.task.priority + " priority", "Schedule & task settings ↗") { editors.onEditTask(task) }
+                Record(task.task.priority + " priority", "Task settings ↗") { visit("Edit task/$id") }
                 Caption((plan.estimateOrNull(id)?.let { "$it min" } ?: "Estimate needed") + if (plan.essential == id) "  ·  Today’s essential" else "")
                 task.task.taskDescription?.let { Text(it, color = Ink) }
                 task.task.subtasks.forEach { step -> Record((if (step.isDone) "✓  " else "○  ") + step.title, "") { vm.toggleSubtaskCompletion(id, step.id) } }
@@ -132,27 +152,20 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             item { CommandStrip {
                 if (task.task.status != "Done") Command("Start focus", true) { visit("Energy/$id") }
                 Command(if (task.task.status == "Done") "Reopen" else "Mark done") { complete(task) }
-                Command("Edit") { editors.onEditTask(task) }
+                Command("Edit") { visit("Edit task/$id") }
             } }
         }
         "Note" -> if (note != null) item {
             if (note.note.isEncrypted) {
                 Heading("Locked note")
-                Command("Open in Notes", true) { editors.onOpenNote(note) }
+                Caption("This note is encrypted on this device.")
             } else {
                 Heading(note.note.title.ifBlank { "Untitled" })
                 note.note.projectId?.let { Command(note.projectName ?: "Project") { visit("Project/$it") } }
                 val linked = note.note.links()
                 tasks.filter { it.task.id in linked }.forEach { Record(it.task.taskName, "Linked task ↗") { visit("Task/${it.task.id}") } }
-                remember(note.note.content) { parseNoteBody(note.note.content) }.forEach { block ->
-                    when (block.kind) {
-                        NoteBodyKind.DIVIDER -> HorizontalDivider()
-                        NoteBodyKind.CHECKLIST -> Text((if (block.checked) "☑ " else "☐ ") + block.text, color = Ink)
-                        NoteBodyKind.HEADING -> Heading(block.text)
-                        else -> Text(noteRichText(block.text, Accent), color = Ink)
-                    }
-                }
-                Command("Open full note & edit", true) { editors.onOpenNote(note) }
+                NoteBlocks(note.note.content)
+                Command("Edit note", true) { visit("Edit note/$id") }
             }
         }
         "Schedule" -> if (task != null) item {
@@ -186,7 +199,111 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 back()
                 if (day != null && day != original.dueStartDate) visit("Timeline/$day")
             }
-            Command("Edit all task settings") { editors.onEditTask(task) }
+            Command("Keep waiting") { back() }
+            Command("Edit task details") { visit("Edit task/$id") }
+        }
+    }
+}
+
+@Composable
+private fun TaskDraftScreen(
+    task: TaskWithRelatedNames?,
+    initialDate: String?,
+    initialProjectId: String?,
+    projects: List<ProjectWithStats>,
+    today: LocalDate,
+    vm: MainViewModel,
+    onSaved: () -> Unit
+) {
+    val context = LocalContext.current
+    val original = task?.task
+    var title by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskName.orEmpty()) }
+    var description by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskDescription.orEmpty()) }
+    var date by rememberSaveable(original?.id, initialDate) { mutableStateOf(initialDate ?: original?.dueStartDate) }
+    var projectId by rememberSaveable(original?.id, initialProjectId) { mutableStateOf(initialProjectId) }
+    var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: "Medium") }
+    Heading(if (original == null) "A task, captured." else "Task details")
+    OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true)
+    OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2)
+    Caption("DATE")
+    CommandStrip {
+        Command(date ?: "Waiting Room", date == null) { date = null }
+        Command("Today") { date = today.toString() }
+        Command("Choose date") { pickDate(context, date?.let(LocalDate::parse) ?: today) { date = it.toString() } }
+    }
+    Caption("PROJECT")
+    CommandStrip {
+        Command("Personal", projectId == null) { projectId = null }
+        projects.filter { it.project.archivedAt == null && it.project.deletedAt == null }.forEach { entry ->
+            Command(entry.project.name, entry.project.id == projectId) { projectId = entry.project.id }
+        }
+    }
+    Caption("PRIORITY")
+    CommandStrip { listOf("Low", "Medium", "High").forEach { value -> Command(value, priority == value) { priority = value } } }
+    Command("Save task", true) {
+        if (title.isNotBlank()) {
+            if (original == null) vm.createTask(title.trim(), description.trim().ifBlank { null }, date, date, projectId, priority)
+            else vm.updateTask(original, title.trim(), description.trim().ifBlank { null }, date,
+                if (date == original.dueStartDate) original.dueEndDate else date,
+                projectId, priority, original.subtasksJson, original.reminderTimeMillis,
+                original.reminderMode, original.startTime, original.endTime, original.recurrenceRule)
+            onSaved()
+        }
+    }
+}
+
+@Composable
+private fun ProjectDraftScreen(projects: List<ProjectWithStats>, vm: MainViewModel, onSaved: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var description by rememberSaveable { mutableStateOf("") }
+    var targetDate by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    Heading("A project to work through.")
+    OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project name") }, singleLine = true)
+    OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
+    Command("Target: ${targetDate ?: "Choose date"}") {
+        pickDate(context, targetDate?.let(LocalDate::parse) ?: LocalDate.now()) { targetDate = it.toString() }
+    }
+    Command("Create project", true) {
+        if (name.isNotBlank()) { vm.createProject(name.trim(), description.trim().ifBlank { null }, endDate = targetDate); onSaved() }
+    }
+}
+
+@Composable
+private fun NoteDraftScreen(note: NoteWithRelatedNames?, projectId: String?, vm: MainViewModel, onSaved: () -> Unit) {
+    val original = note?.note
+    var title by rememberSaveable(original?.id) { mutableStateOf(original?.title.orEmpty()) }
+    var content by rememberSaveable(original?.id) { mutableStateOf(original?.content.orEmpty()) }
+    Heading(if (original == null) "A note to keep." else "Edit note")
+    OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
+    OutlinedTextField(content, { content = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp), label = { Text("Write a thought…") }, minLines = 8)
+    Command("Save note", true) {
+        if (original == null) vm.createNote(title.trim().ifBlank { "Untitled" }, content, projectId)
+        else vm.updateNote(original.copy(title = title.trim().ifBlank { "Untitled" }, content = content, lastEditedTime = System.currentTimeMillis()))
+        onSaved()
+    }
+}
+
+@Composable
+private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, visit: (String) -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    Heading("Search everything")
+    OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Tasks, projects, notes") }, singleLine = true)
+    if (query.isNotBlank()) {
+        tasks.filter { it.task.taskName.contains(query, true) }.forEach { Record(it.task.taskName, "Task") { visit("Task/${it.task.id}") } }
+        projects.filter { it.project.name.contains(query, true) }.forEach { Record(it.project.name, "Project") { visit("Project/${it.project.id}") } }
+        notes.filter { !it.note.isEncrypted && it.note.title.contains(query, true) }.forEach { Record(it.note.title, "Note") { visit("Note/${it.note.id}") } }
+    }
+}
+
+@Composable
+private fun NoteBlocks(content: String) {
+    remember(content) { parseNoteBody(content) }.forEach { block ->
+        when (block.kind) {
+            NoteBodyKind.DIVIDER -> HorizontalDivider()
+            NoteBodyKind.CHECKLIST -> Text((if (block.checked) "☑ " else "☐ ") + block.text, color = Ink)
+            NoteBodyKind.HEADING -> Heading(block.text)
+            else -> Text(noteRichText(block.text, Accent), color = Ink)
         }
     }
 }
@@ -203,8 +320,7 @@ internal class CollectionFilter(query: String = "", selection: String = "All", d
 }
 
 private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
-    notes: List<NoteWithRelatedNames>, filters: CollectionFilter, visit: (String) -> Unit,
-    newTask: () -> Unit, newProject: () -> Unit, newNote: (String?) -> Unit) {
+    notes: List<NoteWithRelatedNames>, filters: CollectionFilter, visit: (String) -> Unit) {
     val selected = filters.selection
     item {
         Heading(kind)
@@ -240,7 +356,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
     }
     when (kind) {
         "Projects" -> {
-            item { Command("+ New project", action = newProject) }
+            item { Command("+ New project") { visit("Create project") } }
             val matches = projects.filter { it.project.name.contains(filters.query, true) && (filters.date.isEmpty() || it.project.endDate == filters.date) && when (selected) {
                 "Archived" -> it.project.archivedAt != null
                 "Active" -> it.project.archivedAt == null && it.project.status != "DONE"
@@ -255,7 +371,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
             if (matches.isEmpty()) item { Caption("No matching projects") }
         }
         "Notes" -> {
-            item { Command("+ New note") { newNote(null) } }
+            item { Command("+ New note") { visit("Create note") } }
             val matches = notes.filter { (filters.project.isEmpty() || filters.project == it.note.projectId) &&
                 (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(it.note.lastEditedTime)
                     .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date) && (selected != "Pinned" || it.note.isPinned) &&
@@ -264,7 +380,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
             if (matches.isEmpty()) item { Caption("No matching notes") }
         }
         else -> {
-            item { Command("+ New task", action = newTask) }
+            item { Command("+ New task") { visit("Create task") } }
             val matches = tasks.filter { it.task.taskName.contains(filters.query, true) &&
                 (filters.date.isEmpty() || it.task.dueStartDate?.let { first ->
                     first <= filters.date && filters.date <= (it.task.dueEndDate ?: first)

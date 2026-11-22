@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.DayThreadIncomingShare
 import com.example.alivetasks.data.model.*
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -26,20 +27,14 @@ internal fun pickDate(context: Context, day: LocalDate, picked: (LocalDate) -> U
         day.year, day.monthValue - 1, day.dayOfMonth).show()
 }
 
-internal class ThreadEditors(
-    val onNavigateToTab: (String) -> Unit,
-    val onOpenSearch: () -> Unit,
-    val onOpenNote: (NoteWithRelatedNames) -> Unit,
-    val onAddNewTask: () -> Unit,
-    val onAddNewTaskForProject: (String) -> Unit,
-    val onAddDatedTask: (LocalDate, String?) -> Unit,
-    val onNewProject: () -> Unit,
-    val onNewNote: (String?) -> Unit,
-    val onEditTask: (TaskWithRelatedNames) -> Unit
-)
-
 @Composable
-internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditors) {
+internal fun DayThreadScreen(
+    mainViewModel: MainViewModel,
+    externalAction: String? = null,
+    onExternalActionHandled: () -> Unit = {},
+    incomingShare: DayThreadIncomingShare? = null,
+    onIncomingShareHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
     var today by remember { mutableStateOf(LocalDate.now()) }
@@ -96,6 +91,25 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var quickTitle by rememberSaveable { mutableStateOf("") }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
+    var shareAwaitingConfirmation by remember { mutableStateOf<DayThreadIncomingShare?>(null) }
+    LaunchedEffect(externalAction, tasks) {
+        when (externalAction) {
+            com.example.alivetasks.widget.TaskWidgetProvider.ACTION_ADD_TASK,
+            com.example.alivetasks.widget.QuickActionWidgetProvider.ACTION_ADD_TASK,
+            "com.example.alivetasks.ACTION_ADD_TASK" -> quickCapture = true
+            com.example.alivetasks.widget.QuickActionWidgetProvider.ACTION_ADD_NOTE,
+            "com.example.alivetasks.ACTION_ADD_NOTE" -> visit("Create note")
+            com.example.alivetasks.widget.QuickActionWidgetProvider.ACTION_START_FOCUS ->
+                tasks.firstOrNull { it.task.status != "Done" }?.let { visit("Focus/${it.task.id}") }
+        }
+        if (externalAction != null) onExternalActionHandled()
+    }
+    LaunchedEffect(incomingShare) {
+        if (incomingShare != null) {
+            shareAwaitingConfirmation = incomingShare
+            onIncomingShareHandled()
+        }
+    }
     BackHandler(stack.size > 1 && sheet.isEmpty(), back)
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
@@ -189,7 +203,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                         item { CommandStrip {
                             Command("☆ Essential") { sheet = "Essential" }
                             Command(if (reorder) "✓ Done" else "Reorder", reorder) { reorder = !reorder }
-                            ThreadIcon("Search", Icons.Outlined.Search, editors.onOpenSearch)
+                            ThreadIcon("Search", Icons.Outlined.Search) { visit("Search") }
                             ThreadIcon("Calendar timeline", Icons.Outlined.CalendarMonth) { visit("Timeline/$selectedDay") }
                         } }
                         if (reorder) {
@@ -236,7 +250,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                                 }
                             }
                             if (kind == "Timeline") Command(if (date < today) "Add to today" else "Add to this day") {
-                                editors.onAddDatedTask(if (date < today) today else date, null)
+                                visit("Create dated task/${if (date < today) today else date}")
                             }
                             if (kind == "Waiting room") Caption("Captured work waiting for a date.")
                             if (rows.isEmpty()) Caption("No tasks here.")
@@ -247,7 +261,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                                 val start = it.task.startTime
                                 if (previousEnd != null && start != null && previousEnd < start) {
                                     if (date < today) Caption("Open window   $previousEnd – $start")
-                                    else Record("Open window", "$previousEnd – $start   ·   Schedule here") { editors.onAddDatedTask(date, previousEnd) }
+                                    else Record("Open window", "$previousEnd – $start   ·   Schedule here") { visit("Create dated task/$date") }
                                 }
                             }
                             row(it)
@@ -258,7 +272,7 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                         }
                     }
                     else -> threadLibrary(kind, id, filters, selectedDay, tasks, projects + archived, notes, habits, plan, visit,
-                        row, toggle, complete, editors, mainViewModel, back)
+                        row, toggle, complete, mainViewModel, back)
                 }
             }
         }
@@ -304,6 +318,20 @@ internal fun DayThreadScreen(mainViewModel: MainViewModel, editors: ThreadEditor
                     }) { Text(if (checked) "Undo check-in" else "Mark complete") }
                 },
                 dismissButton = { TextButton(onClick = { habitAwaitingHistoryConfirmation = null }) { Text("Cancel") } }
+            )
+        }
+        shareAwaitingConfirmation?.let { share ->
+            AlertDialog(
+                onDismissRequest = { shareAwaitingConfirmation = null },
+                title = { Text(share.title.orEmpty().ifBlank { "Save shared text?" }) },
+                text = { Text(share.text) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        mainViewModel.createNote(share.title.orEmpty().ifBlank { "Shared note" }, share.text)
+                        shareAwaitingConfirmation = null
+                    }) { Text("Save as note") }
+                },
+                dismissButton = { TextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
             )
         }
     }

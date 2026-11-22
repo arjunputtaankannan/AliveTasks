@@ -1,5 +1,16 @@
 package com.example.alivetasks.ui.screens
 
+import com.example.alivetasks.ui.text.ChecklistPrefix
+import com.example.alivetasks.ui.text.HeadingPrefix
+import com.example.alivetasks.ui.text.NoteBodyBlock
+import com.example.alivetasks.ui.text.NoteBodyKind
+import com.example.alivetasks.ui.text.NoteImageBlockPattern
+import com.example.alivetasks.ui.text.NoteInlinePattern
+import com.example.alivetasks.ui.text.NoteLinkBlockPattern
+import com.example.alivetasks.ui.text.noteRichText
+import com.example.alivetasks.ui.text.parseNoteBody
+import com.example.alivetasks.ui.text.mergeInlineStyle
+
 import android.content.Intent
 import android.app.Activity
 import android.net.Uri
@@ -1585,9 +1596,7 @@ private fun noteReadableMarkdown(source: String): String = source
 // Canonical stored formats:  "- item"   "- [ ] item"   "- [x] item"   **bold**   *italic*
 // Legacy "• item" and "[ ] item" (what the old toolbar inserted) are still read and normalised on toggle.
 
-private val ChecklistPrefix = Regex("""^(\s*)(?:- )?\[( |x|X)](?: |$)""")
 private val BulletPrefix = Regex("""^(\s*)(?:- |• )""")
-private val HeadingPrefix = Regex("""^(#{1,3}) """)
 private val QuotePrefix = Regex("""^> """)
 
 private enum class LineKind { NONE, BULLET, CHECK }
@@ -1632,7 +1641,6 @@ private val NoteEditorTokenPattern = Regex(
 )
 // groups: 1 indent, 2 check char, 3 bold+italic, 4 bold, 5 italic, 6 strike, 7 underline, 8 inline code, 9 image alt, 10 link, 11 heading, 12 quote, 13 divider
 
-private val NoteInlinePattern = Regex("""\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|(?<!\*)\*(.+?)(?<!\*)\*(?!\*)|~~(.+?)~~|<u>(.+?)</u>|`([^`\n]+)`|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\(([^)]*)\)""")
 // groups: 1 bold+italic, 2 bold, 3 italic, 4 strike, 5 underline, 6 inline code, 7 image alt, 8 link text, 9 url
 
 // ---- 2. visual transformation (editor) ---------------------------------------------
@@ -2155,112 +2163,10 @@ internal fun applySlashAction(value: TextFieldValue, action: SlashAction): TextF
     }
 }
 
-private val NoteImageBlockPattern = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
-private val NoteLinkBlockPattern = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
 
 // ---- 4. read mode ------------------------------------------------------------------
 // Fixes: bold/italic were stripped, "[ ] x" never became a checklist, inline links weren't tappable,
 // drop-cap state was written during composition, checklist items couldn't be toggled.
-
-internal enum class NoteBodyKind { PARAGRAPH, HEADING, CHECKLIST, BULLET, QUOTE, DIVIDER, CODE, IMAGE, LINK }
-internal data class NoteBodyBlock(val kind: NoteBodyKind, val text: String, val url: String? = null, val checked: Boolean = false, val line: Int = -1, val level: Int = 0)
-
-internal fun parseNoteBody(content: String): List<NoteBodyBlock> = buildList {
-    var inFence = false
-    val code = StringBuilder()
-    content.lineSequence().forEachIndexed { index, rawLine ->
-        val line = rawLine.trim()
-        if (line.startsWith("```")) {
-            if (inFence) {
-                add(NoteBodyBlock(NoteBodyKind.CODE, code.toString().trimEnd('\n')))
-                code.clear()
-                inFence = false
-            } else inFence = true
-            return@forEachIndexed
-        }
-        if (inFence) { code.append(rawLine).append('\n'); return@forEachIndexed }
-        if (line.isBlank()) return@forEachIndexed
-        val check = ChecklistPrefix.find(line)
-        val heading = HeadingPrefix.find(line)
-        when {
-            check != null -> add(NoteBodyBlock(NoteBodyKind.CHECKLIST, line.substring(check.range.last + 1).trim(), checked = check.groupValues[2] != " ", line = index))
-            heading != null -> add(NoteBodyBlock(NoteBodyKind.HEADING, line.substring(heading.range.last + 1).trim(), level = heading.groupValues[1].length))
-            line.matches(Regex("^-{3,}$")) -> add(NoteBodyBlock(NoteBodyKind.DIVIDER, ""))
-            line.startsWith("> ") -> add(NoteBodyBlock(NoteBodyKind.QUOTE, line.removePrefix("> ").trim()))
-            line.startsWith("• ") || (line.startsWith("- ") && !line.startsWith("---")) -> add(NoteBodyBlock(NoteBodyKind.BULLET, line.removePrefix("• ").removePrefix("- ").trim()))
-            else -> {
-                val image = NoteImageBlockPattern.find(line)
-                val link = NoteLinkBlockPattern.matchEntire(line)
-                when {
-                    image != null -> {
-                        val before = line.substring(0, image.range.first).trim()
-                        val after = line.substring(image.range.last + 1).trim()
-                        if (before.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, before))
-                        add(NoteBodyBlock(NoteBodyKind.IMAGE, image.groupValues[1].ifBlank { "Image" }, image.groupValues[2]))
-                        if (after.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, after))
-                    }
-                    link != null -> add(NoteBodyBlock(NoteBodyKind.LINK, link.groupValues[1], link.groupValues[2]))
-                    else -> add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, line))
-                }
-            }
-        }
-    }
-    if (inFence) add(NoteBodyBlock(NoteBodyKind.CODE, code.toString().trimEnd('\n')))
-}
-
-private fun mergeInlineStyle(parent: SpanStyle, child: SpanStyle): SpanStyle {
-    val decorations = listOfNotNull(parent.textDecoration, child.textDecoration)
-    return parent.merge(child).copy(
-        textDecoration = when (decorations.size) {
-            0 -> null
-            1 -> decorations.single()
-            else -> TextDecoration.combine(decorations)
-        }
-    )
-}
-
-private fun appendNoteInline(builder: AnnotatedString.Builder, source: String, accent: Color, inheritedStyle: SpanStyle) {
-    fun appendStyled(value: String) {
-        if (value.isNotEmpty()) {
-            builder.pushStyle(inheritedStyle)
-            builder.append(value)
-            builder.pop()
-        }
-    }
-
-    var cursor = 0
-    NoteInlinePattern.findAll(source).forEach { m ->
-        if (m.range.first < cursor) return@forEach
-        appendStyled(source.substring(cursor, m.range.first))
-        when {
-            m.groups[1] != null -> appendNoteInline(builder, m.groups[1]!!.value, accent,
-                mergeInlineStyle(inheritedStyle, SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic)))
-            m.groups[2] != null -> appendNoteInline(builder, m.groups[2]!!.value, accent,
-                mergeInlineStyle(inheritedStyle, SpanStyle(fontWeight = FontWeight.Bold)))
-            m.groups[3] != null -> appendNoteInline(builder, m.groups[3]!!.value, accent,
-                mergeInlineStyle(inheritedStyle, SpanStyle(fontStyle = FontStyle.Italic)))
-            m.groups[4] != null -> appendNoteInline(builder, m.groups[4]!!.value, accent,
-                mergeInlineStyle(inheritedStyle, SpanStyle(textDecoration = TextDecoration.LineThrough)))
-            m.groups[5] != null -> appendNoteInline(builder, m.groups[5]!!.value, accent,
-                mergeInlineStyle(inheritedStyle, SpanStyle(textDecoration = TextDecoration.Underline)))
-            m.groups[6] != null -> appendNoteInline(builder, m.groups[6]!!.value, accent,
-                mergeInlineStyle(inheritedStyle, SpanStyle(fontFamily = FontFamily.Monospace, background = NotesTokens.SurfaceRaised)))
-            m.groups[7] != null -> appendStyled("▧ ${m.groups[7]!!.value.ifBlank { "Image" }}")
-            else -> {
-                builder.pushStringAnnotation("URL", m.groups[9]?.value.orEmpty())
-                appendNoteInline(builder, m.groups[8]!!.value, accent,
-                    mergeInlineStyle(inheritedStyle, SpanStyle(color = accent, textDecoration = TextDecoration.Underline)))
-                builder.pop()
-            }
-        }
-        cursor = m.range.last + 1
-    }
-    appendStyled(source.substring(cursor))
-}
-
-internal fun noteRichText(source: String, accent: Color): AnnotatedString = buildAnnotatedString {
-    appendNoteInline(this, source, accent, SpanStyle())
-}
 
 private data class ClipboardInlineStyle(val bold: Boolean, val italic: Boolean, val underline: Boolean, val strike: Boolean, val code: Boolean)
 
