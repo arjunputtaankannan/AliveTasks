@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -202,14 +204,23 @@ internal fun DayThreadScreen(
                         }
                         item {
                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Caption(
-                                    selectedDay.format(DateTimeFormatter.ofPattern("EEE  dd MMM")).uppercase() + "  ⌄",
-                                    Modifier.clickable { pickDate(context, selectedDay) { selectedDayText = it.toString() } }
-                                        .padding(vertical = 8.dp)
-                                )
+                                val headerChipShape = RoundedCornerShape(12.dp)
+                                Row(
+                                    Modifier.clip(headerChipShape).background(Tile)
+                                        .clickable { pickDate(context, selectedDay) { selectedDayText = it.toString() } }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE  dd MMM yyyy")).uppercase(),
+                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+                                    Text("⌄", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+                                }
                                 Spacer(Modifier.weight(1f))
                                 Row(
-                                    Modifier.clickable { visit("Library") }.padding(vertical = 8.dp),
+                                    Modifier.clip(headerChipShape).background(Tile)
+                                        .clickable { visit("Library") }
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
