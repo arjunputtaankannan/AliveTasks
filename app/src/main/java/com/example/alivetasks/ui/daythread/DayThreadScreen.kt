@@ -3,6 +3,8 @@ package com.example.alivetasks.ui.daythread
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -16,6 +18,10 @@ import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
@@ -32,6 +38,38 @@ private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (
 
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
 
+private val DateEntryFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+    .withResolverStyle(java.time.format.ResolverStyle.STRICT)
+
+private fun formatDateDigits(digits: String): String = buildString {
+    digits.forEachIndexed { index, digit ->
+        append(digit)
+        if ((index == 1 && digits.length >= 2) || (index == 3 && digits.length >= 4)) append('/')
+    }
+}
+
+private fun parseDateEntry(value: String): LocalDate? =
+    runCatching { LocalDate.parse(value, DateEntryFormatter) }.getOrNull()
+
+private class DateEntryVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val digits = text.text
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int = (
+                offset + (if (digits.length >= 2 && offset >= 2) 1 else 0) +
+                    (if (digits.length >= 4 && offset >= 4) 1 else 0)
+                ).coerceAtMost(formatDateDigits(digits).length)
+
+            override fun transformedToOriginal(offset: Int): Int {
+                val daySlash = if (digits.length >= 2 && offset >= 3) 1 else 0
+                val monthSlash = if (digits.length >= 4 && offset >= 6) 1 else 0
+                return (offset - daySlash - monthSlash).coerceIn(0, digits.length)
+            }
+        }
+        return TransformedText(AnnotatedString(formatDateDigits(digits)), mapping)
+    }
+}
+
 @Composable
 internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     var request by remember { mutableStateOf<DatePickerRequest?>(null) }
@@ -43,6 +81,15 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
         key(active.initialDate) {
             var selectedDate by remember(active.initialDate) { mutableStateOf(active.initialDate) }
             var visibleMonth by remember(active.initialDate) { mutableStateOf(java.time.YearMonth.from(active.initialDate)) }
+            var dateEntry by remember(active.initialDate) {
+                mutableStateOf(active.initialDate.format(DateTimeFormatter.ofPattern("ddMMuuuu")))
+            }
+            val formattedDateEntry = remember(dateEntry) { formatDateDigits(dateEntry) }
+            val parsedEntry = remember(formattedDateEntry) { parseDateEntry(formattedDateEntry) }
+            val dateEntryInvalid = dateEntry.length == 8 && parsedEntry == null
+            val canConfirm = dateEntry.isEmpty() || parsedEntry != null
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val swipeThreshold = with(density) { 48.dp.toPx() }
             val firstDayOffset = visibleMonth.atDay(1).dayOfWeek.value % 7
             val dayCount = visibleMonth.lengthOfMonth()
             val weekCount = (firstDayOffset + dayCount + 6) / 7
@@ -54,92 +101,156 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     shape = RoundedCornerShape(14.dp), color = Paper, tonalElevation = 6.dp
                 ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp)) {
                             Text("SELECT DATE", color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(8.dp))
                             Text(
                                 selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
                                 color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, maxLines = 1
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "${visibleMonth.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${visibleMonth.year}",
-                                    Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp
-                                )
-                                IconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Outlined.ChevronLeft, "Previous month", tint = Muted)
+                            Spacer(Modifier.height(12.dp))
+                            Column(
+                                Modifier.fillMaxWidth().pointerInput(visibleMonth) {
+                                    var dragX = 0f
+                                    var dragY = 0f
+                                    detectDragGestures(
+                                        onDragEnd = {
+                                            if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && kotlin.math.abs(dragX) >= swipeThreshold) {
+                                                visibleMonth = if (dragX < 0) visibleMonth.plusMonths(1) else visibleMonth.minusMonths(1)
+                                            } else if (kotlin.math.abs(dragY) >= swipeThreshold) {
+                                                visibleMonth = if (dragY < 0) visibleMonth.plusYears(1) else visibleMonth.minusYears(1)
+                                            }
+                                            dragX = 0f
+                                            dragY = 0f
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragX += dragAmount.x
+                                            dragY += dragAmount.y
+                                        }
+                                    )
                                 }
-                                IconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(36.dp)) {
-                                    Icon(Icons.Outlined.ChevronRight, "Next month", tint = Muted)
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth()) {
-                                listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
-                                    Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.Center) {
-                                        Text(label, color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${visibleMonth.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${visibleMonth.year}",
+                                        Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp
+                                    )
+                                    IconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.Outlined.ChevronLeft, "Previous month", tint = Muted)
+                                    }
+                                    IconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
+                                        Icon(Icons.Outlined.ChevronRight, "Next month", tint = Muted)
                                     }
                                 }
-                            }
-                            repeat(weekCount) { week ->
+                                Spacer(Modifier.height(4.dp))
                                 Row(Modifier.fillMaxWidth()) {
-                                    repeat(7) { weekday ->
-                                        val number = week * 7 + weekday - firstDayOffset + 1
-                                        val date = number.takeIf { it in 1..dayCount }?.let(visibleMonth::atDay)
-                                        val isSelected = date == selectedDate
-                                        Box(
-                                            Modifier.weight(1f).height(36.dp).clip(CircleShape)
-                                                .background(if (isSelected) Accent else Color.Transparent)
-                                                .then(if (date != null) Modifier.clickable { selectedDate = date } else Modifier),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            if (date != null) Text(
-                                                number.toString(), color = if (isSelected) Paper else Ink,
-                                                fontFamily = ManropeFamily, fontSize = 14.sp
-                                            )
+                                    listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
+                                        Box(Modifier.weight(1f).height(32.dp), contentAlignment = Alignment.Center) {
+                                            Text(label, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
                                         }
                                     }
                                 }
+                                repeat(weekCount) { week ->
+                                    Row(Modifier.fillMaxWidth()) {
+                                        repeat(7) { weekday ->
+                                            val number = week * 7 + weekday - firstDayOffset + 1
+                                            val date = number.takeIf { it in 1..dayCount }?.let(visibleMonth::atDay)
+                                            val isSelected = date == selectedDate
+                                            Box(
+                                                Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                                                    .background(if (isSelected) Accent else Color.Transparent)
+                                                    .then(if (date != null) Modifier.clickable {
+                                                        selectedDate = date
+                                                        dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
+                                                    } else Modifier),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (date != null) Text(
+                                                    number.toString(), color = if (isSelected) Paper else Ink,
+                                                    fontFamily = ManropeFamily, fontSize = 15.sp
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                }
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = dateEntry,
+                                onValueChange = { input ->
+                                    val digits = input.filter(Char::isDigit).take(8)
+                                    dateEntry = digits
+                                    parseDateEntry(formatDateDigits(digits))?.let { enteredDate ->
+                                        selectedDate = enteredDate
+                                        visibleMonth = java.time.YearMonth.from(enteredDate)
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = PlexMonoFamily, fontSize = 11.sp) },
+                                placeholder = { Text("DD/MM/YYYY", fontFamily = PlexMonoFamily) },
+                                visualTransformation = DateEntryVisualTransformation(),
+                                isError = dateEntryInvalid,
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                                    imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                                ),
+                                textStyle = androidx.compose.ui.text.TextStyle(
+                                    color = Ink, fontFamily = PlexMonoFamily, fontSize = 16.sp
+                                ),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = Ink, unfocusedTextColor = Ink,
+                                    focusedBorderColor = Accent, unfocusedBorderColor = Muted,
+                                    focusedLabelColor = Accent, unfocusedLabelColor = Muted,
+                                    cursorColor = Accent, errorBorderColor = Color(0xffa64d3f)
+                                )
+                            )
+                            if (dateEntryInvalid) {
+                                Text("Enter a valid date", color = Color(0xffa64d3f), fontFamily = ManropeFamily, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(14.dp))
                             val today = LocalDate.now()
                             listOf(
                                 listOf("TODAY" to today, "YESTERDAY" to today.minusDays(1)),
                                 listOf("TOMORROW" to today.plusDays(1), "NEXT WEEK" to today.plusWeeks(1))
                             ).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     row.forEach { (label, date) ->
                                         val activeQuickChoice = selectedDate == date
                                         Box(
-                                            Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp))
+                                            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(9.dp))
                                                 .background(if (activeQuickChoice) Accent else Tile)
                                                 .clickable {
                                                     selectedDate = date
                                                     visibleMonth = java.time.YearMonth.from(date)
+                                                    dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 label, color = if (activeQuickChoice) Paper else Accent,
-                                                fontFamily = PlexMonoFamily, fontSize = 10.sp
+                                                fontFamily = PlexMonoFamily, fontSize = 11.sp
                                             )
                                         }
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
                         Row(
-                            Modifier.fillMaxWidth().background(Tile).padding(horizontal = 12.dp, vertical = 4.dp),
+                            Modifier.fillMaxWidth().background(Tile).padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
                         ) {
                             TextButton(onClick = { request = null }) {
                                 Text("CANCEL", color = Muted, fontFamily = PlexMonoFamily)
                             }
-                            TextButton(onClick = {
+                            TextButton(enabled = canConfirm, onClick = {
                                 request = null
-                                active.onPicked(selectedDate)
-                            }) { Text("DONE", color = Accent, fontFamily = PlexMonoFamily) }
+                                active.onPicked(parsedEntry ?: selectedDate)
+                            }) { Text("DONE", color = if (canConfirm) Accent else Muted.copy(alpha = .55f), fontFamily = PlexMonoFamily) }
                         }
                     }
                 }
@@ -147,6 +258,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
         }
     }
 }
+
 @Composable
 internal fun DayThreadScreen(
     mainViewModel: MainViewModel,
