@@ -96,7 +96,7 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryCollectionRow(title: String, count: Int, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
+private fun LibraryCollectionRow(title: String, count: Int?, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = open)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 78.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
@@ -105,11 +105,51 @@ private fun LibraryCollectionRow(title: String, count: Int, description: String,
                 Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, fontWeight = FontWeight.Medium)
                 Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 14.sp)
             }
-            Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
-            Spacer(Modifier.width(8.dp))
+            if (count != null) {
+                Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                Spacer(Modifier.width(8.dp))
+            }
             Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
         }
         HorizontalDivider(color = FBorder)
+    }
+}
+
+@Composable
+private fun AppSettingsScreen(back: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
+
+    fun updateHaptics(enabled: Boolean) {
+        hapticsEnabled = enabled
+        AppHaptics.setEnabled(context, enabled)
+        if (enabled) AppHaptics.perform(context)
+    }
+
+    Column(Modifier.fillMaxWidth()) {
+        LibraryBack("← LIBRARY", back)
+        Spacer(Modifier.height(12.dp))
+        Heading("Settings")
+        Spacer(Modifier.height(8.dp))
+        Text("Make the app feel right for you.", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
+        Spacer(Modifier.height(24.dp))
+        Caption("INTERACTION")
+        Spacer(Modifier.height(8.dp))
+        Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clickable { updateHaptics(!hapticsEnabled) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
+                    Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                }
+                Switch(checked = hapticsEnabled, onCheckedChange = ::updateHaptics)
+            }
+        }
     }
 }
 
@@ -775,12 +815,14 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                     LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", Icons.Outlined.Replay) { visit("Habits") }
                     LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", Icons.Outlined.Layers) { visit("Projects") }
                     LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", Icons.Outlined.EditNote) { visit("Notes") }
+                    LibraryCollectionRow("Settings", null, "Interaction and app preferences", Icons.Outlined.Settings) { visit("Settings") }
                     Spacer(Modifier.height(18.dp))
                     Text("Each collection includes its own date and status filters.\nNothing disappears when the day ends.",
                         color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, lineHeight = 16.sp)
                 }
             }
         }
+        "Settings" -> item { AppSettingsScreen(back) }
         "Search" -> item { ThreadSearch(tasks, projects, notes.notes, habits, visit) }
         "Create task", "Create dated task", "Create project task", "Edit task" -> item {
             TaskDraftScreen(

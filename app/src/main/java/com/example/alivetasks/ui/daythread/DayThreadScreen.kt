@@ -73,8 +73,12 @@ private class DateEntryVisualTransformation : VisualTransformation {
 @Composable
 internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     var request by remember { mutableStateOf<DatePickerRequest?>(null) }
+    val performHaptic = rememberAppHapticFeedback()
     val openPicker = remember {
-        { date: LocalDate, onPicked: (LocalDate) -> Unit -> request = DatePickerRequest(date, onPicked) }
+        { date: LocalDate, onPicked: (LocalDate) -> Unit ->
+            performHaptic()
+            request = DatePickerRequest(date, onPicked)
+        }
     }
     CompositionLocalProvider(LocalThemedDatePicker provides openPicker, content = content)
     request?.let { active ->
@@ -269,6 +273,7 @@ internal fun DayThreadScreen(
     onIncomingShareHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val performHaptic = rememberAppHapticFeedback()
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
     var today by remember { mutableStateOf(LocalDate.now()) }
     var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
@@ -329,6 +334,7 @@ internal fun DayThreadScreen(
     val kind = screen.substringBefore("/")
     val id = screen.substringAfter("/", "")
     val visit: (String) -> Unit = { destination ->
+        if (destination != screen || destination.startsWith("Timeline/")) performHaptic()
         when {
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
@@ -339,7 +345,12 @@ internal fun DayThreadScreen(
             destination != screen -> stack = ArrayList(stack + destination)
         }
     }
-    val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
+    val back: () -> Unit = {
+        if (stack.size > 1) {
+            performHaptic()
+            stack = ArrayList(stack.dropLast(1))
+        }
+    }
     var sheet by rememberSaveable { mutableStateOf("") }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var quickTitle by rememberSaveable { mutableStateOf("") }
@@ -367,6 +378,7 @@ internal fun DayThreadScreen(
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
+            performHaptic()
             val checked = selectedDay.toString() in plan.history(habit)
             if (selectedDay < today) habitAwaitingHistoryConfirmation = habit
             else {
@@ -376,6 +388,7 @@ internal fun DayThreadScreen(
         }
     }
     val complete: (TaskWithRelatedNames) -> Unit = {
+        performHaptic()
         if (timer.taskId == it.task.id) timer.end()
         plan.recordCompletion(it.task.id, it.task.status != "Done")
         mainViewModel.updateTaskStatus(it.task.id, it.task.status != "Done")
@@ -389,7 +402,10 @@ internal fun DayThreadScreen(
         val index = ids.indexOf(selected.task.id)
         if (index >= 0 && ids.size > 1) {
             val target = (index + direction).coerceIn(0, ids.lastIndex)
-            if (target != index) plan.prioritize(ids.toMutableList().apply { add(target, removeAt(index)) })
+            if (target != index) {
+                performHaptic()
+                plan.prioritize(ids.toMutableList().apply { add(target, removeAt(index)) })
+            }
         }
     }
     val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
@@ -417,7 +433,7 @@ internal fun DayThreadScreen(
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding(),
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
-                if (kind !in setOf("Day thread", "Done Trail", "Library", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
+                if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
                     item { TextButton(onClick = back) { Text("←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}", color = Muted) } }
                 }
                 when (kind) {
