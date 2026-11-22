@@ -18,7 +18,6 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -146,14 +145,14 @@ private fun LibraryCollectionScreen(
     }
     Spacer(Modifier.height(10.dp))
 
-    val context = LocalContext.current
+    val openDatePicker = LocalThemedDatePicker.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(
                 filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
-                Modifier.clickable { pickDate(context, filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
+                Modifier.clickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
                 color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
             )
             if (filters.date.isNotEmpty()) Text("  ×", Modifier.clickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
@@ -652,7 +651,7 @@ private fun HabitHistoryScreen(
     var newName by rememberSaveable { mutableStateOf("") }
     var editHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var editDate by rememberSaveable { mutableStateOf("") }
-    val context = LocalContext.current
+    val openDatePicker = LocalThemedDatePicker.current
     val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(weekOffset.toLong())
     val sunday = monday.plusDays(6)
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
@@ -667,7 +666,7 @@ private fun HabitHistoryScreen(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
         Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
-            Modifier.weight(1f).clickable { pickDate(context, monday) { picked ->
+            Modifier.weight(1f).clickable { openDatePicker(monday) { picked ->
                 weekOffset = java.time.temporal.ChronoUnit.WEEKS.between(today.minusDays(today.dayOfWeek.value - 1L), picked.minusDays(picked.dayOfWeek.value - 1L)).toInt()
             } }, color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
         IconButton(onClick = { if (weekOffset < 0) weekOffset++ }) {
@@ -819,7 +818,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             NoteDetailScreen(entry, tasks, today, vm, visit, back)
         } }
         "Schedule" -> if (task != null) item {
-            val context = LocalContext.current
+            val openDatePicker = LocalThemedDatePicker.current
             val original = task.task
             var day by rememberSaveable { mutableStateOf(original.dueStartDate) }
             var projectId by rememberSaveable { mutableStateOf(original.projectId) }
@@ -829,7 +828,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             CommandStrip {
                 Command("Today") { day = today.toString() }
                 Command("Tomorrow") { day = today.plusDays(1).toString() }
-                Command("Pick date") { pickDate(context, today) { day = it.toString() } }
+                Command("Pick date") { openDatePicker(today) { day = it.toString() } }
             }
             Caption("ASSIGN PROJECT")
             Record("Personal", if (projectId == null) "Selected" else "") { projectId = null }
@@ -866,7 +865,7 @@ private fun TaskDraftScreen(
     vm: MainViewModel,
     onSaved: () -> Unit
 ) {
-    val context = LocalContext.current
+    val openDatePicker = LocalThemedDatePicker.current
     val original = task?.task
     var title by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskName.orEmpty()) }
     var description by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskDescription.orEmpty()) }
@@ -882,7 +881,7 @@ private fun TaskDraftScreen(
     CommandStrip {
         Command(date ?: "Waiting Room", date == null) { date = null }
         Command("Today") { date = today.toString() }
-        Command("Choose date") { pickDate(context, date?.let(LocalDate::parse) ?: today) { date = it.toString() } }
+        Command("Choose date") { openDatePicker(date?.let(LocalDate::parse) ?: today) { date = it.toString() } }
     }
     OutlinedTextField(startTime, { startTime = it }, Modifier.fillMaxWidth(), label = { Text("Start time (HH:mm, optional)") }, singleLine = true)
     if (original != null) {
@@ -916,12 +915,12 @@ private fun ProjectDraftScreen(project: Project?, vm: MainViewModel, onSaved: ()
     var name by rememberSaveable(project?.id) { mutableStateOf(project?.name.orEmpty()) }
     var description by rememberSaveable(project?.id) { mutableStateOf(project?.description.orEmpty()) }
     var targetDate by rememberSaveable(project?.id) { mutableStateOf(project?.endDate) }
-    val context = LocalContext.current
+    val openDatePicker = LocalThemedDatePicker.current
     Heading(if (project == null) "A project to work through." else "Project details")
     OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project name") }, singleLine = true)
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
     Command("Target: ${targetDate ?: "Choose date"}") {
-        pickDate(context, targetDate?.let(LocalDate::parse) ?: LocalDate.now()) { targetDate = it.toString() }
+        openDatePicker(targetDate?.let(LocalDate::parse) ?: LocalDate.now()) { targetDate = it.toString() }
     }
     Command(if (project == null) "Create project" else "Save project", true) {
         if (name.isNotBlank()) {
@@ -1052,11 +1051,11 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
         }
     }
     item {
-        val context = LocalContext.current
+        val openDatePicker = LocalThemedDatePicker.current
         var choosingProject by rememberSaveable { mutableStateOf(false) }
         CommandStrip {
             Command(filters.date.ifEmpty { if (kind == "Projects") "Target date" else if (kind == "Notes") "Edited date" else "Scheduled date" }) {
-                pickDate(context, filters.date.takeIf { it.isNotEmpty() }?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() }
+                openDatePicker(filters.date.takeIf { it.isNotEmpty() }?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() }
             }
             if (filters.date.isNotEmpty()) Command("All dates") { filters.date = "" }
             if (kind == "Notes") Command(projects.find { it.project.id == filters.project }?.project?.name ?: "All projects") { choosingProject = true }

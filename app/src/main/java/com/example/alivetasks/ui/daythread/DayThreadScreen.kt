@@ -1,11 +1,11 @@
 package com.example.alivetasks.ui.daythread
 
-import android.app.DatePickerDialog
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -15,8 +15,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.DayThreadIncomingShare
@@ -25,11 +28,125 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-internal fun pickDate(context: Context, day: LocalDate, picked: (LocalDate) -> Unit) {
-    DatePickerDialog(context, { _, y, m, d -> picked(LocalDate.of(y, m + 1, d)) },
-        day.year, day.monthValue - 1, day.dayOfMonth).show()
-}
+private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit)
 
+internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
+
+@Composable
+internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
+    var request by remember { mutableStateOf<DatePickerRequest?>(null) }
+    val openPicker = remember {
+        { date: LocalDate, onPicked: (LocalDate) -> Unit -> request = DatePickerRequest(date, onPicked) }
+    }
+    CompositionLocalProvider(LocalThemedDatePicker provides openPicker, content = content)
+    request?.let { active ->
+        key(active.initialDate) {
+            var selectedDate by remember(active.initialDate) { mutableStateOf(active.initialDate) }
+            var visibleMonth by remember(active.initialDate) { mutableStateOf(java.time.YearMonth.from(active.initialDate)) }
+            val firstDayOffset = visibleMonth.atDay(1).dayOfWeek.value % 7
+            val dayCount = visibleMonth.lengthOfMonth()
+            val weekCount = (firstDayOffset + dayCount + 6) / 7
+            Dialog(
+                onDismissRequest = { request = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(14.dp), color = Paper, tonalElevation = 6.dp
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp)) {
+                            Text("SELECT DATE", color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
+                                color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, maxLines = 1
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    "${visibleMonth.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${visibleMonth.year}",
+                                    Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp
+                                )
+                                IconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.ChevronLeft, "Previous month", tint = Muted)
+                                }
+                                IconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(36.dp)) {
+                                    Icon(Icons.Outlined.ChevronRight, "Next month", tint = Muted)
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth()) {
+                                listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
+                                    Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.Center) {
+                                        Text(label, color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+                            repeat(weekCount) { week ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    repeat(7) { weekday ->
+                                        val number = week * 7 + weekday - firstDayOffset + 1
+                                        val date = number.takeIf { it in 1..dayCount }?.let(visibleMonth::atDay)
+                                        val isSelected = date == selectedDate
+                                        Box(
+                                            Modifier.weight(1f).height(36.dp).clip(CircleShape)
+                                                .background(if (isSelected) Accent else Color.Transparent)
+                                                .then(if (date != null) Modifier.clickable { selectedDate = date } else Modifier),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (date != null) Text(
+                                                number.toString(), color = if (isSelected) Paper else Ink,
+                                                fontFamily = ManropeFamily, fontSize = 14.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            val today = LocalDate.now()
+                            listOf(
+                                listOf("TODAY" to today, "YESTERDAY" to today.minusDays(1)),
+                                listOf("TOMORROW" to today.plusDays(1), "NEXT WEEK" to today.plusWeeks(1))
+                            ).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { (label, date) ->
+                                        val activeQuickChoice = selectedDate == date
+                                        Box(
+                                            Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(8.dp))
+                                                .background(if (activeQuickChoice) Accent else Tile)
+                                                .clickable {
+                                                    selectedDate = date
+                                                    visibleMonth = java.time.YearMonth.from(date)
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                label, color = if (activeQuickChoice) Paper else Accent,
+                                                fontFamily = PlexMonoFamily, fontSize = 10.sp
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().background(Tile).padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(onClick = { request = null }) {
+                                Text("CANCEL", color = Muted, fontFamily = PlexMonoFamily)
+                            }
+                            TextButton(onClick = {
+                                request = null
+                                active.onPicked(selectedDate)
+                            }) { Text("DONE", color = Accent, fontFamily = PlexMonoFamily) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 @Composable
 internal fun DayThreadScreen(
     mainViewModel: MainViewModel,
@@ -179,7 +296,9 @@ internal fun DayThreadScreen(
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
     ThreadTheme {
+        ThemedDatePickerHost {
         state.SaveableStateProvider(screen) {
+            val openDatePicker = LocalThemedDatePicker.current
             val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding(),
@@ -207,7 +326,7 @@ internal fun DayThreadScreen(
                                 val headerChipShape = RoundedCornerShape(12.dp)
                                 Row(
                                     Modifier.clip(headerChipShape).background(Tile)
-                                        .clickable { pickDate(context, selectedDay) { selectedDayText = it.toString() } }
+                                        .clickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -394,7 +513,7 @@ internal fun DayThreadScreen(
                                     Heading("Done Trail")
                                     Text(
                                         selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),
-                                        Modifier.clickable { pickDate(context, selectedDay) { selectedDayText = it.toString() } },
+                                        Modifier.clickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } },
                                         color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
                                     )
                                     Text(
@@ -444,6 +563,7 @@ internal fun DayThreadScreen(
                         row, toggle, complete, mainViewModel, back)
                 }
             }
+        }
         }
         if (sheet.isNotEmpty()) PlanningSheet(sheet, dayRows, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
         if (quickCapture) {
