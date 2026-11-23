@@ -118,12 +118,15 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
         } else advance(step)
     }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper,
-        modifier = Modifier.statusBarsPadding(),
+        // Keep the expanded month tray anchored at one height while paging through months.
+        modifier = Modifier.statusBarsPadding().then(if (monthly) Modifier.fillMaxHeight() else Modifier),
         dragHandle = { Box(Modifier.fillMaxWidth().calendarSwipes(swipe), contentAlignment = Alignment.Center) {
             BottomSheetDefaults.DragHandle()
         } },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).calendarSwipes(swipe).padding(24.dp),
+        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier)) {
+        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
+            .verticalScroll(rememberScrollState()).calendarSwipes(swipe).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Caption("DAILY RITUAL")
             Heading(habit.name)
@@ -155,7 +158,8 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         }
                         val active = cell == date
                         Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
-                            .appHapticClickable(enabled = cell <= day) { selected = cell.toString() }.padding(vertical = 8.dp),
+                            .appHapticClickable(enabled = cell <= day) { selected = cell.toString() }
+                            .padding(vertical = if (monthly) 4.dp else 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             val fg = if (active) OnFilled else Muted
                             Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
@@ -166,8 +170,10 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                 }
             }
             }
-            BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in")
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        }
+            BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (date <= LocalDate.now()) Command(checkAction, true) {
                     if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
                     else update(plan.reviseHistory(habit, date))
@@ -177,10 +183,18 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
             }
         }
     }
-    if (confirming) AlertDialog(onDismissRequest = { confirming = false }, title = { Text("Edit past check-in?") },
-        text = { Text("${habit.name} · ${date.format(format)}") },
-        confirmButton = { HapticTextButton(onClick = { update(plan.reviseHistory(habit, date)); confirming = false }) { Text(checkAction) } },
-        dismissButton = { HapticTextButton(onClick = { confirming = false }) { Text("Cancel") } })
+    if (confirming) AlertDialog(
+        onDismissRequest = { confirming = false },
+        shape = RoundedCornerShape(18.dp),
+        containerColor = Paper,
+        titleContentColor = Ink,
+        textContentColor = Muted,
+        tonalElevation = 0.dp,
+        title = { Text("Edit past check-in?", fontFamily = ManropeFamily, fontWeight = FontWeight.Medium) },
+        text = { Text("${habit.name} · ${date.format(format)}", fontFamily = ManropeFamily) },
+        confirmButton = { Command(checkAction, true) { update(plan.reviseHistory(habit, date)); confirming = false } },
+        dismissButton = { Command("Cancel", action = { confirming = false }) }
+    )
 }
 
 @Composable
