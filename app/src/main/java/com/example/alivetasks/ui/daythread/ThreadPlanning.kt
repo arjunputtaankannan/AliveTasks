@@ -152,7 +152,8 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier)) {
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
-            .verticalScroll(rememberScrollState()).padding(24.dp),
+            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
+            .padding(top = if (monthly) 8.dp else 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("DAILY RITUAL")
@@ -187,12 +188,13 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         val active = cell == date
                         Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
                             .appHapticClickable(enabled = cell <= day) { selectDate(cell) }
-                            .padding(vertical = if (monthly) 4.dp else 8.dp),
+                            .padding(vertical = if (monthly) 2.dp else 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             val fg = if (active) OnFilled else Muted
                             Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
                             Text(cell.dayOfMonth.toString(), color = fg, fontSize = 14.sp)
-                            Text(if (cell.toString() in dates) "✓" else "·", color = fg)
+                            Text(if (cell.toString() in dates) "✓" else "·", color = fg,
+                                fontSize = if (monthly) 10.sp else 14.sp, lineHeight = if (monthly) 12.sp else 20.sp)
                         }
                     }
                 }
