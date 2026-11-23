@@ -326,6 +326,8 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    val focusLayoutPreference: StateFlow<String> = settingsRepository.focusLayoutPreferenceFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), "D3_D4")
 
     val accentColorHex: StateFlow<String> = settingsRepository.accentColorHexFlow
         .stateIn(
@@ -864,6 +866,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.updateThemePreference(themeValue)
         }
+    }
+
+    fun updateFocusLayoutPreference(layout: String) {
+        viewModelScope.launch { settingsRepository.updateFocusLayoutPreference(layout) }
     }
 
     // ── MOCK / SEED DATA (for quick UI testing) ──────────────────

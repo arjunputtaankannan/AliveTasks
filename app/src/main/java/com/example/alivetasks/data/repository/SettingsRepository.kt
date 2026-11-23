@@ -27,6 +27,7 @@ class SettingsRepository @Inject constructor(
 
     companion object {
         private const val KEY_APP_THEME = "app_theme"
+        private const val KEY_FOCUS_LAYOUT = "focus_layout"
         private const val KEY_ACCENT_COLOR_HEX = "accent_color_hex"
         private const val KEY_FILTER_START_DATE = "filter_start_date"
         private const val KEY_FILTER_END_DATE = "filter_end_date"
@@ -75,6 +76,8 @@ class SettingsRepository @Inject constructor(
         prefs.getString(KEY_APP_THEME, ThemePreference.SYSTEM.value) ?: ThemePreference.SYSTEM.value
     )
     val themePreferenceFlow: StateFlow<String> = _themePreferenceFlow.asStateFlow()
+    private val _focusLayoutPreferenceFlow = MutableStateFlow(prefs.getString(KEY_FOCUS_LAYOUT, "D3_D4") ?: "D3_D4")
+    val focusLayoutPreferenceFlow: StateFlow<String> = _focusLayoutPreferenceFlow.asStateFlow()
 
     private val _accentColorHexFlow = MutableStateFlow(
         prefs.getString(KEY_ACCENT_COLOR_HEX, "#2563EB") ?: "#2563EB"
@@ -256,6 +259,11 @@ class SettingsRepository @Inject constructor(
     suspend fun updateThemePreference(themePreference: String) {
         prefs.edit().putString(KEY_APP_THEME, themePreference).apply()
         _themePreferenceFlow.value = themePreference
+    }
+
+    suspend fun updateFocusLayoutPreference(layout: String) {
+        prefs.edit().putString(KEY_FOCUS_LAYOUT, layout).apply()
+        _focusLayoutPreferenceFlow.value = layout
     }
 
     suspend fun updateAccentColorHex(hex: String) {

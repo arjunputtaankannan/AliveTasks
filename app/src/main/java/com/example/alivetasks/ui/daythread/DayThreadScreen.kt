@@ -424,7 +424,7 @@ internal fun DayThreadScreen(
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding(),
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
-                if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note")) {
+                if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy")) {
                     item {
                         ThemedBackButton(
                             "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
@@ -620,7 +620,14 @@ internal fun DayThreadScreen(
                             ) { visit("Done Trail") }
                         }
                     }
-                    "Focus", "Energy" -> item { if (item != null) FocusDeck(item, timer, now, plan.estimateOrNull(id)) { visit("Task/$id") } else Caption("Task unavailable") }
+                    "Focus", "Energy" -> item {
+                        if (item != null) FocusDeck(
+                            item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
+                            taskNotes[item.task.id].orEmpty(), Modifier.fillParentMaxHeight(),
+                            details = { visit("Task/$id") }, openNote = { visit("Note/$it") },
+                            chooseLayout = mainViewModel::updateFocusLayoutPreference, back = back
+                        ) else Caption("Task unavailable")
+                    }
                     "Waiting room", "Overdue", "Done Trail" -> {
                         val rows = when (kind) {
                             "Waiting room" -> waiting

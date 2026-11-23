@@ -153,6 +153,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
         Spacer(Modifier.height(20.dp))
+        Caption("FOCUS DESIGN")
+        Spacer(Modifier.height(8.dp))
+        val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
+        LibraryTabs(listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
+            vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
+        }
+        Spacer(Modifier.height(20.dp))
         Caption("INTERACTION")
         Spacer(Modifier.height(8.dp))
         Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {

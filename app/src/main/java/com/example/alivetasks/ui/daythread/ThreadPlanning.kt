@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -296,92 +297,294 @@ internal fun HourlyTimeline(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
 }
 
 @Composable
-internal fun FocusDeck(item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, estimate: Int?, details: () -> Unit) {
-    var minutes by rememberSaveable(item.task.id) { mutableIntStateOf(energyMinutes(timer.energy)) }
-    var customMinutes by rememberSaveable(item.task.id) { mutableStateOf(minutes.toString()) }
+internal fun FocusDeck(
+    item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, estimate: Int?, layout: String,
+    linkedNotes: List<NoteWithRelatedNames>, modifier: Modifier = Modifier,
+    details: () -> Unit, openNote: (String) -> Unit, chooseLayout: (String) -> Unit,
+    back: () -> Unit
+) {
+    val circle = layout == "D1_D2"
     val active = timer.taskId == item.task.id
+    var minutes by rememberSaveable(item.task.id) { mutableIntStateOf(energyMinutes(timer.energy)) }
+    var custom by rememberSaveable(item.task.id) { mutableStateOf<String?>(null) }
     val left = if (active) timer.left(now) else minutes * 60_000L
-    Heading(if (active) "Stay with one thing." else "Find your focus.")
-    BodyCaption(if (active) "Your place is saved if you step away." else "How much attention can you give?")
-    Box(Modifier.fillMaxWidth().height(228.dp), contentAlignment = Alignment.Center) {
-        val fraction = energyFraction(timer.energy)
-        val activeColor = Accent
-        val idleColor = Muted.copy(alpha = .3f)
-        Canvas(Modifier.size(224.dp)) {
-            val radius = size.minDimension * .46f
-            for (i in 0..32) {
-                val angle = Math.PI * (1 + i / 32.0)
-                drawCircle(if (i / 32f <= fraction) activeColor else idleColor,
-                    if (i / 32f <= fraction) 2.7.dp.toPx() else 2.dp.toPx(),
-                    Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat()))
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val seconds = (left + 999) / 1000
-            if (!active) Caption(timer.energy.uppercase())
-            Heading("%02d:%02d".format(seconds / 60, seconds % 60))
-            Caption(if (!active) "SUGGESTED SESSION" else {
-                val elapsed = timer.elapsed(now)
-                if (left == 0L) "+%02d:%02d OVERTIME".format(elapsed / 60_000L, (elapsed / 1000L) % 60L)
-                else "%02d:%02d ELAPSED".format(elapsed / 60_000L, (elapsed / 1000L) % 60L)
-            })
-        }
+    val elapsed = if (active) timer.elapsed(now) else 0L
+    val paused = active && timer.deadline == 0L
+    val status = when {
+        !active -> if (circle) "READY TO FOCUS" else "SUGGESTED SESSION"
+        elapsed > timer.duration -> "+${focusTime(elapsed - timer.duration)} OVERTIME"
+        paused -> "${focusTime(elapsed)} ELAPSED · PAUSED"
+        else -> "${focusTime(elapsed)} ELAPSED"
     }
-    EnergyChoices(timer.energy) { label ->
-        timer.selectEnergy(label)
-        if (!active) {
-            minutes = energyMinutes(label)
-            customMinutes = minutes.toString()
-        }
+    val firstNote = linkedNotes.firstOrNull()?.note
+    val noteLabel = if (firstNote == null) "Add a note ↗" else {
+        val title = if (firstNote.isEncrypted) "Locked note" else firstNote.title
+        val count = linkedNotes.size
+        "$title · $count ${if (count == 1) "note" else "notes"} ↗"
     }
-    if (!active) {
-        OutlinedTextField(
-            value = customMinutes,
-            onValueChange = { value ->
-                customMinutes = value.filter(Char::isDigit).take(3)
-                customMinutes.toIntOrNull()?.takeIf { it in 1..720 }?.let { minutes = it }
+    val selectEnergy: (String) -> Unit = { energy ->
+        timer.selectEnergy(energy)
+        minutes = energyMinutes(energy)
+    }
+    custom?.let { input ->
+        val validMinutes = input.toIntOrNull()?.takeIf { it in 1..720 }
+        AlertDialog(
+            onDismissRequest = { custom = null },
+            title = { Text("Custom focus time", color = Ink) },
+            text = {
+                OutlinedTextField(
+                    input, { custom = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Minutes (1–720)") }, singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
             },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Custom focus minutes") },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+            confirmButton = {
+                TextButton(enabled = validMinutes != null, onClick = {
+                    validMinutes?.let { minutes = it }
+                    custom = null
+                }) { Text("Apply") }
+            },
+            dismissButton = { TextButton(onClick = { custom = null }) { Text("Cancel") } },
+            containerColor = Paper
         )
     }
-    val focusedMillis = timer.focusedMillis(item.task.id, now)
-    estimate?.let { minutesEstimate ->
-        val remaining = timer.estimateRemaining(item.task.id, minutesEstimate, now)
-        val focusedMinutes = ((focusedMillis + 59_999L) / 60_000L)
-        BodyCaption(if (remaining > 0) "$minutesEstimate min estimate · ${(remaining + 59_999L) / 60_000L} min remaining"
-            else "$minutesEstimate min estimate · ${focusedMinutes - minutesEstimate} min over estimate")
-    }
-    Caption(item.projectName?.uppercase() ?: "PERSONAL")
-    Heading(item.task.taskName)
-    Command("Task details & notes ↗", action = details)
-    if (active) {
-        Command(if (timer.deadline == 0L) "Resume session" else "Pause session", true) {
-            if (timer.deadline == 0L) timer.resume() else timer.pause()
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val viewportHeight = maxHeight
+        val dialWidth = minOf(maxWidth, if (circle) 270.dp else 300.dp)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = viewportHeight),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                ThemedBackButton(
+                    if (circle) "← DAY THREAD" else "← TASK DETAILS",
+                    if (circle) back else details
+                )
+                Spacer(Modifier.weight(1f))
+                FocusDesignIcon(circle) { chooseLayout(if (circle) "D3_D4" else "D1_D2") }
+            }
+            Column(Modifier.padding(top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FocusText(
+                    when { circle -> "Focus Deck"; active -> "Stay with one thing."; else -> "Find your focus." },
+                    size = when { circle -> 40; active -> 33; else -> 37 },
+                    weight = FontWeight.Medium
+                )
+                if (!circle) FocusText(
+                    if (active) "Your place is saved if you step away." else "How much attention can you give?",
+                    size = 14, color = Muted
+                )
+            }
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                FocusDial(circle, active, timer.energy, focusTime(left + 999), status, dialWidth)
+            }
+            if (!circle && !active) {
+                Column(Modifier.padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FocusPresets(timer.energy, circle, selectEnergy)
+                    FocusDuration(minutes, circle) { custom = minutes.toString() }
+                    HorizontalDivider(color = Muted.copy(alpha = .22f))
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val project = (item.projectName ?: "Personal").uppercase()
+                FocusText(
+                    if (circle) "$project ↗" else "YOUR TASK / $project ↗",
+                    size = 11, color = Accent, modifier = Modifier.appHapticClickable(onClick = details)
+                )
+                FocusText(item.task.taskName, 30, weight = FontWeight.Medium,
+                    modifier = Modifier.fillMaxWidth().appHapticClickable(onClick = details))
+                FocusText(noteLabel, 13, Muted, modifier = Modifier.appHapticClickable {
+                    if (firstNote == null || linkedNotes.size > 1) details() else openNote(firstNote.id)
+                })
+                estimate?.let { target ->
+                    val spent = timer.focusedMillis(item.task.id, now)
+                    if (spent > 0) {
+                        val difference = target * 60_000L - spent
+                        val delta = (kotlin.math.abs(difference) + 59_999L) / 60_000L
+                        val summary = if (difference < 0) "$delta min over estimate" else "$delta min remaining"
+                        FocusText("$target min estimate · $summary", 12, Muted)
+                    }
+                }
+            }
+            if (circle && !active) {
+                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusPresets(timer.energy, circle, selectEnergy)
+                    FocusDuration(minutes, circle) { custom = minutes.toString() }
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    active -> {
+                        FocusPrimary(if (paused) "▷  Resume session" else "Ⅱ  Pause session") {
+                            if (paused) timer.resume() else timer.pause()
+                        }
+                        FocusText(
+                            if (circle) "Your timer continues if you leave this screen.\nFinishing focus does not mark the task done."
+                            else "${timer.duration / 60_000L}-minute session · ${timer.energy} energy\nTask completion remains a separate choice.",
+                            12, Muted
+                        )
+                        Surface(
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                            color = Tile, shape = RoundedCornerShape(12.dp)
+                        ) {
+                            FocusText("End session", 13, modifier = Modifier
+                                .appHapticClickable(role = Role.Button, onClick = timer::end)
+                                .padding(horizontal = 16.dp, vertical = 12.dp))
+                        }
+                    }
+                    timer.taskId == null -> {
+                        FocusPrimary(if (circle) "▷  Start $minutes-minute session" else "▷  Start focus") {
+                            timer.start(item.task.id, minutes, timer.energy)
+                        }
+                        FocusText(if (circle) "One task at a time. Completion stays your choice."
+                        else "Energy suggests a duration. Your task and daily budget stay the same.", 12, Muted)
+                    }
+                    else -> {
+                        FocusText("Another task has the active session.", 13, Muted)
+                        Command("End current session", action = timer::end)
+                    }
+                }
+            }
         }
-        BodyCaption("${timer.duration / 60_000L}-minute session · ${timer.energy.lowercase()} energy.\nTask completion remains a separate choice.")
-        Command("End session", action = timer::end)
-    } else if (timer.taskId == null) {
-        Command("▷  Start $minutes-minute session", true) {
-            timer.start(item.task.id, minutes, timer.energy)
-        }
-    } else {
-        Caption("Another task has the active session.")
-        Command("End current session", action = timer::end)
     }
 }
 
-private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" -> 45; else -> 20 }
-private fun energyFraction(value: String) = when (value) { "Light" -> .34f; "Deep" -> 1f; else -> .67f }
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+@Composable
+private fun FocusText(
+    value: String, size: Int, color: Color = Ink, weight: FontWeight = FontWeight.Normal,
+    modifier: Modifier = Modifier
+) {
+    val family = if (android.os.Build.VERSION.SDK_INT >= 26) remember(weight) {
+        androidx.compose.ui.text.font.FontFamily(
+            androidx.compose.ui.text.font.Font(
+                resId = com.example.alivetasks.R.font.manrope_variable,
+                weight = weight,
+                variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                    androidx.compose.ui.text.font.FontVariation.weight(weight.weight)
+                )
+            )
+        )
+    } else ManropeFamily
+    Text(value, modifier, color = color, fontFamily = family, fontWeight = weight,
+        fontSize = size.sp, lineHeight = (size * 1.25f).sp)
+}
 
 @Composable
-private fun EnergyChoices(selected: String, choose: (String) -> Unit) {
-    CommandStrip {
-        listOf("Light", "Steady", "Deep").forEach { label ->
-            Command("$label · ${energyMinutes(label)}", label == selected) { choose(label) }
+private fun FocusPrimary(label: String, action: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).appHapticClickable(role = Role.Button, onClick = action),
+        color = Ink, shape = RoundedCornerShape(7.dp)
+    ) {
+        Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
+            FocusText(label, 14, OnFilled, FontWeight.SemiBold)
         }
+    }
+}
+
+@Composable
+private fun FocusDial(circle: Boolean, active: Boolean, energy: String, time: String, status: String, width: Dp) {
+    val accent = Accent
+    val faint = Muted.copy(alpha = .30f)
+    val selectedDot = when (energy) { "Light" -> 6; "Deep" -> 24; else -> 12 }
+    // Match the coordinates in the design export and scale the whole dial on narrower displays.
+    val scale = width.value / if (circle) 270f else 300f
+    Box(Modifier.width(width).height(if (circle) width else (220 * scale).dp)) {
+        Canvas(Modifier.matchParentSize()) {
+            if (circle) {
+                for (diameter in listOf(194f, 216f, 238f, 260f)) {
+                    val inner = diameter == 194f
+                    drawCircle(if (inner) accent else faint, size.width * diameter / 540f,
+                        style = Stroke(if (inner && active) 2.5.dp.toPx() else 1.dp.toPx()))
+                }
+            } else {
+                val unit = size.width / 300f
+                for (dot in 0..24) {
+                    val angle = Math.PI * (1 + dot / 24.0)
+                    drawCircle(
+                        if (dot <= selectedDot) accent else faint,
+                        (if (dot == selectedDot) 5.5f else 2.5f) * unit,
+                        Offset((150f + 124f * cos(angle).toFloat()) * unit, (143f + 124f * sin(angle).toFloat()) * unit)
+                    )
+                }
+            }
+        }
+        Column(
+            if (circle) Modifier.align(Alignment.Center) else Modifier.align(Alignment.TopCenter).padding(top = (83 * scale).dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (!circle) FocusText(energy.uppercase(), 10, Accent)
+            FocusText(time, 46, weight = FontWeight.Medium)
+            Text(status, color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
+        }
+        if (!circle) {
+            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = (14 * scale).dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("LIGHT", color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+                Text("DEEP", color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusDesignIcon(circle: Boolean, toggle: () -> Unit) {
+    val accent = Accent
+    Surface(
+        Modifier.size(48.dp).appHapticClickable(
+            onClickLabel = if (circle) "Switch to Arc" else "Switch to Circle", role = Role.Button, onClick = toggle
+        ),
+        color = Tile, shape = CircleShape
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(23.dp)) {
+                if (!circle) {
+                    drawCircle(accent, radius = size.minDimension * .42f, style = Stroke(1.5.dp.toPx()))
+                    drawCircle(accent, radius = size.minDimension * .27f, style = Stroke(1.dp.toPx()))
+                } else {
+                    for (dot in 0..8) {
+                        val angle = Math.PI * (1 + dot / 8.0)
+                        val radius = size.width * .42f
+                        drawCircle(accent, if (dot == 4) 2.dp.toPx() else 1.dp.toPx(),
+                            Offset(center.x + radius * cos(angle).toFloat(), center.y + 3.dp.toPx() + radius * sin(angle).toFloat()))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun focusTime(millis: Long): String = "%02d:%02d".format(millis / 60_000L, millis / 1000L % 60L)
+private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" -> 45; else -> 20 }
+
+@Composable
+private fun FocusPresets(selected: String, circle: Boolean, choose: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Light", "Steady", "Deep").forEach { label ->
+            val isSelected = selected == label
+            Surface(
+                Modifier.weight(1f).heightIn(min = 44.dp).appHapticClickable(role = Role.Button) { choose(label) },
+                color = if (isSelected) Accent else Tile, shape = RoundedCornerShape(7.dp)
+            ) {
+                Box(Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    FocusText(if (circle) "$label · ${energyMinutes(label)}m" else label, 12,
+                        if (isSelected) OnFilled else Ink)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusDuration(minutes: Int, circle: Boolean, edit: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        FocusText(if (circle) "Session duration" else "A little room to make progress.",
+            12, Muted, modifier = Modifier.weight(1f))
+        FocusText("$minutes min ⌄", 13, Accent,
+            modifier = Modifier.appHapticClickable(onClickLabel = "Custom focus minutes", onClick = edit)
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
     }
 }
 
