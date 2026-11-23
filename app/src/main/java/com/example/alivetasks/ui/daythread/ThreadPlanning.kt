@@ -157,7 +157,7 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("DAILY RITUAL")
-                Heading(habit.name)
+                Heading(habit.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
                         "Check-ins" to dates.size.toString()).forEach { (label, value) ->

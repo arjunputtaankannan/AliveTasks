@@ -59,7 +59,15 @@ internal fun BodyCaption(value: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-internal fun Heading(value: String) = Text(value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-1).sp)
+internal fun Heading(
+    value: String,
+    maxLines: Int = Int.MAX_VALUE,
+    overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip
+) = Text(
+    value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+    fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-1).sp,
+    maxLines = maxLines, overflow = overflow
+)
 
 @Composable
 internal fun ThemedBackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
