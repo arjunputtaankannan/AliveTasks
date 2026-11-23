@@ -41,17 +41,17 @@ internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (Local
 private val DateEntryFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
     .withResolverStyle(java.time.format.ResolverStyle.STRICT)
 
-private fun formatDateDigits(digits: String): String = buildString {
+internal fun formatDateDigits(digits: String): String = buildString {
     digits.forEachIndexed { index, digit ->
         append(digit)
         if ((index == 1 && digits.length >= 2) || (index == 3 && digits.length >= 4)) append('/')
     }
 }
 
-private fun parseDateEntry(value: String): LocalDate? =
+internal fun parseDateEntry(value: String): LocalDate? =
     runCatching { LocalDate.parse(value, DateEntryFormatter) }.getOrNull()
 
-private class DateEntryVisualTransformation : VisualTransformation {
+internal class DateEntryVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text
         val mapping = object : OffsetMapping {

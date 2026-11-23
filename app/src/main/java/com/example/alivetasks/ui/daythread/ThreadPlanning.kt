@@ -97,6 +97,12 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
     val format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
     var selected by rememberSaveable(habit.id) { mutableStateOf(day.toString()) }
     val date = LocalDate.parse(selected)
+    var dateEntry by rememberSaveable(habit.id) {
+        mutableStateOf(date.format(java.time.format.DateTimeFormatter.ofPattern("ddMMuuuu")))
+    }
+    val formattedDateEntry = remember(dateEntry) { formatDateDigits(dateEntry) }
+    val parsedDateEntry = remember(formattedDateEntry) { parseDateEntry(formattedDateEntry) }
+    val dateEntryInvalid = dateEntry.length == 8 && parsedDateEntry == null
     val monday = date.minusDays(date.dayOfWeek.value - 1L)
     val checked = selected in dates
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -104,42 +110,64 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
     var monthly by rememberSaveable(habit.id) { mutableStateOf(false) }
     val first = if (monthly) date.withDayOfMonth(1) else monday
     val last = if (monthly) date.withDayOfMonth(date.lengthOfMonth()) else monday.plusDays(6)
+    fun selectDate(value: LocalDate) {
+        selected = value.toString()
+        dateEntry = value.format(java.time.format.DateTimeFormatter.ofPattern("ddMMuuuu"))
+    }
     fun advance(step: Long): Boolean {
         if (step > 0 && last >= day) return false
-        selected = minOf(day, if (monthly) date.plusMonths(step) else date.plusWeeks(step)).toString()
+        selectDate(minOf(day, if (monthly) date.plusMonths(step) else date.plusWeeks(step)))
         return true
     }
-    val swipe: (Boolean, Long) -> Boolean = { vertical, step ->
+    val detailSwipe: (Boolean, Long) -> Boolean = { vertical, step ->
         if (vertical) {
-            val expand = step > 0
-            val changed = monthly != expand
-            monthly = expand
-            changed
+            if (step > 0) {
+                val changed = !monthly
+                monthly = true
+                changed
+            } else if (monthly) {
+                monthly = false
+                true
+            } else {
+                dismiss()
+                true
+            }
+        } else false
+    }
+    val calendarSwipe: (Boolean, Long) -> Boolean = { vertical, step ->
+        if (vertical) {
+            val changedDate = runCatching { date.plusYears(step) }.getOrNull()
+            if (changedDate == null || changedDate == date) false else {
+                selectDate(changedDate)
+                true
+            }
         } else advance(step)
     }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper,
         // Keep the expanded month tray anchored at one height while paging through months.
         modifier = Modifier.statusBarsPadding().then(if (monthly) Modifier.fillMaxHeight() else Modifier),
-        dragHandle = { Box(Modifier.fillMaxWidth().calendarSwipes(swipe), contentAlignment = Alignment.Center) {
+        dragHandle = { Box(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), contentAlignment = Alignment.Center) {
             BottomSheetDefaults.DragHandle()
         } },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier)) {
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
-            .verticalScroll(rememberScrollState()).calendarSwipes(swipe).padding(24.dp),
+            .verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Caption("DAILY RITUAL")
-            Heading(habit.name)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
-                    "Check-ins" to dates.size.toString()).forEach { (label, value) ->
-                    Column { Text(value, color = Ink, fontSize = 20.sp); BodyCaption(label) }
+            Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Caption("DAILY RITUAL")
+                Heading(habit.name)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
+                        "Check-ins" to dates.size.toString()).forEach { (label, value) ->
+                        Column { Text(value, color = Ink, fontSize = 20.sp); BodyCaption(label) }
+                    }
                 }
+                BodyCaption("Last check-in · " + (dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet"))
+                HorizontalDivider(color = FBorder)
+                Caption("CHECK-IN HISTORY")
             }
-            BodyCaption("Last check-in · " + (dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet"))
-            HorizontalDivider(color = FBorder)
-            Caption("CHECK-IN HISTORY")
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.fillMaxWidth().calendarSwipes(calendarSwipe), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HapticTextButton(onClick = { advance(-1) }) { Text("‹") }
                     Text(if (monthly) date.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")) else monday.format(format),
@@ -158,7 +186,7 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         }
                         val active = cell == date
                         Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
-                            .appHapticClickable(enabled = cell <= day) { selected = cell.toString() }
+                            .appHapticClickable(enabled = cell <= day) { selectDate(cell) }
                             .padding(vertical = if (monthly) 4.dp else 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             val fg = if (active) OnFilled else Muted
@@ -170,6 +198,31 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                 }
             }
             }
+            OutlinedTextField(
+                value = dateEntry,
+                onValueChange = { input ->
+                    val digits = input.filter(Char::isDigit).take(8)
+                    dateEntry = digits
+                    parseDateEntry(formatDateDigits(digits))?.let(::selectDate)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                singleLine = true,
+                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = PlexMonoFamily, fontSize = 11.sp) },
+                placeholder = { Text("DD/MM/YYYY", fontFamily = PlexMonoFamily) },
+                visualTransformation = DateEntryVisualTransformation(),
+                isError = dateEntryInvalid,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
+                    imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = PlexMonoFamily, fontSize = 16.sp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Ink, unfocusedTextColor = Ink,
+                    focusedBorderColor = Accent, unfocusedBorderColor = Muted,
+                    focusedLabelColor = Accent, unfocusedLabelColor = Muted,
+                    cursorColor = Accent, errorBorderColor = RailRed
+                )
+            )
+            if (dateEntryInvalid) Text("Enter a valid date", color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
         }
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
