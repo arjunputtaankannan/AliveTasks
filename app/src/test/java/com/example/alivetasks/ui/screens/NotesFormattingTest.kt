@@ -15,6 +15,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotesFormattingTest {
+    @Test fun validLinksNormalizeAndInvalidLinksRemainRepairable() {
+        assertEquals("https://example.com/path", noteWebLink("example.com/path"))
+        assertEquals("https://example.com/a%28b%29", noteWebLink("https://example.com/a(b)"))
+        assertEquals(null, noteWebLink("https://"))
+        assertEquals(null, noteWebLink("javascript:alert(1)"))
+        assertEquals(null, noteWebLink("https://user@example.com"))
+        val source = "Text\n[Home](https://)\n[Missing]()\nexample.com\n"
+        val blocks = parseNoteBody(source)
+        assertEquals(listOf("https://", "", "example.com"), blocks.filter { it.kind == NoteBodyKind.LINK }.map { it.url })
+        assertEquals("Text\n[Home](https://example.com)\n[Missing]()\nexample.com\n",
+            replaceNoteBlockTarget(source, blocks[1], "https://example.com"))
+    }
+
+    @Test fun replaceOnlyTheSelectedImageTarget() {
+        val source = "![One](content://a/1) and ![Two](content://a/2)"
+        val images = parseNoteBody(source).filter { it.kind == NoteBodyKind.IMAGE }
+        assertEquals(2, images.size)
+        assertEquals("![One](content://a/1) and ![Two](content://b/3)",
+            replaceNoteBlockTarget(source, images[1], "content://b/3"))
+    }
     @Test fun damagedAttachmentsDoNotHideValidMarkdownOrShiftChecklistLines() {
         val body = "Read **this**.\n![bad[nested](url)](url)\ncontent://broken\n- [ ] Keep this\n![Diagram](content://notes/image/1)"
         val reading = noteReadingBody(body)

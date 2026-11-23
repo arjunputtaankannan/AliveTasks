@@ -3,15 +3,12 @@ package com.example.alivetasks.ui.daythread
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,6 +26,7 @@ import com.example.alivetasks.ui.text.SlashAction
 import com.example.alivetasks.ui.text.applySlashAction
 import com.example.alivetasks.ui.text.moveTrailingSpaceOutsideInlineFormat
 import com.example.alivetasks.ui.text.noteMarkdownVisualTransformation
+import com.example.alivetasks.ui.text.noteWebLink
 import com.example.alivetasks.ui.text.slashQueryOf
 import com.example.alivetasks.ui.text.toggleDelimitedStyle
 import com.example.alivetasks.ui.text.toggleWrap
@@ -333,9 +331,10 @@ internal fun NoteDraftScreen(
             onDismissRequest = { showLink = false }, containerColor = Paper, title = { Text("Insert link") },
             text = { OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true) },
             confirmButton = {
-                TextButton(enabled = noteWebLink(url) != null, onClick = {
+                val address = noteWebLink(url)
+                TextButton(enabled = address != null, onClick = {
                     val label = body.text.substring(body.selection.min, body.selection.max).ifBlank { url.trim() }
-                    body = replaceNoteSelection(body, "[${label.replace("]", "")}](${url.trim()})")
+                    if (address != null) body = replaceNoteSelection(body, "[${label.replace("]", "")}]($address)")
                     showLink = false
                 }) { Text("Insert") }
             },
@@ -344,48 +343,22 @@ internal fun NoteDraftScreen(
     }
 }
 
-internal fun noteWebLink(value: String?): String? {
-    val uri = value?.trim()?.let(android.net.Uri::parse) ?: return null
-    return uri.takeIf { it.scheme?.lowercase() in setOf("http", "https") && !it.host.isNullOrBlank() }?.toString()
-}
-
 internal suspend fun persistNoteChecklist(vm: MainViewModel, note: Note, body: String, lineIndex: Int): Boolean {
     val lines = body.split('\n').toMutableList()
     val line = lines.getOrNull(lineIndex) ?: return false
     val marker = ChecklistPrefix.find(line) ?: return false
     val state = marker.groups[2] ?: return false
     lines[lineIndex] = line.replaceRange(state.range, if (state.value == " ") "x" else " ")
-    return withContext(Dispatchers.IO) {
+    return persistNoteBody(vm, note, lines.joinToString("\n"))
+}
+
+internal suspend fun persistNoteBody(vm: MainViewModel, note: Note, text: String): Boolean =
+    withContext(Dispatchers.IO) {
         runCatching {
-            val text = lines.joinToString("\n")
             val stored = if (note.isEncrypted) VaultCryptoManager.encryptNoteContent(text) else text
             vm.saveThreadNote(note.copy(content = stored), isNew = false)
         }.isSuccess
     }
-}
-
-@Composable
-internal fun NoteAttachment(label: String, source: String?) {
-    val context = LocalContext.current
-    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, context, source) {
-        value = null
-        val uri = source?.let(android.net.Uri::parse)?.takeIf { it.scheme == "content" } ?: return@produceState
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val resolver = context.contentResolver
-                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-                val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
-                resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
-            }.getOrNull()
-        }
-    }
-    val image = bitmap
-    if (image != null) Image(image, label, Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit)
-    else BodyCaption("▧  $label")
-}
 
 private val NoteListPrefix = Regex("""^(\s*)(?:(- \[(?: |x|X)] )|([-•] )|(\d+)\. )""")
 private val NoteBlockPrefix = Regex("""^(?:#{1,3} |> |- \[(?: |x|X)] |[-•] |\d+\. )""")

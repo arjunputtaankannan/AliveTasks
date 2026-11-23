@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,9 +34,12 @@ import kotlinx.coroutines.launch
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.ui.text.NoteBodyKind
+import com.example.alivetasks.ui.text.NoteBodyBlock
 import com.example.alivetasks.ui.text.noteRichText
 import com.example.alivetasks.ui.text.noteReadingBody
+import com.example.alivetasks.ui.text.noteWebLink
 import com.example.alivetasks.ui.text.parseNoteBody
+import com.example.alivetasks.ui.text.replaceNoteBlockTarget
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import org.json.JSONArray
@@ -703,21 +708,33 @@ private fun NoteDetailScreen(
         NoteDetailLink(linked.task.taskName, Icons.Outlined.CheckCircle) { visit("Task/${linked.task.id}") }
     }
     Spacer(Modifier.height(22.dp))
-    var savingChecklist by remember { mutableStateOf(false) }
-    var checklistError by remember { mutableStateOf(false) }
+    var savingBody by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    NoteBlocks(body, detailed = true) { lineIndex ->
-        if (!savingChecklist) {
-            savingChecklist = true
-            checklistError = false
+    fun updateBody(error: String, save: suspend () -> Boolean) {
+        if (!savingBody) {
+            savingBody = true
+            saveError = null
             scope.launch {
-                val result = persistNoteChecklist(vm, note, body, lineIndex)
-                savingChecklist = false
-                checklistError = !result
+                if (!save()) saveError = error
+                savingBody = false
             }
         }
     }
-    if (checklistError) Text("Could not update the checklist.", color = RailRed)
+    val editNote = { visit("Edit note/${note.id}") }
+    NoteBlocks(
+        body, detailed = true, onEdit = editNote,
+        replaceTarget = { block, replacement ->
+            updateBody("Could not update the attachment or link. Try editing the note.") {
+                val updated = replaceNoteBlockTarget(body, block, replacement)
+                updated != null && persistNoteBody(vm, note, updated)
+            }
+        },
+        replaceImages = !note.isEncrypted
+    ) { lineIndex ->
+        updateBody("Could not update the checklist.") { persistNoteChecklist(vm, note, body, lineIndex) }
+    }
+    saveError?.let { Text(it, color = RailRed) }
     Spacer(Modifier.height(24.dp))
     Surface(
         Modifier.fillMaxWidth().heightIn(min = 52.dp).appHapticClickable { visit("Edit note/${note.id}") },
@@ -1096,7 +1113,11 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
 }
 
 @Composable
-internal fun NoteBlocks(content: String, detailed: Boolean = false, onToggleChecklist: ((Int) -> Unit)? = null) {
+internal fun NoteBlocks(
+    content: String, detailed: Boolean = false, onEdit: (() -> Unit)? = null,
+    replaceTarget: ((NoteBodyBlock, String) -> Unit)? = null, replaceImages: Boolean = false,
+    onToggleChecklist: ((Int) -> Unit)? = null
+) {
     val reading = remember(content) { noteReadingBody(content) }
     val blocks = remember(reading) { parseNoteBody(reading.markdown) }
     val bodyFont = noteReadingFont()
@@ -1104,11 +1125,29 @@ internal fun NoteBlocks(content: String, detailed: Boolean = false, onToggleChec
     val paragraphSize = if (detailed) 19.sp else 14.sp
     val paragraphLine = if (detailed) 27.sp else 20.sp
     var showOriginal by remember(content) { mutableStateOf(false) }
-    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var linkProblem by remember { mutableStateOf<NoteLinkProblem?>(null) }
+    var replacingImage by remember { mutableStateOf<NoteBodyBlock?>(null) }
+    var imageAccessError by remember { mutableStateOf(false) }
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val block = replacingImage
+        replacingImage = null
+        if (uri != null && block != null) {
+            val granted = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.isSuccess
+            if (granted) replaceTarget?.invoke(block, uri.toString()) else imageAccessError = true
+        }
+    }
+    fun openLink(target: String, block: NoteBodyBlock? = null) {
+        val address = noteWebLink(target)
+        if (address == null) linkProblem = NoteLinkProblem(block, invalid = true)
+        else if (!openNoteAddress(context, address)) linkProblem = NoteLinkProblem(block, invalid = false)
+    }
     if (blocks.isEmpty()) BodyCaption("This note is empty.")
     Column(verticalArrangement = Arrangement.spacedBy(if (detailed) 14.dp else 8.dp)) {
         blocks.forEach { block ->
-            val rich = noteRichText(block.text, Accent, hideLooseMarkers = reading.hasDamagedFormatting)
+            val rich = noteRichText(block.text, Accent, hideLooseMarkers = reading.hasDamagedFormatting) { openLink(it) }
             when (block.kind) {
                 NoteBodyKind.DIVIDER -> HorizontalDivider(color = FBorder)
                 NoteBodyKind.CHECKLIST -> Row(
@@ -1138,19 +1177,21 @@ internal fun NoteBlocks(content: String, detailed: Boolean = false, onToggleChec
                         color = Muted, fontFamily = bodyFont, fontSize = if (detailed) 21.sp else 16.sp,
                         lineHeight = if (detailed) 28.sp else 22.sp)
                 }
-                NoteBodyKind.BULLET -> Text(noteRichText("•  ${block.text}", Accent), color = Ink,
+                NoteBodyKind.BULLET -> Text(noteRichText("•  ${block.text}", Accent, reading.hasDamagedFormatting) { openLink(it) }, color = Ink,
                     fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
                 NoteBodyKind.CODE -> Surface(color = Tile, shape = RoundedCornerShape(5.dp)) {
                     Text(block.text, Modifier.fillMaxWidth().padding(12.dp), color = Ink,
                         fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
-                NoteBodyKind.IMAGE -> NoteAttachment(block.text, block.url)
-                NoteBodyKind.LINK -> {
-                    val url = noteWebLink(block.url)
-                    Text(rich, if (url == null) Modifier else Modifier.appHapticClickable(onClickLabel = "Open link") {
-                        runCatching { uriHandler.openUri(url) }
-                    }, color = Accent, fontFamily = bodyFont, fontSize = 14.sp)
-                }
+                NoteBodyKind.IMAGE -> NoteAttachment(
+                    block.text, block.url,
+                    onReplace = if (replaceImages && replaceTarget != null) ({
+                        replacingImage = block
+                        imagePicker.launch(arrayOf("image/*"))
+                    }) else null,
+                    onOpenLink = { openLink(it, block) }
+                )
+                NoteBodyKind.LINK -> NoteDetailLink(block.text, Icons.Outlined.Link) { openLink(block.url.orEmpty(), block) }
                 NoteBodyKind.NUMBERED, NoteBodyKind.PARAGRAPH -> Text(rich, color = Ink,
                     fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
             }
@@ -1163,8 +1204,39 @@ internal fun NoteBlocks(content: String, detailed: Boolean = false, onToggleChec
             )
             if (showOriginal) Text(content, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp, lineHeight = 18.sp)
         }
+        if (imageAccessError) Text("Could not keep access to the selected image.", color = RailRed)
+    }
+    linkProblem?.let { issue ->
+        val block = issue.block
+        val repair = issue.invalid && block?.kind == NoteBodyKind.LINK && replaceTarget != null
+        var address by remember(issue) { mutableStateOf(block?.url.orEmpty()) }
+        val normalized = noteWebLink(address)
+        AlertDialog(
+            onDismissRequest = { linkProblem = null }, containerColor = Paper,
+            title = { Text(if (issue.invalid) "Link unavailable" else "Could not open link") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (issue.invalid) "This link is missing a valid web address."
+                    else "Android couldn’t find an app to open this address.")
+                    if (repair) OutlinedTextField(address, { address = it }, label = { Text("Web address") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                when {
+                    repair -> TextButton(enabled = normalized != null, onClick = {
+                        if (block != null && normalized != null) replaceTarget?.invoke(block, normalized)
+                        linkProblem = null
+                    }) { Text("Update link") }
+                    issue.invalid && onEdit != null -> TextButton(onClick = { linkProblem = null; onEdit() }) { Text("Edit note") }
+                    else -> TextButton(onClick = { linkProblem = null }) { Text("Close") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { linkProblem = null }) { Text("Cancel") } }
+        )
     }
 }
+
+private data class NoteLinkProblem(val block: NoteBodyBlock?, val invalid: Boolean)
 
 internal class CollectionFilter(query: String = "", selection: String = "All", date: String = "", project: String = "") {
     var date by mutableStateOf(date)

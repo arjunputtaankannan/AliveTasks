@@ -3,6 +3,7 @@ package com.example.alivetasks.ui.text
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -17,7 +18,7 @@ internal val ChecklistPrefix = Regex("""^(\s*)(?:- )?\[( |x|X)](?: |$)""")
 internal val HeadingPrefix = Regex("""^(#{1,3}) """)
 internal val NoteInlinePattern = Regex("""\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|(?<!\*)\*(.+?)(?<!\*)\*(?!\*)|~~(.+?)~~|<u>(.+?)</u>|`([^`\n]+)`|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\(([^)]*)\)""")
 internal val NoteImageBlockPattern = Regex("""!\[([^\[\]\n]*)]\(([^()\s]+)\)""")
-internal val NoteLinkBlockPattern = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
+internal val NoteLinkBlockPattern = Regex("^\\s*\\[([^]]+)]\\(([^)]*)\\)\\s*$")
 private val NumberedPrefix = Regex("""^\d+\. """)
 
 internal data class NoteReadingBody(val markdown: String, val hasDamagedFormatting: Boolean)
@@ -25,7 +26,6 @@ internal data class NoteReadingBody(val markdown: String, val hasDamagedFormatti
 private val BrokenImageAddress = Regex("""(?i)(?:content://|(?:\w+/)?image%3a)""")
 private val OrphanLinkSyntax = Regex("""(?i)^\s*(?:]\((?:url|link)\))+""")
 private val EmptyCheckbox = Regex("""^\s*(?:[-•]\s*)?(?:\[\s*]\s*)+\s*$""")
-private val PlaceholderTarget = Regex("""(?i)^\s*(?:!\[[^\]]*]|\[[^\]]*])\((?:url|link)\)\s*$""")
 
 // Keep line numbers aligned with storage so a displayed checklist item still updates its source line.
 internal fun noteReadingBody(source: String): NoteReadingBody {
@@ -42,7 +42,7 @@ internal fun noteReadingBody(source: String): NoteReadingBody {
         val brokenAddress = BrokenImageAddress.findAll(line).firstOrNull { address -> validImages.none { address.range.first in it } }
         val orphan = OrphanLinkSyntax.find(line)
         when {
-            PlaceholderTarget.matches(line) || EmptyCheckbox.matches(line) -> {
+            EmptyCheckbox.matches(line) -> {
                 damaged = true
                 ""
             }
@@ -88,17 +88,22 @@ internal fun parseNoteBody(content: String): List<NoteBodyBlock> = buildList {
             line.startsWith("• ") || (line.startsWith("- ") && !line.startsWith("---")) -> add(NoteBodyBlock(NoteBodyKind.BULLET, line.removePrefix("• ").removePrefix("- ").trim()))
             NumberedPrefix.containsMatchIn(line) -> add(NoteBodyBlock(NoteBodyKind.NUMBERED, line))
             else -> {
-                val image = NoteImageBlockPattern.find(line)
+                val images = NoteImageBlockPattern.findAll(line).toList()
                 val link = NoteLinkBlockPattern.matchEntire(line)
                 when {
-                    image != null -> {
-                        val before = line.substring(0, image.range.first).trim()
-                        val after = line.substring(image.range.last + 1).trim()
-                        if (before.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, before))
-                        add(NoteBodyBlock(NoteBodyKind.IMAGE, image.groupValues[1].ifBlank { "Image" }, image.groupValues[2]))
+                    images.isNotEmpty() -> {
+                        var cursor = 0
+                        images.forEach { image ->
+                            val before = line.substring(cursor, image.range.first).trim()
+                            if (before.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, before))
+                            add(NoteBodyBlock(NoteBodyKind.IMAGE, image.groupValues[1].ifBlank { "Image" }, image.groupValues[2], line = index))
+                            cursor = image.range.last + 1
+                        }
+                        val after = line.substring(cursor).trim()
                         if (after.isNotBlank()) add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, after))
                     }
-                    link != null -> add(NoteBodyBlock(NoteBodyKind.LINK, link.groupValues[1], link.groupValues[2]))
+                    link != null -> add(NoteBodyBlock(NoteBodyKind.LINK, link.groupValues[1], link.groupValues[2], line = index))
+                    noteWebLink(line) != null -> add(NoteBodyBlock(NoteBodyKind.LINK, line, line, line = index))
                     else -> add(NoteBodyBlock(NoteBodyKind.PARAGRAPH, line))
                 }
             }
@@ -120,13 +125,13 @@ private val LooseInlineMarkers = Regex("""(?<=\p{L})\*{1,3}|\*{1,3}(?=\p{L})""")
 private val InlineEmptyCheckbox = Regex("""\[\s*]""")
 
 private fun appendNoteInline(builder: AnnotatedString.Builder, source: String, accent: Color, inheritedStyle: SpanStyle,
-                             hideLooseMarkers: Boolean = false) {
+                             hideLooseMarkers: Boolean = false, onLink: ((String) -> Unit)? = null) {
     fun appendStyled(value: String) {
         val text = if (hideLooseMarkers) value.replace(LooseInlineMarkers, "").replace(InlineEmptyCheckbox, "☐") else value
         if (text.isNotEmpty()) { builder.pushStyle(inheritedStyle); builder.append(text); builder.pop() }
     }
     fun appendChild(value: String, style: SpanStyle, clean: Boolean = hideLooseMarkers) {
-        appendNoteInline(builder, value, accent, mergeInlineStyle(inheritedStyle, style), clean)
+        appendNoteInline(builder, value, accent, mergeInlineStyle(inheritedStyle, style), clean, onLink)
     }
     var cursor = 0
     NoteInlinePattern.findAll(source).forEach { match ->
@@ -143,9 +148,11 @@ private fun appendNoteInline(builder: AnnotatedString.Builder, source: String, a
             match.groups[7] != null -> appendStyled("▧ ${match.groups[7]!!.value.ifBlank { "Image" }}")
             else -> {
                 val url = match.groups[9]?.value.orEmpty()
-                val link = url.startsWith("https://", true) || url.startsWith("http://", true)
+                val link = onLink != null || noteWebLink(url) != null
                 builder.pushStringAnnotation("URL", url)
-                if (link) builder.pushLink(LinkAnnotation.Url(url))
+                if (onLink != null) {
+                    builder.pushLink(LinkAnnotation.Clickable(url, linkInteractionListener = LinkInteractionListener { onLink(url) }))
+                } else if (link) builder.pushLink(LinkAnnotation.Url(noteWebLink(url)!!))
                 appendChild(match.groupValues[8], SpanStyle(color = accent, textDecoration = TextDecoration.Underline))
                 if (link) builder.pop()
                 builder.pop()
@@ -156,6 +163,32 @@ private fun appendNoteInline(builder: AnnotatedString.Builder, source: String, a
     appendStyled(source.substring(cursor))
 }
 
-internal fun noteRichText(source: String, accent: Color, hideLooseMarkers: Boolean = false): AnnotatedString = buildAnnotatedString {
-    appendNoteInline(this, source, accent, SpanStyle(), hideLooseMarkers)
+internal fun noteRichText(
+    source: String, accent: Color, hideLooseMarkers: Boolean = false, onLink: ((String) -> Unit)? = null
+): AnnotatedString = buildAnnotatedString {
+    appendNoteInline(this, source, accent, SpanStyle(), hideLooseMarkers, onLink)
+}
+
+private val BareWebAddress = Regex("""(?i)^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/:?#].*)?$""")
+
+internal fun noteWebLink(value: String?): String? {
+    val raw = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val address = if (BareWebAddress.matches(raw)) "https://$raw" else raw
+    val uri = runCatching { java.net.URI(address) }.getOrNull() ?: return null
+    return address.takeIf { uri.scheme?.lowercase() in setOf("http", "https") && uri.host != null && uri.userInfo == null }
+        ?.replace("(", "%28")?.replace(")", "%29")
+}
+
+internal fun replaceNoteBlockTarget(body: String, block: NoteBodyBlock, replacement: String): String? {
+    val lines = body.split('\n').toMutableList()
+    val line = lines.getOrNull(block.line) ?: return null
+    val pattern = when (block.kind) {
+        NoteBodyKind.IMAGE -> NoteImageBlockPattern
+        NoteBodyKind.LINK -> NoteLinkBlockPattern
+        else -> return null
+    }
+    val match = pattern.findAll(line).filter { it.groupValues[2] == block.url }.singleOrNull() ?: return null
+    val target = match.groups[2] ?: return null
+    lines[block.line] = line.replaceRange(target.range, replacement)
+    return lines.joinToString("\n")
 }
