@@ -71,9 +71,27 @@ private class DateEntryVisualTransformation : VisualTransformation {
 }
 
 @Composable
+internal fun Modifier.calendarSwipes(navigate: (vertical: Boolean, step: Long) -> Boolean): Modifier {
+    val currentNavigate by rememberUpdatedState(navigate)
+    val feedback = rememberAppHapticFeedback()
+    return pointerInput(feedback) {
+        val threshold = 48.dp.toPx()
+        var drag = androidx.compose.ui.geometry.Offset.Zero
+        detectDragGestures(
+            onDragStart = { drag = androidx.compose.ui.geometry.Offset.Zero },
+            onDrag = { change, delta -> change.consume(); drag += delta },
+            onDragEnd = {
+                val vertical = kotlin.math.abs(drag.y) >= kotlin.math.abs(drag.x)
+                val distance = if (vertical) drag.y else drag.x
+                if (kotlin.math.abs(distance) >= threshold && currentNavigate(vertical, if (distance < 0) 1 else -1)) feedback()
+            }
+        )
+    }
+}
+
+@Composable
 internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     var request by remember { mutableStateOf<DatePickerRequest?>(null) }
-    val performHaptic = rememberAppHapticFeedback()
     val openPicker = remember {
         { date: LocalDate, onPicked: (LocalDate) -> Unit ->
             request = DatePickerRequest(date, onPicked)
@@ -91,8 +109,6 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             val parsedEntry = remember(formattedDateEntry) { parseDateEntry(formattedDateEntry) }
             val dateEntryInvalid = dateEntry.length == 8 && parsedEntry == null
             val canConfirm = dateEntry.isEmpty() || parsedEntry != null
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            val swipeThreshold = with(density) { 48.dp.toPx() }
             val firstDayOffset = visibleMonth.atDay(1).dayOfWeek.value % 7
             val dayCount = visibleMonth.lengthOfMonth()
             val weekCount = (firstDayOffset + dayCount + 6) / 7
@@ -114,29 +130,9 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             )
                             Spacer(Modifier.height(12.dp))
                             Column(
-                                Modifier.fillMaxWidth().pointerInput(visibleMonth) {
-                                    var dragX = 0f
-                                    var dragY = 0f
-                                    detectDragGestures(
-                                        onDragEnd = {
-                                            var changedMonth = false
-                                            if (kotlin.math.abs(dragX) > kotlin.math.abs(dragY) && kotlin.math.abs(dragX) >= swipeThreshold) {
-                                                visibleMonth = if (dragX < 0) visibleMonth.plusMonths(1) else visibleMonth.minusMonths(1)
-                                                changedMonth = true
-                                            } else if (kotlin.math.abs(dragY) >= swipeThreshold) {
-                                                visibleMonth = if (dragY < 0) visibleMonth.plusYears(1) else visibleMonth.minusYears(1)
-                                                changedMonth = true
-                                            }
-                                            if (changedMonth) performHaptic()
-                                            dragX = 0f
-                                            dragY = 0f
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragX += dragAmount.x
-                                            dragY += dragAmount.y
-                                        }
-                                    )
+                                Modifier.fillMaxWidth().calendarSwipes { vertical, step ->
+                                    visibleMonth = if (vertical) visibleMonth.plusYears(step) else visibleMonth.plusMonths(step)
+                                    true
                                 }
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {

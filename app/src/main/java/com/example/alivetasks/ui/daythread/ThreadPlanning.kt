@@ -74,12 +74,16 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val editable = today <= LocalDate.now()
             Column(Modifier.width(114.dp).heightIn(min = 98.dp).background(Tile, RoundedCornerShape(9.dp))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
-                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp)) {
-                Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}", color = if (editable) Ink else Muted)
-                Spacer(Modifier.height(7.dp))
-                val monday = today.minusDays(today.dayOfWeek.value - 1L)
-                Caption((0L..6L).joinToString(" ") { if (monday.plusDays(it).toString() in dates) "●" else "·" })
-                Caption("${habit.streak} day streak")
+                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp),
+                verticalArrangement = Arrangement.SpaceBetween) {
+                Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}",
+                    color = if (editable) Ink else Muted, minLines = 2, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Column(Modifier.padding(top = 7.dp)) {
+                    val monday = today.minusDays(today.dayOfWeek.value - 1L)
+                    Caption((0L..6L).joinToString(" ") { if (monday.plusDays(it).toString() in dates) "●" else "·" })
+                    Caption("${habit.streak} day streak")
+                }
             }
         }
     }
@@ -97,9 +101,28 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
     val checked = selected in dates
     var confirming by rememberSaveable { mutableStateOf(false) }
     val checkAction = if (checked) "Undo check-in" else "Check in"
+    var monthly by rememberSaveable(habit.id) { mutableStateOf(false) }
+    val first = if (monthly) date.withDayOfMonth(1) else monday
+    val last = if (monthly) date.withDayOfMonth(date.lengthOfMonth()) else monday.plusDays(6)
+    fun advance(step: Long): Boolean {
+        if (step > 0 && last >= day) return false
+        selected = minOf(day, if (monthly) date.plusMonths(step) else date.plusWeeks(step)).toString()
+        return true
+    }
+    val swipe: (Boolean, Long) -> Boolean = { vertical, step ->
+        if (vertical) {
+            val expand = step > 0
+            val changed = monthly != expand
+            monthly = expand
+            changed
+        } else advance(step)
+    }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper,
+        dragHandle = { Box(Modifier.fillMaxWidth().calendarSwipes(swipe), contentAlignment = Alignment.Center) {
+            BottomSheetDefaults.DragHandle()
+        } },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).calendarSwipes(swipe).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Caption("DAILY RITUAL")
             Heading(habit.name)
@@ -112,24 +135,35 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
             BodyCaption("Last check-in · " + (dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet"))
             HorizontalDivider(color = FBorder)
             Caption("CHECK-IN HISTORY")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HapticTextButton(onClick = { selected = date.minusWeeks(1).toString() }) { Text("‹") }
-                Text(monday.format(format), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                HapticTextButton(enabled = monday.plusWeeks(1) <= day, onClick = { selected = minOf(day, date.plusWeeks(1)).toString() }) { Text("›") }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                (0L..6L).forEach { offset ->
-                    val cell = monday.plusDays(offset)
-                    val active = cell == date
-                    Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
-                        .appHapticClickable(enabled = cell <= day) { selected = cell.toString() }.padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        val fg = if (active) OnFilled else Muted
-                        Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
-                        Text(cell.dayOfMonth.toString(), color = fg, fontSize = 14.sp)
-                        Text(if (cell.toString() in dates) "✓" else "·", color = fg)
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HapticTextButton(onClick = { advance(-1) }) { Text("‹") }
+                    Text(if (monthly) date.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")) else monday.format(format),
+                        Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    HapticTextButton(enabled = last < day, onClick = { advance(1) }) { Text("›") }
+                }
+                val gridStart = first.minusDays(first.dayOfWeek.value - 1L)
+                val weeks = (last.toEpochDay() - gridStart.toEpochDay()).toInt() / 7 + 1
+                repeat(weeks) { week ->
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    (0L..6L).forEach { offset ->
+                        val cell = gridStart.plusWeeks(week.toLong()).plusDays(offset)
+                        if (cell < first || cell > last) {
+                            Spacer(Modifier.weight(1f))
+                            return@forEach
+                        }
+                        val active = cell == date
+                        Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
+                            .appHapticClickable(enabled = cell <= day) { selected = cell.toString() }.padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            val fg = if (active) OnFilled else Muted
+                            Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
+                            Text(cell.dayOfMonth.toString(), color = fg, fontSize = 14.sp)
+                            Text(if (cell.toString() in dates) "✓" else "·", color = fg)
+                        }
                     }
                 }
+            }
             }
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
