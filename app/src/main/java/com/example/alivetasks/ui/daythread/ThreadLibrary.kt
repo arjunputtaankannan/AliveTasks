@@ -20,6 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -30,6 +33,7 @@ import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.ui.text.NoteBodyKind
 import com.example.alivetasks.ui.text.noteRichText
+import com.example.alivetasks.ui.text.noteReadingBody
 import com.example.alivetasks.ui.text.parseNoteBody
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -667,7 +671,8 @@ private fun NoteDetailScreen(
     var menu by rememberSaveable { mutableStateOf(false) }
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
-            Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            Icon(Icons.Outlined.MoreHoriz, contentDescription = "Note options",
+                tint = Muted, modifier = Modifier.size(44.dp).appHapticClickable { menu = true }.padding(10.dp))
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text("Edit note") }, onClick = { menu = false; visit("Edit note/${note.id}") })
                 HapticDropdownMenuItem(text = { Text(if (note.isEncrypted) "Remove note lock" else "Lock note") }, onClick = {
@@ -683,34 +688,25 @@ private fun NoteDetailScreen(
     }
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val editedLabel = if (edited.toLocalDate() == today) "TODAY" else edited.format(DateTimeFormatter.ofPattern("MMM d")).uppercase()
-    Spacer(Modifier.height(5.dp))
-    Caption("NOTE · EDITED $editedLabel, ${edited.format(DateTimeFormatter.ofPattern("HH:mm"))}")
-    Spacer(Modifier.height(12.dp))
-    Text(note.title.ifBlank { "Untitled" }, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
-    if (entry.projectName != null && note.projectId != null) {
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).appHapticClickable { visit("Project/${note.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(entry.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
-            Spacer(Modifier.width(4.dp))
-            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
-        }
-    }
+    Spacer(Modifier.height(10.dp))
+    Text("NOTE · EDITED $editedLabel, ${edited.format(DateTimeFormatter.ofPattern("HH:mm"))}",
+        color = Muted, fontFamily = noteReadingFont(), fontSize = 10.sp)
+    Spacer(Modifier.height(24.dp))
+    Text(note.title.ifBlank { "Untitled" }, color = Ink, fontFamily = noteReadingFont(FontWeight.Medium),
+        fontWeight = FontWeight.Medium, fontSize = 37.sp, lineHeight = 45.sp)
     val linkedTasks = tasks.filter { it.task.id in note.links() }
-    linkedTasks.forEach { linked ->
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).appHapticClickable { visit("Task/${linked.task.id}") }, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.CheckCircle, null, tint = Accent, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(linked.task.taskName, Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
-            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
-        }
+    if (entry.projectName != null || linkedTasks.isNotEmpty()) Spacer(Modifier.height(20.dp))
+    if (entry.projectName != null && note.projectId != null) {
+        NoteDetailLink(entry.projectName, Icons.Outlined.Layers) { visit("Project/${note.projectId}") }
     }
-    Spacer(Modifier.height(18.dp))
+    linkedTasks.forEach { linked ->
+        NoteDetailLink(linked.task.taskName, Icons.Outlined.CheckCircle) { visit("Task/${linked.task.id}") }
+    }
+    Spacer(Modifier.height(22.dp))
     var savingChecklist by remember { mutableStateOf(false) }
     var checklistError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    NoteBlocks(body) { lineIndex ->
+    NoteBlocks(body, detailed = true) { lineIndex ->
         if (!savingChecklist) {
             savingChecklist = true
             checklistError = false
@@ -722,10 +718,44 @@ private fun NoteDetailScreen(
         }
     }
     if (checklistError) Text("Could not update the checklist.", color = RailRed)
-    Spacer(Modifier.height(18.dp))
-    FPrimaryButton("Edit note") { visit("Edit note/${note.id}") }
-    Spacer(Modifier.height(12.dp))
-    Text("Created ${shortTimestamp(note.createdTime)} · Saved on this device", color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
+    Spacer(Modifier.height(24.dp))
+    Surface(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).appHapticClickable { visit("Edit note/${note.id}") },
+        color = Ink, shape = RoundedCornerShape(7.dp)
+    ) {
+        Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
+            Text("Edit note", color = OnFilled, fontFamily = noteReadingFont(FontWeight.SemiBold),
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    Spacer(Modifier.height(20.dp))
+    Text("Created ${shortTimestamp(note.createdTime)} · Saved on this device",
+        color = Muted, fontFamily = noteReadingFont(), fontSize = 11.sp)
+    Spacer(Modifier.height(10.dp))
+}
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+@Composable
+private fun noteReadingFont(weight: FontWeight = FontWeight.Normal): FontFamily =
+    if (android.os.Build.VERSION.SDK_INT >= 26) remember(weight) {
+        FontFamily(Font(com.example.alivetasks.R.font.manrope_variable, weight = weight,
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))))
+    } else ManropeFamily
+
+@Composable
+private fun NoteDetailLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).appHapticClickable(onClick = open).padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(18.dp))
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f, fill = false), color = Accent, fontFamily = noteReadingFont(), fontSize = 14.sp)
+            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
+        }
+    }
+    HorizontalDivider(color = FBorder)
 }
 
 private fun shortTimestamp(value: Long): String = runCatching {
@@ -1066,17 +1096,23 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
 }
 
 @Composable
-internal fun NoteBlocks(content: String, onToggleChecklist: ((Int) -> Unit)? = null) {
-    val blocks = remember(content) { parseNoteBody(content) }
+internal fun NoteBlocks(content: String, detailed: Boolean = false, onToggleChecklist: ((Int) -> Unit)? = null) {
+    val reading = remember(content) { noteReadingBody(content) }
+    val blocks = remember(reading) { parseNoteBody(reading.markdown) }
+    val bodyFont = noteReadingFont()
+    val headingFont = noteReadingFont(FontWeight.SemiBold)
+    val paragraphSize = if (detailed) 19.sp else 14.sp
+    val paragraphLine = if (detailed) 27.sp else 20.sp
+    var showOriginal by remember(content) { mutableStateOf(false) }
     val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     if (blocks.isEmpty()) BodyCaption("This note is empty.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (detailed) 14.dp else 8.dp)) {
         blocks.forEach { block ->
-            val rich = noteRichText(block.text, Accent)
+            val rich = noteRichText(block.text, Accent, hideLooseMarkers = reading.hasDamagedFormatting)
             when (block.kind) {
                 NoteBodyKind.DIVIDER -> HorizontalDivider(color = FBorder)
                 NoteBodyKind.CHECKLIST -> Row(
-                    Modifier.fillMaxWidth().heightIn(min = 36.dp).then(
+                    Modifier.fillMaxWidth().heightIn(min = if (detailed) 48.dp else 36.dp).then(
                         if (onToggleChecklist == null) Modifier
                         else Modifier.appHapticClickable(onClickLabel = if (block.checked) "Uncheck item" else "Check item") {
                             onToggleChecklist(block.line)
@@ -1088,9 +1124,9 @@ internal fun NoteBlocks(content: String, onToggleChecklist: ((Int) -> Unit)? = n
                         if (block.checked) "Checked" else "Unchecked",
                         tint = if (block.checked) Accent else Muted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(9.dp))
-                    Text(rich, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text(rich, color = if (block.checked) Muted else Ink, fontFamily = bodyFont, fontSize = 14.sp, lineHeight = 20.sp)
                 }
-                NoteBodyKind.HEADING -> Text(rich, color = Ink, fontFamily = ManropeFamily,
+                NoteBodyKind.HEADING -> Text(rich, color = Ink, fontFamily = headingFont,
                     fontSize = when (block.level) { 1 -> 24.sp; 2 -> 20.sp; else -> 17.sp },
                     fontWeight = FontWeight.SemiBold)
                 NoteBodyKind.QUOTE -> Row(
@@ -1099,10 +1135,11 @@ internal fun NoteBlocks(content: String, onToggleChecklist: ((Int) -> Unit)? = n
                 ) {
                     Spacer(Modifier.width(3.dp).fillMaxHeight().background(Accent))
                     Text(rich, Modifier.padding(start = 12.dp, top = 5.dp, bottom = 5.dp),
-                        color = Muted, fontFamily = ManropeFamily, fontSize = 16.sp, lineHeight = 22.sp)
+                        color = Muted, fontFamily = bodyFont, fontSize = if (detailed) 21.sp else 16.sp,
+                        lineHeight = if (detailed) 28.sp else 22.sp)
                 }
                 NoteBodyKind.BULLET -> Text(noteRichText("•  ${block.text}", Accent), color = Ink,
-                    fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                    fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
                 NoteBodyKind.CODE -> Surface(color = Tile, shape = RoundedCornerShape(5.dp)) {
                     Text(block.text, Modifier.fillMaxWidth().padding(12.dp), color = Ink,
                         fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
@@ -1112,11 +1149,19 @@ internal fun NoteBlocks(content: String, onToggleChecklist: ((Int) -> Unit)? = n
                     val url = noteWebLink(block.url)
                     Text(rich, if (url == null) Modifier else Modifier.appHapticClickable(onClickLabel = "Open link") {
                         runCatching { uriHandler.openUri(url) }
-                    }, color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
+                    }, color = Accent, fontFamily = bodyFont, fontSize = 14.sp)
                 }
                 NoteBodyKind.NUMBERED, NoteBodyKind.PARAGRAPH -> Text(rich, color = Ink,
-                    fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                    fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
             }
+        }
+        if (reading.hasDamagedFormatting) {
+            Text(
+                if (showOriginal) "Hide original formatting" else "Show original formatting",
+                Modifier.appHapticClickable { showOriginal = !showOriginal }.padding(vertical = 8.dp),
+                color = Accent, fontFamily = bodyFont, fontSize = 13.sp
+            )
+            if (showOriginal) Text(content, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp, lineHeight = 18.sp)
         }
     }
 }

@@ -15,6 +15,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NotesFormattingTest {
+    @Test fun damagedAttachmentsDoNotHideValidMarkdownOrShiftChecklistLines() {
+        val body = "Read **this**.\n![bad[nested](url)](url)\ncontent://broken\n- [ ] Keep this\n![Diagram](content://notes/image/1)"
+        val reading = noteReadingBody(body)
+        assertTrue(reading.hasDamagedFormatting)
+        val blocks = parseNoteBody(reading.markdown)
+        assertEquals(listOf(NoteBodyKind.PARAGRAPH, NoteBodyKind.CHECKLIST, NoteBodyKind.IMAGE), blocks.map { it.kind })
+        assertEquals("Read this.", noteRichText(blocks[0].text, Color.White).text)
+        assertEquals(3, blocks[1].line)
+        assertEquals("content://notes/image/1", blocks[2].url)
+        assertEquals("Micro-animations ☐", noteRichText("*Micro-**animations* [ ]", Color.White, hideLooseMarkers = true).text)
+    }
     @Test fun boldItalicAndCombinedStylesToggleWithoutShowingMarkers() {
         var field = toggleWrap(TextFieldValue("release", selection = TextRange(0, 7)), "**", "bold")
         assertEquals("**release**", field.text)
