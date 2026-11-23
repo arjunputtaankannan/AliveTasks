@@ -118,6 +118,7 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
         } else advance(step)
     }
     ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper,
+        modifier = Modifier.statusBarsPadding(),
         dragHandle = { Box(Modifier.fillMaxWidth().calendarSwipes(swipe), contentAlignment = Alignment.Center) {
             BottomSheetDefaults.DragHandle()
         } },
@@ -337,6 +338,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
         BudgetAllocation(rows.sumOf { estimates[it.task.id] ?: 0 }, tint)
     }.filter { it.minutes > 0 }
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = Modifier.statusBarsPadding(),
         dragHandle = null, containerColor = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Tile else Color(0xfff5f8fb)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
