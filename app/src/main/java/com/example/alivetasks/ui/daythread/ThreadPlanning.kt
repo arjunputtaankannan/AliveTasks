@@ -144,7 +144,7 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
                     HapticTextButton(enabled = last < day, onClick = { advance(1) }) { Text("›") }
                 }
                 val gridStart = first.minusDays(first.dayOfWeek.value - 1L)
-                val weeks = (last.toEpochDay() - gridStart.toEpochDay()).toInt() / 7 + 1
+                val weeks = if (monthly) 6 else 1
                 repeat(weeks) { week ->
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     (0L..6L).forEach { offset ->
