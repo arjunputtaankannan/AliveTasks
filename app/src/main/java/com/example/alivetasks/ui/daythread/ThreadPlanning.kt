@@ -153,9 +153,10 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier)) {
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
-            .padding(top = if (monthly) 8.dp else 24.dp, bottom = 24.dp),
+            .padding(top = if (monthly) 0.dp else 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().offset(y = (-8).dp).calendarSwipes(detailSwipe),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("DAILY RITUAL")
                 Heading(habit.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
