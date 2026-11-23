@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.ui.text.NoteBodyKind
@@ -317,7 +318,8 @@ private fun LibraryCollectionScreen(
                 (filters.selection != "Favorites" || isFavorite) &&
                     (filters.project.isEmpty() || note.note.projectId == filters.project) &&
                     (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(note.note.lastEditedTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date) &&
-                    (filters.query.isBlank() || note.note.title.contains(filters.query, true) || (!note.note.isEncrypted && note.note.content.contains(filters.query, true)))
+                    (filters.query.isBlank() || if (note.note.isEncrypted) "Locked note".contains(filters.query, true)
+                    else note.note.title.contains(filters.query, true) || note.note.content.contains(filters.query, true))
             }.sortedByDescending { it.note.lastEditedTime }
             matches.forEach { entry ->
                 NoteCollectionRow(entry, filters.selection == "Archived") { visit("Note/${entry.note.id}") }
@@ -493,7 +495,7 @@ private fun ProjectDetailScreen(
         Spacer(Modifier.height(12.dp))
         Caption("PROJECT NOTES · ${projectNotes.size}")
         Spacer(Modifier.height(6.dp))
-        Text(projectNotes.joinToString(" · ") { it.note.title.ifBlank { "Untitled" } } + "  ↗",
+        Text(projectNotes.joinToString(" · ") { if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled" } } + "  ↗",
             Modifier.appHapticClickable { visit("Note/${projectNotes.first().note.id}") }, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
     }
     Spacer(Modifier.height(20.dp))
@@ -621,7 +623,8 @@ private fun TaskDetailScreen(
         Spacer(Modifier.height(6.dp))
         linked.forEach { linkedNote ->
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).appHapticClickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
-                Text(linkedNote.note.title.ifBlank { "Untitled note" }, Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
+                Text(if (linkedNote.note.isEncrypted) "Locked note" else linkedNote.note.title.ifBlank { "Untitled note" },
+                    Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
                 Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
             }
         }
@@ -658,7 +661,7 @@ private fun FDetailField(label: String, value: String, onClick: () -> Unit) {
 @Composable
 private fun NoteDetailScreen(
     entry: NoteWithRelatedNames, tasks: List<TaskWithRelatedNames>, today: LocalDate,
-    vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit
+    vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, body: String, changeLock: () -> Unit
 ) {
     val note = entry.note
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -667,18 +670,16 @@ private fun NoteDetailScreen(
             Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text("Edit note") }, onClick = { menu = false; visit("Edit note/${note.id}") })
+                HapticDropdownMenuItem(text = { Text(if (note.isEncrypted) "Remove note lock" else "Lock note") }, onClick = {
+                    menu = false
+                    changeLock()
+                })
                 HapticDropdownMenuItem(text = { Text(if (note.isPinned) "Remove favorite" else "Add favorite") }, onClick = {
                     vm.toggleNotePinned(note.id, !note.isPinned); menu = false
                 })
                 if (note.deletedAt != null) HapticDropdownMenuItem(text = { Text("Restore note") }, onClick = { vm.restoreNote(note.id); menu = false })
             }
         }
-    }
-    if (note.isEncrypted) {
-        Spacer(Modifier.height(18.dp))
-        Heading("Locked note")
-        Text("This note is encrypted on this device.", color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
-        return
     }
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val editedLabel = if (edited.toLocalDate() == today) "TODAY" else edited.format(DateTimeFormatter.ofPattern("MMM d")).uppercase()
@@ -706,7 +707,21 @@ private fun NoteDetailScreen(
         }
     }
     Spacer(Modifier.height(18.dp))
-    NoteBlocks(note.content)
+    var savingChecklist by remember { mutableStateOf(false) }
+    var checklistError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    NoteBlocks(body) { lineIndex ->
+        if (!savingChecklist) {
+            savingChecklist = true
+            checklistError = false
+            scope.launch {
+                val result = persistNoteChecklist(vm, note, body, lineIndex)
+                savingChecklist = false
+                checklistError = !result
+            }
+        }
+    }
+    if (checklistError) Text("Could not update the checklist.", color = RailRed)
     Spacer(Modifier.height(18.dp))
     FPrimaryButton("Edit note") { visit("Edit note/${note.id}") }
     Spacer(Modifier.height(12.dp))
@@ -846,7 +861,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
     projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, timer: ThreadTimer, visit: (String) -> Unit,
     row: @Composable (TaskWithRelatedNames) -> Unit, toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
     habitBackLabel: String,
-    vm: MainViewModel, back: () -> Unit) {
+    vm: MainViewModel, back: () -> Unit, noteAccess: NoteAccess) {
     val project = projects.find { it.project.id == id }
     val task = (tasks + deletedTasks).find { it.task.id == id }
     val note = (notes.notes + deletedNotes).find { it.note.id == id }
@@ -890,13 +905,20 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
         }
         "Create project" -> item { ProjectDraftScreen(project = null, vm = vm, onSaved = { back() }) }
         "Edit project" -> project?.let { entry -> item { ProjectDraftScreen(project = entry.project, vm = vm, onSaved = { back() }) } }
-        "Create note", "Create project note", "Edit note" -> item {
-            NoteDraftScreen(
-                note = if (kind == "Edit note") note else null,
-                projectId = when (kind) { "Create project note" -> id; "Edit note" -> note?.note?.projectId; else -> null },
-                vm = vm,
-                onSaved = { back() }
-            )
+        "Create note", "Create project note" -> item {
+            NoteDraftScreen(null, "", id.takeIf { kind == "Create project note" }, projects, tasks, vm, back)
+        }
+        "Edit note" -> item {
+            if (note == null) {
+                ThemedBackButton("← BACK", back)
+                Caption("Note unavailable")
+            } else {
+                // Keep the draft in memory while PIN entry hides the editor after backgrounding.
+                val draft = remember(note.note.id) { NoteDraftMemory() }
+                NoteVaultGate(note.note, noteAccess, vm, back) { body, _ ->
+                    NoteDraftScreen(note.note, body, note.note.projectId, projects, tasks, vm, back, draft)
+                }
+            }
         }
         "Habits" -> item { HabitHistoryScreen(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit, habitBackLabel, back) }
         "All tasks", "Projects", "Notes" -> item {
@@ -908,9 +930,14 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
         "Task" -> task?.let { entry -> item {
             TaskDetailScreen(entry, tasks, notes.notes, today, plan, timer, vm, visit, back) { complete(entry) }
         } }
-        "Note" -> note?.let { entry -> item {
-            NoteDetailScreen(entry, tasks, today, vm, visit, back)
-        } }
+        "Note" -> item {
+            if (note == null) {
+                ThemedBackButton("← BACK", back)
+                Caption("Note unavailable")
+            } else NoteVaultGate(note.note, noteAccess, vm, back) { body, changeLock ->
+                NoteDetailScreen(note, tasks, today, vm, visit, back, body, changeLock)
+            }
+        }
         "Schedule" -> if (task != null) item {
             val openDatePicker = LocalThemedDatePicker.current
             val original = task.task
@@ -1026,21 +1053,6 @@ private fun ProjectDraftScreen(project: Project?, vm: MainViewModel, onSaved: ()
 }
 
 @Composable
-private fun NoteDraftScreen(note: NoteWithRelatedNames?, projectId: String?, vm: MainViewModel, onSaved: () -> Unit) {
-    val original = note?.note
-    var title by rememberSaveable(original?.id) { mutableStateOf(original?.title.orEmpty()) }
-    var content by rememberSaveable(original?.id) { mutableStateOf(original?.content.orEmpty()) }
-    Heading(if (original == null) "A note to keep." else "Edit note")
-    OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
-    OutlinedTextField(content, { content = it }, modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp), label = { Text("Write a thought…") }, minLines = 8)
-    Command("Save note", true) {
-        if (original == null) vm.createNote(title.trim().ifBlank { "Untitled" }, content, projectId)
-        else vm.updateNote(original.copy(title = title.trim().ifBlank { "Untitled" }, content = content, lastEditedTime = System.currentTimeMillis()))
-        onSaved()
-    }
-}
-
-@Composable
 private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, habits: List<Habit>, visit: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     Heading("Search everything")
@@ -1054,66 +1066,59 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
 }
 
 @Composable
-private fun NoteBlocks(content: String) {
-    remember(content) {
-        val malformedLegacyMedia = Regex("(?i)content://|image%3a|!\\[image").containsMatchIn(content)
-        parseNoteBody(content).mapNotNull { block ->
-            val cleaned = cleanLegacyNoteText(block.text)
-            if ((cleaned.isBlank() || (malformedLegacyMedia && cleaned.matches(Regex("[\\s.\\[\\]():/+t-]+")))) && block.kind != NoteBodyKind.DIVIDER) null
-            else if (malformedLegacyMedia && cleaned.contains("▧ Image")) block.copy(kind = NoteBodyKind.IMAGE, text = "Image attachment")
-            else block.copy(text = cleaned)
-        }
-    }.forEach { block ->
-        val bodyText = block.text
-        when (block.kind) {
-            NoteBodyKind.DIVIDER -> HorizontalDivider()
-            NoteBodyKind.CHECKLIST -> Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (block.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null,
-                    tint = if (block.checked) Accent else Muted, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(9.dp))
-                Text(noteRichText(bodyText, Accent), color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
+internal fun NoteBlocks(content: String, onToggleChecklist: ((Int) -> Unit)? = null) {
+    val blocks = remember(content) { parseNoteBody(content) }
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    if (blocks.isEmpty()) BodyCaption("This note is empty.")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        blocks.forEach { block ->
+            val rich = noteRichText(block.text, Accent)
+            when (block.kind) {
+                NoteBodyKind.DIVIDER -> HorizontalDivider(color = FBorder)
+                NoteBodyKind.CHECKLIST -> Row(
+                    Modifier.fillMaxWidth().heightIn(min = 36.dp).then(
+                        if (onToggleChecklist == null) Modifier
+                        else Modifier.appHapticClickable(onClickLabel = if (block.checked) "Uncheck item" else "Check item") {
+                            onToggleChecklist(block.line)
+                        }
+                    ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(if (block.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                        if (block.checked) "Checked" else "Unchecked",
+                        tint = if (block.checked) Accent else Muted, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(9.dp))
+                    Text(rich, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                }
+                NoteBodyKind.HEADING -> Text(rich, color = Ink, fontFamily = ManropeFamily,
+                    fontSize = when (block.level) { 1 -> 24.sp; 2 -> 20.sp; else -> 17.sp },
+                    fontWeight = FontWeight.SemiBold)
+                NoteBodyKind.QUOTE -> Row(
+                    Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.width(3.dp).fillMaxHeight().background(Accent))
+                    Text(rich, Modifier.padding(start = 12.dp, top = 5.dp, bottom = 5.dp),
+                        color = Muted, fontFamily = ManropeFamily, fontSize = 16.sp, lineHeight = 22.sp)
+                }
+                NoteBodyKind.BULLET -> Text(noteRichText("•  ${block.text}", Accent), color = Ink,
+                    fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                NoteBodyKind.CODE -> Surface(color = Tile, shape = RoundedCornerShape(5.dp)) {
+                    Text(block.text, Modifier.fillMaxWidth().padding(12.dp), color = Ink,
+                        fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                }
+                NoteBodyKind.IMAGE -> NoteAttachment(block.text, block.url)
+                NoteBodyKind.LINK -> {
+                    val url = noteWebLink(block.url)
+                    Text(rich, if (url == null) Modifier else Modifier.appHapticClickable(onClickLabel = "Open link") {
+                        runCatching { uriHandler.openUri(url) }
+                    }, color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
+                }
+                NoteBodyKind.NUMBERED, NoteBodyKind.PARAGRAPH -> Text(rich, color = Ink,
+                    fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
             }
-            NoteBodyKind.HEADING -> Text(bodyText, color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            NoteBodyKind.QUOTE -> Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(3.dp).heightIn(min = 44.dp).background(Accent))
-                Text("“$bodyText”", Modifier.padding(start = 12.dp, top = 5.dp, bottom = 5.dp),
-                    color = Muted, fontFamily = ManropeFamily, fontSize = 17.sp, lineHeight = 23.sp)
-            }
-            NoteBodyKind.BULLET -> Text("•  $bodyText", color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
-            NoteBodyKind.CODE -> Surface(color = Tile, shape = RoundedCornerShape(5.dp)) {
-                Text(bodyText, Modifier.fillMaxWidth().padding(12.dp), color = Ink, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-            }
-            NoteBodyKind.IMAGE -> Text("▧  ${bodyText.ifBlank { "Image" }}", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-            NoteBodyKind.LINK -> Text(bodyText, color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
-            NoteBodyKind.PARAGRAPH -> Text(noteRichText(bodyText, Accent), color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
         }
     }
-}
-
-private fun cleanLegacyNoteText(source: String): String {
-    val damagedMedia = Regex("(?i)!?\\[image|content://|image%3a").find(source)
-    val malformedMarkdown = Regex("(?i)\\burl\\b|xid|image%3a|\\*\\*|\\[url]").containsMatchIn(source)
-    if (damagedMedia != null || malformedMarkdown) {
-        val readable = if (damagedMedia != null) {
-            source.substring(0, damagedMedia.range.first).trimEnd() + "  ▧ Image"
-        } else source
-        return readable
-            .replace(Regex("(?i)\\[url]|\\(url\\)|\\[[^]]*]"), " ")
-            .replace(Regex("\\([^)]*\\)"), " ")
-            .replace("*", "")
-            .replace(Regex("(?i)(?:bold|italic)+j?|xid|url|image%3a\\S*"), " ")
-            .replace(Regex("(?i)\\.xid[^\\s]*"), " ")
-            .replace(Regex("^[\\s.\\[\\]():/+t-]+(?=▧)"), "")
-            .replace(Regex("[\\[\\]():]+"), " ")
-            .replace(Regex("[ \\t]{2,}"), " ")
-            .replace(Regex("^[\\s.\\[\\]():/+t-]+$"), "")
-            .trim()
-    }
-    return source
-        .replace(Regex("\\*([^*]+)-\\*\\*([^*]+)\\*")) { "${it.groupValues[1]}-${it.groupValues[2]}" }
-        .replace(Regex("\\s*\\[\\s*]\\s*"), " ")
-        .replace(Regex("[ \\t]{2,}"), " ")
-        .trim()
 }
 
 internal class CollectionFilter(query: String = "", selection: String = "All", date: String = "", project: String = "") {
@@ -1190,7 +1195,8 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
                 (filters.query.isEmpty() || !it.note.isEncrypted && it.note.title.contains(filters.query, true)) }
             items(matches, key = { "note-" + it.note.id }) {
                 Record(if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled" },
-                    if (selected == "Archived") "Archived" else (it.note.content.lineSequence().firstOrNull()?.take(90) ?: it.projectName.orEmpty())) { visit("Note/${it.note.id}") }
+                    if (selected == "Archived") "Archived" else if (it.note.isEncrypted) "Encrypted on this device"
+                    else (it.note.content.lineSequence().firstOrNull()?.take(90) ?: it.projectName.orEmpty())) { visit("Note/${it.note.id}") }
             }
             if (matches.isEmpty()) item { Caption("No matching notes") }
         }

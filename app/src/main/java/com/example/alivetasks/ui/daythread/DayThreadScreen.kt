@@ -278,10 +278,12 @@ internal fun DayThreadScreen(
     var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
     val timer = remember { ThreadTimer(prefs) }
+    val noteAccess = remember { NoteAccess() }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, timer) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) timer.markForPickup()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) noteAccess.clear()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -332,6 +334,9 @@ internal fun DayThreadScreen(
     val screen = stack.last()
     val kind = screen.substringBefore("/")
     val id = screen.substringAfter("/", "")
+    LaunchedEffect(kind, id) {
+        if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
+    }
     val visit: (String) -> Unit = { destination ->
         when {
             destination.startsWith("Timeline/") -> {
@@ -421,10 +426,12 @@ internal fun DayThreadScreen(
             val openDatePicker = LocalThemedDatePicker.current
             val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
-            LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding(),
+            val noteEditor = kind in setOf("Edit note", "Create note", "Create project note")
+            LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding()
+                .then(if (noteEditor) Modifier.imePadding() else Modifier),
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
-                if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy")) {
+                if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                     item {
                         ThemedBackButton(
                             "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
@@ -690,7 +697,7 @@ internal fun DayThreadScreen(
                     else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
                         row, toggle, complete,
                         if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
-                        mainViewModel, back)
+                        mainViewModel, back, noteAccess)
                 }
             }
         }

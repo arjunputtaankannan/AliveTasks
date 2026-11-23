@@ -2,6 +2,7 @@ package com.example.alivetasks.ui.text
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -9,7 +10,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 
-internal enum class NoteBodyKind { PARAGRAPH, HEADING, CHECKLIST, BULLET, QUOTE, DIVIDER, CODE, IMAGE, LINK }
+internal enum class NoteBodyKind { PARAGRAPH, HEADING, CHECKLIST, BULLET, NUMBERED, QUOTE, DIVIDER, CODE, IMAGE, LINK }
 internal data class NoteBodyBlock(val kind: NoteBodyKind, val text: String, val url: String? = null, val checked: Boolean = false, val line: Int = -1, val level: Int = 0)
 
 internal val ChecklistPrefix = Regex("""^(\s*)(?:- )?\[( |x|X)](?: |$)""")
@@ -17,6 +18,7 @@ internal val HeadingPrefix = Regex("""^(#{1,3}) """)
 internal val NoteInlinePattern = Regex("""\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|(?<!\*)\*(.+?)(?<!\*)\*(?!\*)|~~(.+?)~~|<u>(.+?)</u>|`([^`\n]+)`|!\[([^]]*)]\([^)]*\)|\[([^]]+)]\(([^)]*)\)""")
 internal val NoteImageBlockPattern = Regex("!\\[([^]]*)]\\(([^)]+)\\)")
 internal val NoteLinkBlockPattern = Regex("^\\[([^]]+)]\\(([^)]+)\\)")
+private val NumberedPrefix = Regex("""^\d+\. """)
 
 internal fun parseNoteBody(content: String): List<NoteBodyBlock> = buildList {
     var inFence = false
@@ -41,6 +43,7 @@ internal fun parseNoteBody(content: String): List<NoteBodyBlock> = buildList {
             line.matches(Regex("^-{3,}$")) -> add(NoteBodyBlock(NoteBodyKind.DIVIDER, ""))
             line.startsWith("> ") -> add(NoteBodyBlock(NoteBodyKind.QUOTE, line.removePrefix("> ").trim()))
             line.startsWith("• ") || (line.startsWith("- ") && !line.startsWith("---")) -> add(NoteBodyBlock(NoteBodyKind.BULLET, line.removePrefix("• ").removePrefix("- ").trim()))
+            NumberedPrefix.containsMatchIn(line) -> add(NoteBodyBlock(NoteBodyKind.NUMBERED, line))
             else -> {
                 val image = NoteImageBlockPattern.find(line)
                 val link = NoteLinkBlockPattern.matchEntire(line)
@@ -87,8 +90,12 @@ private fun appendNoteInline(builder: AnnotatedString.Builder, source: String, a
             match.groups[6] != null -> appendNoteInline(builder, match.groups[6]!!.value, accent, mergeInlineStyle(inheritedStyle, SpanStyle(fontFamily = FontFamily.Monospace, background = Color(0x223e5cb8))))
             match.groups[7] != null -> appendStyled("▧ ${match.groups[7]!!.value.ifBlank { "Image" }}")
             else -> {
-                builder.pushStringAnnotation("URL", match.groups[9]?.value.orEmpty())
+                val url = match.groups[9]?.value.orEmpty()
+                val link = url.startsWith("https://", true) || url.startsWith("http://", true)
+                builder.pushStringAnnotation("URL", url)
+                if (link) builder.pushLink(LinkAnnotation.Url(url))
                 appendNoteInline(builder, match.groups[8]!!.value, accent, mergeInlineStyle(inheritedStyle, SpanStyle(color = accent, textDecoration = TextDecoration.Underline)))
+                if (link) builder.pop()
                 builder.pop()
             }
         }

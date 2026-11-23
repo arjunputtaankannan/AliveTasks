@@ -731,6 +731,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    suspend fun saveThreadNote(note: Note, isNew: Boolean) {
+        if (isNew) appRepository.upsertNoteDraft(note) else appRepository.updateNote(note)
+    }
+
     fun upsertNoteDraft(note: Note) {
         viewModelScope.launch {
             appRepository.upsertNoteDraft(note)

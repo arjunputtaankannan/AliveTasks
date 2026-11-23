@@ -61,50 +61,33 @@ object VaultCryptoManager {
         return (keyStore.getEntry(KEY_ALIAS_NOTES, null) as KeyStore.SecretKeyEntry).secretKey
     }
 
+    @Synchronized
     fun encryptNoteContent(plainText: String): String {
         if (plainText.isEmpty()) return ""
-        return try {
-            val secretKey = getOrCreateNotesSecretKey()
-            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey)
-            val iv = cipher.iv
-            val cipherBytes = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
-
-            val buffer = ByteBuffer.allocate(1 + iv.size + cipherBytes.size)
-            buffer.put(iv.size.toByte())
-            buffer.put(iv)
-            buffer.put(cipherBytes)
-            Base64.encodeToString(buffer.array(), Base64.NO_WRAP)
-        } catch (e: Exception) {
-            plainText
-        }
+        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateNotesSecretKey())
+        val iv = cipher.iv
+        val cipherBytes = cipher.doFinal(plainText.toByteArray(StandardCharsets.UTF_8))
+        val buffer = ByteBuffer.allocate(1 + iv.size + cipherBytes.size)
+        buffer.put(iv.size.toByte()).put(iv).put(cipherBytes)
+        return Base64.encodeToString(buffer.array(), Base64.NO_WRAP)
     }
 
+    @Synchronized
     fun decryptNoteContent(cipherText: String): String {
         if (cipherText.isEmpty()) return ""
-        return try {
-            val rawBytes = Base64.decode(cipherText, Base64.NO_WRAP)
-            val buffer = ByteBuffer.wrap(rawBytes)
-            val ivLength = buffer.get().toInt()
-            if (ivLength <= 0 || ivLength > 32 || ivLength > buffer.remaining()) {
-                return cipherText // Not encrypted or old format
-            }
-            val iv = ByteArray(ivLength)
-            buffer.get(iv)
-            val cipherBytes = ByteArray(buffer.remaining())
-            buffer.get(cipherBytes)
-
-            val secretKey = getOrCreateNotesSecretKey()
-            val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
-            val spec = GCMParameterSpec(GCM_TAG_LENGTH, iv)
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, spec)
-            val plainBytes = cipher.doFinal(cipherBytes)
-            String(plainBytes, StandardCharsets.UTF_8)
-        } catch (e: Exception) {
-            cipherText // Fallback to raw text if not encrypted
-        }
+        val buffer = ByteBuffer.wrap(Base64.decode(cipherText, Base64.NO_WRAP))
+        val ivLength = buffer.get().toInt()
+        require(ivLength == GCM_IV_LENGTH && buffer.remaining() >= ivLength + GCM_TAG_LENGTH / 8)
+        val iv = ByteArray(ivLength).also { buffer.get(it) }
+        val ciphertext = ByteArray(buffer.remaining()).also { buffer.get(it) }
+        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+        val key = (keyStore.getEntry(KEY_ALIAS_NOTES, null) as? KeyStore.SecretKeyEntry)?.secretKey
+            ?: error("Note encryption key is unavailable")
+        val cipher = Cipher.getInstance(AES_GCM_TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH, iv))
+        return String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8)
     }
-
     // =========================================================================
     // 2. VAULT PIN MANAGEMENT
     // =========================================================================
