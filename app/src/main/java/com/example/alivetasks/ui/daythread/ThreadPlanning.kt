@@ -155,7 +155,7 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
             .padding(top = if (monthly) 0.dp else 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.fillMaxWidth().offset(y = (-8).dp).calendarSwipes(detailSwipe),
+            Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("DAILY RITUAL")
                 Heading(habit.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
