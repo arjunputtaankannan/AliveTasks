@@ -656,22 +656,35 @@ internal fun DayThreadScreen(
                     "Done Trail" -> {
                         val rows = completed
                         item {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                ThemedBackButton("← FINISH THE DAY", back)
-                                Heading("Done Trail")
-                                Text(
-                                    selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),
-                                    Modifier.appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } },
-                                    color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
-                                )
-                                Text(
-                                    "${rows.size} task${if (rows.size == 1) "" else "s"} completed.\nSmall steps, now behind you.",
-                                    color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp
-                                )
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ThemedBackButton("← FINISH THE DAY", back)
+                                    val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM"))
+                                    ThemedBackButton("$dateLabel  ⌄", {
+                                        openDatePicker(selectedDay) { selectedDayText = it.toString() }
+                                    })
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                DayThreadHeading("Done Trail")
+                                Spacer(Modifier.height(4.dp))
+                                val countLabel = when (rows.size) {
+                                    0 -> "No tasks completed on this date."
+                                    1 -> "1 task completed."
+                                    else -> "${rows.size} tasks completed."
+                                }
+                                Text(countLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp)
+                                if (rows.isNotEmpty()) {
+                                    Text("Small steps, now behind you.", color = Muted,
+                                        fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                                }
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
-                        if (rows.isEmpty()) item { Caption("Nothing completed on this date.") }
-                        item {
+                        if (rows.isNotEmpty()) item {
                             Column {
                                 rows.forEach { completedTask ->
                                     val at = completedTask.task.completedAt?.let { millis ->
