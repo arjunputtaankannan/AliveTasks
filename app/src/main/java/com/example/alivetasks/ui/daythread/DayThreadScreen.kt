@@ -34,9 +34,12 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit)
+private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit, val markedDays: Set<LocalDate> = emptySet())
 
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
+
+private val LocalDoneTrailDatePicker =
+    staticCompositionLocalOf<(LocalDate, Set<LocalDate>, (LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
 
 private val DateEntryFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
     .withResolverStyle(java.time.format.ResolverStyle.STRICT)
@@ -97,7 +100,16 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             request = DatePickerRequest(date, onPicked)
         }
     }
-    CompositionLocalProvider(LocalThemedDatePicker provides openPicker, content = content)
+    val openDoneTrailPicker = remember {
+        { date: LocalDate, markedDays: Set<LocalDate>, onPicked: (LocalDate) -> Unit ->
+            request = DatePickerRequest(date, onPicked, markedDays)
+        }
+    }
+    CompositionLocalProvider(
+        LocalThemedDatePicker provides openPicker,
+        LocalDoneTrailDatePicker provides openDoneTrailPicker,
+        content = content
+    )
     request?.let { active ->
         key(active.initialDate) {
             var selectedDate by remember(active.initialDate) { mutableStateOf(active.initialDate) }
@@ -174,11 +186,19 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                                     number.toString(), color = if (isSelected) Paper else Ink,
                                                     fontFamily = ManropeFamily, fontSize = 15.sp
                                                 )
+                                                if (date in active.markedDays) {
+                                                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp)
+                                                        .size(5.dp).background(if (isSelected) Paper else Accent, CircleShape))
+                                                }
                                             }
                                         }
                                     }
                                     Spacer(Modifier.height(4.dp))
                                 }
+                            }
+                            if (active.markedDays.isNotEmpty()) {
+                                Text("•  Completed tasks", Modifier.padding(top = 4.dp),
+                                    color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
@@ -424,6 +444,7 @@ internal fun DayThreadScreen(
         ThemedDatePickerHost {
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
+            val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current
             val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
             val noteEditor = kind in setOf("Edit note", "Create note", "Create project note")
@@ -654,6 +675,14 @@ internal fun DayThreadScreen(
                         }
                     }
                     "Done Trail" -> {
+                        val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                            val task = entry.task
+                            if (task.status != "Done") return@mapNotNullTo null
+                            (task.completedAt ?: plan.completedAt(task.id))?.let {
+                                java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                            } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                        }
+                        if (completed.isNotEmpty()) markedDays.add(selectedDay)
                         val rows = completed
                         item {
                             Column(Modifier.fillMaxWidth()) {
@@ -664,9 +693,18 @@ internal fun DayThreadScreen(
                                 ) {
                                     ThemedBackButton("← FINISH THE DAY", back)
                                     val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM"))
-                                    ThemedBackButton("$dateLabel  ⌄", {
-                                        openDatePicker(selectedDay) { selectedDayText = it.toString() }
-                                    })
+                                    Row(
+                                        Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+                                            .appHapticClickable {
+                                                openDoneTrailDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
+                                            }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(dateLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null,
+                                            modifier = Modifier.size(14.dp), tint = Ink)
+                                    }
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 DayThreadHeading("Done Trail")
@@ -685,6 +723,8 @@ internal fun DayThreadScreen(
                             }
                         }
                         if (rows.isNotEmpty()) item {
+                            HorizontalDivider(color = Muted.copy(alpha = 0.28f))
+                            Spacer(Modifier.height(10.dp))
                             Column {
                                 rows.forEach { completedTask ->
                                     val at = completedTask.task.completedAt?.let { millis ->
