@@ -61,12 +61,12 @@ internal fun LazyListScope.taskQueue(
             Heading(if (overdue) "Overdue" else "Waiting Room")
             Caption(if (overdue) "Open tasks past their scheduled date." else "Captured work waiting for a date.")
             LibrarySearch(query, search, if (overdue) "Search overdue tasks" else "Search Waiting Room")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                QueueMenu("Sort · ${sort.label}", QueueSort.entries.map { it to it.label }, sort, changeSort)
-                QueueMenu(project?.let { projects[it] ?: "Project" } ?: "All projects",
-                    listOf(null to "All projects") + projects.toList().sortedBy { it.second }, project, changeProject)
-                QueueMenu(priority ?: "All priorities", listOf(null to "All priorities") + priorities.map { it to it },
-                    priority, changePriority)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                QueueMenu("Sort", QueueSort.entries.map { it to it.label }, sort, changeSort, Modifier.weight(1f))
+                QueueMenu(if (project == null) "All projects" else "Project ✓",
+                    listOf(null to "All projects") + projects.toList().sortedBy { it.second }, project, changeProject, Modifier.weight(1.35f))
+                QueueMenu(priority ?: "Priority", listOf(null to "All priorities") + priorities.map { it to it },
+                    priority, changePriority, Modifier.weight(1f))
             }
             Caption("${matches.size} of ${tasks.size} tasks")
         }
@@ -78,27 +78,33 @@ internal fun LazyListScope.taskQueue(
     }
     itemsIndexed(matches, key = { _, task -> task.task.id }) { index, entry ->
         val task = entry.task
-        val details = if (overdue) {
-            val due = task.dueEndDate ?: task.dueStartDate
-            "Due ${runCatching { LocalDate.parse(due).format(date) }.getOrNull() ?: due.orEmpty()}"
-        } else {
-            "Captured ${Instant.ofEpochMilli(task.createdTime).atZone(ZoneId.systemDefault()).format(date)}"
-        }
+        val captured = Instant.ofEpochMilli(task.createdTime).atZone(ZoneId.systemDefault()).toLocalDate()
+        val due = runCatching { LocalDate.parse(task.dueEndDate ?: task.dueStartDate) }.getOrNull()
+        val ageDate = if (overdue) due else captured
+        val days = ageDate?.let { java.time.temporal.ChronoUnit.DAYS.between(it, today).coerceAtLeast(0) }
+        val age = days?.let { if (overdue) "${it}d overdue" else if (it == 0L) "Added today" else "${it}d waiting" }
+        val details = if (overdue) "Due ${due?.format(date) ?: "—"}" else "Captured ${captured.format(date)}"
         Surface(color = if (index == 0) Tile else Paper, shape = RoundedCornerShape(12.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caption(details)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Caption(details)
+                    age?.let {
+                        Surface(color = if (index == 0) Paper else Tile, shape = RoundedCornerShape(12.dp)) {
+                            Text(it, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                color = if (overdue) MaterialTheme.colorScheme.error else Accent,
+                                fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                        }
+                    }
+                }
                 Text(task.taskName, Modifier.appHapticClickable { visit("Task/${task.id}") },
                     color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp)
                 Caption(listOfNotNull(entry.projectName ?: "Personal", task.priority, estimate(task.id)?.let { "${it}m" }).joinToString(" · "))
-                if (index == 0) {
-                    val pickDate = LocalThemedDatePicker.current
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Command("Today", primary = true) { schedule(entry, today) }
-                        Command("Choose date ↗") { pickDate(today) { schedule(entry, it) } }
-                        Command("Assign ↗") { visit("Schedule/${task.id}") }
-                    }
-                } else {
-                    Command("Schedule or assign ↗") { visit("Schedule/${task.id}") }
+                val pickDate = LocalThemedDatePicker.current
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Command("Today", primary = true) { schedule(entry, today) }
+                    Command("Choose date ↗") { pickDate(today) { schedule(entry, it) } }
+                    Command("Assign ↗") { visit("Schedule/${task.id}") }
                 }
             }
         }
@@ -107,10 +113,19 @@ internal fun LazyListScope.taskQueue(
 }
 
 @Composable
-private fun <T> QueueMenu(label: String, options: List<Pair<T, String>>, selection: T, select: (T) -> Unit) {
+private fun <T> QueueMenu(label: String, options: List<Pair<T, String>>, selection: T, select: (T) -> Unit, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        Command("$label ▾") { open = true }
+    Box(modifier) {
+        Surface(
+            Modifier.fillMaxWidth().appHapticClickable { open = true },
+            color = Tile, shape = RoundedCornerShape(8.dp)
+        ) {
+            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 3.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text("$label ▾", color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Paper) {
             options.forEach { (value, name) ->
                 DropdownMenuItem(
