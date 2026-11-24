@@ -633,7 +633,10 @@ internal fun DayThreadScreen(
                             taskNotes[item.task.id].orEmpty(), Modifier.fillParentMaxHeight(),
                             details = { visit("Task/$id") }, openNote = { visit("Note/$it") },
                             chooseLayout = mainViewModel::updateFocusLayoutPreference, back = back
-                        ) else Caption("Task unavailable")
+                        ) else {
+                            ThemedBackButton("← BACK", back)
+                            Caption("Task unavailable")
+                        }
                     }
                     "Waiting room", "Overdue", "Done Trail" -> {
                         val rows = when (kind) {

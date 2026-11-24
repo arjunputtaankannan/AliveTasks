@@ -5,11 +5,17 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +26,7 @@ import com.example.alivetasks.data.model.*
 import java.time.LocalDate
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import kotlin.math.*
@@ -358,10 +365,7 @@ internal fun FocusDeck(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                ThemedBackButton(
-                    if (circle) "← DAY THREAD" else "← TASK DETAILS",
-                    if (circle) back else details
-                )
+                ThemedBackButton("← BACK", back)
                 Spacer(Modifier.weight(1f))
                 FocusDesignIcon(circle) { chooseLayout(if (circle) "D3_D4" else "D1_D2") }
             }
@@ -377,7 +381,11 @@ internal fun FocusDeck(
                 )
             }
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                FocusDial(circle, active, timer.energy, focusTime(left + 999), status, dialWidth)
+                val plannedMinutes = if (active) (timer.duration / 60_000L).toInt() else minutes
+                val progress = if (active && timer.duration > 0L) {
+                    (elapsed.toFloat() / timer.duration).coerceIn(0f, 1f)
+                } else null
+                FocusDial(circle, progress, timer.energy, plannedMinutes, focusTime(left + 999), status, dialWidth)
             }
             if (!circle && !active) {
                 Column(Modifier.padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -484,29 +492,105 @@ private fun FocusPrimary(label: String, action: () -> Unit) {
 }
 
 @Composable
-private fun FocusDial(circle: Boolean, active: Boolean, energy: String, time: String, status: String, width: Dp) {
+private fun FocusDial(
+    circle: Boolean, progress: Float?, energy: String, plannedMinutes: Int,
+    time: String, status: String, width: Dp
+) {
     val accent = Accent
     val faint = Muted.copy(alpha = .30f)
+    val spent = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Color(0xff84909d) else Color(0xff8b97a3)
+    val marker = Ink
+    val markerOutline = Paper
+    val light = focusEnergyColor("Light")
+    val deep = focusEnergyColor("Deep")
     val selectedDot = when (energy) { "Light" -> 6; "Deep" -> 24; else -> 12 }
+    val selectedCount = selectedDot + 1
+    val lightDots = if (plannedMinutes <= 10) selectedCount else {
+        (selectedCount * 10f / plannedMinutes).roundToInt()
+            .coerceIn(1, selectedCount - if (plannedMinutes > 20) 2 else 1)
+    }
+    val lightAndSteadyDots = if (plannedMinutes <= 20) selectedCount else {
+        (selectedCount * 20f / plannedMinutes).roundToInt().coerceIn(lightDots + 1, selectedCount - 1)
+    }
+    val minutes = plannedMinutes.coerceAtLeast(1)
+    val bands = listOf(
+        minOf(minutes, 10) to light,
+        (minutes - 10).coerceIn(0, 10) to accent,
+        (minutes - 20).coerceAtLeast(0) to deep
+    )
+    val elapsedMinutes = (progress ?: 0f) * minutes
+    var elapsedArcDots = 0f
+    val arcColors = if (circle) emptyList() else buildList {
+        val dotCounts = listOf(lightDots, lightAndSteadyDots - lightDots, selectedCount - lightAndSteadyDots)
+        var bandStart = 0
+        bands.forEachIndexed { index, (bandMinutes, color) ->
+            val count = dotCounts[index]
+            if (count > 0) {
+                val elapsedDots = ((elapsedMinutes - bandStart) / bandMinutes).coerceIn(0f, 1f) * count
+                elapsedArcDots += elapsedDots
+                repeat(count) { dot ->
+                    add(lerp(color, spent, (elapsedDots - dot).coerceIn(0f, 1f)))
+                }
+            }
+            bandStart += bandMinutes
+        }
+    }
     // Match the coordinates in the design export and scale the whole dial on narrower displays.
     val scale = width.value / if (circle) 270f else 300f
     Box(Modifier.width(width).height(if (circle) width else (220 * scale).dp)) {
         Canvas(Modifier.matchParentSize()) {
             if (circle) {
-                for (diameter in listOf(194f, 216f, 238f, 260f)) {
-                    val inner = diameter == 194f
-                    drawCircle(if (inner) accent else faint, size.width * diameter / 540f,
-                        style = Stroke(if (inner && active) 2.5.dp.toPx() else 1.dp.toPx()))
+                val stroke = Stroke(2.5.dp.toPx())
+                var bandStart = 0
+                var pointer: Offset? = null
+                bands.forEachIndexed { index, (duration, color) ->
+                    if (duration == 0) return@forEachIndexed
+                    val radius = size.width * (192f + 34f * index) / 540f
+                    val bandEnd = bandStart + duration
+                    val fraction = ((elapsedMinutes - bandStart) / duration).coerceIn(0f, 1f)
+                    if (fraction == 0f) {
+                        drawCircle(color, radius, style = stroke)
+                    } else if (fraction < 1f) {
+                        drawArc(
+                            color = color, startAngle = -90f + 360f * fraction,
+                            sweepAngle = 360f * (1f - fraction), useCenter = false,
+                            topLeft = Offset(center.x - radius, center.y - radius),
+                            size = Size(radius * 2f, radius * 2f), style = stroke
+                        )
+                    }
+                    if (progress != null && elapsedMinutes >= bandStart && elapsedMinutes < bandEnd) {
+                        val angle = -Math.PI / 2 + 2 * Math.PI * fraction
+                        pointer = Offset(
+                            center.x + radius * cos(angle).toFloat(),
+                            center.y + radius * sin(angle).toFloat()
+                        )
+                    }
+                    bandStart = bandEnd
+                }
+                pointer?.let { position ->
+                    drawCircle(markerOutline, 6.dp.toPx(), position)
+                    drawCircle(marker, 4.5.dp.toPx(), position)
                 }
             } else {
                 val unit = size.width / 300f
                 for (dot in 0..24) {
                     val angle = Math.PI * (1 + dot / 24.0)
                     drawCircle(
-                        if (dot <= selectedDot) accent else faint,
-                        (if (dot == selectedDot) 5.5f else 2.5f) * unit,
+                        arcColors.getOrElse(dot) { faint },
+                        (if (progress == null && dot == selectedDot) 5.5f else 2.5f) * unit,
                         Offset((150f + 124f * cos(angle).toFloat()) * unit, (143f + 124f * sin(angle).toFloat()) * unit)
                     )
+                }
+                if (progress != null) {
+                    // The lead dot tracks the same transition as the fading dots.
+                    val positionIndex = (elapsedArcDots - .5f).coerceIn(0f, selectedDot.toFloat())
+                    val angle = Math.PI * (1 + positionIndex / 24.0)
+                    val position = Offset(
+                        (150f + 124f * cos(angle).toFloat()) * unit,
+                        (143f + 124f * sin(angle).toFloat()) * unit
+                    )
+                    drawCircle(markerOutline, 7f * unit, position)
+                    drawCircle(marker, 5f * unit, position)
                 }
             }
         }
@@ -515,7 +599,13 @@ private fun FocusDial(circle: Boolean, active: Boolean, energy: String, time: St
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            if (!circle) FocusText(energy.uppercase(), 10, Accent)
+            if (!circle) {
+                val energyColor = focusEnergyColor(energy)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(focusEnergyIcon(energy), contentDescription = null, tint = energyColor, modifier = Modifier.size(13.dp))
+                    FocusText(energy.uppercase(), 10, energyColor)
+                }
+            }
             FocusText(time, 46, weight = FontWeight.Medium)
             Text(status, color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
         }
@@ -560,15 +650,38 @@ private fun focusTime(millis: Long): String = "%02d:%02d".format(millis / 60_000
 private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" -> 45; else -> 20 }
 
 @Composable
+private fun focusEnergyColor(energy: String): Color {
+    val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
+    return when (energy) {
+        "Light" -> if (dark) Color(0xff80d3c1) else Color(0xff25816f)
+        "Deep" -> if (dark) Color(0xffffa479) else Color(0xffb94216)
+        else -> Accent
+    }
+}
+
+private fun focusEnergyIcon(energy: String) = when (energy) {
+    "Light" -> Icons.Outlined.Eco
+    "Deep" -> Icons.Outlined.LocalFireDepartment
+    else -> Icons.Outlined.Waves
+}
+
+@Composable
 private fun FocusPresets(selected: String, circle: Boolean, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Light", "Steady", "Deep").forEach { label ->
             val isSelected = selected == label
+            val energyColor = focusEnergyColor(label)
             Surface(
                 Modifier.weight(1f).heightIn(min = 44.dp).appHapticClickable(role = Role.Button) { choose(label) },
-                color = if (isSelected) Accent else Tile, shape = RoundedCornerShape(7.dp)
+                color = if (isSelected) energyColor else Tile, shape = RoundedCornerShape(7.dp)
             ) {
-                Box(Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+                ) {
+                    Icon(focusEnergyIcon(label), contentDescription = null,
+                        tint = if (isSelected) OnFilled else energyColor, modifier = Modifier.size(15.dp))
                     FocusText(if (circle) "$label · ${energyMinutes(label)}m" else label, 12,
                         if (isSelected) OnFilled else Ink)
                 }
@@ -582,9 +695,15 @@ private fun FocusDuration(minutes: Int, circle: Boolean, edit: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FocusText(if (circle) "Session duration" else "A little room to make progress.",
             12, Muted, modifier = Modifier.weight(1f))
-        FocusText("$minutes min ⌄", 13, Accent,
-            modifier = Modifier.appHapticClickable(onClickLabel = "Custom focus minutes", onClick = edit)
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp))
+        Row(
+            Modifier.appHapticClickable(onClickLabel = "Custom focus minutes", role = Role.Button, onClick = edit)
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FocusText("$minutes min", 13, Accent)
+            Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
+        }
     }
 }
 
