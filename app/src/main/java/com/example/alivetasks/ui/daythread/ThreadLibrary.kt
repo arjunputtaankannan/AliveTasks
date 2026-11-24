@@ -56,7 +56,7 @@ private fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable 
 }
 
 @Composable
-private fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
+internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Tile, shape = RoundedCornerShape(6.dp)) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))

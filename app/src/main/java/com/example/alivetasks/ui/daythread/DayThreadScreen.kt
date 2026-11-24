@@ -427,8 +427,12 @@ internal fun DayThreadScreen(
             val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
             val noteEditor = kind in setOf("Edit note", "Create note", "Create project note")
+            var queueQuery by rememberSaveable { mutableStateOf("") }
+            var queueSort by rememberSaveable { mutableStateOf(QueueSort.Oldest) }
+            var queueProject by rememberSaveable { mutableStateOf<String?>(null) }
+            var queuePriority by rememberSaveable { mutableStateOf<String?>(null) }
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding()
-                .then(if (noteEditor) Modifier.imePadding() else Modifier),
+                .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
                 if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
@@ -638,61 +642,53 @@ internal fun DayThreadScreen(
                             Caption("Task unavailable")
                         }
                     }
-                    "Waiting room", "Overdue", "Done Trail" -> {
-                        val rows = when (kind) {
-                            "Waiting room" -> waiting
-                            "Overdue" -> overdue
-                            else -> completed
+                    "Waiting room", "Overdue" -> {
+                        taskQueue(kind == "Overdue", if (kind == "Overdue") overdue else waiting,
+                            queueQuery, { queueQuery = it }, queueSort, { queueSort = it }, queueProject, { queueProject = it },
+                            queuePriority, { queuePriority = it }, plan::estimateOrNull, visit, today) { entry, date ->
+                            val task = entry.task
+                            val span = runCatching {
+                                java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate))
+                            }.getOrNull()
+                            mainViewModel.rescheduleTask(task.id, date.toString(), span?.let { date.plusDays(it).toString() })
                         }
-                        if (kind == "Done Trail") {
-                            item {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    ThemedBackButton("← FINISH THE DAY", back)
-                                    Heading("Done Trail")
-                                    Text(
-                                        selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),
-                                        Modifier.appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } },
-                                        color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
-                                    )
-                                    Text(
-                                        "${rows.size} task${if (rows.size == 1) "" else "s"} completed.\nSmall steps, now behind you.",
-                                        color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp
-                                    )
-                                }
+                    }
+                    "Done Trail" -> {
+                        val rows = completed
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ThemedBackButton("← FINISH THE DAY", back)
+                                Heading("Done Trail")
+                                Text(
+                                    selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM")),
+                                    Modifier.appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } },
+                                    color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
+                                )
+                                Text(
+                                    "${rows.size} task${if (rows.size == 1) "" else "s"} completed.\nSmall steps, now behind you.",
+                                    color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp
+                                )
                             }
-                            if (rows.isEmpty()) item { Caption("Nothing completed on this date.") }
-                            item {
-                                Column {
-                                    rows.forEach { completedTask ->
-                                        val at = completedTask.task.completedAt?.let { millis ->
-                                            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                                .format(DateTimeFormatter.ofPattern("HH:mm"))
-                                        } ?: "COMPLETED"
-                                        val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
-                                        val details = buildString {
-                                            append(completedTask.projectName ?: "Personal")
-                                            plan.estimateOrNull(completedTask.task.id)?.let { append(" · ${it}m") }
-                                            if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
-                                        }
-                                        DoneTrailEntry(
-                                            at, completedTask.task.taskName, details,
-                                            { visit("Task/${completedTask.task.id}") },
-                                            { complete(completedTask) }
-                                        )
+                        }
+                        if (rows.isEmpty()) item { Caption("Nothing completed on this date.") }
+                        item {
+                            Column {
+                                rows.forEach { completedTask ->
+                                    val at = completedTask.task.completedAt?.let { millis ->
+                                        java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+                                            .format(DateTimeFormatter.ofPattern("HH:mm"))
+                                    } ?: "COMPLETED"
+                                    val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
+                                    val details = buildString {
+                                        append(completedTask.projectName ?: "Personal")
+                                        plan.estimateOrNull(completedTask.task.id)?.let { append(" · ${it}m") }
+                                        if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
                                     }
-                                }
-                            }
-                        } else {
-                            item {
-                                Heading(kind)
-                                if (kind == "Waiting room") Caption("Captured work waiting for a date.")
-                                if (rows.isEmpty()) Caption("No tasks here.")
-                            }
-                            itemsIndexed(rows, key = { _, it -> it.task.id }) { _, taskRow ->
-                                row(taskRow)
-                                CommandStrip {
-                                    if (kind == "Waiting room") Command("Today") { mainViewModel.rescheduleTask(taskRow.task.id, today.toString()) }
-                                    Command("Schedule or assign") { visit("Schedule/${taskRow.task.id}") }
+                                    DoneTrailEntry(
+                                        at, completedTask.task.taskName, details,
+                                        { visit("Task/${completedTask.task.id}") },
+                                        { complete(completedTask) }
+                                    )
                                 }
                             }
                         }
