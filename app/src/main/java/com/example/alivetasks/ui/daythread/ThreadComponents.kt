@@ -150,6 +150,22 @@ internal fun DoneTrailEntry(time: String, title: String, context: String, open: 
 }
 
 @Composable
+internal fun RailCompletionMark(dotCenterY: androidx.compose.ui.unit.Dp) {
+    val ink = Ink
+    Canvas(Modifier.fillMaxWidth().height(20.dp).offset(y = dotCenterY - 10.dp)) {
+        val mark = androidx.compose.ui.graphics.Path().apply {
+            moveTo(center.x - 3.dp.toPx(), center.y - 1.dp.toPx())
+            lineTo(center.x, center.y + 2.dp.toPx())
+            lineTo(center.x + 8.dp.toPx(), center.y - 5.dp.toPx())
+        }
+        drawPath(mark, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round
+        ))
+    }
+}
+
+@Composable
 internal fun ThreadRow(
     item: TaskWithRelatedNames,
     estimate: Int?,
@@ -165,7 +181,8 @@ internal fun ThreadRow(
     railStartsAtDot: Boolean = false,
     focusElapsed: String? = null,
     focusControl: (() -> Unit)? = null,
-    focusPaused: Boolean = false
+    focusPaused: Boolean = false,
+    pastDone: Boolean? = null
 ) {
     val tint = taskRailColor(item)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -177,11 +194,12 @@ internal fun ThreadRow(
                     drawLine(tint, androidx.compose.ui.geometry.Offset(x, startY), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
                 }
                 Spacer(Modifier.padding(top = 2.dp).size(16.dp).background(Paper, CircleShape).border(4.dp, tint, CircleShape))
+                if (pastDone == true) RailCompletionMark(dotCenterY = 10.dp)
             }
         }
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
             reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = 17.dp).weight(1f),
-            focusElapsed, focusControl, focusPaused)
+            focusElapsed, focusControl, focusPaused, pastDone)
     }
 }
 
@@ -200,10 +218,11 @@ internal fun TaskRowContent(
     modifier: Modifier = Modifier,
     focusElapsed: String? = null,
     focusControl: (() -> Unit)? = null,
-    focusPaused: Boolean = false
+    focusPaused: Boolean = false,
+    pastDone: Boolean? = null
 ) {
     val task = item.task
-    val done = task.status == "Done"
+    val done = pastDone ?: (task.status == "Done")
     val tint = taskRailColor(item)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,19 +280,25 @@ internal fun TaskRowContent(
                 append(if (noteCount > 0) "$noteCount note${if (noteCount == 1) "" else "s"} ↗" else "Add a note ↗")
             }, Modifier.weight(1f).appHapticClickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
                 fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (focusElapsed != null && focusControl != null) Box(
-                Modifier.height(44.dp).appHapticClickable(onClick = focusControl).padding(horizontal = 5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-            } else if (!done) Box(
-                Modifier.height(44.dp).appHapticClickable(onClick = focus).padding(horizontal = 5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+            if (pastDone != null) {
+                Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterEnd) {
+                    Text(if (done) "Done" else "Open", color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                }
+            } else {
+                if (focusElapsed != null && focusControl != null) Box(
+                    Modifier.height(44.dp).appHapticClickable(onClick = focusControl).padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                } else if (!done) Box(
+                    Modifier.height(44.dp).appHapticClickable(onClick = focus).padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                }
+                ThreadIcon(if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}",
+                    if (done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, toggle)
             }
-            ThreadIcon(if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}",
-                if (done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, toggle)
         }
     }
 }

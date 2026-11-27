@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -34,6 +36,49 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collect
 
 
+@Composable
+private fun RitualSectionTitle(history: () -> Unit) {
+    Row(
+        Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
+        Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
+    if (habits.isEmpty()) return
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    val checked = habits.filter { plan.date.toString() in plan.history(it) }
+    val visible = if (expanded) habits else habits.filterNot { it in checked }
+    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+        RitualSectionTitle(history)
+        Spacer(Modifier.weight(1f))
+        Text("${checked.size}/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+        ThreadIconCompact(if (expanded) "Collapse daily rituals" else "Expand daily rituals",
+            if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown) { expanded = !expanded }
+    }
+    Spacer(Modifier.height(8.dp))
+    if (visible.isNotEmpty()) Surface(color = Tile, shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            visible.forEachIndexed { index, habit ->
+                if (index > 0) HorizontalDivider(color = Paper)
+                val logged = habit in checked
+                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(habit.name, Modifier.weight(1f).padding(end = 8.dp), color = Ink,
+                        fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (logged) Text("✓ Checked in", Modifier.appHapticClickable { toggle(habit) }.padding(8.dp),
+                        color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    else ThemedBackButton("Log check-in", { toggle(habit) }, Modifier.background(Paper, RoundedCornerShape(12.dp)))
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, update: (Habit) -> Unit, toggle: (Habit) -> Unit) {
@@ -53,13 +98,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
-            Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp)
-        }
+        RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
         Text(
             if (swipingBackward) "← SWIPE" else "SWIPE →",
@@ -262,22 +301,31 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
 }
 
 @Composable
-internal fun HourlyTimeline(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
-                           row: @Composable (TaskWithRelatedNames, String, Boolean) -> Unit) {
-    val anytime = tasks.filter { it.task.startTime == null }
-    val timed = tasks.filter { it.task.startTime != null }
-        .groupBy { runCatching { java.time.LocalTime.parse(it.task.startTime).hour }.getOrDefault(-1) }
+internal fun HourlyTimeline(
+    tasks: List<TaskWithRelatedNames>,
+    expanded: Boolean,
+    pastCompletedIds: Set<String>,
+    row: @Composable (TaskWithRelatedNames, String, Boolean) -> Unit
+) {
+    val byHour = tasks.map { entry ->
+        val time = entry.task.startTime?.trim()?.padStart(5, '0')?.let {
+            runCatching { java.time.LocalTime.parse(it) }.getOrNull()
+        }
+        entry to time
+    }.groupBy { (_, time) -> time?.hour }
+    val anytime = byHour[null].orEmpty()
     if (anytime.isNotEmpty()) {
         Caption("ANYTIME / ALL-DAY · ${anytime.size}")
         Column {
-            anytime.forEach { task ->
+            anytime.forEach { (task, _) ->
                 row(task, "ANYTIME", true)
             }
         }
     }
     Column {
         (0..23).forEach { hour ->
-            val entries = timed[hour].orEmpty().sortedBy { it.task.startTime }
+            val entries = byHour[hour].orEmpty().sortedBy { (_, time) -> time }.map { (task, _) -> task }
+            if (!expanded && entries.isEmpty()) return@forEach
             val color = entries.firstOrNull()?.let { entry ->
                 when (entry.task.priority.lowercase()) {
                     "high" -> RailRed
@@ -296,7 +344,21 @@ internal fun HourlyTimeline(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 }
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     if (entries.isEmpty()) Spacer(Modifier.height(44.dp))
-                    else entries.forEach { entry -> row(entry, entry.task.startTime.orEmpty(), false) }
+                    else entries.forEachIndexed { index, entry ->
+                        if (entry.task.id in pastCompletedIds) {
+                            Box {
+                                row(entry, entry.task.startTime.orEmpty(), false)
+                                // Place the task's mark over the shared hour rail without shifting the row.
+                                Box(Modifier.offset(x = (-26).dp).width(18.dp), contentAlignment = Alignment.TopCenter) {
+                                    if (index > 0) {
+                                        Spacer(Modifier.padding(top = 1.dp).size(11.dp)
+                                            .background(Paper, CircleShape).border(3.dp, color, CircleShape))
+                                    }
+                                    RailCompletionMark(dotCenterY = 6.5.dp)
+                                }
+                            }
+                        } else row(entry, entry.task.startTime.orEmpty(), false)
+                    }
                 }
             }
         }

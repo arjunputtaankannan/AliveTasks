@@ -364,12 +364,13 @@ internal fun DayThreadScreen(
         val scheduled = dayRows.mapTo(mutableSetOf()) { it.task.id }
         tasks.filter { item ->
             if (item.task.status != "Done") false
-            else item.task.completedAt?.let { completedAt ->
+            else (item.task.completedAt ?: plan.completedAt(item.task.id).takeIf { it > 0 })?.let { completedAt ->
                 java.time.Instant.ofEpochMilli(completedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == selectedDay
-            } ?: (item.task.id in scheduled || plan.completedToday(item.task.id))
+            } ?: (item.task.id in scheduled)
         }.sortedBy { it.task.completedAt ?: plan.completedAt(it.task.id) }
     }
-    var timelineMode by rememberSaveable { mutableStateOf(false) }
+    var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
+    var timelineExpanded by rememberSaveable { mutableStateOf(true) }
     var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
     val screen = stack.last()
     val kind = screen.substringBefore("/")
@@ -381,7 +382,6 @@ internal fun DayThreadScreen(
         when {
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
-                timelineMode = true
                 stack = arrayListOf("Day thread")
             }
             destination.startsWith("Focus/") -> stack = ArrayList(stack + "Energy/${destination.substringAfter("Focus/")}")
@@ -490,12 +490,24 @@ internal fun DayThreadScreen(
                 }
                 when (kind) {
                     "Day thread" -> {
-                        val done = dayRows.size - pending.size
+                        val isPast = selectedDay < today
+                        val historicalIds = if (isPast) completed.mapTo(hashSetOf()) { it.task.id } else emptySet()
+                        val historicalRows = if (isPast) {
+                            val end = selectedDay.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            val scheduled = dayRows.filter {
+                                it.task.status != "Done" || it.task.id in historicalIds ||
+                                    (it.task.completedAt ?: plan.completedAt(it.task.id)) >= end
+                            }
+                            (scheduled + completed).distinctBy { it.task.id }
+                        } else emptyList()
+                        val done = if (isPast) historicalIds.size else dayRows.size - pending.size
+                        val total = if (isPast) historicalRows.size else dayRows.size
                         val trailCount = completed.size
-                        val allComplete = dayRows.isNotEmpty() && pending.isEmpty()
+                        val allComplete = !isPast && dayRows.isNotEmpty() && pending.isEmpty()
                         val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
                         val heading = when {
-                            dayRows.isNotEmpty() && pending.isEmpty() -> "You did enough."
+                            allComplete -> "You did enough."
+                            isPast -> if (selectedDay.dayOfWeek.value >= 6) "Recovery day" else "Day thread"
                             active != null && timer.needsPickup -> "Pick up where you left off."
                             dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / dayRows.size >= .75f -> "Finish the day."
                             active != null -> "In your flow."
@@ -531,12 +543,12 @@ internal fun DayThreadScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Heading("$done/${dayRows.size}")
+                                    Heading("$done/$total")
                                     Caption("DONE")
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            DayProgress(done, dayRows.size)
+                            DayProgress(done, total)
                             if (allComplete) {
                                 Spacer(Modifier.height(18.dp))
                                 Caption("ALL PLANNED TASKS COMPLETE")
@@ -558,10 +570,11 @@ internal fun DayThreadScreen(
                                     color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
                                 )
                                 Spacer(Modifier.height(14.dp))
-                                RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
+                                else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                             }
                         }
-                        if (!allComplete) item {
+                        if (!isPast && !allComplete) item {
                             val planned = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
                             val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
                             val budgetPadding = if (timelineMode) PaddingValues(top = 8.dp, bottom = 10.dp)
@@ -593,9 +606,13 @@ internal fun DayThreadScreen(
                                 })
                             }
                         }
-                        if (!allComplete) item {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
+                        item {
+                            // Calendar already gets a 6 dp gap from the list's item spacing.
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = if (isPast && !timelineMode) 6.dp else 0.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                if (!isPast && !allComplete) Row(
                                     Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -632,44 +649,65 @@ internal fun DayThreadScreen(
                                     Spacer(Modifier.weight(1f))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
+                                        if (timelineMode) ThreadIconCompact(
+                                            if (timelineExpanded) "Collapse timeline" else "Expand timeline",
+                                            if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore
+                                        ) { timelineExpanded = !timelineExpanded }
                                         ThreadIconCompact(
                                             if (timelineMode) "Switch to list" else "Switch to calendar timeline",
                                             if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth
-                                        ) { timelineMode = !timelineMode }
+                                        ) {
+                                            timelineMode = !timelineMode
+                                            prefs.edit().putBoolean("timelineMode", timelineMode).apply()
+                                        }
                                     }
                                 }
                             }
                         }
                         item { Spacer(Modifier.height(2.dp)) }
-                        if (!allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
-                        if (timelineMode && !allComplete) item {
-                            HourlyTimeline(dayRows, plan) { entry, timeLabel, drawRail ->
-                                val linked = taskNotes[entry.task.id].orEmpty()
-                                val focused = timer.taskId == entry.task.id
-                                val elapsed = timer.elapsed(now)
-                                ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
-                                    { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
-                                    { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
-                                    { visit("Energy/${entry.task.id}") }, { complete(entry) },
-                                    reorder = { direction -> movePriority(entry, direction) },
-                                    timeLabel = timeLabel, drawRail = drawRail,
-                                    focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-                                    focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
-                                    focusPaused = focused && timer.deadline == 0L)
-                            }
+                        if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
+                        val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
+                            val linked = taskNotes[entry.task.id].orEmpty()
+                            val focused = !isPast && timer.taskId == entry.task.id
+                            val elapsed = timer.elapsed(now)
+                            ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
+                                { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
+                                { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
+                                { visit("Energy/${entry.task.id}") }, { complete(entry) },
+                                reorder = if (isPast) null else ({ direction -> movePriority(entry, direction) }),
+                                timeLabel = timeLabel, drawRail = drawRail,
+                                focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
+                                focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
+                                focusPaused = focused && timer.deadline == 0L,
+                                railStartsAtDot = first,
+                                pastDone = if (isPast) entry.task.id in historicalIds else null)
                         }
-                        else if (pending.isNotEmpty()) {
+                        if (isPast && historicalRows.isEmpty()) item {
+                            BodyCaption(
+                                "No tasks were scheduled or completed on this date.",
+                                Modifier.padding(vertical = 12.dp)
+                            )
+                        }
+                        if (timelineMode) item {
+                            HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds) { entry, timeLabel, drawRail ->
+                                taskRow(entry, timeLabel, drawRail, false)
+                            }
+                        } else if (isPast) {
+                            itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
+                                taskRow(entry, entry.task.startTime ?: "ANYTIME", true, index == 0)
+                            }
+                        } else if (pending.isNotEmpty()) {
                             itemsIndexed(pending, key = { _, entry -> entry.task.id }) { _, entry ->
                                 Box(Modifier.animateItem()) { row(entry) }
                             }
                         }
-                        if (pending.isEmpty() && !allComplete) item {
+                        if (!isPast && pending.isEmpty() && !allComplete) item {
                             Heading("Room for something new.")
                             Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
                                 visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
                             }
                         }
-                        if (trailCount > 0 && !allComplete) item {
+                        if (!isPast && trailCount > 0 && !allComplete) item {
                             Record(
                                 "✓  $trailCount completed ${if (trailCount == 1) "task" else "tasks"}",
                                 "Open Done Trail ↗"
