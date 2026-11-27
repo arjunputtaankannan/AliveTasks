@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -87,6 +88,25 @@ internal fun Modifier.calendarSwipes(navigate: (vertical: Boolean, step: Long) -
                 val vertical = kotlin.math.abs(drag.y) >= kotlin.math.abs(drag.x)
                 val distance = if (vertical) drag.y else drag.x
                 if (kotlin.math.abs(distance) >= threshold && currentNavigate(vertical, if (distance < 0) 1 else -1)) feedback()
+            }
+        )
+    }
+}
+
+@Composable
+private fun Modifier.dayThreadSwipes(onStep: (Long) -> Unit): Modifier {
+    val step by rememberUpdatedState(onStep)
+    val feedback by rememberUpdatedState(rememberAppHapticFeedback())
+    return pointerInput(Unit) {
+        var distance = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { distance = 0f },
+            onHorizontalDrag = { _, delta -> distance += delta },
+            onDragEnd = {
+                if (kotlin.math.abs(distance) >= 48.dp.toPx()) {
+                    step(if (distance < 0) 1L else -1L)
+                    feedback()
+                }
             }
         )
     }
@@ -452,7 +472,11 @@ internal fun DayThreadScreen(
             var queueSort by rememberSaveable { mutableStateOf(QueueSort.Oldest) }
             var queueProject by rememberSaveable { mutableStateOf<String?>(null) }
             var queuePriority by rememberSaveable { mutableStateOf<String?>(null) }
+            val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
+                selectedDayText = selectedDay.plusDays(step).toString()
+            } else Modifier
             LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding()
+                .then(dateSwipe)
                 .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                 state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
