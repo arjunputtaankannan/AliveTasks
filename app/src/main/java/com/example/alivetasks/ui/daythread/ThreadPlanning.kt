@@ -8,7 +8,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.Eco
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Waves
@@ -20,6 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalDensity
@@ -123,14 +132,66 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
-                Text(if (!editable) "·   ${habit.name}" else if (checked) "✓   ${habit.name}" else "＋   ${habit.name}",
-                    color = if (editable) Ink else Muted, minLines = 2, maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Icon(habitIcon(habit.name), contentDescription = null, tint = if (checked) Accent else Muted,
+                        modifier = Modifier.padding(top = 2.dp).size(15.dp))
+                    Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
+                        minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if (editable) {
+                        Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted,
+                            modifier = Modifier.semantics {
+                                contentDescription = if (checked) "Checked in" else "Not checked in"
+                            })
+                    }
+                }
                 Column(Modifier.padding(top = 7.dp)) {
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
-                    Caption((0L..6L).joinToString(" ") { if (monday.plusDays(it).toString() in dates) "●" else "·" })
+                    val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
+                    RitualWeekDots(week)
                     Caption("${habit.streak} day streak")
                 }
+            }
+        }
+    }
+}
+
+private fun habitIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector {
+    val title = name.lowercase()
+    return when {
+        "water" in title || "hydrat" in title -> Icons.Outlined.WaterDrop
+        "read" in title || "book" in title -> Icons.Outlined.MenuBook
+        "walk" in title || "step" in title -> Icons.Outlined.DirectionsWalk
+        "meditat" in title || "breath" in title || "yoga" in title -> Icons.Outlined.SelfImprovement
+        "sleep" in title || "bed" in title -> Icons.Outlined.Bedtime
+        "workout" in title || "exercise" in title || "strength" in title -> Icons.Outlined.FitnessCenter
+        else -> Icons.Outlined.Eco
+    }
+}
+
+@Composable
+private fun RitualWeekDots(week: List<Boolean>) {
+    val total = week.count { it }
+    val green = focusEnergyColor("Light")
+    val blue = focusEnergyColor("Steady")
+    val fire = focusEnergyColor("Deep")
+    var checkedSoFar = 0
+    Row(
+        Modifier.fillMaxWidth().height(14.dp).clearAndSetSemantics {
+            contentDescription = "$total of 7 days checked in"
+        },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        week.forEach { checked ->
+            if (checked) checkedSoFar++
+            val color = when {
+                !checked -> IdleRail
+                total == 7 && checkedSoFar == 7 -> fire
+                checkedSoFar <= 2 -> green
+                else -> blue
+            }
+            Box(Modifier.size(7.dp), contentAlignment = Alignment.Center) {
+                Spacer(Modifier.size(if (checked) 6.dp else 3.dp).background(color, CircleShape))
             }
         }
     }
@@ -305,7 +366,7 @@ internal fun HourlyTimeline(
     tasks: List<TaskWithRelatedNames>,
     expanded: Boolean,
     pastCompletedIds: Set<String>,
-    row: @Composable (TaskWithRelatedNames, String, Boolean) -> Unit
+    row: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit
 ) {
     val byHour = tasks.map { entry ->
         val time = entry.task.startTime?.trim()?.padStart(5, '0')?.let {
@@ -313,12 +374,17 @@ internal fun HourlyTimeline(
         }
         entry to time
     }.groupBy { (_, time) -> time?.hour }
+    val hourLabelWidth = 46.dp
+    val railWidth = 20.dp
+    val railGap = 12.dp
     val anytime = byHour[null].orEmpty()
     if (anytime.isNotEmpty()) {
-        Caption("ANYTIME / ALL-DAY · ${anytime.size}")
-        Column {
-            anytime.forEach { (task, _) ->
-                row(task, "ANYTIME", true)
+        Row(Modifier.fillMaxWidth()) {
+            Caption("Anytime", Modifier.width(hourLabelWidth).padding(top = 3.dp))
+            Column(Modifier.weight(1f)) {
+                anytime.forEachIndexed { index, (task, _) ->
+                    row(task, "", true, index == 0)
+                }
             }
         }
     }
@@ -334,22 +400,22 @@ internal fun HourlyTimeline(
                 }
             } ?: IdleRail
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
-                Caption("%02d:00".format(hour), Modifier.width(46.dp).padding(top = 1.dp))
-                Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Caption("%02d:00".format(hour), Modifier.width(hourLabelWidth).padding(top = 1.dp))
+                Box(Modifier.width(railWidth).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                     Canvas(Modifier.fillMaxSize()) {
                         val x = center.x
                         drawLine(color, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
                     }
                     Spacer(Modifier.padding(top = 1.dp).size(11.dp).background(Paper, CircleShape).border(3.dp, color, CircleShape))
                 }
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                Column(Modifier.weight(1f).padding(start = railGap)) {
                     if (entries.isEmpty()) Spacer(Modifier.height(44.dp))
                     else entries.forEachIndexed { index, entry ->
                         if (entry.task.id in pastCompletedIds) {
                             Box {
-                                row(entry, entry.task.startTime.orEmpty(), false)
+                                row(entry, entry.task.startTime.orEmpty(), false, false)
                                 // Place the task's mark over the shared hour rail without shifting the row.
-                                Box(Modifier.offset(x = (-26).dp).width(18.dp), contentAlignment = Alignment.TopCenter) {
+                                Box(Modifier.offset(x = -(railWidth + railGap)).width(railWidth), contentAlignment = Alignment.TopCenter) {
                                     if (index > 0) {
                                         Spacer(Modifier.padding(top = 1.dp).size(11.dp)
                                             .background(Paper, CircleShape).border(3.dp, color, CircleShape))
@@ -357,7 +423,7 @@ internal fun HourlyTimeline(
                                     RailCompletionMark(dotCenterY = 6.5.dp)
                                 }
                             }
-                        } else row(entry, entry.task.startTime.orEmpty(), false)
+                        } else row(entry, entry.task.startTime.orEmpty(), false, false)
                     }
                 }
             }

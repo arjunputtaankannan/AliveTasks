@@ -561,7 +561,7 @@ internal fun DayThreadScreen(
                             feedbackHost.currentSnackbarData != null -> 80.dp
                             else -> 14.dp
                         }),
-                    verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread") 6.dp else 10.dp)) {
                     if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                         item {
                             ThemedBackButton(
@@ -672,68 +672,59 @@ internal fun DayThreadScreen(
                                     else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                 }
                             }
-                            if (!isPast && !allComplete) item {
-                                val estimated = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
-                                val overBy = estimated - plan.capacity
-                                Row(
-                                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    ThemedBackButton("Plan day ↗", { sheet = "Budget" })
-                                    if (overBy > 0) {
-                                        Text("${overBy}m over budget",
-                                            Modifier.appHapticClickable { sheet = "Budget" }.padding(vertical = 8.dp),
-                                            color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                                    }
-                                }
-                            }
                             item {
-                                // Calendar already gets a 6 dp gap from the list's item spacing.
-                                Column(
-                                    Modifier.fillMaxWidth().padding(top = if (isPast && !timelineMode) 6.dp else 0.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    if (!isPast && !allComplete) Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            "Overdue ${overdue.size} ↗",
-                                            Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Overdue") },
-                                            color = if (overdue.isEmpty()) Muted else RailRed,
-                                            fontFamily = PlexMonoFamily,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        Text(
-                                            "Waiting room ${waiting.size} ↗",
-                                            Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Waiting room") },
-                                            color = Muted,
-                                            fontFamily = PlexMonoFamily,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                                val showPlan = !isPast && !allComplete
+                                val toolbarPadding = if (showPlan) 8.dp else 0.dp
+                                BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
+                                    val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
+                                    val toolbarHeight = 38.dp
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        if (showPlan) {
+                                            Box(
+                                                Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
+                                                    .background(Tile).appHapticClickable { sheet = "Budget" }
+                                                    .padding(horizontal = 10.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("Plan day ↗", color = Ink, fontFamily = ManropeFamily,
+                                                    fontSize = 11.sp, maxLines = 1)
+                                            }
+                                        }
                                         Spacer(Modifier.weight(1f))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
-                                            if (timelineMode) ThreadIconCompact(
+                                        Row(
+                                            Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
+                                                .background(Tile).padding(horizontal = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (showPlan) {
+                                                DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
+                                                    count = overdue.size, countColor = RailRed) { visit("Overdue") }
+                                                DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
+                                                    count = waiting.size) { visit("Waiting room") }
+                                            }
+                                            DayToolbarAction("Search", Icons.Outlined.Search, buttonSize) { visit("Search") }
+                                            if (timelineMode) DayToolbarAction(
                                                 if (timelineExpanded) "Collapse timeline" else "Expand timeline",
-                                                if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore
+                                                if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
+                                                buttonSize
                                             ) { timelineExpanded = !timelineExpanded }
-                                            ThreadIconCompact(
+                                            DayToolbarAction(
                                                 if (timelineMode) "Switch to list" else "Switch to calendar timeline",
-                                                if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth
+                                                if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
+                                                buttonSize
                                             ) {
                                                 timelineMode = !timelineMode
                                                 prefs.edit().putBoolean("timelineMode", timelineMode).apply()
                                             }
                                         }
+                                    }
+                                }
+                                if (showPlan) {
+                                    val overBy = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 } - plan.capacity
+                                    if (overBy > 0) {
+                                        Text("${overBy}m over budget",
+                                            Modifier.appHapticClickable { sheet = "Budget" }.padding(top = 4.dp),
+                                            color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                                     }
                                 }
                             }
@@ -762,8 +753,8 @@ internal fun DayThreadScreen(
                                 )
                             }
                             if (timelineMode) item {
-                                HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds) { entry, timeLabel, drawRail ->
-                                    taskRow(entry, timeLabel, drawRail, false)
+                                HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds) { entry, timeLabel, drawRail, first ->
+                                    taskRow(entry, timeLabel, drawRail, first)
                                 }
                             } else if (isPast) {
                                 itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
@@ -776,10 +767,10 @@ internal fun DayThreadScreen(
                             }
                             if (selectedDay >= today && pending.isEmpty() && !allComplete) item {
                                 Heading(if (selectedDay == today) "No tasks planned today" else "No tasks planned for this date")
-                                BodyCaption("Capture a task now or schedule one from the Waiting Room.", Modifier.padding(vertical = 8.dp))
+                                BodyCaption("Capture a task now or schedule one from the Inbox.", Modifier.padding(vertical = 8.dp))
                                 CommandStrip {
                                     if (selectedDay != today) Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
-                                    Command("Waiting Room") { visit("Waiting room") }
+                                    Command("Inbox") { visit("Waiting room") }
                                 }
                             }
                             if (!isPast && trailCount > 0 && !allComplete) item {
@@ -954,11 +945,11 @@ internal fun DayThreadScreen(
                                 capturing = false
                                 if (saved) {
                                     resetCapture()
-                                    showFeedback("Task saved to Waiting Room")
+                                    showFeedback("Task saved to Inbox")
                                 } else captureFailed = true
                             })
                         }
-                    }) { Text(if (capturing) "Saving…" else if (captureFailed) "Retry" else "Save to Waiting Room") }
+                    }) { Text(if (capturing) "Saving…" else if (captureFailed) "Retry" else "Save to Inbox") }
                 },
                 dismissButton = {
                     HapticTextButton(enabled = !capturing, onClick = resetCapture) { Text("Cancel") }
@@ -1048,25 +1039,57 @@ private fun LibraryPanelOverlay(
 
 
 @Composable
+private fun DayToolbarAction(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    width: Dp,
+    count: Int? = null,
+    countColor: Color = Accent,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(9.dp))
+            .appHapticClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, if (count == null) label else "$label, $count tasks",
+            tint = Ink, modifier = Modifier.size(19.dp))
+        if (count != null && count > 0) {
+            Text(
+                if (count > 99) "99+" else count.toString(),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp)
+                    .background(Paper, CircleShape).padding(horizontal = 3.dp)
+                    .clearAndSetSemantics {},
+                color = countColor,
+                fontSize = 9.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 private fun QuickCaptureButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val foreground = OnFilled
+    val fill = Ink.copy(alpha = 0.60f)
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier,
         shape = CircleShape,
-        containerColor = Ink,
+        containerColor = Color.Transparent,
+        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
         contentColor = foreground
     ) {
         Box(Modifier.size(62.dp).clearAndSetSemantics {
             contentDescription = "Quick capture"
         }) {
             Canvas(Modifier.matchParentSize()) {
+                drawCircle(fill)
                 val center = size.width / 2
                 val bar = size.height / 2
                 val stroke = 1.5.dp.toPx()
                 val arm = 10.5.dp.toPx()
-                drawCircle(foreground.copy(alpha = 0.10f), radius = size.minDimension / 2 - 1.5.dp.toPx(),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 drawLine(foreground, Offset(center, bar - arm),
                     Offset(center, bar + arm), stroke)
                 drawLine(foreground, Offset(center - arm, bar),

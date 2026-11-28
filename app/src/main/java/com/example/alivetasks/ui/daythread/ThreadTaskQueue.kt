@@ -58,9 +58,9 @@ internal fun LazyListScope.taskQueue(
     })
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Heading(if (overdue) "Overdue" else "Waiting Room")
+            Heading(if (overdue) "Overdue" else "Inbox")
             Caption(if (overdue) "Open tasks past their scheduled date." else "Captured work waiting for a date.")
-            LibrarySearch(query, search, if (overdue) "Search overdue tasks" else "Search Waiting Room")
+            LibrarySearch(query, search, if (overdue) "Search overdue tasks" else "Search Inbox")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 QueueMenu("Sort", QueueSort.entries.map { it to it.label }, sort, changeSort, Modifier.weight(1f))
                 QueueMenu(if (project == null) "All projects" else "Project ✓",

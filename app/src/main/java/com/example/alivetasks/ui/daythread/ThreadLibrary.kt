@@ -475,7 +475,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).appHapticClickable(onClick = open), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(item.task.taskName, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${item.task.dueStartDate?.let(::shortDate) ?: "Waiting Room"} · ${item.projectName ?: "Personal"}", color = Muted,
+                Text("${item.task.dueStartDate?.let(::shortDate) ?: "Inbox"} · ${item.projectName ?: "Personal"}", color = Muted,
                     fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
@@ -1179,7 +1179,7 @@ private fun TaskDraftScreen(
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, enabled = !saving)
     Caption("DATE")
     CommandStrip {
-        Command(date ?: "Waiting Room", date == null) { date = null }
+        Command(date ?: "Inbox", date == null) { date = null }
         Command("Today") { date = today.toString() }
         Command("Choose date") { openDatePicker(date?.let(LocalDate::parse) ?: today) { date = it.toString() } }
     }

@@ -226,13 +226,15 @@ internal fun TaskRowContent(
     val tint = taskRailColor(item)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (focusElapsed != null) "IN PROGRESS · ${focusElapsed.substringBefore(" elapsed")}" else timeLabel,
-                Modifier.widthIn(max = 128.dp), color = Muted, fontFamily = PlexMonoFamily,
-                fontSize = 10.sp, maxLines = 1, softWrap = false,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
-            Spacer(Modifier.width(7.dp))
+            if (timeLabel.isNotBlank() || focusElapsed != null) {
+                Text(
+                    if (focusElapsed != null) "IN PROGRESS · ${focusElapsed.substringBefore(" elapsed")}" else timeLabel,
+                    Modifier.widthIn(max = 128.dp), color = Muted, fontFamily = PlexMonoFamily,
+                    fontSize = 10.sp, maxLines = 1, softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.width(7.dp))
+            }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.projectName?.uppercase() ?: "PERSONAL",
                     Modifier.weight(1f, fill = false).appHapticClickable(enabled = task.projectId != null, onClick = project),
