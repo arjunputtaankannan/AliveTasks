@@ -27,6 +27,9 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.AnnotatedString
@@ -545,13 +548,19 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
+            val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
             Box(Modifier.fillMaxSize().background(Paper)) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .then(dateSwipe)
                     .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                     state = scroll,
                     contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 14.dp,
-                        bottom = if (feedbackHost.currentSnackbarData != null) 80.dp else 14.dp),
+                        bottom = when {
+                            showCaptureButton && feedbackHost.currentSnackbarData != null -> 172.dp
+                            showCaptureButton -> 100.dp
+                            feedbackHost.currentSnackbarData != null -> 80.dp
+                            else -> 14.dp
+                        }),
                     verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
                     if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                         item {
@@ -708,15 +717,6 @@ internal fun DayThreadScreen(
                                             maxLines = 1,
                                             softWrap = false
                                         )
-                                        Text(
-                                            "+ Quick capture",
-                                            Modifier.padding(vertical = 8.dp).appHapticClickable { quickCapture = true },
-                                            color = Ink,
-                                            fontFamily = PlexMonoFamily,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
                                     }
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                         Spacer(Modifier.weight(1f))
@@ -778,8 +778,7 @@ internal fun DayThreadScreen(
                                 Heading(if (selectedDay == today) "No tasks planned today" else "No tasks planned for this date")
                                 BodyCaption("Capture a task now or schedule one from the Waiting Room.", Modifier.padding(vertical = 8.dp))
                                 CommandStrip {
-                                    if (selectedDay == today) Command("Quick capture", primary = true) { quickCapture = true }
-                                    else Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
+                                    if (selectedDay != today) Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
                                     Command("Waiting Room") { visit("Waiting room") }
                                 }
                             }
@@ -889,6 +888,13 @@ internal fun DayThreadScreen(
                             if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
                             mainViewModel, back, noteAccess)
                     }
+                }
+                if (showCaptureButton && !libraryPanelOpen) {
+                    QuickCaptureButton(
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                            .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
+                        onClick = { quickCapture = true }
+                    )
                 }
                 if (kind == "Day thread") {
                     LibraryPanelOverlay(
@@ -1039,3 +1045,49 @@ private fun LibraryPanelOverlay(
 }
 
 
+
+
+@Composable
+private fun QuickCaptureButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val foreground = OnFilled
+    FloatingActionButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = CircleShape,
+        containerColor = Ink,
+        contentColor = foreground
+    ) {
+        Box(Modifier.size(62.dp).clearAndSetSemantics {
+            contentDescription = "Quick capture"
+        }) {
+            Canvas(Modifier.matchParentSize()) {
+                val center = size.width / 2
+                val bar = size.height / 2
+                val stroke = 1.5.dp.toPx()
+                val arm = 10.5.dp.toPx()
+                drawCircle(foreground.copy(alpha = 0.10f), radius = size.minDimension / 2 - 1.5.dp.toPx(),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                drawLine(foreground, Offset(center, bar - arm),
+                    Offset(center, bar + arm), stroke)
+                drawLine(foreground, Offset(center - arm, bar),
+                    Offset(center + arm, bar), stroke)
+            }
+            Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy((-3).dp)) {
+                listOf("qu" to "ck", "cap" to "ure").forEach { (left, right) ->
+                    Row(
+                        modifier = if (left == "cap") Modifier.offset(y = (-2).dp) else Modifier,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.width(23.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text(left, color = foreground, fontFamily = PlexMonoFamily, fontSize = 9.sp, maxLines = 1)
+                        }
+                        Spacer(Modifier.width(5.dp))
+                        Box(Modifier.width(23.dp)) {
+                            Text(right, color = foreground, fontFamily = PlexMonoFamily, fontSize = 9.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
