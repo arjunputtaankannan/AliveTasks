@@ -3,14 +3,12 @@ package com.example.alivetasks.ui.daythread
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -27,12 +25,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -395,6 +397,7 @@ internal fun DayThreadScreen(
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
     var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
     var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
+    var libraryTriggerTopPx by remember { mutableFloatStateOf(0f) }
     val screen = stack.last()
     val kind = screen.substringBefore("/")
     val id = screen.substringAfter("/", "")
@@ -402,6 +405,7 @@ internal fun DayThreadScreen(
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
     }
     val visit: (String) -> Unit = { destination ->
+        libraryPanelOpen = false
         when {
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
@@ -438,8 +442,7 @@ internal fun DayThreadScreen(
             onIncomingShareHandled()
         }
     }
-    BackHandler(libraryPanelOpen) { libraryPanelOpen = false }
-    BackHandler(!libraryPanelOpen && stack.size > 1 && sheet.isEmpty(), back)
+    BackHandler(stack.size > 1 && sheet.isEmpty(), back)
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
@@ -542,8 +545,8 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
-            Box(Modifier.fillMaxSize()) {
-                LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding()
+            Box(Modifier.fillMaxSize().background(Paper)) {
+                LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .then(dateSwipe)
                     .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                     state = scroll,
@@ -619,7 +622,12 @@ internal fun DayThreadScreen(
                                         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    LibraryTrigger(onClick = { libraryPanelOpen = !libraryPanelOpen })
+                                    LibraryTrigger(
+                                        onClick = { libraryPanelOpen = true },
+                                        modifier = Modifier.onGloballyPositioned {
+                                            libraryTriggerTopPx = it.positionInRoot().y
+                                        }
+                                    )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
@@ -882,42 +890,17 @@ internal fun DayThreadScreen(
                             mainViewModel, back, noteAccess)
                     }
                 }
-                Box(Modifier.fillMaxSize()) {
-                    val overlayClicks = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    AnimatedVisibility(
-                        visible = libraryPanelOpen,
-                        modifier = Modifier.fillMaxSize(),
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f))
-                            .clickable(interactionSource = overlayClicks, indication = null) { libraryPanelOpen = false })
-                    }
-                    AnimatedVisibility(
-                        visible = libraryPanelOpen,
-                        modifier = Modifier.fillMaxSize(),
-                        enter = fadeIn() + slideInHorizontally { it / 10 } + slideInVertically { -it / 18 } +
-                            scaleIn(initialScale = 0.92f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 0.05f)),
-                        exit = fadeOut() + slideOutHorizontally { it / 14 } + slideOutVertically { -it / 24 } +
-                            scaleOut(targetScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 0.05f))
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            LibraryQuickPanel(
-                                taskCount = tasks.size,
-                                habitCount = habits.size,
-                                projectCount = (projects + archived).size,
-                                noteCount = notes.notes.size,
-                                open = { destination ->
-                                    libraryPanelOpen = false
-                                    visit(destination)
-                                }
-                            )
-                            LibraryTrigger(
-                                onClick = { libraryPanelOpen = false },
-                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 26.dp)
-                            )
-                        }
-                    }
+                if (kind == "Day thread") {
+                    LibraryPanelOverlay(
+                        visible = libraryPanelOpen && libraryTriggerTopPx > 0f,
+                        taskCount = tasks.size,
+                        habitCount = habits.size,
+                        projectCount = projects.size + archived.size,
+                        noteCount = notes.notes.size,
+                        triggerTop = with(LocalDensity.current) { libraryTriggerTopPx.toDp() },
+                        setOpen = { libraryPanelOpen = it },
+                        navigate = visit
+                    )
                 }
                 ThreadFeedbackHost(
                     state = feedbackHost,
@@ -1004,6 +987,52 @@ internal fun DayThreadScreen(
                     }) { Text("Save as note") }
                 },
                 dismissButton = { HapticTextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryPanelOverlay(
+    visible: Boolean,
+    taskCount: Int,
+    habitCount: Int,
+    projectCount: Int,
+    noteCount: Int,
+    triggerTop: Dp,
+    setOpen: (Boolean) -> Unit,
+    navigate: (String) -> Unit
+) {
+    BackHandler(visible) { setOpen(false) }
+    AnimatedVisibility(visible, enter = EnterTransition.None, exit = ExitTransition.None) {
+        val progress by transition.animateFloat(
+            transitionSpec = {
+                tween(
+                    durationMillis = if (targetState == EnterExitState.Visible) 190 else 150,
+                    easing = LinearOutSlowInEasing
+                )
+            },
+            label = "Library panel"
+        ) { if (it == EnterExitState.Visible) 1f else 0f }
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.matchParentSize()
+                    .drawBehind { drawRect(Color.Black, alpha = 0.24f * progress) }
+                    .clickable(interactionSource = null, indication = null) { setOpen(false) }
+            )
+            LibraryQuickPanel(
+                taskCount = taskCount,
+                habitCount = habitCount,
+                projectCount = projectCount,
+                noteCount = noteCount,
+                progress = { progress },
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(top = (triggerTop - 16.dp).coerceAtLeast(0.dp), end = 8.dp),
+                open = { if (visible) navigate(it) }
+            )
+            LibraryTrigger(
+                onClick = { setOpen(!visible) },
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = triggerTop, end = 26.dp)
             )
         }
     }

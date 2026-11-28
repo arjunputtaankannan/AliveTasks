@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -157,19 +158,29 @@ internal fun LibraryQuickPanel(
     habitCount: Int,
     projectCount: Int,
     noteCount: Int,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
     open: (String) -> Unit
 ) {
-    Box(Modifier.fillMaxSize()) {
-      Surface(
-        modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 8.dp)
-            .widthIn(max = 380.dp).fillMaxWidth(0.78f).heightIn(max = 350.dp).wrapContentHeight()
-            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
+    val panelShape = RoundedCornerShape(22.dp)
+    Surface(
+        modifier = modifier.widthIn(max = 380.dp).fillMaxWidth(0.78f).heightIn(max = 350.dp).wrapContentHeight()
+            .graphicsLayer {
+                val fraction = progress().coerceIn(0f, 1f)
+                shape = panelShape
+                clip = true
+                shadowElevation = 12.dp.toPx()
+                alpha = fraction
+                translationY = -8.dp.toPx() * (1f - fraction)
+            }
+            .clickable(interactionSource = null, indication = null) {},
         color = Paper,
-        shape = RoundedCornerShape(22.dp),
-        shadowElevation = 12.dp
-      ) {
-        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(start = 22.dp, end = 20.dp, top = 52.dp, bottom = 12.dp)) {
+        shape = panelShape
+    ) {
+        Column(
+            Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(start = 22.dp, end = 20.dp, top = 52.dp, bottom = 12.dp)
+        ) {
             LibrarySearchPrompt { open("Search") }
             Spacer(Modifier.height(4.dp))
             LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", Icons.Outlined.Checklist, compact = true) { open("All tasks") }
@@ -179,7 +190,6 @@ internal fun LibraryQuickPanel(
             Spacer(Modifier.height(4.dp))
             LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
         }
-      }
     }
 }
 

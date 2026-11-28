@@ -192,12 +192,12 @@ fun AliveTasksTheme(
     }
 
     val colorScheme = buildAppColorScheme(darkTheme)
-
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = (if (darkTheme) Color(0xff111923) else Color(0xFFEAF0F5)).toArgb()
+            // Draw the page and any overlay behind the status bar in the same frame.
+            window.statusBarColor = Color.Transparent.toArgb()
             // Keep the system navigation strip on its original dark surface. The app's
             // shared Notes surface changed, but that should not recolor the device bar.
             window.navigationBarColor = (if (darkTheme) Color(0xFF28272D) else colorScheme.surface).toArgb()
@@ -209,7 +209,10 @@ fun AliveTasksTheme(
 
     val appColors = if (darkTheme) DarkAppColors else LightAppColors
 
-    CompositionLocalProvider(LocalDarkAppearance provides darkTheme, LocalAppColors provides appColors) {
+    CompositionLocalProvider(
+        LocalDarkAppearance provides darkTheme,
+        LocalAppColors provides appColors
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
