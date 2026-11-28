@@ -937,8 +937,12 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
         }
         "Settings" -> item { AppSettingsScreen(vm, back) }
-        "Search" -> item { ThreadSearch(tasks, projects, notes.notes, habits, visit) }
+        "Search" -> item { ThreadSearch(tasks, projects, notes, habits, visit) }
         "Create task", "Create dated task", "Create project task", "Edit task" -> item {
+            if (kind == "Edit task" && task == null) {
+                BodyCaption("This task is no longer available. Go back and choose another task.")
+                return@item
+            }
             TaskDraftScreen(
                 task = if (kind == "Edit task") task else null,
                 initialDate = when (kind) { "Create dated task" -> id; "Edit task" -> task?.task?.dueStartDate; else -> null },
@@ -962,7 +966,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             } else {
                 // Keep the draft in memory while PIN entry hides the editor after backgrounding.
                 val draft = remember(note.note.id) { NoteDraftMemory() }
-                NoteVaultGate(note.note, noteAccess, vm, back) { body, _ ->
+                NoteVaultGate(note.note, noteAccess, vm, back, hasDraft = draft.draft?.dirty == true) { body, _ ->
                     NoteDraftScreen(note.note, body, note.note.projectId, projects, tasks, vm, back, draft)
                 }
             }
@@ -1042,19 +1046,38 @@ private fun TaskDraftScreen(
     var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: "Medium") }
     var startTime by rememberSaveable(original?.id) { mutableStateOf(original?.startTime.orEmpty()) }
     var estimate by rememberSaveable(original?.id) { mutableStateOf(original?.id?.let(plan::estimateOrNull)?.toString().orEmpty()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var saving by remember { mutableStateOf(false) }
+    var editorVisible by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) { onDispose { editorVisible = false } }
+    var saveFailed by rememberSaveable { mutableStateOf(false) }
+    var attempted by rememberSaveable { mutableStateOf(false) }
+    val titleMissing = attempted && title.isBlank()
+    val parsedTime = remember(startTime) {
+        startTime.trim().takeIf(String::isNotEmpty)?.let {
+            runCatching { java.time.LocalTime.parse(it.padStart(5, '0')) }.getOrNull()
+        }
+    }
+    val timeInvalid = startTime.isNotBlank() && parsedTime == null
+    val minutes = estimate.toIntOrNull()?.takeIf { it in 1..9999 }
+    val estimateInvalid = estimate.isNotBlank() && minutes == null
     Heading(if (original == null) "A task, captured." else "Task details")
-    OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true)
-    OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2)
+    OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true, enabled = !saving,
+        isError = titleMissing, supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null)
+    OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, enabled = !saving)
     Caption("DATE")
     CommandStrip {
         Command(date ?: "Waiting Room", date == null) { date = null }
         Command("Today") { date = today.toString() }
         Command("Choose date") { openDatePicker(date?.let(LocalDate::parse) ?: today) { date = it.toString() } }
     }
-    OutlinedTextField(startTime, { startTime = it }, Modifier.fillMaxWidth(), label = { Text("Start time (HH:mm, optional)") }, singleLine = true)
+    OutlinedTextField(startTime, { startTime = it }, Modifier.fillMaxWidth(), label = { Text("Start time (HH:mm, optional)") }, singleLine = true, enabled = !saving, isError = timeInvalid,
+        supportingText = if (timeInvalid) ({ Text("Use a 24-hour time, like 09:30 or 18:45.") }) else null)
     if (original != null) {
-        OutlinedTextField(estimate, { estimate = it.filter(Char::isDigit) }, Modifier.fillMaxWidth(),
-            label = { Text("Estimate in minutes") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        OutlinedTextField(estimate, { estimate = it }, Modifier.fillMaxWidth(),
+            label = { Text("Estimate in minutes") }, singleLine = true, enabled = !saving, isError = estimateInvalid,
+            supportingText = if (estimateInvalid) ({ Text("Enter a whole number from 1 to 9999.") }) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     }
     Caption("PROJECT")
     CommandStrip {
@@ -1065,15 +1088,31 @@ private fun TaskDraftScreen(
     }
     Caption("PRIORITY")
     CommandStrip { listOf("Low", "Medium", "High").forEach { value -> Command(value, priority == value) { priority = value } } }
-    Command("Save task", true) {
-        if (title.isNotBlank()) {
-            if (original == null) vm.createTask(title.trim(), description.trim().ifBlank { null }, date, date, projectId, priority)
+    if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (saveFailed) Text("Couldn’t save the task. Your draft is still here.", color = RailRed)
+    if (!saving) Command(if (saveFailed) "Retry save" else "Save task", true) {
+        attempted = true
+        if (title.isNotBlank() && !timeInvalid && !estimateInvalid) {
+            saving = true
+            saveFailed = false
+            val savedMinutes = minutes
+            val savedTime = parsedTime?.format(DateTimeFormatter.ofPattern("HH:mm"))
+            val saved: (Boolean) -> Unit = saved@{ success ->
+                if (!editorVisible) return@saved
+                saving = false
+                saveFailed = !success
+                if (success) {
+                    if (original != null && savedMinutes != null) plan.allocate(original.id, savedMinutes)
+                    android.widget.Toast.makeText(context, "Task saved", android.widget.Toast.LENGTH_SHORT).show()
+                    onSaved()
+                }
+            }
+            if (original == null) vm.createTask(title.trim(), description.trim().ifBlank { null }, date, date,
+                projectId, priority, startTime = savedTime, onSaved = saved)
             else vm.updateTask(original, title.trim(), description.trim().ifBlank { null }, date,
                 if (date == original.dueStartDate) original.dueEndDate else date,
                 projectId, priority, original.subtasksJson, original.reminderTimeMillis,
-                original.reminderMode, startTime.trim().ifBlank { null }, original.endTime, original.recurrenceRule)
-            if (original != null && estimate.isNotBlank()) plan.allocate(original.id, estimate.toIntOrNull()?.coerceAtLeast(1) ?: plan.estimate(original.id))
-            onSaved()
+                original.reminderMode, savedTime, original.endTime, original.recurrenceRule, onSaved = saved)
         }
     }
 }
@@ -1100,15 +1139,38 @@ private fun ProjectDraftScreen(project: Project?, vm: MainViewModel, onSaved: ()
 }
 
 @Composable
-private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, habits: List<Habit>, visit: (String) -> Unit) {
+private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: NotesFeedState, habits: List<Habit>, visit: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
+    val term = query.trim()
     Heading("Search everything")
-    OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Tasks, habits, projects, notes") }, singleLine = true)
-    if (query.isNotBlank()) {
-        tasks.filter { it.task.taskName.contains(query, true) || it.task.taskDescription?.contains(query, true) == true }.forEach { Record(it.task.taskName, "Task") { visit("Task/${it.task.id}") } }
-        habits.filter { it.name.contains(query, true) }.forEach { Record(it.name, "Habit") { visit("Habits") } }
-        projects.filter { it.project.name.contains(query, true) }.forEach { Record(it.project.name, "Project") { visit("Project/${it.project.id}") } }
-        notes.filter { !it.note.isEncrypted && (it.note.title.contains(query, true) || it.note.content.contains(query, true)) }.forEach { Record(it.note.title, "Note") { visit("Note/${it.note.id}") } }
+    OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(),
+        label = { Text("Tasks, habits, projects, notes") }, singleLine = true)
+    val matches = remember(term, tasks, habits, projects, notes) {
+        buildList<Triple<String, String, String>> {
+            if (term.isNotEmpty()) {
+                tasks.filter { entry ->
+                    listOfNotNull(entry.task.taskName, entry.task.taskDescription, entry.projectName).any { it.contains(term, true) }
+                }.forEach { add(Triple(it.task.taskName, "Task", "Task/${it.task.id}")) }
+                habits.filter { it.name.contains(term, true) }.forEach { add(Triple(it.name, "Habit", "Habits")) }
+                projects.filter { it.project.name.contains(term, true) }.forEach { add(Triple(it.project.name, "Project", "Project/${it.project.id}")) }
+                notes.notes.filter { !it.note.isEncrypted && (it.note.title.contains(term, true) || it.note.content.contains(term, true)) }
+                    .forEach { add(Triple(it.note.title, "Note", "Note/${it.note.id}")) }
+            }
+        }
+    }
+    when {
+        term.isEmpty() -> BodyCaption("Search by name, project, or words from a note.", Modifier.padding(top = 12.dp))
+        matches.isEmpty() && !notes.loaded -> {
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+            BodyCaption("Loading your notes…", Modifier.padding(top = 8.dp))
+        }
+        matches.isEmpty() -> {
+            Spacer(Modifier.height(12.dp))
+            Text("No matches for “$term”", color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
+            BodyCaption("Try a shorter term or a project name.", Modifier.padding(vertical = 8.dp))
+            Command("Clear search") { query = "" }
+        }
+        else -> matches.forEach { (title, kind, destination) -> Record(title, kind) { visit(destination) } }
     }
 }
 
@@ -1142,7 +1204,12 @@ internal fun NoteBlocks(
     fun openLink(target: String, block: NoteBodyBlock? = null) {
         val address = noteWebLink(target)
         if (address == null) linkProblem = NoteLinkProblem(block, invalid = true)
-        else if (!openNoteAddress(context, address)) linkProblem = NoteLinkProblem(block, invalid = false)
+        else {
+            val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java)
+            if (connectivity != null && connectivity.activeNetwork == null) {
+                linkProblem = NoteLinkProblem(block, invalid = false, offlineAddress = address)
+            } else if (!openNoteAddress(context, address)) linkProblem = NoteLinkProblem(block, invalid = false)
+        }
     }
     if (blocks.isEmpty()) BodyCaption("This note is empty.")
     Column(verticalArrangement = Arrangement.spacedBy(if (detailed) 14.dp else 8.dp)) {
@@ -1204,7 +1271,7 @@ internal fun NoteBlocks(
             )
             if (showOriginal) Text(content, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp, lineHeight = 18.sp)
         }
-        if (imageAccessError) Text("Could not keep access to the selected image.", color = RailRed)
+        if (imageAccessError) Text("Android didn’t grant access to that image. Choose Replace image and try a different file or folder.", color = RailRed)
     }
     linkProblem?.let { issue ->
         val block = issue.block
@@ -1213,16 +1280,29 @@ internal fun NoteBlocks(
         val normalized = noteWebLink(address)
         AlertDialog(
             onDismissRequest = { linkProblem = null }, containerColor = Paper,
-            title = { Text(if (issue.invalid) "Link unavailable" else "Could not open link") },
+            title = {
+                Text(when {
+                    issue.offlineAddress != null -> "No internet connection"
+                    issue.invalid -> "Link unavailable"
+                    else -> "Could not open link"
+                })
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (issue.invalid) "This link is missing a valid web address."
-                    else "Android couldn’t find an app to open this address.")
+                    Text(when {
+                        issue.offlineAddress != null -> "This link needs an internet connection. Connect to Wi-Fi or mobile data, then try again. Your note is still available."
+                        issue.invalid -> "This link is missing a valid web address."
+                        else -> "Android couldn’t find a browser for this link. Choose or install a browser, then try again."
+                    })
                     if (repair) OutlinedTextField(address, { address = it }, label = { Text("Web address") }, singleLine = true)
                 }
             },
             confirmButton = {
                 when {
+                    issue.offlineAddress != null -> HapticTextButton(onClick = {
+                        linkProblem = null
+                        openLink(issue.offlineAddress, block)
+                    }) { Text("Try again") }
                     repair -> TextButton(enabled = normalized != null, onClick = {
                         if (block != null && normalized != null) replaceTarget?.invoke(block, normalized)
                         linkProblem = null
@@ -1236,7 +1316,7 @@ internal fun NoteBlocks(
     }
 }
 
-private data class NoteLinkProblem(val block: NoteBodyBlock?, val invalid: Boolean)
+private data class NoteLinkProblem(val block: NoteBodyBlock?, val invalid: Boolean, val offlineAddress: String? = null)
 
 internal class CollectionFilter(query: String = "", selection: String = "All", date: String = "", project: String = "") {
     var date by mutableStateOf(date)

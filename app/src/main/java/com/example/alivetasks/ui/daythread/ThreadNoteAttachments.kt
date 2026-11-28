@@ -42,7 +42,15 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
     val uri = remember(source) { source?.let(Uri::parse)?.takeIf { it.scheme == "content" } }
     val load by produceState<ImageLoad>(ImageLoad.Loading, uri) {
         value = if (uri == null) ImageLoad.Unavailable else withContext(Dispatchers.IO) {
-            readNoteImage(context, uri)?.let { ImageLoad.Ready(it) } ?: ImageLoad.Unavailable
+            try {
+                readNoteImage(context, uri)?.let { ImageLoad.Ready(it) } ?: ImageLoad.Unavailable
+            } catch (_: SecurityException) {
+                ImageLoad.PermissionDenied
+            } catch (_: java.io.IOException) {
+                ImageLoad.Unavailable
+            } catch (_: IllegalArgumentException) {
+                ImageLoad.Unavailable
+            }
         }
     }
     var showViewer by remember(source) { mutableStateOf(false) }
@@ -51,7 +59,8 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
     val description = when {
         webAddress != null -> "Open image link"
         loaded != null -> "View image"
-        load == ImageLoad.Loading -> "Loading image"
+        load == ImageLoad.Loading -> "Loading image…"
+        load == ImageLoad.PermissionDenied -> "Image access denied"
         else -> "Image unavailable"
     }
     Surface(
@@ -69,6 +78,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
         color = Tile, shape = RoundedCornerShape(10.dp)
     ) {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (webAddress == null && load == ImageLoad.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (loaded != null) Image(loaded, null, Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = ContentScale.Fit)
             Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -84,7 +94,11 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
     if (showViewer && loaded != null) NoteImageViewer(label, loaded) { showViewer = false }
     if (showMissing) AlertDialog(
         onDismissRequest = { showMissing = false }, containerColor = Paper, title = { Text("Image unavailable") },
-        text = { Text("This image may have been moved or deleted, or Android may no longer grant access.") },
+        text = {
+            val reason = if (load == ImageLoad.PermissionDenied) "Android no longer grants access to this image."
+            else "The image may have been moved, deleted, or could not be read."
+            Text(reason + if (onReplace != null) " Choose Replace image to select it again or attach another file." else " Close this message to return to the note.")
+        },
         confirmButton = {
             if (onReplace == null) TextButton(onClick = { showMissing = false }) { Text("Close") }
             else TextButton(onClick = { showMissing = false; onReplace() }) { Text("Replace image") }
@@ -98,18 +112,19 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
 private sealed interface ImageLoad {
     data object Loading : ImageLoad
     data object Unavailable : ImageLoad
+    data object PermissionDenied : ImageLoad
     data class Ready(val image: ImageBitmap) : ImageLoad
 }
 
-private fun readNoteImage(context: Context, uri: Uri): ImageBitmap? = runCatching {
+private fun readNoteImage(context: Context, uri: Uri): ImageBitmap? {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
     var sample = 1
     while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2000) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
-    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
-}.getOrNull()
+    return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
+}
 
 @Composable
 private fun NoteImageViewer(label: String, image: ImageBitmap, close: () -> Unit) {

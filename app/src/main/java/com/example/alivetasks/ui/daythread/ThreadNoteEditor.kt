@@ -45,17 +45,23 @@ internal class NoteDraftMemory {
 }
 
 internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?) {
-    var title by mutableStateOf(original?.title.orEmpty())
+    private val initialTitle = original?.title.orEmpty()
+    private val initialText = initialBody
+    private val initialProject = initialProjectId
+    private val initialTasks = original?.links().orEmpty()
+    var title by mutableStateOf(initialTitle)
     var body by mutableStateOf(TextFieldValue(initialBody))
     var projectId by mutableStateOf(initialProjectId)
-    var taskIds by mutableStateOf(original?.links().orEmpty())
+    var taskIds by mutableStateOf(initialTasks)
+    val dirty: Boolean get() = title != initialTitle || body.text != initialText ||
+        projectId != initialProject || taskIds != initialTasks
 }
 
 private enum class VaultAction { Open, Lock, RemoveLock }
 
 @Composable
 internal fun NoteVaultGate(
-    note: Note, access: NoteAccess, vm: MainViewModel, back: () -> Unit,
+    note: Note, access: NoteAccess, vm: MainViewModel, back: () -> Unit, hasDraft: Boolean = false,
     content: @Composable (String, () -> Unit) -> Unit
 ) {
     val context = LocalContext.current
@@ -64,9 +70,11 @@ internal fun NoteVaultGate(
     var error by remember(note.id) { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val opened = note.isEncrypted && access.unlockedId == note.id
-    val plain by produceState<String?>(null, opened, note.id, note.content) {
+    var decryptionAttempt by remember(note.id) { mutableIntStateOf(0) }
+    val plain by produceState<String?>(null, opened, note.id, note.content, decryptionAttempt) {
         value = null
         if (opened) {
+            error = null
             value = withContext(Dispatchers.IO) {
                 runCatching { VaultCryptoManager.decryptNoteContent(note.content) }.getOrNull()
             }
@@ -78,7 +86,14 @@ internal fun NoteVaultGate(
         ThemedBackButton("← BACK TO YOUR WORK", back)
         Spacer(Modifier.height(18.dp))
         Heading("Locked note")
-        BodyCaption("Enter your Vault PIN to view or edit this note.")
+        if (opened && error == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            BodyCaption("Unlocking note…", Modifier.padding(top = 8.dp))
+        } else if (opened) {
+            BodyCaption("This device couldn’t unlock the note. You can retry or return to your notes.")
+            Command("Try again") { decryptionAttempt++ }
+        } else if (hasDraft) BodyCaption("The Vault locked when you left the app. Your draft is still here. Unlock to continue editing.")
+        else BodyCaption("Enter your Vault PIN to view or edit this note.")
         Spacer(Modifier.height(12.dp))
         if (!opened) FPrimaryButton("Unlock note") { action = VaultAction.Open }
     } else {
@@ -196,11 +211,10 @@ internal fun NoteDraftScreen(
                 context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (grant.isSuccess) body = replaceNoteSelection(body, "\n![Image]($uri)\n")
-            else error = "Could not keep access to this image."
+            else error = "Android didn’t grant lasting access to this image. Choose it again from a different folder or app."
         }
     }
-    val dirty = title != original?.title.orEmpty() || body.text != initialBody ||
-        projectId != initialProjectId || taskIds != original?.links().orEmpty()
+    val dirty = editor.dirty
     val leave: () -> Unit = { if (!saving) { if (dirty) confirmExit = true else back() } }
     BackHandler(onBack = leave)
 
@@ -281,10 +295,13 @@ internal fun NoteDraftScreen(
                         }
                     }
                     saving = false
-                    if (result.isSuccess) back() else error = "Could not save the note. Your edits are still here."
+                    if (result.isSuccess) {
+                        android.widget.Toast.makeText(context, "Note saved", android.widget.Toast.LENGTH_SHORT).show()
+                        back()
+                    } else error = "Could not save the note. Your edits are still here."
                 }
             }
-        ) { Text(if (saving) "Saving…" else "Save note") }
+        ) { Text(if (saving) "Saving…" else if (error?.startsWith("Could not save") == true) "Retry save" else "Save note") }
     }
 
     if (confirmExit) AlertDialog(

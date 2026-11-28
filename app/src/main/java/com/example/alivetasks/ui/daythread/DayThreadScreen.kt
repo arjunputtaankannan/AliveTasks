@@ -254,7 +254,18 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                 )
                             )
                             if (dateEntryInvalid) {
-                                Text("Enter a valid date", color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
+                                val day = dateEntry.take(2).toInt()
+                                val month = dateEntry.substring(2, 4).toInt()
+                                val year = dateEntry.takeLast(4).toInt()
+                                val error = when {
+                                    year == 0 -> "Enter a year between 0001 and 9999."
+                                    month !in 1..12 -> "Enter a month from 01 to 12."
+                                    day == 0 -> "Enter a day starting at 01."
+                                    else -> java.time.YearMonth.of(year, month).let {
+                                        "${it.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} $year has ${it.lengthOfMonth()} days."
+                                    }
+                                }
+                                Text(error, color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(14.dp))
                             val today = LocalDate.now()
@@ -339,7 +350,8 @@ internal fun DayThreadScreen(
     }
     LaunchedEffect(today) { mainViewModel.loadInitialData() }
     val plan = remember(selectedDay) { DayPlan(prefs, selectedDay) }
-    val tasks by mainViewModel.allTasks.collectAsStateWithLifecycle()
+    val taskFeed by mainViewModel.dayTaskFeed.collectAsStateWithLifecycle()
+    val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val overdueCandidates by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
@@ -391,6 +403,9 @@ internal fun DayThreadScreen(
     }
     val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
     var sheet by rememberSaveable { mutableStateOf("") }
+    var capturing by remember { mutableStateOf(false) }
+    var captureFailed by rememberSaveable { mutableStateOf(false) }
+    var captureAttempted by rememberSaveable { mutableStateOf(false) }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var quickTitle by rememberSaveable { mutableStateOf("") }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
@@ -525,6 +540,26 @@ internal fun DayThreadScreen(
                     }
                     when (kind) {
                         "Day thread" -> {
+                            when (taskFeed) {
+                                MainViewModel.DayTaskFeed.Loading -> {
+                                    item {
+                                        DayThreadHeading("Day thread")
+                                        Spacer(Modifier.height(16.dp))
+                                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                                        BodyCaption("Loading your tasks…", Modifier.padding(top = 8.dp))
+                                    }
+                                    return@LazyColumn
+                                }
+                                MainViewModel.DayTaskFeed.Failed -> {
+                                    item {
+                                        DayThreadHeading("Couldn’t load tasks")
+                                        BodyCaption("Try reading your saved tasks again.", Modifier.padding(vertical = 12.dp))
+                                        Command("Try again", primary = true, action = mainViewModel::retryTaskRead)
+                                    }
+                                    return@LazyColumn
+                                }
+                                is MainViewModel.DayTaskFeed.Ready -> Unit
+                            }
                             val isPast = selectedDay < today
                             val historicalIds = if (isPast) completed.mapTo(hashSetOf()) { it.task.id } else emptySet()
                             val historicalRows = if (isPast) {
@@ -720,10 +755,13 @@ internal fun DayThreadScreen(
                                     Box(Modifier.animateItem()) { row(entry) }
                                 }
                             }
-                            if (!isPast && pending.isEmpty() && !allComplete) item {
-                                Heading("Room for something new.")
-                                Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
-                                    visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
+                            if (selectedDay >= today && pending.isEmpty() && !allComplete) item {
+                                Heading(if (selectedDay == today) "No tasks planned today" else "No tasks planned for this date")
+                                BodyCaption("Capture a task now or schedule one from the Waiting Room.", Modifier.padding(vertical = 8.dp))
+                                CommandStrip {
+                                    if (selectedDay == today) Command("Quick capture", primary = true) { quickCapture = true }
+                                    else Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
+                                    Command("Waiting Room") { visit("Waiting room") }
                                 }
                             }
                             if (!isPast && trailCount > 0 && !allComplete) item {
@@ -849,29 +887,46 @@ internal fun DayThreadScreen(
             dismiss = { sheet = "" }
         )
         if (quickCapture) {
+            val resetCapture = {
+                quickTitle = ""
+                quickCapture = false
+                captureFailed = false
+                captureAttempted = false
+            }
+            val titleMissing = captureAttempted && quickTitle.isBlank()
             AlertDialog(
-                onDismissRequest = { quickCapture = false; quickTitle = "" },
+                onDismissRequest = { if (!capturing) resetCapture() },
                 title = { Text("Capture a task") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("It will wait here until you choose a date.")
                         OutlinedTextField(
-                            value = quickTitle,
-                            onValueChange = { quickTitle = it },
-                            label = { Text("Task") },
-                            singleLine = true
+                            value = quickTitle, onValueChange = { quickTitle = it }, enabled = !capturing,
+                            label = { Text("Task") }, singleLine = true, isError = titleMissing,
+                            supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null
                         )
+                        if (capturing) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (captureFailed) Text("Couldn’t save the task. Your draft is still here.", color = RailRed)
                     }
                 },
                 confirmButton = {
-                    HapticTextButton(enabled = quickTitle.isNotBlank(), onClick = {
-                        mainViewModel.createTask(quickTitle.trim(), null, null, null, null, "Medium")
-                        quickTitle = ""
-                        quickCapture = false
-                    }) { Text("Save to Waiting Room") }
+                    HapticTextButton(enabled = !capturing, onClick = {
+                        captureAttempted = true
+                        if (quickTitle.isNotBlank()) {
+                            capturing = true
+                            captureFailed = false
+                            mainViewModel.createTask(quickTitle.trim(), null, null, null, null, "Medium", onSaved = { saved ->
+                                capturing = false
+                                if (saved) {
+                                    resetCapture()
+                                    undoScope.launch { undoHost.showSnackbar("Task saved to Waiting Room") }
+                                } else captureFailed = true
+                            })
+                        }
+                    }) { Text(if (capturing) "Saving…" else if (captureFailed) "Retry" else "Save to Waiting Room") }
                 },
                 dismissButton = {
-                    HapticTextButton(onClick = { quickCapture = false; quickTitle = "" }) { Text("Cancel") }
+                    HapticTextButton(enabled = !capturing, onClick = resetCapture) { Text("Cancel") }
                 }
             )
         }

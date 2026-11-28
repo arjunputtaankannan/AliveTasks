@@ -82,8 +82,31 @@ class MainViewModel @Inject constructor(
     private val currentDateFlow = MutableStateFlow(LocalDate.now().toString())
 
     // --- Tasks StateFlows (Optimized: single Room query with reactive in-memory derivation) ---
-    val allTasks: StateFlow<List<TaskWithRelatedNames>> = appRepository.observeAllTasks()
-        .flowOn(Dispatchers.IO)
+    internal sealed interface DayTaskFeed {
+        data object Loading : DayTaskFeed
+        data object Failed : DayTaskFeed
+        data class Ready(val tasks: List<TaskWithRelatedNames>) : DayTaskFeed
+    }
+
+    private val taskReadAttempt = MutableStateFlow(0)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    internal val dayTaskFeed: StateFlow<DayTaskFeed> = taskReadAttempt.flatMapLatest {
+        appRepository.observeAllTasks()
+            .map<List<TaskWithRelatedNames>, DayTaskFeed> { DayTaskFeed.Ready(it) }
+            .onStart { emit(DayTaskFeed.Loading) }
+            .catch { error ->
+                Log.e("MainViewModel", "Could not load tasks", error)
+                emit(DayTaskFeed.Failed)
+            }
+    }.flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DayTaskFeed.Loading)
+
+    internal fun retryTaskRead() { taskReadAttempt.update { it + 1 } }
+
+    val allTasks: StateFlow<List<TaskWithRelatedNames>> = dayTaskFeed
+        .filterIsInstance<DayTaskFeed.Ready>()
+        .map { it.tasks }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     val tasksDue: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
@@ -539,9 +562,10 @@ class MainViewModel @Inject constructor(
         startTime: String? = null,
         endTime: String? = null,
         status: String = "Not started",
-        recurrenceRule: String? = null
+        recurrenceRule: String? = null,
+        onSaved: ((Boolean) -> Unit)? = null
     ) {
-        viewModelScope.launch {
+        saveTask(onSaved) {
             appRepository.createTask(
                 name = name,
                 description = description,
@@ -573,9 +597,10 @@ class MainViewModel @Inject constructor(
         reminderMode: String = taskToUpdate.reminderMode,
         startTime: String? = taskToUpdate.startTime,
         endTime: String? = taskToUpdate.endTime,
-        newRecurrenceRule: String? = taskToUpdate.recurrenceRule
+        newRecurrenceRule: String? = taskToUpdate.recurrenceRule,
+        onSaved: ((Boolean) -> Unit)? = null
     ) {
-        viewModelScope.launch {
+        saveTask(onSaved) {
             appRepository.updateTask(
                 taskId = taskToUpdate.id,
                 name = newName,
@@ -592,6 +617,21 @@ class MainViewModel @Inject constructor(
                 endTime = endTime,
                 recurrenceRule = newRecurrenceRule
             )
+        }
+    }
+
+    private fun saveTask(onSaved: ((Boolean) -> Unit)?, action: suspend () -> Unit) {
+        viewModelScope.launch {
+            val saved = try {
+                action()
+                true
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("MainViewModel", "Could not save task", error)
+                false
+            }
+            onSaved?.invoke(saved)
         }
     }
 

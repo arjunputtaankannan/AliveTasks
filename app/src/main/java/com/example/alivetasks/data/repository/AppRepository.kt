@@ -308,7 +308,7 @@ class AppRepository @Inject constructor(
         endTime: String? = null,
         recurrenceRule: String? = null
     ) = withContext(Dispatchers.IO) {
-        val existing = taskDao.getTaskByIdDirect(taskId)
+        val existing = checkNotNull(taskDao.getTaskByIdDirect(taskId)) { "Task no longer exists." }
         val updated = Task(
             id = taskId,
             taskName = name,
@@ -318,16 +318,18 @@ class AppRepository @Inject constructor(
             dueStartDate = startDate,
             dueEndDate = endDate,
             projectId = projectId,
-            createdTime = existing?.createdTime ?: System.currentTimeMillis(),
+            createdTime = existing.createdTime,
             lastEditedTime = System.currentTimeMillis(),
-            subtasksJson = subtasksJson ?: existing?.subtasksJson,
+            subtasksJson = subtasksJson ?: existing.subtasksJson,
             reminderTimeMillis = reminderTimeMillis,
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
             reminderMode = reminderMode,
             startTime = startTime,
             endTime = endTime,
-            rescheduleCount = existing?.rescheduleCount ?: 0,
-            recurrenceRule = recurrenceRule ?: existing?.recurrenceRule
+            rescheduleCount = existing.rescheduleCount,
+            recurrenceRule = recurrenceRule ?: existing.recurrenceRule,
+            completedAt = existing.completedAt.takeIf { status == "Done" },
+            deletedAt = existing.deletedAt
         )
         taskDao.updateTask(updated)
         existing?.projectId?.let { syncProjectMilestones(it) }

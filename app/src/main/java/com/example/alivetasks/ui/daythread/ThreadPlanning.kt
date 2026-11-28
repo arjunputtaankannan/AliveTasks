@@ -861,10 +861,13 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
     }
     editing?.let { key ->
         var input by rememberSaveable(key) { mutableStateOf((if (key == "capacity") capacity else estimates[key])?.toString().orEmpty()) }
-        val minutes = input.toIntOrNull()?.takeIf { it > 0 }
+        val minutes = input.toIntOrNull()?.takeIf { it in 1..9999 }
+        val invalidMinutes = input.isNotEmpty() && minutes == null
         AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (key == "capacity") "Edit capacity" else "Task estimate") },
             text = { OutlinedTextField(input, { input = it.filter(Char::isDigit).take(4) }, singleLine = true, label = { Text("Minutes") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = invalidMinutes,
+                supportingText = if (invalidMinutes) ({ Text("Enter a whole number from 1 to 9999.") }) else null) },
             confirmButton = { HapticTextButton(enabled = minutes != null, onClick = {
                 minutes?.let { if (key == "capacity") capacity = it else estimates[key] = it }
                 editing = null
