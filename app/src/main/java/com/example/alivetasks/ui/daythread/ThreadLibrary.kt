@@ -147,7 +147,7 @@ internal fun LibraryQuickPanel(
 ) {
     Box(Modifier.fillMaxSize()) {
       Surface(
-        modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 26.dp)
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 26.dp)
             .fillMaxWidth(0.88f).widthIn(max = 380.dp).heightIn(max = 700.dp).wrapContentHeight()
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
         color = Paper,
