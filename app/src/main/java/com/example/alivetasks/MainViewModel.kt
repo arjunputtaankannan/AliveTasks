@@ -353,6 +353,67 @@ class MainViewModel @Inject constructor(
     val focusLayoutPreference: StateFlow<String> = settingsRepository.focusLayoutPreferenceFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), "D3_D4")
 
+    private val _sampleWorkspaceAvailable = MutableStateFlow<Boolean?>(null)
+    val sampleWorkspaceAvailable: StateFlow<Boolean?> = _sampleWorkspaceAvailable.asStateFlow()
+    private val _sampleWorkspaceMessage = MutableStateFlow<String?>(null)
+    val sampleWorkspaceMessage: StateFlow<String?> = _sampleWorkspaceMessage.asStateFlow()
+    private val _sampleWorkspaceBusy = MutableStateFlow<String?>(null)
+    val sampleWorkspaceBusy: StateFlow<String?> = _sampleWorkspaceBusy.asStateFlow()
+
+    fun refreshSampleWorkspaceState() {
+        viewModelScope.launch {
+            if (_sampleWorkspaceAvailable.value == null) _sampleWorkspaceMessage.value = null
+            try {
+                _sampleWorkspaceAvailable.value = appRepository.hasSampleWorkspace()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("MainViewModel", "Could not check sample data", error)
+                _sampleWorkspaceMessage.value = "Could not check sample data. Try again."
+            }
+        }
+    }
+
+    fun loadSampleWorkspace() {
+        viewModelScope.launch {
+            _sampleWorkspaceBusy.value = "Loading sample data…"
+            _sampleWorkspaceMessage.value = null
+            runCatching { appRepository.loadSampleWorkspace() }
+                .onSuccess { added ->
+                    _sampleWorkspaceAvailable.value = appRepository.hasSampleWorkspace()
+                    _sampleWorkspaceMessage.value = if (added) {
+                        "Added 10 projects, 40 notes and 200 tasks, with past, today, upcoming, overdue, completed, timed and inbox examples."
+                    } else {
+                        "The sample workspace is already loaded."
+                    }
+                }
+                .onFailure {
+                    _sampleWorkspaceMessage.value = "Sample data could not be loaded. Please try again."
+                }
+            _sampleWorkspaceBusy.value = null
+        }
+    }
+
+    fun clearSampleWorkspace() {
+        viewModelScope.launch {
+            _sampleWorkspaceBusy.value = "Removing sample data…"
+            _sampleWorkspaceMessage.value = null
+            runCatching { appRepository.clearSampleWorkspace() }
+                .onSuccess { removed ->
+                    _sampleWorkspaceAvailable.value = appRepository.hasSampleWorkspace()
+                    _sampleWorkspaceMessage.value = if (removed) {
+                        "Sample workspace removed. Your other records are untouched."
+                    } else {
+                        "There is no sample workspace to remove."
+                    }
+                }
+                .onFailure {
+                    _sampleWorkspaceMessage.value = "Sample data could not be removed. Please try again."
+                }
+            _sampleWorkspaceBusy.value = null
+        }
+    }
+
     val accentColorHex: StateFlow<String> = settingsRepository.accentColorHexFlow
         .stateIn(
             scope = viewModelScope,

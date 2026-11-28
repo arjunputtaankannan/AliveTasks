@@ -16,6 +16,9 @@ interface ProjectDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProject(project: Project)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProjects(projects: List<Project>)
+
     @Update
     suspend fun updateProject(project: Project)
 
@@ -62,6 +65,12 @@ interface ProjectDao {
 
     @Query("DELETE FROM projects WHERE id = :projectId")
     suspend fun deleteProjectById(projectId: String)
+
+    @Query("SELECT id FROM projects WHERE id IN (:ids)")
+    suspend fun getExistingIds(ids: List<String>): List<String>
+
+    @Query("DELETE FROM projects WHERE id IN (:ids)")
+    suspend fun deleteProjectsByIds(ids: List<String>)
 
     @Query("DELETE FROM projects")
     suspend fun deleteAllProjects()

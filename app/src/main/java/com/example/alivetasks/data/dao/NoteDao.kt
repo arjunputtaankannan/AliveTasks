@@ -16,6 +16,9 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: Note)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNotes(notes: List<Note>)
+
     @Update
     suspend fun updateNote(note: Note)
 
@@ -161,6 +164,12 @@ interface NoteDao {
 
     @Query("DELETE FROM notes WHERE id = :noteId")
     suspend fun deleteNoteById(noteId: String)
+
+    @Query("SELECT id FROM notes WHERE id IN (:ids)")
+    suspend fun getExistingIds(ids: List<String>): List<String>
+
+    @Query("DELETE FROM notes WHERE id IN (:ids)")
+    suspend fun deleteNotesByIds(ids: List<String>)
 
     @Query("DELETE FROM notes WHERE projectId = :projectId")
     suspend fun deleteNotesByProjectId(projectId: String)

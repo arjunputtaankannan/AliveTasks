@@ -23,6 +23,9 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -196,6 +199,10 @@ internal fun LibraryQuickPanel(
 @Composable
 private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val sampleWorkspaceAvailable by vm.sampleWorkspaceAvailable.collectAsStateWithLifecycle()
+    val sampleWorkspaceMessage by vm.sampleWorkspaceMessage.collectAsStateWithLifecycle()
+    val sampleWorkspaceBusy by vm.sampleWorkspaceBusy.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshSampleWorkspaceState() }
     var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
     var hapticLevel by remember {
         mutableStateOf(AppHaptics.level(context).takeUnless { it == AppHaptics.Level.DISABLED } ?: AppHaptics.Level.LOW)
@@ -273,6 +280,44 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                             }
                         }
                     }
+                }
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Caption("SAMPLE DATA")
+        Spacer(Modifier.height(8.dp))
+        Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Load 10 projects, 40 linked notes, and 200 tasks. Includes timed plans, inbox items, overdue work, completed past days, today, and upcoming dates.",
+                    color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
+                )
+                if (sampleWorkspaceBusy != null) {
+                    Text(sampleWorkspaceBusy.orEmpty(), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Accent, strokeWidth = 2.dp)
+                    }
+                } else if (sampleWorkspaceAvailable == null) {
+                    if (sampleWorkspaceMessage == null) {
+                        Text("Checking sample data…", color = Ink)
+                    } else {
+                        FPrimaryButton("Retry") { vm.refreshSampleWorkspaceState() }
+                    }
+                } else if (sampleWorkspaceAvailable == true) {
+                    FPrimaryButton("Load missing sample data") { vm.loadSampleWorkspace() }
+                    Surface(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { vm.clearSampleWorkspace() },
+                        color = Paper, shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("Remove sample data", color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
+                        }
+                    }
+                } else {
+                    FPrimaryButton("Load sample data") { vm.loadSampleWorkspace() }
+                }
+                sampleWorkspaceMessage?.let { message ->
+                    Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
             }
         }

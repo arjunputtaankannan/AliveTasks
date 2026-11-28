@@ -188,6 +188,12 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE id = :taskId")
     suspend fun deleteTaskById(taskId: String)
 
+    @Query("SELECT id FROM tasks WHERE id IN (:ids)")
+    suspend fun getExistingIds(ids: List<String>): List<String>
+
+    @Query("DELETE FROM tasks WHERE id IN (:ids)")
+    suspend fun deleteTasksByIds(ids: List<String>)
+
     @Query("DELETE FROM tasks WHERE projectId = :projectId")
     suspend fun deleteTasksByProjectId(projectId: String)
 
