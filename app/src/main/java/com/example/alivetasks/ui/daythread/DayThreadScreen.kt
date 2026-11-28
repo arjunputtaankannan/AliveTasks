@@ -2,6 +2,11 @@ package com.example.alivetasks.ui.daythread
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -385,6 +390,7 @@ internal fun DayThreadScreen(
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
     var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
+    var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
     val screen = stack.last()
     val kind = screen.substringBefore("/")
     val id = screen.substringAfter("/", "")
@@ -428,7 +434,8 @@ internal fun DayThreadScreen(
             onIncomingShareHandled()
         }
     }
-    BackHandler(stack.size > 1 && sheet.isEmpty(), back)
+    BackHandler(libraryPanelOpen) { libraryPanelOpen = false }
+    BackHandler(!libraryPanelOpen && stack.size > 1 && sheet.isEmpty(), back)
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
@@ -610,7 +617,7 @@ internal fun DayThreadScreen(
                                     Spacer(Modifier.weight(1f))
                                     Row(
                                         Modifier.clip(headerChipShape).background(Tile)
-                                            .appHapticClickable { visit("Library") }
+                                            .appHapticClickable { libraryPanelOpen = true }
                                             .padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -878,6 +885,28 @@ internal fun DayThreadScreen(
                             row, toggle, complete,
                             if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
                             mainViewModel, back, noteAccess)
+                    }
+                }
+                AnimatedVisibility(
+                    visible = libraryPanelOpen,
+                    modifier = Modifier.fillMaxSize(),
+                    enter = fadeIn() + slideInHorizontally { it / 3 },
+                    exit = fadeOut() + slideOutHorizontally { it / 3 }
+                ) {
+                    val overlayClicks = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f))
+                        .clickable(interactionSource = overlayClicks, indication = null) { libraryPanelOpen = false }) {
+                        LibraryQuickPanel(
+                            taskCount = tasks.size,
+                            habitCount = habits.size,
+                            projectCount = (projects + archived).size,
+                            noteCount = notes.notes.size,
+                            close = { libraryPanelOpen = false },
+                            open = { destination ->
+                                libraryPanelOpen = false
+                                visit(destination)
+                            }
+                        )
                     }
                 }
                 ThreadFeedbackHost(

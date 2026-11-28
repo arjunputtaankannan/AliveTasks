@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -127,6 +128,52 @@ private fun LibraryCollectionRow(title: String, count: Int?, description: String
 }
 
 @Composable
+internal fun LibraryQuickPanel(
+    taskCount: Int,
+    habitCount: Int,
+    projectCount: Int,
+    noteCount: Int,
+    close: () -> Unit,
+    open: (String) -> Unit
+) {
+    Box(Modifier.fillMaxSize()) {
+      Surface(
+        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.88f).widthIn(max = 380.dp)
+            .statusBarsPadding().navigationBarsPadding()
+            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
+        color = Paper,
+        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+        shadowElevation = 12.dp
+      ) {
+        Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())
+            .padding(start = 22.dp, end = 18.dp, top = 16.dp, bottom = 20.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Caption("YOUR SPACE")
+                    Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                }
+                HapticIconButton(onClick = close, modifier = Modifier.size(44.dp)) {
+                    Icon(Icons.Outlined.Close, "Close Library", tint = Ink)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text("Everything you’ve kept, ready when you need it.", color = Muted,
+                fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
+            Spacer(Modifier.height(18.dp))
+            LibrarySearchPrompt { open("Search") }
+            Spacer(Modifier.height(12.dp))
+            LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", Icons.Outlined.Checklist) { open("All tasks") }
+            LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", Icons.Outlined.Replay) { open("Habits") }
+            LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", Icons.Outlined.Layers) { open("Projects") }
+            LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", Icons.Outlined.EditNote) { open("Notes") }
+            Spacer(Modifier.height(10.dp))
+            LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings) { open("Settings") }
+        }
+      }
+    }
+}
+
+@Composable
 private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
@@ -152,7 +199,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     }
 
     Column(Modifier.fillMaxWidth()) {
-        LibraryBack("← LIBRARY", back)
+        LibraryBack("← DAY THREAD", back)
         Spacer(Modifier.height(12.dp))
         Heading("Settings")
         Spacer(Modifier.height(8.dp))
@@ -221,7 +268,7 @@ private fun LibraryCollectionScreen(
 ) {
     var projectMenu by rememberSaveable { mutableStateOf(false) }
     val title = if (kind == "All tasks") "All tasks" else kind
-    LibraryBack("← LIBRARY", back)
+    LibraryBack("← DAY THREAD", back)
     Spacer(Modifier.height(10.dp))
     Heading(title)
     Spacer(Modifier.height(14.dp))
