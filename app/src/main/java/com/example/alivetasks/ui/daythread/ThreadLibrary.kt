@@ -108,14 +108,23 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 }
 
 @Composable
-private fun LibraryCollectionRow(title: String, count: Int?, description: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
+private fun LibraryCollectionRow(
+    title: String,
+    count: Int?,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    compact: Boolean = false,
+    open: () -> Unit
+) {
     Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 78.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 14.sp)
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 58.dp else 78.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
+            Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp)) {
+                Text(title, color = Ink, fontFamily = ManropeFamily,
+                    fontSize = if (compact) 16.sp else 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 13.sp,
+                    maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
             }
             if (count != null) {
                 Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
@@ -138,14 +147,14 @@ internal fun LibraryQuickPanel(
 ) {
     Box(Modifier.fillMaxSize()) {
       Surface(
-        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.88f).widthIn(max = 380.dp)
-            .statusBarsPadding().navigationBarsPadding()
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 88.dp, end = 26.dp)
+            .fillMaxWidth(0.88f).widthIn(max = 380.dp).heightIn(max = 700.dp).wrapContentHeight()
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
         color = Paper,
-        shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+        shape = RoundedCornerShape(22.dp),
         shadowElevation = 12.dp
       ) {
-        Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())
+        Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(start = 22.dp, end = 18.dp, top = 16.dp, bottom = 20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

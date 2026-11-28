@@ -6,7 +6,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -890,8 +894,10 @@ internal fun DayThreadScreen(
                 AnimatedVisibility(
                     visible = libraryPanelOpen,
                     modifier = Modifier.fillMaxSize(),
-                    enter = fadeIn() + slideInHorizontally { it / 3 },
-                    exit = fadeOut() + slideOutHorizontally { it / 3 }
+                    enter = fadeIn() + slideInHorizontally { it / 10 } + slideInVertically { -it / 18 } +
+                        scaleIn(initialScale = 0.96f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
+                    exit = fadeOut() + slideOutHorizontally { it / 14 } + slideOutVertically { -it / 24 } +
+                        scaleOut(targetScale = 0.97f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))
                 ) {
                     val overlayClicks = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f))
