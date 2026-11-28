@@ -575,35 +575,19 @@ internal fun DayThreadScreen(
                             }
                         }
                         if (!isPast && !allComplete) item {
-                            val planned = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
-                            val unestimated = pending.count { plan.estimateOrNull(it.task.id) == null }
-                            val budgetPadding = if (timelineMode) PaddingValues(top = 8.dp, bottom = 10.dp)
-                                else PaddingValues(top = 14.dp, bottom = 16.dp)
-                            Column(Modifier.fillMaxWidth().appHapticClickable { sheet = "Budget" }.padding(budgetPadding)) {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "${planned} mins estimated / ${plan.capacity} mins", Modifier.weight(1f),
-                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 14.sp, maxLines = 1, softWrap = false
-                                    )
-                                    Text(
-                                        "${kotlin.math.abs(plan.capacity - planned)}m ${if (planned > plan.capacity) "over" else "left"} ↗",
-                                        Modifier.appHapticClickable { sheet = "Budget" }.padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
-                                        color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1
-                                    )
+                            val estimated = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
+                            val overBy = estimated - plan.capacity
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ThemedBackButton("Plan day ↗", { sheet = "Budget" })
+                                if (overBy > 0) {
+                                    Text("${overBy}m over budget",
+                                        Modifier.appHapticClickable { sheet = "Budget" }.padding(vertical = 8.dp),
+                                        color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                                 }
-                                if (unestimated > 0) Caption(
-                                    "$unestimated task${if (unestimated == 1) "" else "s"} not estimated",
-                                    Modifier.padding(top = 2.dp)
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                CapacityStrip(planned, plan.capacity, dayRows.mapNotNull { row ->
-                                    plan.estimateOrNull(row.task.id)?.let { minutes ->
-                                        val color = runCatching { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(row.projectColor)) }
-                                            .getOrDefault(Accent)
-                                        BudgetAllocation(minutes, color,
-                                            (timer.focusedMillis(row.task.id, now) / 60_000L).toInt().coerceAtMost(minutes))
-                                    }
-                                })
                             }
                         }
                         item {
@@ -816,7 +800,12 @@ internal fun DayThreadScreen(
             }
         }
         }
-        if (sheet.isNotEmpty()) PlanningSheet(dayRows, plan, { visit("Schedule/${it.task.id}") }) { sheet = "" }
+        if (sheet.isNotEmpty()) PlanningSheet(
+            dayRows, plan,
+            focusedMinutes = { (timer.focusedMillis(it, now) / 60_000L).toInt() },
+            move = { visit("Schedule/${it.task.id}") },
+            dismiss = { sheet = "" }
+        )
         if (quickCapture) {
             AlertDialog(
                 onDismissRequest = { quickCapture = false; quickTitle = "" },

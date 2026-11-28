@@ -322,6 +322,7 @@ internal fun CapacityStrip(
     allocationTray: Boolean = false
 ) {
     val slots = ((maxOf(plannedMinutes, capacityMinutes) + 4) / 5).coerceIn(1, if (allocationTray) Int.MAX_VALUE else 72)
+    val hasFocusProgress = allocations.any { it.focusedMinutes > 0 }
     val allocationEnds = allocations.runningFold(0) { total, allocation -> total + allocation.minutes }
     val overCapacity = MaterialTheme.colorScheme.error
     val accentColor = Accent
@@ -337,7 +338,7 @@ internal fun CapacityStrip(
                     val allocationIndex = allocationEnds.indexOfFirst { start < it }.coerceAtLeast(1) - 1
                     allocations.getOrNull(allocationIndex)?.let { allocation ->
                         val allocationStart = allocationEnds.getOrNull(allocationIndex) ?: 0
-                        if (allocationTray || start < allocationStart + allocation.focusedMinutes) allocation.color
+                        if (!hasFocusProgress || start < allocationStart + allocation.focusedMinutes) allocation.color
                         else allocation.color.copy(alpha = .34f)
                     } ?: accentColor
                 }
