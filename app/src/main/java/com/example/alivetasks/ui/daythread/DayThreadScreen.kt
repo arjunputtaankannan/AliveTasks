@@ -619,7 +619,7 @@ internal fun DayThreadScreen(
                                         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    LibraryTrigger { libraryPanelOpen = !libraryPanelOpen }
+                                    LibraryTrigger(onClick = { libraryPanelOpen = !libraryPanelOpen })
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
@@ -882,28 +882,41 @@ internal fun DayThreadScreen(
                             mainViewModel, back, noteAccess)
                     }
                 }
-                AnimatedVisibility(
-                    visible = libraryPanelOpen,
-                    modifier = Modifier.fillMaxSize(),
-                    enter = fadeIn() + slideInHorizontally { it / 10 } + slideInVertically { -it / 18 } +
-                        scaleIn(initialScale = 0.96f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f)),
-                    exit = fadeOut() + slideOutHorizontally { it / 14 } + slideOutVertically { -it / 24 } +
-                        scaleOut(targetScale = 0.97f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0f))
-                ) {
+                Box(Modifier.fillMaxSize()) {
                     val overlayClicks = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f))
-                        .clickable(interactionSource = overlayClicks, indication = null) { libraryPanelOpen = false }) {
-                        LibraryQuickPanel(
-                            taskCount = tasks.size,
-                            habitCount = habits.size,
-                            projectCount = (projects + archived).size,
-                            noteCount = notes.notes.size,
-                            close = { libraryPanelOpen = false },
-                            open = { destination ->
-                                libraryPanelOpen = false
-                                visit(destination)
-                            }
-                        )
+                    AnimatedVisibility(
+                        visible = libraryPanelOpen,
+                        modifier = Modifier.fillMaxSize(),
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f))
+                            .clickable(interactionSource = overlayClicks, indication = null) { libraryPanelOpen = false })
+                    }
+                    AnimatedVisibility(
+                        visible = libraryPanelOpen,
+                        modifier = Modifier.fillMaxSize(),
+                        enter = fadeIn() + slideInHorizontally { it / 10 } + slideInVertically { -it / 18 } +
+                            scaleIn(initialScale = 0.92f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 0.05f)),
+                        exit = fadeOut() + slideOutHorizontally { it / 14 } + slideOutVertically { -it / 24 } +
+                            scaleOut(targetScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 0.05f))
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            LibraryQuickPanel(
+                                taskCount = tasks.size,
+                                habitCount = habits.size,
+                                projectCount = (projects + archived).size,
+                                noteCount = notes.notes.size,
+                                open = { destination ->
+                                    libraryPanelOpen = false
+                                    visit(destination)
+                                }
+                            )
+                            LibraryTrigger(
+                                onClick = { libraryPanelOpen = false },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 26.dp)
+                            )
+                        }
                     }
                 }
                 ThreadFeedbackHost(

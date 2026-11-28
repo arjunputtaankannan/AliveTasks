@@ -108,9 +108,9 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun LibraryTrigger(onClick: () -> Unit) {
+internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+        modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
             .appHapticClickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -128,10 +128,11 @@ private fun LibraryCollectionRow(
     description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     compact: Boolean = false,
+    showDivider: Boolean = true,
     open: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 58.dp else 78.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 46.dp else 78.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
             Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp)) {
@@ -146,7 +147,7 @@ private fun LibraryCollectionRow(
             }
             Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
         }
-        HorizontalDivider(color = FBorder)
+        if (showDivider) HorizontalDivider(color = FBorder)
     }
 }
 
@@ -156,25 +157,19 @@ internal fun LibraryQuickPanel(
     habitCount: Int,
     projectCount: Int,
     noteCount: Int,
-    close: () -> Unit,
     open: (String) -> Unit
 ) {
     Box(Modifier.fillMaxSize()) {
       Surface(
-        modifier = Modifier.align(Alignment.TopEnd).padding(top = 76.dp)
-            .widthIn(max = 380.dp).fillMaxWidth(0.85f).heightIn(max = 700.dp).wrapContentHeight()
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 28.dp, end = 8.dp)
+            .widthIn(max = 380.dp).fillMaxWidth(0.78f).heightIn(max = 350.dp).wrapContentHeight()
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
         color = Paper,
         shape = RoundedCornerShape(22.dp),
         shadowElevation = 12.dp
       ) {
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(start = 22.dp, end = 26.dp, top = 16.dp, bottom = 20.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                LibraryTrigger(close)
-            }
-            Spacer(Modifier.height(8.dp))
+            .padding(start = 22.dp, end = 20.dp, top = 52.dp, bottom = 12.dp)) {
             LibrarySearchPrompt { open("Search") }
             Spacer(Modifier.height(4.dp))
             LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", Icons.Outlined.Checklist, compact = true) { open("All tasks") }
@@ -182,7 +177,7 @@ internal fun LibraryQuickPanel(
             LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", Icons.Outlined.Layers, compact = true) { open("Projects") }
             LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", Icons.Outlined.EditNote, compact = true) { open("Notes") }
             Spacer(Modifier.height(4.dp))
-            LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true) { open("Settings") }
+            LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
         }
       }
     }
