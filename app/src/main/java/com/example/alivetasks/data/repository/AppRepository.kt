@@ -40,6 +40,8 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal data class TaskCompletionUndo(val before: Task, val after: Task)
+
 @Singleton
 class AppRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -375,9 +377,16 @@ class AppRepository @Inject constructor(
         notifyWidgetsDataChanged()
     }
 
-    suspend fun updateTaskStatus(taskId: String, status: String) = withContext(Dispatchers.IO) {
+    suspend fun updateTaskStatus(taskId: String, status: String) {
+        changeTaskStatus(taskId, status)
+    }
+
+    internal suspend fun completeTaskWithUndo(taskId: String): TaskCompletionUndo? =
+        changeTaskStatus(taskId, "Done")
+
+    private suspend fun changeTaskStatus(taskId: String, status: String): TaskCompletionUndo? = withContext(Dispatchers.IO) {
         val existing = taskDao.getTaskByIdDirect(taskId)
-        if (status == "Done" && !existing?.recurrenceRule.isNullOrBlank() && existing?.recurrenceRule != RecurrenceHelper.NONE) {
+        val updated = if (status == "Done" && !existing?.recurrenceRule.isNullOrBlank() && existing?.recurrenceRule != RecurrenceHelper.NONE) {
             // Automatic advancement for recurring task!
             val (nextStart, nextEnd) = RecurrenceHelper.computeNextDates(
                 currentStartDate = existing?.dueStartDate,
@@ -417,15 +426,49 @@ class AppRepository @Inject constructor(
             } else {
                 ReminderManager.cancelReminder(context, taskId)
             }
+            updatedRecurringTask
         } else {
             val updatedAt = System.currentTimeMillis()
             taskDao.updateTaskStatus(taskId, status, updatedAt, updatedAt.takeIf { status == "Done" })
             if (status == "Done") {
                 ReminderManager.cancelReminder(context, taskId)
             }
+            existing?.copy(status = status, lastEditedTime = updatedAt, completedAt = updatedAt.takeIf { status == "Done" })
         }
         existing?.projectId?.let { syncProjectMilestones(it) }
         notifyWidgetsDataChanged()
+        if (status == "Done" && existing != null && existing.status != "Done" && updated != null) {
+            TaskCompletionUndo(existing, updated)
+        } else null
+    }
+
+    internal suspend fun undoTaskCompletion(receipt: TaskCompletionUndo): Boolean = withContext(Dispatchers.IO) {
+        val original = receipt.before
+        val restored = database.withTransaction {
+            if (taskDao.getTaskByIdDirect(original.id) != receipt.after) return@withTransaction false
+            taskDao.updateTask(original.copy(lastEditedTime = System.currentTimeMillis()))
+            true
+        }
+        if (!restored) return@withContext false
+
+        ReminderManager.cancelReminder(context, original.id)
+        original.reminderTimeMillis?.takeIf { it > System.currentTimeMillis() }?.let { trigger ->
+            val projectName = original.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = original.id,
+                taskTitle = original.taskName,
+                priority = original.priority,
+                projectName = projectName,
+                description = original.taskDescription,
+                type = "TASK",
+                reminderMode = original.reminderMode,
+                triggerTimeMillis = trigger
+            )
+        }
+        original.projectId?.let { syncProjectMilestones(it) }
+        notifyWidgetsDataChanged()
+        true
     }
 
     suspend fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) = withContext(Dispatchers.IO) {

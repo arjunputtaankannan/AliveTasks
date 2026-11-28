@@ -16,6 +16,7 @@ import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.repository.AppRepository
 import com.example.alivetasks.data.repository.SettingsRepository
+import com.example.alivetasks.data.repository.TaskCompletionUndo
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -510,6 +511,18 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             val newStatus = if (isDone) "Done" else "In progress"
             appRepository.updateTaskStatus(taskId, newStatus)
+        }
+    }
+
+    internal fun completeTaskWithUndo(taskId: String, onCompleted: (TaskCompletionUndo) -> Unit) {
+        viewModelScope.launch {
+            appRepository.completeTaskWithUndo(taskId)?.let(onCompleted)
+        }
+    }
+
+    internal fun undoTaskCompletion(receipt: TaskCompletionUndo, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            onResult(appRepository.undoTaskCompletion(receipt))
         }
     }
 

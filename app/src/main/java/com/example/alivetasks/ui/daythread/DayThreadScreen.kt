@@ -32,6 +32,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.DayThreadIncomingShare
 import com.example.alivetasks.data.model.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -424,10 +425,41 @@ internal fun DayThreadScreen(
             }
         }
     }
-    val complete: (TaskWithRelatedNames) -> Unit = {
-        if (timer.taskId == it.task.id) timer.end()
-        plan.recordCompletion(it.task.id, it.task.status != "Done")
-        mainViewModel.updateTaskStatus(it.task.id, it.task.status != "Done")
+    val undoHost = remember(kind, selectedDay) { SnackbarHostState() }
+    val activeUndoHost by rememberUpdatedState(undoHost)
+    val undoScope = rememberCoroutineScope()
+    DisposableEffect(undoHost) {
+        onDispose { undoHost.currentSnackbarData?.dismiss() }
+    }
+    val complete: (TaskWithRelatedNames) -> Unit = { entry ->
+        val task = entry.task
+        val markingDone = task.status != "Done"
+        if (timer.taskId == task.id) timer.end()
+        if (kind == "Day thread" && markingDone) {
+            mainViewModel.completeTaskWithUndo(task.id) { receipt ->
+                plan.recordCompletion(task.id, true)
+                if (activeUndoHost === undoHost) undoScope.launch {
+                    undoHost.currentSnackbarData?.dismiss()
+                    val result = undoHost.showSnackbar(
+                        message = "Task completed",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        performHaptic()
+                        mainViewModel.undoTaskCompletion(receipt) { restored ->
+                            if (restored) plan.recordCompletion(task.id, false)
+                            else if (activeUndoHost === undoHost) undoScope.launch {
+                                undoHost.showSnackbar("Task changed. Couldn’t undo.")
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            plan.recordCompletion(task.id, markingDone)
+            mainViewModel.updateTaskStatus(task.id, markingDone)
+        }
     }
     val taskNotes = remember(notes.notes) {
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
@@ -475,327 +507,337 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
-            LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding()
-                .then(dateSwipe)
-                .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
-                state = scroll, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
-                if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
-                    item {
-                        ThemedBackButton(
-                            "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
-                            back
-                        )
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(modifier = Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding()
+                    .then(dateSwipe)
+                    .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
+                    state = scroll,
+                    contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 14.dp,
+                        bottom = if (undoHost.currentSnackbarData != null) 80.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
+                    if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
+                        item {
+                            ThemedBackButton(
+                                "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
+                                back
+                            )
+                        }
                     }
-                }
-                when (kind) {
-                    "Day thread" -> {
-                        val isPast = selectedDay < today
-                        val historicalIds = if (isPast) completed.mapTo(hashSetOf()) { it.task.id } else emptySet()
-                        val historicalRows = if (isPast) {
-                            val end = selectedDay.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                            val scheduled = dayRows.filter {
-                                it.task.status != "Done" || it.task.id in historicalIds ||
-                                    (it.task.completedAt ?: plan.completedAt(it.task.id)) >= end
+                    when (kind) {
+                        "Day thread" -> {
+                            val isPast = selectedDay < today
+                            val historicalIds = if (isPast) completed.mapTo(hashSetOf()) { it.task.id } else emptySet()
+                            val historicalRows = if (isPast) {
+                                val end = selectedDay.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                                val scheduled = dayRows.filter {
+                                    it.task.status != "Done" || it.task.id in historicalIds ||
+                                        (it.task.completedAt ?: plan.completedAt(it.task.id)) >= end
+                                }
+                                (scheduled + completed).distinctBy { it.task.id }
+                            } else emptyList()
+                            val done = if (isPast) historicalIds.size else dayRows.size - pending.size
+                            val total = if (isPast) historicalRows.size else dayRows.size
+                            val trailCount = completed.size
+                            val allComplete = !isPast && dayRows.isNotEmpty() && pending.isEmpty()
+                            val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
+                            val heading = when {
+                                allComplete -> "You did enough."
+                                isPast -> if (selectedDay.dayOfWeek.value >= 6) "Recovery day" else "Day thread"
+                                active != null && timer.needsPickup -> "Pick up where you left off."
+                                dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / dayRows.size >= .75f -> "Finish the day."
+                                active != null -> "In your flow."
+                                selectedDay.dayOfWeek.value >= 6 -> "Recovery day"
+                                else -> "Day thread"
                             }
-                            (scheduled + completed).distinctBy { it.task.id }
-                        } else emptyList()
-                        val done = if (isPast) historicalIds.size else dayRows.size - pending.size
-                        val total = if (isPast) historicalRows.size else dayRows.size
-                        val trailCount = completed.size
-                        val allComplete = !isPast && dayRows.isNotEmpty() && pending.isEmpty()
-                        val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
-                        val heading = when {
-                            allComplete -> "You did enough."
-                            isPast -> if (selectedDay.dayOfWeek.value >= 6) "Recovery day" else "Day thread"
-                            active != null && timer.needsPickup -> "Pick up where you left off."
-                            dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / dayRows.size >= .75f -> "Finish the day."
-                            active != null -> "In your flow."
-                            selectedDay.dayOfWeek.value >= 6 -> "Recovery day"
-                            else -> "Day thread"
-                        }
-                        item {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                val headerChipShape = RoundedCornerShape(12.dp)
+                            item {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    val headerChipShape = RoundedCornerShape(12.dp)
+                                    Row(
+                                        Modifier.clip(headerChipShape).background(Tile)
+                                            .appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy")).uppercase(),
+                                            color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
+                                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Row(
+                                        Modifier.clip(headerChipShape).background(Tile)
+                                            .appHapticClickable { visit("Library") }
+                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+                                        Icon(Icons.Outlined.Layers, contentDescription = "Open Library", tint = Ink, modifier = Modifier.size(17.dp))
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Heading("$done/$total")
+                                        Caption("DONE")
+                                    }
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                DayProgress(done, total)
+                                if (allComplete) {
+                                    Spacer(Modifier.height(18.dp))
+                                    Caption("ALL PLANNED TASKS COMPLETE")
+                                    Spacer(Modifier.height(14.dp))
+                                    Text("Your day’s work is done.\nMake a little room for yourself.",
+                                        color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp, lineHeight = 29.sp)
+                                    Spacer(Modifier.height(12.dp))
+                                    BodyCaption("No need to fill the space with another task.")
+                                    Spacer(Modifier.height(20.dp))
+                                    Text("Look at tomorrow →", Modifier.appHapticClickable { visit("Timeline/${selectedDay.plusDays(1)}") },
+                                        color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
+                                    Spacer(Modifier.height(18.dp))
+                                    Text("View $trailCount completed ${if (trailCount == 1) "task" else "tasks"} ↗",
+                                        Modifier.appHapticClickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                                } else {
+                                    Spacer(Modifier.height(7.dp))
+                                    Text(
+                                        if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
+                                        color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
+                                    )
+                                    Spacer(Modifier.height(14.dp))
+                                    if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
+                                    else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                }
+                            }
+                            if (!isPast && !allComplete) item {
+                                val estimated = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
+                                val overBy = estimated - plan.capacity
                                 Row(
-                                    Modifier.clip(headerChipShape).background(Tile)
-                                        .appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy")).uppercase(),
-                                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
-                                    Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Row(
-                                    Modifier.clip(headerChipShape).background(Tile)
-                                        .appHapticClickable { visit("Library") }
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
-                                    Icon(Icons.Outlined.Layers, contentDescription = "Open Library", tint = Ink, modifier = Modifier.size(17.dp))
-                                }
-                            }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Heading("$done/$total")
-                                    Caption("DONE")
-                                }
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            DayProgress(done, total)
-                            if (allComplete) {
-                                Spacer(Modifier.height(18.dp))
-                                Caption("ALL PLANNED TASKS COMPLETE")
-                                Spacer(Modifier.height(14.dp))
-                                Text("Your day’s work is done.\nMake a little room for yourself.",
-                                    color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp, lineHeight = 29.sp)
-                                Spacer(Modifier.height(12.dp))
-                                BodyCaption("No need to fill the space with another task.")
-                                Spacer(Modifier.height(20.dp))
-                                Text("Look at tomorrow →", Modifier.appHapticClickable { visit("Timeline/${selectedDay.plusDays(1)}") },
-                                    color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
-                                Spacer(Modifier.height(18.dp))
-                                Text("View $trailCount completed ${if (trailCount == 1) "task" else "tasks"} ↗",
-                                    Modifier.appHapticClickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-                            } else {
-                                Spacer(Modifier.height(7.dp))
-                                Text(
-                                    if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
-                                    color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
-                                else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
-                            }
-                        }
-                        if (!isPast && !allComplete) item {
-                            val estimated = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 }
-                            val overBy = estimated - plan.capacity
-                            Row(
-                                Modifier.fillMaxWidth().padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ThemedBackButton("Plan day ↗", { sheet = "Budget" })
-                                if (overBy > 0) {
-                                    Text("${overBy}m over budget",
-                                        Modifier.appHapticClickable { sheet = "Budget" }.padding(vertical = 8.dp),
-                                        color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                                }
-                            }
-                        }
-                        item {
-                            // Calendar already gets a 6 dp gap from the list's item spacing.
-                            Column(
-                                Modifier.fillMaxWidth().padding(top = if (isPast && !timelineMode) 6.dp else 0.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                if (!isPast && !allComplete) Row(
-                                    Modifier.fillMaxWidth(),
+                                    Modifier.fillMaxWidth().padding(top = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        "Overdue ${overdue.size} ↗",
-                                        Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Overdue") },
-                                        color = if (overdue.isEmpty()) Muted else RailRed,
-                                        fontFamily = PlexMonoFamily,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Text(
-                                        "Waiting room ${waiting.size} ↗",
-                                        Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Waiting room") },
-                                        color = Muted,
-                                        fontFamily = PlexMonoFamily,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                    Text(
-                                        "+ Quick capture",
-                                        Modifier.padding(vertical = 8.dp).appHapticClickable { quickCapture = true },
-                                        color = Ink,
-                                        fontFamily = PlexMonoFamily,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
+                                    ThemedBackButton("Plan day ↗", { sheet = "Budget" })
+                                    if (overBy > 0) {
+                                        Text("${overBy}m over budget",
+                                            Modifier.appHapticClickable { sheet = "Budget" }.padding(vertical = 8.dp),
+                                            color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                                    }
                                 }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Spacer(Modifier.weight(1f))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
-                                        if (timelineMode) ThreadIconCompact(
-                                            if (timelineExpanded) "Collapse timeline" else "Expand timeline",
-                                            if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore
-                                        ) { timelineExpanded = !timelineExpanded }
-                                        ThreadIconCompact(
-                                            if (timelineMode) "Switch to list" else "Switch to calendar timeline",
-                                            if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth
-                                        ) {
-                                            timelineMode = !timelineMode
-                                            prefs.edit().putBoolean("timelineMode", timelineMode).apply()
+                            }
+                            item {
+                                // Calendar already gets a 6 dp gap from the list's item spacing.
+                                Column(
+                                    Modifier.fillMaxWidth().padding(top = if (isPast && !timelineMode) 6.dp else 0.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (!isPast && !allComplete) Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            "Overdue ${overdue.size} ↗",
+                                            Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Overdue") },
+                                            color = if (overdue.isEmpty()) Muted else RailRed,
+                                            fontFamily = PlexMonoFamily,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Text(
+                                            "Waiting room ${waiting.size} ↗",
+                                            Modifier.padding(vertical = 8.dp).appHapticClickable { visit("Waiting room") },
+                                            color = Muted,
+                                            fontFamily = PlexMonoFamily,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Text(
+                                            "+ Quick capture",
+                                            Modifier.padding(vertical = 8.dp).appHapticClickable { quickCapture = true },
+                                            color = Ink,
+                                            fontFamily = PlexMonoFamily,
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(Modifier.weight(1f))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            ThreadIconCompact("Search", Icons.Outlined.Search) { visit("Search") }
+                                            if (timelineMode) ThreadIconCompact(
+                                                if (timelineExpanded) "Collapse timeline" else "Expand timeline",
+                                                if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore
+                                            ) { timelineExpanded = !timelineExpanded }
+                                            ThreadIconCompact(
+                                                if (timelineMode) "Switch to list" else "Switch to calendar timeline",
+                                                if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth
+                                            ) {
+                                                timelineMode = !timelineMode
+                                                prefs.edit().putBoolean("timelineMode", timelineMode).apply()
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                        item { Spacer(Modifier.height(2.dp)) }
-                        if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
-                        val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
-                            val linked = taskNotes[entry.task.id].orEmpty()
-                            val focused = !isPast && timer.taskId == entry.task.id
-                            val elapsed = timer.elapsed(now)
-                            ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
-                                { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
-                                { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
-                                { visit("Energy/${entry.task.id}") }, { complete(entry) },
-                                reorder = if (isPast) null else ({ direction -> movePriority(entry, direction) }),
-                                timeLabel = timeLabel, drawRail = drawRail,
-                                focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-                                focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
-                                focusPaused = focused && timer.deadline == 0L,
-                                railStartsAtDot = first,
-                                pastDone = if (isPast) entry.task.id in historicalIds else null)
-                        }
-                        if (isPast && historicalRows.isEmpty()) item {
-                            BodyCaption(
-                                "No tasks were scheduled or completed on this date.",
-                                Modifier.padding(vertical = 12.dp)
-                            )
-                        }
-                        if (timelineMode) item {
-                            HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds) { entry, timeLabel, drawRail ->
-                                taskRow(entry, timeLabel, drawRail, false)
+                            item { Spacer(Modifier.height(2.dp)) }
+                            if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
+                            val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
+                                val linked = taskNotes[entry.task.id].orEmpty()
+                                val focused = !isPast && timer.taskId == entry.task.id
+                                val elapsed = timer.elapsed(now)
+                                ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
+                                    { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
+                                    { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
+                                    { visit("Energy/${entry.task.id}") }, { complete(entry) },
+                                    reorder = if (isPast) null else ({ direction -> movePriority(entry, direction) }),
+                                    timeLabel = timeLabel, drawRail = drawRail,
+                                    focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
+                                    focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
+                                    focusPaused = focused && timer.deadline == 0L,
+                                    railStartsAtDot = first,
+                                    pastDone = if (isPast) entry.task.id in historicalIds else null)
                             }
-                        } else if (isPast) {
-                            itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
-                                taskRow(entry, entry.task.startTime ?: "ANYTIME", true, index == 0)
+                            if (isPast && historicalRows.isEmpty()) item {
+                                BodyCaption(
+                                    "No tasks were scheduled or completed on this date.",
+                                    Modifier.padding(vertical = 12.dp)
+                                )
                             }
-                        } else if (pending.isNotEmpty()) {
-                            itemsIndexed(pending, key = { _, entry -> entry.task.id }) { _, entry ->
-                                Box(Modifier.animateItem()) { row(entry) }
+                            if (timelineMode) item {
+                                HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds) { entry, timeLabel, drawRail ->
+                                    taskRow(entry, timeLabel, drawRail, false)
+                                }
+                            } else if (isPast) {
+                                itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
+                                    taskRow(entry, entry.task.startTime ?: "ANYTIME", true, index == 0)
+                                }
+                            } else if (pending.isNotEmpty()) {
+                                itemsIndexed(pending, key = { _, entry -> entry.task.id }) { _, entry ->
+                                    Box(Modifier.animateItem()) { row(entry) }
+                                }
+                            }
+                            if (!isPast && pending.isEmpty() && !allComplete) item {
+                                Heading("Room for something new.")
+                                Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
+                                    visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
+                                }
+                            }
+                            if (!isPast && trailCount > 0 && !allComplete) item {
+                                Record(
+                                    "✓  $trailCount completed ${if (trailCount == 1) "task" else "tasks"}",
+                                    "Open Done Trail ↗"
+                                ) { visit("Done Trail") }
                             }
                         }
-                        if (!isPast && pending.isEmpty() && !allComplete) item {
-                            Heading("Room for something new.")
-                            Command(if (done > 0) "Look at tomorrow →" else "Plan from the waiting room") {
-                                visit(if (done > 0) "Timeline/${selectedDay.plusDays(1)}" else "Waiting room")
+                        "Focus", "Energy" -> item {
+                            if (item != null) FocusDeck(
+                                item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
+                                taskNotes[item.task.id].orEmpty(), Modifier.fillParentMaxHeight(),
+                                details = { visit("Task/$id") }, openNote = { visit("Note/$it") },
+                                chooseLayout = mainViewModel::updateFocusLayoutPreference, back = back
+                            ) else {
+                                ThemedBackButton("← BACK", back)
+                                Caption("Task unavailable")
                             }
                         }
-                        if (!isPast && trailCount > 0 && !allComplete) item {
-                            Record(
-                                "✓  $trailCount completed ${if (trailCount == 1) "task" else "tasks"}",
-                                "Open Done Trail ↗"
-                            ) { visit("Done Trail") }
+                        "Waiting room", "Overdue" -> {
+                            taskQueue(kind == "Overdue", if (kind == "Overdue") overdue else waiting,
+                                queueQuery, { queueQuery = it }, queueSort, { queueSort = it }, queueProject, { queueProject = it },
+                                queuePriority, { queuePriority = it }, plan::estimateOrNull, visit, today) { entry, date ->
+                                val task = entry.task
+                                val span = runCatching {
+                                    java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate))
+                                }.getOrNull()
+                                mainViewModel.rescheduleTask(task.id, date.toString(), span?.let { date.plusDays(it).toString() })
+                            }
                         }
-                    }
-                    "Focus", "Energy" -> item {
-                        if (item != null) FocusDeck(
-                            item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
-                            taskNotes[item.task.id].orEmpty(), Modifier.fillParentMaxHeight(),
-                            details = { visit("Task/$id") }, openNote = { visit("Note/$it") },
-                            chooseLayout = mainViewModel::updateFocusLayoutPreference, back = back
-                        ) else {
-                            ThemedBackButton("← BACK", back)
-                            Caption("Task unavailable")
-                        }
-                    }
-                    "Waiting room", "Overdue" -> {
-                        taskQueue(kind == "Overdue", if (kind == "Overdue") overdue else waiting,
-                            queueQuery, { queueQuery = it }, queueSort, { queueSort = it }, queueProject, { queueProject = it },
-                            queuePriority, { queuePriority = it }, plan::estimateOrNull, visit, today) { entry, date ->
-                            val task = entry.task
-                            val span = runCatching {
-                                java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate))
-                            }.getOrNull()
-                            mainViewModel.rescheduleTask(task.id, date.toString(), span?.let { date.plusDays(it).toString() })
-                        }
-                    }
-                    "Done Trail" -> {
-                        val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
-                            val task = entry.task
-                            if (task.status != "Done") return@mapNotNullTo null
-                            (task.completedAt ?: plan.completedAt(task.id))?.let {
-                                java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                            } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                        }
-                        if (completed.isNotEmpty()) markedDays.add(selectedDay)
-                        val rows = completed
-                        item {
-                            Column(Modifier.fillMaxWidth()) {
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    ThemedBackButton("← FINISH THE DAY", back)
-                                    val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM"))
+                        "Done Trail" -> {
+                            val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                                val task = entry.task
+                                if (task.status != "Done") return@mapNotNullTo null
+                                (task.completedAt ?: plan.completedAt(task.id))?.let {
+                                    java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                            }
+                            if (completed.isNotEmpty()) markedDays.add(selectedDay)
+                            val rows = completed
+                            item {
+                                Column(Modifier.fillMaxWidth()) {
                                     Row(
-                                        Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
-                                            .appHapticClickable {
-                                                openDoneTrailDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
-                                            }.padding(horizontal = 10.dp, vertical = 7.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(dateLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
-                                        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null,
-                                            modifier = Modifier.size(14.dp), tint = Ink)
+                                        ThemedBackButton("← FINISH THE DAY", back)
+                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM"))
+                                        Row(
+                                            Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+                                                .appHapticClickable {
+                                                    openDoneTrailDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
+                                                }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(dateLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null,
+                                                modifier = Modifier.size(14.dp), tint = Ink)
+                                        }
                                     }
-                                }
-                                Spacer(Modifier.height(16.dp))
-                                DayThreadHeading("Done Trail")
-                                Spacer(Modifier.height(4.dp))
-                                val countLabel = when (rows.size) {
-                                    0 -> "No tasks completed on this date."
-                                    1 -> "1 task completed."
-                                    else -> "${rows.size} tasks completed."
-                                }
-                                Text(countLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp)
-                                if (rows.isNotEmpty()) {
-                                    Text("Small steps, now behind you.", color = Muted,
-                                        fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
-                                }
-                                Spacer(Modifier.height(8.dp))
-                            }
-                        }
-                        if (rows.isNotEmpty()) item {
-                            HorizontalDivider(color = Muted.copy(alpha = 0.28f))
-                            Spacer(Modifier.height(10.dp))
-                            Column {
-                                rows.forEach { completedTask ->
-                                    val at = completedTask.task.completedAt?.let { millis ->
-                                        java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                            .format(DateTimeFormatter.ofPattern("HH:mm"))
-                                    } ?: "COMPLETED"
-                                    val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
-                                    val details = buildString {
-                                        append(completedTask.projectName ?: "Personal")
-                                        plan.estimateOrNull(completedTask.task.id)?.let { append(" · ${it}m") }
-                                        if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
+                                    Spacer(Modifier.height(16.dp))
+                                    DayThreadHeading("Done Trail")
+                                    Spacer(Modifier.height(4.dp))
+                                    val countLabel = when (rows.size) {
+                                        0 -> "No tasks completed on this date."
+                                        1 -> "1 task completed."
+                                        else -> "${rows.size} tasks completed."
                                     }
-                                    DoneTrailEntry(
-                                        at, completedTask.task.taskName, details,
-                                        { visit("Task/${completedTask.task.id}") },
-                                        { complete(completedTask) }
-                                    )
+                                    Text(countLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp)
+                                    if (rows.isNotEmpty()) {
+                                        Text("Small steps, now behind you.", color = Muted,
+                                            fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
+                                    }
+                                    Spacer(Modifier.height(8.dp))
                                 }
                             }
+                            if (rows.isNotEmpty()) item {
+                                HorizontalDivider(color = Muted.copy(alpha = 0.28f))
+                                Spacer(Modifier.height(10.dp))
+                                Column {
+                                    rows.forEach { completedTask ->
+                                        val at = completedTask.task.completedAt?.let { millis ->
+                                            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+                                                .format(DateTimeFormatter.ofPattern("HH:mm"))
+                                        } ?: "COMPLETED"
+                                        val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
+                                        val details = buildString {
+                                            append(completedTask.projectName ?: "Personal")
+                                            plan.estimateOrNull(completedTask.task.id)?.let { append(" · ${it}m") }
+                                            if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
+                                        }
+                                        DoneTrailEntry(
+                                            at, completedTask.task.taskName, details,
+                                            { visit("Task/${completedTask.task.id}") },
+                                            { complete(completedTask) }
+                                        )
+                                    }
+                                }
+                            }
                         }
+                        else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
+                            row, toggle, complete,
+                            if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
+                            mainViewModel, back, noteAccess)
                     }
-                    else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
-                        row, toggle, complete,
-                        if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
-                        mainViewModel, back, noteAccess)
+                }
+                if (kind == "Day thread") {
+                    SnackbarHost(
+                        hostState = undoHost,
+                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
+                    )
                 }
             }
         }

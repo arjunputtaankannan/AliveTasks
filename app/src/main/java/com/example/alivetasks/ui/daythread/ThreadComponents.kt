@@ -377,7 +377,7 @@ internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
 @Composable
 internal fun ThreadIconCompact(label: String, icon: ImageVector, action: () -> Unit) {
     Box(
-        Modifier.size(28.dp).appHapticClickable(onClick = action),
+        Modifier.size(48.dp).appHapticClickable(onClick = action),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(18.dp))
