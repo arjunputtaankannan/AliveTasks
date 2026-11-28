@@ -384,8 +384,32 @@ internal fun ThreadIconCompact(label: String, icon: ImageVector, action: () -> U
     }
 }
 
+internal val LocalThreadFeedback = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 @Composable
-internal fun ThreadTheme(content: @Composable () -> Unit) {
+internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    SnackbarHost(state, modifier) { message ->
+        val shape = RoundedCornerShape(14.dp)
+        val label = message.visuals.actionLabel
+        val action: (@Composable () -> Unit)? = label?.let {
+            { HapticTextButton(onClick = message::performAction) {
+                Text(it, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
+            } }
+        }
+        Snackbar(
+            modifier = Modifier.border(1.dp, FBorder, shape),
+            shape = shape,
+            containerColor = Tile,
+            contentColor = Ink,
+            action = action
+        ) {
+            Text(message.visuals.message, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+        }
+    }
+}
+
+@Composable
+internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> Unit) {
     val defaults = Typography()
     val typography = defaults.copy(
         displayLarge = defaults.displayLarge.copy(fontFamily = ManropeFamily),
@@ -409,6 +433,7 @@ internal fun ThreadTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, typography = typography) {
         CompositionLocalProvider(
             LocalContentColor provides Ink,
+            LocalThreadFeedback provides feedback,
             LocalTextStyle provides TextStyle(fontFamily = ManropeFamily, color = Ink, fontSize = 14.sp),
             content = content
         )

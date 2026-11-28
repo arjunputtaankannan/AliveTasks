@@ -440,11 +440,23 @@ internal fun DayThreadScreen(
             }
         }
     }
-    val undoHost = remember(kind, selectedDay) { SnackbarHostState() }
-    val activeUndoHost by rememberUpdatedState(undoHost)
-    val undoScope = rememberCoroutineScope()
-    DisposableEffect(undoHost) {
-        onDispose { undoHost.currentSnackbarData?.dismiss() }
+    val feedbackHost = remember { SnackbarHostState() }
+    val feedbackScope = rememberCoroutineScope()
+    val showFeedback: (String) -> Unit = { message ->
+        feedbackScope.launch {
+            // Leave an actionable Undo visible while an informational message waits its turn.
+            if (feedbackHost.currentSnackbarData?.visuals?.actionLabel == null) {
+                feedbackHost.currentSnackbarData?.dismiss()
+            }
+            feedbackHost.showSnackbar(message)
+        }
+    }
+    val undoContext = remember(kind, selectedDay) { Any() }
+    val activeUndoContext by rememberUpdatedState(undoContext)
+    DisposableEffect(undoContext) {
+        onDispose {
+            feedbackHost.currentSnackbarData?.let { if (it.visuals.actionLabel != null) it.dismiss() }
+        }
     }
     val complete: (TaskWithRelatedNames) -> Unit = { entry ->
         val task = entry.task
@@ -453,20 +465,17 @@ internal fun DayThreadScreen(
         if (kind == "Day thread" && markingDone) {
             mainViewModel.completeTaskWithUndo(task.id) { receipt ->
                 plan.recordCompletion(task.id, true)
-                if (activeUndoHost === undoHost) undoScope.launch {
-                    undoHost.currentSnackbarData?.dismiss()
-                    val result = undoHost.showSnackbar(
+                if (activeUndoContext === undoContext) feedbackScope.launch {
+                    feedbackHost.currentSnackbarData?.dismiss()
+                    val result = feedbackHost.showSnackbar(
                         message = "Task completed",
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        performHaptic()
                         mainViewModel.undoTaskCompletion(receipt) { restored ->
                             if (restored) plan.recordCompletion(task.id, false)
-                            else if (activeUndoHost === undoHost) undoScope.launch {
-                                undoHost.showSnackbar("Task changed. Couldn’t undo.")
-                            }
+                            else if (activeUndoContext === undoContext) showFeedback("Task changed. Couldn’t undo.")
                         }
                     }
                 }
@@ -507,7 +516,7 @@ internal fun DayThreadScreen(
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
-    ThreadTheme {
+    ThreadTheme(feedback = showFeedback) {
         ThemedDatePickerHost {
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
@@ -528,7 +537,7 @@ internal fun DayThreadScreen(
                     .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                     state = scroll,
                     contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 14.dp,
-                        bottom = if (undoHost.currentSnackbarData != null) 80.dp else 14.dp),
+                        bottom = if (feedbackHost.currentSnackbarData != null) 80.dp else 14.dp),
                     verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread" && !timelineMode) 0.dp else if (kind == "Day thread") 6.dp else 10.dp)) {
                     if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                         item {
@@ -871,12 +880,10 @@ internal fun DayThreadScreen(
                             mainViewModel, back, noteAccess)
                     }
                 }
-                if (kind == "Day thread") {
-                    SnackbarHost(
-                        hostState = undoHost,
-                        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
-                    )
-                }
+                ThreadFeedbackHost(
+                    state = feedbackHost,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
+                )
             }
         }
         }
@@ -919,7 +926,7 @@ internal fun DayThreadScreen(
                                 capturing = false
                                 if (saved) {
                                     resetCapture()
-                                    undoScope.launch { undoHost.showSnackbar("Task saved to Waiting Room") }
+                                    showFeedback("Task saved to Waiting Room")
                                 } else captureFailed = true
                             })
                         }

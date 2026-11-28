@@ -205,6 +205,7 @@ internal fun NoteDraftScreen(
     val scope = rememberCoroutineScope()
     val draft = remember(original?.id) { original ?: Note(title = "", content = "") }
     val context = LocalContext.current
+    val feedback = LocalThreadFeedback.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val grant = runCatching {
@@ -296,7 +297,7 @@ internal fun NoteDraftScreen(
                     }
                     saving = false
                     if (result.isSuccess) {
-                        android.widget.Toast.makeText(context, "Note saved", android.widget.Toast.LENGTH_SHORT).show()
+                        feedback("Note saved")
                         back()
                     } else error = "Could not save the note. Your edits are still here."
                 }

@@ -1046,7 +1046,7 @@ private fun TaskDraftScreen(
     var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: "Medium") }
     var startTime by rememberSaveable(original?.id) { mutableStateOf(original?.startTime.orEmpty()) }
     var estimate by rememberSaveable(original?.id) { mutableStateOf(original?.id?.let(plan::estimateOrNull)?.toString().orEmpty()) }
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val feedback = LocalThreadFeedback.current
     var saving by remember { mutableStateOf(false) }
     var editorVisible by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { editorVisible = false } }
@@ -1103,7 +1103,7 @@ private fun TaskDraftScreen(
                 saveFailed = !success
                 if (success) {
                     if (original != null && savedMinutes != null) plan.allocate(original.id, savedMinutes)
-                    android.widget.Toast.makeText(context, "Task saved", android.widget.Toast.LENGTH_SHORT).show()
+                    feedback("Task saved")
                     onSaved()
                 }
             }
