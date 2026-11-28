@@ -108,6 +108,20 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 }
 
 @Composable
+internal fun LibraryTrigger(onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+            .appHapticClickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+        Icon(Icons.Outlined.Layers, contentDescription = "Library", tint = Ink, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
 private fun LibraryCollectionRow(
     title: String,
     count: Int?,
@@ -147,36 +161,28 @@ internal fun LibraryQuickPanel(
 ) {
     Box(Modifier.fillMaxSize()) {
       Surface(
-        modifier = Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 26.dp)
-            .fillMaxWidth(0.88f).widthIn(max = 380.dp).heightIn(max = 700.dp).wrapContentHeight()
+        modifier = Modifier.align(Alignment.TopEnd).padding(top = 76.dp)
+            .widthIn(max = 380.dp).fillMaxWidth(0.85f).heightIn(max = 700.dp).wrapContentHeight()
             .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
         color = Paper,
         shape = RoundedCornerShape(22.dp),
         shadowElevation = 12.dp
       ) {
         Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
-            .padding(start = 22.dp, end = 18.dp, top = 16.dp, bottom = 20.dp)) {
+            .padding(start = 22.dp, end = 26.dp, top = 16.dp, bottom = 20.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Caption("YOUR SPACE")
-                    Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 28.sp, fontWeight = FontWeight.Medium)
-                }
-                HapticIconButton(onClick = close, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.Outlined.Close, "Close Library", tint = Ink)
-                }
+                Spacer(Modifier.weight(1f))
+                LibraryTrigger(close)
             }
-            Spacer(Modifier.height(6.dp))
-            Text("Everything you’ve kept, ready when you need it.", color = Muted,
-                fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(8.dp))
             LibrarySearchPrompt { open("Search") }
-            Spacer(Modifier.height(12.dp))
-            LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", Icons.Outlined.Checklist) { open("All tasks") }
-            LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", Icons.Outlined.Replay) { open("Habits") }
-            LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", Icons.Outlined.Layers) { open("Projects") }
-            LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", Icons.Outlined.EditNote) { open("Notes") }
-            Spacer(Modifier.height(10.dp))
-            LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings) { open("Settings") }
+            Spacer(Modifier.height(4.dp))
+            LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", Icons.Outlined.Checklist, compact = true) { open("All tasks") }
+            LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", Icons.Outlined.Replay, compact = true) { open("Habits") }
+            LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", Icons.Outlined.Layers, compact = true) { open("Projects") }
+            LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", Icons.Outlined.EditNote, compact = true) { open("Notes") }
+            Spacer(Modifier.height(4.dp))
+            LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true) { open("Settings") }
         }
       }
     }

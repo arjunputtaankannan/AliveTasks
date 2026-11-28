@@ -619,16 +619,7 @@ internal fun DayThreadScreen(
                                         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(Modifier.weight(1f))
-                                    Row(
-                                        Modifier.clip(headerChipShape).background(Tile)
-                                            .appHapticClickable { libraryPanelOpen = true }
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
-                                        Icon(Icons.Outlined.Layers, contentDescription = "Open Library", tint = Ink, modifier = Modifier.size(17.dp))
-                                    }
+                                    LibraryTrigger { libraryPanelOpen = !libraryPanelOpen }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
