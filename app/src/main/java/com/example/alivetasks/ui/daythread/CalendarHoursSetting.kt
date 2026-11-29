@@ -20,7 +20,8 @@ internal fun CalendarHoursSetting() {
 
     Caption("CALENDAR HOURS")
     Spacer(Modifier.height(8.dp))
-    FPrimaryButton("${calendarTime(start * 60)}–${if (end == 24) "24:00" else calendarTime(end * 60)}") {
+    val use24HourTime = LocalUse24HourTime.current
+    FPrimaryButton("${formatCalendarMinute(start * 60, use24HourTime)}–${formatCalendarMinute(end * 60, use24HourTime)}") {
         editing = true
     }
     if (editing) {

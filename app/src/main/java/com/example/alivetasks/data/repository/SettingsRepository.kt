@@ -27,6 +27,7 @@ class SettingsRepository @Inject constructor(
 
     companion object {
         private const val KEY_APP_THEME = "app_theme"
+        private const val KEY_USE_24_HOUR_TIME = "use_24_hour_time"
         private const val KEY_FOCUS_LAYOUT = "focus_layout"
         private const val KEY_ACCENT_COLOR_HEX = "accent_color_hex"
         private const val KEY_FILTER_START_DATE = "filter_start_date"
@@ -76,6 +77,9 @@ class SettingsRepository @Inject constructor(
         prefs.getString(KEY_APP_THEME, ThemePreference.SYSTEM.value) ?: ThemePreference.SYSTEM.value
     )
     val themePreferenceFlow: StateFlow<String> = _themePreferenceFlow.asStateFlow()
+    private val _use24HourTime = MutableStateFlow(prefs.getBoolean(KEY_USE_24_HOUR_TIME, true))
+    val use24HourTime = _use24HourTime.asStateFlow()
+
     private val _focusLayoutPreferenceFlow = MutableStateFlow(prefs.getString(KEY_FOCUS_LAYOUT, "D3_D4") ?: "D3_D4")
     val focusLayoutPreferenceFlow: StateFlow<String> = _focusLayoutPreferenceFlow.asStateFlow()
 
@@ -259,6 +263,11 @@ class SettingsRepository @Inject constructor(
     suspend fun updateThemePreference(themePreference: String) {
         prefs.edit().putString(KEY_APP_THEME, themePreference).apply()
         _themePreferenceFlow.value = themePreference
+    }
+
+    fun updateTimeFormat(use24HourTime: Boolean) {
+        prefs.edit().putBoolean(KEY_USE_24_HOUR_TIME, use24HourTime).apply()
+        _use24HourTime.value = use24HourTime
     }
 
     suspend fun updateFocusLayoutPreference(layout: String) {

@@ -183,20 +183,22 @@ internal fun taskDuration(task: Task, fallback: Int): Int {
     return (if (scheduled > 0) scheduled else fallback).coerceIn(1, 1439)
 }
 
-internal fun taskScheduleLabel(task: Task, estimate: Int?, durationOverride: Int? = null): String {
+@Composable
+internal fun taskScheduleLabel(task: Task, estimate: Int?): String {
+    val use24HourTime = LocalUse24HourTime.current
     val start = parseThreadTime(task.startTime)
     val end = parseThreadTime(task.endTime)?.takeIf { start != null && it > start }
     val endDate = task.dueEndDate
     if (endDate != null && endDate != task.dueStartDate) {
-        val from = listOfNotNull(task.dueStartDate?.let { shortDate(it) }, start?.toString()).joinToString(" ")
-        val until = listOfNotNull(shortDate(endDate), parseThreadTime(task.endTime)?.toString()).joinToString(" ")
+        val from = listOfNotNull(task.dueStartDate?.let { shortDate(it) }, start?.formatThreadTime(use24HourTime)).joinToString(" ")
+        val until = listOfNotNull(shortDate(endDate), parseThreadTime(task.endTime)?.formatThreadTime(use24HourTime)).joinToString(" ")
         return "$from → $until"
     }
-    val duration = durationOverride ?: end?.let { java.time.Duration.between(start, it).toMinutes().toInt() } ?: estimate
+    val duration = end?.let { java.time.Duration.between(start, it).toMinutes().toInt() } ?: estimate
     val time = when {
         start == null -> "Anytime"
-        end != null -> "$start–$end"
-        else -> start.toString()
+        end != null -> "${start.formatThreadTime(use24HourTime)}–${end.formatThreadTime(use24HourTime)}"
+        else -> start.formatThreadTime(use24HourTime)
     }
     return "$time · " + (duration?.let { "$it min" } ?: "Set duration")
 }
@@ -251,6 +253,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
             containerColor = Paper
         )
     }
+    val scheduleLabel = if (showSchedule) taskScheduleLabel(task, estimate) else null
     Surface(color = Tile, shape = RoundedCornerShape(9.dp)) {
         Row(
             Modifier.then(if (showSchedule) Modifier else Modifier.pointerInput(task.id, duration, maxDuration) {
@@ -269,7 +272,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
                     preview = (duration + (dy / 24.dp.toPx()).roundToInt() * 15).coerceIn(MinTaskDuration, maxDuration)
                 }
             }).heightIn(min = if (showSchedule) 48.dp else TaskActionHeight)
-                .semantics { contentDescription = if (showSchedule) "Edit schedule, ${taskScheduleLabel(task, estimate)}" else if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
+                .semantics { contentDescription = if (scheduleLabel != null) "Edit schedule, $scheduleLabel" else if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
                 .appHapticClickable(role = Role.Button) {
                     startInput = start?.toString().orEmpty()
                     minutes = if (hasDuration) duration.toString() else ""
@@ -279,7 +282,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
             horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(if (showSchedule) Icons.Outlined.Schedule else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
-            Text(if (showSchedule) taskScheduleLabel(task, estimate) else if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
+            Text(scheduleLabel ?: if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
         }
     }
 }

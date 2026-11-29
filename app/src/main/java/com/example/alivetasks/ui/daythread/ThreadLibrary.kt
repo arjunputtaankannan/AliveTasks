@@ -248,6 +248,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
         }
         Spacer(Modifier.height(20.dp))
+        Caption("TIME FORMAT")
+        Spacer(Modifier.height(8.dp))
+        val use24HourTime = LocalUse24HourTime.current
+        LibraryTabs(listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
+            vm.updateTimeFormat(it == "24-hour")
+        }
+        Spacer(Modifier.height(20.dp))
         CalendarHoursSetting()
         Spacer(Modifier.height(20.dp))
         Caption("INTERACTION")
@@ -689,7 +696,8 @@ private fun TaskDetailScreen(
     }.sortedWith(compareBy({ plan.order.indexOf(it.task.id).let { index -> if (index < 0) Int.MAX_VALUE else index } }, { it.task.startTime ?: "24:00" }))
     val isEssential = scheduled.firstOrNull()?.task?.id == task.id
     val dateLabel = task.dueStartDate?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(it) } ?: "WAITING ROOM"
-    val eyebrow = listOfNotNull(dateLabel, task.startTime, if (isEssential) "ESSENTIAL" else null).joinToString(" · ").uppercase()
+    val startLabel = parseThreadTime(task.startTime)?.formatThreadTime(LocalUse24HourTime.current)
+    val eyebrow = listOfNotNull(dateLabel, startLabel, if (isEssential) "ESSENTIAL" else null).joinToString(" · ").uppercase()
     val linked = notes.filter { task.id in it.note.links() }
     val focusActive = timer.taskId == task.id
 
@@ -720,7 +728,7 @@ private fun TaskDetailScreen(
         }
     }
     Spacer(Modifier.height(12.dp))
-    FDetailField("SCHEDULE", listOfNotNull(task.dueStartDate?.let(::shortDate), task.startTime).joinToString(" · ").ifBlank { "Unscheduled" }) { visit("Edit task/${task.id}") }
+    FDetailField("SCHEDULE", listOfNotNull(task.dueStartDate?.let(::shortDate), startLabel).joinToString(" · ").ifBlank { "Unscheduled" }) { visit("Edit task/${task.id}") }
     FDetailField("ESTIMATE", plan.estimateOrNull(task.id)?.let { "$it minutes" } ?: "Add estimate") { visit("Edit task/${task.id}") }
     FDetailField("PRIORITY", if (isEssential) "Today’s essential" else "${task.priority} priority") { visit("Edit task/${task.id}") }
     task.taskDescription?.takeIf(String::isNotBlank)?.let {

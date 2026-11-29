@@ -26,11 +26,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
-import java.time.LocalTime
+import java.time.ZonedDateTime
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -42,17 +44,20 @@ private val CalendarHourLabelHeight = 22.dp
 private val CalendarHourMarker = CalendarHourLabelHeight / 2
 private val CalendarGutter = 52.dp
 private val CalendarRail = 20.dp
-private val CalendarContentStart = CalendarGutter + CalendarRail + 12.dp
 private val CalendarBlockShape = RoundedCornerShape(8.dp)
-
-internal fun calendarTime(minute: Int): String = if (minute == 1440) "24:00" else LocalTime.ofSecondOfDay(minute.coerceIn(0, 1439) * 60L).toString()
 
 private data class CalendarTask(
     val entry: TaskWithRelatedNames, val range: IntRange, val lane: Int, val visualEnd: Int
 )
 
-private fun rangeLabel(range: IntRange) =
-    "${calendarTime(range.first)}–${calendarTime(range.last)} · ${range.last - range.first} min"
+@Composable
+private fun rangeTime(range: IntRange): String {
+    val use24HourTime = LocalUse24HourTime.current
+    return "${formatCalendarMinute(range.first, use24HourTime)}–${formatCalendarMinute(range.last, use24HourTime)}"
+}
+
+@Composable
+private fun rangeLabel(range: IntRange) = "${rangeTime(range)} · ${range.last - range.first} min"
 
 @Composable
 internal fun FixedDayTimeline(
@@ -70,6 +75,8 @@ internal fun FixedDayTimeline(
     onCreate: (String, IntRange, (Boolean) -> Unit) -> Unit,
     anytimeRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit
 ) {
+    val gutter = if (LocalUse24HourTime.current) CalendarGutter else 62.dp
+    val contentStart = gutter + CalendarRail + 12.dp
     val hourHeight = if (expanded) 108.dp else 54.dp
     val minimumVisualMinutes = kotlin.math.ceil(CalendarTouchMinimum / hourHeight * 60).toInt()
     val anytime = tasks.filter { parseThreadTime(it.task.startTime) == null }
@@ -123,12 +130,12 @@ internal fun FixedDayTimeline(
     var saveFailed by remember(drag) { mutableStateOf(false) }
     BackHandler(draft != null && !editing) { draft = null }
     if (anytime.isNotEmpty()) Row {
-        Caption("Anytime", Modifier.width(CalendarGutter))
+        Caption("Anytime", Modifier.width(gutter))
         Column(Modifier.weight(1f)) { anytime.forEachIndexed { i, entry -> anytimeRow(entry, i == 0) } }
     }
-    val tapGrid = if (!editable) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight) {
+    val tapGrid = if (!editable) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight, contentStart) {
         detectTapGestures { point ->
-            if (point.x >= CalendarContentStart.toPx()) {
+            if (point.x >= contentStart.toPx()) {
                 val start = (firstMinute + ((point.y - CalendarHourMarker.toPx()) / hourHeight.toPx() * 4).toInt() * 15)
                     .coerceIn(firstMinute, lastMinute - 30)
                 draft = start..(start + 30)
@@ -137,11 +144,11 @@ internal fun FixedDayTimeline(
         }
     }
     BoxWithConstraints(Modifier.fillMaxWidth().height(hourHeight * (lastHour - firstHour + 1) + CalendarTouchMinimum + CalendarHourMarker).then(tapGrid)) {
-        val usableWidth = (maxWidth - CalendarContentStart).coerceAtLeast(1.dp)
+        val usableWidth = (maxWidth - contentStart).coerceAtLeast(1.dp)
         val rail = IdleRail
         val paper = Paper
         val colors = scheduled.map { calendarTaskColor(it.entry.task) }
-        Canvas(Modifier.offset(x = CalendarGutter).width(CalendarRail).fillMaxHeight()) {
+        Canvas(Modifier.offset(x = gutter).width(CalendarRail).fillMaxHeight()) {
             val x = center.x
             val dotOffset = CalendarHourMarker.toPx()
             fun marker(minute: Int) = Offset(x, ((minute - firstMinute) * hourHeight.toPx() / 60 + dotOffset)
@@ -176,10 +183,7 @@ internal fun FixedDayTimeline(
             Row(Modifier.offset(y = hourHeight * (hour - firstHour))
                 .fillMaxWidth().height(hourHeight)
                 .onGloballyPositioned { drag.hours[hour] = Rect(it.positionInRoot() + Offset(0f, markerInset), Size(it.size.width.toFloat(), it.size.height.toFloat())) }) {
-                Box(Modifier.width(CalendarGutter).height(CalendarHourLabelHeight),
-                    contentAlignment = Alignment.CenterStart) {
-                    Caption(calendarTime(hour * 60))
-                }
+                Spacer(Modifier.width(gutter))
                 Canvas(Modifier.weight(1f).fillMaxHeight()) {
                     val y = CalendarHourMarker.toPx()
                     drawLine(rail.copy(alpha = 0.30f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
@@ -193,7 +197,7 @@ internal fun FixedDayTimeline(
             val laneWidth = usableWidth / laneCount
             val blockHeight = maxOf(CalendarBlockMinimum, hourHeight * ((event.range.last - event.range.first) / 60f))
             key(task.id) {
-                Box(Modifier.offset(x = CalendarContentStart + laneWidth * event.lane,
+                Box(Modifier.offset(x = contentStart + laneWidth * event.lane,
                     y = CalendarHourMarker + hourHeight * ((event.range.first - firstMinute) / 60f))
                     .width(laneWidth).height(maxOf(CalendarTouchMinimum, blockHeight))
                     .padding(horizontal = 2.dp).clip(CalendarBlockShape)) {
@@ -206,16 +210,17 @@ internal fun FixedDayTimeline(
                 }
             }
         }
+        CalendarTimeLabels(day, firstHour..lastHour, hourHeight, gutter)
         val moving = drag.active
         if (moving != null) {
             val duration = taskDuration(moving, estimate(moving.id)).coerceAtLeast(MinTaskDuration)
             val start = drag.timelineMinute(drag.point, duration)
             if (start != null && start >= firstMinute) {
-                CalendarSelection(start..minOf(1439, start + duration), firstMinute, hourHeight, preview = true,
+                CalendarSelection(start..minOf(1439, start + duration), firstMinute, hourHeight, contentStart, preview = true,
                     title = moving.taskName)
             }
         } else draft?.let { range ->
-            CalendarSelection(range, firstMinute, hourHeight, preview = false, onEdit = { editing = true },
+            CalendarSelection(range, firstMinute, hourHeight, contentStart, preview = false, onEdit = { editing = true },
                 resizeStart = { delta -> draft?.let { draft = (it.first + delta).coerceIn(firstMinute, it.last - MinTaskDuration)..it.last } },
                 resizeEnd = { delta -> draft?.let { draft = it.first..(it.last + delta).coerceIn(it.first + MinTaskDuration, lastMinute) } })
         }
@@ -260,8 +265,9 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
     val tint = calendarTaskColor(task)
     val done = task.status == "Done"
     val compact = blockHeight < 40.dp
+    val label = rangeLabel(range)
     Box(Modifier.fillMaxSize()
-        .semantics { contentDescription = rangeLabel(range) }
+        .semantics { contentDescription = label }
         .appHapticClickable(onClick = open)) {
         Row(
             Modifier.fillMaxWidth().height(blockHeight)
@@ -273,14 +279,14 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
                 Text(task.taskName, Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
                     color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1)
                 Spacer(Modifier.width(6.dp))
-                Text("${calendarTime(range.first)}–${calendarTime(range.last)}",
-                    Modifier.weight(0.65f, fill = false), color = Muted, fontSize = 10.sp,
+                Text(rangeTime(range),
+                    Modifier.weight(0.85f, fill = false).basicMarquee(), color = Muted, fontSize = 10.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Column(Modifier.weight(1f).padding(top = 3.dp)) {
                     Text(task.taskName, Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
                         color = Ink, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
-                    Text(rangeLabel(range), color = Muted, fontSize = 10.sp,
+                    Text(label, Modifier.basicMarquee(), color = Muted, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
@@ -301,12 +307,12 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
 
 @Composable
 private fun CalendarSelection(
-    range: IntRange, firstMinute: Int, hourHeight: androidx.compose.ui.unit.Dp, preview: Boolean, title: String? = null,
+    range: IntRange, firstMinute: Int, hourHeight: Dp, contentStart: Dp, preview: Boolean, title: String? = null,
     onEdit: () -> Unit = {}, resizeStart: (Int) -> Unit = {}, resizeEnd: (Int) -> Unit = {}
 ) {
     val height = hourHeight * ((range.last - range.first) / 60f)
     Box(Modifier.fillMaxWidth().offset(y = CalendarHourMarker + hourHeight * ((range.first - firstMinute) / 60f))
-        .padding(start = CalendarContentStart + 2.dp, end = 2.dp)
+        .padding(start = contentStart + 2.dp, end = 2.dp)
         .height(if (preview) maxOf(height, CalendarBlockMinimum) else height)) {
         Box(Modifier.fillMaxWidth().height(height)
             .background(Accent.copy(alpha = 0.22f), CalendarBlockShape)
@@ -343,5 +349,55 @@ private fun CalendarResizeHandle(label: String, modifier: Modifier, edge: Alignm
         }
     }, contentAlignment = edge) {
         Box(Modifier.width(18.dp).height(5.dp).background(Accent, CircleShape))
+    }
+}
+
+
+@Composable
+private fun CalendarTimeLabels(day: LocalDate, hours: IntRange, hourHeight: Dp, gutter: Dp) {
+    val use24HourTime = LocalUse24HourTime.current
+    val currentTime = if (day == LocalDate.now()) {
+        val time by produceState(ZonedDateTime.now(), day) {
+            while (true) {
+                val now = ZonedDateTime.now()
+                value = now
+                delay(60_000L - Math.floorMod(now.toInstant().toEpochMilli(), 60_000L))
+            }
+        }
+        time.takeIf { it.toLocalDate() == day && it.hour in hours }
+    } else null
+    val currentMinute = currentTime?.let { it.hour * 60 + it.minute }
+    val markerY = currentMinute?.let { CalendarHourMarker + hourHeight * ((it - hours.first * 60) / 60f) }
+
+    for (hour in hours) {
+        val top = hourHeight * (hour - hours.first)
+        val center = top + CalendarHourMarker
+        if (markerY == null || markerY >= center + CalendarHourLabelHeight ||
+            markerY <= center - CalendarHourLabelHeight) {
+            Box(Modifier.offset(y = top).width(gutter).height(CalendarHourLabelHeight),
+                contentAlignment = Alignment.CenterStart) {
+                Caption(formatCalendarMinute(hour * 60, use24HourTime))
+            }
+        }
+    }
+
+    if (currentMinute != null && markerY != null) {
+        val label = formatCalendarMinute(currentMinute, use24HourTime)
+        val tint = RailRed
+        Canvas(Modifier.fillMaxWidth().height(10.dp).offset(y = markerY - 5.dp)) {
+            val x = (gutter + CalendarRail / 2).toPx()
+            val y = center.y
+            drawLine(tint, Offset(x, y), Offset(size.width, y), 1.dp.toPx())
+            drawCircle(tint, 3.dp.toPx(), Offset(x, y))
+        }
+        Box(
+            Modifier.offset(y = markerY - CalendarHourLabelHeight / 2)
+                .width(gutter).height(CalendarHourLabelHeight),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Text(label, Modifier.background(Paper)
+                .semantics { contentDescription = "Current time $label" },
+                color = tint, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+        }
     }
 }

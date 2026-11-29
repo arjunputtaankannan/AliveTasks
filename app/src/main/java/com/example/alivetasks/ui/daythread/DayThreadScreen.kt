@@ -881,7 +881,7 @@ internal fun DayThreadScreen(
                                         mainViewModel.createTask(
                                             name = name, description = null, startDate = selectedDay.toString(),
                                             endDate = null, projectId = null, priority = null,
-                                            startTime = calendarTime(range.first), endTime = calendarTime(range.last)
+                                            startTime = formatCalendarMinute(range.first, true), endTime = formatCalendarMinute(range.last, true)
                                         ) { saved ->
                                             if (saved) showFeedback("Scheduled task added")
                                             result(saved)
@@ -898,14 +898,14 @@ internal fun DayThreadScreen(
                                 }
                             } else if (isPast) {
                                 itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
-                                    taskRow(entry, entry.task.startTime ?: "ANYTIME", true, index == 0)
+                                    taskRow(entry, parseThreadTime(entry.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME", true, index == 0)
                                 }
                             } else if (pending.isNotEmpty()) {
                                 itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }) { _, entry ->
                                     Box(Modifier.animateItem()) {
                                         DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
                                             move = ::previewTaskOrder) {
-                                            taskRow(entry, entry.task.startTime ?: "ANYTIME", true,
+                                            taskRow(entry, parseThreadTime(entry.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME", true,
                                                 displayedPending.firstOrNull()?.task?.id == entry.task.id)
                                         }
                                     }
@@ -999,11 +999,12 @@ internal fun DayThreadScreen(
                             if (rows.isNotEmpty()) item {
                                 HorizontalDivider(color = Muted.copy(alpha = 0.28f))
                                 Spacer(Modifier.height(10.dp))
+                                val use24HourTime = LocalUse24HourTime.current
                                 Column {
                                     rows.forEach { completedTask ->
                                         val at = completedTask.task.completedAt?.let { millis ->
                                             java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                                .format(DateTimeFormatter.ofPattern("HH:mm"))
+                                                .toLocalTime().formatThreadTime(use24HourTime)
                                         } ?: "COMPLETED"
                                         val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
                                         val details = buildString {

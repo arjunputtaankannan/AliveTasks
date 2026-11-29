@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.alivetasks.reminder.TaskReminderReceiver
 import com.example.alivetasks.ui.daythread.DayThreadScreen
+import com.example.alivetasks.ui.daythread.LocalUse24HourTime
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.QuickActionWidgetProvider
 import com.example.alivetasks.widget.TaskWidgetProvider
@@ -42,13 +44,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
             AliveTasksTheme(themePreferenceString = themePreference) {
-                DayThreadScreen(
-                    mainViewModel = mainViewModel,
-                    externalAction = initialAction,
-                    onExternalActionHandled = { initialAction = null },
-                    incomingShare = incomingShare,
-                    onIncomingShareHandled = { incomingShare = null }
-                )
+                val use24HourTime by mainViewModel.use24HourTime.collectAsStateWithLifecycle()
+                CompositionLocalProvider(LocalUse24HourTime provides use24HourTime) {
+                    DayThreadScreen(
+                        mainViewModel = mainViewModel,
+                        externalAction = initialAction,
+                        onExternalActionHandled = { initialAction = null },
+                        incomingShare = incomingShare,
+                        onIncomingShareHandled = { incomingShare = null }
+                    )
+                }
             }
         }
     }

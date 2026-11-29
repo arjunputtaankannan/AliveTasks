@@ -36,6 +36,7 @@ internal fun ListScheduleButton(
     estimate: Int?,
     onSave: (LocalDate, LocalDate, LocalTime?, LocalTime?, String) -> Unit
 ) {
+    val use24HourTime = LocalUse24HourTime.current
     var editing by remember(task.id) { mutableStateOf(false) }
     var date by remember(task.id) { mutableStateOf(selectedDay) }
     var endDate by remember(task.id) { mutableStateOf(selectedDay) }
@@ -71,7 +72,7 @@ internal fun ListScheduleButton(
         val field = checkNotNull(timeField)
         val initial = if (field == "Start") start ?: LocalTime.of(9, 0)
             else end ?: start?.plusMinutes((estimate ?: 30).toLong()) ?: LocalTime.of(9, 30)
-        val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
+        val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = use24HourTime)
         AlertDialog(
             onDismissRequest = { timeField = null },
             title = { Text("$field time") },
@@ -116,13 +117,13 @@ internal fun ListScheduleButton(
                             Text("Set time", Modifier.weight(1f).appHapticClickable { timeField = "Start" }
                                 .padding(vertical = 10.dp), color = Ink)
                         } else {
-                            Text(from?.toString() ?: "Start",
+                            Text(from?.formatThreadTime(use24HourTime) ?: "Start",
                                 Modifier.appHapticClickable { timeField = "Start" }.padding(vertical = 10.dp),
-                                color = Accent, maxLines = 1)
+                                color = Accent, fontSize = 12.sp, maxLines = 1)
                             Text(" – ", color = Muted, maxLines = 1)
-                            Text(until?.toString() ?: "End",
+                            Text(until?.formatThreadTime(use24HourTime) ?: "End",
                                 Modifier.appHapticClickable { timeField = "End" }.padding(vertical = 10.dp),
-                                color = Accent, maxLines = 1)
+                                color = Accent, fontSize = 12.sp, maxLines = 1)
                             if (valid && minutes != null) {
                                 val hours = minutes / 60
                                 val rest = minutes % 60

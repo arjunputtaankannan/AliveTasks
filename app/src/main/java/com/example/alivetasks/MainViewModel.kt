@@ -350,6 +350,8 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    val use24HourTime = settingsRepository.use24HourTime
+
     val focusLayoutPreference: StateFlow<String> = settingsRepository.focusLayoutPreferenceFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), "D3_D4")
 
@@ -992,6 +994,8 @@ class MainViewModel @Inject constructor(
             settingsRepository.updateThemePreference(themeValue)
         }
     }
+
+    fun updateTimeFormat(use24HourTime: Boolean) = settingsRepository.updateTimeFormat(use24HourTime)
 
     fun updateFocusLayoutPreference(layout: String) {
         viewModelScope.launch { settingsRepository.updateFocusLayoutPreference(layout) }
