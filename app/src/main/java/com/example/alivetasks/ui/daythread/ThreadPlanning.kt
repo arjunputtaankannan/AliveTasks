@@ -527,10 +527,10 @@ internal fun HourlyTimeline(
                         val tint = colors[index]
                         val startY = (y(span.start) + (TaskMetadataHeight / 2 - 6.5.dp).toPx()).coerceAtMost(y(span.end))
                         drawLine(tint, Offset(x, startY), Offset(x, y(span.end)), 2.dp.toPx())
-                        drawCircle(tint, 2.5.dp.toPx(), Offset(x, y(span.end)))
                     }
                     for (hour in group) {
                         val minute = hour * 60
+                        if (entries.any { it.start == minute }) continue
                         val active = entries.indexOfFirst { it.start <= minute && minute < it.end }
                         val tint = colors.getOrElse(active) { idleColor }
                         drawCircle(tint, 5.5.dp.toPx(), Offset(x, y(minute)))
