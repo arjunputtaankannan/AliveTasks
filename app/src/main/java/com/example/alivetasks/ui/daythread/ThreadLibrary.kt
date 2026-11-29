@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -116,10 +117,11 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 internal val LibraryButtonHeight = 31.dp
 
 @Composable
-internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun LibraryTrigger(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     Row(
         modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(12.dp)).background(Tile)
-            .appHapticClickable(onClick = onClick)
+            .then(if (onClick == null) Modifier.graphicsLayer { alpha = 0f }
+                .clearAndSetSemantics {} else Modifier.appHapticClickable(onClick = onClick))
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)

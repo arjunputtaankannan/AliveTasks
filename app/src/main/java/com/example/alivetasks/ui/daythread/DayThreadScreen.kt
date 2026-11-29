@@ -413,6 +413,8 @@ internal fun DayThreadScreen(
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
     var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
     var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
+    var libraryTapCount by remember { mutableIntStateOf(0) }
+    var lastLibraryTap by remember { mutableLongStateOf(0L) }
     var libraryTriggerTopPx by remember { mutableFloatStateOf(0f) }
     val screen = stack.last()
     val kind = screen.substringBefore("/")
@@ -422,6 +424,7 @@ internal fun DayThreadScreen(
     }
     val visit: (String) -> Unit = { destination ->
         libraryPanelOpen = false
+        libraryTapCount = 0
         when {
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
@@ -430,6 +433,13 @@ internal fun DayThreadScreen(
             destination.startsWith("Focus/") -> stack = ArrayList(stack + "Energy/${destination.substringAfter("Focus/")}")
             destination != screen -> stack = ArrayList(stack + destination)
         }
+    }
+    val toggleLibrary: () -> Unit = {
+        val tappedAt = android.os.SystemClock.elapsedRealtime()
+        libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
+        lastLibraryTap = tappedAt
+        if (libraryTapCount >= 3) visit("Secret vault")
+        else libraryPanelOpen = !libraryPanelOpen
     }
     val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
     var sheet by rememberSaveable { mutableStateOf("") }
@@ -625,7 +635,7 @@ internal fun DayThreadScreen(
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
             val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
-            Box(Modifier.fillMaxSize().background(Paper)) {
+            if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize().background(Paper)) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
@@ -709,7 +719,7 @@ internal fun DayThreadScreen(
                                     }
                                     Spacer(Modifier.weight(1f))
                                     LibraryTrigger(
-                                        onClick = { libraryPanelOpen = true },
+                                        onClick = null,
                                         modifier = Modifier.onGloballyPositioned {
                                             libraryTriggerTopPx = it.positionInRoot().y
                                         }
@@ -1037,12 +1047,14 @@ internal fun DayThreadScreen(
                 if (kind == "Day thread") {
                     LibraryPanelOverlay(
                         visible = libraryPanelOpen && libraryTriggerTopPx > 0f,
+                        showTrigger = scroll.firstVisibleItemIndex == 0 && libraryTriggerTopPx > 0f,
                         taskCount = tasks.size,
                         habitCount = habits.size,
                         projectCount = projects.size + archived.size,
                         noteCount = notes.notes.size,
                         triggerTop = with(LocalDensity.current) { libraryTriggerTopPx.toDp() },
-                        setOpen = { libraryPanelOpen = it },
+                        dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
+                        toggle = toggleLibrary,
                         navigate = visit
                     )
                 }
@@ -1140,15 +1152,17 @@ internal fun DayThreadScreen(
 @Composable
 private fun LibraryPanelOverlay(
     visible: Boolean,
+    showTrigger: Boolean,
     taskCount: Int,
     habitCount: Int,
     projectCount: Int,
     noteCount: Int,
     triggerTop: Dp,
-    setOpen: (Boolean) -> Unit,
+    dismiss: () -> Unit,
+    toggle: () -> Unit,
     navigate: (String) -> Unit
 ) {
-    BackHandler(visible) { setOpen(false) }
+    BackHandler(visible, onBack = dismiss)
     AnimatedVisibility(visible, enter = EnterTransition.None, exit = ExitTransition.None) {
         val progress by transition.animateFloat(
             transitionSpec = {
@@ -1163,7 +1177,7 @@ private fun LibraryPanelOverlay(
             Box(
                 Modifier.matchParentSize()
                     .drawBehind { drawRect(Color.Black, alpha = 0.24f * progress) }
-                    .clickable(interactionSource = null, indication = null) { setOpen(false) }
+                    .clickable(interactionSource = null, indication = null, onClick = dismiss)
             )
             LibraryQuickPanel(
                 taskCount = taskCount,
@@ -1175,8 +1189,12 @@ private fun LibraryPanelOverlay(
                     .padding(top = (triggerTop - 16.dp).coerceAtLeast(0.dp), end = 8.dp),
                 open = { if (visible) navigate(it) }
             )
+        }
+    }
+    if (showTrigger || visible) {
+        Box(Modifier.fillMaxSize()) {
             LibraryTrigger(
-                onClick = { setOpen(!visible) },
+                onClick = toggle,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = triggerTop, end = 26.dp)
             )
         }
