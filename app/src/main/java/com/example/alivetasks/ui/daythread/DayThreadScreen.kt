@@ -335,6 +335,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DayThreadScreen(
     mainViewModel: MainViewModel,
@@ -576,12 +577,13 @@ internal fun DayThreadScreen(
                 }
             }
             fun schedule(task: Task, minute: Int, duration: Int) {
-                val startMinute = minute.coerceIn(0, 1440 - duration)
+                val minutes = duration.coerceIn(MinTaskDuration, 1439)
+                val startMinute = minute.coerceIn(0, 1439 - minutes)
                 val start = LocalTime.ofSecondOfDay(startMinute * 60L)
-                val end = LocalTime.ofSecondOfDay((startMinute + duration).coerceAtMost(1439) * 60L)
+                val end = LocalTime.ofSecondOfDay((startMinute + minutes) * 60L)
                 mainViewModel.setDayThreadSchedule(task.id, selectedDay.toString(), start.toString(), end.toString()) { saved ->
                     if (saved) {
-                        plan.allocate(task.id, duration)
+                        plan.allocate(task.id, minutes)
                         showFeedback("Scheduled ${start}–${end}")
                     } else showFeedback("Couldn’t update the task time")
                 }
@@ -594,7 +596,7 @@ internal fun DayThreadScreen(
                         }
                     }
                     timelineMode -> {
-                        val duration = taskDuration(task, plan.estimate(task.id))
+                        val duration = taskDuration(task, plan.estimate(task.id)).coerceAtLeast(MinTaskDuration)
                         val minute = drag.timelineMinute(point, duration)
                         if (minute != null) {
                             schedule(task, minute, duration)
@@ -741,70 +743,72 @@ internal fun DayThreadScreen(
                                     else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                 }
                             }
-                            item {
-                                val showPlan = !isPast && !allComplete
-                                val toolbarPadding = if (showPlan) 14.dp else 6.dp
-                                BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
-                                    val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
-                                    val toolbarHeight = 38.dp
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        if (showPlan) {
-                                            Box(
-                                                Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
-                                                    .background(Tile).appHapticClickable { sheet = "Budget" }
-                                                    .padding(horizontal = 10.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Text("Plan day ↗", color = Ink, fontFamily = ManropeFamily,
-                                                        fontSize = 11.sp, maxLines = 1)
-                                                    val estimated = dayRows.mapNotNull { plan.estimateOrNull(it.task.id) }
-                                                    if (estimated.isNotEmpty()) {
-                                                        Text("${estimated.sum()}/${plan.capacity} estimated", color = Muted,
-                                                            fontSize = 8.sp, maxLines = 1)
+                            stickyHeader {
+                                Column(Modifier.fillMaxWidth().background(Paper)) {
+                                    val showPlan = !isPast && !allComplete
+                                    val toolbarPadding = if (showPlan) 14.dp else 6.dp
+                                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
+                                        val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
+                                        val toolbarHeight = 38.dp
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            if (showPlan) {
+                                                Box(
+                                                    Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
+                                                        .background(Tile).appHapticClickable { sheet = "Budget" }
+                                                        .padding(horizontal = 10.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                        Text("Plan day ↗", color = Ink, fontFamily = ManropeFamily,
+                                                            fontSize = 11.sp, maxLines = 1)
+                                                        val estimated = dayRows.mapNotNull { plan.estimateOrNull(it.task.id) }
+                                                        if (estimated.isNotEmpty()) {
+                                                            Text("${estimated.sum()}/${plan.capacity} estimated", color = Muted,
+                                                                fontSize = 8.sp, maxLines = 1)
+                                                        }
                                                     }
                                                 }
                                             }
-                                        }
-                                        Spacer(Modifier.weight(1f))
-                                        Row(
-                                            Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
-                                                .background(Tile).padding(horizontal = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            if (showPlan) {
-                                                DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
-                                                    count = overdue.size, countColor = RailRed) { visit("Overdue") }
-                                                DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
-                                                    count = waiting.size) { visit("Waiting room") }
-                                            }
-                                            DayToolbarAction("Search", Icons.Outlined.Search, buttonSize) { visit("Search") }
-                                            if (timelineMode) DayToolbarAction(
-                                                if (timelineExpanded) "Collapse timeline" else "Expand timeline",
-                                                if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
-                                                buttonSize
-                                            ) { timelineExpanded = !timelineExpanded }
-                                            DayToolbarAction(
-                                                if (timelineMode) "Switch to list" else "Switch to calendar timeline",
-                                                if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
-                                                buttonSize
+                                            Spacer(Modifier.weight(1f))
+                                            Row(
+                                                Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
+                                                    .background(Tile).padding(horizontal = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                timelineMode = !timelineMode
-                                                prefs.edit().putBoolean("timelineMode", timelineMode).apply()
+                                                if (showPlan) {
+                                                    DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
+                                                        count = overdue.size, countColor = RailRed) { visit("Overdue") }
+                                                    DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
+                                                        count = waiting.size) { visit("Waiting room") }
+                                                }
+                                                DayToolbarAction("Search", Icons.Outlined.Search, buttonSize) { visit("Search") }
+                                                if (timelineMode) DayToolbarAction(
+                                                    if (timelineExpanded) "Collapse timeline" else "Expand timeline",
+                                                    if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
+                                                    buttonSize
+                                                ) { timelineExpanded = !timelineExpanded }
+                                                DayToolbarAction(
+                                                    if (timelineMode) "Switch to list" else "Switch to calendar timeline",
+                                                    if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
+                                                    buttonSize
+                                                ) {
+                                                    timelineMode = !timelineMode
+                                                    prefs.edit().putBoolean("timelineMode", timelineMode).apply()
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                if (showPlan) {
-                                    val overBy = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 } - plan.capacity
-                                    if (overBy > 0) {
-                                        Text("${overBy}m over budget",
-                                            Modifier.appHapticClickable { sheet = "Budget" }.padding(top = 4.dp),
-                                            color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                                    if (showPlan) {
+                                        val overBy = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 } - plan.capacity
+                                        if (overBy > 0) {
+                                            Text("${overBy}m over budget",
+                                                Modifier.appHapticClickable { sheet = "Budget" }.padding(top = 4.dp),
+                                                color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                                        }
                                     }
+                                    Spacer(Modifier.height(10.dp))
                                 }
                             }
-                            item { Spacer(Modifier.height(10.dp)) }
                             if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
@@ -837,17 +841,33 @@ internal fun DayThreadScreen(
                                 )
                             }
                             if (timelineMode) item {
-                                HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds,
-                                    hourBounds = { hour, bounds -> drag.hours[hour] = bounds },
-                                    previewMinute = drag.active?.let {
-                                        drag.timelineMinute(drag.point, taskDuration(it, plan.estimate(it.id)))
-                                    }) { entry, timeLabel, drawRail, first ->
+                                FixedDayTimeline(
+                                    tasks = if (isPast) historicalRows else dayRows,
+                                    expanded = timelineExpanded,
+                                    dayStartHour = prefs.getInt(CalendarStartHourKey, 0),
+                                    dayEndHour = prefs.getInt(CalendarEndHourKey, 24),
+                                    editable = !isPast,
+                                    drag = drag,
+                                    estimate = { plan.estimate(it) },
+                                    onOpen = { visit("Task/${it.id}") },
+                                    onComplete = complete,
+                                    onDrop = ::dropTask,
+                                    onCreate = { name, range, result ->
+                                        mainViewModel.createTask(
+                                            name = name, description = null, startDate = selectedDay.toString(),
+                                            endDate = null, projectId = null, priority = null,
+                                            startTime = calendarTime(range.first), endTime = calendarTime(range.last)
+                                        ) { saved ->
+                                            if (saved) showFeedback("Scheduled task added")
+                                            result(saved)
+                                        }
+                                    }
+                                ) { entry, first ->
                                     val task = entry.task
-                                    if (isPast || task.status == "Done") taskRow(entry, timeLabel, drawRail, first)
+                                    if (isPast || task.status == "Done") taskRow(entry, "", true, first)
                                     else key(task.id) {
-                                        DraggableDayTask(task, drag, anytime = timeLabel.isBlank(), drop = ::dropTask) {
-                                            taskRow(entry, timeLabel, drawRail, first)
-
+                                        DraggableDayTask(task, drag, anytime = true, drop = ::dropTask) {
+                                            taskRow(entry, "", true, first)
                                         }
                                     }
                                 }
@@ -1000,7 +1020,7 @@ internal fun DayThreadScreen(
                         navigate = visit
                     )
                 }
-                TaskDragOverlay(drag, Modifier.matchParentSize())
+                TaskDragOverlay(drag, Modifier.matchParentSize(), showCard = !timelineMode)
                 ThreadFeedbackHost(
                     state = feedbackHost,
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)

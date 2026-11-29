@@ -246,6 +246,8 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
         }
         Spacer(Modifier.height(20.dp))
+        CalendarHoursSetting()
+        Spacer(Modifier.height(20.dp))
         Caption("INTERACTION")
         Spacer(Modifier.height(8.dp))
         Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {

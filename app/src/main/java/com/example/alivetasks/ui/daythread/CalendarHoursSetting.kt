@@ -1,0 +1,57 @@
+package com.example.alivetasks.ui.daythread
+
+import android.content.Context
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun CalendarHoursSetting() {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
+    var start by remember { mutableIntStateOf(prefs.getInt(CalendarStartHourKey, 0)) }
+    var end by remember { mutableIntStateOf(prefs.getInt(CalendarEndHourKey, 24)) }
+    var editing by remember { mutableStateOf(false) }
+
+    Caption("CALENDAR HOURS")
+    Spacer(Modifier.height(8.dp))
+    FPrimaryButton("${calendarTime(start * 60)}–${if (end == 24) "24:00" else calendarTime(end * 60)}") {
+        editing = true
+    }
+    if (editing) {
+        var startInput by remember { mutableStateOf(start.toString()) }
+        var endInput by remember { mutableStateOf(end.toString()) }
+        val first = startInput.toIntOrNull()
+        val last = endInput.toIntOrNull()
+        val valid = first != null && last != null && first in 0..23 && last in 1..24 && first < last
+        val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Calendar hours") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Use whole hours in 24-hour time. Tasks outside these hours stay visible.")
+                    OutlinedTextField(startInput, { startInput = it.filter(Char::isDigit).take(2) },
+                        label = { Text("Start hour (0–23)") }, singleLine = true, keyboardOptions = keyboard)
+                    OutlinedTextField(endInput, { endInput = it.filter(Char::isDigit).take(2) },
+                        label = { Text("End hour (1–24)") }, singleLine = true, keyboardOptions = keyboard)
+                    if (!valid) Text("Enter an end hour after the start hour.", color = RailRed)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = {
+                    start = checkNotNull(first)
+                    end = checkNotNull(last)
+                    prefs.edit().putInt(CalendarStartHourKey, start).putInt(CalendarEndHourKey, end).apply()
+                    editing = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
+        )
+    }
+}

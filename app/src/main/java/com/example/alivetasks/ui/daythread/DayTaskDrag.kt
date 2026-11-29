@@ -39,6 +39,8 @@ import com.example.alivetasks.data.model.Task
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
+internal const val MinTaskDuration = 5
+
 internal class DayTaskDrag {
     var active by mutableStateOf<Task?>(null)
     var point by mutableStateOf(Offset.Zero)
@@ -51,9 +53,12 @@ internal class DayTaskDrag {
         if (inbox.contains(point)) return null
         val (hour, bounds) = hours.entries.firstOrNull { it.value.contains(point) && it.value.height > 0f }
             ?: return null
-        val quarter = ((point.y - bounds.top) / bounds.height * 4).toInt().coerceIn(0, 3)
+        val minute = hour * 60 + (point.y - bounds.top) / bounds.height * 60
+        val grabMinutes = if (active?.startTime != null && cardSize.height > 0)
+            (grabOffset.y / cardSize.height).coerceIn(0f, 1f) * duration else 0f
+        val slot = ((minute - grabMinutes) / 15f).roundToInt() * 15
         val latestSlot = (1439 - duration) / 15 * 15
-        return (hour * 60 + quarter * 15).coerceAtMost(latestSlot)
+        return slot.coerceIn(0, latestSlot)
     }
 
     fun finish() {
@@ -66,7 +71,7 @@ internal class DayTaskDrag {
     var cardSize = IntSize.Zero
     var cardContent: (@Composable () -> Unit)? = null
     val tasks = mutableMapOf<String, Rect>()
-    val hours = mutableMapOf<Int, Rect>()
+    val hours = mutableStateMapOf<Int, Rect>()
     val anytime = mutableSetOf<String>()
 }
 
@@ -77,6 +82,7 @@ internal fun DraggableDayTask(
     anytime: Boolean,
     drop: (Task, Offset) -> Unit,
     move: (Task, Offset) -> Unit = { _, _ -> },
+    keepSourceVisible: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val currentDrop by rememberUpdatedState(drop)
@@ -95,7 +101,7 @@ internal fun DraggableDayTask(
         }
     }
     Column(
-        Modifier.fillMaxWidth().alpha(if (drag.active?.id == task.id) 0f else 1f)
+        Modifier.fillMaxWidth().alpha(if (drag.active?.id == task.id) { if (keepSourceVisible) 0.35f else 0f } else 1f)
             .onGloballyPositioned {
                 origin = it.positionInRoot()
                 measuredSize = it.size
@@ -127,7 +133,7 @@ internal fun DraggableDayTask(
 }
 
 @Composable
-internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier) {
+internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, showCard: Boolean = true) {
     if (drag.active == null) return
     val overInbox = drag.inbox.contains(drag.point)
     val targetColor by animateColorAsState(if (overInbox) Accent else Tile, label = "Inbox drop target")
@@ -149,7 +155,7 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier) {
             }
         }
         val card = drag.cardContent
-        if (card != null && drag.cardSize.width > 0) {
+        if (showCard && card != null && drag.cardSize.width > 0) {
             val cardWidth = with(density) { drag.cardSize.width.toDp() }
             val contentPadding = 8.dp
             Surface(
@@ -183,14 +189,14 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit)
     val hasDuration = estimate != null || (start != null && end != null && end > start)
     val duration = taskDuration(task, estimate ?: 20)
     val maxDuration = if (start == null) 1439 else 1439 - (start.hour * 60 + start.minute)
-    if (maxDuration < 1) return
+    if (maxDuration < MinTaskDuration) return
     val latestSave by rememberUpdatedState(save)
     var preview by remember(task.id, duration) { mutableIntStateOf(duration) }
     var resizing by remember(task.id, duration) { mutableStateOf(false) }
     var editing by remember(task.id) { mutableStateOf(false) }
     var minutes by remember(task.id) { mutableStateOf("") }
     if (editing) {
-        val valid = minutes.toIntOrNull()?.takeIf { it in 1..maxDuration }
+        val valid = minutes.toIntOrNull()?.takeIf { it in MinTaskDuration..maxDuration }
         AlertDialog(
             onDismissRequest = { editing = false },
             title = { Text("Task duration") },
@@ -199,7 +205,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit)
                     value = minutes,
                     onValueChange = { minutes = it.filter(Char::isDigit).take(4) },
                     label = { Text("Minutes") },
-                    supportingText = { Text("Enter 1 to $maxDuration minutes") },
+                    supportingText = { Text("Enter $MinTaskDuration to $maxDuration minutes") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
@@ -229,7 +235,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit)
                 ) { change, delta ->
                     change.consume()
                     dy += delta
-                    preview = (duration + (dy / 24.dp.toPx()).roundToInt() * 15).coerceIn(1, maxDuration)
+                    preview = (duration + (dy / 24.dp.toPx()).roundToInt() * 15).coerceIn(MinTaskDuration, maxDuration)
                 }
             }.heightIn(min = TaskActionHeight)
                 .semantics { contentDescription = if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
