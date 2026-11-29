@@ -447,12 +447,8 @@ internal fun DayThreadScreen(
     }
     val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
     var sheet by rememberSaveable { mutableStateOf("") }
-    var capturing by remember { mutableStateOf(false) }
-    var captureFailed by rememberSaveable { mutableStateOf(false) }
-    var captureAttempted by rememberSaveable { mutableStateOf(false) }
     var addingHabit by rememberSaveable { mutableStateOf(false) }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
-    var quickTitle by rememberSaveable { mutableStateOf("") }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
     var shareAwaitingConfirmation by remember { mutableStateOf<DayThreadIncomingShare?>(null) }
     LaunchedEffect(externalAction, tasks) {
@@ -1056,11 +1052,11 @@ internal fun DayThreadScreen(
                     }
                 }
                 if (!hasDock && bottomAction != null) {
-                    SolidPlusButton(bottomAction,
+                    SolidPlusButton(bottomAction, roundedSquare = kind == "All tasks",
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
                         when (kind) {
-                            "All tasks" -> visit("Create task")
+                            "All tasks" -> quickCapture = true
                             "Projects" -> visit("Create project")
                             "Notes" -> visit("Create note")
                             "Habits" -> addingHabit = true
@@ -1070,6 +1066,7 @@ internal fun DayThreadScreen(
                 if (!hasDock && showCaptureButton && !libraryPanelOpen && drag.active == null) {
                     SolidPlusButton(
                         label = "Quick capture",
+                        roundedSquare = true,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
                         onClick = { quickCapture = true }
@@ -1115,7 +1112,7 @@ internal fun DayThreadScreen(
                     when (kind) {
                         "Projects" -> visit("Create project")
                         "Notes" -> visit("Create note")
-                        "All tasks" -> visit("Create task")
+                        "All tasks" -> quickCapture = true
                         else -> if (showCaptureButton) quickCapture = true else visit("Create task")
                     }
                 },
@@ -1135,47 +1132,15 @@ internal fun DayThreadScreen(
             dismiss = { sheet = "" }
         )
         if (quickCapture) {
-            val resetCapture = {
-                quickTitle = ""
-                quickCapture = false
-                captureFailed = false
-                captureAttempted = false
-            }
-            val titleMissing = captureAttempted && quickTitle.isBlank()
-            AlertDialog(
-                onDismissRequest = { if (!capturing) resetCapture() },
-                title = { Text("Capture a task") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("It will wait here until you choose a date.")
-                        OutlinedTextField(
-                            value = quickTitle, onValueChange = { quickTitle = it }, enabled = !capturing,
-                            label = { Text("Task") }, singleLine = true, isError = titleMissing,
-                            supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null
-                        )
-                        if (capturing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        if (captureFailed) Text("Couldn’t save the task. Your draft is still here.", color = RailRed)
-                    }
+            TaskCaptureSheet(
+                selectedDay = selectedDay,
+                projects = projects,
+                viewModel = mainViewModel,
+                onSaved = { scheduled ->
+                    quickCapture = false
+                    showFeedback(if (scheduled) "Scheduled task saved" else "Task saved to Inbox")
                 },
-                confirmButton = {
-                    HapticTextButton(enabled = !capturing, onClick = {
-                        captureAttempted = true
-                        if (quickTitle.isNotBlank()) {
-                            capturing = true
-                            captureFailed = false
-                            mainViewModel.createTask(quickTitle.trim(), null, null, null, null, "Medium", onSaved = { saved ->
-                                capturing = false
-                                if (saved) {
-                                    resetCapture()
-                                    showFeedback("Task saved to Inbox")
-                                } else captureFailed = true
-                            })
-                        }
-                    }) { Text(if (capturing) "Saving…" else if (captureFailed) "Retry" else "Save to Inbox") }
-                },
-                dismissButton = {
-                    HapticTextButton(enabled = !capturing, onClick = resetCapture) { Text("Cancel") }
-                }
+                dismiss = { quickCapture = false }
             )
         }
         habitAwaitingHistoryConfirmation?.let { habit ->

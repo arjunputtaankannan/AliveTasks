@@ -34,6 +34,9 @@ internal fun ListScheduleButton(
     task: Task,
     selectedDay: LocalDate,
     estimate: Int?,
+    enabled: Boolean = true,
+    emptyLabel: String? = null,
+    trigger: (@Composable (() -> Unit) -> Unit)? = null,
     onSave: (LocalDate, LocalDate, LocalTime?, LocalTime?, String) -> Unit
 ) {
     val use24HourTime = LocalUse24HourTime.current
@@ -48,24 +51,26 @@ internal fun ListScheduleButton(
     var pickingEnd by remember(task.id) { mutableStateOf(false) }
     var month by remember(task.id) { mutableStateOf(YearMonth.from(selectedDay)) }
 
-    Row(
+    val openSchedule: () -> Unit = {
+        date = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: selectedDay
+        endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.coerceAtLeast(date) ?: date
+        month = YearMonth.from(date)
+        pickingEnd = false
+        repeat = task.recurrenceRule ?: RecurrenceHelper.NONE
+        start = parseThreadTime(task.startTime)
+        end = parseThreadTime(task.endTime)
+        editing = true
+    }
+    if (trigger != null) trigger(openSchedule)
+    else Row(
         Modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(12.dp)).background(Tile)
-            .appHapticClickable {
-                date = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: selectedDay
-                endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                    ?.coerceAtLeast(date) ?: date
-                month = YearMonth.from(date)
-                pickingEnd = false
-                repeat = task.recurrenceRule ?: RecurrenceHelper.NONE
-                start = parseThreadTime(task.startTime)
-                end = parseThreadTime(task.endTime)
-                editing = true
-            }.padding(horizontal = 10.dp),
+            .appHapticClickable(enabled = enabled, onClick = openSchedule).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(Icons.Outlined.Schedule, "Edit schedule", tint = Accent, modifier = Modifier.size(17.dp))
-        Text(taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp)
+        Text(emptyLabel ?: taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp)
     }
 
     if (timeField != null) {

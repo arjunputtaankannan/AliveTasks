@@ -118,7 +118,7 @@ internal fun FloatingDayNav(
                 }
             }
         }
-        SolidPlusButton(addLabel, size = 54.dp, onClick = onAdd)
+        SolidPlusButton(addLabel, roundedSquare = route == "Day thread" || route == "All tasks", onClick = onAdd)
     }
 }
 
@@ -127,10 +127,11 @@ internal fun SolidPlusButton(
     label: String,
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = 54.dp,
+    roundedSquare: Boolean = false,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Add,
     onClick: () -> Unit
 ) {
-    Surface(modifier = modifier, color = Ink, shape = CircleShape) {
+    Surface(modifier = modifier, color = Ink, shape = if (roundedSquare) RoundedCornerShape(17.dp) else CircleShape) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
             Icon(icon, label, tint = OnFilled, modifier = Modifier.size(26.dp))

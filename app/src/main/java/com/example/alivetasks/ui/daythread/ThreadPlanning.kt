@@ -281,7 +281,7 @@ private fun RitualWeekDots(week: List<Boolean>) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
-                              toggle: (Habit) -> Unit, dismiss: () -> Unit) {
+                              toggle: (Habit) -> Unit, onArchiveToggle: (() -> Unit)? = null, dismiss: () -> Unit) {
     val dates = plan.history(habit)
     val format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
     var selected by rememberSaveable(habit.id) { mutableStateOf(day.toString()) }
@@ -425,6 +425,11 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                 }
                 Spacer(Modifier.weight(1f))
                 Command("Close", action = dismiss)
+            }
+            if (onArchiveToggle != null) {
+                HapticTextButton(onClick = onArchiveToggle, modifier = Modifier.padding(horizontal = 16.dp)) {
+                    Text(if (habit.archivedAt == null) "Archive habit" else "Restore habit", color = Muted)
+                }
             }
         }
     }
