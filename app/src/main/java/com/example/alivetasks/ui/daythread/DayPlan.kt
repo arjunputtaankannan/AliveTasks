@@ -15,6 +15,9 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
         private set
     private val estimates = mutableStateMapOf<String, Int>()
     fun estimateOrNull(id: String): Int? = estimates[id] ?: if (prefs.contains(key("estimate/$id"))) prefs.getInt(key("estimate/$id"), 20) else null
+    fun estimateFor(task: com.example.alivetasks.data.model.Task): Int? =
+        scheduledTaskMinutes(task, day) ?: estimateOrNull(task.id)
+
     fun estimate(id: String) = estimateOrNull(id) ?: 20
     fun allocate(id: String, minutes: Int) {
         estimates[id] = minutes

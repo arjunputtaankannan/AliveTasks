@@ -280,7 +280,7 @@ private fun RitualWeekDots(week: List<Boolean>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
+internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
                               toggle: (Habit) -> Unit, dismiss: () -> Unit) {
     val dates = plan.history(habit)
     val format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
@@ -419,7 +419,7 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (date <= LocalDate.now()) Command(checkAction, true) {
+                if (date <= LocalDate.now() && habit.archivedAt == null) Command(checkAction, true) {
                     if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
                     else update(plan.reviseHistory(habit, date))
                 }
@@ -853,7 +853,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                           move: (TaskWithRelatedNames) -> Unit, dismiss: () -> Unit) {
     var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
     val estimates = remember { mutableStateMapOf<String, Int>().apply {
-        tasks.forEach { row -> plan.estimateOrNull(row.task.id)?.let { put(row.task.id, it) } }
+        tasks.forEach { row -> plan.estimateFor(row.task)?.let { put(row.task.id, it) } }
     } }
     val planned = estimates.values.sum()
     val over = planned > capacity

@@ -350,6 +350,7 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    val floatingNavEnabled = settingsRepository.floatingNavEnabled
     val use24HourTime = settingsRepository.use24HourTime
 
     val focusLayoutPreference: StateFlow<String> = settingsRepository.focusLayoutPreferenceFlow
@@ -994,6 +995,8 @@ class MainViewModel @Inject constructor(
             settingsRepository.updateThemePreference(themeValue)
         }
     }
+
+    fun updateFloatingNav(enabled: Boolean) = settingsRepository.updateFloatingNav(enabled)
 
     fun updateTimeFormat(use24HourTime: Boolean) = settingsRepository.updateTimeFormat(use24HourTime)
 

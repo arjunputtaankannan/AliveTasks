@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.withResumed
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.alivetasks.data.crypto.SecretField
 import com.example.alivetasks.data.crypto.SecretKind
@@ -109,6 +110,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf<SecretKind?>(null) }
+    var newlyCreatedId by remember { mutableStateOf<String?>(null) }
     var generation by remember { mutableIntStateOf(0) }
 
     var sessionKey by remember { mutableStateOf<SecretKey?>(null) }
@@ -131,6 +133,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
 
     fun lock(message: String? = null) {
         generation++
+        newlyCreatedId = null
         entries = null
         sessionKey = null
         unlockOptions = false
@@ -266,6 +269,13 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         }
     }
 
+    // Prompt once per visit. Cancellation leaves the vault PIN and Android retry available.
+    LaunchedEffect(lifecycle) {
+        if (hasPin && androidEnabled && androidAvailable) {
+            lifecycle.withResumed { promptAndroid(VaultAuthAction.UNLOCK_ANDROID) }
+        }
+    }
+
     LaunchedEffect(promptAction) {
         if (promptAction != null) {
             delay(60_000L)
@@ -346,7 +356,10 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         when {
             editing -> editing = false
             unlockOptions -> unlockOptions = false
-            selected != null -> selected = null
+            selected != null -> {
+                newlyCreatedId = null
+                selected = null
+            }
             else -> { lock(); back() }
         }
     }
@@ -380,6 +393,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                 if (editing && values != null) {
                     SecretVaultEditor(item, busy, error, Modifier.weight(1f)) { updated ->
                             persist(if (item == null) values + updated else values.map { if (it.id == updated.id) updated else it }) {
+                                newlyCreatedId = updated.id.takeIf { item == null }
                                 selected = updated.id
                                 editing = false
                             }
@@ -447,9 +461,9 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                             }
                         }
                         item != null -> SecretVaultDetail(
-                            item, busy, copy = ::copy,
+                            item, busy, initiallyRevealed = newlyCreatedId == item.id, copy = ::copy,
                             pin = { persist(values.map { if (it.id == item.id) it.copy(pinned = !it.pinned) else it }) {} },
-                            edit = { error = null; editing = true },
+                            edit = { newlyCreatedId = null; error = null; editing = true },
                             delete = { confirmingDelete = true },
                             openSite = { uri ->
                                 try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)) }
@@ -638,10 +652,12 @@ private fun VaultSection(label: String, entries: List<VaultSecret>, open: (Vault
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SecretVaultDetail(
-    item: VaultSecret, busy: Boolean,
+    item: VaultSecret, busy: Boolean, initiallyRevealed: Boolean,
     copy: (SecretField) -> Unit, pin: () -> Unit, edit: () -> Unit, delete: () -> Unit, openSite: (Uri) -> Unit
 ) {
-    var revealed by remember(item.id) { mutableStateOf(emptySet<Int>()) }
+    var revealed by remember(item.id) {
+        mutableStateOf(if (initiallyRevealed) item.fields.indices.toSet() else emptySet())
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Caption(item.kind.label.uppercase())
         DayThreadHeading(item.name)

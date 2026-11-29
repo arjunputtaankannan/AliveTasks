@@ -7,6 +7,10 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -446,6 +450,7 @@ internal fun DayThreadScreen(
     var capturing by remember { mutableStateOf(false) }
     var captureFailed by rememberSaveable { mutableStateOf(false) }
     var captureAttempted by rememberSaveable { mutableStateOf(false) }
+    var addingHabit by rememberSaveable { mutableStateOf(false) }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var quickTitle by rememberSaveable { mutableStateOf("") }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
@@ -546,6 +551,19 @@ internal fun DayThreadScreen(
     val state = rememberSaveableStateHolder()
     ThreadTheme(feedback = showFeedback) {
         ThemedDatePickerHost {
+        val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
+        val floatingNavEnabled by mainViewModel.floatingNavEnabled.collectAsStateWithLifecycle()
+        val hasDock = floatingNavEnabled && isFloatingNavRoute(kind)
+        val showDock = hasDock && !libraryPanelOpen && drag.active == null && !quickCapture && sheet.isEmpty()
+        val bottomAction = when (kind) {
+            "All tasks" -> "Add task"
+            "Projects" -> "Add project"
+            "Notes" -> "Add note"
+            "Habits" -> "Add habit"
+            else -> null
+        }
+        val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
+        Box(Modifier.fillMaxSize()) {
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
             val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current
@@ -556,7 +574,6 @@ internal fun DayThreadScreen(
             var queueSort by rememberSaveable { mutableStateOf(QueueSort.Oldest) }
             var queueProject by rememberSaveable { mutableStateOf<String?>(null) }
             var queuePriority by rememberSaveable { mutableStateOf<String?>(null) }
-            val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
             val pendingIds = pending.map { it.task.id }
             val pendingById = pending.associateBy { it.task.id }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
@@ -634,15 +651,16 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
-            val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
             if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize().background(Paper)) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
-                    .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
+                    .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project" || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                     state = scroll,
                     contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 14.dp,
                         bottom = when {
+                            hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
+                            hasDock || bottomAction != null -> 96.dp
                             showCaptureButton && feedbackHost.currentSnackbarData != null -> 172.dp
                             showCaptureButton -> 100.dp
                             feedbackHost.currentSnackbarData != null -> 80.dp
@@ -777,7 +795,7 @@ internal fun DayThreadScreen(
                                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                         Text("Plan day ↗", color = Ink, fontFamily = ManropeFamily,
                                                             fontSize = 11.sp, maxLines = 1)
-                                                        val estimated = dayRows.mapNotNull { plan.estimateOrNull(it.task.id) }
+                                                        val estimated = dayRows.mapNotNull { plan.estimateFor(it.task) }
                                                         if (estimated.isNotEmpty()) {
                                                             Text("${estimated.sum()}/${plan.capacity} estimated", color = Muted,
                                                                 fontSize = 8.sp, maxLines = 1)
@@ -793,7 +811,7 @@ internal fun DayThreadScreen(
                                             ) {
                                                 if (showPlan) {
                                                     DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
-                                                        count = overdue.size, countColor = RailRed) { visit("Overdue") }
+                                                        count = overdue.size, countColor = RailRed, pulse = overdue.isNotEmpty()) { visit("Overdue") }
                                                     DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
                                                         count = waiting.size) { visit("Waiting room") }
                                                 }
@@ -815,7 +833,7 @@ internal fun DayThreadScreen(
                                         }
                                     }
                                     if (showPlan) {
-                                        val overBy = dayRows.sumOf { plan.estimateOrNull(it.task.id) ?: 0 } - plan.capacity
+                                        val overBy = dayRows.sumOf { plan.estimateFor(it.task) ?: 0 } - plan.capacity
                                         if (overBy > 0) {
                                             Text("${overBy}m over budget",
                                                 Modifier.appHapticClickable { sheet = "Budget" }.padding(top = 4.dp),
@@ -843,7 +861,7 @@ internal fun DayThreadScreen(
                                     titleAction = if (!isPast && entry.task.status != "Done") {
                                         {
                                             val task = entry.task
-                                            val estimate = plan.estimateOrNull(task.id)
+                                            val estimate = plan.estimateFor(task)
                                             if (timelineMode) {
                                                 TaskDurationHandle(task, estimate, showSchedule = false) { _, duration ->
                                                     plan.allocate(task.id, duration)
@@ -1037,8 +1055,21 @@ internal fun DayThreadScreen(
                             mainViewModel, back, noteAccess)
                     }
                 }
-                if (showCaptureButton && !libraryPanelOpen && drag.active == null) {
-                    QuickCaptureButton(
+                if (!hasDock && bottomAction != null) {
+                    SolidPlusButton(bottomAction,
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                            .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
+                        when (kind) {
+                            "All tasks" -> visit("Create task")
+                            "Projects" -> visit("Create project")
+                            "Notes" -> visit("Create note")
+                            "Habits" -> addingHabit = true
+                        }
+                    }
+                }
+                if (!hasDock && showCaptureButton && !libraryPanelOpen && drag.active == null) {
+                    SolidPlusButton(
+                        label = "Quick capture",
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
                         onClick = { quickCapture = true }
@@ -1061,10 +1092,41 @@ internal fun DayThreadScreen(
                 TaskDragOverlay(drag, Modifier.matchParentSize(), showCard = !timelineMode)
                 ThreadFeedbackHost(
                     state = feedbackHost,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = if (showDock) 86.dp else 12.dp)
                 )
             }
         }
+        if (showDock) {
+            FloatingDayNav(
+                route = kind,
+                onSelect = { destination ->
+                    libraryPanelOpen = false
+                    stack = if (destination == "Day thread") arrayListOf("Day thread")
+                        else arrayListOf("Day thread", destination)
+                },
+                addLabel = when (kind) {
+                    "Projects" -> "New project"
+                    "Notes" -> "New note"
+                    "All tasks" -> "New task"
+                    else -> "Quick capture"
+                },
+                onAdd = {
+                    when (kind) {
+                        "Projects" -> visit("Create project")
+                        "Notes" -> visit("Create note")
+                        "All tasks" -> visit("Create task")
+                        else -> if (showCaptureButton) quickCapture = true else visit("Create task")
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
+            )
+        }
+        }
+        }
+        if (kind == "Habits" && addingHabit) AddHabitDialog(onDismiss = { addingHabit = false }) { name, icon ->
+            mainViewModel.insertHabit(name, icon)
+            addingHabit = false
         }
         if (sheet.isNotEmpty()) PlanningSheet(
             dayRows, plan,
@@ -1211,6 +1273,7 @@ private fun DayToolbarAction(
     width: Dp,
     count: Int? = null,
     countColor: Color = Accent,
+    pulse: Boolean = false,
     onClick: () -> Unit
 ) {
     Box(
@@ -1218,65 +1281,24 @@ private fun DayToolbarAction(
             .appHapticClickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        val pulseModifier = if (pulse) {
+            val scale by rememberInfiniteTransition(label = "Overdue pulse")
+                .animateFloat(1f, 1.18f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "Overdue badge and icon")
+            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+        } else Modifier
         Icon(icon, if (count == null) label else "$label, $count tasks",
-            tint = Ink, modifier = Modifier.size(19.dp))
+            tint = if (count == null) Ink else countColor, modifier = Modifier.size(19.dp).then(pulseModifier))
         if (count != null && count > 0) {
             Text(
                 if (count > 99) "99+" else count.toString(),
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp)
-                    .background(Paper, CircleShape).padding(horizontal = 3.dp)
+                    .then(pulseModifier).background(Paper, CircleShape).padding(horizontal = 3.dp)
                     .clearAndSetSemantics {},
                 color = countColor,
                 fontSize = 9.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 maxLines = 1
             )
-        }
-    }
-}
-
-@Composable
-private fun QuickCaptureButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val foreground = OnFilled
-    val fill = Ink.copy(alpha = 0.60f)
-    FloatingActionButton(
-        onClick = onClick,
-        modifier = modifier,
-        shape = CircleShape,
-        containerColor = Color.Transparent,
-        elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-        contentColor = foreground
-    ) {
-        Box(Modifier.size(62.dp).clearAndSetSemantics {
-            contentDescription = "Quick capture"
-        }) {
-            Canvas(Modifier.matchParentSize()) {
-                drawCircle(fill)
-                val center = size.width / 2
-                val bar = size.height / 2
-                val stroke = 1.5.dp.toPx()
-                val arm = 10.5.dp.toPx()
-                drawLine(foreground, Offset(center, bar - arm),
-                    Offset(center, bar + arm), stroke)
-                drawLine(foreground, Offset(center - arm, bar),
-                    Offset(center + arm, bar), stroke)
-            }
-            Column(Modifier.align(Alignment.Center), verticalArrangement = Arrangement.spacedBy((-3).dp)) {
-                listOf("qu" to "ck", "cap" to "ure").forEach { (left, right) ->
-                    Row(
-                        modifier = if (left == "cap") Modifier.offset(y = (-2).dp) else Modifier,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.width(23.dp), contentAlignment = Alignment.CenterEnd) {
-                            Text(left, color = foreground, fontFamily = PlexMonoFamily, fontSize = 9.sp, maxLines = 1)
-                        }
-                        Spacer(Modifier.width(5.dp))
-                        Box(Modifier.width(23.dp)) {
-                            Text(right, color = foreground, fontFamily = PlexMonoFamily, fontSize = 9.sp, maxLines = 1)
-                        }
-                    }
-                }
-            }
         }
     }
 }

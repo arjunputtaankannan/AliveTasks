@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -243,6 +244,18 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
         Spacer(Modifier.height(20.dp))
+        val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
+        Caption("NAVIGATION")
+        Spacer(Modifier.height(8.dp))
+        Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Floating bottom navigation", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
+                Switch(checked = floatingNavEnabled, onCheckedChange = vm::updateFloatingNav,
+                    modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
+            }
+        }
+        Spacer(Modifier.height(20.dp))
         Caption("FOCUS DESIGN")
         Spacer(Modifier.height(8.dp))
         val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
@@ -339,89 +352,95 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     }
 }
 
-@Composable
-private fun LibraryCollectionScreen(
+private fun LazyListScope.libraryCollectionItems(
     kind: String, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
     projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, deletedNotes: List<NoteWithRelatedNames>,
     filters: CollectionFilter, visit: (String) -> Unit, back: () -> Unit,
     complete: (TaskWithRelatedNames) -> Unit
 ) {
-    var projectMenu by rememberSaveable { mutableStateOf(false) }
-    val title = if (kind == "All tasks") "All tasks" else kind
-    LibraryBack("← DAY THREAD", back)
-    Spacer(Modifier.height(10.dp))
-    Heading(title)
-    Spacer(Modifier.height(14.dp))
-    if (kind == "All tasks") {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.weight(1f))
-            Surface(Modifier.size(44.dp).appHapticClickable { visit("Create task") }, color = Ink, shape = RoundedCornerShape(6.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "New task", tint = OnFilled) }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
-    } else {
-        LibrarySearch(filters.query, { filters.query = it }, "Search ${if (kind == "Projects") projects.size else notes.size} ${kind.lowercase()}", Modifier.fillMaxWidth())
+    val taskMatches = if (kind == "All tasks") {
+        val source = if (filters.selection == "Archived") deletedTasks else tasks
+        source.filter { matchesTask(it, filters) }
+    } else emptyList()
+    item(key = "collection-header") {
+        var projectMenu by rememberSaveable { mutableStateOf(false) }
+        val title = kind
+        LibraryBack("← DAY THREAD", back)
+        Spacer(Modifier.height(10.dp))
+        Heading(title)
         Spacer(Modifier.height(14.dp))
-        LibraryTabs(
-            if (kind == "Projects") listOf("All", "Active", "Done", "Archived") else listOf("All", "Favorites", "Archived"),
-            filters.selection
-        ) { filters.selection = it }
-    }
-    Spacer(Modifier.height(10.dp))
+        if (kind == "All tasks") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.weight(1f))
+                Surface(Modifier.size(44.dp).appHapticClickable { visit("Create task") }, color = Ink, shape = RoundedCornerShape(6.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Add, "New task", tint = OnFilled) }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
+        } else {
+            LibrarySearch(filters.query, { filters.query = it }, "Search ${if (kind == "Projects") projects.size else notes.size} ${kind.lowercase()}", Modifier.fillMaxWidth())
+            Spacer(Modifier.height(14.dp))
+            LibraryTabs(
+                if (kind == "Projects") listOf("All", "Active", "Done", "Archived") else listOf("All", "Favorites", "Archived"),
+                filters.selection
+            ) { filters.selection = it }
+        }
+        Spacer(Modifier.height(10.dp))
 
-    val openDatePicker = LocalThemedDatePicker.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(
-                filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
-                Modifier.appHapticClickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
-                color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
-            )
-            if (filters.date.isNotEmpty()) Text("  ×", Modifier.appHapticClickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
+        val openDatePicker = LocalThemedDatePicker.current
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
+                    Modifier.appHapticClickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
+                    color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
+                )
+                if (filters.date.isNotEmpty()) Text("  ×", Modifier.appHapticClickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
+            }
+            when (kind) {
+                "All tasks" -> {
+                    Text("${taskMatches.size} records", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
+                }
+                "Projects" -> Text(if (filters.targetSort) "Sort: target ↑" else "Sort & filter ↗",
+                    Modifier.appHapticClickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+                "Notes" -> {
+                    Spacer(Modifier.width(8.dp))
+                    Text(projects.find { it.project.id == filters.project }?.project?.name ?: "Project: all ⌄",
+                        Modifier.appHapticClickable { projectMenu = true }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
+                DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                    HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; projectMenu = false })
+                    projects.forEach { p -> HapticDropdownMenuItem(text = { Text(p.project.name) }, onClick = { filters.project = p.project.id; projectMenu = false }) }
+                }
+                }
+            }
         }
-        when (kind) {
-            "All tasks" -> {
-                val source = if (filters.selection == "Archived") deletedTasks else tasks
-                Text("${source.count { matchesTask(it, filters) }} records", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
-            }
-            "Projects" -> Text(if (filters.targetSort) "Sort: target ↑" else "Sort & filter ↗",
-                Modifier.appHapticClickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
-            "Notes" -> {
-                Spacer(Modifier.width(8.dp))
-                Text(projects.find { it.project.id == filters.project }?.project?.name ?: "Project: all ⌄",
-                    Modifier.appHapticClickable { projectMenu = true }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
-            DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
-                HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; projectMenu = false })
-                projects.forEach { p -> HapticDropdownMenuItem(text = { Text(p.project.name) }, onClick = { filters.project = p.project.id; projectMenu = false }) }
-            }
-            }
-        }
+        Spacer(Modifier.height(8.dp))
     }
-    Spacer(Modifier.height(18.dp))
 
     when (kind) {
         "All tasks" -> {
-            val source = if (filters.selection == "Archived") deletedTasks else tasks
-            val matches = source.filter { matchesTask(it, filters) }
+            val matches = taskMatches
             val open = matches.filter { it.task.status != "Done" && filters.selection != "Done" }
             val done = matches.filter { it.task.status == "Done" && filters.selection != "Open" }
             if (open.isNotEmpty()) {
-                Caption("OPEN · ${open.size}")
-                Spacer(Modifier.height(4.dp))
-                open.forEach { LibraryTaskRow(it, isDone = false, open = { visit("Task/${it.task.id}") }, focus = { visit("Energy/${it.task.id}") }, complete = { complete(it) }) }
+                item { Caption("OPEN · ${open.size}") }
+                items(open, key = { "library-task-${it.task.id}" }, contentType = { "library-task" }) { entry ->
+                    LibraryTaskRow(entry, isDone = false, open = { visit("Task/${entry.task.id}") },
+                        focus = { visit("Energy/${entry.task.id}") }, complete = { complete(entry) })
+                }
             }
             if (done.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                Caption("COMPLETED · ${done.size}")
-                Spacer(Modifier.height(4.dp))
-                done.forEach { LibraryTaskRow(it, isDone = true, open = { visit("Task/${it.task.id}") }, focus = { visit("Task/${it.task.id}") }, complete = { complete(it) }) }
+                item { Caption("COMPLETED · ${done.size}") }
+                items(done, key = { "library-task-${it.task.id}" }, contentType = { "library-task" }) { entry ->
+                    LibraryTaskRow(entry, isDone = true, open = { visit("Task/${entry.task.id}") },
+                        focus = { visit("Task/${entry.task.id}") }, complete = { complete(entry) })
+                }
             }
-            if (matches.isEmpty()) Text("No tasks match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-            if (filters.selection != "Archived" && deletedTasks.isNotEmpty()) {
+            if (matches.isEmpty()) item { BodyCaption("No tasks match these filters.") }
+            if (filters.selection != "Archived" && deletedTasks.isNotEmpty()) item {
                 Spacer(Modifier.height(10.dp))
                 Text("${deletedTasks.size} archived tasks ↗", Modifier.appHapticClickable { filters.selection = "Archived" }, color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
             }
@@ -440,12 +459,11 @@ private fun LibraryCollectionScreen(
                     (filters.date.isEmpty() || project.project.endDate == filters.date)
             }
             val sorted = if (filters.targetSort) matches.sortedBy { it.project.endDate ?: "9999" } else matches.sortedBy { it.project.name.lowercase() }
-            sorted.forEachIndexed { index, entry ->
+            itemsIndexed(sorted, key = { _, entry -> "library-project-${entry.project.id}" }, contentType = { _, _ -> "library-project" }) { index, entry ->
                 ProjectCollectionRow(entry, index == sorted.lastIndex) { visit("Project/${entry.project.id}") }
             }
-            if (matches.isEmpty()) Text("No projects match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-            Spacer(Modifier.height(18.dp))
-            FPrimaryButton("+ New project") { visit("Create project") }
+            if (matches.isEmpty()) item { BodyCaption("No projects match these filters.") }
+            item { FPrimaryButton("+ New project") { visit("Create project") } }
         }
         "Notes" -> {
             val source = if (filters.selection == "Archived") deletedNotes else notes
@@ -457,12 +475,11 @@ private fun LibraryCollectionScreen(
                     (filters.query.isBlank() || if (note.note.isEncrypted) "Locked note".contains(filters.query, true)
                     else note.note.title.contains(filters.query, true) || note.note.content.contains(filters.query, true))
             }.sortedByDescending { it.note.lastEditedTime }
-            matches.forEach { entry ->
+            items(matches, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
                 NoteCollectionRow(entry, filters.selection == "Archived") { visit("Note/${entry.note.id}") }
             }
-            if (matches.isEmpty()) Text("No notes match these filters.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-            Spacer(Modifier.height(18.dp))
-            FPrimaryButton("+ New note") { visit("Create note") }
+            if (matches.isEmpty()) item { BodyCaption("No notes match these filters.") }
+            item { FPrimaryButton("+ New note") { visit("Create note") } }
         }
     }
 }
@@ -1102,8 +1119,8 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
         }
         "Habits" -> item { HabitHistoryScreen(habits, today, plan, toggle, vm::insertHabit, vm::updateHabit, habitBackLabel, back) }
-        "All tasks", "Projects", "Notes" -> item {
-            LibraryCollectionScreen(kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back, complete)
+        "All tasks", "Projects", "Notes" -> {
+            libraryCollectionItems(kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back, complete)
         }
         "Project" -> project?.let { entry -> item {
             ProjectDetailScreen(entry, tasks, notes.notes, today, plan, vm, visit, back)

@@ -176,11 +176,26 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, s
 internal fun parseThreadTime(value: String?): LocalTime? =
     value?.trim()?.padStart(5, '0')?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
 
+internal fun scheduledTaskMinutes(task: Task, day: java.time.LocalDate? = null): Int? {
+    val startDate = task.dueStartDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return null
+    val endDate = task.dueEndDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: startDate
+    val start = parseThreadTime(task.startTime) ?: return null
+    val end = parseThreadTime(task.endTime) ?: return null
+    val from = startDate.atTime(start)
+    val until = endDate.atTime(end)
+    if (until <= from) return null
+    val visibleStart = if (day == null) from else maxOf(from, day.atStartOfDay())
+    val visibleEnd = if (day == null) until else minOf(until, day.plusDays(1).atStartOfDay())
+    return java.time.Duration.between(visibleStart, visibleEnd).toMinutes()
+        .takeIf { it in 1..Int.MAX_VALUE.toLong() }?.toInt()
+}
+
 internal fun taskDuration(task: Task, fallback: Int): Int {
     val start = parseThreadTime(task.startTime)
     val end = parseThreadTime(task.endTime)
-    val scheduled = if (start != null && end != null) java.time.Duration.between(start, end).toMinutes().toInt() else 0
-    return (if (scheduled > 0) scheduled else fallback).coerceIn(1, 1439)
+    val legacy = if (start != null && end != null && end > start)
+        java.time.Duration.between(start, end).toMinutes().toInt() else fallback
+    return (scheduledTaskMinutes(task) ?: legacy).coerceIn(1, 1439)
 }
 
 @Composable
