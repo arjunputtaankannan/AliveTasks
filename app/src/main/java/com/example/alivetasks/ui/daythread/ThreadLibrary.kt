@@ -113,12 +113,14 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
     }
 }
 
+internal val LibraryButtonHeight = 31.dp
+
 @Composable
 internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
+        modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(12.dp)).background(Tile)
             .appHapticClickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -490,7 +492,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     }
 }
 
-private fun shortDate(value: String): String = runCatching {
+internal fun shortDate(value: String): String = runCatching {
     LocalDate.parse(value).format(DateTimeFormatter.ofPattern("MMM d"))
 }.getOrDefault(value)
 
@@ -917,8 +919,6 @@ private fun HabitHistoryScreen(
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var archivedView by rememberSaveable { mutableStateOf(false) }
     var newHabit by rememberSaveable { mutableStateOf(false) }
-    var newName by rememberSaveable { mutableStateOf("") }
-    var selectedIcon by rememberSaveable { mutableStateOf<String?>(null) }
     var editHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var editDate by rememberSaveable { mutableStateOf("") }
     val openDatePicker = LocalThemedDatePicker.current
@@ -928,11 +928,18 @@ private fun HabitHistoryScreen(
 
     LibraryBack(backLabel, back)
     Spacer(Modifier.height(10.dp))
-    Heading("Habits")
-    Spacer(Modifier.height(5.dp))
-    Text("${habits.count { it.archivedAt == null }} active rituals · Every check-in kept", color = Muted,
-        fontFamily = ManropeFamily, fontSize = 12.sp)
-    Spacer(Modifier.height(22.dp))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Heading("Habits") }
+        TextButton(onClick = { newHabit = true }) {
+            Icon(Icons.Outlined.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Add habit", color = Accent)
+        }
+    }
+    LibraryTabs(listOf("Active", "Archived"), if (archivedView) "Archived" else "Active") {
+        archivedView = it == "Archived"
+    }
+    Spacer(Modifier.height(12.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
         Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
@@ -944,7 +951,7 @@ private fun HabitHistoryScreen(
         }
     }
     Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         (0L..6L).forEach { dayIndex ->
             val date = monday.plusDays(dayIndex)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -956,61 +963,45 @@ private fun HabitHistoryScreen(
     Spacer(Modifier.height(10.dp))
     visible.forEach { habit ->
         val dates = plan.history(habit)
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(habit.name, Modifier.weight(1f).appHapticClickable { editHabitId = habit.id; editDate = today.toString() },
-                color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
-            Text("${habit.streak} day streak ↗", Modifier.appHapticClickable { editHabitId = habit.id; editDate = today.toString() },
-                color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            (0L..6L).forEach { dayIndex ->
-                val date = monday.plusDays(dayIndex)
-                val checked = date.toString() in dates
-                val outlinedToday = date == today && !checked
-                Box(Modifier.weight(1f).height(42.dp)
-                    .background(if (checked) Accent else Tile, RoundedCornerShape(5.dp))
-                    .then(if (outlinedToday) Modifier.border(1.dp, Accent, RoundedCornerShape(5.dp)) else Modifier)
-                    .appHapticClickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
-                        if (date == today) toggle(habit)
-                        else { editDate = date.toString(); editHabitId = habit.id }
-                    }, contentAlignment = Alignment.Center) {
-                    Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) OnFilled else Accent,
-                        fontFamily = ManropeFamily, fontSize = 16.sp)
+        Surface(color = Tile, shape = RoundedCornerShape(14.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).appHapticClickable { editHabitId = habit.id; editDate = today.toString() }, verticalAlignment = Alignment.CenterVertically) {
+                    HabitGlyph(habit.name, habit.emoji, Accent)
+                    Spacer(Modifier.width(8.dp))
+                    Text(habit.name, Modifier.weight(1f),
+                        color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+                    Text("${habit.streak}d  ↗",
+                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (0L..6L).forEach { dayIndex ->
+                        val date = monday.plusDays(dayIndex)
+                        val checked = date.toString() in dates
+                        val outlinedToday = date == today && !checked
+                        Box(Modifier.weight(1f).height(42.dp)
+                            .background(if (checked) Accent else Paper, RoundedCornerShape(8.dp))
+                            .then(if (outlinedToday) Modifier.border(1.dp, Accent, RoundedCornerShape(8.dp)) else Modifier)
+                            .appHapticClickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
+                                if (date == today) toggle(habit)
+                                else { editDate = date.toString(); editHabitId = habit.id }
+                            }, contentAlignment = Alignment.Center) {
+                            Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) OnFilled else Accent,
+                                fontFamily = ManropeFamily, fontSize = 16.sp)
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
-    }
-    if (visible.isEmpty()) Text(if (archivedView) "No archived habits." else "No habits yet.", color = Muted,
-        fontFamily = ManropeFamily, fontSize = 12.sp)
-    Spacer(Modifier.height(6.dp))
-    Text("Blue = checked in · Outline = today\nFuture dates stay empty. Tap a day to inspect.", color = Muted,
-        fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 14.sp)
-    Spacer(Modifier.height(18.dp))
-    FPrimaryButton(if (archivedView) "Active habits" else if (newHabit) "Save new habit" else "+ New habit") {
-        if (archivedView) archivedView = false
-        else if (!newHabit) newHabit = true
-        else if (newName.isNotBlank()) { add(newName.trim(), selectedIcon); newName = ""; selectedIcon = null; newHabit = false }
-    }
-    if (newHabit && !archivedView) {
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("Habit name") }, singleLine = true)
-        Spacer(Modifier.height(8.dp))
-        Caption("HABIT ICON")
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            habitIconOptions.forEach { option ->
-                FilterChip(
-                    selected = selectedIcon == option.label,
-                    onClick = { selectedIcon = if (selectedIcon == option.label) null else option.label },
-                    label = { Text(option.label) },
-                    leadingIcon = { Icon(option.icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-            }
-        }
     }
-    Spacer(Modifier.height(14.dp))
-    Text(if (archivedView) "← Active habits" else "Archived habits ↗", Modifier.appHapticClickable { archivedView = !archivedView },
-        color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
+    if (visible.isEmpty()) {
+        BodyCaption(if (archivedView) "No archived habits." else "No habits yet. Tap Add habit to start.")
+    }
+    if (newHabit) AddHabitDialog(onDismiss = { newHabit = false }) { name, icon ->
+        add(name, icon)
+        archivedView = false
+        newHabit = false
+    }
 
     val edited = habits.find { it.id == editHabitId }
     if (edited != null) {

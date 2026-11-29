@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import java.time.LocalTime
+import java.time.LocalDate
 import kotlin.math.roundToInt
 
 internal const val CalendarStartHourKey = "calendar_start_hour"
@@ -44,7 +45,7 @@ private val CalendarRail = 20.dp
 private val CalendarContentStart = CalendarGutter + CalendarRail + 12.dp
 private val CalendarBlockShape = RoundedCornerShape(8.dp)
 
-internal fun calendarTime(minute: Int): String = LocalTime.ofSecondOfDay(minute.coerceIn(0, 1439) * 60L).toString()
+internal fun calendarTime(minute: Int): String = if (minute == 1440) "24:00" else LocalTime.ofSecondOfDay(minute.coerceIn(0, 1439) * 60L).toString()
 
 private data class CalendarTask(
     val entry: TaskWithRelatedNames, val range: IntRange, val lane: Int, val visualEnd: Int
@@ -57,6 +58,7 @@ private fun rangeLabel(range: IntRange) =
 internal fun FixedDayTimeline(
     tasks: List<TaskWithRelatedNames>,
     expanded: Boolean,
+    day: LocalDate,
     dayStartHour: Int,
     dayEndHour: Int,
     editable: Boolean,
@@ -73,10 +75,22 @@ internal fun FixedDayTimeline(
     val anytime = tasks.filter { parseThreadTime(it.task.startTime) == null }
     val laneEnds = mutableListOf<Int>()
     val scheduled = tasks.mapNotNull { entry ->
-        val start = parseThreadTime(entry.task.startTime) ?: return@mapNotNull null
-        entry to (start.hour * 60 + start.minute).coerceAtMost(1438)
-    }.sortedBy { it.second }.map { (entry, start) ->
-        val end = (start + taskDuration(entry.task, estimate(entry.task.id))).coerceAtMost(1439)
+        val task = entry.task
+        val startTime = parseThreadTime(task.startTime) ?: return@mapNotNull null
+        val startDate = task.dueStartDate.orEmpty()
+        val endDate = task.dueEndDate ?: startDate
+        val date = day.toString()
+        val start = if (date > startDate) 0 else (startTime.hour * 60 + startTime.minute).coerceAtMost(1439)
+        val endTime = parseThreadTime(task.endTime)
+        val end = when {
+            date < endDate -> 1440
+            endTime != null && (date > startDate || endTime > startTime) -> endTime.hour * 60 + endTime.minute
+            else -> (start + taskDuration(task, estimate(task.id))).coerceAtMost(1440)
+        }
+        if (end > start) entry to (start..end) else null
+    }.sortedBy { it.second.first }.map { (entry, range) ->
+        val start = range.first
+        val end = range.last
         val lane = laneEnds.indexOfFirst { it <= start }.takeIf { it >= 0 } ?: laneEnds.size
         CalendarTask(entry, start..end, lane, maxOf(end, start + minimumVisualMinutes)).also {
             if (lane == laneEnds.size) laneEnds.add(it.visualEnd) else laneEnds[lane] = it.visualEnd
@@ -186,7 +200,7 @@ internal fun FixedDayTimeline(
                     val content: @Composable () -> Unit = {
                         CalendarTaskBlock(task, event.range, blockHeight, editable, { onOpen(task) }, { onComplete(entry) })
                     }
-                    if (editable && task.status != "Done") {
+                    if (editable && task.status != "Done" && (task.dueEndDate == null || task.dueEndDate == task.dueStartDate)) {
                         DraggableDayTask(task, drag, anytime = false, drop = onDrop, keepSourceVisible = true, content = content)
                     } else content()
                 }

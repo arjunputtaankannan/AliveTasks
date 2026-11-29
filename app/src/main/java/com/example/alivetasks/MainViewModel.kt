@@ -710,8 +710,11 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun setDayThreadSchedule(taskId: String, date: String?, start: String?, end: String?, onSaved: (Boolean) -> Unit) {
-        saveTask(onSaved) { appRepository.setDayThreadSchedule(taskId, date, start, end) }
+    fun setDayThreadSchedule(
+        taskId: String, date: String?, start: String?, end: String?,
+        endDate: String? = null, repeatRule: String? = null, onSaved: (Boolean) -> Unit
+    ) {
+        saveTask(onSaved) { appRepository.setDayThreadSchedule(taskId, date, start, end, endDate, repeatRule) }
     }
 
     fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) {

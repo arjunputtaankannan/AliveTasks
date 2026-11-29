@@ -27,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -140,8 +141,8 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(habitIcon(habit.name, habit.emoji), contentDescription = null, tint = if (checked) Accent else Muted,
-                        modifier = Modifier.padding(top = 2.dp).size(15.dp))
+                    HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted,
+                        Modifier.padding(top = 2.dp), size = 15.dp)
                     Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
                         minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (editable) {
@@ -185,6 +186,32 @@ internal val habitIconOptions = listOf(
     HabitIconOption("Sun", Icons.Outlined.LightMode, "☀️"),
     HabitIconOption("Star", Icons.Outlined.Star, "⭐")
 )
+
+@Composable
+internal fun HabitGlyph(
+    name: String, selection: String?, tint: Color, modifier: Modifier = Modifier, size: Dp = 20.dp
+) {
+    val savedIcon = habitIconOptions.firstOrNull { it.label == selection }
+    if (selection.isNullOrBlank() || savedIcon != null) {
+        Icon(savedIcon?.icon ?: habitIcon(name, null), null, modifier.size(size), tint = tint)
+    } else {
+        val grayscale = remember {
+            androidx.compose.ui.graphics.Paint().apply {
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                    androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }
+                )
+            }
+        }
+        Box(modifier.size(size).drawWithContent {
+            val canvas = drawContext.canvas
+            canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, this.size), grayscale)
+            try { drawContent() } finally { canvas.restore() }
+        }, contentAlignment = Alignment.Center) {
+            Text(selection, color = tint, fontSize = (size.value * 0.75f).sp,
+                lineHeight = size.value.sp, maxLines = 1, softWrap = false)
+        }
+    }
+}
 
 private fun habitIcon(name: String, selection: String?): androidx.compose.ui.graphics.vector.ImageVector {
     habitIconOptions.firstOrNull { it.label == selection || it.previousEmoji == selection }?.let { return it.icon }

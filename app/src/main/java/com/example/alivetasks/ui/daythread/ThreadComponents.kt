@@ -183,7 +183,8 @@ internal fun ThreadRow(
     focusControl: (() -> Unit)? = null,
     focusPaused: Boolean = false,
     pastDone: Boolean? = null,
-    titleAction: (@Composable () -> Unit)? = null
+    titleAction: (@Composable () -> Unit)? = null,
+    listLayout: Boolean = false
 ) {
     val tint = taskRailColor(item)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -200,7 +201,7 @@ internal fun ThreadRow(
         }
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
             reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = if (drawRail || titleAction == null) 17.dp else 2.dp).weight(1f),
-            focusElapsed, focusControl, focusPaused, pastDone, titleAction)
+            focusElapsed, focusControl, focusPaused, pastDone, titleAction, listLayout)
     }
 }
 
@@ -224,14 +225,15 @@ internal fun TaskRowContent(
     focusControl: (() -> Unit)? = null,
     focusPaused: Boolean = false,
     pastDone: Boolean? = null,
-    titleAction: (@Composable () -> Unit)? = null
+    titleAction: (@Composable () -> Unit)? = null,
+    listLayout: Boolean = false
 ) {
     val task = item.task
     val done = pastDone ?: (task.status == "Done")
     val tint = taskRailColor(item)
     Column(modifier) {
         Row(Modifier.heightIn(min = TaskMetadataHeight), verticalAlignment = Alignment.CenterVertically) {
-            if (timeLabel.isNotBlank() || focusElapsed != null) {
+            if ((!listLayout && timeLabel.isNotBlank()) || focusElapsed != null) {
                 Text(
                     if (focusElapsed != null) "IN PROGRESS · ${focusElapsed.substringBefore(" elapsed")}" else timeLabel,
                     Modifier.widthIn(max = if (titleAction == null) 128.dp else 88.dp), color = Muted, fontFamily = PlexMonoFamily,
@@ -276,7 +278,7 @@ internal fun TaskRowContent(
                     Icon(Icons.Outlined.DragIndicator, contentDescription = "Reorder task", tint = Accent, modifier = Modifier.size(20.dp).rotate(90f))
                 }
             }
-            if (titleAction != null) {
+            if (titleAction != null && !listLayout) {
                 Spacer(Modifier.width(6.dp))
                 titleAction()
             }
@@ -284,14 +286,22 @@ internal fun TaskRowContent(
         Text(task.taskName, Modifier.fillMaxWidth().appHapticClickable(onClick = open),
             color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
             fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
+        if (listLayout) {
+            Spacer(Modifier.height(4.dp))
+            if (titleAction != null) titleAction()
+            else Text(
+                taskScheduleLabel(task, estimate), color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(buildString {
-                if (titleAction == null && pastDone == null) {
+                if (!listLayout && titleAction == null && pastDone == null) {
                     append(estimate?.let { "$it min" } ?: "Estimate needed")
                     append(" · ")
                 }
                 append(if (noteCount > 0) "$noteCount note${if (noteCount == 1) "" else "s"} ↗" else "Add a note ↗")
-            }, Modifier.weight(1f).appHapticClickable(onClick = notes), color = Muted, fontFamily = ManropeFamily,
+            }, Modifier.weight(1f).appHapticClickable(onClick = notes)
+                .heightIn(min = if (listLayout) LibraryButtonHeight else 0.dp).wrapContentHeight(), color = Muted, fontFamily = ManropeFamily,
                 fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (pastDone != null) {
                 Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterEnd) {
@@ -299,19 +309,19 @@ internal fun TaskRowContent(
                 }
             } else {
                 if (focusElapsed != null && focusControl != null) Box(
-                    Modifier.height(TaskActionHeight).clip(RoundedCornerShape(9.dp)).background(Tile).appHapticClickable(onClick = focusControl).padding(horizontal = 6.dp),
+                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focusControl).padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 } else if (!done) Box(
-                    Modifier.height(TaskActionHeight).clip(RoundedCornerShape(9.dp)).background(Tile).appHapticClickable(onClick = focus).padding(horizontal = 6.dp),
+                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focus).padding(horizontal = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(if (listLayout) 6.dp else 4.dp))
                 Box(
-                    Modifier.size(TaskActionHeight).appHapticClickable(onClick = toggle),
+                    Modifier.size(if (listLayout) LibraryButtonHeight else TaskActionHeight).appHapticClickable(onClick = toggle),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

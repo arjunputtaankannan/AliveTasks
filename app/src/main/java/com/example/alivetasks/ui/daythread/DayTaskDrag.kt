@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -182,37 +183,67 @@ internal fun taskDuration(task: Task, fallback: Int): Int {
     return (if (scheduled > 0) scheduled else fallback).coerceIn(1, 1439)
 }
 
+internal fun taskScheduleLabel(task: Task, estimate: Int?, durationOverride: Int? = null): String {
+    val start = parseThreadTime(task.startTime)
+    val end = parseThreadTime(task.endTime)?.takeIf { start != null && it > start }
+    val endDate = task.dueEndDate
+    if (endDate != null && endDate != task.dueStartDate) {
+        val from = listOfNotNull(task.dueStartDate?.let { shortDate(it) }, start?.toString()).joinToString(" ")
+        val until = listOfNotNull(shortDate(endDate), parseThreadTime(task.endTime)?.toString()).joinToString(" ")
+        return "$from → $until"
+    }
+    val duration = durationOverride ?: end?.let { java.time.Duration.between(start, it).toMinutes().toInt() } ?: estimate
+    val time = when {
+        start == null -> "Anytime"
+        end != null -> "$start–$end"
+        else -> start.toString()
+    }
+    return "$time · " + (duration?.let { "$it min" } ?: "Set duration")
+}
+
 @Composable
-internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit) {
+internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolean, save: (LocalTime?, Int) -> Unit) {
     val start = parseThreadTime(task.startTime)
     val end = parseThreadTime(task.endTime)
     val hasDuration = estimate != null || (start != null && end != null && end > start)
     val duration = taskDuration(task, estimate ?: 20)
     val maxDuration = if (start == null) 1439 else 1439 - (start.hour * 60 + start.minute)
-    if (maxDuration < MinTaskDuration) return
+    if (maxDuration < MinTaskDuration && !showSchedule) return
     val latestSave by rememberUpdatedState(save)
     var preview by remember(task.id, duration) { mutableIntStateOf(duration) }
     var resizing by remember(task.id, duration) { mutableStateOf(false) }
     var editing by remember(task.id) { mutableStateOf(false) }
     var minutes by remember(task.id) { mutableStateOf("") }
+    var startInput by remember(task.id) { mutableStateOf("") }
     if (editing) {
-        val valid = minutes.toIntOrNull()?.takeIf { it in MinTaskDuration..maxDuration }
+        val selectedStart = if (showSchedule) parseThreadTime(startInput) else start
+        val startInvalid = showSchedule && startInput.isNotBlank() && selectedStart == null
+        val limit = selectedStart?.let { 1439 - it.hour * 60 - it.minute } ?: 1439
+        val valid = minutes.toIntOrNull()?.takeIf { !startInvalid && it in MinTaskDuration..limit }
+        val endPreview = if (valid != null) selectedStart?.plusMinutes(valid.toLong()) else null
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text("Task duration") },
+            title = { Text(if (showSchedule) "Task schedule" else "Task duration") },
             text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showSchedule) {
+                    OutlinedTextField(startInput, { startInput = it.take(5) },
+                        label = { Text("Start (HH:mm, optional)") }, singleLine = true, isError = startInvalid)
+                    if (endPreview != null) Text("$selectedStart–$endPreview", color = Muted)
+                }
                 OutlinedTextField(
                     value = minutes,
                     onValueChange = { minutes = it.filter(Char::isDigit).take(4) },
                     label = { Text("Minutes") },
-                    supportingText = { Text("Enter $MinTaskDuration to $maxDuration minutes") },
+                    supportingText = { Text("Enter $MinTaskDuration to $limit minutes") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
+                }
             },
             confirmButton = {
                 TextButton(enabled = valid != null, onClick = {
-                    valid?.let(latestSave)
+                    valid?.let { latestSave(selectedStart, it) }
                     editing = false
                 }) { Text("Save") }
             },
@@ -222,12 +253,12 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit)
     }
     Surface(color = Tile, shape = RoundedCornerShape(9.dp)) {
         Row(
-            Modifier.pointerInput(task.id, duration, maxDuration) {
+            Modifier.then(if (showSchedule) Modifier else Modifier.pointerInput(task.id, duration, maxDuration) {
                 var dy = 0f
                 detectVerticalDragGestures(
                     onDragStart = { dy = 0f; resizing = true },
                     onDragEnd = {
-                        if (preview != duration || !hasDuration) latestSave(preview)
+                        if (preview != duration || !hasDuration) latestSave(start, preview)
                         resizing = false
                         preview = duration
                     },
@@ -237,17 +268,18 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit)
                     dy += delta
                     preview = (duration + (dy / 24.dp.toPx()).roundToInt() * 15).coerceIn(MinTaskDuration, maxDuration)
                 }
-            }.heightIn(min = TaskActionHeight)
-                .semantics { contentDescription = if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
+            }).heightIn(min = if (showSchedule) 48.dp else TaskActionHeight)
+                .semantics { contentDescription = if (showSchedule) "Edit schedule, ${taskScheduleLabel(task, estimate)}" else if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
                 .appHapticClickable(role = Role.Button) {
+                    startInput = start?.toString().orEmpty()
                     minutes = if (hasDuration) duration.toString() else ""
                     editing = true
                 }
                 .padding(horizontal = 6.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
-            Text(if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
+            Icon(if (showSchedule) Icons.Outlined.Schedule else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
+            Text(if (showSchedule) taskScheduleLabel(task, estimate) else if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
         }
     }
 }

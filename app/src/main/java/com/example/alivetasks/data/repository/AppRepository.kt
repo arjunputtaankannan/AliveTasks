@@ -644,13 +644,16 @@ class AppRepository @Inject constructor(
         true
     }
 
-    suspend fun setDayThreadSchedule(taskId: String, date: String?, start: String?, end: String?) = withContext(Dispatchers.IO) {
+    suspend fun setDayThreadSchedule(
+        taskId: String, date: String?, start: String?, end: String?, endDate: String?, repeatRule: String?
+    ) = withContext(Dispatchers.IO) {
         database.withTransaction {
             val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
             check(task.deletedAt == null && task.status != "Done")
             taskDao.updateTask(task.copy(
                 dueStartDate = date,
-                dueEndDate = if (date == null) null else task.dueEndDate?.takeIf { task.dueStartDate == date },
+                dueEndDate = if (date == null) null else endDate ?: task.dueEndDate?.takeIf { task.dueStartDate == date },
+                recurrenceRule = repeatRule ?: task.recurrenceRule,
                 startTime = start,
                 endTime = end,
                 reminderTimeMillis = if (date == null) null else task.reminderTimeMillis,

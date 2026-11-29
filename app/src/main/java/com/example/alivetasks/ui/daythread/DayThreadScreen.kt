@@ -56,9 +56,12 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit, val markedDays: Set<LocalDate> = emptySet())
+private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit, val markedDays: Set<LocalDate> = emptySet(), val onCancel: () -> Unit = {})
 
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
+
+internal val LocalScheduleDatePicker =
+    staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit, () -> Unit) -> Unit> { { _, _, _ -> } }
 
 private val LocalDoneTrailDatePicker =
     staticCompositionLocalOf<(LocalDate, Set<LocalDate>, (LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
@@ -148,6 +151,9 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     }
     CompositionLocalProvider(
         LocalThemedDatePicker provides openPicker,
+        LocalScheduleDatePicker provides { date, picked, cancel ->
+            request = DatePickerRequest(date, picked, onCancel = cancel)
+        },
         LocalDoneTrailDatePicker provides openDoneTrailPicker,
         content = content
     )
@@ -166,7 +172,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             val dayCount = visibleMonth.lengthOfMonth()
             val weekCount = (firstDayOffset + dayCount + 6) / 7
             Dialog(
-                onDismissRequest = { request = null },
+                onDismissRequest = { request = null; active.onCancel() },
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
@@ -320,7 +326,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             Modifier.fillMaxWidth().background(Tile).padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
                         ) {
-                            HapticTextButton(onClick = { request = null }) {
+                            HapticTextButton(onClick = { request = null; active.onCancel() }) {
                                 Text("CANCEL", color = Muted, fontFamily = PlexMonoFamily)
                             }
                             HapticTextButton(enabled = canConfirm, onClick = {
@@ -826,13 +832,31 @@ internal fun DayThreadScreen(
                                     pastDone = if (isPast) entry.task.id in historicalIds else null,
                                     titleAction = if (!isPast && entry.task.status != "Done") {
                                         {
-                                            val start = parseThreadTime(entry.task.startTime)
-                                            TaskDurationHandle(entry.task, plan.estimateOrNull(entry.task.id)) { duration ->
-                                                if (start == null) plan.allocate(entry.task.id, duration)
-                                                else schedule(entry.task, start.hour * 60 + start.minute, duration)
+                                            val task = entry.task
+                                            val estimate = plan.estimateOrNull(task.id)
+                                            if (timelineMode) {
+                                                TaskDurationHandle(task, estimate, showSchedule = false) { _, duration ->
+                                                    plan.allocate(task.id, duration)
+                                                }
+                                            } else {
+                                                ListScheduleButton(task, selectedDay, estimate) { date, endDate, start, end, repeat ->
+                                                    mainViewModel.setDayThreadSchedule(task.id, date.toString(),
+                                                        start?.toString(), end?.toString(), endDate.toString(), repeat) { saved ->
+                                                        if (saved) {
+                                                            if (start != null && end != null && date == endDate) {
+                                                                val targetPlan = if (date == selectedDay) plan else DayPlan(prefs, date)
+                                                                targetPlan.allocate(task.id, java.time.Duration.between(start, end).toMinutes().toInt())
+                                                            } else if (estimate != null && date != selectedDay) {
+                                                                DayPlan(prefs, date).allocate(task.id, estimate)
+                                                            }
+                                                            showFeedback("Schedule updated")
+                                                        } else showFeedback("Couldn’t update the task time")
+                                                    }
+                                                }
                                             }
                                         }
-                                    } else null)
+                                    } else null,
+                                    listLayout = !timelineMode)
                             }
                             if (isPast && historicalRows.isEmpty()) item {
                                 BodyCaption(
@@ -844,6 +868,7 @@ internal fun DayThreadScreen(
                                 FixedDayTimeline(
                                     tasks = if (isPast) historicalRows else dayRows,
                                     expanded = timelineExpanded,
+                                    day = selectedDay,
                                     dayStartHour = prefs.getInt(CalendarStartHourKey, 0),
                                     dayEndHour = prefs.getInt(CalendarEndHourKey, 24),
                                     editable = !isPast,
