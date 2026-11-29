@@ -1,0 +1,247 @@
+package com.example.alivetasks.ui.daythread
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.UnfoldMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.alivetasks.data.model.Task
+import java.time.LocalTime
+import kotlin.math.roundToInt
+
+internal class DayTaskDrag {
+    var active by mutableStateOf<Task?>(null)
+    var point by mutableStateOf(Offset.Zero)
+    var inbox by mutableStateOf(Rect.Zero)
+    var viewport = Rect.Zero
+    var previewOrder by mutableStateOf<List<String>?>(null)
+    var lastSwapY: Float? = null
+
+    fun timelineMinute(point: Offset, duration: Int): Int? {
+        if (inbox.contains(point)) return null
+        val (hour, bounds) = hours.entries.firstOrNull { it.value.contains(point) && it.value.height > 0f }
+            ?: return null
+        val quarter = ((point.y - bounds.top) / bounds.height * 4).toInt().coerceIn(0, 3)
+        val latestSlot = (1439 - duration) / 15 * 15
+        return (hour * 60 + quarter * 15).coerceAtMost(latestSlot)
+    }
+
+    fun finish() {
+        active = null
+        previewOrder = null
+        lastSwapY = null
+        cardContent = null
+    }
+    var grabOffset = Offset.Zero
+    var cardSize = IntSize.Zero
+    var cardContent: (@Composable () -> Unit)? = null
+    val tasks = mutableMapOf<String, Rect>()
+    val hours = mutableMapOf<Int, Rect>()
+    val anytime = mutableSetOf<String>()
+}
+
+@Composable
+internal fun DraggableDayTask(
+    task: Task,
+    drag: DayTaskDrag,
+    anytime: Boolean,
+    drop: (Task, Offset) -> Unit,
+    move: (Task, Offset) -> Unit = { _, _ -> },
+    content: @Composable () -> Unit
+) {
+    val currentDrop by rememberUpdatedState(drop)
+    val currentMove by rememberUpdatedState(move)
+    val currentTask by rememberUpdatedState(task)
+    val currentContent by rememberUpdatedState(content)
+    val haptic = rememberAppHapticFeedback()
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    var measuredSize by remember { mutableStateOf(IntSize.Zero) }
+    DisposableEffect(drag, task.id, anytime) {
+        if (anytime) drag.anytime += task.id
+        onDispose {
+            drag.anytime -= task.id
+            drag.tasks.remove(task.id)
+            if (drag.active?.id == task.id) drag.finish()
+        }
+    }
+    Column(
+        Modifier.fillMaxWidth().alpha(if (drag.active?.id == task.id) 0f else 1f)
+            .onGloballyPositioned {
+                origin = it.positionInRoot()
+                measuredSize = it.size
+                drag.tasks[task.id] = it.boundsInRoot()
+            }
+            .pointerInput(drag, task.id) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        drag.grabOffset = it
+                        drag.cardSize = measuredSize
+                        drag.cardContent = currentContent
+                        drag.point = origin + it
+                        drag.active = currentTask
+                        haptic()
+                    },
+                    onDrag = { change, delta ->
+                        change.consume()
+                        drag.point += delta
+                        currentMove(currentTask, drag.point)
+                    },
+                    onDragEnd = {
+                        currentDrop(currentTask, drag.point)
+                        drag.finish()
+                    },
+                    onDragCancel = { drag.finish() }
+                )
+            }
+    ) { content() }
+}
+
+@Composable
+internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier) {
+    if (drag.active == null) return
+    val overInbox = drag.inbox.contains(drag.point)
+    val targetColor by animateColorAsState(if (overInbox) Accent else Tile, label = "Inbox drop target")
+    val density = LocalDensity.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+        Surface(
+            modifier = Modifier.align(Alignment.BottomCenter).zIndex(1f).navigationBarsPadding().padding(bottom = 14.dp)
+                .onGloballyPositioned { drag.inbox = it.boundsInRoot() },
+            shape = RoundedCornerShape(16.dp),
+            color = targetColor,
+            shadowElevation = 4.dp
+        ) {
+            Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val color = if (overInbox) OnFilled else Ink
+                Icon(Icons.Outlined.Inbox, contentDescription = null, tint = color)
+                Text(if (overInbox) "Release to move to Inbox" else "Drop in Inbox", color = color)
+            }
+        }
+        val card = drag.cardContent
+        if (card != null && drag.cardSize.width > 0) {
+            val cardWidth = with(density) { drag.cardSize.width.toDp() }
+            val contentPadding = 8.dp
+            Surface(
+                modifier = Modifier.offset {
+                    val inset = contentPadding.toPx()
+                    val point = drag.point - origin - drag.grabOffset - Offset(inset, inset)
+                    IntOffset(point.x.roundToInt(), point.y.roundToInt())
+                }.width(cardWidth + contentPadding * 2).alpha(if (overInbox) 0.35f else 1f),
+                shape = RoundedCornerShape(12.dp), color = Tile, shadowElevation = 6.dp
+            ) {
+                Box(Modifier.padding(contentPadding)) { card() }
+            }
+        }
+    }
+}
+
+internal fun parseThreadTime(value: String?): LocalTime? =
+    value?.trim()?.padStart(5, '0')?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+
+internal fun taskDuration(task: Task, fallback: Int): Int {
+    val start = parseThreadTime(task.startTime)
+    val end = parseThreadTime(task.endTime)
+    val scheduled = if (start != null && end != null) java.time.Duration.between(start, end).toMinutes().toInt() else 0
+    return (if (scheduled > 0) scheduled else fallback).coerceIn(1, 1439)
+}
+
+@Composable
+internal fun TaskDurationHandle(task: Task, estimate: Int?, save: (Int) -> Unit) {
+    val start = parseThreadTime(task.startTime)
+    val end = parseThreadTime(task.endTime)
+    val hasDuration = estimate != null || (start != null && end != null && end > start)
+    val duration = taskDuration(task, estimate ?: 20)
+    val maxDuration = if (start == null) 1439 else 1439 - (start.hour * 60 + start.minute)
+    if (maxDuration < 1) return
+    val latestSave by rememberUpdatedState(save)
+    var preview by remember(task.id, duration) { mutableIntStateOf(duration) }
+    var resizing by remember(task.id, duration) { mutableStateOf(false) }
+    var editing by remember(task.id) { mutableStateOf(false) }
+    var minutes by remember(task.id) { mutableStateOf("") }
+    if (editing) {
+        val valid = minutes.toIntOrNull()?.takeIf { it in 1..maxDuration }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Task duration") },
+            text = {
+                OutlinedTextField(
+                    value = minutes,
+                    onValueChange = { minutes = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Minutes") },
+                    supportingText = { Text("Enter 1 to $maxDuration minutes") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = valid != null, onClick = {
+                    valid?.let(latestSave)
+                    editing = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
+            containerColor = Paper
+        )
+    }
+    Surface(color = Tile, shape = RoundedCornerShape(9.dp)) {
+        Row(
+            Modifier.pointerInput(task.id, duration, maxDuration) {
+                var dy = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dy = 0f; resizing = true },
+                    onDragEnd = {
+                        if (preview != duration || !hasDuration) latestSave(preview)
+                        resizing = false
+                        preview = duration
+                    },
+                    onDragCancel = { preview = duration; resizing = false }
+                ) { change, delta ->
+                    change.consume()
+                    dy += delta
+                    preview = (duration + (dy / 24.dp.toPx()).roundToInt() * 15).coerceIn(1, maxDuration)
+                }
+            }.heightIn(min = TaskActionHeight)
+                .semantics { contentDescription = if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
+                .appHapticClickable(role = Role.Button) {
+                    minutes = if (hasDuration) duration.toString() else ""
+                    editing = true
+                }
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
+            Text(if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
+        }
+    }
+}

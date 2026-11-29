@@ -12,5 +12,6 @@ data class Habit(
     val streak: Int = 0,
     val maximumStreak: Int = 0,
     val lastCompletionDate: String? = null,
-    val archivedAt: Long? = null
+    val archivedAt: Long? = null,
+    val emoji: String? = null
 )

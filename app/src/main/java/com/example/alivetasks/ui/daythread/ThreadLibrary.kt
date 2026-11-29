@@ -23,6 +23,8 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -908,12 +910,13 @@ private fun LazyListScope.noteRows(notes: List<NoteWithRelatedNames>, visit: (St
 @Composable
 private fun HabitHistoryScreen(
     habits: List<Habit>, today: LocalDate, plan: DayPlan, toggle: (Habit) -> Unit,
-    add: (String) -> Unit, update: (Habit) -> Unit, backLabel: String, back: () -> Unit
+    add: (String, String?) -> Unit, update: (Habit) -> Unit, backLabel: String, back: () -> Unit
 ) {
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var archivedView by rememberSaveable { mutableStateOf(false) }
     var newHabit by rememberSaveable { mutableStateOf(false) }
     var newName by rememberSaveable { mutableStateOf("") }
+    var selectedIcon by rememberSaveable { mutableStateOf<String?>(null) }
     var editHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var editDate by rememberSaveable { mutableStateOf("") }
     val openDatePicker = LocalThemedDatePicker.current
@@ -985,11 +988,23 @@ private fun HabitHistoryScreen(
     FPrimaryButton(if (archivedView) "Active habits" else if (newHabit) "Save new habit" else "+ New habit") {
         if (archivedView) archivedView = false
         else if (!newHabit) newHabit = true
-        else if (newName.isNotBlank()) { add(newName.trim()); newName = ""; newHabit = false }
+        else if (newName.isNotBlank()) { add(newName.trim(), selectedIcon); newName = ""; selectedIcon = null; newHabit = false }
     }
     if (newHabit && !archivedView) {
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(newName, { newName = it }, Modifier.fillMaxWidth(), label = { Text("Habit name") }, singleLine = true)
+        Spacer(Modifier.height(8.dp))
+        Caption("HABIT ICON")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            habitIconOptions.forEach { option ->
+                FilterChip(
+                    selected = selectedIcon == option.label,
+                    onClick = { selectedIcon = if (selectedIcon == option.label) null else option.label },
+                    label = { Text(option.label) },
+                    leadingIcon = { Icon(option.icon, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+            }
+        }
     }
     Spacer(Modifier.height(14.dp))
     Text(if (archivedView) "← Active habits" else "Archived habits ↗", Modifier.appHapticClickable { archivedView = !archivedView },

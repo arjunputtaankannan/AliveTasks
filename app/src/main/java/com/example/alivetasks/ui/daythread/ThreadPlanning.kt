@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.DirectionsWalk
@@ -37,6 +42,10 @@ import com.example.alivetasks.data.model.*
 import java.time.LocalDate
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -133,7 +142,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Icon(habitIcon(habit.name), contentDescription = null, tint = if (checked) Accent else Muted,
+                    Icon(habitIcon(habit.name, habit.emoji), contentDescription = null, tint = if (checked) Accent else Muted,
                         modifier = Modifier.padding(top = 2.dp).size(15.dp))
                     Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
                         minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -148,14 +157,39 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
                     val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
                     RitualWeekDots(week)
-                    Caption("${habit.streak} day streak")
+                    val latestCheck = if (checked) today else today.minusDays(1)
+                    val streak = generateSequence(latestCheck) { it.minusDays(1) }
+                        .takeWhile { it.toString() in dates }.count()
+                    RitualStreak(streak)
                 }
             }
         }
     }
 }
 
-private fun habitIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector {
+internal data class HabitIconOption(
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val previousEmoji: String
+)
+
+internal val habitIconOptions = listOf(
+    HabitIconOption("Water", Icons.Outlined.WaterDrop, "💧"),
+    HabitIconOption("Reading", Icons.Outlined.MenuBook, "📚"),
+    HabitIconOption("Walking", Icons.Outlined.DirectionsWalk, "🚶"),
+    HabitIconOption("Meditation", Icons.Outlined.SelfImprovement, "🧘"),
+    HabitIconOption("Exercise", Icons.Outlined.FitnessCenter, "🏋️"),
+    HabitIconOption("Sleep", Icons.Outlined.Bedtime, "🌙"),
+    HabitIconOption("Plant", Icons.Outlined.Eco, "🌱"),
+    HabitIconOption("Art", Icons.Outlined.Palette, "🎨"),
+    HabitIconOption("Music", Icons.Outlined.MusicNote, "🎵"),
+    HabitIconOption("Food", Icons.Outlined.Restaurant, "🥗"),
+    HabitIconOption("Sun", Icons.Outlined.LightMode, "☀️"),
+    HabitIconOption("Star", Icons.Outlined.Star, "⭐")
+)
+
+private fun habitIcon(name: String, selection: String?): androidx.compose.ui.graphics.vector.ImageVector {
+    habitIconOptions.firstOrNull { it.label == selection || it.previousEmoji == selection }?.let { return it.icon }
     val title = name.lowercase()
     return when {
         "water" in title || "hydrat" in title -> Icons.Outlined.WaterDrop
@@ -165,6 +199,28 @@ private fun habitIcon(name: String): androidx.compose.ui.graphics.vector.ImageVe
         "sleep" in title || "bed" in title -> Icons.Outlined.Bedtime
         "workout" in title || "exercise" in title || "strength" in title -> Icons.Outlined.FitnessCenter
         else -> Icons.Outlined.Eco
+    }
+}
+
+@Composable
+private fun RitualStreak(days: Int) {
+    val tier = when {
+        days >= 21 -> "Deep"
+        days > 10 -> "Steady"
+        else -> "Light"
+    }
+    val color = if (days == 0) Muted else focusEnergyColor(tier)
+    Row(
+        Modifier.height(16.dp).clearAndSetSemantics {
+            contentDescription = "$days day streak"
+        },
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        repeat((days / 21).coerceIn(1, 3)) {
+            Icon(Icons.Outlined.LocalFireDepartment, null, Modifier.size(13.dp), tint = color)
+        }
+        if (days > 0) Text(days.toString(), color = color, fontFamily = PlexMonoFamily, fontSize = 10.sp)
     }
 }
 
@@ -186,7 +242,7 @@ private fun RitualWeekDots(week: List<Boolean>) {
             if (checked) checkedSoFar++
             val color = when {
                 !checked -> IdleRail
-                total == 7 && checkedSoFar == 7 -> fire
+                total == 7 && checkedSoFar >= 6 -> fire
                 checkedSoFar <= 2 -> green
                 else -> blue
             }
@@ -361,73 +417,167 @@ private fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, updat
     )
 }
 
+private data class TimelineSpan(val entry: TaskWithRelatedNames, val start: Int, val end: Int)
+
+@Composable
+private fun timelineRailColor(entry: TaskWithRelatedNames): Color = when (entry.task.priority.lowercase()) {
+    "high" -> RailRed
+    "low" -> Muted
+    else -> Accent
+}
+
 @Composable
 internal fun HourlyTimeline(
     tasks: List<TaskWithRelatedNames>,
     expanded: Boolean,
     pastCompletedIds: Set<String>,
+    hourBounds: (Int, androidx.compose.ui.geometry.Rect) -> Unit,
+    previewMinute: Int? = null,
     row: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit
 ) {
-    val byHour = tasks.map { entry ->
-        val time = entry.task.startTime?.trim()?.padStart(5, '0')?.let {
-            runCatching { java.time.LocalTime.parse(it) }.getOrNull()
-        }
-        entry to time
-    }.groupBy { (_, time) -> time?.hour }
+    val scheduled = tasks.mapNotNull { entry ->
+        val start = parseThreadTime(entry.task.startTime) ?: return@mapNotNull null
+        val minute = start.hour * 60 + start.minute
+        val end = parseThreadTime(entry.task.endTime)
+        val endMinute = end?.let { it.hour * 60 + it.minute }
+        TimelineSpan(entry, minute, endMinute?.takeIf { it > minute } ?: minOf(1440, minute + 45))
+    }.sortedBy { it.start }
+    val anytime = tasks.filter { parseThreadTime(it.task.startTime) == null }
     val hourLabelWidth = 46.dp
     val railWidth = 20.dp
     val railGap = 12.dp
-    val anytime = byHour[null].orEmpty()
     if (anytime.isNotEmpty()) {
         Row(Modifier.fillMaxWidth()) {
             Caption("Anytime", Modifier.width(hourLabelWidth).padding(top = 3.dp))
             Column(Modifier.weight(1f)) {
-                anytime.forEachIndexed { index, (task, _) ->
-                    row(task, "", true, index == 0)
-                }
+                anytime.forEachIndexed { index, task -> row(task, "", true, index == 0) }
             }
         }
     }
-    Column {
-        (0..23).forEach { hour ->
-            val entries = byHour[hour].orEmpty().sortedBy { (_, time) -> time }.map { (task, _) -> task }
-            if (!expanded && entries.isEmpty()) return@forEach
-            val color = entries.firstOrNull()?.let { entry ->
-                when (entry.task.priority.lowercase()) {
-                    "high" -> RailRed
-                    "low" -> Muted
-                    else -> Accent
-                }
-            } ?: IdleRail
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
-                Caption("%02d:00".format(hour), Modifier.width(hourLabelWidth).padding(top = 1.dp))
-                Box(Modifier.width(railWidth).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val x = center.x
-                        drawLine(color, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
-                    }
-                    Spacer(Modifier.padding(top = 1.dp).size(11.dp).background(Paper, CircleShape).border(3.dp, color, CircleShape))
-                }
-                Column(Modifier.weight(1f).padding(start = railGap)) {
-                    if (entries.isEmpty()) Spacer(Modifier.height(44.dp))
-                    else entries.forEachIndexed { index, entry ->
-                        if (entry.task.id in pastCompletedIds) {
-                            Box {
-                                row(entry, entry.task.startTime.orEmpty(), false, false)
-                                // Place the task's mark over the shared hour rail without shifting the row.
-                                Box(Modifier.offset(x = -(railWidth + railGap)).width(railWidth), contentAlignment = Alignment.TopCenter) {
-                                    if (index > 0) {
-                                        Spacer(Modifier.padding(top = 1.dp).size(11.dp)
-                                            .background(Paper, CircleShape).border(3.dp, color, CircleShape))
-                                    }
-                                    RailCompletionMark(dotCenterY = 6.5.dp)
-                                }
-                            }
-                        } else row(entry, entry.task.startTime.orEmpty(), false, false)
+    val groups = mutableListOf<IntRange>()
+    for (span in scheduled) {
+        val hours = span.start / 60..(span.end - 1) / 60
+        val previous = groups.lastOrNull()
+        if (previous != null && hours.first <= previous.last) {
+            groups[groups.lastIndex] = previous.first..maxOf(previous.last, hours.last)
+        } else groups.add(hours)
+    }
+    val idleColor = IdleRail
+    val previewColor = Accent.copy(alpha = 0.16f)
+    val paper = Paper
+    var nextHour = 0
+    for (group in groups + listOf(24..24)) {
+        if (expanded) {
+            for (hour in nextHour until group.first) {
+                Row(Modifier.fillMaxWidth().height(44.dp)
+                    .onGloballyPositioned { hourBounds(hour, it.boundsInRoot()) }
+                    .background(if (previewMinute?.div(60) == hour) previewColor else Color.Transparent)) {
+                    Caption("%02d:%02d".format(hour, previewMinute?.takeIf { it / 60 == hour }?.rem(60) ?: 0),
+                        Modifier.width(hourLabelWidth))
+                    Canvas(Modifier.width(railWidth).fillMaxHeight()) {
+                        drawLine(idleColor, Offset(center.x, 0f), Offset(center.x, size.height), 2.dp.toPx())
+                        drawCircle(idleColor, 5.5.dp.toPx(), Offset(center.x, 6.5.dp.toPx()))
+                        drawCircle(paper, 2.5.dp.toPx(), Offset(center.x, 6.5.dp.toPx()))
                     }
                 }
             }
         }
+        if (group.first == 24) break
+        val entries = scheduled.filter { it.start / 60 in group }
+        val colors = entries.map { timelineRailColor(it.entry) }
+        val laneEnds = mutableListOf<Int>()
+        val lanes = entries.map { span ->
+            val lane = laneEnds.indexOfFirst { it <= span.start }
+            if (lane < 0) {
+                laneEnds.add(span.end)
+                laneEnds.lastIndex
+            } else {
+                laneEnds[lane] = span.end
+                lane
+            }
+        }
+        val startMinute = group.first * 60
+        Layout(
+            modifier = Modifier.fillMaxWidth(),
+            content = {
+                entries.forEach { span ->
+                    key(span.entry.task.id) {
+                        val task = span.entry.task
+                        val end = parseThreadTime(task.endTime)
+                        val range = if (end != null && end > parseThreadTime(task.startTime)!!) {
+                            "${task.startTime}–${task.endTime}"
+                        } else task.startTime.orEmpty()
+                        Box { row(span.entry, range, false, false) }
+                    }
+                }
+                for (hour in group) {
+                    Row(Modifier.onGloballyPositioned { hourBounds(hour, it.boundsInRoot()) }
+                        .background(if (previewMinute?.div(60) == hour) previewColor else Color.Transparent)) {
+                        val minute = previewMinute?.takeIf { it / 60 == hour }?.rem(60) ?: 0
+                        Caption("%02d:%02d".format(hour, minute), Modifier.width(hourLabelWidth))
+                    }
+                }
+                Canvas(Modifier) {
+                    val x = center.x
+                    val scale = size.height / (group.count() * 60)
+                    val inset = 6.5.dp.toPx()
+                    fun y(minute: Int) = ((minute - startMinute) * scale + inset).coerceAtMost(size.height)
+                    drawLine(idleColor, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+                    entries.forEachIndexed { index, span ->
+                        val tint = colors[index]
+                        val startY = (y(span.start) + (TaskMetadataHeight / 2 - 6.5.dp).toPx()).coerceAtMost(y(span.end))
+                        drawLine(tint, Offset(x, startY), Offset(x, y(span.end)), 2.dp.toPx())
+                        drawCircle(tint, 2.5.dp.toPx(), Offset(x, y(span.end)))
+                    }
+                    for (hour in group) {
+                        val minute = hour * 60
+                        val active = entries.indexOfFirst { it.start <= minute && minute < it.end }
+                        val tint = colors.getOrElse(active) { idleColor }
+                        drawCircle(tint, 5.5.dp.toPx(), Offset(x, y(minute)))
+                        drawCircle(paper, 2.5.dp.toPx(), Offset(x, y(minute)))
+                    }
+                    entries.forEachIndexed { index, span ->
+                        val center = Offset(x, (y(span.start) + (TaskMetadataHeight / 2 - 6.5.dp).toPx()).coerceAtMost(size.height))
+                        drawCircle(colors[index], 5.5.dp.toPx(), center)
+                        drawCircle(paper, 2.5.dp.toPx(), center)
+                        if (span.entry.task.id in pastCompletedIds) {
+                            drawLine(colors[index], center + Offset(-3.dp.toPx(), 0f),
+                                center + Offset(-1.dp.toPx(), 2.dp.toPx()), 1.5.dp.toPx())
+                            drawLine(colors[index], center + Offset(-1.dp.toPx(), 2.dp.toPx()),
+                                center + Offset(4.dp.toPx(), -3.dp.toPx()), 1.5.dp.toPx())
+                        }
+                    }
+                }
+            }
+        ) { measurables, constraints ->
+            val contentStart = (hourLabelWidth + railWidth + railGap).roundToPx()
+            val cardWidth = ((constraints.maxWidth - contentStart) / laneEnds.size).coerceAtLeast(1)
+            val cards = entries.indices.map { index ->
+                measurables[index].measure(Constraints.fixedWidth(cardWidth))
+            }
+            val minimumHourHeight = 44.dp.roundToPx()
+            val heightPerHour = cards.indices.fold(minimumHourHeight) { height, index ->
+                val span = entries[index]
+                maxOf(height, ceil(cards[index].height * 60f / (span.end - span.start).coerceAtLeast(15)).toInt())
+            }
+            val height = heightPerHour * group.count()
+            val labels = group.mapIndexed { index, _ ->
+                measurables[entries.size + index].measure(Constraints.fixed(constraints.maxWidth, heightPerHour))
+            }
+            val rail = measurables.last().measure(Constraints.fixed(railWidth.roundToPx(), height))
+            val contentHeight = cards.indices.maxOf { index ->
+                ((entries[index].start - startMinute) * heightPerHour / 60f).roundToInt() + cards[index].height
+            }
+            layout(constraints.maxWidth, maxOf(height, contentHeight)) {
+                labels.forEachIndexed { index, label -> label.placeRelative(0, index * heightPerHour) }
+                rail.placeRelative(hourLabelWidth.roundToPx(), 0)
+                cards.forEachIndexed { index, card ->
+                    val y = ((entries[index].start - startMinute) * heightPerHour / 60f).roundToInt()
+                    card.placeRelative(contentStart + lanes[index] * cardWidth, y)
+                }
+            }
+        }
+        nextHour = group.last + 1
     }
 }
 

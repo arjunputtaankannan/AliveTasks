@@ -710,6 +710,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun setDayThreadSchedule(taskId: String, date: String?, start: String?, end: String?, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) { appRepository.setDayThreadSchedule(taskId, date, start, end) }
+    }
+
     fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) {
         viewModelScope.launch {
             appRepository.rescheduleTask(taskId, newStartDate, newEndDate)
@@ -905,10 +909,10 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Habit Actions ---
-    fun insertHabit(habitName: String) {
+    fun insertHabit(habitName: String, emoji: String? = null) {
         if (habitName.isBlank()) return
         viewModelScope.launch {
-            appRepository.insertHabit(Habit(id = UUID.randomUUID().toString(), name = habitName))
+            appRepository.insertHabit(Habit(id = UUID.randomUUID().toString(), name = habitName, emoji = emoji))
         }
     }
 

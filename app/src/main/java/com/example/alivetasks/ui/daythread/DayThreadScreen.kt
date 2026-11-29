@@ -11,6 +11,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
@@ -28,10 +31,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
@@ -48,6 +53,7 @@ import com.example.alivetasks.data.model.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit, val markedDays: Set<LocalDate> = emptySet())
@@ -506,17 +512,6 @@ internal fun DayThreadScreen(
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
     }
-    val movePriority: (TaskWithRelatedNames, Int) -> Unit = { selected, direction ->
-        val ids = pending.map { it.task.id }
-        val index = ids.indexOf(selected.task.id)
-        if (index >= 0 && ids.size > 1) {
-            val target = (index + direction).coerceIn(0, ids.lastIndex)
-            if (target != index) {
-                performHaptic()
-                plan.prioritize(ids.toMutableList().apply { add(target, removeAt(index)) })
-            }
-        }
-    }
     val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
         val linked = taskNotes[item.task.id].orEmpty()
         val focused = timer.taskId == item.task.id
@@ -525,7 +520,6 @@ internal fun DayThreadScreen(
             { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${item.task.id}") },
             { visit("Task/${item.task.id}") }, { visit("Project/${item.task.projectId}") },
             { visit("Energy/${item.task.id}") }, { complete(item) },
-            reorder = { direction -> movePriority(item, direction) },
             railStartsAtDot = pending.firstOrNull()?.task?.id == item.task.id,
             focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
             focusControl = if (focused) ({ visit("Energy/${item.task.id}") }) else null,
@@ -545,12 +539,87 @@ internal fun DayThreadScreen(
             var queueSort by rememberSaveable { mutableStateOf(QueueSort.Oldest) }
             var queueProject by rememberSaveable { mutableStateOf<String?>(null) }
             var queuePriority by rememberSaveable { mutableStateOf<String?>(null) }
+            val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
+            val pendingIds = pending.map { it.task.id }
+            val pendingById = pending.associateBy { it.task.id }
+            val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
+            fun previewTaskOrder(task: Task, point: Offset) {
+                if (timelineMode || drag.inbox.contains(point)) return
+                val ids = drag.previewOrder ?: pendingIds
+                val from = ids.indexOf(task.id)
+                if (from < 0) return
+                val target = drag.tasks.entries.firstOrNull { (id, bounds) ->
+                    id != task.id && bounds.contains(point) && bounds.height > 0f
+                } ?: return
+                val to = ids.indexOf(target.key)
+                if (to < 0 || (to > from && point.y < target.value.center.y) ||
+                    (to < from && point.y > target.value.center.y)) return
+                val previousSwap = drag.lastSwapY
+                if (previousSwap != null && kotlin.math.abs(point.y - previousSwap) < 12f) return
+                drag.lastSwapY = point.y
+                drag.previewOrder = ids.toMutableList().apply { add(to, removeAt(from)) }
+            }
+            val density = LocalDensity.current
+            LaunchedEffect(drag.active?.id) {
+                while (drag.active != null) {
+                    val y = drag.point.y
+                    val viewport = drag.viewport
+                    if (!drag.inbox.contains(drag.point) && viewport.height > 0f) {
+                        val edge = with(density) { 64.dp.toPx() }
+                        val step = with(density) { 11.dp.toPx() }
+                        when {
+                            y < viewport.top + edge -> scroll.scrollBy(-step)
+                            y > viewport.bottom - edge -> scroll.scrollBy(step)
+                        }
+                    }
+                    delay(16)
+                }
+            }
+            fun schedule(task: Task, minute: Int, duration: Int) {
+                val startMinute = minute.coerceIn(0, 1440 - duration)
+                val start = LocalTime.ofSecondOfDay(startMinute * 60L)
+                val end = LocalTime.ofSecondOfDay((startMinute + duration).coerceAtMost(1439) * 60L)
+                mainViewModel.setDayThreadSchedule(task.id, selectedDay.toString(), start.toString(), end.toString()) { saved ->
+                    if (saved) {
+                        plan.allocate(task.id, duration)
+                        showFeedback("Scheduled ${start}–${end}")
+                    } else showFeedback("Couldn’t update the task time")
+                }
+            }
+            fun dropTask(task: Task, point: Offset) {
+                when {
+                    drag.inbox.contains(point) -> {
+                        mainViewModel.setDayThreadSchedule(task.id, null, null, null) { saved ->
+                            showFeedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
+                        }
+                    }
+                    timelineMode -> {
+                        val duration = taskDuration(task, plan.estimate(task.id))
+                        val minute = drag.timelineMinute(point, duration)
+                        if (minute != null) {
+                            schedule(task, minute, duration)
+                        } else if (drag.tasks.entries.any { it.key in drag.anytime && it.value.contains(point) }) {
+                            mainViewModel.setDayThreadSchedule(task.id, selectedDay.toString(), null, null) { saved ->
+                                showFeedback(if (saved) "Moved to Anytime" else "Couldn’t move task")
+                            }
+                        }
+                    }
+                    else -> {
+                        val order = drag.previewOrder
+                        if (order != null && order.toSet() == pendingIds.toSet() && order != pendingIds) {
+                            plan.prioritize(order)
+                            performHaptic()
+                        }
+                    }
+                }
+            }
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
             val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
             Box(Modifier.fillMaxSize().background(Paper)) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
                     .then(if (noteEditor || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                     state = scroll,
@@ -561,7 +630,7 @@ internal fun DayThreadScreen(
                             feedbackHost.currentSnackbarData != null -> 80.dp
                             else -> 14.dp
                         }),
-                    verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread") 6.dp else 10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread") 0.dp else 10.dp)) {
                     if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                         item {
                             ThemedBackButton(
@@ -674,7 +743,7 @@ internal fun DayThreadScreen(
                             }
                             item {
                                 val showPlan = !isPast && !allComplete
-                                val toolbarPadding = if (showPlan) 8.dp else 0.dp
+                                val toolbarPadding = if (showPlan) 14.dp else 6.dp
                                 BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
                                     val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
                                     val toolbarHeight = 38.dp
@@ -686,8 +755,15 @@ internal fun DayThreadScreen(
                                                     .padding(horizontal = 10.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text("Plan day ↗", color = Ink, fontFamily = ManropeFamily,
-                                                    fontSize = 11.sp, maxLines = 1)
+                                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Text("Plan day ↗", color = Ink, fontFamily = ManropeFamily,
+                                                        fontSize = 11.sp, maxLines = 1)
+                                                    val estimated = dayRows.mapNotNull { plan.estimateOrNull(it.task.id) }
+                                                    if (estimated.isNotEmpty()) {
+                                                        Text("${estimated.sum()}/${plan.capacity} estimated", color = Muted,
+                                                            fontSize = 8.sp, maxLines = 1)
+                                                    }
+                                                }
                                             }
                                         }
                                         Spacer(Modifier.weight(1f))
@@ -728,7 +804,7 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             }
-                            item { Spacer(Modifier.height(2.dp)) }
+                            item { Spacer(Modifier.height(10.dp)) }
                             if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
@@ -738,13 +814,21 @@ internal fun DayThreadScreen(
                                     { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
                                     { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
                                     { visit("Energy/${entry.task.id}") }, { complete(entry) },
-                                    reorder = if (isPast) null else ({ direction -> movePriority(entry, direction) }),
                                     timeLabel = timeLabel, drawRail = drawRail,
                                     focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
                                     focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
                                     focusPaused = focused && timer.deadline == 0L,
                                     railStartsAtDot = first,
-                                    pastDone = if (isPast) entry.task.id in historicalIds else null)
+                                    pastDone = if (isPast) entry.task.id in historicalIds else null,
+                                    titleAction = if (!isPast && entry.task.status != "Done") {
+                                        {
+                                            val start = parseThreadTime(entry.task.startTime)
+                                            TaskDurationHandle(entry.task, plan.estimateOrNull(entry.task.id)) { duration ->
+                                                if (start == null) plan.allocate(entry.task.id, duration)
+                                                else schedule(entry.task, start.hour * 60 + start.minute, duration)
+                                            }
+                                        }
+                                    } else null)
                             }
                             if (isPast && historicalRows.isEmpty()) item {
                                 BodyCaption(
@@ -753,16 +837,33 @@ internal fun DayThreadScreen(
                                 )
                             }
                             if (timelineMode) item {
-                                HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds) { entry, timeLabel, drawRail, first ->
-                                    taskRow(entry, timeLabel, drawRail, first)
+                                HourlyTimeline(if (isPast) historicalRows else dayRows, timelineExpanded, historicalIds,
+                                    hourBounds = { hour, bounds -> drag.hours[hour] = bounds },
+                                    previewMinute = drag.active?.let {
+                                        drag.timelineMinute(drag.point, taskDuration(it, plan.estimate(it.id)))
+                                    }) { entry, timeLabel, drawRail, first ->
+                                    val task = entry.task
+                                    if (isPast || task.status == "Done") taskRow(entry, timeLabel, drawRail, first)
+                                    else key(task.id) {
+                                        DraggableDayTask(task, drag, anytime = timeLabel.isBlank(), drop = ::dropTask) {
+                                            taskRow(entry, timeLabel, drawRail, first)
+
+                                        }
+                                    }
                                 }
                             } else if (isPast) {
                                 itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
                                     taskRow(entry, entry.task.startTime ?: "ANYTIME", true, index == 0)
                                 }
                             } else if (pending.isNotEmpty()) {
-                                itemsIndexed(pending, key = { _, entry -> entry.task.id }) { _, entry ->
-                                    Box(Modifier.animateItem()) { row(entry) }
+                                itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }) { _, entry ->
+                                    Box(Modifier.animateItem()) {
+                                        DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
+                                            move = ::previewTaskOrder) {
+                                            taskRow(entry, entry.task.startTime ?: "ANYTIME", true,
+                                                displayedPending.firstOrNull()?.task?.id == entry.task.id)
+                                        }
+                                    }
                                 }
                             }
                             if (selectedDay >= today && pending.isEmpty() && !allComplete) item {
@@ -880,7 +981,7 @@ internal fun DayThreadScreen(
                             mainViewModel, back, noteAccess)
                     }
                 }
-                if (showCaptureButton && !libraryPanelOpen) {
+                if (showCaptureButton && !libraryPanelOpen && drag.active == null) {
                     QuickCaptureButton(
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
@@ -899,6 +1000,7 @@ internal fun DayThreadScreen(
                         navigate = visit
                     )
                 }
+                TaskDragOverlay(drag, Modifier.matchParentSize())
                 ThreadFeedbackHost(
                     state = feedbackHost,
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp)
