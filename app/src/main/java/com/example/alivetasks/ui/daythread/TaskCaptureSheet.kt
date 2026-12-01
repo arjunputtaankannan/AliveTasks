@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -9,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.util.RecurrenceHelper
@@ -39,6 +40,7 @@ import java.util.UUID
 internal fun TaskCaptureSheet(
     selectedDay: LocalDate,
     projects: List<ProjectWithStats>,
+    notes: List<NoteWithRelatedNames>,
     viewModel: MainViewModel,
     onSaved: (scheduled: Boolean) -> Unit,
     dismiss: () -> Unit
@@ -60,19 +62,17 @@ internal fun TaskCaptureSheet(
     var priority by rememberSaveable { mutableStateOf("Medium") }
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
     var priorityMenu by remember { mutableStateOf(false) }
-    var projectMenu by remember { mutableStateOf(false) }
+    var picker by rememberSaveable { mutableStateOf<String?>(null) }
+    var linkedNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val projectChoices = remember(projects, projectId) { captureProjectChoices(projects, projectId) }
+    val noteChoices = remember(notes) { captureNoteChoices(notes) }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by rememberSaveable { mutableStateOf(false) }
     val draft = Task(id = id, taskName = title, dueStartDate = startDate, dueEndDate = endDate,
         startTime = startTime, endTime = endTime, recurrenceRule = recurrence)
     val estimate = scheduledTaskMinutes(draft)
 
-    LaunchedEffect(sheetState.currentValue) {
-        if (sheetState.currentValue == SheetValue.Expanded) {
-            requestTitle.requestFocus()
-            keyboard?.show()
-        }
-    }
+    FocusCreationTitle(sheetState, requestTitle)
     LaunchedEffect(focusDetails) {
         if (focusDetails) {
             requestDetails.requestFocus()
@@ -81,28 +81,21 @@ internal fun TaskCaptureSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!saving) dismiss() },
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        containerColor = Paper,
-        contentColor = Ink
-    ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp)) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                CaptureInput(title, { title = it }, "New task", !saving, Modifier.focusRequester(requestTitle), true)
-                if (showDescription) {
-                    CaptureInput(description, { description = it }, "Add details", !saving,
-                        Modifier.focusRequester(requestDetails), false)
-                }
-                startDate?.let { date ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val range = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
-                        val details = listOfNotNull(range,
-                            if (startTime == null) "Anytime" else taskScheduleLabel(draft, estimate),
-                            recurrence?.takeUnless { it == RecurrenceHelper.NONE }?.let(RecurrenceHelper::getLabel))
-                        Text(details.joinToString(" · "), Modifier.weight(1f), color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+    CreationTray(sheetState, dismiss = { if (!saving) dismiss() }) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            CaptureInput(title, { title = it }, "New task", !saving, Modifier.focusRequester(requestTitle), true)
+            if (showDescription) {
+                CaptureInput(description, { description = it }, "Add details", !saving,
+                    Modifier.focusRequester(requestDetails), false)
+            }
+            startDate?.let { date ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val range = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
+                    val details = listOfNotNull(range,
+                        if (startTime == null) "Anytime" else taskScheduleLabel(draft, estimate),
+                        recurrence?.takeUnless { it == RecurrenceHelper.NONE }?.let(RecurrenceHelper::getLabel))
+                    Text(details.joinToString(" · "), Modifier.weight(1f), color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                         HapticIconButton(enabled = !saving, onClick = {
                             startDate = null
                             endDate = null
@@ -112,14 +105,23 @@ internal fun TaskCaptureSheet(
                         }) { Icon(Icons.Outlined.Close, "Clear schedule", tint = Muted, modifier = Modifier.size(18.dp)) }
                     }
                 }
-                val projectName = projects.firstOrNull { it.project.id == projectId }?.project?.name
-                if (projectName != null || priority != "Medium") {
-                    Caption(listOfNotNull(projectName, priority.takeUnless { it == "Medium" }?.let { "$it priority" }).joinToString(" · "))
-                }
+                CaptureLinkedItems(
+                    CaptureLinkedGroup(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId)) {
+                        keyboard?.hide()
+                        picker = "project"
+                    },
+                    CaptureLinkedGroup(CaptureLink.NOTE, noteChoices, setOfNotNull(linkedNoteId)) {
+                        keyboard?.hide()
+                        picker = "note"
+                    },
+                    enabled = !saving
+                )
+                if (priority != "Medium") Caption("$priority priority")
                 if (saveFailed) Text("Couldn’t save the task. Try again.", color = RailRed, fontSize = 13.sp)
             }
-            HorizontalDivider(color = FBorder)
+            HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 HapticIconButton(enabled = !saving, onClick = {
                     if (showDescription && description.isBlank()) showDescription = false
                     else { showDescription = true; focusDetails = true }
@@ -148,45 +150,44 @@ internal fun TaskCaptureSheet(
                         }
                     }
                 }
-                Box {
-                    HapticIconButton(enabled = !saving, onClick = { projectMenu = true }) {
-                        Icon(Icons.Outlined.Layers, "Task project", tint = if (projectId == null) Muted else Accent)
-                    }
-                    DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
-                        HapticDropdownMenuItem(text = { Text("Personal") }, onClick = { projectId = null; projectMenu = false })
-                        projects.filter { it.project.archivedAt == null && it.project.deletedAt == null }.forEach { entry ->
-                            HapticDropdownMenuItem(text = { Text(entry.project.name) }, onClick = {
-                                projectId = entry.project.id
-                                projectMenu = false
-                            })
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                HapticTextButton(enabled = title.isNotBlank() && !saving, onClick = {
-                    saving = true
-                    saveFailed = false
-                    viewModel.createTask(
-                        title.trim(), description.trim().ifBlank { null }, startDate, endDate, projectId, priority,
-                        startTime = startTime, endTime = endTime, recurrenceRule = recurrence
-                    ) { success ->
-                        saving = false
-                        if (success) { keyboard?.hide(); onSaved(startDate != null) }
-                        else saveFailed = true
-                    }
-                }) {
-                    Text(if (saving) "Saving…" else "Save", color = if (title.isNotBlank() && !saving) Accent else Muted,
-                        fontFamily = ManropeFamily)
-                }
+                CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving) { keyboard?.hide(); picker = "project" }
+                CaptureLinkButton(CaptureLink.NOTE, linkedNoteId != null, !saving) { keyboard?.hide(); picker = "note" }
             }
+            HapticTextButton(enabled = title.isNotBlank() && !saving, onClick = {
+                saving = true
+                saveFailed = false
+                viewModel.createTask(
+                    title.trim(), description.trim().ifBlank { null }, startDate, endDate, projectId, priority,
+                    startTime = startTime, endTime = endTime, recurrenceRule = recurrence, linkedNoteId = linkedNoteId
+                ) { success ->
+                    saving = false
+                    if (success) { keyboard?.hide(); onSaved(startDate != null) }
+                    else saveFailed = true
+                }
+            }) {
+                Text(if (saving) "Saving…" else "Save", color = if (title.isNotBlank() && !saving) Accent else Muted,
+                    fontFamily = ManropeFamily)
+            }
+        }
+    }
+    when (picker) {
+        "project" -> CaptureLinkPicker(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId),
+            dismiss = { picker = null }, clearLabel = "Personal") { ids ->
+            projectId = ids.firstOrNull()
+            picker = null
+        }
+        "note" -> CaptureLinkPicker(CaptureLink.NOTE, noteChoices, setOfNotNull(linkedNoteId),
+            dismiss = { picker = null }, clearLabel = "No linked note") { ids ->
+            linkedNoteId = ids.firstOrNull()
+            picker = null
         }
     }
 }
 
 @Composable
-private fun CaptureInput(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
+internal fun CaptureInput(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
                          modifier: Modifier, singleLine: Boolean) {
-    val style = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = if (singleLine) 21.sp else 15.sp)
+    val style = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = if (singleLine) 17.sp else 15.sp)
     BasicTextField(value, change, modifier.fillMaxWidth().semantics { contentDescription = label },
         enabled = enabled, singleLine = singleLine, maxLines = if (singleLine) 1 else 4,
         textStyle = style, cursorBrush = SolidColor(Accent),

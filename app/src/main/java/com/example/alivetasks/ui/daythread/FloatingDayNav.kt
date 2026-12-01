@@ -4,6 +4,18 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
@@ -31,6 +43,8 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.icons.ModernIcons
 import kotlin.math.abs
 
+private val HomePlusSize = 54.dp
+
 private enum class DockTab(val label: String, val route: String) {
     HOME("Home", "Day thread"),
     TASKS("Tasks", "All tasks"),
@@ -45,6 +59,7 @@ internal fun FloatingDayNav(
     route: String,
     onSelect: (String) -> Unit,
     addLabel: String,
+    onHomeChoice: ((HomeAddChoice) -> Unit)? = null,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -58,7 +73,7 @@ internal fun FloatingDayNav(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.weight(1f).height(64.dp).pointerInput(active) {
+            modifier = Modifier.weight(1f).height(HomePlusSize).pointerInput(active) {
                 var distance = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { distance = 0f },
@@ -80,7 +95,7 @@ internal fun FloatingDayNav(
             border = BorderStroke(1.dp, FBorder)
         ) {
             Row(
-                Modifier.fillMaxSize().padding(6.dp).selectableGroup(),
+                Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 tabs.forEachIndexed { index, tab ->
@@ -118,7 +133,112 @@ internal fun FloatingDayNav(
                 }
             }
         }
-        SolidPlusButton(addLabel, roundedSquare = route == "Day thread" || route == "All tasks", onClick = onAdd)
+        if (onHomeChoice != null) HomeRadialAdd(addLabel, onHomeChoice, onClick = onAdd)
+        else SolidPlusButton(addLabel, roundedSquare = route == "All tasks", onClick = onAdd)
+    }
+}
+
+internal enum class HomeAddChoice(val label: String, val x: Float, val y: Float) {
+    HABIT("Habit", -1f, 0f),
+    PROJECT("Project", -0.7071f, -0.7071f),
+    NOTE("Note", 0f, -1f);
+
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+        get() = when (this) {
+            HABIT -> ModernIcons.RoundedRepeat
+            PROJECT -> ModernIcons.RoundedFolder
+            NOTE -> ModernIcons.RoundedChat
+        }
+}
+
+private val HomeAddRadius = 64.dp
+private val HomeAddTarget = 42.dp
+
+@Composable
+internal fun HomeRadialAdd(
+    label: String, onChoose: (HomeAddChoice) -> Unit,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var highlighted by remember { mutableStateOf<HomeAddChoice?>(null) }
+    val choose by rememberUpdatedState(onChoose)
+    val tap by rememberUpdatedState(onClick)
+    val haptic = rememberAppHapticFeedback()
+    Box(modifier.size(HomePlusSize)) {
+        Surface(
+            modifier = Modifier.fillMaxSize()
+                .semantics {
+                    role = Role.Button
+                    onClick { haptic(); tap(); true }
+                    customActions = HomeAddChoice.entries.map { choice ->
+                        CustomAccessibilityAction("Add ${choice.label.lowercase()}") { choose(choice); true }
+                    }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        var ended = false
+                        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            waitForUpOrCancellation().also { ended = true }
+                        }
+                        if (ended) {
+                            if (up != null) {
+                                up.consume()
+                                haptic()
+                                tap()
+                            }
+                            return@awaitEachGesture
+                        }
+                        val center = Offset(size.width / 2f, size.height / 2f)
+                        val radius = HomeAddRadius.toPx()
+                        expanded = true
+                        haptic()
+                        try {
+                            while (true) {
+                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                                if (change.isConsumed) break
+                                val target = HomeAddChoice.entries.firstOrNull { choice ->
+                                    (change.position - center - Offset(choice.x * radius, choice.y * radius)).getDistance() <=
+                                        HomeAddTarget.toPx() / 2f
+                                }
+                                change.consume()
+                                if (!change.pressed) {
+                                    target?.let(choose)
+                                    break
+                                }
+                                if (highlighted != target) {
+                                    highlighted = target
+                                    if (target != null) haptic()
+                                }
+                            }
+                        } finally {
+                            expanded = false
+                            highlighted = null
+                        }
+                    }
+                },
+            color = Ink, shape = RoundedCornerShape(17.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.Add, label, tint = OnFilled, modifier = Modifier.size(26.dp))
+            }
+        }
+        if (expanded) HomeAddChoice.entries.forEach { choice ->
+            val selected = choice == highlighted
+            Surface(
+                modifier = Modifier.align(Alignment.Center)
+                    .offset(HomeAddRadius * choice.x, HomeAddRadius * choice.y).size(HomeAddTarget),
+                shape = RoundedCornerShape(13.dp),
+                color = if (selected) Accent else Ink,
+                shadowElevation = 4.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (selected) Paper else OnFilled,
+                        modifier = Modifier.size(21.dp))
+                }
+            }
+        }
     }
 }
 
@@ -126,7 +246,7 @@ internal fun FloatingDayNav(
 internal fun SolidPlusButton(
     label: String,
     modifier: Modifier = Modifier,
-    size: androidx.compose.ui.unit.Dp = 54.dp,
+    size: androidx.compose.ui.unit.Dp = HomePlusSize,
     roundedSquare: Boolean = false,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Add,
     onClick: () -> Unit

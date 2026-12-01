@@ -426,6 +426,7 @@ internal fun DayThreadScreen(
     LaunchedEffect(kind, id) {
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
     }
+    var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
     val visit: (String) -> Unit = { destination ->
         libraryPanelOpen = false
         libraryTapCount = 0
@@ -434,6 +435,8 @@ internal fun DayThreadScreen(
                 selectedDayText = destination.substringAfter("Timeline/")
                 stack = arrayListOf("Day thread")
             }
+            destination == "Create project" || destination == "Create note" ||
+                destination.startsWith("Create project note/") -> creationTray = destination
             destination.startsWith("Focus/") -> stack = ArrayList(stack + "Energy/${destination.substringAfter("Focus/")}")
             destination != screen -> stack = ArrayList(stack + destination)
         }
@@ -467,6 +470,16 @@ internal fun DayThreadScreen(
         if (incomingShare != null) {
             shareAwaitingConfirmation = incomingShare
             onIncomingShareHandled()
+        }
+    }
+    val openQuickCapture: () -> Unit = {
+        quickCapture = true
+    }
+    val chooseHomeAdd: (HomeAddChoice) -> Unit = { choice ->
+        when (choice) {
+            HomeAddChoice.HABIT -> addingHabit = true
+            HomeAddChoice.PROJECT -> visit("Create project")
+            HomeAddChoice.NOTE -> visit("Create note")
         }
     }
     BackHandler(stack.size > 1 && sheet.isEmpty(), back)
@@ -1064,13 +1077,10 @@ internal fun DayThreadScreen(
                     }
                 }
                 if (!hasDock && showCaptureButton && !libraryPanelOpen && drag.active == null) {
-                    SolidPlusButton(
-                        label = "Quick capture",
-                        roundedSquare = true,
+                    HomeRadialAdd("Quick capture", chooseHomeAdd,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
-                        onClick = { quickCapture = true }
-                    )
+                        onClick = openQuickCapture)
                 }
                 if (kind == "Day thread") {
                     LibraryPanelOverlay(
@@ -1108,12 +1118,12 @@ internal fun DayThreadScreen(
                     "All tasks" -> "New task"
                     else -> "Quick capture"
                 },
+                onHomeChoice = chooseHomeAdd.takeIf { kind == "Day thread" },
                 onAdd = {
                     when (kind) {
                         "Projects" -> visit("Create project")
                         "Notes" -> visit("Create note")
-                        "All tasks" -> quickCapture = true
-                        else -> if (showCaptureButton) quickCapture = true else visit("Create task")
+                        else -> openQuickCapture()
                     }
                 },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
@@ -1121,7 +1131,15 @@ internal fun DayThreadScreen(
         }
         }
         }
-        if (kind == "Habits" && addingHabit) AddHabitDialog(onDismiss = { addingHabit = false }) { name, icon ->
+        creationTray?.let { destination ->
+            if (destination == "Create project") {
+                ProjectCaptureSheet(mainViewModel, tasks, dismiss = { creationTray = null })
+            } else {
+                NoteDraftScreen(null, "", destination.substringAfter("/", "").ifBlank { null },
+                    projects, tasks, mainViewModel, back = { creationTray = null }, captureTray = true)
+            }
+        }
+        if (addingHabit) AddHabitSheet(onDismiss = { addingHabit = false }) { name, icon ->
             mainViewModel.insertHabit(name, icon)
             addingHabit = false
         }
@@ -1135,6 +1153,7 @@ internal fun DayThreadScreen(
             TaskCaptureSheet(
                 selectedDay = selectedDay,
                 projects = projects,
+                notes = notes.notes,
                 viewModel = mainViewModel,
                 onSaved = { scheduled ->
                     quickCapture = false

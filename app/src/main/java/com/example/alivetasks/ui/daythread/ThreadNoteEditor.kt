@@ -4,6 +4,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -15,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.crypto.VaultCryptoManager
 import com.example.alivetasks.data.model.Note
@@ -184,10 +194,19 @@ private fun VaultPinField(label: String, value: String, enabled: Boolean, change
 }
 
 @Composable
+private fun NoteFormatAction(iconOnly: Boolean, icon: ImageVector, label: String, enabled: Boolean, action: () -> Unit) {
+    if (iconOnly) HapticIconButton(enabled = enabled, onClick = action) {
+        Icon(icon, label, tint = Ink, modifier = Modifier.size(22.dp))
+    } else Command(label, action = action)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 internal fun NoteDraftScreen(
     original: Note?, initialBody: String, initialProjectId: String?,
     projects: List<ProjectWithStats>, tasks: List<TaskWithRelatedNames>, vm: MainViewModel, back: () -> Unit,
-    memory: NoteDraftMemory = remember { NoteDraftMemory() }
+    memory: NoteDraftMemory = remember { NoteDraftMemory() },
+    captureTray: Boolean = false
 ) {
     val editor = remember(original?.id, memory) {
         memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId).also { memory.draft = it }
@@ -217,92 +236,197 @@ internal fun NoteDraftScreen(
     }
     val dirty = editor.dirty
     val leave: () -> Unit = { if (!saving) { if (dirty) confirmExit = true else back() } }
-    BackHandler(onBack = leave)
+    if (!captureTray) BackHandler(onBack = leave)
+    val titleFocus = remember { FocusRequester() }
+    var bodyFocused by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ThemedBackButton("← BACK", leave)
-        Heading(if (original == null) "A note to keep." else "Edit note")
-        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") },
-            singleLine = true, enabled = !saving, shape = RoundedCornerShape(12.dp))
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val taskChoices = remember(tasks) { captureTaskChoices(tasks) }
+    val projectChoices = remember(projects, projectId) { captureProjectChoices(projects, projectId) }
+    val scopedTaskChoices = remember(tasks, taskChoices, projectId) {
+        if (projectId == null) taskChoices else {
+            val projectTaskIds = tasks.asSequence().filter { it.task.projectId == projectId }
+                .map { it.task.id }.toHashSet()
+            taskChoices.filter { it.id in projectTaskIds }
+        }
+    }
+    val outsideProject = remember(taskChoices, scopedTaskChoices, taskIds, projectId) {
+        if (projectId == null) emptyList() else {
+            val scopedIds = scopedTaskChoices.mapTo(hashSetOf()) { it.id }
+            taskChoices.filter { it.id in taskIds && it.id !in scopedIds }
+        }
+    }
+    val openTaskPicker = { keyboard?.hide(); picker = "Tasks" }
+    val openProjectPicker = { keyboard?.hide(); picker = "Project" }
+
+    val linkTools: @Composable () -> Unit = {
         CommandStrip {
             val project = projects.firstOrNull { it.project.id == projectId }?.project?.name
             Command(project ?: "Link project") { picker = "Project" }
             Command(if (taskIds.isEmpty()) "Link tasks" else "${taskIds.size} linked tasks") { picker = "Tasks" }
             Command(if (preview) "Edit text" else "Preview") { preview = !preview }
         }
-        if (preview) {
-            NoteBlocks(body.text)
-        } else {
-            CommandStrip {
-                Command("Bold") { body = toggleWrap(body, "**", "bold") }
-                Command("Italic") { body = toggleWrap(body, "*", "italic") }
-                Command("Underline") { body = toggleDelimitedStyle(body, "<u>", "</u>", "underline") }
-                Command("Strike") { body = toggleDelimitedStyle(body, "~~", "~~", "strikethrough") }
-                Command("Heading") { body = toggleNotePrefix(body, "# ") }
-                Command("Bullet") { body = toggleNotePrefix(body, "- ") }
-                Command("Numbered") { body = toggleNotePrefix(body, "1. ") }
-                Command("Checklist") { body = toggleNotePrefix(body, "- [ ] ") }
-                Command("Quote") { body = toggleNotePrefix(body, "> ") }
-                Command("Code") { body = toggleDelimitedStyle(body, "`", "`", "code") }
-                Command("Divider") { body = replaceNoteSelection(body, "\n\n---\n\n") }
-                Command("Link") { showLink = true }
-                if (!draft.isEncrypted) Command("Image") { imagePicker.launch(arrayOf("image/*")) }
+    }
+    val formatTools: @Composable () -> Unit = {
+        CommandStrip {
+            NoteFormatAction(captureTray, Icons.Outlined.FormatBold, "Bold", !saving) { body = toggleWrap(body, "**", "bold") }
+            NoteFormatAction(captureTray, Icons.Outlined.FormatItalic, "Italic", !saving) { body = toggleWrap(body, "*", "italic") }
+            NoteFormatAction(captureTray, Icons.Outlined.FormatUnderlined, "Underline", !saving) { body = toggleDelimitedStyle(body, "<u>", "</u>", "underline") }
+            NoteFormatAction(captureTray, Icons.Outlined.StrikethroughS, "Strike", !saving) { body = toggleDelimitedStyle(body, "~~", "~~", "strikethrough") }
+            NoteFormatAction(captureTray, Icons.Outlined.Title, "Heading", !saving) { body = toggleNotePrefix(body, "# ") }
+            NoteFormatAction(captureTray, Icons.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
+            NoteFormatAction(captureTray, Icons.Outlined.FormatListNumbered, "Numbered", !saving) { body = toggleNotePrefix(body, "1. ") }
+            NoteFormatAction(captureTray, Icons.Outlined.Checklist, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
+            NoteFormatAction(captureTray, Icons.Outlined.FormatQuote, "Quote", !saving) { body = toggleNotePrefix(body, "> ") }
+            NoteFormatAction(captureTray, Icons.Outlined.Code, "Code", !saving) { body = toggleDelimitedStyle(body, "`", "`", "code") }
+            NoteFormatAction(captureTray, Icons.Outlined.HorizontalRule, "Divider", !saving) { body = replaceNoteSelection(body, "\n\n---\n\n") }
+            NoteFormatAction(captureTray, Icons.Outlined.Link, "Link", !saving) { showLink = true }
+            if (!draft.isEncrypted) NoteFormatAction(captureTray, Icons.Outlined.Image, "Image", !saving) { imagePicker.launch(arrayOf("image/*")) }
+        }
+    }
+
+    val linkedItems: @Composable () -> Unit = {
+        CaptureLinkedItems(
+            CaptureLinkedGroup(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId), openProjectPicker),
+            CaptureLinkedGroup(CaptureLink.TASK, taskChoices, taskIds, openTaskPicker),
+            enabled = !saving
+        )
+        if (outsideProject.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Caption(
+                    if (outsideProject.size == 1) "1 task linked outside this project"
+                    else "${outsideProject.size} tasks linked outside this project",
+                    Modifier.weight(1f)
+                )
+                CaptureSave(!saving, "Review links", openTaskPicker)
             }
-            val colors = NoteEditorColors(Accent, Muted, Tile)
-            val formatting = remember(colors) { noteMarkdownVisualTransformation(24, colors) }
-            OutlinedTextField(body, { body = continueNoteList(body, moveTrailingSpaceOutsideInlineFormat(body, it)) },
-                Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp),
-                label = { Text("Note body") }, minLines = 7, enabled = !saving,
-                visualTransformation = formatting,
-                shape = RoundedCornerShape(12.dp))
-            slashQueryOf(body)?.let { query ->
-                val options = SlashAction.entries.filter {
-                    (it != SlashAction.IMAGE || !draft.isEncrypted) &&
-                        it.name.replace('_', ' ').contains(query, ignoreCase = true)
+        }
+    }
+    val editorContent: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!captureTray) {
+                ThemedBackButton("← BACK", leave)
+                Heading("Edit note")
+                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") },
+                    singleLine = true, enabled = !saving, shape = RoundedCornerShape(12.dp))
+            }
+            if (!captureTray) linkTools()
+            if (preview) {
+                Column(if (captureTray) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+                    NoteBlocks(body.text)
                 }
-                if (options.isNotEmpty()) CommandStrip {
-                    options.forEach { action ->
-                        Command(action.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercaseChar)) {
-                            body = applySlashAction(body, action)
-                            when (action) {
-                                SlashAction.LINK -> showLink = true
-                                SlashAction.IMAGE -> imagePicker.launch(arrayOf("image/*"))
-                                else -> Unit
+            } else {
+                if (!captureTray) formatTools()
+                val colors = NoteEditorColors(Accent, Muted, Tile)
+                val formatting = remember(colors) { noteMarkdownVisualTransformation(24, colors) }
+                val updateText: (TextFieldValue) -> Unit = {
+                    body = continueNoteList(body, moveTrailingSpaceOutsideInlineFormat(body, it))
+                }
+                if (captureTray) {
+                    androidx.compose.foundation.text.BasicTextField(body, updateText,
+                        Modifier.fillMaxWidth().onFocusChanged { bodyFocused = it.isFocused },
+                        enabled = !saving, visualTransformation = formatting,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily,
+                            fontSize = 15.sp, lineHeight = 22.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
+                        decorationBox = { input ->
+                            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp)) {
+                                if (body.text.isEmpty()) BodyCaption("Add details")
+                                input()
+                            }
+                        })
+                } else OutlinedTextField(body, updateText, Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp),
+                    label = { Text("Note body") }, minLines = 7, enabled = !saving,
+                    visualTransformation = formatting, shape = RoundedCornerShape(12.dp))
+                slashQueryOf(body)?.let { query ->
+                    val options = SlashAction.entries.filter {
+                        (it != SlashAction.IMAGE || !draft.isEncrypted) &&
+                            it.name.replace('_', ' ').contains(query, ignoreCase = true)
+                    }
+                    if (options.isNotEmpty()) CommandStrip {
+                        options.forEach { action ->
+                            Command(action.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercaseChar)) {
+                                body = applySlashAction(body, action)
+                                when (action) {
+                                    SlashAction.LINK -> showLink = true
+                                    SlashAction.IMAGE -> imagePicker.launch(arrayOf("image/*"))
+                                    else -> Unit
+                                }
                             }
                         }
                     }
                 }
             }
+            if (!captureTray) linkedItems()
+            error?.let { Text(it, color = RailRed) }
         }
-        error?.let { Text(it, color = RailRed) }
-        Button(
-            enabled = !saving && (title.isNotBlank() || body.text.isNotBlank()),
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                saving = true
-                error = null
-                val savedTitle = title.trim().ifBlank { "Untitled" }
-                val savedBody = body.text
-                val linkedIds = taskIds.toList()
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val stored = if (draft.isEncrypted) VaultCryptoManager.encryptNoteContent(savedBody) else savedBody
-                            vm.saveThreadNote(draft.copy(
-                                title = savedTitle, content = stored, projectId = projectId,
-                                taskId = linkedIds.firstOrNull(),
-                                taskIdsJson = linkedIds.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }
-                            ), isNew = original == null)
-                        }
-                    }
-                    saving = false
-                    if (result.isSuccess) {
-                        feedback("Note saved")
-                        back()
-                    } else error = "Could not save the note. Your edits are still here."
+    }
+    val saveNote: () -> Unit = {
+        saving = true
+        error = null
+        val savedTitle = title.trim().ifBlank { "Untitled" }
+        val savedBody = body.text
+        val linkedIds = taskIds.toList()
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val stored = if (draft.isEncrypted) VaultCryptoManager.encryptNoteContent(savedBody) else savedBody
+                    vm.saveThreadNote(draft.copy(
+                        title = savedTitle, content = stored, projectId = projectId,
+                        taskId = linkedIds.firstOrNull(),
+                        taskIdsJson = linkedIds.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }
+                    ), isNew = original == null)
                 }
             }
-        ) { Text(if (saving) "Saving…" else if (error?.startsWith("Could not save") == true) "Retry save" else "Save note") }
+            saving = false
+            if (result.isSuccess) {
+                feedback("Note saved")
+                back()
+            } else error = "Could not save the note. Your edits are still here."
+        }
+    }
+    val saveLabel = if (saving) "Saving…" else if (error?.startsWith("Could not save") == true) "Retry save" else "Save note"
+    val canSave = !saving && (title.isNotBlank() || body.text.isNotBlank())
+    if (captureTray) {
+        val preventDismissal by rememberUpdatedState(saving || dirty)
+        val onLeave by rememberUpdatedState(leave)
+        // Material3 keys the sheet state on this callback. Keep it stable while the draft changes.
+        val confirmSheetChange: (SheetValue) -> Boolean = remember {
+            { target ->
+                if (target == SheetValue.Hidden && preventDismissal) {
+                    onLeave()
+                    false
+                } else true
+            }
+        }
+        val state = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = confirmSheetChange
+        )
+        FocusCreationTitle(state, titleFocus)
+        CreationTray(state, leave, growToStatusBar = true) {
+            CaptureInput(title, { title = it }, "New note", !saving, Modifier.focusRequester(titleFocus), true)
+            editorContent(Modifier.weight(1f, fill = false))
+            linkedItems()
+            HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
+                CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)
+                Spacer(Modifier.weight(1f))
+                HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
+                    Icon(if (preview) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                        if (preview) "Edit text" else "Preview", tint = if (preview) Accent else Muted)
+                }
+                CaptureSave(canSave, saveLabel, saveNote)
+            }
+            if (!preview && bodyFocused) {
+                HorizontalDivider(color = FBorder)
+                formatTools()
+            }
+        }
+    } else {
+        editorContent(Modifier)
+        Button(enabled = canSave, modifier = Modifier.fillMaxWidth(), onClick = saveNote) { Text(saveLabel) }
     }
 
     if (confirmExit) AlertDialog(
@@ -311,37 +435,21 @@ internal fun NoteDraftScreen(
         confirmButton = { TextButton(onClick = back) { Text("Discard") } },
         dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Keep editing") } }
     )
-    picker?.let { type ->
-        var query by remember(type) { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { picker = null }, containerColor = Paper, title = { Text("Link ${type.lowercase()}") },
-            text = {
-                Column {
-                    OutlinedTextField(query, { query = it }, label = { Text("Search") }, singleLine = true)
-                    androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 260.dp)) {
-                        if (type == "Project") {
-                            item { Record("No project", "") { projectId = null; picker = null } }
-                            projects.filter { it.project.deletedAt == null && it.project.name.contains(query, true) }.forEach { row ->
-                                item { Record(row.project.name, if (projectId == row.project.id) "Selected" else "") {
-                                    projectId = row.project.id
-                                    picker = null
-                                } }
-                            }
-                        } else {
-                            tasks.filter { it.task.deletedAt == null && it.task.taskName.contains(query, true) }.forEach { row ->
-                                item {
-                                    val selected = row.task.id in taskIds
-                                    Record(row.task.taskName, if (selected) "Linked" else "") {
-                                        taskIds = if (selected) taskIds - row.task.id else taskIds + row.task.id
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { picker = null }) { Text("Done") } }
-        )
+    when (picker) {
+        "Project" -> CaptureLinkPicker(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId),
+            dismiss = { picker = null }, clearLabel = "No project") { ids ->
+            projectId = ids.firstOrNull()
+            picker = null
+        }
+        "Tasks" -> CaptureLinkPicker(
+            CaptureLink.TASK, scopedTaskChoices, taskIds, dismiss = { picker = null },
+            hint = projectChoices.firstOrNull { it.id == projectId }?.label,
+            emptyMessage = if (projectId != null) "This project has no tasks to link." else "There are no tasks to link.",
+            outsideProject = outsideProject
+        ) {
+            taskIds = it
+            picker = null
+        }
     }
     if (showLink) {
         var url by remember { mutableStateOf("") }

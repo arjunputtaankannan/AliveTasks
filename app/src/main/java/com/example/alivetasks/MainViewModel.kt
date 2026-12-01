@@ -627,6 +627,7 @@ class MainViewModel @Inject constructor(
         endTime: String? = null,
         status: String = "Not started",
         recurrenceRule: String? = null,
+        linkedNoteId: String? = null,
         onSaved: ((Boolean) -> Unit)? = null
     ) {
         saveTask(onSaved) {
@@ -643,7 +644,8 @@ class MainViewModel @Inject constructor(
                 startTime = startTime,
                 endTime = endTime,
                 status = status,
-                recurrenceRule = recurrenceRule
+                recurrenceRule = recurrenceRule,
+                linkedNoteId = linkedNoteId
             )
         }
     }
@@ -742,6 +744,10 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Project Actions ---
+    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>) {
+        appRepository.createProject(name, description, endDate = endDate, linkedTaskIds = taskIds)
+    }
+
     fun createProject(
         name: String,
         description: String? = null,

@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -193,10 +194,10 @@ internal fun LibraryQuickPanel(
         ) {
             LibrarySearchPrompt { open("Search") }
             Spacer(Modifier.height(4.dp))
-            LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", Icons.Outlined.Checklist, compact = true) { open("All tasks") }
-            LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", Icons.Outlined.Replay, compact = true) { open("Habits") }
-            LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", Icons.Outlined.Layers, compact = true) { open("Projects") }
-            LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", Icons.Outlined.EditNote, compact = true) { open("Notes") }
+            LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", ModernIcons.RoundedTasks, compact = true) { open("All tasks") }
+            LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
+            LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
+            LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
             Spacer(Modifier.height(4.dp))
             LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
         }
@@ -1074,10 +1075,10 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                     Spacer(Modifier.height(20.dp))
                     LibrarySearchPrompt { visit("Search") }
                     Spacer(Modifier.height(30.dp))
-                    LibraryCollectionRow("Tasks", tasks.size, "Open, completed and archived", Icons.Outlined.Checklist) { visit("All tasks") }
-                    LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", Icons.Outlined.Replay) { visit("Habits") }
-                    LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", Icons.Outlined.Layers) { visit("Projects") }
-                    LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", Icons.Outlined.EditNote) { visit("Notes") }
+                    LibraryCollectionRow("Tasks", tasks.size, "Open, completed and archived", ModernIcons.RoundedTasks) { visit("All tasks") }
+                    LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", HomeAddChoice.HABIT.icon) { visit("Habits") }
+                    LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", HomeAddChoice.PROJECT.icon) { visit("Projects") }
+                    LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", HomeAddChoice.NOTE.icon) { visit("Notes") }
                     LibraryCollectionRow("Settings", null, "Interaction and app preferences", Icons.Outlined.Settings) { visit("Settings") }
                     Spacer(Modifier.height(18.dp))
                     Text("Each collection includes its own date and status filters.\nNothing disappears when the day ends.",
@@ -1103,11 +1104,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 onSaved = { back() }
             )
         }
-        "Create project" -> item { ProjectDraftScreen(project = null, vm = vm, onSaved = { back() }) }
         "Edit project" -> project?.let { entry -> item { ProjectDraftScreen(project = entry.project, vm = vm, onSaved = { back() }) } }
-        "Create note", "Create project note" -> item {
-            NoteDraftScreen(null, "", id.takeIf { kind == "Create project note" }, projects, tasks, vm, back)
-        }
         "Edit note" -> item {
             if (note == null) {
                 ThemedBackButton("← BACK", back)
@@ -1286,21 +1283,20 @@ private fun TaskDraftScreen(
 }
 
 @Composable
-private fun ProjectDraftScreen(project: Project?, vm: MainViewModel, onSaved: () -> Unit) {
-    var name by rememberSaveable(project?.id) { mutableStateOf(project?.name.orEmpty()) }
-    var description by rememberSaveable(project?.id) { mutableStateOf(project?.description.orEmpty()) }
-    var targetDate by rememberSaveable(project?.id) { mutableStateOf(project?.endDate) }
+private fun ProjectDraftScreen(project: Project, vm: MainViewModel, onSaved: () -> Unit) {
+    var name by rememberSaveable(project.id) { mutableStateOf(project.name.orEmpty()) }
+    var description by rememberSaveable(project.id) { mutableStateOf(project.description.orEmpty()) }
+    var targetDate by rememberSaveable(project.id) { mutableStateOf(project.endDate) }
     val openDatePicker = LocalThemedDatePicker.current
-    Heading(if (project == null) "A project to work through." else "Project details")
+    Heading("Project details")
     OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project name") }, singleLine = true)
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
     Command("Target: ${targetDate ?: "Choose date"}") {
         openDatePicker(targetDate?.let(LocalDate::parse) ?: LocalDate.now()) { targetDate = it.toString() }
     }
-    Command(if (project == null) "Create project" else "Save project", true) {
+    Command("Save project", true) {
         if (name.isNotBlank()) {
-            if (project == null) vm.createProject(name.trim(), description.trim().ifBlank { null }, endDate = targetDate)
-            else vm.updateProject(project.copy(name = name.trim(), description = description.trim().ifBlank { null }, endDate = targetDate, lastEditedTime = System.currentTimeMillis()))
+            vm.updateProject(project.copy(name = name.trim(), description = description.trim().ifBlank { null }, endDate = targetDate, lastEditedTime = System.currentTimeMillis()))
             onSaved()
         }
     }

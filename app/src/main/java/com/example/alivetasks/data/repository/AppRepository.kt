@@ -345,7 +345,8 @@ class AppRepository @Inject constructor(
         startTime: String? = null,
         endTime: String? = null,
         priority: String? = "MEDIUM",
-        status: String = "IN_PROGRESS"
+        status: String = "IN_PROGRESS",
+        linkedTaskIds: Set<String> = emptySet()
     ): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
@@ -363,7 +364,14 @@ class AppRepository @Inject constructor(
             lastEditedTime = System.currentTimeMillis()
         )
         withContext(Dispatchers.IO) {
-            projectDao.insertProject(project)
+            database.withTransaction {
+                projectDao.insertProject(project)
+                linkedTaskIds.forEach { id ->
+                    val task = checkNotNull(taskDao.getTaskByIdDirect(id))
+                    check(task.deletedAt == null && task.projectId == null)
+                    taskDao.updateTask(task.copy(projectId = project.id, lastEditedTime = System.currentTimeMillis()))
+                }
+            }
         }
         return project
     }
@@ -415,7 +423,8 @@ class AppRepository @Inject constructor(
         startTime: String? = null,
         endTime: String? = null,
         status: String = "Not started",
-        recurrenceRule: String? = null
+        recurrenceRule: String? = null,
+        linkedNoteId: String? = null
     ): Task {
         val task = Task(
             id = UUID.randomUUID().toString(),
@@ -438,7 +447,15 @@ class AppRepository @Inject constructor(
             recurrenceRule = recurrenceRule
         )
         withContext(Dispatchers.IO) {
-            taskDao.insertTask(task)
+            if (linkedNoteId == null) {
+                taskDao.insertTask(task)
+            } else database.withTransaction {
+                val note = checkNotNull(noteDao.getNoteByIdDirect(linkedNoteId))
+                check(note.deletedAt == null)
+                val links = JSONArray(note.taskIdsJson ?: "[]")
+                taskDao.insertTask(task)
+                noteDao.updateNote(note.copy(taskIdsJson = links.put(task.id).toString()))
+            }
             if (reminderTimeMillis != null) {
                 val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
                     System.currentTimeMillis() + 2_000L
