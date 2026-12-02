@@ -2,7 +2,7 @@
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#080809"
         android:pathData="M32,4H76C94,4 104,14 104,32V76C104,94 94,104 76,104H32C14,104 4,94 4,76V32C4,14 14,4 32,4Z" />
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="1.52" android:scaleY="1.52">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="1.3072" android:scaleY="1.3072">
     <path android:pathData="M46,28H62C75,28 80,33 80,46V62C80,75 75,80 62,80H46C33,80 28,75 28,62V46C28,33 33,28 46,28Z">
         <aapt:attr name="android:fillColor">
             <gradient android:startX="33" android:startY="29" android:endX="73" android:endY="79" android:type="linear">
