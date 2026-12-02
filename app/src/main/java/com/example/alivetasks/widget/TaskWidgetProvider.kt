@@ -3,7 +3,9 @@ package com.example.alivetasks.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -15,9 +17,22 @@ import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
 import com.example.alivetasks.widget.TaskWidgetReceiver.Companion.ACTION_TOGGLE_TASK_STATUS
 
-class TaskWidgetProvider : AppWidgetProvider() {
+open class TaskWidgetProvider : AppWidgetProvider() {
 
     companion object {
+        internal fun components(context: Context) = listOf(
+            ComponentName(context, TaskWidgetProvider::class.java),
+            ComponentName(context, GlassTaskWidgetProvider::class.java)
+        )
+
+        internal fun widgetIds(context: Context, manager: AppWidgetManager) =
+            components(context).flatMap { manager.getAppWidgetIds(it).asIterable() }.toIntArray()
+
+        private fun layoutFor(context: Context, manager: AppWidgetManager, id: Int): Int =
+            if (manager.getAppWidgetInfo(id)?.provider == ComponentName(context, GlassTaskWidgetProvider::class.java)) {
+                R.layout.widget_tasks_glass
+            } else R.layout.widget_layout
+
         const val ACTION_MANUAL_REFRESH = "com.example.alivetasks.widget.ACTION_MANUAL_REFRESH"
         const val ACTION_RESET_REFRESH_UI = "com.example.alivetasks.widget.ACTION_RESET_REFRESH_UI"
         const val ACTION_ADD_TASK = "com.example.alivetasks.widget.ACTION_ADD_TASK"
@@ -28,8 +43,9 @@ class TaskWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             val serviceIntent = Intent(context, TaskWidgetService::class.java)
             serviceIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            serviceIntent.data = Uri.parse(serviceIntent.toUri(Intent.URI_INTENT_SCHEME))
 
-            val views = RemoteViews(context.packageName, R.layout.widget_layout)
+            val views = RemoteViews(context.packageName, layoutFor(context, appWidgetManager, appWidgetId))
             views.setRemoteAdapter(R.id.widget_list, serviceIntent)
 
             views.setViewVisibility(R.id.btn_refresh, View.VISIBLE)
@@ -127,7 +143,7 @@ class TaskWidgetProvider : AppWidgetProvider() {
         if (ACTION_MANUAL_REFRESH == action) {
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 val appWidgetManager = AppWidgetManager.getInstance(context)
-                val views = RemoteViews(context.packageName, R.layout.widget_layout)
+                val views = RemoteViews(context.packageName, layoutFor(context, appWidgetManager, appWidgetId))
                 views.setViewVisibility(R.id.btn_refresh, View.GONE)
                 views.setViewVisibility(R.id.pb_refresh_loading, View.VISIBLE)
                 appWidgetManager.partiallyUpdateAppWidget(appWidgetId, views)
@@ -150,3 +166,5 @@ class TaskWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+class GlassTaskWidgetProvider : TaskWidgetProvider()

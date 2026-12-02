@@ -16,14 +16,25 @@ import kotlinx.coroutines.launch
 import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
 
-class NoteWidgetProvider : AppWidgetProvider() {
+open class NoteWidgetProvider : AppWidgetProvider() {
 
     companion object {
         const val ACTION_NOTE_UPDATED = "com.example.alivetasks.widget.ACTION_NOTE_UPDATED"
 
+        internal fun components(context: Context) = listOf(
+            ComponentName(context, NoteWidgetProvider::class.java),
+            ComponentName(context, GlassNoteWidgetProvider::class.java)
+        )
+
+        internal fun widgetIds(context: Context, manager: AppWidgetManager) =
+            components(context).flatMap { manager.getAppWidgetIds(it).asIterable() }.toIntArray()
+
         @Suppress("DEPRECATION")
         internal fun updateAppWidgetView(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            val views = RemoteViews(context.packageName, R.layout.widget_singular_note_display)
+            val glass = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider ==
+                ComponentName(context, GlassNoteWidgetProvider::class.java)
+            val layout = if (glass) R.layout.widget_pinned_item_glass else R.layout.widget_singular_note_display
+            val views = RemoteViews(context.packageName, layout)
 
             val serviceIntent = Intent(context, NoteWidgetScrollService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -81,8 +92,7 @@ class NoteWidgetProvider : AppWidgetProvider() {
                 }
             }
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            val componentName = ComponentName(context, NoteWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            val appWidgetIds = widgetIds(context, appWidgetManager)
             if (appWidgetIds.isNotEmpty()) {
                 @Suppress("DEPRECATION")
                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_note_list_view)
@@ -90,3 +100,5 @@ class NoteWidgetProvider : AppWidgetProvider() {
         }
     }
 }
+
+class GlassNoteWidgetProvider : NoteWidgetProvider()

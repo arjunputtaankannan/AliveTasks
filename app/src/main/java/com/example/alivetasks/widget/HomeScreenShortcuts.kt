@@ -46,7 +46,7 @@ internal object HomeScreenShortcuts {
         val shortcut = if (type == Capture.NOTE) noteShortcut(context, id, title, emoji) else {
             ShortcutInfoCompat.Builder(context, "${type.name.lowercase()}-home-$id")
                 .setShortLabel(title)
-                .setIcon(shortcutIcon(context, type.itemIcon, customIcon, emoji))
+                .setIcon(shortcutIcon(context, type, customIcon, emoji))
                 .setIntent(widgetIntent(context, ACTION_OPEN_ITEM)
                     .putExtra(EXTRA_ITEM_TYPE, type.name)
                     .putExtra(EXTRA_ITEM_ID, id))
@@ -67,12 +67,12 @@ internal object HomeScreenShortcuts {
     fun refreshCaptureArtwork(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val prefs = context.getSharedPreferences("home_screen_shortcuts", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("capture_artwork_inset_v7", false)) return
+        if (prefs.getBoolean("capture_artwork_glass_v10", false)) return
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         val pinned = manager.pinnedShortcuts.mapTo(hashSetOf()) { it.id }
         val updates = Capture.entries.filter { it.shortcutId() in pinned }.map { captureShortcut(context, it) }
         if (updates.isEmpty() || ShortcutManagerCompat.updateShortcuts(context, updates)) {
-            prefs.edit().putBoolean("capture_artwork_inset_v7", true).apply()
+            prefs.edit().putBoolean("capture_artwork_glass_v10", true).apply()
         }
     }
 
@@ -104,7 +104,7 @@ internal object HomeScreenShortcuts {
     private fun noteShortcut(context: Context, id: String, title: String, emoji: String?): ShortcutInfoCompat =
         ShortcutInfoCompat.Builder(context, NOTE_PREFIX + id)
             .setShortLabel(title)
-            .setIcon(shortcutIcon(context, R.drawable.ic_widget_note_badge, emoji = emoji))
+            .setIcon(shortcutIcon(context, Capture.NOTE, emoji = emoji))
             .setIntent(widgetIntent(context, ACTION_OPEN_NOTE)
                 .putExtra(EXTRA_NOTE_ID, id).putExtra(EXTRA_NOTE_ICON, emoji))
             .build()
@@ -112,32 +112,42 @@ internal object HomeScreenShortcuts {
     private fun request(context: Context, shortcut: ShortcutInfoCompat): Boolean =
         runCatching { ShortcutManagerCompat.requestPinShortcut(context, shortcut, null) }.getOrDefault(false)
 
-    private fun shortcutIcon(context: Context, type: Int, customIcon: Bitmap? = null, emoji: String? = null): IconCompat {
+    private fun shortcutIcon(context: Context, type: Capture, customIcon: Bitmap? = null, emoji: String? = null): IconCompat {
         val bitmap = Bitmap.createBitmap(216, 216, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap).apply { scale(2f, 2f) }
-        canvas.drawColor(context.getColor(R.color.capture_shortcut_navy))
+        context.getDrawable(R.drawable.alive_shortcut_glass)?.apply {
+            setBounds(0, 0, 108, 108)
+            draw(canvas)
+        }
         if (customIcon != null) {
-            canvas.drawBitmap(customIcon, null, Rect(31, 31, 77, 77), Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.drawBitmap(customIcon, null, Rect(38, 38, 70, 70), Paint(Paint.FILTER_BITMAP_FLAG))
         } else if (!emoji.isNullOrBlank()) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xffb9caff.toInt()
+                color = 0xfff3f6ff.toInt()
                 textSize = 42f
                 colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
             }
             val bounds = Rect()
             paint.getTextBounds(emoji, 0, emoji.length, bounds)
             if (bounds.width() > 0 && bounds.height() > 0) {
-                val scale = minOf(1f, 45f / maxOf(bounds.width(), bounds.height()))
+                val scale = minOf(1f, 32f / maxOf(bounds.width(), bounds.height()))
                 canvas.save()
                 canvas.translate(54f, 54f)
                 canvas.scale(scale, scale)
                 canvas.drawText(emoji, -bounds.exactCenterX(), -bounds.exactCenterY(), paint)
                 canvas.restore()
             }
-        } else context.getDrawable(type)?.mutate()?.apply {
-            setTint(0xffb9caff.toInt())
-            setBounds(34, 34, 74, 74)
-            draw(canvas)
+        } else {
+            val outline = when (type) {
+                Capture.TASK -> R.drawable.ic_pinned_task_outline
+                Capture.NOTE -> R.drawable.ic_pinned_note_outline
+                Capture.PROJECT -> R.drawable.ic_pinned_project_outline
+                Capture.HABIT -> R.drawable.ic_pinned_habit_outline
+            }
+            context.getDrawable(outline)?.apply {
+                setBounds(0, 0, 108, 108)
+                draw(canvas)
+            }
         }
         return IconCompat.createWithAdaptiveBitmap(bitmap)
     }

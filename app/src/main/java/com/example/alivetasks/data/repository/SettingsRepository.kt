@@ -1,7 +1,6 @@
 package com.example.alivetasks.data.repository
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -293,11 +292,12 @@ class SettingsRepository @Inject constructor(
     private fun notifyWidgets() {
         try {
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            val component = ComponentName(context, com.example.alivetasks.widget.TaskWidgetProvider::class.java)
-            val ids = appWidgetManager.getAppWidgetIds(component)
-            if (ids.isNotEmpty()) {
-                context.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
-                    .setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+            for (component in com.example.alivetasks.widget.TaskWidgetProvider.components(context)) {
+                val ids = appWidgetManager.getAppWidgetIds(component)
+                if (ids.isNotEmpty()) {
+                    context.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                        .setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
+                }
             }
         } catch (e: Exception) {}
     }

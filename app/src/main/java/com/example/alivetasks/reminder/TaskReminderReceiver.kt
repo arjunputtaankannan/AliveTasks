@@ -144,8 +144,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                             db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
                             try {
                                 val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context.applicationContext)
-                                val componentName = android.content.ComponentName(context.applicationContext, TaskWidgetProvider::class.java)
-                                val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+                                val appWidgetIds = TaskWidgetProvider.widgetIds(context, appWidgetManager)
                                 appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
                             } catch (we: Exception) {
                                 Log.w(TAG, "Widget update failed: ${we.message}")

@@ -2,7 +2,6 @@ package com.example.alivetasks.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import com.example.alivetasks.R
@@ -37,15 +36,13 @@ class TaskWidgetReceiver : BroadcastReceiver() {
                     // Ignore
                 } finally {
                     val appWidgetManager = AppWidgetManager.getInstance(context)
-                    val componentName = ComponentName(context, TaskWidgetProvider::class.java)
-                    val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+                    val appWidgetIds = TaskWidgetProvider.widgetIds(context, appWidgetManager)
                     appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
 
                     for (appWidgetId in appWidgetIds) {
                         val resetUIIntent = Intent(context, TaskWidgetProvider::class.java).apply {
                             action = TaskWidgetProvider.ACTION_RESET_REFRESH_UI
                             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                            component = componentName
                         }
                         context.sendBroadcast(resetUIIntent)
                     }

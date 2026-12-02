@@ -30,7 +30,7 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
         }
 
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
-        if (provider != android.content.ComponentName(this, NoteWidgetProvider::class.java)) {
+        if (provider !in NoteWidgetProvider.components(this)) {
             finish()
             return
         }

@@ -110,6 +110,16 @@
                 android:resource="@xml/task_widget_info" />
         </receiver>
 
+        <receiver android:name=".widget.GlassTaskWidgetProvider"
+            android:label="@string/widget_tasks_glass"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/glass_task_widget_info" />
+        </receiver>
+
         <service
             android:name=".widget.TaskWidgetService"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
@@ -137,6 +147,16 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/note_widget_info" />
+        </receiver>
+
+        <receiver android:name=".widget.GlassNoteWidgetProvider"
+            android:label="@string/widget_pinned_item_glass"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/glass_note_widget_info" />
         </receiver>
 
         <activity

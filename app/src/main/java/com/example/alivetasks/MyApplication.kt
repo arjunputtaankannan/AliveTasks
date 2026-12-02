@@ -20,8 +20,7 @@ class MyApplication : Application() {
                 db.invalidationTracker.addObserver(object : androidx.room.InvalidationTracker.Observer("tasks", "projects", "habits") {
                     override fun onInvalidated(tables: Set<String>) {
                         val manager = android.appwidget.AppWidgetManager.getInstance(this@MyApplication)
-                        val provider = android.content.ComponentName(this@MyApplication, com.example.alivetasks.widget.NoteWidgetProvider::class.java)
-                        val ids = manager.getAppWidgetIds(provider)
+                        val ids = com.example.alivetasks.widget.NoteWidgetProvider.widgetIds(this@MyApplication, manager)
                         if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, R.id.widget_note_list_view)
                     }
                 })

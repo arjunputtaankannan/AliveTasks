@@ -1,7 +1,6 @@
 package com.example.alivetasks.data.repository
 
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.util.Log
@@ -951,8 +950,7 @@ class AppRepository @Inject constructor(
     private fun notifyWidgetsDataChanged() {
         try {
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            val componentName = ComponentName(context, TaskWidgetProvider::class.java)
-            val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            val appWidgetIds = TaskWidgetProvider.widgetIds(context, appWidgetManager)
             appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
         } catch (e: Exception) {
             Log.e("AppRepository", "Error updating task widgets", e)
