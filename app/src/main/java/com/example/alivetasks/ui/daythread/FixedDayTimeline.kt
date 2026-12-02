@@ -72,9 +72,10 @@ internal fun FixedDayTimeline(
     onOpen: (Task) -> Unit,
     onComplete: (TaskWithRelatedNames) -> Unit,
     onDrop: (Task, Offset) -> Unit,
-    onCreate: (String, IntRange, (Boolean) -> Unit) -> Unit,
+    onCreate: (String, IntRange, String?, (Boolean) -> Unit) -> Unit,
     anytimeRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit
 ) {
+    var emoji by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf<String?>(null) }
     val gutter = if (LocalUse24HourTime.current) CalendarGutter else 62.dp
     val contentStart = gutter + CalendarRail + 12.dp
     val hourHeight = if (expanded) 108.dp else 54.dp
@@ -232,18 +233,20 @@ internal fun FixedDayTimeline(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(rangeLabel(range), color = Muted)
-                    OutlinedTextField(name, { name = it }, label = { Text("Task name") }, singleLine = true,
-                        enabled = !saving, isError = saveFailed)
+                    IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
+                        OutlinedTextField(name, { name = it }, label = { Text("Task name") }, singleLine = true,
+                            enabled = !saving, isError = saveFailed)
+                    }
                     if (saveFailed) Text("Couldn’t save. Try again.", color = RailRed)
                 }
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank() && !saving, onClick = {
                     saving = true
-                    onCreate(name.trim(), range) { saved ->
+                    onCreate(name.trim(), range, emoji) { saved ->
                         saving = false
                         saveFailed = !saved
-                        if (saved) { editing = false; draft = null; name = "" }
+                        if (saved) { editing = false; draft = null; name = ""; emoji = null }
                     }
                 }) { Text("Add task") }
             },

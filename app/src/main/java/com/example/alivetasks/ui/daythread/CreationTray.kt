@@ -54,6 +54,7 @@ internal fun ProjectCaptureSheet(vm: MainViewModel, tasks: List<TaskWithRelatedN
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var name by rememberSaveable { mutableStateOf("") }
+    var emoji by rememberSaveable { mutableStateOf<String?>(null) }
     var description by rememberSaveable { mutableStateOf("") }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var date by rememberSaveable { mutableStateOf<String?>(null) }
@@ -69,7 +70,9 @@ internal fun ProjectCaptureSheet(vm: MainViewModel, tasks: List<TaskWithRelatedN
             val pickDate = LocalThemedDatePicker.current
             Column {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    CaptureInput(name, { name = it }, "New project", true, Modifier.focusRequester(titleFocus), true)
+                    IconTitleRow(emoji, "Project icon", !saving, onIconChange = { emoji = it }) {
+                        CaptureInput(name, { name = it }, "New project", true, Modifier.focusRequester(titleFocus), true)
+                    }
                     if (showDetails) CaptureInput(description, { description = it }, "Add details", true, Modifier, false)
                     date?.let { Caption("Target · ${shortDate(it)}") }
                     CaptureLinkedItems(
@@ -101,7 +104,7 @@ internal fun ProjectCaptureSheet(vm: MainViewModel, tasks: List<TaskWithRelatedN
                         saveError = false
                         scope.launch {
                             try {
-                                vm.createLinkedProject(name.trim(), description.trim().ifBlank { null }, date, selected)
+                                vm.createLinkedProject(name.trim(), description.trim().ifBlank { null }, date, selected, emoji)
                                 keyboard?.hide()
                                 dismiss()
                             } catch (cancelled: CancellationException) {

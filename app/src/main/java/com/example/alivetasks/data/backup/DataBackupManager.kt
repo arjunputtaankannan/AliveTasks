@@ -55,6 +55,7 @@ class DataBackupManager @Inject constructor(
                     put("description", p.description ?: "")
                     put("colorHex", p.colorHex ?: "")
                     put("iconName", p.iconName ?: "")
+                    put("emoji", p.emoji ?: "")
                     put("startDate", p.startDate ?: "")
                     put("endDate", p.endDate ?: "")
                     put("priority", p.priority ?: "MEDIUM")
@@ -106,6 +107,7 @@ class DataBackupManager @Inject constructor(
                 taskArr.put(JSONObject().apply {
                     put("id", t.id)
                     put("taskName", t.taskName)
+                    put("emoji", t.emoji ?: "")
                     put("taskDescription", t.taskDescription ?: "")
                     put("status", t.status)
                     put("priority", t.priority)
@@ -136,6 +138,7 @@ class DataBackupManager @Inject constructor(
                     put("colorHex", n.colorHex ?: "")
                     put("isPinned", n.isPinned)
                     put("isEncrypted", n.isEncrypted)
+                    put("emoji", n.emoji ?: "")
                     put("deletedAt", n.deletedAt ?: JSONObject.NULL)
                     put("createdTime", n.createdTime)
                     put("lastEditedTime", n.lastEditedTime)
@@ -182,6 +185,7 @@ class DataBackupManager @Inject constructor(
                         description = obj.optString("description").ifBlank { null },
                         colorHex = obj.optString("colorHex").ifBlank { null },
                         iconName = obj.optString("iconName").ifBlank { null },
+                        emoji = obj.optString("emoji").ifBlank { null },
                         startDate = obj.optString("startDate").ifBlank { null },
                         endDate = obj.optString("endDate").ifBlank { null },
                         priority = obj.optString("priority", "MEDIUM"),
@@ -202,6 +206,7 @@ class DataBackupManager @Inject constructor(
                     Task(
                         id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
                         taskName = obj.getString("taskName"),
+                        emoji = obj.optString("emoji").ifBlank { null },
                         taskDescription = obj.optString("taskDescription").ifBlank { null },
                         status = obj.optString("status", "Not started"),
                         priority = obj.optString("priority", "Medium"),
@@ -234,6 +239,7 @@ class DataBackupManager @Inject constructor(
                         colorHex = obj.optString("colorHex").ifBlank { null },
                         isPinned = obj.optBoolean("isPinned", false),
                         isEncrypted = obj.optBoolean("isEncrypted", false),
+                        emoji = obj.optString("emoji").ifBlank { null },
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis()),
                         deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null

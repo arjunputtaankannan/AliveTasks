@@ -9,6 +9,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.RemoteViews
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
 
@@ -46,6 +50,15 @@ class NoteWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val edits = context.getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE).edit()
+        for (id in appWidgetIds) {
+            edits.remove(NoteWidgetItemFactory.PREF_SELECTED_NOTE_ID + id)
+            edits.remove(NoteWidgetItemFactory.PREF_TYPE + id)
+        }
+        edits.apply()
+    }
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (appWidgetId in appWidgetIds) {
             updateAppWidgetView(context, appWidgetManager, appWidgetId)
@@ -57,6 +70,16 @@ class NoteWidgetProvider : AppWidgetProvider() {
         val action = intent.action
 
         if (ACTION_NOTE_UPDATED == action) {
+            val pending = goAsync()
+            CoroutineScope(Dispatchers.IO).launch {
+                try {
+                    HomeScreenShortcuts.refreshNotes(context)
+                } catch (e: Exception) {
+                    Log.w("NoteWidgetProvider", "Could not refresh note shortcuts", e)
+                } finally {
+                    pending.finish()
+                }
+            }
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, NoteWidgetProvider::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)

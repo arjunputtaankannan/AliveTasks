@@ -283,9 +283,10 @@ internal fun TaskRowContent(
                 titleAction()
             }
         }
-        Text(task.taskName, Modifier.fillMaxWidth().appHapticClickable(onClick = open),
-            color = if (done) Muted else Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
-            fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
+        ItemIconTitle(task.emoji, Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
+            Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
+                fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
+        }
         if (listLayout) {
             Spacer(Modifier.height(4.dp))
             if (titleAction != null) titleAction()

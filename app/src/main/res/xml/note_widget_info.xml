@@ -10,6 +10,6 @@
     android:updatePeriodMillis="86400000"
     android:initialLayout="@layout/widget_singular_note_display"
     android:previewLayout="@layout/widget_singular_note_preview"
-    android:previewImage="@drawable/preview_widget_note"
+    android:widgetFeatures="reconfigurable"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen" />

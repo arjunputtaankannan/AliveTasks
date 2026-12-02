@@ -27,7 +27,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -187,29 +186,18 @@ internal val habitIconOptions = listOf(
     HabitIconOption("Star", Icons.Outlined.Star, "⭐")
 )
 
+internal fun savedHabitVector(selection: String) = habitIconOptions
+    .firstOrNull { it.label == selection }?.icon
+
 @Composable
 internal fun HabitGlyph(
     name: String, selection: String?, tint: Color, modifier: Modifier = Modifier, size: Dp = 20.dp
 ) {
-    val savedIcon = habitIconOptions.firstOrNull { it.label == selection }
+    val savedIcon = selection?.let(::savedHabitVector)
     if (selection.isNullOrBlank() || savedIcon != null) {
-        Icon(savedIcon?.icon ?: habitIcon(name, null), null, modifier.size(size), tint = tint)
+        Icon(savedIcon ?: habitIcon(name, null), null, modifier.size(size), tint = tint)
     } else {
-        val grayscale = remember {
-            androidx.compose.ui.graphics.Paint().apply {
-                colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-                    androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }
-                )
-            }
-        }
-        Box(modifier.size(size).drawWithContent {
-            val canvas = drawContext.canvas
-            canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, this.size), grayscale)
-            try { drawContent() } finally { canvas.restore() }
-        }, contentAlignment = Alignment.Center) {
-            Text(selection, color = tint, fontSize = (size.value * 0.75f).sp,
-                lineHeight = size.value.sp, maxLines = 1, softWrap = false)
-        }
+        Box(modifier) { EmojiIcon(selection, tint, size) }
     }
 }
 

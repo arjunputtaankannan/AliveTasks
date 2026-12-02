@@ -345,7 +345,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 internal fun DayThreadScreen(
     mainViewModel: MainViewModel,
@@ -452,17 +452,42 @@ internal fun DayThreadScreen(
     var sheet by rememberSaveable { mutableStateOf("") }
     var addingHabit by rememberSaveable { mutableStateOf(false) }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
+    var shortcutQuickAdd by rememberSaveable { mutableStateOf(false) }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
     var shareAwaitingConfirmation by remember { mutableStateOf<DayThreadIncomingShare?>(null) }
     LaunchedEffect(externalAction, tasks) {
         when (externalAction) {
             com.example.alivetasks.widget.TaskWidgetProvider.ACTION_ADD_TASK,
-            com.example.alivetasks.widget.QuickActionWidgetProvider.ACTION_ADD_TASK,
             "com.example.alivetasks.ACTION_ADD_TASK" -> quickCapture = true
-            com.example.alivetasks.widget.QuickActionWidgetProvider.ACTION_ADD_NOTE,
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_NOTE,
             "com.example.alivetasks.ACTION_ADD_NOTE" -> visit("Create note")
-            com.example.alivetasks.widget.QuickActionWidgetProvider.ACTION_START_FOCUS ->
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_PROJECT -> visit("Create project")
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_HABIT -> addingHabit = true
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE -> visit("Notes")
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_QUICK_ADD -> {
+                libraryPanelOpen = false
+                shortcutQuickAdd = true
+            }
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_START_FOCUS ->
                 tasks.firstOrNull { it.task.status != "Done" }?.let { visit("Focus/${it.task.id}") }
+            else -> {
+                val notePrefix = "${com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE}/"
+                val itemPrefix = "${com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_ITEM}/"
+                when {
+                    externalAction?.startsWith(notePrefix) == true -> visit("Note/${externalAction.removePrefix(notePrefix)}")
+                    externalAction?.startsWith(itemPrefix) == true -> {
+                        val target = externalAction.removePrefix(itemPrefix)
+                        val id = target.substringAfter('/')
+                        val route = when (target.substringBefore('/')) {
+                            "TASK" -> "Task"
+                            "PROJECT" -> "Project"
+                            "HABIT" -> "Habits"
+                            else -> "Note"
+                        }
+                        visit("$route/$id")
+                    }
+                }
+            }
         }
         if (externalAction != null) onExternalActionHandled()
     }
@@ -914,11 +939,12 @@ internal fun DayThreadScreen(
                                     onOpen = { visit("Task/${it.id}") },
                                     onComplete = complete,
                                     onDrop = ::dropTask,
-                                    onCreate = { name, range, result ->
+                                    onCreate = { name, range, emoji, result ->
                                         mainViewModel.createTask(
                                             name = name, description = null, startDate = selectedDay.toString(),
                                             endDate = null, projectId = null, priority = null,
-                                            startTime = formatCalendarMinute(range.first, true), endTime = formatCalendarMinute(range.last, true)
+                                            startTime = formatCalendarMinute(range.first, true), endTime = formatCalendarMinute(range.last, true),
+                                            emoji = emoji
                                         ) { saved ->
                                             if (saved) showFeedback("Scheduled task added")
                                             result(saved)
@@ -1137,6 +1163,31 @@ internal fun DayThreadScreen(
             } else {
                 NoteDraftScreen(null, "", destination.substringAfter("/", "").ifBlank { null },
                     projects, tasks, mainViewModel, back = { creationTray = null }, captureTray = true)
+            }
+        }
+        if (shortcutQuickAdd) {
+            val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            CreationTray(state, dismiss = { shortcutQuickAdd = false }) {
+                Heading("Quick Add")
+                Spacer(Modifier.height(8.dp))
+                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.entries.forEach { capture ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable {
+                            shortcutQuickAdd = false
+                            when (capture) {
+                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.TASK -> quickCapture = true
+                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.NOTE -> visit("Create note")
+                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.PROJECT -> visit("Create project")
+                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT -> addingHabit = true
+                            }
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(androidx.compose.ui.res.painterResource(capture.itemIcon), null, tint = Accent)
+                        Text(androidx.compose.ui.res.stringResource(capture.label), color = Ink)
+                    }
+                }
             }
         }
         if (addingHabit) AddHabitSheet(onDismiss = { addingHabit = false }) { name, icon ->

@@ -1,0 +1,199 @@
+package com.example.alivetasks.widget
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.alivetasks.R
+import com.example.alivetasks.data.AppDatabase
+import com.example.alivetasks.ui.daythread.EmojiIcon
+import com.example.alivetasks.ui.daythread.savedHabitVector
+import com.example.alivetasks.ui.icons.ProjectIcons
+import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+class PinItemShortcutActivity : PinnedItemPickerActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (intent.action != Intent.ACTION_CREATE_SHORTCUT) {
+            finish()
+            return
+        }
+        setContent { AliveTasksTheme { Picker() } }
+    }
+
+    override fun selectItem(type: Capture, item: Entry, bitmap: android.graphics.Bitmap?, emoji: String?) {
+        setResult(RESULT_OK, HomeScreenShortcuts.createItemResult(this, type, item.id, item.title, bitmap, emoji))
+        finish()
+    }
+}
+
+abstract class PinnedItemPickerActivity : ComponentActivity() {
+    data class Entry(
+        val id: String, val title: String, val context: String? = null,
+        val icon: String? = null, val emoji: String? = null
+    )
+
+    internal abstract fun selectItem(type: Capture, item: Entry, bitmap: android.graphics.Bitmap?, emoji: String?)
+    protected open val includeNotesFeed = false
+
+    @Composable
+    protected fun Picker() {
+        var type by rememberSaveable { mutableStateOf(Capture.NOTE) }
+        var query by rememberSaveable { mutableStateOf("") }
+        var retry by remember { mutableIntStateOf(0) }
+        var entries by remember(type) { mutableStateOf<List<Entry>?>(null) }
+        var loadError by remember(type) { mutableStateOf(false) }
+        var pinError by remember { mutableStateOf(false) }
+        var pinning by remember { mutableStateOf(false) }
+        LaunchedEffect(type, retry) {
+            loadError = false
+            try {
+                entries = withContext(Dispatchers.IO) { load(type) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                loadError = true
+            }
+        }
+        val results = remember(entries, query) {
+            val term = query.trim()
+            entries.orEmpty().filter { it.title.contains(term, true) || it.context?.contains(term, true) == true }
+        }
+        Surface(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (includeNotesFeed) "Choose widget content" else "Pin an Item", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = ::finish) { Text("Cancel") }
+                }
+                ScrollableTabRow(selectedTabIndex = type.ordinal, edgePadding = 0.dp) {
+                    Capture.entries.forEach { option ->
+                        Tab(selected = type == option, enabled = !pinning, onClick = {
+                            if (type != option) {
+                                query = ""
+                                pinError = false
+                                type = option
+                            }
+                        }, text = { Text(option.type) })
+                    }
+                }
+                OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), enabled = !pinning,
+                    singleLine = true, label = { Text("Search ${type.type.lowercase()} titles") })
+                if (pinError) Text("Couldn’t create a shortcut. Try choosing the item again.", color = MaterialTheme.colorScheme.error)
+                when {
+                    loadError -> {
+                        Text("Couldn’t load saved items.")
+                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                    }
+                    entries == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    results.isEmpty() -> Text(if (query.isBlank()) "No saved items in this section." else "No matches. Try another search.")
+                    else -> LazyColumn(Modifier.weight(1f)) {
+                        items(results, key = { it.id }) { item ->
+                            val vector = item.icon?.let { name ->
+                                when (type) {
+                                    Capture.PROJECT -> ProjectIcons.getIcon(name)
+                                    Capture.HABIT -> savedHabitVector(name)
+                                    else -> null
+                                }
+                            }
+                            val painter = vector?.let { rememberVectorPainter(it) }
+                            val density = LocalDensity.current
+                            val layoutDirection = LocalLayoutDirection.current
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(enabled = !pinning) {
+                                    val selectedType = type
+                                    pinning = true
+                                    try {
+                                        val bitmap = painter?.let {
+                                            val size = Size(92f, 92f)
+                                            val image = ImageBitmap(size.width.toInt(), size.height.toInt())
+                                            CanvasDrawScope().draw(density, layoutDirection, Canvas(image), size) {
+                                                with(it) { draw(size, colorFilter = ColorFilter.tint(Color(0xffb9caff))) }
+                                            }
+                                            image.asAndroidBitmap()
+                                        }
+                                        val emoji = item.emoji ?: item.icon.takeIf { selectedType == Capture.HABIT && painter == null }
+                                        selectItem(selectedType, item, bitmap, emoji)
+                                    } catch (error: Exception) {
+                                        android.util.Log.w("PinItemShortcut", "Could not create launcher shortcut", error)
+                                        pinError = true
+                                        pinning = false
+                                    }
+                                }.padding(horizontal = 6.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val tint = MaterialTheme.colorScheme.primary
+                                Box(Modifier.size(31.dp), contentAlignment = Alignment.Center) {
+                                    when {
+                                        item.emoji != null -> EmojiIcon(item.emoji, tint, size = 26.dp)
+                                        item.icon != null && type == Capture.HABIT && painter == null -> EmojiIcon(item.icon, tint, size = 26.dp)
+                                        painter != null -> Icon(painter, null, Modifier.size(26.dp), tint = tint)
+                                        else -> Icon(painterResource(type.itemIcon), null, Modifier.size(23.dp), tint = tint)
+                                    }
+                                }
+                                Column {
+                                    Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    item.context?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun load(type: Capture): List<Entry> {
+        val db = AppDatabase.getDatabase(applicationContext)
+        return when (type) {
+            Capture.NOTE -> db.noteDao().getAllNotesWithRelatedNamesDirect().map {
+                val note = it.note
+                val title = if (note.isEncrypted) getString(R.string.widget_locked_note)
+                    else note.title.ifBlank { getString(R.string.widget_untitled_note) }
+                Entry(note.id, title, if (note.isEncrypted) null else it.projectName, emoji = note.emoji.takeUnless { note.isEncrypted })
+            }
+            Capture.TASK -> db.taskDao().getAllTasksWithRelatedNamesDirect().filter { it.task.deletedAt == null }
+                .map { Entry(it.task.id, it.task.taskName, it.projectName, emoji = it.task.emoji) }
+            Capture.PROJECT -> db.projectDao().getAllProjectsDirect().filter { it.deletedAt == null }
+                .map { project ->
+                    val icon = ProjectIcons.ALL.firstOrNull { it.id.equals(project.iconName, ignoreCase = true) }
+                    Entry(project.id, project.name, icon = icon?.id.takeIf { project.emoji == null }, emoji = project.emoji)
+                }
+            Capture.HABIT -> db.habitDao().getAllHabitsDirect()
+                .map { Entry(it.id, it.name, icon = it.emoji?.takeIf(String::isNotBlank)) }
+        }
+    }
+}
+

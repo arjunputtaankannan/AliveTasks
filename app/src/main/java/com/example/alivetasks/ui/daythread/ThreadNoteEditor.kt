@@ -56,14 +56,16 @@ internal class NoteDraftMemory {
 
 internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?) {
     private val initialTitle = original?.title.orEmpty()
+    private val initialEmoji = original?.emoji
     private val initialText = initialBody
     private val initialProject = initialProjectId
     private val initialTasks = original?.links().orEmpty()
     var title by mutableStateOf(initialTitle)
+    var emoji by mutableStateOf(initialEmoji)
     var body by mutableStateOf(TextFieldValue(initialBody))
     var projectId by mutableStateOf(initialProjectId)
     var taskIds by mutableStateOf(initialTasks)
-    val dirty: Boolean get() = title != initialTitle || body.text != initialText ||
+    val dirty: Boolean get() = title != initialTitle || emoji != initialEmoji || body.text != initialText ||
         projectId != initialProject || taskIds != initialTasks
 }
 
@@ -212,6 +214,7 @@ internal fun NoteDraftScreen(
         memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId).also { memory.draft = it }
     }
     var title by editor::title
+    var emoji by editor::emoji
     var body by editor::body
     var projectId by editor::projectId
     var taskIds by editor::taskIds
@@ -307,10 +310,14 @@ internal fun NoteDraftScreen(
             if (!captureTray) {
                 ThemedBackButton("← BACK", leave)
                 Heading("Edit note")
-                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") },
-                    singleLine = true, enabled = !saving, shape = RoundedCornerShape(12.dp))
+                IconTitleRow(emoji, "Note icon", !saving, onIconChange = { emoji = it }) {
+                    OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") },
+                        singleLine = true, enabled = !saving, shape = RoundedCornerShape(12.dp))
+                }
             }
-            if (!captureTray) linkTools()
+            if (!captureTray) {
+                linkTools()
+            }
             if (preview) {
                 Column(if (captureTray) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
                     NoteBlocks(body.text)
@@ -365,6 +372,7 @@ internal fun NoteDraftScreen(
         saving = true
         error = null
         val savedTitle = title.trim().ifBlank { "Untitled" }
+        val savedEmoji = emoji
         val savedBody = body.text
         val linkedIds = taskIds.toList()
         scope.launch {
@@ -372,7 +380,7 @@ internal fun NoteDraftScreen(
                 runCatching {
                     val stored = if (draft.isEncrypted) VaultCryptoManager.encryptNoteContent(savedBody) else savedBody
                     vm.saveThreadNote(draft.copy(
-                        title = savedTitle, content = stored, projectId = projectId,
+                        title = savedTitle, content = stored, projectId = projectId, emoji = savedEmoji,
                         taskId = linkedIds.firstOrNull(),
                         taskIdsJson = linkedIds.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }
                     ), isNew = original == null)
@@ -405,7 +413,9 @@ internal fun NoteDraftScreen(
         )
         FocusCreationTitle(state, titleFocus)
         CreationTray(state, leave, growToStatusBar = true) {
-            CaptureInput(title, { title = it }, "New note", !saving, Modifier.focusRequester(titleFocus), true)
+            IconTitleRow(emoji, "Note icon", !saving, onIconChange = { emoji = it }) {
+                CaptureInput(title, { title = it }, "New note", !saving, Modifier.focusRequester(titleFocus), true)
+            }
             editorContent(Modifier.weight(1f, fill = false))
             linkedItems()
             HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)

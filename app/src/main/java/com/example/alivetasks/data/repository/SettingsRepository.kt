@@ -293,22 +293,11 @@ class SettingsRepository @Inject constructor(
     private fun notifyWidgets() {
         try {
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            val providers = listOf(
-                "com.example.alivetasks.widget.TaskWidgetProvider",
-                "com.example.alivetasks.widget.QuickTaskWidgetProvider",
-                "com.example.alivetasks.widget.QuickNoteWidgetProvider",
-                "com.example.alivetasks.widget.QuickActionWidgetProvider"
-            )
-            for (providerCls in providers) {
-                val comp = ComponentName(context, Class.forName(providerCls))
-                val ids = appWidgetManager.getAppWidgetIds(comp)
-                if (ids.isNotEmpty()) {
-                    val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
-                        component = comp
-                        putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-                    }
-                    context.sendBroadcast(intent)
-                }
+            val component = ComponentName(context, com.example.alivetasks.widget.TaskWidgetProvider::class.java)
+            val ids = appWidgetManager.getAppWidgetIds(component)
+            if (ids.isNotEmpty()) {
+                context.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
+                    .setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
             }
         } catch (e: Exception) {}
     }

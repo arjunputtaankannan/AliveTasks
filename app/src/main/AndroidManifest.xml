@@ -100,6 +100,7 @@
         </receiver>
 
         <receiver android:name=".widget.TaskWidgetProvider"
+            android:label="@string/widget_tasks_list"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -126,6 +127,7 @@
         </receiver>
 
         <receiver android:name=".widget.NoteWidgetProvider"
+            android:label="@string/widget_pinned_item"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -138,15 +140,6 @@
         </receiver>
 
         <activity
-            android:name=".widget.QuickWidgetConfigureActivity"
-            android:exported="true"
-            android:theme="@style/Theme.AliveTasks">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <activity
             android:name=".widget.NoteWidgetConfigureActivity"
             android:exported="true"
             android:theme="@style/Theme.AliveTasks">
@@ -155,35 +148,29 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".widget.QuickActionWidgetProvider"
-            android:exported="true">
+        <activity
+            android:name=".widget.CreateCaptureShortcutActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_quick_add"
+            android:label="@string/widget_quick_add"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/quick_action_widget_info" />
-        </receiver>
+        </activity>
 
-        <receiver android:name=".widget.QuickTaskWidgetProvider"
-            android:exported="true">
+        <activity
+            android:name=".widget.PinItemShortcutActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_pin_item"
+            android:label="@string/widget_pin_item"
+            android:theme="@style/Theme.AliveTasks">
             <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.CREATE_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/quick_task_widget_info" />
-        </receiver>
-
-        <receiver android:name=".widget.QuickNoteWidgetProvider"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/quick_note_widget_info" />
-        </receiver>
+        </activity>
     </application>
 
 </manifest>

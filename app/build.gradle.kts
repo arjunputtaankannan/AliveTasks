@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.ui.test)
     implementation(libs.androidx.compose.foundation.layout)
+    implementation("androidx.emoji2:emoji2-emojipicker:1.5.0")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     coreLibraryDesugaring(libs.android.desugarJdkLibs)
     implementation(libs.androidx.room.ktx)

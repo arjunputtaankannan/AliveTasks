@@ -16,7 +16,7 @@ import com.example.alivetasks.reminder.TaskReminderReceiver
 import com.example.alivetasks.ui.daythread.DayThreadScreen
 import com.example.alivetasks.ui.daythread.LocalUse24HourTime
 import com.example.alivetasks.ui.theme.AliveTasksTheme
-import com.example.alivetasks.widget.QuickActionWidgetProvider
+import com.example.alivetasks.widget.HomeScreenShortcuts
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { TaskReminderReceiver.ensureChannels(applicationContext) }
+            runCatching { HomeScreenShortcuts.refreshCaptureArtwork(applicationContext) }
         }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -72,9 +73,26 @@ class MainActivity : ComponentActivity() {
             return
         }
         initialAction = when (intent.action) {
-            TaskWidgetProvider.ACTION_ADD_TASK, QuickActionWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.ACTION_ADD_TASK" -> TaskWidgetProvider.ACTION_ADD_TASK
-            QuickActionWidgetProvider.ACTION_ADD_NOTE, "com.example.alivetasks.ACTION_ADD_NOTE" -> QuickActionWidgetProvider.ACTION_ADD_NOTE
-            QuickActionWidgetProvider.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> QuickActionWidgetProvider.ACTION_START_FOCUS
+            TaskWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.ACTION_ADD_TASK" -> TaskWidgetProvider.ACTION_ADD_TASK
+            HomeScreenShortcuts.ACTION_ADD_NOTE, "com.example.alivetasks.ACTION_ADD_NOTE" -> HomeScreenShortcuts.ACTION_ADD_NOTE
+            HomeScreenShortcuts.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> HomeScreenShortcuts.ACTION_START_FOCUS
+            HomeScreenShortcuts.ACTION_ADD_PROJECT,
+            HomeScreenShortcuts.ACTION_ADD_HABIT,
+            HomeScreenShortcuts.ACTION_QUICK_ADD -> intent.action
+            HomeScreenShortcuts.ACTION_OPEN_ITEM -> {
+                val type = HomeScreenShortcuts.Capture.entries.firstOrNull {
+                    it.name == intent.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_TYPE)
+                }
+                val itemId = intent.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_ID)
+                if (type != null && !itemId.isNullOrBlank()) {
+                    "${HomeScreenShortcuts.ACTION_OPEN_ITEM}/${type.name}/$itemId"
+                } else null
+            }
+            HomeScreenShortcuts.ACTION_OPEN_NOTE -> {
+                val noteId = intent.getStringExtra(HomeScreenShortcuts.EXTRA_NOTE_ID)?.takeIf(String::isNotBlank)
+                if (noteId == null) HomeScreenShortcuts.ACTION_OPEN_NOTE
+                else "${HomeScreenShortcuts.ACTION_OPEN_NOTE}/$noteId"
+            }
             else -> initialAction
         }
     }

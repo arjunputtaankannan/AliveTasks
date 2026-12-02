@@ -51,6 +51,7 @@ internal fun TaskCaptureSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val id = rememberSaveable { UUID.randomUUID().toString() }
     var title by rememberSaveable { mutableStateOf("") }
+    var emoji by rememberSaveable { mutableStateOf<String?>(null) }
     var description by rememberSaveable { mutableStateOf("") }
     var showDescription by rememberSaveable { mutableStateOf(false) }
     var focusDetails by remember { mutableStateOf(false) }
@@ -84,7 +85,9 @@ internal fun TaskCaptureSheet(
     CreationTray(sheetState, dismiss = { if (!saving) dismiss() }) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            CaptureInput(title, { title = it }, "New task", !saving, Modifier.focusRequester(requestTitle), true)
+            IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
+                CaptureInput(title, { title = it }, "New task", !saving, Modifier.focusRequester(requestTitle), true)
+            }
             if (showDescription) {
                 CaptureInput(description, { description = it }, "Add details", !saving,
                     Modifier.focusRequester(requestDetails), false)
@@ -158,7 +161,7 @@ internal fun TaskCaptureSheet(
                 saveFailed = false
                 viewModel.createTask(
                     title.trim(), description.trim().ifBlank { null }, startDate, endDate, projectId, priority,
-                    startTime = startTime, endTime = endTime, recurrenceRule = recurrence, linkedNoteId = linkedNoteId
+                    startTime = startTime, endTime = endTime, recurrenceRule = recurrence, linkedNoteId = linkedNoteId, emoji = emoji
                 ) { success ->
                     saving = false
                     if (success) { keyboard?.hide(); onSaved(startDate != null) }

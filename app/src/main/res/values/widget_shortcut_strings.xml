@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_quick_add">Quick Add</string>
+    <string name="widget_pin_item">Pin an Item</string>
+    <item name="ic_quick_add" type="mipmap">@drawable/ic_quick_add_foreground</item>
+    <item name="ic_pin_item" type="mipmap">@drawable/ic_pin_item_foreground</item>
+    <string name="widget_tasks_list">Tasks List</string>
+    <string name="widget_pinned_item">Pinned Item</string>
+    <string name="widget_note_shortcut">Pinned Note</string>
+    <string name="widget_locked_note">Locked note</string>
+    <string name="widget_untitled_note">Untitled note</string>
+    <string name="shortcut_new_task">New task</string>
+    <string name="shortcut_new_note">New note</string>
+    <string name="shortcut_new_project">New project</string>
+    <string name="shortcut_new_habit">New habit</string>
+    <item name="ic_capture_task" type="mipmap">@drawable/ic_capture_task_foreground</item>
+    <item name="ic_capture_note" type="mipmap">@drawable/ic_capture_note_foreground</item>
+    <item name="ic_capture_project" type="mipmap">@drawable/ic_capture_project_foreground</item>
+    <item name="ic_capture_habit" type="mipmap">@drawable/ic_capture_habit_foreground</item>
+</resources>

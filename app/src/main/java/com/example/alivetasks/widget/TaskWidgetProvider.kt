@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -98,7 +99,12 @@ class TaskWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.btn_add_task_fab, addTaskPendingIntent)
 
-            val accentColor = QuickTaskWidgetProvider.getAccentColor(context)
+            val prefs = context.getSharedPreferences("alive_tasks_prefs", Context.MODE_PRIVATE)
+            val accentColor = try {
+                Color.parseColor(prefs.getString("accent_color_hex", "#2563EB") ?: "#2563EB")
+            } catch (_: IllegalArgumentException) {
+                Color.parseColor("#2563EB")
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 views.setColorStateList(
                     R.id.btn_add_task_fab,

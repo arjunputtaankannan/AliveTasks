@@ -46,5 +46,6 @@ data class Note(
     val reminderTimeMillis: Long? = null,
     val isMockCall: Boolean = true,
     val reminderMode: String = "NOTIFICATION", // "NOTIFICATION", "ALARM", "CALL"
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val emoji: String? = null
 )

@@ -628,6 +628,7 @@ class MainViewModel @Inject constructor(
         status: String = "Not started",
         recurrenceRule: String? = null,
         linkedNoteId: String? = null,
+        emoji: String? = null,
         onSaved: ((Boolean) -> Unit)? = null
     ) {
         saveTask(onSaved) {
@@ -645,7 +646,8 @@ class MainViewModel @Inject constructor(
                 endTime = endTime,
                 status = status,
                 recurrenceRule = recurrenceRule,
-                linkedNoteId = linkedNoteId
+                linkedNoteId = linkedNoteId,
+                emoji = emoji
             )
         }
     }
@@ -681,7 +683,8 @@ class MainViewModel @Inject constructor(
                 reminderMode = reminderMode,
                 startTime = startTime,
                 endTime = endTime,
-                recurrenceRule = newRecurrenceRule
+                recurrenceRule = newRecurrenceRule,
+                emoji = taskToUpdate.emoji
             )
         }
     }
@@ -744,8 +747,8 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Project Actions ---
-    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>) {
-        appRepository.createProject(name, description, endDate = endDate, linkedTaskIds = taskIds)
+    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?) {
+        appRepository.createProject(name, description, endDate = endDate, linkedTaskIds = taskIds, emoji = emoji)
     }
 
     fun createProject(

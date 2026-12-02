@@ -3,52 +3,41 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/widget_premium_card_bg"
+    android:background="@drawable/widget_pinned_item_bg"
     android:padding="12dp">
-
-    <!-- Note Header -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:layout_marginBottom="8dp">
-
-        <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:src="@drawable/ic_widget_note_badge"
-            android:layout_marginEnd="8dp"
-            android:contentDescription="Note" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Pinned Note"
-            android:textColor="#10B981"
-            android:textSize="12sp"
-            android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/widget_pinned_item" android:textColor="@color/widget_text_color" android:textSize="15sp"
+        android:textStyle="bold" android:layout_marginBottom="4dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="13dp" android:layout_height="13dp"
+            android:layout_marginEnd="5dp" android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_task_badge" android:tint="#B9CAFF" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Task" android:textColor="#C5D0E5" android:textSize="12sp" />
     </LinearLayout>
-
-    <!-- Note Title -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="💡 Project Roadmap"
-        android:textColor="#FFFFFF"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        android:layout_marginBottom="6dp" />
-
-    <!-- Note Preview Snippet -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="• Luxury Obsidian UI system\n• Natural language date parsing\n• Instant quick task &amp; note capture\n• Interactive home screen widgets"
-        android:textColor="#A1A1AA"
-        android:textSize="12sp"
-        android:lineSpacingExtra="3dp"
-        android:maxLines="4"
-        android:ellipsize="end" />
-
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="13dp" android:layout_height="13dp"
+            android:layout_marginEnd="5dp" android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_note_badge" android:tint="#B9CAFF" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Note" android:textColor="#C5D0E5" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="13dp" android:layout_height="13dp"
+            android:layout_marginEnd="5dp" android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_project_badge" android:tint="#B9CAFF" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Project" android:textColor="#C5D0E5" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="13dp" android:layout_height="13dp"
+            android:layout_marginEnd="5dp" android:importantForAccessibility="no"
+            android:src="@drawable/ic_widget_habit_badge" android:tint="#B9CAFF" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Habit" android:textColor="#C5D0E5" android:textSize="12sp" />
+    </LinearLayout>
 </LinearLayout>

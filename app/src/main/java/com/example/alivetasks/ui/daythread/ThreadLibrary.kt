@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.widget.HomeScreenShortcuts
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -519,8 +520,10 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             Text("${task.dueStartDate?.let(::shortDate) ?: "Inbox"} · ${item.projectName ?: "Personal"}",
                 color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontSize = 19.sp, lineHeight = 23.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            ItemIconTitle(task.emoji) {
+                Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontSize = 19.sp, lineHeight = 23.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             if (task.startTime != null) BodyCaption(taskScheduleLabel(task, scheduledTaskMinutes(task)))
         }
         HapticIconButton(onClick = if (isDone) open else focus) {
@@ -540,7 +543,9 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, open: () -> Unit) {
     CollectionCard(tint) {
         Row(Modifier.weight(1f).appHapticClickable(onClick = open).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.Layers, null, tint = tint, modifier = Modifier.size(20.dp))
+            val emoji = entry.project.emoji
+            if (emoji != null) EmojiIcon(emoji, tint)
+            else Icon(Icons.Outlined.Layers, null, tint = tint, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val due = entry.project.endDate?.let { "Due ${shortDate(it)}" } ?: "No target date"
                 Caption(due)
@@ -568,7 +573,9 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, op
     CollectionCard(tint) {
         Row(Modifier.weight(1f).appHapticClickable(onClick = open).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(if (note.isEncrypted) Icons.Outlined.Lock else Icons.Outlined.EditNote, null,
+            val emoji = note.emoji.takeUnless { note.isEncrypted }
+            if (emoji != null) EmojiIcon(emoji, tint)
+            else Icon(if (note.isEncrypted) Icons.Outlined.Lock else Icons.Outlined.EditNote, null,
                 tint = tint, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Caption(listOfNotNull(if (archived) "Archived" else context,
@@ -616,7 +623,7 @@ private fun ProjectDetailScreen(
         }
     }
     Spacer(Modifier.height(10.dp))
-    Heading(project.name)
+    ItemIconTitle(project.emoji) { Heading(project.name) }
     Spacer(Modifier.height(5.dp))
     project.description?.takeIf(String::isNotBlank)?.let {
         Text(it, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
@@ -756,7 +763,9 @@ private fun TaskDetailScreen(
     Spacer(Modifier.height(8.dp))
     Text(eyebrow, color = Accent, fontFamily = ManropeFamily, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(14.dp))
-    Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
+    ItemIconTitle(task.emoji) {
+        Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
+    }
     if (item.projectName != null && task.projectId != null) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().height(40.dp).appHapticClickable { visit("Project/${task.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
@@ -857,6 +866,8 @@ private fun NoteDetailScreen(
     vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, body: String, changeLock: () -> Unit
 ) {
     val note = entry.note
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shortcutFeedback = LocalThreadFeedback.current
     var menu by rememberSaveable { mutableStateOf(false) }
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
@@ -870,6 +881,12 @@ private fun NoteDetailScreen(
                 HapticDropdownMenuItem(text = { Text(if (note.isPinned) "Remove favorite" else "Add favorite") }, onClick = {
                     vm.toggleNotePinned(note.id, !note.isPinned); menu = false
                 })
+                if (note.deletedAt == null && HomeScreenShortcuts.isSupported(context)) {
+                    HapticDropdownMenuItem(text = { Text("Add to home screen") }, onClick = {
+                        menu = false
+                        if (!HomeScreenShortcuts.pin(context, note)) shortcutFeedback("Could not add shortcut")
+                    })
+                }
                 if (note.deletedAt != null) HapticDropdownMenuItem(text = { Text("Restore note") }, onClick = { vm.restoreNote(note.id); menu = false })
             }
         }
@@ -880,8 +897,10 @@ private fun NoteDetailScreen(
     Text("NOTE · EDITED $editedLabel, ${edited.format(DateTimeFormatter.ofPattern("HH:mm"))}",
         color = Muted, fontFamily = noteReadingFont(), fontSize = 10.sp)
     Spacer(Modifier.height(24.dp))
-    Text(note.title.ifBlank { "Untitled" }, color = Ink, fontFamily = noteReadingFont(FontWeight.Medium),
-        fontWeight = FontWeight.Medium, fontSize = 37.sp, lineHeight = 45.sp)
+    ItemIconTitle(note.emoji) {
+        Text(note.title.ifBlank { "Untitled" }, color = Ink, fontFamily = noteReadingFont(FontWeight.Medium),
+            fontWeight = FontWeight.Medium, fontSize = 37.sp, lineHeight = 45.sp)
+    }
     val linkedTasks = tasks.filter { it.task.id in note.links() }
     if (entry.projectName != null || linkedTasks.isNotEmpty()) Spacer(Modifier.height(20.dp))
     if (entry.projectName != null && note.projectId != null) {
@@ -968,12 +987,13 @@ private fun LazyListScope.noteRows(notes: List<NoteWithRelatedNames>, visit: (St
 
 @Composable
 private fun HabitHistoryScreen(
-    habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit, backLabel: String, back: () -> Unit
+    habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit, backLabel: String, back: () -> Unit,
+    initialHabitId: String?
 ) {
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var archivedView by rememberSaveable { mutableStateOf(false) }
-    var selectedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedDate by rememberSaveable { mutableStateOf("") }
+    var selectedHabitId by rememberSaveable(initialHabitId) { mutableStateOf(initialHabitId) }
+    var selectedDate by rememberSaveable(initialHabitId) { mutableStateOf(today.toString()) }
     val openDatePicker = LocalThemedDatePicker.current
     val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(weekOffset.toLong())
     val sunday = monday.plusDays(6)
@@ -1117,16 +1137,24 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 }
             }
         }
-        "Habits" -> item { HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, habitBackLabel, back) }
+        "Habits" -> item { HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, habitBackLabel, back, id.ifEmpty { null }) }
         "All tasks", "Projects", "Notes" -> {
             libraryCollectionItems(kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back, complete)
         }
-        "Project" -> project?.let { entry -> item {
-            ProjectDetailScreen(entry, tasks, notes.notes, today, plan, vm, visit, back)
-        } }
-        "Task" -> task?.let { entry -> item {
-            TaskDetailScreen(entry, tasks, notes.notes, today, plan, timer, vm, visit, back) { complete(entry) }
-        } }
+        "Project" -> item {
+            if (project != null) ProjectDetailScreen(project, tasks, notes.notes, today, plan, vm, visit, back)
+            else {
+                ThemedBackButton("← BACK", back)
+                BodyCaption("Project unavailable")
+            }
+        }
+        "Task" -> item {
+            if (task != null) TaskDetailScreen(task, tasks, notes.notes, today, plan, timer, vm, visit, back) { complete(task) }
+            else {
+                ThemedBackButton("← BACK", back)
+                BodyCaption("Task unavailable")
+            }
+        }
         "Note" -> item {
             if (note == null) {
                 ThemedBackButton("← BACK", back)
@@ -1185,6 +1213,7 @@ private fun TaskDraftScreen(
 ) {
     val original = task?.task
     var title by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskName.orEmpty()) }
+    var emoji by rememberSaveable(original?.id) { mutableStateOf(original?.emoji) }
     var description by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskDescription.orEmpty()) }
     var date by rememberSaveable(original?.id, initialDate) { mutableStateOf(initialDate ?: original?.dueStartDate) }
     var projectId by rememberSaveable(original?.id, initialProjectId) { mutableStateOf(initialProjectId) }
@@ -1209,8 +1238,10 @@ private fun TaskDraftScreen(
     val minutes = estimate.toIntOrNull()?.takeIf { it in 1..9999 }
     val estimateInvalid = estimate.isNotBlank() && minutes == null
     DayThreadHeading(if (original == null) "Add task" else "Edit task")
-    OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true, enabled = !saving,
-        isError = titleMissing, supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null)
+    IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
+        OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true, enabled = !saving,
+            isError = titleMissing, supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null)
+    }
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, enabled = !saving)
     Spacer(Modifier.height(14.dp))
     Caption("SCHEDULE")
@@ -1273,8 +1304,8 @@ private fun TaskDraftScreen(
                 }
             }
             if (original == null) vm.createTask(title.trim(), description.trim().ifBlank { null }, date, endDate,
-                projectId, priority, startTime = startTime, endTime = endTime, recurrenceRule = recurrence, onSaved = saved)
-            else vm.updateTask(original, title.trim(), description.trim().ifBlank { null }, date,
+                projectId, priority, startTime = startTime, endTime = endTime, recurrenceRule = recurrence, emoji = emoji, onSaved = saved)
+            else vm.updateTask(original.copy(emoji = emoji), title.trim(), description.trim().ifBlank { null }, date,
                 endDate,
                 projectId, priority, original.subtasksJson, original.reminderTimeMillis,
                 original.reminderMode, startTime, endTime, recurrence, onSaved = saved)
@@ -1285,18 +1316,21 @@ private fun TaskDraftScreen(
 @Composable
 private fun ProjectDraftScreen(project: Project, vm: MainViewModel, onSaved: () -> Unit) {
     var name by rememberSaveable(project.id) { mutableStateOf(project.name.orEmpty()) }
+    var emoji by rememberSaveable(project.id) { mutableStateOf(project.emoji) }
     var description by rememberSaveable(project.id) { mutableStateOf(project.description.orEmpty()) }
     var targetDate by rememberSaveable(project.id) { mutableStateOf(project.endDate) }
     val openDatePicker = LocalThemedDatePicker.current
     Heading("Project details")
-    OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project name") }, singleLine = true)
+    IconTitleRow(emoji, "Project icon", onIconChange = { emoji = it }) {
+        OutlinedTextField(name, { name = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Project name") }, singleLine = true)
+    }
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 3)
     Command("Target: ${targetDate ?: "Choose date"}") {
         openDatePicker(targetDate?.let(LocalDate::parse) ?: LocalDate.now()) { targetDate = it.toString() }
     }
     Command("Save project", true) {
         if (name.isNotBlank()) {
-            vm.updateProject(project.copy(name = name.trim(), description = description.trim().ifBlank { null }, endDate = targetDate, lastEditedTime = System.currentTimeMillis()))
+            vm.updateProject(project.copy(name = name.trim(), emoji = emoji, description = description.trim().ifBlank { null }, endDate = targetDate, lastEditedTime = System.currentTimeMillis()))
             onSaved()
         }
     }

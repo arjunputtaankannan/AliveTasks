@@ -26,7 +26,8 @@ data class Project(
     val lastEditedTime: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
     val archivedAt: Long? = null,
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val emoji: String? = null
 )
 
 fun Project.formatSchedule(): String? {

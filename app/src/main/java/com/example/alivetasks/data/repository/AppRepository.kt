@@ -346,7 +346,8 @@ class AppRepository @Inject constructor(
         endTime: String? = null,
         priority: String? = "MEDIUM",
         status: String = "IN_PROGRESS",
-        linkedTaskIds: Set<String> = emptySet()
+        linkedTaskIds: Set<String> = emptySet(),
+        emoji: String? = null
     ): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
@@ -354,6 +355,7 @@ class AppRepository @Inject constructor(
             description = description,
             colorHex = colorHex,
             iconName = iconName,
+            emoji = emoji,
             startDate = startDate,
             endDate = endDate,
             startTime = startTime,
@@ -424,12 +426,14 @@ class AppRepository @Inject constructor(
         endTime: String? = null,
         status: String = "Not started",
         recurrenceRule: String? = null,
-        linkedNoteId: String? = null
+        linkedNoteId: String? = null,
+        emoji: String? = null
     ): Task {
         val task = Task(
             id = UUID.randomUUID().toString(),
             taskName = name,
             taskDescription = description,
+            emoji = emoji,
             status = status,
             priority = priority,
             dueStartDate = startDate,
@@ -494,7 +498,8 @@ class AppRepository @Inject constructor(
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
         startTime: String? = null,
         endTime: String? = null,
-        recurrenceRule: String? = null
+        recurrenceRule: String? = null,
+        emoji: String?
     ) = withContext(Dispatchers.IO) {
         val existing = checkNotNull(taskDao.getTaskByIdDirect(taskId)) { "Task no longer exists." }
         val updated = Task(
@@ -517,7 +522,8 @@ class AppRepository @Inject constructor(
             rescheduleCount = existing.rescheduleCount,
             recurrenceRule = recurrenceRule ?: existing.recurrenceRule,
             completedAt = existing.completedAt.takeIf { status == "Done" },
-            deletedAt = existing.deletedAt
+            deletedAt = existing.deletedAt,
+            emoji = emoji
         )
         taskDao.updateTask(updated)
         existing?.projectId?.let { syncProjectMilestones(it) }
