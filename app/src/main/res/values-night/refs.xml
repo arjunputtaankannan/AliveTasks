@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <item name="themed_splash_icon" type="mipmap">@mipmap/ic_launcher2</item>
+    <item name="themed_splash_icon" type="mipmap">@mipmap/alive_launcher</item>
 </resources>
