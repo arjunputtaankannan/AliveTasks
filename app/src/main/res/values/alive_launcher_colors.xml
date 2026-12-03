@@ -1,3 +1,4 @@
 <resources>
     <color name="alive_launcher_background">#080809</color>
+    <color name="home_shortcut_background">#282828</color>
 </resources>
