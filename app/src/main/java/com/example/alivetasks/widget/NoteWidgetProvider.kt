@@ -92,6 +92,11 @@ open class NoteWidgetProvider : AppWidgetProvider() {
                 }
             }
             val appWidgetManager = AppWidgetManager.getInstance(context)
+            val taskWidgetIds = TaskWidgetProvider.widgetIds(context, appWidgetManager)
+            if (taskWidgetIds.isNotEmpty()) {
+                @Suppress("DEPRECATION")
+                appWidgetManager.notifyAppWidgetViewDataChanged(taskWidgetIds, R.id.widget_list)
+            }
             val appWidgetIds = widgetIds(context, appWidgetManager)
             if (appWidgetIds.isNotEmpty()) {
                 @Suppress("DEPRECATION")

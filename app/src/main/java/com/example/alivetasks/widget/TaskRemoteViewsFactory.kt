@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Paint
+import android.net.Uri
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -11,16 +15,21 @@ import android.widget.RemoteViewsService
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.daythread.links
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-class TaskRemoteViewsFactory(private val context: Context, private val compact: Boolean) : RemoteViewsService.RemoteViewsFactory {
+class TaskRemoteViewsFactory(
+    private val context: Context,
+    private val compact: Boolean,
+    private val detailed: Boolean
+) : RemoteViewsService.RemoteViewsFactory {
 
     private sealed interface Row {
         data class Heading(val label: String) : Row
-        data class Task(val item: TaskWithRelatedNames, val overdue: Boolean) : Row
+        data class Task(val item: TaskWithRelatedNames, val noteTitle: String?) : Row
     }
 
     private var rows: List<Row> = emptyList()
@@ -35,6 +44,18 @@ class TaskRemoteViewsFactory(private val context: Context, private val compact: 
             val db = AppDatabase.getDatabase(context)
             val dao = db.taskDao()
             val allTasks = dao.getAllTasksWithRelatedNamesDirect()
+            val noteTitles = buildMap<String, String> {
+                if (detailed) {
+                    for (entry in db.noteDao().getAllNotesWithRelatedNamesDirect()) {
+                        val note = entry.note
+                        val title = when {
+                            note.isEncrypted -> context.getString(R.string.widget_locked_note)
+                            else -> note.title.trim().ifBlank { context.getString(R.string.widget_untitled_note) }
+                        }
+                        for (taskId in note.links()) putIfAbsent(taskId, title)
+                    }
+                }
+            }
             val today = LocalDate.now()
             val upcomingLimit = today.plusDays(7)
             val overdue = mutableListOf<Row.Task>()
@@ -48,7 +69,7 @@ class TaskRemoteViewsFactory(private val context: Context, private val compact: 
                 if (due != null && due > upcomingLimit) continue
                 val done = task.status == "Done"
                 val isOverdue = !done && due != null && due < today
-                val row = Row.Task(item, isOverdue)
+                val row = Row.Task(item, noteTitles[task.id])
                 if (isOverdue) {
                     overdue.add(row)
                     continue
@@ -111,19 +132,46 @@ class TaskRemoteViewsFactory(private val context: Context, private val compact: 
             }
         }
         row as Row.Task
-        val layout = if (compact) R.layout.widget_task_item_compact else R.layout.widget_task_item
+        val layout = when {
+            compact -> R.layout.widget_task_item_compact
+            detailed -> R.layout.widget_task_item_detailed
+            else -> R.layout.widget_task_item
+        }
         val rv = RemoteViews(context.packageName, layout)
         val item = row.item
         val task = item.task
         val isDone = task.status == "Done"
 
-        val titleText = if (item.projectName != null) {
+        val titleText = if (!detailed && item.projectName != null) {
             "${task.taskName}  •  ${item.projectName}"
         } else {
             task.taskName
         }
 
         rv.setTextViewText(R.id.task_title, titleText)
+
+        if (detailed) {
+            val priority = task.priority.trim().lowercase()
+            val priorityLabel = priority.takeIf(String::isNotBlank)?.replaceFirstChar(Char::uppercaseChar)
+            val metadata = listOfNotNull(
+                priorityLabel,
+                row.noteTitle?.let { "Note: $it" },
+                item.projectName?.takeIf(String::isNotBlank)
+            ).joinToString(" · ")
+            val priorityColor = when (priority) {
+                "high" -> 0xFFFF9790.toInt()
+                "medium" -> 0xFFFFCC7D.toInt()
+                else -> 0xFFABCBFF.toInt()
+            }
+            val details = SpannableString(metadata)
+            if (!isDone && priorityLabel != null) {
+                details.setSpan(ForegroundColorSpan(priorityColor), 0, priorityLabel.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            rv.setTextViewText(R.id.widget_task_metadata, details)
+            rv.setTextColor(R.id.widget_task_metadata, if (isDone) Color.GRAY else 0xFFC5D0E5.toInt())
+            rv.setViewVisibility(R.id.widget_task_metadata, if (metadata.isBlank()) View.GONE else View.VISIBLE)
+        }
 
         val iconRes = if (isDone) R.drawable.ic_widget_checkbox_checked else R.drawable.ic_widget_checkbox_unchecked
         rv.setImageViewResource(R.id.task_check, iconRes)
@@ -132,21 +180,23 @@ class TaskRemoteViewsFactory(private val context: Context, private val compact: 
             rv.setTextColor(R.id.task_title, Color.GRAY)
             rv.setInt(R.id.task_title, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG)
             rv.setFloat(R.id.task_check, "setAlpha", 0.45f)
-            rv.setViewVisibility(R.id.error_icon, View.GONE)
         } else {
             rv.setInt(R.id.task_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
             rv.setTextColor(R.id.task_title, context.getColor(R.color.widget_text_color))
             rv.setFloat(R.id.task_check, "setAlpha", 1.0f)
 
-            rv.setViewVisibility(R.id.error_icon, if (row.overdue) View.VISIBLE else View.GONE)
         }
 
-        rv.setContentDescription(R.id.task_check,
+        rv.setContentDescription(R.id.widget_task_checkbox_target,
             if (isDone) "Reopen ${task.taskName}" else "Complete ${task.taskName}")
-        val rowIntent = Intent().putExtra(TaskWidgetReceiver.EXTRA_TASK_ID, task.id)
+        val rowIntent = Intent().setData(
+            Uri.Builder().scheme("alivetasks").authority("widget-task").appendPath(task.id).build()
+        )
         val checkboxIntent = Intent(rowIntent).putExtra(TaskWidgetReceiver.EXTRA_IS_DONE, !isDone)
         rv.setOnClickFillInIntent(R.id.widget_task_row, rowIntent)
-        rv.setOnClickFillInIntent(R.id.task_check, checkboxIntent)
+        rv.setOnClickFillInIntent(R.id.task_title, rowIntent)
+        if (detailed) rv.setOnClickFillInIntent(R.id.widget_task_metadata, rowIntent)
+        rv.setOnClickFillInIntent(R.id.widget_task_checkbox_target, checkboxIntent)
 
         return rv
     }

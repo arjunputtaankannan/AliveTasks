@@ -6,34 +6,25 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:paddingStart="4dp"
-    android:paddingEnd="4dp"
-    android:paddingTop="7dp"
-    android:paddingBottom="7dp">
+    android:paddingEnd="4dp">
 
-    <ImageView
-        android:id="@+id/task_check"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
-        android:layout_marginEnd="10dp"
-        android:contentDescription="Task Checkbox"
-        android:background="?android:attr/selectableItemBackgroundBorderless" />
+    <FrameLayout android:id="@+id/widget_task_checkbox_target"
+        android:layout_width="40dp" android:layout_height="match_parent"
+        android:minHeight="36dp" android:background="?android:attr/selectableItemBackground">
+        <ImageView android:id="@+id/task_check"
+            android:layout_width="22dp" android:layout_height="22dp"
+            android:layout_gravity="center" android:importantForAccessibility="no" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/task_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp"
         android:textColor="#F4F4F5"
         android:textSize="14sp"
         android:ellipsize="end"
         android:maxLines="2" />
-
-    <ImageView
-        android:id="@+id/error_icon"
-        android:layout_width="16dp"
-        android:layout_height="16dp"
-        android:layout_marginStart="8dp"
-        android:src="@drawable/ic_error_outline_red"
-        android:visibility="gone"
-        android:contentDescription="Overdue" />
 </LinearLayout>

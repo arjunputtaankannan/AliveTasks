@@ -6,9 +6,14 @@ import android.widget.RemoteViewsService
 class TaskWidgetService : RemoteViewsService() {
     companion object {
         internal const val EXTRA_COMPACT = "compact_task_rows"
+        internal const val EXTRA_DETAILED = "detailed_task_rows"
     }
 
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
-        return TaskRemoteViewsFactory(applicationContext, intent.getBooleanExtra(EXTRA_COMPACT, false))
+        return TaskRemoteViewsFactory(
+            applicationContext,
+            compact = intent.getBooleanExtra(EXTRA_COMPACT, false),
+            detailed = intent.getBooleanExtra(EXTRA_DETAILED, false)
+        )
     }
 }

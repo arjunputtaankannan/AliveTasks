@@ -30,6 +30,7 @@ open class TaskWidgetProvider : AppWidgetProvider() {
         const val ACTION_ADD_TASK = "com.example.alivetasks.widget.ACTION_ADD_TASK"
         private const val COMPACT_WIDTH_DP = 78
         private const val COMPACT_HEIGHT_DP = 125
+        private const val DETAIL_WIDTH_DP = 148
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -77,7 +78,7 @@ open class TaskWidgetProvider : AppWidgetProvider() {
             val glass = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider ==
                 ComponentName(context, GlassTaskWidgetProvider::class.java)
 
-            fun content(compact: Boolean): RemoteViews {
+            fun content(compact: Boolean, detailed: Boolean = false): RemoteViews {
                 val layout = if (glass) {
                     if (compact) R.layout.widget_tasks_glass_compact else R.layout.widget_tasks_glass
                 } else {
@@ -86,6 +87,7 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                 val serviceIntent = Intent(context, TaskWidgetService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                     putExtra(TaskWidgetService.EXTRA_COMPACT, compact)
+                    putExtra(TaskWidgetService.EXTRA_DETAILED, detailed)
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
                 }
                 return RemoteViews(context.packageName, layout).apply {
@@ -104,14 +106,15 @@ open class TaskWidgetProvider : AppWidgetProvider() {
             val widgetViews = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 RemoteViews(mapOf(
                     SizeF(1f, 1f) to content(compact = true),
-                    SizeF(COMPACT_WIDTH_DP.toFloat(), COMPACT_HEIGHT_DP.toFloat()) to content(compact = false)
+                    SizeF(COMPACT_WIDTH_DP.toFloat(), COMPACT_HEIGHT_DP.toFloat()) to content(compact = false),
+                    SizeF(DETAIL_WIDTH_DP.toFloat(), COMPACT_HEIGHT_DP.toFloat()) to content(compact = false, detailed = true)
                 ))
             } else {
                 val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                 val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
                 val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
                 val compact = width in 1 until COMPACT_WIDTH_DP || height in 1 until COMPACT_HEIGHT_DP
-                content(compact)
+                content(compact, detailed = !compact && width >= DETAIL_WIDTH_DP)
             }
             appWidgetManager.updateAppWidget(appWidgetId, widgetViews)
         }

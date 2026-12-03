@@ -8,7 +8,7 @@ import android.os.Bundle
 class TaskWidgetClickActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val taskId = intent.getStringExtra(TaskWidgetReceiver.EXTRA_TASK_ID)
+        val taskId = intent.data?.takeIf { it.scheme == "alivetasks" && it.authority == "widget-task" }?.lastPathSegment
         if (!taskId.isNullOrBlank()) {
             if (intent.hasExtra(TaskWidgetReceiver.EXTRA_IS_DONE)) {
                 sendBroadcast(Intent(this, TaskWidgetReceiver::class.java).apply {
