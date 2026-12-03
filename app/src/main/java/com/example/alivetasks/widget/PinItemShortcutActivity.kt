@@ -4,6 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,8 +29,20 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.data.repository.SettingsRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
+import com.example.alivetasks.ui.daythread.Accent
+import com.example.alivetasks.ui.daythread.Caption
+import com.example.alivetasks.ui.daythread.DayThreadHeading
+import com.example.alivetasks.ui.daythread.Ink
+import com.example.alivetasks.ui.daythread.ManropeFamily
+import com.example.alivetasks.ui.daythread.Paper
+import com.example.alivetasks.ui.daythread.ThemedBackButton
+import com.example.alivetasks.ui.daythread.Tile
 import com.example.alivetasks.ui.daythread.EmojiIcon
 import com.example.alivetasks.ui.daythread.savedHabitVector
 import com.example.alivetasks.ui.icons.ProjectIcons
@@ -37,14 +52,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@AndroidEntryPoint
 class PinItemShortcutActivity : PinnedItemPickerActivity() {
+    @Inject lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.action != Intent.ACTION_CREATE_SHORTCUT) {
             finish()
             return
         }
-        setContent { AliveTasksTheme { Picker() } }
+        setContent {
+            val theme by settingsRepository.themePreferenceFlow.collectAsStateWithLifecycle()
+            AliveTasksTheme(themePreferenceString = theme) { Picker() }
+        }
     }
 
     override fun selectItem(type: Capture, item: Entry, bitmap: android.graphics.Bitmap?, emoji: String?) {
@@ -85,20 +106,17 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
             val term = query.trim()
             entries.orEmpty().filter { it.title.contains(term, true) || it.context?.contains(term, true) == true }
         }
-        Surface(Modifier.fillMaxSize()) {
+        Surface(Modifier.fillMaxSize(), color = Paper) {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 26.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (includeNotesFeed) "Pinned Item" else "Pin an Item", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick = ::finish) { Text("Cancel") }
-                }
+                WidgetSetupHeading(if (includeNotesFeed) "Pinned item" else "Pin an item", ::finish)
                 if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                     appearanceOptions?.invoke()
                 }
-                ScrollableTabRow(selectedTabIndex = type.ordinal, edgePadding = 0.dp) {
+                ScrollableTabRow(selectedTabIndex = type.ordinal, edgePadding = 0.dp, containerColor = Paper, contentColor = Ink, divider = {}) {
                     Capture.entries.forEach { option ->
                         Tab(selected = type == option, enabled = !pinning, onClick = {
                             if (type != option) {
@@ -110,16 +128,17 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                     }
                 }
                 OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), enabled = !pinning,
-                    singleLine = true, label = { Text("Search ${type.type.lowercase()} titles") })
-                if (pinError) Text("Couldn’t create a shortcut. Try choosing the item again.", color = MaterialTheme.colorScheme.error)
+                    singleLine = true, shape = RoundedCornerShape(12.dp), label = { Text("Search ${type.type.lowercase()} titles") })
+                if (pinError) Text("Couldnâ€™t create a shortcut. Try choosing the item again.", color = MaterialTheme.colorScheme.error)
                 when {
                     loadError -> {
-                        Text("Couldn’t load saved items.")
+                        Text("Couldnâ€™t load saved items.")
                         TextButton(onClick = { retry++ }) { Text("Retry") }
                     }
                     entries == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     results.isEmpty() -> Text(if (query.isBlank()) "No saved items in this section." else "No matches. Try another search.")
-                    else -> LazyColumn(Modifier.weight(1f)) {
+                    else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(results, key = { it.id }) { item ->
                             val vector = item.icon?.let { name ->
                                 when (type) {
@@ -132,7 +151,8 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                             val density = LocalDensity.current
                             val layoutDirection = LocalLayoutDirection.current
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(enabled = !pinning) {
+                                Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp))
+                                    .background(Tile).clickable(enabled = !pinning) {
                                     val selectedType = type
                                     pinning = true
                                     try {
@@ -151,11 +171,11 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                                         pinError = true
                                         pinning = false
                                     }
-                                }.padding(horizontal = 6.dp, vertical = 8.dp),
+                                }.padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                val tint = MaterialTheme.colorScheme.primary
+                                val tint = Accent
                                 Box(Modifier.size(31.dp), contentAlignment = Alignment.Center) {
                                     when {
                                         item.emoji != null -> EmojiIcon(item.emoji, tint, size = 26.dp)
@@ -165,12 +185,10 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                                     }
                                 }
                                 Column {
-                                    Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    item.context?.let { Text(it, style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    Text(item.title, color = Ink, fontFamily = ManropeFamily, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    item.context?.let { Caption(it) }
                                 }
                             }
-                            HorizontalDivider()
                         }
                     }
                 }
@@ -200,3 +218,12 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
     }
 }
 
+
+
+@Composable
+internal fun WidgetSetupHeading(title: String, back: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThemedBackButton("← BACK", back)
+        DayThreadHeading(title)
+    }
+}

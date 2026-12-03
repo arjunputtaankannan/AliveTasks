@@ -27,11 +27,24 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.data.repository.SettingsRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import com.example.alivetasks.R
+import com.example.alivetasks.ui.daythread.Accent
+import com.example.alivetasks.ui.daythread.Caption
+import com.example.alivetasks.ui.daythread.CaptureSave
+import com.example.alivetasks.ui.daythread.Ink
+import com.example.alivetasks.ui.daythread.Paper
+import com.example.alivetasks.ui.daythread.Tile
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 
+@AndroidEntryPoint
 class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
+    @Inject lateinit var settingsRepository: SettingsRepository
+
     private var appWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
     private var appearance by mutableStateOf(PinnedWidgetAppearance.DARK)
     private var glassPosition by mutableFloatStateOf(PinnedWidgetAppearance.DEFAULT_GLASS_POSITION)
@@ -61,7 +74,8 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
         val originalPosition = PinnedWidgetAppearance.readGlassPosition(this, appWidgetId, originalAppearance)
         glassPosition = savedInstanceState?.getFloat(STATE_GLASS_POSITION, originalPosition) ?: originalPosition
         setContent {
-            AliveTasksTheme {
+            val theme by settingsRepository.themePreferenceFlow.collectAsStateWithLifecycle()
+            AliveTasksTheme(themePreferenceString = theme) {
                 val controls: @Composable () -> Unit = {
                     AppearancePicker(
                         taskList = taskList,
@@ -73,18 +87,14 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
                     val styleChanged = appearance != originalAppearance ||
                         (appearance.isGlass && glassPosition != originalPosition)
                     if (taskList || (hasContent && styleChanged)) {
-                        TextButton(onClick = { saveWidget() }) { Text("Apply appearance") }
+                        CaptureSave(true, "Apply appearance") { saveWidget() }
                     }
                 }
                 if (taskList) {
-                    Surface(Modifier.fillMaxSize()) {
-                        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                    Surface(Modifier.fillMaxSize(), color = Paper) {
+                        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text("Tasks", style = MaterialTheme.typography.headlineSmall)
-                                TextButton(onClick = { finish() }) { Text("Cancel") }
-                            }
+                            WidgetSetupHeading("Tasks list", ::finish)
                             controls()
                         }
                     }
@@ -144,7 +154,7 @@ private fun AppearancePicker(
 ) {
     val whiteShade = selected == PinnedWidgetAppearance.WHITE_GLASS
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Appearance", style = MaterialTheme.typography.titleSmall)
+        Caption("APPEARANCE")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 220.dp && LocalConfiguration.current.screenHeightDp >= 480) {
                 Box(
@@ -175,21 +185,28 @@ private fun AppearancePicker(
                 }
             }
         }
+        val chipColors = FilterChipDefaults.filterChipColors(
+            containerColor = Tile,
+            labelColor = Ink,
+            selectedContainerColor = Accent.copy(alpha = 0.17f),
+            selectedLabelColor = Accent,
+        )
         FlowRow(
             Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             PinnedWidgetAppearance.baseStyles.forEach { option ->
-                FilterChip(selected == option, { onSelect(option) }, label = { Text(option.label) })
+                FilterChip(selected == option, { onSelect(option) }, label = { Text(option.label) }, colors = chipColors)
             }
-            FilterChip(selected.isGlass && !whiteShade, { onSelect(PinnedWidgetAppearance.GLASS_NATURAL) }, label = { Text("Glass") })
-            FilterChip(whiteShade, { onSelect(PinnedWidgetAppearance.WHITE_GLASS) }, label = { Text("White glass") })
+            FilterChip(selected.isGlass && !whiteShade, { onSelect(PinnedWidgetAppearance.GLASS_NATURAL) }, label = { Text("Glass") }, colors = chipColors)
+            FilterChip(whiteShade, { onSelect(PinnedWidgetAppearance.WHITE_GLASS) }, label = { Text("White glass") }, colors = chipColors)
         }
         if (selected.isGlass) {
             val finishes = PinnedWidgetAppearance.glassStyles
             Column {
                 Slider(
                     value = glassPosition,
+                    colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = Tile),
                     onValueChange = onGlassPositionChange,
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Glass finish" },
                     valueRange = 0f..finishes.lastIndex.toFloat(),
@@ -201,7 +218,7 @@ private fun AppearancePicker(
                             onClick = { onGlassPositionChange(index.toFloat()) },
                             contentPadding = PaddingValues(horizontal = 6.dp),
                         ) {
-                            Text(finish.label, style = MaterialTheme.typography.labelMedium)
+                            Text(finish.label, color = Ink, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
