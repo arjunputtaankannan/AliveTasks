@@ -75,15 +75,18 @@ open class TaskWidgetProvider : AppWidgetProvider() {
             } catch (_: IllegalArgumentException) {
                 Color.parseColor("#2563EB")
             }
-            val glass = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider ==
-                ComponentName(context, GlassTaskWidgetProvider::class.java)
+            val appearance = PinnedWidgetAppearance.read(context, appWidgetId)
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160)
+            val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160)
+            val surface = if (appearance.isGlass) {
+                val position = PinnedWidgetAppearance.readGlassPosition(context, appWidgetId, appearance)
+                glassSurface(width.coerceIn(40, 400), height.coerceIn(40, 400), position, appearance == PinnedWidgetAppearance.WHITE_GLASS)
+            } else null
 
             fun content(compact: Boolean, detailed: Boolean = false): RemoteViews {
-                val layout = if (glass) {
-                    if (compact) R.layout.widget_tasks_glass_compact else R.layout.widget_tasks_glass
-                } else {
-                    if (compact) R.layout.widget_tasks_compact else R.layout.widget_layout
-                }
+                val layout = if (compact) R.layout.widget_tasks_compact else R.layout.widget_layout
                 val serviceIntent = Intent(context, TaskWidgetService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                     putExtra(TaskWidgetService.EXTRA_COMPACT, compact)
@@ -91,6 +94,10 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
                 }
                 return RemoteViews(context.packageName, layout).apply {
+                    setInt(R.id.task_widget_surface, "setBackgroundResource", appearance.background)
+                    setViewVisibility(R.id.widget_glass_surface, if (surface == null) android.view.View.GONE else android.view.View.VISIBLE)
+                    setImageViewBitmap(R.id.widget_glass_surface, surface)
+                    if (!compact) setTextColor(R.id.tv_widget_title, appearance.title)
                     setRemoteAdapter(R.id.widget_list, serviceIntent)
                     setPendingIntentTemplate(R.id.widget_list, taskClick)
                     if (!compact) setOnClickPendingIntent(R.id.tv_widget_title, openAppPendingIntent)
@@ -102,7 +109,6 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                 }
             }
 
-            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             val widgetViews = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 RemoteViews(mapOf(
                     SizeF(1f, 1f) to content(compact = true),
@@ -110,9 +116,6 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                     SizeF(DETAIL_WIDTH_DP.toFloat(), COMPACT_HEIGHT_DP.toFloat()) to content(compact = false, detailed = true)
                 ))
             } else {
-                val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-                val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
                 val compact = width in 1 until COMPACT_WIDTH_DP || height in 1 until COMPACT_HEIGHT_DP
                 content(compact, detailed = !compact && width >= DETAIL_WIDTH_DP)
             }
@@ -125,6 +128,15 @@ open class TaskWidgetProvider : AppWidgetProvider() {
         context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle
     ) {
         onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        val editor = context.getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE).edit()
+        for (id in appWidgetIds) {
+            editor.remove(PinnedWidgetAppearance.PREF_KEY + id)
+            editor.remove(PinnedWidgetAppearance.GLASS_POSITION_KEY + id)
+        }
+        editor.apply()
     }
 
     override fun onReceive(context: Context, intent: Intent) {

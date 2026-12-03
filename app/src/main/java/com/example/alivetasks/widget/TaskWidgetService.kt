@@ -12,6 +12,7 @@ class TaskWidgetService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         return TaskRemoteViewsFactory(
             applicationContext,
+            widgetId = intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, -1),
             compact = intent.getBooleanExtra(EXTRA_COMPACT, false),
             detailed = intent.getBooleanExtra(EXTRA_DETAILED, false)
         )

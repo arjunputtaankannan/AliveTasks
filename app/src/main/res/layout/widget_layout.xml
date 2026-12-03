@@ -1,79 +1,91 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/task_widget_surface"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@drawable/widget_premium_card_bg"
-    android:padding="12dp">
-
-    <!-- Header -->
-    <RelativeLayout
+    android:background="@drawable/widget_premium_card_bg">
+    <ImageView
+        android:id="@id/widget_glass_surface"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp">
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
 
-        <LinearLayout
-            android:layout_width="wrap_content"
+        android:padding="12dp">
+
+        <!-- Header -->
+        <RelativeLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true">
+            android:layout_marginBottom="8dp">
 
-            <TextView
-                android:id="@+id/tv_widget_title"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Tasks"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp"
-                android:textStyle="bold"
-                android:clickable="true"
-                android:focusable="true" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:layout_alignParentStart="true"
+                android:layout_centerVertical="true">
 
-        <!-- Right Header Actions: Add task -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true">
+                <TextView
+                    android:id="@+id/tv_widget_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Tasks"
+                    android:textColor="#FFFFFF"
+                    android:textSize="17sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </LinearLayout>
 
-            <!-- Add Task Button -->
-            <FrameLayout
-                android:id="@+id/btn_add_task_fab"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="@drawable/widget_pill_button_accent">
+            <!-- Right Header Actions: Add task -->
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true">
 
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_widget_add_white"
-                    android:contentDescription="Add Task" />
-            </FrameLayout>
-        </LinearLayout>
-    </RelativeLayout>
+                <!-- Add Task Button -->
+                <FrameLayout
+                    android:id="@+id/btn_add_task_fab"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:background="@drawable/widget_pill_button_accent">
 
-    <!-- Subtle Divider -->
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#27272A"
-        android:layout_marginBottom="4dp"
-        android:contentDescription="Divider" />
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_widget_add_white"
+                        android:contentDescription="Add Task" />
+                </FrameLayout>
+            </LinearLayout>
+        </RelativeLayout>
 
-    <!-- Tasks List View -->
-    <ListView
-        android:id="@+id/widget_list"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:divider="@null"
-        android:dividerHeight="0dp"
-        android:scrollbarStyle="insideOverlay"
-        android:clipToPadding="false" />
+        <!-- Subtle Divider -->
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#27272A"
+            android:layout_marginBottom="4dp"
+            android:contentDescription="Divider" />
 
-</LinearLayout>
+        <!-- Tasks List View -->
+        <ListView
+            android:id="@+id/widget_list"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbarStyle="insideOverlay"
+            android:clipToPadding="false" />
+
+    </LinearLayout>
+</FrameLayout>

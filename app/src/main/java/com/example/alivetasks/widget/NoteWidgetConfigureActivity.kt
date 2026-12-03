@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -34,6 +36,8 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
     private var appearance by mutableStateOf(PinnedWidgetAppearance.DARK)
     private var glassPosition by mutableFloatStateOf(PinnedWidgetAppearance.DEFAULT_GLASS_POSITION)
 
+    private var taskList = false
+
     override val includeNotesFeed = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +47,8 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
 
         appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID || provider !in NoteWidgetProvider.components(this)) {
+        taskList = provider in TaskWidgetProvider.components(this)
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID || (!taskList && provider !in NoteWidgetProvider.components(this))) {
             finish()
             return
         }
@@ -57,8 +62,9 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
         glassPosition = savedInstanceState?.getFloat(STATE_GLASS_POSITION, originalPosition) ?: originalPosition
         setContent {
             AliveTasksTheme {
-                Picker {
+                val controls: @Composable () -> Unit = {
                     AppearancePicker(
+                        taskList = taskList,
                         selected = appearance.atGlassPosition(glassPosition),
                         glassPosition = glassPosition,
                         onSelect = { appearance = it },
@@ -66,10 +72,23 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
                     )
                     val styleChanged = appearance != originalAppearance ||
                         (appearance.isGlass && glassPosition != originalPosition)
-                    if (hasContent && styleChanged) {
+                    if (taskList || (hasContent && styleChanged)) {
                         TextButton(onClick = { saveWidget() }) { Text("Apply appearance") }
                     }
                 }
+                if (taskList) {
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text("Tasks", style = MaterialTheme.typography.headlineSmall)
+                                TextButton(onClick = { finish() }) { Text("Cancel") }
+                            }
+                            controls()
+                        }
+                    }
+                } else Picker { controls() }
             }
         }
     }
@@ -97,8 +116,13 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
         }.apply()
 
         val manager = AppWidgetManager.getInstance(this)
-        NoteWidgetProvider.updateAppWidgetView(this, manager, appWidgetId)
-        manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_note_list_view)
+        if (taskList) {
+            TaskWidgetProvider().onUpdate(this, manager, intArrayOf(appWidgetId))
+            manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_list)
+        } else {
+            NoteWidgetProvider.updateAppWidgetView(this, manager, appWidgetId)
+            manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_note_list_view)
+        }
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
         finish()
     }
@@ -112,6 +136,7 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AppearancePicker(
+    taskList: Boolean,
     selected: PinnedWidgetAppearance,
     glassPosition: Float,
     onSelect: (PinnedWidgetAppearance) -> Unit,
@@ -140,11 +165,11 @@ private fun AppearancePicker(
                         }
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(painterResource(R.drawable.ic_widget_note_badge), null, Modifier.size(13.dp), tint = Color(selected.accent))
-                                Text("Note", style = MaterialTheme.typography.labelSmall, color = Color(selected.accent))
+                                Icon(painterResource(if (taskList) R.drawable.ic_widget_task_badge else R.drawable.ic_widget_note_badge), null, Modifier.size(13.dp), tint = Color(selected.accent))
+                                Text(if (taskList) "Tasks" else "Note", style = MaterialTheme.typography.labelSmall, color = Color(selected.accent))
                             }
-                            Text("Weekend plans", style = MaterialTheme.typography.titleSmall, color = Color(selected.title))
-                            Text("Bookshop and lunch", style = MaterialTheme.typography.bodySmall, color = Color(selected.detail))
+                            Text(if (taskList) "Today" else "Weekend plans", style = MaterialTheme.typography.titleSmall, color = Color(selected.title))
+                            Text(if (taskList) "Pick up groceries" else "Bookshop and lunch", style = MaterialTheme.typography.bodySmall, color = Color(selected.detail))
                         }
                     }
                 }

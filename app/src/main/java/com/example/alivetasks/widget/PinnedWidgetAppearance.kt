@@ -51,7 +51,8 @@ internal enum class PinnedWidgetAppearance(
             val saved = prefs.getString(PREF_KEY + widgetId, null)
             fromStoredName(saved)?.let { return it.atGlassPosition(readGlassPosition(context, widgetId, it)) }
             val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider
-            return if (provider == ComponentName(context, GlassNoteWidgetProvider::class.java)) TINTED_DARK else DARK
+            return if (provider == ComponentName(context, GlassNoteWidgetProvider::class.java) ||
+                provider == ComponentName(context, GlassTaskWidgetProvider::class.java)) TINTED_DARK else DARK
         }
     }
 }

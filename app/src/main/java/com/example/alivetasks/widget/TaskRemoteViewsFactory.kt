@@ -23,6 +23,7 @@ import java.time.format.DateTimeFormatter
 
 class TaskRemoteViewsFactory(
     private val context: Context,
+    private val widgetId: Int,
     private val compact: Boolean,
     private val detailed: Boolean
 ) : RemoteViewsService.RemoteViewsFactory {
@@ -32,6 +33,7 @@ class TaskRemoteViewsFactory(
         data class Task(val item: TaskWithRelatedNames, val noteTitle: String?) : Row
     }
 
+    private var appearance = PinnedWidgetAppearance.DARK
     private var rows: List<Row> = emptyList()
     private val tag = "TaskRemoteViewsFactory"
 
@@ -41,6 +43,7 @@ class TaskRemoteViewsFactory(
 
     private fun loadTasks() {
         try {
+            appearance = PinnedWidgetAppearance.read(context, widgetId)
             val db = AppDatabase.getDatabase(context)
             val dao = db.taskDao()
             val allTasks = dao.getAllTasksWithRelatedNamesDirect()
@@ -128,6 +131,7 @@ class TaskRemoteViewsFactory(
         val row = rows.getOrNull(position) ?: return null
         if (row is Row.Heading) {
             return RemoteViews(context.packageName, R.layout.widget_task_day_header).apply {
+                setTextColor(R.id.widget_task_day_label, appearance.detail)
                 setTextViewText(R.id.widget_task_day_label, row.label)
             }
         }
@@ -158,10 +162,11 @@ class TaskRemoteViewsFactory(
                 row.noteTitle?.let { "Note: $it" },
                 item.projectName?.takeIf(String::isNotBlank)
             ).joinToString(" · ")
+            val light = Color.luminance(appearance.title) < 0.5f
             val priorityColor = when (priority) {
-                "high" -> 0xFFFF9790.toInt()
-                "medium" -> 0xFFFFCC7D.toInt()
-                else -> 0xFFABCBFF.toInt()
+                "high" -> if (light) 0xff942a23.toInt() else 0xFFFF9790.toInt()
+                "medium" -> if (light) 0xff744300.toInt() else 0xFFFFCC7D.toInt()
+                else -> if (light) 0xff245581.toInt() else 0xFFABCBFF.toInt()
             }
             val details = SpannableString(metadata)
             if (!isDone && priorityLabel != null) {
@@ -169,7 +174,7 @@ class TaskRemoteViewsFactory(
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             rv.setTextViewText(R.id.widget_task_metadata, details)
-            rv.setTextColor(R.id.widget_task_metadata, if (isDone) Color.GRAY else 0xFFC5D0E5.toInt())
+            rv.setTextColor(R.id.widget_task_metadata, if (isDone) Color.GRAY else appearance.detail)
             rv.setViewVisibility(R.id.widget_task_metadata, if (metadata.isBlank()) View.GONE else View.VISIBLE)
         }
 
@@ -182,7 +187,7 @@ class TaskRemoteViewsFactory(
             rv.setFloat(R.id.task_check, "setAlpha", 0.45f)
         } else {
             rv.setInt(R.id.task_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
-            rv.setTextColor(R.id.task_title, context.getColor(R.color.widget_text_color))
+            rv.setTextColor(R.id.task_title, appearance.title)
             rv.setFloat(R.id.task_check, "setAlpha", 1.0f)
 
         }
