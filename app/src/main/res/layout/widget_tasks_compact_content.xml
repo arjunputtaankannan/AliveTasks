@@ -5,7 +5,7 @@
         android:id="@id/widget_list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:paddingBottom="30dp"
+        android:paddingBottom="34dp"
         android:clipToPadding="false"
         android:divider="@null"
         android:dividerHeight="0dp"
@@ -15,8 +15,9 @@
         android:layout_width="28dp"
         android:layout_height="28dp"
         android:layout_gravity="bottom|end"
-        android:background="@drawable/widget_pill_button_accent">
+        android:background="@drawable/widget_task_add_dark">
         <ImageView
+            android:id="@+id/widget_task_add_icon"
             android:layout_width="16dp"
             android:layout_height="16dp"
             android:layout_gravity="center"
