@@ -58,7 +58,7 @@ Start-Sleep -Milliseconds 400
 # ─────────────────────────────────────────
 # 3. Device IP
 # ─────────────────────────────────────────
-$defaultIp = "192.168.1.39"
+$defaultIp = "192.168.1.35"
 Write-Host "  On your phone: Settings → Developer Options → Wireless Debugging" -ForegroundColor DarkGray
 Write-Host ""
 $inputIp = Read-Host "  Device IP address  [Enter = $defaultIp]"
