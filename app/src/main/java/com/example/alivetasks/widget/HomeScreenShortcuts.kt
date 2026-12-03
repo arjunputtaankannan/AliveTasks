@@ -162,7 +162,7 @@ internal object HomeScreenShortcuts {
             }
         }
 
-    private fun widgetIntent(context: Context, action: String) = Intent(context, MainActivity::class.java).apply {
+    internal fun widgetIntent(context: Context, action: String) = Intent(context, MainActivity::class.java).apply {
         this.action = action
         flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
     }

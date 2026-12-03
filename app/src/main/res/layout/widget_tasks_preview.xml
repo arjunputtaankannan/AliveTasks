@@ -26,13 +26,6 @@
                 android:textColor="#FFFFFF"
                 android:textSize="17sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Upcoming &amp; Today"
-                android:textColor="#71717A"
-                android:textSize="11sp" />
         </LinearLayout>
 
         <!-- Right Header Actions -->
@@ -43,18 +36,6 @@
             android:gravity="center_vertical"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true">
-
-            <FrameLayout
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:layout_marginEnd="6dp">
-
-                <ImageView
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:src="@drawable/ic_widget_refresh"
-                    android:contentDescription="Refresh" />
-            </FrameLayout>
 
             <FrameLayout
                 android:layout_width="32dp"

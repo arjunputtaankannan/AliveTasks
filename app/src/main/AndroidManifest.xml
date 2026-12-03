@@ -103,6 +103,7 @@
             android:label="@string/widget_tasks_list"
             android:exported="true">
             <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
@@ -114,6 +115,7 @@
             android:label="@string/widget_tasks_glass"
             android:exported="true">
             <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
@@ -128,13 +130,13 @@
             android:name=".widget.NoteWidgetScrollService"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
-        <receiver
-            android:name=".widget.TaskWidgetReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.example.alivetasks.widget.ACTION_TOGGLE_TASK_STATUS" />
-            </intent-filter>
-        </receiver>
+        <activity
+            android:name=".widget.TaskWidgetClickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <receiver android:name=".widget.TaskWidgetReceiver" android:exported="false" />
 
         <receiver android:name=".widget.NoteWidgetProvider"
             android:label="@string/widget_pinned_item"

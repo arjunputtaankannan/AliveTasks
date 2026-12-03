@@ -1,10 +1,8 @@
 package com.example.alivetasks.widget
 
-import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import com.example.alivetasks.R
 import com.example.alivetasks.di.RepositoryEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +26,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
                 EntryPointAccessors.fromApplication(context, RepositoryEntryPoint::class.java)
             val appRepository = hiltEntryPoint.appRepository()
 
+            val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 val newStatus = if (isDone) "Done" else "In progress"
                 try {
@@ -35,17 +34,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
                 } catch (e: Exception) {
                     // Ignore
                 } finally {
-                    val appWidgetManager = AppWidgetManager.getInstance(context)
-                    val appWidgetIds = TaskWidgetProvider.widgetIds(context, appWidgetManager)
-                    appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
-
-                    for (appWidgetId in appWidgetIds) {
-                        val resetUIIntent = Intent(context, TaskWidgetProvider::class.java).apply {
-                            action = TaskWidgetProvider.ACTION_RESET_REFRESH_UI
-                            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        }
-                        context.sendBroadcast(resetUIIntent)
-                    }
+                    pending.finish()
                 }
             }
         }
