@@ -63,7 +63,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
     protected open val includeNotesFeed = false
 
     @Composable
-    protected fun Picker() {
+    protected fun Picker(appearanceOptions: (@Composable () -> Unit)? = null) {
         var type by rememberSaveable { mutableStateOf(Capture.NOTE) }
         var query by rememberSaveable { mutableStateOf("") }
         var retry by remember { mutableIntStateOf(0) }
@@ -92,8 +92,11 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (includeNotesFeed) "Choose widget content" else "Pin an Item", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    Text(if (includeNotesFeed) "Pinned Item" else "Pin an Item", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                     TextButton(onClick = ::finish) { Text("Cancel") }
+                }
+                if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+                    appearanceOptions?.invoke()
                 }
                 ScrollableTabRow(selectedTabIndex = type.ordinal, edgePadding = 0.dp) {
                     Capture.entries.forEach { option ->

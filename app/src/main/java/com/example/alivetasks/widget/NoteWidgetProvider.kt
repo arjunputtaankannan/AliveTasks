@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -31,11 +32,21 @@ open class NoteWidgetProvider : AppWidgetProvider() {
 
         @Suppress("DEPRECATION")
         internal fun updateAppWidgetView(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            val glass = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider ==
-                ComponentName(context, GlassNoteWidgetProvider::class.java)
-            val layout = if (glass) R.layout.widget_pinned_item_glass else R.layout.widget_singular_note_display
-            val views = RemoteViews(context.packageName, layout)
-
+            val appearance = PinnedWidgetAppearance.read(context, appWidgetId)
+            val views = RemoteViews(context.packageName, R.layout.widget_singular_note_display)
+            val position = PinnedWidgetAppearance.readGlassPosition(context, appWidgetId, appearance)
+            views.setInt(R.id.singular_note_widget_root, "setBackgroundResource", appearance.background)
+            views.setViewVisibility(R.id.widget_glass_surface, if (appearance.isGlass) View.VISIBLE else View.GONE)
+            if (appearance.isGlass) {
+                val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+                val landscape = context.resources.configuration.orientation ==
+                    android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                val widthKey = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
+                val heightKey = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
+                val width = options.getInt(widthKey, 160).coerceIn(40, 400)
+                val height = options.getInt(heightKey, 160).coerceIn(40, 400)
+                views.setImageViewBitmap(R.id.widget_glass_surface, glassSurface(width, height, position))
+            }
             val serviceIntent = Intent(context, NoteWidgetScrollService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
@@ -61,11 +72,17 @@ open class NoteWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle) {
+        updateAppWidgetView(context, manager, id)
+    }
+
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         val edits = context.getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE).edit()
         for (id in appWidgetIds) {
             edits.remove(NoteWidgetItemFactory.PREF_SELECTED_NOTE_ID + id)
             edits.remove(NoteWidgetItemFactory.PREF_TYPE + id)
+            edits.remove(PinnedWidgetAppearance.PREF_KEY + id)
+            edits.remove(PinnedWidgetAppearance.GLASS_POSITION_KEY + id)
         }
         edits.apply()
     }
@@ -106,4 +123,5 @@ open class NoteWidgetProvider : AppWidgetProvider() {
     }
 }
 
+// Kept registered for widgets placed before the appearance picker was introduced.
 class GlassNoteWidgetProvider : NoteWidgetProvider()

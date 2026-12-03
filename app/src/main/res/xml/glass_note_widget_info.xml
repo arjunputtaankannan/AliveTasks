@@ -12,4 +12,4 @@
     android:previewLayout="@layout/widget_pinned_item_glass_preview"
     android:widgetFeatures="reconfigurable"
     android:resizeMode="horizontal|vertical"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="0" />

@@ -29,6 +29,7 @@ class NoteWidgetItemFactory(
         val detail: String? = null
     )
     private var cards = emptyList<Card>()
+    private var appearance = PinnedWidgetAppearance.DARK
 
     companion object {
         internal const val PREFS_NAME = "com.example.alivetasks.widget.SingularNoteWidget"
@@ -44,6 +45,7 @@ class NoteWidgetItemFactory(
 
     private fun loadNotes() {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appearance = PinnedWidgetAppearance.read(context, appWidgetId)
         val id = prefs.getString(PREF_SELECTED_NOTE_ID + appWidgetId, null)
         val type = Capture.entries.firstOrNull { it.name == prefs.getString(PREF_TYPE + appWidgetId, null) } ?: Capture.NOTE
         val db = AppDatabase.getDatabase(context)
@@ -115,6 +117,11 @@ class NoteWidgetItemFactory(
         val card = cards.getOrNull(position) ?: return null
         val view = RemoteViews(context.packageName, R.layout.widget_note_scroll_item)
         view.setImageViewResource(R.id.widget_item_icon, card.type.itemIcon)
+        view.setInt(R.id.widget_item_icon, "setColorFilter", appearance.accent)
+        view.setTextColor(R.id.widget_item_type, appearance.accent)
+        view.setTextColor(R.id.widget_item_title, appearance.title)
+        view.setTextColor(R.id.widget_item_summary, appearance.accent)
+        view.setTextColor(R.id.widget_item_detail, appearance.detail)
         view.setTextViewText(R.id.widget_item_type, card.type.type)
         view.setTextViewText(R.id.widget_item_title, card.title)
         view.setOptionalText(R.id.widget_item_summary, card.summary)
