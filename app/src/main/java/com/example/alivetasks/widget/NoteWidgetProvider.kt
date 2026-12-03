@@ -45,7 +45,7 @@ open class NoteWidgetProvider : AppWidgetProvider() {
                 val heightKey = if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
                 val width = options.getInt(widthKey, 160).coerceIn(40, 400)
                 val height = options.getInt(heightKey, 160).coerceIn(40, 400)
-                views.setImageViewBitmap(R.id.widget_glass_surface, glassSurface(width, height, position))
+                views.setImageViewBitmap(R.id.widget_glass_surface, glassSurface(width, height, position, appearance == PinnedWidgetAppearance.WHITE_GLASS))
             }
             val serviceIntent = Intent(context, NoteWidgetScrollService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

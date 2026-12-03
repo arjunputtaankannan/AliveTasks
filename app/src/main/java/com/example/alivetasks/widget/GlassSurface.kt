@@ -10,7 +10,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 // Coordinates are in dp so the bevel has the same depth in the picker and on the launcher.
-internal fun glassSurface(width: Int, height: Int, position: Float): Bitmap {
+internal fun glassSurface(width: Int, height: Int, position: Float, whiteShade: Boolean): Bitmap {
     val scale = 2f
     val bitmap = Bitmap.createBitmap(width * 2, height * 2, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -24,8 +24,20 @@ internal fun glassSurface(width: Int, height: Int, position: Float): Bitmap {
 
     // A neutral translucent body lets the launcher supply the hue at each pixel.
     // A wallpaper-wide accent would follow the widget even when moved elsewhere.
-    val opacity = (94 + 111 * frost).toInt()
-    paint.color = Color.argb(opacity, 60, 60, 60)
+    if (whiteShade) {
+        // Keep the face transmissive. A broad softbox reflection is strongest
+        // on the lit side, with a second, weaker reflection across the bevel.
+        val softness = (position - 1f).coerceIn(-1f, 1f)
+        val transmissionAlpha = (126f + 30f * softness).toInt()
+        val glintAlpha = (55f - 31f * softness).toInt()
+        fun white(alpha: Int) = Color.argb(alpha, 255, 255, 255)
+        paint.shader = LinearGradient(0f, 0f, w * 0.78f, h,
+            intArrayOf(white(transmissionAlpha + glintAlpha), white(transmissionAlpha),
+                white(transmissionAlpha + glintAlpha / 2), white(transmissionAlpha)),
+            floatArrayOf(0f, 0.38f, 0.70f, 1f), Shader.TileMode.CLAMP)
+    } else {
+        paint.color = Color.argb((94 + 111 * frost).toInt(), 60, 60, 60)
+    }
     canvas.drawRoundRect(0f, 0f, w, h, radius, radius, paint)
 
     // Opposed reflections follow the rounded bevel and die out before reaching
@@ -35,11 +47,13 @@ internal fun glassSurface(width: Int, height: Int, position: Float): Bitmap {
     paint.color = Color.WHITE
     paint.style = Paint.Style.STROKE
     paint.strokeWidth = depth / steps
+    val peakLight = if (whiteShade) 156f - 64f * frost else 92f * polish + 16f
+    val peakShadow = if (whiteShade) 88f - 32f * frost else 36f * polish + 4f
     for (i in 0 until steps) {
         val inset = (i + 0.5f) * paint.strokeWidth
         val distance = inset / depth
-        val gloss = ((92f * polish + 16f) * (1f - distance).pow(3f)).toInt()
-        val shade = ((36f * polish + 4f) * (1f - distance).pow(1.6f)).toInt()
+        val gloss = (peakLight * (1f - distance).pow(3f)).toInt()
+        val shade = (peakShadow * (1f - distance).pow(1.6f)).toInt()
         val light = Color.argb(gloss, 251, 251, 248)
         val dark = Color.argb(shade, 39, 45, 51)
         paint.shader = LinearGradient(0f, 0f, w, h,

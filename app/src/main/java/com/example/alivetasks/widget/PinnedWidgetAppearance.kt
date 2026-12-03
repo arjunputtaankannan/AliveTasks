@@ -23,17 +23,18 @@ internal enum class PinnedWidgetAppearance(
     TINTED_WHITE("Tinted White", R.drawable.widget_pinned_item_frosted_bg, 0xff101823.toInt(), 0xff1c3154.toInt(), 0xff202e43.toInt()),
     GLASS_REALISTIC("Realistic", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true),
     GLASS_NATURAL("Natural", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true),
-    GLASS_SOFT("Soft", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true);
+    GLASS_SOFT("Soft", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true),
+    WHITE_GLASS("White glass", 0, 0xff161b20.toInt(), 0xff222930.toInt(), 0xff222930.toInt(), isGlass = true);
 
     fun atGlassPosition(position: Float): PinnedWidgetAppearance =
-        if (isGlass) glassStyles[(position + 0.5f).toInt().coerceIn(glassStyles.indices)] else this
+        if (isGlass && this != WHITE_GLASS) glassStyles[(position + 0.5f).toInt().coerceIn(glassStyles.indices)] else this
 
     companion object {
         const val PREF_KEY = "pinned_widget_appearance_"
         const val GLASS_POSITION_KEY = "pinned_widget_glass_position_"
         const val DEFAULT_GLASS_POSITION = 1f
         val baseStyles = entries.filterNot { it.isGlass }
-        val glassStyles = entries.filter { it.isGlass }
+        val glassStyles = listOf(GLASS_REALISTIC, GLASS_NATURAL, GLASS_SOFT)
 
         fun fromStoredName(name: String?): PinnedWidgetAppearance? =
             if (name == "GLASS") TINTED_WHITE else entries.firstOrNull { it.name == name }

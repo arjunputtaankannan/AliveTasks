@@ -117,6 +117,7 @@ private fun AppearancePicker(
     onSelect: (PinnedWidgetAppearance) -> Unit,
     onGlassPositionChange: (Float) -> Unit,
 ) {
+    val whiteShade = selected == PinnedWidgetAppearance.WHITE_GLASS
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Appearance", style = MaterialTheme.typography.titleSmall)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -130,7 +131,7 @@ private fun AppearancePicker(
                 ) {
                     Box(Modifier.width(178.dp).height(82.dp)) {
                         if (selected.isGlass) {
-                            val surface = remember(glassPosition) { glassSurface(178, 82, glassPosition) }
+                            val surface = remember(glassPosition, whiteShade) { glassSurface(178, 82, glassPosition, whiteShade) }
                             androidx.compose.foundation.Image(surface.asImageBitmap(), null, Modifier.matchParentSize(),
                                 contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
                         } else {
@@ -156,7 +157,8 @@ private fun AppearancePicker(
             PinnedWidgetAppearance.baseStyles.forEach { option ->
                 FilterChip(selected == option, { onSelect(option) }, label = { Text(option.label) })
             }
-            FilterChip(selected.isGlass, { onSelect(PinnedWidgetAppearance.GLASS_NATURAL) }, label = { Text("Glass") })
+            FilterChip(selected.isGlass && !whiteShade, { onSelect(PinnedWidgetAppearance.GLASS_NATURAL) }, label = { Text("Glass") })
+            FilterChip(whiteShade, { onSelect(PinnedWidgetAppearance.WHITE_GLASS) }, label = { Text("White glass") })
         }
         if (selected.isGlass) {
             val finishes = PinnedWidgetAppearance.glassStyles
@@ -168,7 +170,8 @@ private fun AppearancePicker(
                     valueRange = 0f..finishes.lastIndex.toFloat(),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    finishes.forEachIndexed { index, finish ->
+                    for (index in finishes.indices) {
+                        val finish = finishes[index]
                         TextButton(
                             onClick = { onGlassPositionChange(index.toFloat()) },
                             contentPadding = PaddingValues(horizontal = 6.dp),
