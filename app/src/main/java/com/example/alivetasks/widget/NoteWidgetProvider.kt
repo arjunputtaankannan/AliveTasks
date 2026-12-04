@@ -62,18 +62,21 @@ open class NoteWidgetProvider : AppWidgetProvider() {
             val openAppPendingIntent = PendingIntent.getActivity(
                 context,
                 appWidgetId,
-                openAppIntent,
+                Intent(context, TaskWidgetClickActivity::class.java).setData(Uri.parse("alivetasks://widget-item/$appWidgetId")),
                 flags
             )
             views.setPendingIntentTemplate(R.id.widget_note_list_view, openAppPendingIntent)
-            views.setOnClickPendingIntent(R.id.singular_note_widget_root, openAppPendingIntent)
+            views.setOnClickPendingIntent(R.id.singular_note_widget_root,
+                PendingIntent.getActivity(context, appWidgetId, openAppIntent, PendingIntent.FLAG_IMMUTABLE))
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
         }
     }
 
+    @Suppress("DEPRECATION")
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: android.os.Bundle) {
         updateAppWidgetView(context, manager, id)
+        manager.notifyAppWidgetViewDataChanged(id, R.id.widget_note_list_view)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {

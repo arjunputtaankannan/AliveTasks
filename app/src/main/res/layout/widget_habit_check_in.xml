@@ -1,0 +1,7 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/widget_related_label"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="36dp" android:gravity="center"
+    android:background="@drawable/widget_habit_day_bg"
+    android:paddingHorizontal="8dp" android:paddingVertical="4dp"
+    android:textSize="12sp" android:textStyle="bold" />

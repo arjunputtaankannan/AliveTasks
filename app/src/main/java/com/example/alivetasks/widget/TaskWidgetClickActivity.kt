@@ -8,6 +8,20 @@ import android.os.Bundle
 class TaskWidgetClickActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (intent.data?.authority == "widget-item") {
+            if (intent.action == TaskWidgetReceiver.ACTION_SET_HABIT_CHECK_IN) {
+                sendBroadcast(Intent(this, TaskWidgetReceiver::class.java).apply {
+                    action = TaskWidgetReceiver.ACTION_SET_HABIT_CHECK_IN
+                    putExtras(intent)
+                })
+            } else {
+                startActivity(HomeScreenShortcuts.widgetIntent(this, HomeScreenShortcuts.ACTION_OPEN_ITEM).apply {
+                    putExtras(intent)
+                })
+            }
+            finish()
+            return
+        }
         val taskId = intent.data?.takeIf { it.scheme == "alivetasks" && it.authority == "widget-task" }?.lastPathSegment
         if (!taskId.isNullOrBlank()) {
             if (intent.hasExtra(TaskWidgetReceiver.EXTRA_IS_DONE)) {
