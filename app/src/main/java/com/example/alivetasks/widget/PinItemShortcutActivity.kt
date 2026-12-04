@@ -37,7 +37,9 @@ import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.ui.daythread.Accent
 import com.example.alivetasks.ui.daythread.Caption
-import com.example.alivetasks.ui.daythread.DayThreadHeading
+import com.example.alivetasks.ui.daythread.Heading
+import com.example.alivetasks.ui.daythread.LibrarySearch
+import com.example.alivetasks.ui.daythread.LibraryTabs
 import com.example.alivetasks.ui.daythread.Ink
 import com.example.alivetasks.ui.daythread.ManropeFamily
 import com.example.alivetasks.ui.daythread.Paper
@@ -112,23 +114,21 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                     .padding(horizontal = 26.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                WidgetSetupHeading(if (includeNotesFeed) "Pinned item" else "Pin an item", ::finish)
+                WidgetSetupHeading(getString(if (includeNotesFeed) R.string.widget_pinned_item else R.string.widget_pin_item), ::finish)
                 if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                     appearanceOptions?.invoke()
                 }
-                ScrollableTabRow(selectedTabIndex = type.ordinal, edgePadding = 0.dp, containerColor = Paper, contentColor = Ink, divider = {}) {
-                    Capture.entries.forEach { option ->
-                        Tab(selected = type == option, enabled = !pinning, onClick = {
-                            if (type != option) {
-                                query = ""
-                                pinError = false
-                                type = option
-                            }
-                        }, text = { Text(option.type) })
+                LibraryTabs(Capture.entries.map { it.type }, type.type) { label ->
+                    val option = Capture.entries.first { it.type == label }
+                    if (!pinning && type != option) {
+                        query = ""
+                        pinError = false
+                        type = option
                     }
                 }
-                OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(), enabled = !pinning,
-                    singleLine = true, shape = RoundedCornerShape(12.dp), label = { Text("Search ${type.type.lowercase()} titles") })
+                LibrarySearch(query, { if (!pinning) query = it }, "Search ${type.type.lowercase()} titles",
+                    Modifier.fillMaxWidth())
+                Column(Modifier.weight(1f)) {
                 if (pinError) Text("Couldnâ€™t create a shortcut. Try choosing the item again.", color = MaterialTheme.colorScheme.error)
                 when {
                     loadError -> {
@@ -137,7 +137,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                     }
                     entries == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     results.isEmpty() -> Text(if (query.isBlank()) "No saved items in this section." else "No matches. Try another search.")
-                    else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    else -> LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(bottom = 12.dp)) {
                         items(results, key = { it.id }) { item ->
                             val vector = item.icon?.let { name ->
@@ -156,7 +156,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                                     val selectedType = type
                                     pinning = true
                                     try {
-                                        val bitmap = painter?.let {
+                                        val bitmap = painter?.takeUnless { includeNotesFeed }?.let {
                                             val size = Size(92f, 92f)
                                             val image = ImageBitmap(size.width.toInt(), size.height.toInt())
                                             CanvasDrawScope().draw(density, layoutDirection, Canvas(image), size) {
@@ -192,6 +192,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -224,6 +225,6 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
 internal fun WidgetSetupHeading(title: String, back: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemedBackButton("← BACK", back)
-        DayThreadHeading(title)
+        Heading(title)
     }
 }

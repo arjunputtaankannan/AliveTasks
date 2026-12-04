@@ -1,65 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@drawable/widget_premium_card_bg"
-    android:padding="12dp">
-
-    <!-- Header -->
-    <RelativeLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_alignParentStart="true"
-            android:layout_centerVertical="true">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Tasks"
-                android:textColor="#FFFFFF"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Right Header Actions -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true">
-
-            <FrameLayout
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:background="@drawable/widget_pill_button_blue">
-
-                <ImageView
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_widget_add_white"
-                    android:contentDescription="Add Task" />
-            </FrameLayout>
-        </LinearLayout>
-    </RelativeLayout>
-
-    <!-- Subtle Divider -->
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#27272A"
-        android:layout_marginBottom="6dp"
-        android:contentDescription="Divider" />
-
+    android:background="@drawable/widget_catalog_glass_bg"
+    android:padding="8dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingBottom="34dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Today" android:textColor="#D0D0D3" android:textSize="10sp" android:textStyle="bold" />
     <!-- Preview Task Items -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -81,7 +28,7 @@
             android:layout_weight="1"
             android:text="Finalize Q4 strategy deck"
             android:textColor="#F4F4F5"
-            android:textSize="13sp" />
+            android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
 
     <LinearLayout
@@ -104,7 +51,7 @@
             android:layout_weight="1"
             android:text="Review client proposal"
             android:textColor="#F4F4F5"
-            android:textSize="13sp" />
+            android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
 
     <LinearLayout
@@ -127,7 +74,9 @@
             android:layout_weight="1"
             android:text="Design premium mobile widgets"
             android:textColor="#F4F4F5"
-            android:textSize="13sp" />
+            android:textSize="10sp" android:maxLines="1" android:ellipsize="end" />
     </LinearLayout>
 
-</LinearLayout>
+    </LinearLayout>
+    <include layout="@layout/widget_task_add_button" />
+</FrameLayout>

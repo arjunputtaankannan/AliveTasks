@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_quick_add">Quick Add</string>
-    <string name="widget_pin_item">Pin an Item</string>
+    <string name="widget_pin_item">Item Shortcut</string>
     <item name="ic_quick_add" type="mipmap">@drawable/ic_quick_add_glass</item>
     <item name="ic_pin_item" type="mipmap">@drawable/ic_pin_item_glass</item>
     <string name="widget_tasks_list">Tasks List</string>
     <string name="widget_tasks_glass">Tasks List (Glass)</string>
-    <string name="widget_pinned_item_glass">Pinned Item (Glass)</string>
-    <string name="widget_pinned_item">Pinned Item</string>
+    <string name="widget_pinned_item_glass">Item Details (Glass)</string>
+    <string name="widget_pinned_item">Item Details</string>
     <string name="widget_note_shortcut">Pinned Note</string>
     <string name="widget_locked_note">Locked note</string>
     <string name="widget_untitled_note">Untitled note</string>

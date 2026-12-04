@@ -8,7 +8,6 @@ import android.content.Context
 import android.net.Uri
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.util.SizeF
@@ -58,17 +57,17 @@ open class TaskWidgetProvider : AppWidgetProvider() {
             )
 
             val appearance = PinnedWidgetAppearance.read(context, appWidgetId)
-            val light = Color.luminance(appearance.title) < 0.5f
-            val addBackground = when {
-                appearance == PinnedWidgetAppearance.WHITE_GLASS -> R.drawable.widget_task_add_white_glass
-                appearance.isGlass || appearance == PinnedWidgetAppearance.TINTED_DARK -> R.drawable.widget_task_add_glass
-                light -> R.drawable.widget_task_add_light
-                else -> R.drawable.widget_task_add_dark
-            }
             val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
             val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 160)
             val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160)
+            val shortestSide = minOf(width, height)
+            val addSize = when {
+                shortestSide < 85 -> 22
+                shortestSide < 140 -> 28
+                shortestSide < 210 -> 34
+                else -> 40
+            }
             val surface = if (appearance.isGlass) {
                 val position = PinnedWidgetAppearance.readGlassPosition(context, appWidgetId, appearance)
                 glassSurface(width.coerceIn(40, 400), height.coerceIn(40, 400), position, appearance == PinnedWidgetAppearance.WHITE_GLASS)
@@ -80,6 +79,8 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                     putExtra(TaskWidgetService.EXTRA_COMPACT, !detailed)
                     putExtra(TaskWidgetService.EXTRA_DETAILED, detailed)
+                    // Rebind rows only when their palette changes, including legacy widgets.
+                    putExtra("task_row_palette", appearance.title.toString() + ":" + appearance.detail)
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
                 }
                 return RemoteViews(context.packageName, layout).apply {
@@ -89,8 +90,18 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                     setRemoteAdapter(R.id.widget_list, serviceIntent)
                     setPendingIntentTemplate(R.id.widget_list, taskClick)
                     setOnClickPendingIntent(R.id.btn_add_task_fab, addTaskPendingIntent)
-                    setInt(R.id.btn_add_task_fab, "setBackgroundResource", addBackground)
+                    setInt(R.id.btn_add_task_fab, "setBackgroundResource", appearance.taskAddBackground)
                     setInt(R.id.widget_task_add_icon, "setColorFilter", appearance.title)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val dp = android.util.TypedValue.COMPLEX_UNIT_DIP
+                        setViewLayoutWidth(R.id.btn_add_task_fab, addSize.toFloat(), dp)
+                        setViewLayoutHeight(R.id.btn_add_task_fab, addSize.toFloat(), dp)
+                        val iconSize = addSize * 0.56f
+                        setViewLayoutWidth(R.id.widget_task_add_icon, iconSize, dp)
+                        setViewLayoutHeight(R.id.widget_task_add_icon, iconSize, dp)
+                        val padding = ((addSize + 6) * context.resources.displayMetrics.density).toInt()
+                        setViewPadding(R.id.widget_list, 0, 0, 0, padding)
+                    }
                 }
             }
 

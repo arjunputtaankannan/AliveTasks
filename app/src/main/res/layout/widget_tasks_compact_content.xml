@@ -6,22 +6,9 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:paddingBottom="34dp"
-        android:clipToPadding="false"
+        android:clipToPadding="true"
         android:divider="@null"
         android:dividerHeight="0dp"
         android:scrollbarStyle="insideOverlay" />
-    <FrameLayout
-        android:id="@id/btn_add_task_fab"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
-        android:layout_gravity="bottom|end"
-        android:background="@drawable/widget_task_add_dark">
-        <ImageView
-            android:id="@+id/widget_task_add_icon"
-            android:layout_width="16dp"
-            android:layout_height="16dp"
-            android:layout_gravity="center"
-            android:src="@drawable/ic_widget_add_white"
-            android:contentDescription="Add Task" />
-    </FrameLayout>
+    <include layout="@layout/widget_task_add_button" />
 </FrameLayout>

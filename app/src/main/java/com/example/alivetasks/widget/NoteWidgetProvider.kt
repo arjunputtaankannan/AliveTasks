@@ -34,10 +34,10 @@ open class NoteWidgetProvider : AppWidgetProvider() {
         internal fun updateAppWidgetView(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
             val appearance = PinnedWidgetAppearance.read(context, appWidgetId)
             val views = RemoteViews(context.packageName, R.layout.widget_singular_note_display)
-            val position = PinnedWidgetAppearance.readGlassPosition(context, appWidgetId, appearance)
             views.setInt(R.id.singular_note_widget_root, "setBackgroundResource", appearance.background)
             views.setViewVisibility(R.id.widget_glass_surface, if (appearance.isGlass) View.VISIBLE else View.GONE)
             if (appearance.isGlass) {
+                val position = PinnedWidgetAppearance.readGlassPosition(context, appWidgetId, appearance)
                 val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
                 val landscape = context.resources.configuration.orientation ==
                     android.content.res.Configuration.ORIENTATION_LANDSCAPE

@@ -34,7 +34,11 @@ import javax.inject.Inject
 import com.example.alivetasks.R
 import com.example.alivetasks.ui.daythread.Accent
 import com.example.alivetasks.ui.daythread.Caption
-import com.example.alivetasks.ui.daythread.CaptureSave
+import com.example.alivetasks.ui.daythread.FPrimaryButton
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.alivetasks.ui.daythread.Ink
 import com.example.alivetasks.ui.daythread.Paper
 import com.example.alivetasks.ui.daythread.Tile
@@ -50,6 +54,8 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
     private var glassPosition by mutableFloatStateOf(PinnedWidgetAppearance.DEFAULT_GLASS_POSITION)
 
     private var taskList = false
+    private var setupReady by mutableStateOf(false)
+    private var saving by mutableStateOf(false)
 
     override val includeNotesFeed = true
 
@@ -59,23 +65,21 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
         setResult(RESULT_CANCELED)
 
         appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        val provider = AppWidgetManager.getInstance(this).getAppWidgetInfo(appWidgetId)?.provider
-        taskList = provider in TaskWidgetProvider.components(this)
-        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID || (!taskList && provider !in NoteWidgetProvider.components(this))) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
         }
-
-        val originalAppearance = PinnedWidgetAppearance.read(this, appWidgetId)
-        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE)
-        val hasContent = prefs.contains(NoteWidgetItemFactory.PREF_SELECTED_NOTE_ID + appWidgetId)
-        val initialAppearance = savedInstanceState?.getString(STATE_APPEARANCE)
-        appearance = PinnedWidgetAppearance.fromStoredName(initialAppearance) ?: originalAppearance
-        val originalPosition = PinnedWidgetAppearance.readGlassPosition(this, appWidgetId, originalAppearance)
-        glassPosition = savedInstanceState?.getFloat(STATE_GLASS_POSITION, originalPosition) ?: originalPosition
         setContent {
             val theme by settingsRepository.themePreferenceFlow.collectAsStateWithLifecycle()
             AliveTasksTheme(themePreferenceString = theme) {
+                if (!setupReady) {
+                    Surface(Modifier.fillMaxSize(), color = Paper) {
+                        Column(Modifier.safeDrawingPadding().padding(horizontal = 26.dp, vertical = 8.dp)) {
+                            WidgetSetupHeading("Widget setup", ::finish)
+                        }
+                    }
+                    return@AliveTasksTheme
+                }
                 val controls: @Composable () -> Unit = {
                     AppearancePicker(
                         taskList = taskList,
@@ -84,27 +88,52 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
                         onSelect = { appearance = it },
                         onGlassPositionChange = { glassPosition = it },
                     )
-                    val styleChanged = appearance != originalAppearance ||
-                        (appearance.isGlass && glassPosition != originalPosition)
-                    if (taskList || (hasContent && styleChanged)) {
-                        CaptureSave(true, "Apply appearance") { saveWidget() }
-                    }
                 }
                 if (taskList) {
                     Surface(Modifier.fillMaxSize(), color = Paper) {
-                        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 8.dp),
+                        Column(Modifier.safeDrawingPadding().padding(horizontal = 26.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WidgetSetupHeading("Tasks list", ::finish)
-                            controls()
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                                WidgetSetupHeading("Tasks list", ::finish)
+                                controls()
+                                FPrimaryButton(if (saving) "Applying…" else "Apply appearance") { saveWidget() }
+                            }
                         }
                     }
-                } else Picker { controls() }
+                } else {
+                    Picker(appearanceOptions = controls)
+                }
             }
+        }
+        lifecycleScope.launch {
+            val setup = withContext(Dispatchers.IO) {
+                val provider = AppWidgetManager.getInstance(applicationContext)
+                    .getAppWidgetInfo(appWidgetId)?.provider
+                val isTasks = provider in TaskWidgetProvider.components(applicationContext)
+                if (!isTasks && provider !in NoteWidgetProvider.components(applicationContext)) {
+                    return@withContext null
+                }
+                val savedAppearance = PinnedWidgetAppearance.read(applicationContext, appWidgetId, provider)
+                val savedPosition = PinnedWidgetAppearance.readGlassPosition(applicationContext, appWidgetId, savedAppearance)
+                Triple(isTasks, savedAppearance, savedPosition)
+            }
+            if (setup == null) {
+                finish()
+                return@launch
+            }
+            val (isTasks, savedAppearance, savedPosition) = setup
+            taskList = isTasks
+            appearance = PinnedWidgetAppearance.fromStoredName(savedInstanceState?.getString(STATE_APPEARANCE))
+                ?: savedAppearance
+            glassPosition = savedInstanceState?.getFloat(STATE_GLASS_POSITION, savedPosition) ?: savedPosition
+            setupReady = true
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        if (!setupReady) return
         outState.putString(STATE_APPEARANCE, appearance.name)
         outState.putFloat(STATE_GLASS_POSITION, glassPosition)
     }
@@ -115,7 +144,11 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
 
     @Suppress("DEPRECATION")
     private fun saveWidget(type: Capture? = null, itemId: String? = null) {
+        if (saving) return
+        saving = true
         val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE)
+        val alreadyConfigured = prefs.contains(PinnedWidgetAppearance.PREF_KEY + appWidgetId) ||
+            prefs.contains(NoteWidgetItemFactory.PREF_SELECTED_NOTE_ID + appWidgetId)
         prefs.edit().apply {
             putString(PinnedWidgetAppearance.PREF_KEY + appWidgetId, appearance.atGlassPosition(glassPosition).name)
             putFloat(PinnedWidgetAppearance.GLASS_POSITION_KEY + appWidgetId, glassPosition)
@@ -125,16 +158,19 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
             }
         }.apply()
 
-        val manager = AppWidgetManager.getInstance(this)
-        if (taskList) {
-            TaskWidgetProvider().onUpdate(this, manager, intArrayOf(appWidgetId))
-            manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_list)
-        } else {
-            NoteWidgetProvider.updateAppWidgetView(this, manager, appWidgetId)
-            manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_note_list_view)
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                val manager = AppWidgetManager.getInstance(this@NoteWidgetConfigureActivity)
+                if (taskList) {
+                    TaskWidgetProvider().onUpdate(applicationContext, manager, intArrayOf(appWidgetId))
+                } else {
+                    NoteWidgetProvider.updateAppWidgetView(applicationContext, manager, appWidgetId)
+                    if (alreadyConfigured) manager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_note_list_view)
+                }
+            }
+            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+            finish()
         }
-        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
-        finish()
     }
 
     private companion object {
@@ -153,33 +189,80 @@ private fun AppearancePicker(
     onGlassPositionChange: (Float) -> Unit,
 ) {
     val whiteShade = selected == PinnedWidgetAppearance.WHITE_GLASS
+    var previewReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        // Let the heading and controls draw before inflating or rendering the preview.
+        withFrameNanos { }
+        withFrameNanos { }
+        previewReady = true
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Caption("APPEARANCE")
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             if (maxWidth >= 220.dp && LocalConfiguration.current.screenHeightDp >= 480) {
+                val stageHeight = if (taskList) 208.dp else 104.dp
+                if (!previewReady) {
+                    Spacer(Modifier.fillMaxWidth().height(stageHeight))
+                    return@BoxWithConstraints
+                }
                 Box(
-                    Modifier.fillMaxWidth().height(104.dp).background(
-                        Brush.linearGradient(listOf(Color(0xff40315d), Color(0xff2b7c86), Color(0xffd69460), Color(0xff8f4571))),
+                    Modifier.fillMaxWidth().height(stageHeight).background(
+                        Brush.linearGradient(
+                            listOf(Color(0xff40315d), Color(0xff2b7c86), Color(0xffd69460), Color(0xff8f4571))
+                        ),
                         RoundedCornerShape(22.dp)
                     ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(Modifier.width(178.dp).height(82.dp)) {
+                    val previewWidth = (this@BoxWithConstraints.maxWidth.value * 0.78f).toInt()
+                    val previewHeight = if (taskList) 146 else 82
+                    Box(Modifier.width(previewWidth.dp).height(previewHeight.dp)) {
                         if (selected.isGlass) {
-                            val surface = remember(glassPosition, whiteShade) { glassSurface(178, 82, glassPosition, whiteShade) }
+                            val surface = remember(previewWidth, previewHeight, glassPosition, whiteShade) {
+                                glassSurface(previewWidth, previewHeight, glassPosition, whiteShade)
+                            }
                             androidx.compose.foundation.Image(surface.asImageBitmap(), null, Modifier.matchParentSize(),
                                 contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
                         } else {
                             AndroidView(factory = { View(it) }, update = { it.setBackgroundResource(selected.background) },
                                 modifier = Modifier.matchParentSize())
                         }
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Icon(painterResource(if (taskList) R.drawable.ic_widget_task_badge else R.drawable.ic_widget_note_badge), null, Modifier.size(13.dp), tint = Color(selected.accent))
-                                Text(if (taskList) "Tasks" else "Note", style = MaterialTheme.typography.labelSmall, color = Color(selected.accent))
+                        if (taskList) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Today", color = Color(selected.detail), style = MaterialTheme.typography.labelSmall)
+                                for (title in listOf("Pick up groceries", "Review client proposal", "Send project update")) {
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AndroidView(
+                                            factory = { View(it).apply { setBackgroundResource(R.drawable.ic_widget_checkbox_unchecked) } },
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(title, maxLines = 1, color = Color(selected.title),
+                                            style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
                             }
-                            Text(if (taskList) "Today" else "Weekend plans", style = MaterialTheme.typography.titleSmall, color = Color(selected.title))
-                            Text(if (taskList) "Pick up groceries" else "Bookshop and lunch", style = MaterialTheme.typography.bodySmall, color = Color(selected.detail))
+                            AndroidView(
+                                factory = { context ->
+                                    android.view.LayoutInflater.from(context)
+                                        .inflate(R.layout.widget_task_add_button, null)
+                                },
+                                update = { button ->
+                                    button.setBackgroundResource(selected.taskAddBackground)
+                                    button.findViewById<android.widget.ImageView>(R.id.widget_task_add_icon)
+                                        .setColorFilter(selected.title)
+                                },
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).size(28.dp),
+                            )
+                        } else {
+                            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(painterResource(R.drawable.ic_widget_note_badge), null, Modifier.size(13.dp), tint = Color(selected.accent))
+                                    Text("Note", style = MaterialTheme.typography.labelSmall, color = Color(selected.accent))
+                                }
+                                Text("Weekend plans", style = MaterialTheme.typography.titleSmall, color = Color(selected.title))
+                                Text("Bookshop and lunch", style = MaterialTheme.typography.bodySmall, color = Color(selected.detail))
+                            }
                         }
                     }
                 }

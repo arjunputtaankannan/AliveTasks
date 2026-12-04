@@ -83,7 +83,7 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
 }
 
 @Composable
-private fun LibraryTabs(values: List<String>, selected: String, choose: (String) -> Unit) {
+internal fun LibraryTabs(values: List<String>, selected: String, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         values.forEach { value ->
             Surface(Modifier.weight(1f).height(40.dp).appHapticClickable { choose(value) },

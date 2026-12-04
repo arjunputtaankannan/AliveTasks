@@ -21,6 +21,7 @@ internal enum class PinnedWidgetAppearance(
     TINTED_DARK("Tinted Dark", R.drawable.widget_glass_bg, 0xfff2f5fb.toInt(), 0xffb9caff.toInt(), 0xffc5d0e5.toInt()),
     WHITE("White", R.drawable.widget_pinned_item_white_bg, 0xff151c29.toInt(), 0xff345382.toInt(), 0xff384457.toInt()),
     TINTED_WHITE("Tinted White", R.drawable.widget_pinned_item_frosted_bg, 0xff101823.toInt(), 0xff1c3154.toInt(), 0xff202e43.toInt()),
+    CHARCOAL_GLASS("Charcoal glass", R.drawable.widget_catalog_glass_bg, 0xfff3f6ff.toInt(), 0xfff3f6ff.toInt(), 0xffd0d0d3.toInt()),
     GLASS_REALISTIC("Realistic", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true),
     GLASS_NATURAL("Natural", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true),
     GLASS_SOFT("Soft", 0, WHITE_TEXT, WHITE_TEXT, WHITE_TEXT, isGlass = true),
@@ -46,13 +47,28 @@ internal enum class PinnedWidgetAppearance(
                 .takeIf { it.isFinite() }?.coerceIn(0f, glassStyles.lastIndex.toFloat()) ?: fallback
         }
 
-        fun read(context: Context, widgetId: Int): PinnedWidgetAppearance {
+        fun read(
+            context: Context,
+            widgetId: Int,
+            knownProvider: ComponentName? = null,
+        ): PinnedWidgetAppearance {
             val prefs = context.getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE)
             val saved = prefs.getString(PREF_KEY + widgetId, null)
-            fromStoredName(saved)?.let { return it.atGlassPosition(readGlassPosition(context, widgetId, it)) }
-            val provider = AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider
+            fromStoredName(saved)?.let { return it }
+            val provider = knownProvider ?: AppWidgetManager.getInstance(context).getAppWidgetInfo(widgetId)?.provider
             return if (provider == ComponentName(context, GlassNoteWidgetProvider::class.java) ||
                 provider == ComponentName(context, GlassTaskWidgetProvider::class.java)) TINTED_DARK else DARK
         }
     }
 }
+
+
+@get:DrawableRes
+internal val PinnedWidgetAppearance.taskAddBackground: Int
+    get() = when {
+        this == PinnedWidgetAppearance.CHARCOAL_GLASS -> R.drawable.widget_task_add_charcoal
+        this == PinnedWidgetAppearance.WHITE_GLASS -> R.drawable.widget_task_add_white_glass
+        isGlass || this == PinnedWidgetAppearance.TINTED_DARK -> R.drawable.widget_task_add_glass
+        android.graphics.Color.luminance(title) < 0.5f -> R.drawable.widget_task_add_light
+        else -> R.drawable.widget_task_add_dark
+    }

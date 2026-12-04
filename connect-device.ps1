@@ -58,11 +58,13 @@ Start-Sleep -Milliseconds 400
 # ─────────────────────────────────────────
 # 3. Device IP
 # ─────────────────────────────────────────
-$defaultIp = "192.168.1.35"
+$ipPrefix = "192.168.1."
 Write-Host "  On your phone: Settings → Developer Options → Wireless Debugging" -ForegroundColor DarkGray
 Write-Host ""
-$inputIp = Read-Host "  Device IP address  [Enter = $defaultIp]"
-$deviceIp = if ([string]::IsNullOrWhiteSpace($inputIp)) { $defaultIp } else { $inputIp.Trim() }
+do {
+    $lastOctet = (Read-Host "  Last IP segment (${ipPrefix}___)").Trim()
+} until ($lastOctet -match '^[0-9]{1,3}$' -and [int]$lastOctet -le 255)
+$deviceIp = "$ipPrefix$([int]$lastOctet)"
 
 # ─────────────────────────────────────────
 # 4. Action menu
@@ -73,8 +75,8 @@ Write-Host "    [1]  Pair + Connect   (first time, needs pairing code + 2 ports)
 Write-Host "    [2]  Connect only     (already paired, just enter the main port)"
 Write-Host "    [3]  Show connected devices"
 Write-Host ""
-$choice = Read-Host "  Choose [1/2/3]  (default: 1)"
-if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
+$choice = Read-Host "  Choose [1/2/3]  (default: 2)"
+if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "2" }
 
 # ─────────────────────────────────────────
 # Helper: pretty result line

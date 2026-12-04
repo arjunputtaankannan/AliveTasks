@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingStart="4dp"
+    android:paddingStart="0dp"
     android:paddingEnd="4dp">
 
     <FrameLayout android:id="@+id/widget_task_checkbox_target"
@@ -13,7 +13,7 @@
         android:minHeight="36dp" android:background="?android:attr/selectableItemBackground">
         <ImageView android:id="@+id/task_check"
             android:layout_width="22dp" android:layout_height="22dp"
-            android:layout_gravity="center" android:importantForAccessibility="no" />
+            android:layout_gravity="start|center_vertical" android:layout_marginStart="4dp" android:importantForAccessibility="no" />
     </FrameLayout>
 
     <TextView
