@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
-import android.util.SizeF
 import android.widget.RemoteViews
 import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
@@ -70,7 +69,7 @@ open class TaskWidgetProvider : AppWidgetProvider() {
             }
             val surface = if (appearance.isGlass) {
                 val position = PinnedWidgetAppearance.readGlassPosition(context, appWidgetId, appearance)
-                glassSurface(width.coerceIn(40, 400), height.coerceIn(40, 400), position, appearance == PinnedWidgetAppearance.WHITE_GLASS)
+                glassSurface(context, width.coerceAtLeast(40), height.coerceAtLeast(40), position, appearance == PinnedWidgetAppearance.WHITE_GLASS, forLauncher = true)
             } else null
 
             fun content(detailed: Boolean): RemoteViews {
@@ -90,7 +89,7 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                     setRemoteAdapter(R.id.widget_list, serviceIntent)
                     setPendingIntentTemplate(R.id.widget_list, taskClick)
                     setOnClickPendingIntent(R.id.btn_add_task_fab, addTaskPendingIntent)
-                    setInt(R.id.btn_add_task_fab, "setBackgroundResource", appearance.taskAddBackground)
+                    setImageViewResource(R.id.widget_task_add_surface, appearance.taskAddBackground)
                     setInt(R.id.widget_task_add_icon, "setColorFilter", appearance.title)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val dp = android.util.TypedValue.COMPLEX_UNIT_DIP
@@ -99,22 +98,13 @@ open class TaskWidgetProvider : AppWidgetProvider() {
                         val iconSize = addSize * 0.56f
                         setViewLayoutWidth(R.id.widget_task_add_icon, iconSize, dp)
                         setViewLayoutHeight(R.id.widget_task_add_icon, iconSize, dp)
-                        val padding = ((addSize + 6) * context.resources.displayMetrics.density).toInt()
-                        setViewPadding(R.id.widget_list, 0, 0, 0, padding)
                     }
                 }
             }
 
-            val widgetViews = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                RemoteViews(mapOf(
-                    SizeF(1f, 1f) to content(detailed = false),
-                    SizeF(WIDE_DETAIL_DP.toFloat(), 125f) to content(detailed = true),
-                    SizeF(MIN_DETAIL_WIDTH_DP.toFloat(), TALL_DETAIL_DP.toFloat()) to content(detailed = true)
-                ))
-            } else {
-                content(detailed = (width >= WIDE_DETAIL_DP && height >= 125) ||
-                    (width >= MIN_DETAIL_WIDTH_DP && height >= TALL_DETAIL_DP))
-            }
+            val detailed = (width >= WIDE_DETAIL_DP && height >= 125) ||
+                (width >= MIN_DETAIL_WIDTH_DP && height >= TALL_DETAIL_DP)
+            val widgetViews = content(detailed)
             appWidgetManager.updateAppWidget(appWidgetId, widgetViews)
         }
         super.onUpdate(context, appWidgetManager, appWidgetIds)

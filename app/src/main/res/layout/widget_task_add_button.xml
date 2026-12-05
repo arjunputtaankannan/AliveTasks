@@ -2,8 +2,14 @@
         android:id="@+id/btn_add_task_fab"
         android:layout_width="28dp"
         android:layout_height="28dp"
-        android:layout_gravity="bottom|end"
-        android:background="@drawable/widget_task_add_dark">
+        android:layout_gravity="bottom|end">
+        <ImageView
+            android:id="@+id/widget_task_add_surface"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_task_add_dark" />
         <ImageView
             android:id="@+id/widget_task_add_icon"
             android:layout_width="16dp"

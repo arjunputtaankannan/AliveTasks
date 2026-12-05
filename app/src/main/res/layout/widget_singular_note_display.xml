@@ -6,23 +6,20 @@
     android:padding="0dp"
     android:background="@drawable/widget_pinned_item_bg">
 
-    <ImageView
-        android:id="@+id/widget_glass_surface"
+    <include layout="@layout/widget_glass_surface_layer" />
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no"
-        android:visibility="gone" />
-
-    <ListView
-        android:id="@+id/widget_note_list_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="4dp"
-        android:divider="@null"
-        android:dividerHeight="0dp" />
-
+        android:padding="8dp">
+        <ListView
+            android:id="@+id/widget_note_list_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="6dp"
+            android:divider="@null"
+            android:dividerHeight="0dp"
+            android:scrollbarStyle="insideOverlay" />
+    </FrameLayout>
 </FrameLayout>

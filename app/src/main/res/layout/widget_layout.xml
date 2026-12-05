@@ -7,6 +7,8 @@
         android:id="@id/widget_glass_surface"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:background="@drawable/widget_glass_outline"
+        android:clipToOutline="true"
         android:scaleType="fitXY"
         android:importantForAccessibility="no"
         android:visibility="gone" />

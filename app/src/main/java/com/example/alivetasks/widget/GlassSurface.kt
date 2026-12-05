@@ -1,23 +1,30 @@
 package com.example.alivetasks.widget
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import com.example.alivetasks.R
 import kotlin.math.min
 import kotlin.math.pow
 
 // Coordinates are in dp so the bevel has the same depth in the picker and on the launcher.
-internal fun glassSurface(width: Int, height: Int, position: Float, whiteShade: Boolean): Bitmap {
-    val scale = 2f
-    val bitmap = Bitmap.createBitmap(width * 2, height * 2, Bitmap.Config.ARGB_8888)
+internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false): Bitmap {
+    val scale = 2
+    val bitmap = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.scale(scale, scale)
+    canvas.scale(scale.toFloat(), scale.toFloat())
     val w = width.toFloat()
     val h = height.toFloat()
-    val radius = min(22f, min(w, h) / 2)
+    val cornerDp = context.resources.getDimension(R.dimen.widget_card_corner_radius) /
+        context.resources.displayMetrics.density
+    // The launcher view clips the silhouette at device resolution. Keep the
+    // bitmap edge just outside that clip so its scaled pixels stay hidden.
+    val bitmapCornerDp = if (forLauncher) cornerDp - 4f else cornerDp
+    val radius = min(bitmapCornerDp, min(w, h) / 2)
     val frost = (position / 2f).coerceIn(0f, 1f)
     val polish = (1f - frost).pow(1.8f)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)

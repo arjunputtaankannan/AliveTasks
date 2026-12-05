@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -188,6 +189,7 @@ private fun AppearancePicker(
     onSelect: (PinnedWidgetAppearance) -> Unit,
     onGlassPositionChange: (Float) -> Unit,
 ) {
+    val context = LocalContext.current
     val whiteShade = selected == PinnedWidgetAppearance.WHITE_GLASS
     var previewReady by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -219,7 +221,7 @@ private fun AppearancePicker(
                     Box(Modifier.width(previewWidth.dp).height(previewHeight.dp)) {
                         if (selected.isGlass) {
                             val surface = remember(previewWidth, previewHeight, glassPosition, whiteShade) {
-                                glassSurface(previewWidth, previewHeight, glassPosition, whiteShade)
+                                glassSurface(context, previewWidth, previewHeight, glassPosition, whiteShade)
                             }
                             androidx.compose.foundation.Image(surface.asImageBitmap(), null, Modifier.matchParentSize(),
                                 contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
@@ -248,7 +250,8 @@ private fun AppearancePicker(
                                         .inflate(R.layout.widget_task_add_button, null)
                                 },
                                 update = { button ->
-                                    button.setBackgroundResource(selected.taskAddBackground)
+                                    button.findViewById<android.widget.ImageView>(R.id.widget_task_add_surface)
+                                        .setImageResource(selected.taskAddBackground)
                                     button.findViewById<android.widget.ImageView>(R.id.widget_task_add_icon)
                                         .setColorFilter(selected.title)
                                 },

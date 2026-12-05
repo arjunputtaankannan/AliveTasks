@@ -41,7 +41,8 @@ class NoteWidgetItemFactory(
         val detail: String? = null,
         val related: List<LinkGroup>? = null,
         val calendar: Calendar? = null,
-        val checkedToday: Boolean? = null
+        val checkedToday: Boolean? = null,
+        val fullDetail: Boolean = false
     )
     private sealed interface Row {
         data class Content(val card: Card) : Row
@@ -56,6 +57,7 @@ class NoteWidgetItemFactory(
     private enum class Size { SMALL, MEDIUM, LARGE }
     private var size = Size.SMALL
     private var widgetHeightDp = 0
+    private var widgetWidthDp = 0
     private var appearance = PinnedWidgetAppearance.DARK
 
     companion object {
@@ -75,6 +77,7 @@ class NoteWidgetItemFactory(
         val width = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
         val height = options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
         widgetHeightDp = height
+        widgetWidthDp = width
         size = when {
             width >= 165 && height >= 220 -> Size.LARGE
             width >= 125 && height >= 130 -> Size.MEDIUM
@@ -170,7 +173,7 @@ class NoteWidgetItemFactory(
         listOf(LinkGroup(firstLabel, first), LinkGroup(secondLabel, second)).filter { it.links.isNotEmpty() }
 
     private fun habitCalendar(today: LocalDate, history: Set<String>): Calendar {
-        val month = size == Size.LARGE
+        val month = size == Size.LARGE && widgetHeightDp >= 280
         val start = if (month) today.withDayOfMonth(1) else today.minusDays(6)
         val leading = if (month) start.dayOfWeek.value - 1 else 0
         val dayCount = if (month) today.lengthOfMonth() else 7
@@ -193,13 +196,18 @@ class NoteWidgetItemFactory(
         })
         val dayLayout = if (calendar.monthly) R.layout.widget_habit_day_month else R.layout.widget_habit_day
         // Reserve room for the habit summary, month heading, and check-in action.
+        val weekRoom = (widgetHeightDp - 148) / calendar.weeks.size
         val rowHeightDp = if (calendar.monthly) {
-            ((widgetHeightDp - 137) / calendar.weeks.size - 4).coerceIn(20, 30)
+            val cellWidth = ((widgetWidthDp - 24) / 7 - 2).coerceAtLeast(20)
+            (weekRoom - 4).coerceIn(20, (cellWidth * 1.55f).toInt().coerceAtMost(76))
         } else {
-            (widgetHeightDp - 137).coerceIn(36, 42)
+            (widgetHeightDp - 137).coerceIn(36, 48)
         }
-        for (week in calendar.weeks) {
+        val weekGap = if (calendar.monthly) (weekRoom - rowHeightDp).coerceIn(4, 8) else 4
+        val gapPx = (weekGap * context.resources.displayMetrics.density).toInt()
+        for ((index, week) in calendar.weeks.withIndex()) {
             val row = RemoteViews(context.packageName, R.layout.widget_habit_week)
+            if (index < calendar.weeks.lastIndex) row.setViewPadding(R.id.widget_habit_week, 0, 0, 0, gapPx)
             for (day in week) {
                 row.addView(R.id.widget_habit_week, RemoteViews(context.packageName, dayLayout).apply {
                     if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -225,6 +233,9 @@ class NoteWidgetItemFactory(
                         val dateLabel = if (calendar.monthly) "${day.date.dayOfMonth}"
                             else "${day.date.dayOfWeek.name.take(1)}\n${day.date.dayOfMonth}"
                         setTextViewText(R.id.widget_habit_day, "$dateLabel\n$mark")
+                        if (rowHeightDp >= 40) {
+                            setTextViewTextSize(R.id.widget_habit_day, android.util.TypedValue.COMPLEX_UNIT_SP, if (rowHeightDp >= 54) 12f else 10f)
+                        }
                         setTextColor(R.id.widget_habit_day, foreground)
                         setContentDescription(R.id.widget_habit_day,
                             "${dateLabel(day.date.toString())}${if (active) ", today" else ""}, " +
@@ -252,7 +263,10 @@ class NoteWidgetItemFactory(
     private fun noteCard(item: NoteWithRelatedNames): Card {
         val note = item.note
         if (note.isEncrypted) return Card("Locked note", Capture.NOTE, note.id)
-        return Card(note.title.ifBlank { "Untitled note" }, Capture.NOTE, note.id, item.projectName, note.content)
+        return Card(
+            note.title.ifBlank { "Untitled note" }, Capture.NOTE, note.id, item.projectName, note.content,
+            fullDetail = note.projectId == null && note.links().isEmpty()
+        )
     }
 
     override fun onDataSetChanged() {
@@ -306,10 +320,11 @@ class NoteWidgetItemFactory(
         view.setTextViewText(R.id.widget_item_type, card.type.type)
         view.setTextViewText(R.id.widget_item_title, card.title)
         view.setOptionalText(R.id.widget_item_summary, card.summary)
-        view.setInt(R.id.widget_item_detail, "setMaxLines", when (size) {
-            Size.SMALL -> 2
-            Size.MEDIUM -> 3
-            Size.LARGE -> 6
+        view.setInt(R.id.widget_item_detail, "setMaxLines", when {
+            card.fullDetail -> Int.MAX_VALUE
+            size == Size.SMALL -> 2
+            size == Size.MEDIUM -> 3
+            else -> 6
         })
         view.setOptionalText(R.id.widget_item_detail, card.detail.takeUnless { card.type == Capture.HABIT })
         view.setOnClickFillInIntent(R.id.note_item_container, openItem(card.type, card.id))

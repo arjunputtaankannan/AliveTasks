@@ -3,13 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_premium_card_bg">
-    <ImageView
-        android:id="@id/widget_glass_surface"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no"
-        android:visibility="gone" />
+    <include layout="@layout/widget_glass_surface_layer" />
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
