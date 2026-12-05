@@ -1,0 +1,150 @@
+package com.example.alivetasks.widget
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.content.ComponentName
+import android.content.Intent
+import android.widget.RemoteViews
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
+import android.util.Base64
+import java.io.ByteArrayOutputStream
+import com.example.alivetasks.R
+import com.example.alivetasks.data.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+open class GlassShortcutWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                ids.forEach { update(context, manager, it) }
+            } finally {
+                pending?.finish()
+            }
+        }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            val manager = AppWidgetManager.getInstance(context)
+            onUpdate(context, manager, manager.getAppWidgetIds(ComponentName(context, javaClass)))
+        }
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        val editor = prefs(context).edit()
+        ids.forEach { editor.remove(it.toString()).remove("icon_$it") }
+        editor.apply()
+    }
+
+    companion object {
+        private fun prefs(context: Context) =
+            context.getSharedPreferences("glass_shortcut_widgets", Context.MODE_PRIVATE)
+
+        internal fun configure(activity: Activity, target: Intent, type: HomeScreenShortcuts.Capture, label: String,
+            bitmap: Bitmap? = null, emoji: String? = null) {
+            val id = activity.intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
+            target.putExtra("glass_label", label).putExtra("glass_type", type.name)
+            val editor = prefs(activity).edit().putString(id.toString(), target.toUri(Intent.URI_INTENT_SCHEME))
+            val artwork = bitmap ?: emojiBitmap(emoji)
+            if (artwork != null) {
+                val bytes = ByteArrayOutputStream()
+                artwork.compress(Bitmap.CompressFormat.PNG, 100, bytes)
+                editor.putString("icon_$id", Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP))
+            } else editor.remove("icon_$id")
+            editor.apply()
+            CoroutineScope(Dispatchers.IO).launch {
+                update(activity.applicationContext, AppWidgetManager.getInstance(activity), id)
+            }
+            activity.setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+            activity.finish()
+        }
+
+        private fun emojiBitmap(emoji: String?): Bitmap? =
+            emoji?.takeIf(String::isNotBlank)?.let { glyph ->
+                Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        textSize = 70f
+                        textAlign = Paint.Align.CENTER
+                    }
+                    Canvas(this).drawText(glyph, 48f, 48f - (paint.ascent() + paint.descent()) / 2, paint)
+                }
+            }
+
+        private suspend fun update(context: Context, manager: AppWidgetManager, id: Int) {
+            val uri = prefs(context).getString(id.toString(), null) ?: return
+            val target = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
+            val type = HomeScreenShortcuts.Capture.valueOf(target.getStringExtra("glass_type") ?: return)
+            val label = target.getStringExtra("glass_label")
+            target.removeExtra("glass_type")
+            target.removeExtra("glass_label")
+            val views = RemoteViews(context.packageName, R.layout.widget_glass_shortcut)
+            views.setImageViewBitmap(R.id.glass_shortcut_background, glassSurface(context, 54, 54, 0f, false, forLauncher = true, cornerOverrideDp = 14f))
+            val taskId = target.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_ID)
+            val artwork = if (type == HomeScreenShortcuts.Capture.TASK && taskId != null) {
+                val task = AppDatabase.getDatabase(context).taskDao().getTaskByIdDirect(taskId)
+                emojiBitmap(task?.takeIf { it.deletedAt == null }?.emoji)
+            } else prefs(context).getString("icon_$id", null)?.let { encoded ->
+                val bytes = Base64.decode(encoded, Base64.NO_WRAP)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }
+            if (target.action == type.action && taskId == null) {
+                val foreground = when (type) {
+                    HomeScreenShortcuts.Capture.TASK -> R.drawable.ic_capture_task_foreground
+                    HomeScreenShortcuts.Capture.NOTE -> R.drawable.ic_capture_note_foreground
+                    HomeScreenShortcuts.Capture.PROJECT -> R.drawable.ic_capture_project_foreground
+                    HomeScreenShortcuts.Capture.HABIT -> R.drawable.ic_capture_habit_foreground
+                }
+                val icon = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(icon)
+                canvas.translate(icon.width / 2f, icon.height / 2f)
+                canvas.scale(2.6f, 2.6f)
+                canvas.translate(-54f, -54f)
+                context.getDrawable(foreground)?.apply {
+                    setBounds(0, 0, 108, 108)
+                    draw(canvas)
+                }
+                views.setImageViewBitmap(R.id.glass_shortcut_icon, icon)
+            } else {
+                val icon = artwork ?: context.getDrawable(type.itemIcon)?.let { drawable ->
+                    Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+                        drawable.setTint(0xffdedede.toInt())
+                        drawable.setBounds(0, 0, width, height)
+                        drawable.draw(Canvas(this))
+                    }
+                }
+                if (icon != null) {
+                    val grayscale = Bitmap.createBitmap(icon.width, icon.height, Bitmap.Config.ARGB_8888)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
+                            setSaturation(0f)
+                            if (artwork != null) {
+                                postConcat(ColorMatrix().apply { setScale(1.12f, 1.12f, 1.12f, 1f) })
+                            }
+                        })
+                    }
+                    Canvas(grayscale).drawBitmap(icon, 0f, 0f, paint)
+                    views.setImageViewBitmap(R.id.glass_shortcut_icon, grayscale)
+                }
+            }
+            views.setTextViewText(R.id.glass_shortcut_label, label)
+            views.setOnClickPendingIntent(R.id.glass_shortcut_root,
+                PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            manager.updateAppWidget(id, views)
+        }
+    }
+}
+
+class GlassPinItemWidget : GlassShortcutWidget()

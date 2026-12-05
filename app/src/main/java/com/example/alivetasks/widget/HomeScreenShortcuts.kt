@@ -67,12 +67,12 @@ internal object HomeScreenShortcuts {
     fun refreshCaptureArtwork(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val prefs = context.getSharedPreferences("home_screen_shortcuts", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("capture_artwork_realistic_glass_v21", false)) return
+        if (prefs.getBoolean("capture_artwork_widget_glass_v23", false)) return
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         val pinned = manager.pinnedShortcuts.mapTo(hashSetOf()) { it.id }
         val updates = Capture.entries.filter { it.shortcutId() in pinned }.map { captureShortcut(context, it) }
         if (updates.isEmpty() || ShortcutManagerCompat.updateShortcuts(context, updates)) {
-            prefs.edit().putBoolean("capture_artwork_realistic_glass_v21", true).apply()
+            prefs.edit().putBoolean("capture_artwork_widget_glass_v23", true).apply()
         }
     }
 
@@ -115,7 +115,6 @@ internal object HomeScreenShortcuts {
     private fun appIconTile(context: Context, draw: (Canvas) -> Unit): IconCompat {
         val bitmap = Bitmap.createBitmap(216, 216, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap).apply { scale(2f, 2f) }
-        canvas.drawColor(context.getColor(R.color.home_shortcut_background))
         drawTile(context, canvas, R.drawable.widget_shortcut_realistic_glass)
         draw(canvas)
         return IconCompat.createWithAdaptiveBitmap(bitmap)

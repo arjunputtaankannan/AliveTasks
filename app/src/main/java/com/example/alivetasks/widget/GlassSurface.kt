@@ -12,14 +12,14 @@ import kotlin.math.min
 import kotlin.math.pow
 
 // Coordinates are in dp so the bevel has the same depth in the picker and on the launcher.
-internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false): Bitmap {
+internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false, cornerOverrideDp: Float? = null): Bitmap {
     val scale = 2
     val bitmap = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.scale(scale.toFloat(), scale.toFloat())
     val w = width.toFloat()
     val h = height.toFloat()
-    val cornerDp = context.resources.getDimension(R.dimen.widget_card_corner_radius) /
+    val cornerDp = cornerOverrideDp ?: context.resources.getDimension(R.dimen.widget_card_corner_radius) /
         context.resources.displayMetrics.density
     // The launcher view clips the silhouette at device resolution. Keep the
     // bitmap edge just outside that clip so its scaled pixels stay hidden.

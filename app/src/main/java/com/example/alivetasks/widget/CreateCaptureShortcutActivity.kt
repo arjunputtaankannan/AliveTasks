@@ -1,5 +1,6 @@
 package com.example.alivetasks.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -19,7 +20,7 @@ import com.example.alivetasks.ui.theme.AliveTasksTheme
 class CreateCaptureShortcutActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.action != Intent.ACTION_CREATE_SHORTCUT) {
+        if (intent.action != Intent.ACTION_CREATE_SHORTCUT && intent.action != AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
             finish()
             return
         }
@@ -35,10 +36,16 @@ class CreateCaptureShortcutActivity : ComponentActivity() {
                                 Row(
                                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                                         try {
-                                            setResult(RESULT_OK, HomeScreenShortcuts.createQuickAddResult(
-                                                this@CreateCaptureShortcutActivity, capture
-                                            ))
-                                            finish()
+                                            if (intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
+                                                GlassShortcutWidget.configure(this@CreateCaptureShortcutActivity,
+                                                    HomeScreenShortcuts.widgetIntent(this@CreateCaptureShortcutActivity, capture.action),
+                                                    capture, getString(capture.label))
+                                            } else {
+                                                setResult(RESULT_OK, HomeScreenShortcuts.createQuickAddResult(
+                                                    this@CreateCaptureShortcutActivity, capture
+                                                ))
+                                                finish()
+                                            }
                                         } catch (_: Exception) {
                                             error = true
                                         }

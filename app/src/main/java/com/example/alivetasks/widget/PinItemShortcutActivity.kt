@@ -1,5 +1,6 @@
 package com.example.alivetasks.widget
 
+import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -60,7 +61,7 @@ class PinItemShortcutActivity : PinnedItemPickerActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent.action != Intent.ACTION_CREATE_SHORTCUT) {
+        if (intent.action != Intent.ACTION_CREATE_SHORTCUT && intent.action != AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
             finish()
             return
         }
@@ -71,6 +72,13 @@ class PinItemShortcutActivity : PinnedItemPickerActivity() {
     }
 
     override fun selectItem(type: Capture, item: Entry, bitmap: android.graphics.Bitmap?, emoji: String?) {
+        if (intent.action == AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
+            val target = HomeScreenShortcuts.widgetIntent(this, HomeScreenShortcuts.ACTION_OPEN_ITEM)
+                .putExtra(HomeScreenShortcuts.EXTRA_ITEM_TYPE, type.name)
+                .putExtra(HomeScreenShortcuts.EXTRA_ITEM_ID, item.id)
+            GlassShortcutWidget.configure(this, target, type, item.title, bitmap, emoji)
+            return
+        }
         setResult(RESULT_OK, HomeScreenShortcuts.createItemResult(this, type, item.id, item.title, bitmap, emoji))
         finish()
     }

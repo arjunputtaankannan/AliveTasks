@@ -1,0 +1,25 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/glass_shortcut_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <FrameLayout
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:layout_gravity="center">
+        <ImageView
+            android:id="@+id/glass_shortcut_background"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/widget_shortcut_outline"
+            android:clipToOutline="true"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_shortcut_glass_preview"
+            android:importantForAccessibility="no" />
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_widget_preview_pin"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+</FrameLayout>

@@ -19,4 +19,6 @@
     <item name="ic_capture_note" type="mipmap">@drawable/ic_capture_note_glass</item>
     <item name="ic_capture_project" type="mipmap">@drawable/ic_capture_project_glass</item>
     <item name="ic_capture_habit" type="mipmap">@drawable/ic_capture_habit_glass</item>
+    <string name="widget_glass_quick_add">Quick Add (Glass)</string>
+    <string name="widget_glass_pin_item">Item Shortcut (Glass)</string>
 </resources>
