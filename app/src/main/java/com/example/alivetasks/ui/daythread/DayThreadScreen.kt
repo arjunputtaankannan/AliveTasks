@@ -421,7 +421,25 @@ internal fun DayThreadScreen(
     var lastLibraryTap by remember { mutableLongStateOf(0L) }
     var libraryTriggerTopPx by remember { mutableFloatStateOf(0f) }
     val screen = stack.last()
+    val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
+    val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val kind = screen.substringBefore("/")
+    val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
+    val glassHome = kind == "Day thread" &&
+        themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
+    val glassOverWallpaper = glassHome && wallpaper != null
+    val homeDarkAppearance = glassOverWallpaper || (systemDarkAppearance && !glassHome)
+    if (glassHome) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        val window = (context as android.app.Activity).window
+        DisposableEffect(window, view, systemDarkAppearance) {
+            val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
+            onDispose { bars.isAppearanceLightStatusBars = !systemDarkAppearance }
+        }
+        LaunchedEffect(window, view, glassOverWallpaper) {
+            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !glassOverWallpaper
+        }
+    }
     val id = screen.substringAfter("/", "")
     LaunchedEffect(kind, id) {
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
@@ -685,7 +703,12 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
-            if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize().background(Paper)) {
+            CompositionLocalProvider(
+                LocalHomeGlass provides glassHome,
+                com.example.alivetasks.ui.theme.LocalDarkAppearance provides homeDarkAppearance
+            ) {
+            if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize().dayHomeBackground()) {
+                if (kind == "Day thread") HomeWallpaper(wallpaper, glassHome, systemDarkAppearance)
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
@@ -757,9 +780,10 @@ internal fun DayThreadScreen(
                             }
                             item {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    val headerChipShape = RoundedCornerShape(12.dp)
+                                    val headerRadius = 12.dp
+                                    val headerChipShape = RoundedCornerShape(headerRadius)
                                     Row(
-                                        Modifier.clip(headerChipShape).background(Tile)
+                                        Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
                                             .appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
                                             .padding(horizontal = 10.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -811,8 +835,8 @@ internal fun DayThreadScreen(
                                     else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                 }
                             }
-                            stickyHeader {
-                                Column(Modifier.fillMaxWidth().background(Paper)) {
+                            val toolbar: @Composable () -> Unit = {
+                                Column(Modifier.fillMaxWidth().background(if (glassHome) Color.Transparent else Paper)) {
                                     val showPlan = !isPast && !allComplete
                                     val toolbarPadding = if (showPlan) 14.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
@@ -822,7 +846,7 @@ internal fun DayThreadScreen(
                                             if (showPlan) {
                                                 Box(
                                                     Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
-                                                        .background(Tile).appHapticClickable { sheet = "Budget" }
+                                                        .dayHomeGlass(12.dp, Tile, balanceReflection = true).appHapticClickable { sheet = "Budget" }
                                                         .padding(horizontal = 10.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -840,7 +864,7 @@ internal fun DayThreadScreen(
                                             Spacer(Modifier.weight(1f))
                                             Row(
                                                 Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
-                                                    .background(Tile).padding(horizontal = 3.dp),
+                                                    .dayHomeGlass(12.dp, Tile, balanceReflection = true).padding(horizontal = 3.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 if (showPlan) {
@@ -877,6 +901,8 @@ internal fun DayThreadScreen(
                                     Spacer(Modifier.height(10.dp))
                                 }
                             }
+                            if (glassHome) item { toolbar() }
+                            else stickyHeader { toolbar() }
                             if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
@@ -1130,7 +1156,12 @@ internal fun DayThreadScreen(
                 )
             }
         }
+        }
         if (showDock) {
+            CompositionLocalProvider(
+                LocalHomeGlass provides glassHome,
+                com.example.alivetasks.ui.theme.LocalDarkAppearance provides homeDarkAppearance
+            ) {
             FloatingDayNav(
                 route = kind,
                 onSelect = { destination ->
@@ -1154,6 +1185,7 @@ internal fun DayThreadScreen(
                 },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
             )
+        }
         }
         }
         }

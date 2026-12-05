@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -73,7 +74,9 @@ internal fun FloatingDayNav(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.weight(1f).height(HomePlusSize).pointerInput(active) {
+            modifier = Modifier.weight(1f).height(HomePlusSize)
+                .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(22.dp, Paper) else Modifier)
+                .pointerInput(active) {
                 var distance = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { distance = 0f },
@@ -90,9 +93,9 @@ internal fun FloatingDayNav(
                 )
             },
             shape = RoundedCornerShape(22.dp),
-            color = Paper,
-            shadowElevation = 16.dp,
-            border = BorderStroke(1.dp, FBorder)
+            color = if (LocalHomeGlass.current) Color.Transparent else Paper,
+            shadowElevation = if (LocalHomeGlass.current) 0.dp else 16.dp,
+            border = if (LocalHomeGlass.current) null else BorderStroke(1.dp, FBorder)
         ) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp).selectableGroup(),
@@ -164,9 +167,11 @@ internal fun HomeRadialAdd(
     val choose by rememberUpdatedState(onChoose)
     val tap by rememberUpdatedState(onClick)
     val haptic = rememberAppHapticFeedback()
+    val glass = LocalHomeGlass.current
     Box(modifier.size(HomePlusSize)) {
         Surface(
             modifier = Modifier.fillMaxSize()
+                .then(if (glass) Modifier.dayHomeGlass(17.dp, Paper) else Modifier)
                 .semantics {
                     role = Role.Button
                     onClick { haptic(); tap(); true }
@@ -218,10 +223,11 @@ internal fun HomeRadialAdd(
                         }
                     }
                 },
-            color = Ink, shape = RoundedCornerShape(17.dp)
+            color = if (glass) Color.Transparent else Ink,
+            shape = RoundedCornerShape(17.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Add, label, tint = OnFilled, modifier = Modifier.size(26.dp))
+                Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else OnFilled, modifier = Modifier.size(26.dp))
             }
         }
         if (expanded) HomeAddChoice.entries.forEach { choice ->

@@ -175,7 +175,8 @@ internal val LocalDarkAppearance = androidx.compose.runtime.staticCompositionLoc
 enum class ThemePreference(val value: String) {
     SYSTEM("System"),
     LIGHT("Light"),
-    DARK("Dark")
+    DARK("Dark"),
+    GLASS("Glass")
 }
 
 @Composable
@@ -188,7 +189,7 @@ fun AliveTasksTheme(
     val darkTheme = when (themePreference) {
         ThemePreference.LIGHT -> false
         ThemePreference.DARK -> true
-        ThemePreference.SYSTEM -> isSystemInDarkTheme()
+        ThemePreference.SYSTEM, ThemePreference.GLASS -> isSystemInDarkTheme()
     }
 
     val colorScheme = buildAppColorScheme(darkTheme)

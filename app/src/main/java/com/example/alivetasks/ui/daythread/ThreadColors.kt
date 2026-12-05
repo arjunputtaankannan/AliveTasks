@@ -14,10 +14,19 @@ internal val Accent: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xffa6b7ff) else Color(0xff425bc1)
 
 internal val Muted: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xffadbfd1) else Color(0xff596e84)
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalDarkAppearance.current -> Color(0xffedf3f8)
+        LocalDarkAppearance.current -> Color(0xffadbfd1)
+        else -> Color(0xff596e84)
+    }
 
 internal val Tile: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xff243244) else Color(0xffdce5f0)
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalDarkAppearance.current -> Color.Black.copy(alpha = .27f)
+        LocalHomeGlass.current -> Color.White.copy(alpha = .54f)
+        LocalDarkAppearance.current -> Color(0xff243244)
+        else -> Color(0xffdce5f0)
+    }
 
 internal val RailRed: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xffffab99) else Color(0xffa64d3f)

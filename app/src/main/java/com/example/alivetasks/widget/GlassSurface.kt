@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 // Coordinates are in dp so the bevel has the same depth in the picker and on the launcher.
-internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false, cornerOverrideDp: Float? = null): Bitmap {
+internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false, cornerOverrideDp: Float? = null, balanceReflection: Boolean = false): Bitmap {
     val scale = 2
     val bitmap = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -56,6 +56,11 @@ internal fun glassSurface(context: Context, width: Int, height: Int, position: F
     paint.strokeWidth = depth / steps
     val peakLight = if (whiteShade) 156f - 64f * frost else 92f * polish + 16f
     val peakShadow = if (whiteShade) 88f - 32f * frost else 36f * polish + 4f
+    // Give each axis equal influence on wide, short controls so the
+    // reflection concentrates at opposite corners instead of both short ends.
+    val diagonalFactor = 2f * w * h / (w * w + h * h)
+    val reflectionX = if (balanceReflection) h * diagonalFactor else w
+    val reflectionY = if (balanceReflection) w * diagonalFactor else h
     for (i in 0 until steps) {
         val inset = (i + 0.5f) * paint.strokeWidth
         val distance = inset / depth
@@ -63,7 +68,7 @@ internal fun glassSurface(context: Context, width: Int, height: Int, position: F
         val shade = (peakShadow * (1f - distance).pow(1.6f)).toInt()
         val light = Color.argb(gloss, 251, 251, 248)
         val dark = Color.argb(shade, 39, 45, 51)
-        paint.shader = LinearGradient(0f, 0f, w, h,
+        paint.shader = LinearGradient(0f, 0f, reflectionX, reflectionY,
             intArrayOf(light, Color.TRANSPARENT, dark, light),
             floatArrayOf(0f, 0.39f, 0.69f, 1f), Shader.TileMode.CLAMP)
         val r = (radius - inset).coerceAtLeast(0f)

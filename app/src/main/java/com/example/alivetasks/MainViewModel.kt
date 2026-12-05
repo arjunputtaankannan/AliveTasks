@@ -350,6 +350,9 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    val homeWallpaper = settingsRepository.homeWallpaper
+    fun updateHomeWallpaper(uri: String?) = settingsRepository.updateHomeWallpaper(uri)
+
     val floatingNavEnabled = settingsRepository.floatingNavEnabled
     val use24HourTime = settingsRepository.use24HourTime
 

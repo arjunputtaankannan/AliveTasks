@@ -121,8 +121,12 @@ internal val LibraryButtonHeight = 31.dp
 
 @Composable
 internal fun LibraryTrigger(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+    val radius = 12.dp
     Row(
-        modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(12.dp)).background(Tile)
+        modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(radius))
+            // The overlay draws the visible trigger. Its in-row placeholder only supplies position.
+            .then(if (LocalHomeGlass.current && onClick == null) Modifier
+                else Modifier.dayHomeGlass(radius, Tile, balanceReflection = true))
             .then(if (onClick == null) Modifier.graphicsLayer { alpha = 0f }
                 .clearAndSetSemantics {} else Modifier.appHapticClickable(onClick = onClick))
             .padding(horizontal = 10.dp),
@@ -208,6 +212,16 @@ internal fun LibraryQuickPanel(
 @Composable
 private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
+    var wallpaperError by remember { mutableStateOf(false) }
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            wallpaperError = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                vm.updateHomeWallpaper(uri.toString())
+            }.isFailure
+        }
+    }
     val sampleWorkspaceAvailable by vm.sampleWorkspaceAvailable.collectAsStateWithLifecycle()
     val sampleWorkspaceMessage by vm.sampleWorkspaceMessage.collectAsStateWithLifecycle()
     val sampleWorkspaceBusy by vm.sampleWorkspaceBusy.collectAsStateWithLifecycle()
@@ -247,6 +261,19 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
         Spacer(Modifier.height(20.dp))
         val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
+        Caption("HOME WALLPAPER")
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
+                Text(if (wallpaper == null) "Choose wallpaper" else "Change wallpaper")
+            }
+            if (wallpaper != null) TextButton(onClick = {
+                vm.updateHomeWallpaper(null)
+                wallpaperError = false
+            }) { Text("Remove") }
+        }
+        if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
+        Spacer(Modifier.height(20.dp))
         Caption("NAVIGATION")
         Spacer(Modifier.height(8.dp))
         Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {

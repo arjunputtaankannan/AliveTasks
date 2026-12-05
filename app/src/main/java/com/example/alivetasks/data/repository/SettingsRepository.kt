@@ -77,6 +77,14 @@ class SettingsRepository @Inject constructor(
         prefs.getString(KEY_APP_THEME, ThemePreference.SYSTEM.value) ?: ThemePreference.SYSTEM.value
     )
     val themePreferenceFlow: StateFlow<String> = _themePreferenceFlow.asStateFlow()
+    private val _homeWallpaper = MutableStateFlow(prefs.getString("home_wallpaper", null))
+    val homeWallpaper = _homeWallpaper.asStateFlow()
+
+    fun updateHomeWallpaper(uri: String?) {
+        prefs.edit().putString("home_wallpaper", uri).apply()
+        _homeWallpaper.value = uri
+    }
+
     private val _floatingNavEnabled = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_NAV, false))
     val floatingNavEnabled = _floatingNavEnabled.asStateFlow()
 

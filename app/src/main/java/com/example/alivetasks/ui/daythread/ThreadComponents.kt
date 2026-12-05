@@ -199,8 +199,11 @@ internal fun ThreadRow(
                 if (pastDone == true) RailCompletionMark(dotCenterY = TaskMetadataHeight / 2)
             }
         }
+    val taskPanel = if (LocalHomeGlass.current) {
+        Modifier.padding(bottom = 6.dp).dayHomeGlass(14.dp, Tile).padding(8.dp)
+    } else Modifier
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
-            reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = if (drawRail || titleAction == null) 17.dp else 2.dp).weight(1f),
+            reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = if (drawRail || titleAction == null) 17.dp else 2.dp).weight(1f).then(taskPanel),
             focusElapsed, focusControl, focusPaused, pastDone, titleAction, listLayout)
     }
 }
@@ -245,11 +248,11 @@ internal fun TaskRowContent(
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.projectName?.uppercase() ?: "PERSONAL",
                     Modifier.weight(1f, fill = false).appHapticClickable(enabled = task.projectId != null, onClick = project),
-                    color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1,
+                    color = if (LocalHomeGlass.current) Ink else tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1,
                     softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (task.projectId != null && item.projectName != null) {
                     Text("↗", Modifier.appHapticClickable(onClick = project).padding(start = 2.dp),
-                        color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+                        color = if (LocalHomeGlass.current) Ink else tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
                 }
             }
             if (reorder != null) {
@@ -285,7 +288,8 @@ internal fun TaskRowContent(
         }
         ItemIconTitle(task.emoji, Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
             Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
-                fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
+                fontWeight = if (LocalHomeGlass.current) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
         }
         if (listLayout) {
             Spacer(Modifier.height(4.dp))
