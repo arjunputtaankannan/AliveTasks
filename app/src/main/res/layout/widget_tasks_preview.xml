@@ -1,11 +1,13 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="180dp"
     android:layout_height="180dp"
-    android:background="@drawable/widget_catalog_glass_bg"
+    android:background="@drawable/widget_pinned_item_glass_realistic"
     android:padding="8dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="vertical" android:paddingBottom="34dp">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:paddingTop="6dp" android:paddingBottom="2dp"
             android:text="Today" android:textColor="#D0D0D3" android:textSize="10sp" android:textStyle="bold" />
     <!-- Preview Task Items -->
     <LinearLayout

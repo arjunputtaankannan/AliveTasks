@@ -9,7 +9,7 @@
             android:layout_height="match_parent"
             android:scaleType="fitCenter"
             android:importantForAccessibility="no"
-            android:src="@drawable/widget_task_add_dark" />
+            android:src="@drawable/widget_task_add_glass" />
         <ImageView
             android:id="@+id/widget_task_add_icon"
             android:layout_width="16dp"
