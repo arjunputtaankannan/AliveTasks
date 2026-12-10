@@ -93,10 +93,10 @@ internal fun DayThreadHeading(value: String) = Text(
 internal fun Command(label: String, primary: Boolean = false, action: () -> Unit) {
     Surface(
         modifier = Modifier.appHapticClickable(onClick = action),
-        color = if (primary) Ink else Tile, shape = RoundedCornerShape(8.dp)
+        color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(8.dp)
     ) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (primary) OnFilled else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
     }
 }

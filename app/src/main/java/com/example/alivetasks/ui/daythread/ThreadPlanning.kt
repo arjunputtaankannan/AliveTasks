@@ -619,10 +619,10 @@ private fun FocusText(
 private fun FocusPrimary(label: String, action: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().heightIn(min = 54.dp).appHapticClickable(role = Role.Button, onClick = action),
-        color = Ink, shape = RoundedCornerShape(7.dp)
+        color = ActionFill, shape = RoundedCornerShape(7.dp)
     ) {
         Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
-            FocusText(label, 14, OnFilled, FontWeight.SemiBold)
+            FocusText(label, 14, ActionLabel, FontWeight.SemiBold)
         }
     }
 }

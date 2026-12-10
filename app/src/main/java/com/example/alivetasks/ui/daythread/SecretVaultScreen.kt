@@ -628,7 +628,7 @@ private fun VaultTypePills(selected: SecretKind?, includeAll: Boolean, enabled: 
                 shape = RoundedCornerShape(12.dp),
                 border = null,
                 colors = FilterChipDefaults.filterChipColors(containerColor = Tile, labelColor = Ink,
-                    selectedContainerColor = Ink, selectedLabelColor = OnFilled))
+                    selectedContainerColor = ActionFill, selectedLabelColor = ActionLabel))
         }
     }
 }

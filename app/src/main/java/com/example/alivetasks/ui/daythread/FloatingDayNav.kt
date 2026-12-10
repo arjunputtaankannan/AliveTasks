@@ -103,7 +103,7 @@ internal fun FloatingDayNav(
             ) {
                 tabs.forEachIndexed { index, tab ->
                     val selected = index == active
-                    val foreground by animateColorAsState(if (selected) OnFilled else Muted, tween(180), label = "Dock tab tint")
+                    val foreground by animateColorAsState(if (selected) ActionLabel else Muted, tween(180), label = "Dock tab tint")
                     val pillAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "Dock selection")
                     val capsule = RoundedCornerShape(percent = 50)
                     Box(
@@ -119,7 +119,7 @@ internal fun FloatingDayNav(
                         Box(Modifier.matchParentSize().graphicsLayer {
                             alpha = pillAlpha
                             scaleX = 0.86f + pillAlpha * 0.14f
-                        }.background(Ink, capsule))
+                        }.background(ActionFill, capsule))
                         val icon = when (tab) {
                             DockTab.HOME -> ModernIcons.RoundedHome
                             DockTab.TASKS -> ModernIcons.RoundedTasks
@@ -223,11 +223,11 @@ internal fun HomeRadialAdd(
                         }
                     }
                 },
-            color = if (glass) Color.Transparent else Ink,
+            color = if (glass) Color.Transparent else ActionFill,
             shape = RoundedCornerShape(17.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else OnFilled, modifier = Modifier.size(26.dp))
+                Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else ActionLabel, modifier = Modifier.size(26.dp))
             }
         }
         if (expanded) HomeAddChoice.entries.forEach { choice ->
@@ -237,11 +237,11 @@ internal fun HomeRadialAdd(
                     .offset(HomeAddRadius * choice.x, HomeAddRadius * choice.y).size(HomeAddTarget)
                     .then(if (glass && !selected) Modifier.threadGlassOverlay(13.dp, Paper) else Modifier),
                 shape = RoundedCornerShape(13.dp),
-                color = if (selected) Accent else overlayContainerColor(Ink),
+                color = if (selected && glass) Accent else overlayContainerColor(ActionFill),
                 shadowElevation = 4.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (selected) Paper else if (glass) Ink else OnFilled,
+                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (selected && glass) Paper else if (glass) Ink else ActionLabel,
                         modifier = Modifier.size(21.dp))
                 }
             }
@@ -261,12 +261,12 @@ internal fun SolidPlusButton(
     val glass = LocalHomeGlass.current
     Surface(
         modifier = if (glass) modifier.dayHomeGlass(17.dp, Paper) else modifier,
-        color = if (glass) Color.Transparent else Ink,
+        color = if (glass) Color.Transparent else ActionFill,
         shape = if (glass || roundedSquare) RoundedCornerShape(17.dp) else CircleShape
     ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = if (glass) Ink else OnFilled, modifier = Modifier.size(26.dp))
+            Icon(icon, label, tint = if (glass) Ink else ActionLabel, modifier = Modifier.size(26.dp))
         }
     }
 }

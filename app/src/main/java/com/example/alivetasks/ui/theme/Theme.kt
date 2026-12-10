@@ -101,9 +101,9 @@ val DarkAppColors = AppColors(
     circleButtonBackground = DarkSurface,
     circleButtonBorder = BorderStroke(1.dp, Color(0xFF26262E)),
     circleButtonTint = Color.White,
-    actionPillBackground = Color.White, // Signature pure white capsule in Dark theme
-    actionPillContent = Color(0xFF19191C), // Inverted dark charcoal on white capsule
-    actionPillMutedContent = Color(0xFF5A5862),
+    actionPillBackground = DarkActionSlate,
+    actionPillContent = DarkOnSurface,
+    actionPillMutedContent = Color(0xFFDADEE4),
     actionPillSubtleBadgeBg = Color(0xFF151418).copy(alpha = 0.12f),
     actionPillSubtleBadgeText = Color(0xFF151418),
     secondaryPillBackground = DarkSurface,
@@ -125,8 +125,8 @@ object AppTheme {
 fun buildAppColorScheme(isDark: Boolean): ColorScheme {
     return if (isDark) {
         darkColorScheme(
-            primary = Color.White,
-            onPrimary = Color(0xFF19191C),
+            primary = DarkActionSlate,
+            onPrimary = DarkOnSurface,
             primaryContainer = Color(0xFF383742),
             onPrimaryContainer = Color.White,
             secondary = Color(0xFFA1A0A9),

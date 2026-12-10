@@ -4,25 +4,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.DarkActionSlate
+import com.example.alivetasks.ui.theme.DarkBackground
+import com.example.alivetasks.ui.theme.DarkSurface
+import com.example.alivetasks.ui.theme.DarkOnSurface
+import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.LightBackground
 import com.example.alivetasks.ui.theme.LightSurface
 
 internal val Paper: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else if (LocalHomeGlass.current) Color(0xffeaf0f5) else LightBackground
+    @Composable get() = if (LocalDarkAppearance.current) {
+        if (LocalHomeGlass.current) Color(0xff111923) else DarkBackground
+    } else if (LocalHomeGlass.current) Color(0xffeaf0f5) else LightBackground
 
 internal val Ink: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xffe5edf6) else ActionNavy
+    @Composable get() = if (LocalDarkAppearance.current) {
+        if (LocalHomeGlass.current) Color(0xffe5edf6) else DarkOnSurface
+    } else ActionNavy
 
 internal val Accent: Color
     @Composable get() = if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
 
 internal val DefaultProjectColor: Color
-    @Composable get() = if (LocalHomeGlass.current) Ink else if (LocalDarkAppearance.current) Color(0xffa6b7ff) else Color(0xff425bc1)
+    @Composable get() = if (LocalHomeGlass.current) Ink else if (LocalDarkAppearance.current) Color(0xffaab7d2) else Color(0xff425bc1)
 
 internal val Muted: Color
     @Composable get() = when {
         LocalHomeGlass.current && LocalDarkAppearance.current -> Color(0xffedf3f8)
-        LocalDarkAppearance.current -> Color(0xffadbfd1)
+        LocalDarkAppearance.current -> DarkOnSurfaceVariant
         else -> Color(0xff596e84)
     }
 
@@ -30,7 +39,7 @@ internal val Tile: Color
     @Composable get() = when {
         LocalHomeGlass.current && LocalDarkAppearance.current -> Color.Black.copy(alpha = .27f)
         LocalHomeGlass.current -> Color.White.copy(alpha = .54f)
-        LocalDarkAppearance.current -> Color(0xff243244)
+        LocalDarkAppearance.current -> DarkSurface
         else -> LightSurface
     }
 
@@ -48,3 +57,9 @@ internal val IdleRail: Color
 
 internal val OnFilled: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffffffff)
+
+internal val ActionFill: Color
+    @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkActionSlate else Ink
+
+internal val ActionLabel: Color
+    @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkOnSurface else OnFilled

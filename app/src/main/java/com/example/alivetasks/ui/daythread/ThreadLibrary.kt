@@ -89,9 +89,9 @@ internal fun LibraryTabs(values: List<String>, selected: String, choose: (String
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         values.forEach { value ->
             Surface(Modifier.weight(1f).height(40.dp).appHapticClickable { choose(value) },
-                color = if (value == selected) Accent else Tile, shape = RoundedCornerShape(5.dp)) {
+                color = if (value == selected) ActionFill else Tile, shape = RoundedCornerShape(5.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(value, color = if (value == selected) OnFilled else Ink,
+                    Text(value, color = if (value == selected) ActionLabel else Ink,
                         fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
                 }
             }
@@ -101,9 +101,9 @@ internal fun LibraryTabs(values: List<String>, selected: String, choose: (String
 
 @Composable
 internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
-    Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = Ink, shape = RoundedCornerShape(6.dp)) {
+    Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = ActionFill, shape = RoundedCornerShape(6.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, color = OnFilled, fontFamily = ManropeFamily, fontSize = 13.sp)
+            Text(label, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 13.sp)
         }
     }
 }
@@ -290,6 +290,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Floating bottom navigation", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 Switch(checked = floatingNavEnabled, onCheckedChange = vm::updateFloatingNav,
+                    colors = settingsSwitchColors(),
                     modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
             }
         }
@@ -318,7 +319,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                         Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                     }
-                    Switch(checked = hapticsEnabled, onCheckedChange = ::updateHapticsEnabled)
+                    Switch(checked = hapticsEnabled, onCheckedChange = ::updateHapticsEnabled, colors = settingsSwitchColors())
                 }
                 if (hapticsEnabled) {
                     Spacer(Modifier.height(8.dp))
@@ -333,11 +334,11 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         ).forEach { (level, label) ->
                             Surface(
                                 Modifier.weight(1f).height(40.dp).clickable { updateHapticLevel(level) },
-                                color = if (hapticLevel == level) Accent else Color.Transparent,
+                                color = if (hapticLevel == level) ActionFill else Color.Transparent,
                                 shape = RoundedCornerShape(9.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(label, color = if (hapticLevel == level) Paper else Muted,
+                                    Text(label, color = if (hapticLevel == level) ActionLabel else Muted,
                                         fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
                                 }
                             }
@@ -385,6 +386,20 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 }
 
 @Composable
+private fun settingsSwitchColors() = if (
+    com.example.alivetasks.ui.theme.LocalDarkAppearance.current && !LocalHomeGlass.current
+) {
+    SwitchDefaults.colors(
+        checkedThumbColor = Ink,
+        checkedTrackColor = FBorder,
+        checkedBorderColor = FBorder,
+        uncheckedThumbColor = Muted,
+        uncheckedTrackColor = Paper,
+        uncheckedBorderColor = FBorder
+    )
+} else SwitchDefaults.colors()
+
+@Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(12.dp), content = content)
@@ -393,8 +408,10 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun SettingsRowValue(value: String) {
+    val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current && !LocalHomeGlass.current
+    val shape = RoundedCornerShape(8.dp)
     Row(
-        Modifier.background(Accent.copy(alpha = .10f), RoundedCornerShape(8.dp))
+        Modifier.background(if (dark) Paper else Accent.copy(alpha = .10f), shape)
             .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -814,8 +831,8 @@ private fun ProjectWorkRow(
 
 @Composable
 private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
-    Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) Ink else Tile, shape = RoundedCornerShape(6.dp)) {
-        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) OnFilled else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
+    Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(6.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
     }
 }
 
