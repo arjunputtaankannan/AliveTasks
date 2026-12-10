@@ -2,6 +2,8 @@ package com.example.alivetasks.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+val ActionNavy = Color(0xFF192D45)
+
 // Modern Indigo & Violet Accents
 val PrimaryIndigo = Color(0xFF4F46E5)      // Modern Indigo (Light)
 val PrimaryIndigoDark = Color(0xFF818CF8)  // Bright Indigo (Dark)

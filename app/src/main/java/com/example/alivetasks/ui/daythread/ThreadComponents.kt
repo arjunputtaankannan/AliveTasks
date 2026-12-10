@@ -46,7 +46,7 @@ private fun taskRailColor(item: TaskWithRelatedNames): Color {
         item.task.projectId == null -> RailPlum
         item.task.priority.equals("high", ignoreCase = true) -> RailRed
         item.task.priority.equals("low", ignoreCase = true) -> RailPlum
-        else -> Accent
+        else -> DefaultProjectColor
     }
 }
 
@@ -306,7 +306,7 @@ internal fun TaskRowContent(
                 }
                 append(if (noteCount > 0) "$noteCount note${if (noteCount == 1) "" else "s"} ↗" else "Add a note ↗")
             }, Modifier.weight(1f).appHapticClickable(onClick = notes)
-                .heightIn(min = if (listLayout) LibraryButtonHeight else 0.dp).wrapContentHeight(), color = Muted, fontFamily = ManropeFamily,
+                .heightIn(min = if (listLayout) LibraryButtonHeight else 0.dp).wrapContentHeight(), color = if (LocalHomeGlass.current) Muted else Accent, fontFamily = ManropeFamily,
                 fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             if (pastDone != null) {
                 Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterEnd) {

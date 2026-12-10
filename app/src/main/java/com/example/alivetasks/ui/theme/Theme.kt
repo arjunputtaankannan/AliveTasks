@@ -75,8 +75,8 @@ val LightAppColors = AppColors(
     textMuted = Color(0xFF8E8B92),
     circleButtonBackground = Color.White,
     circleButtonBorder = BorderStroke(1.dp, Color(0xFFE5E7EB)),
-    circleButtonTint = Color(0xFF19191C),
-    actionPillBackground = Color(0xFF19191C), // Signature dark charcoal capsule in Light theme
+    circleButtonTint = ActionNavy,
+    actionPillBackground = ActionNavy,
     actionPillContent = Color.White,
     actionPillMutedContent = Color.White.copy(alpha = 0.70f),
     actionPillSubtleBadgeBg = Color.White.copy(alpha = 0.18f),
@@ -147,7 +147,7 @@ fun buildAppColorScheme(isDark: Boolean): ColorScheme {
         )
     } else {
         lightColorScheme(
-            primary = Color(0xFF19191C),
+            primary = ActionNavy,
             onPrimary = Color.White,
             primaryContainer = Color(0xFFF3EFEA),
             onPrimaryContainer = Color(0xFF19181B),

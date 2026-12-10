@@ -18,11 +18,14 @@ internal fun CalendarHoursSetting() {
     var end by remember { mutableIntStateOf(prefs.getInt(CalendarEndHourKey, 24)) }
     var editing by remember { mutableStateOf(false) }
 
-    Caption("CALENDAR HOURS")
-    Spacer(Modifier.height(8.dp))
     val use24HourTime = LocalUse24HourTime.current
-    FPrimaryButton("${formatCalendarMinute(start * 60, use24HourTime)}–${formatCalendarMinute(end * 60, use24HourTime)}") {
-        editing = true
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { editing = true },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        Text("Calendar hours", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+        SettingsRowValue("${formatCalendarMinute(start * 60, use24HourTime)}–${formatCalendarMinute(end * 60, use24HourTime)}")
     }
     if (editing) {
         var startInput by remember { mutableStateOf(start.toString()) }
@@ -31,28 +34,29 @@ internal fun CalendarHoursSetting() {
         val last = endInput.toIntOrNull()
         val valid = first != null && last != null && first in 0..23 && last in 1..24 && first < last
         val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
-        ThreadAlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text("Calendar hours") },
-            text = {
+        SettingsDialog(
+            onDismiss = { editing = false },
+            heading = "Calendar hours",
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Use whole hours in 24-hour time. Tasks outside these hours stay visible.")
                     OutlinedTextField(startInput, { startInput = it.filter(Char::isDigit).take(2) },
-                        label = { Text("Start hour (0–23)") }, singleLine = true, keyboardOptions = keyboard)
+                        label = { Text("Start hour (0–23)") }, singleLine = true, keyboardOptions = keyboard, modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = FBorder, cursorColor = Accent, focusedLabelColor = Accent))
                     OutlinedTextField(endInput, { endInput = it.filter(Char::isDigit).take(2) },
-                        label = { Text("End hour (1–24)") }, singleLine = true, keyboardOptions = keyboard)
+                        label = { Text("End hour (1–24)") }, singleLine = true, keyboardOptions = keyboard, modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Accent, unfocusedBorderColor = FBorder, cursorColor = Accent, focusedLabelColor = Accent))
                     if (!valid) Text("Enter an end hour after the start hour.", color = RailRed)
                 }
             },
-            confirmButton = {
-                TextButton(enabled = valid, onClick = {
+            confirm = {
+                Button(colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnFilled), enabled = valid, onClick = {
                     start = checkNotNull(first)
                     end = checkNotNull(last)
                     prefs.edit().putInt(CalendarStartHourKey, start).putInt(CalendarEndHourKey, end).apply()
                     editing = false
-                }) { Text("Save") }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } }
+                }) { Text("Save", color = if (valid) OnFilled else Muted, fontFamily = ManropeFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+            }
         )
     }
 }

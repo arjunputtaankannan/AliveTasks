@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -255,15 +256,11 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         LibraryBack("← DAY THREAD", back)
         Spacer(Modifier.height(12.dp))
         Heading("Settings")
-        Spacer(Modifier.height(8.dp))
-        Text("Make the app feel right for you.", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
         SettingsGroup {
             val appearance by vm.themePreference.collectAsStateWithLifecycle()
-            Caption("THEME")
-            Spacer(Modifier.height(8.dp))
-            LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
-            Spacer(Modifier.height(20.dp))
+            SettingsChoices("Theme", com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
+            Spacer(Modifier.height(14.dp))
             Caption("HOME WALLPAPER")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,7 +281,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
         SettingsGroup {
             Caption("NAVIGATION")
@@ -296,25 +293,21 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
             }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         SettingsGroup {
-            Caption("FOCUS DESIGN")
-            Spacer(Modifier.height(8.dp))
             val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
-            LibraryTabs(listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
+            SettingsChoices("Focus design", listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
                 vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
             }
-            Spacer(Modifier.height(20.dp))
-            Caption("TIME FORMAT")
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(14.dp))
             val use24HourTime = LocalUse24HourTime.current
-            LibraryTabs(listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
+            SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
                 vm.updateTimeFormat(it == "24-hour")
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
             CalendarHoursSetting()
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         SettingsGroup {
             Caption("INTERACTION")
             Spacer(Modifier.height(8.dp))
@@ -352,7 +345,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     }
                 }
         }
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         SettingsGroup {
             Caption("SAMPLE DATA")
             Spacer(Modifier.height(8.dp))
@@ -394,7 +387,59 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(12.dp), content = content)
+    }
+}
+
+@Composable
+internal fun SettingsRowValue(value: String) {
+    Row(
+        Modifier.background(Accent.copy(alpha = .10f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(value, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Text("›", color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun SettingsChoices(label: String, values: List<String>, selected: String, choose: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { expanded = true },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+        SettingsRowValue(selected)
+    }
+    if (expanded) {
+        SettingsDialog(
+            onDismiss = { expanded = false },
+            heading = label,
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    values.forEach { value ->
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (value == selected) Accent.copy(alpha = .10f) else Color.Transparent)
+                                .appHapticClickable {
+                                    expanded = false
+                                    choose(value)
+                                }
+                                .semantics { this.selected = value == selected }.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(value, Modifier.weight(1f), color = Ink)
+                            if (value == selected) Text("✓", color = Accent)
+                        }
+                    }
+                }
+            }
+        )
     }
 }
 

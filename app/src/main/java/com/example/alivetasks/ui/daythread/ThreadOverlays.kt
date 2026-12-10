@@ -56,3 +56,27 @@ internal fun ThreadFullscreenOverlay(content: @Composable () -> Unit) {
         content()
     }
 }
+
+@Composable
+internal fun SettingsDialog(
+    heading: String,
+    onDismiss: () -> Unit,
+    confirm: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit
+) {
+    val cancel: @Composable () -> Unit = {
+        TextButton(onClick = onDismiss) { Text("Cancel", color = Accent) }
+    }
+    ThreadAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(heading, fontFamily = ManropeFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+        text = content,
+        confirmButton = confirm ?: cancel,
+        dismissButton = if (confirm != null) cancel else null,
+        radius = 20.dp,
+        containerColor = Tile,
+        titleContentColor = Ink,
+        textContentColor = Muted,
+        tonalElevation = 0.dp
+    )
+}

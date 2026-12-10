@@ -3,14 +3,20 @@ package com.example.alivetasks.ui.daythread
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
+import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.LightBackground
+import com.example.alivetasks.ui.theme.LightSurface
 
 internal val Paper: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffeaf0f5)
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else if (LocalHomeGlass.current) Color(0xffeaf0f5) else LightBackground
 
 internal val Ink: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xffe5edf6) else Color(0xff192d45)
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffe5edf6) else ActionNavy
 
 internal val Accent: Color
+    @Composable get() = if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
+
+internal val DefaultProjectColor: Color
     @Composable get() = if (LocalHomeGlass.current) Ink else if (LocalDarkAppearance.current) Color(0xffa6b7ff) else Color(0xff425bc1)
 
 internal val Muted: Color
@@ -25,7 +31,7 @@ internal val Tile: Color
         LocalHomeGlass.current && LocalDarkAppearance.current -> Color.Black.copy(alpha = .27f)
         LocalHomeGlass.current -> Color.White.copy(alpha = .54f)
         LocalDarkAppearance.current -> Color(0xff243244)
-        else -> Color(0xffdce5f0)
+        else -> LightSurface
     }
 
 internal val RailRed: Color
