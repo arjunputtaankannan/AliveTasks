@@ -8,8 +8,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -23,10 +21,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,21 +71,15 @@ internal fun ListScheduleButton(
         val field = checkNotNull(timeField)
         val initial = if (field == "Start") start ?: LocalTime.of(9, 0)
             else end ?: start?.plusMinutes((estimate ?: 30).toLong()) ?: LocalTime.of(9, 30)
-        val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = use24HourTime)
-        ThreadAlertDialog(
-            onDismissRequest = { timeField = null },
-            title = { Text("$field time") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(picker) } },
-            confirmButton = {
-                TextButton(onClick = {
-                    val time = LocalTime.of(picker.hour, picker.minute)
-                    if (field == "Start") start = time else end = time
-                    timeField = null
-                }) { Text("Set time") }
-            },
-            dismissButton = { TextButton(onClick = { timeField = null }) { Text("Cancel") } },
-            containerColor = Paper
-        )
+        ScheduleTimePicker(
+            field = field,
+            initial = initial,
+            use24HourTime = use24HourTime,
+            onDismiss = { timeField = null }
+        ) { time ->
+            if (field == "Start") start = time else end = time
+            timeField = null
+        }
     }
     if (editing && timeField == null) {
         val from = start
@@ -167,73 +155,8 @@ internal fun ListScheduleButton(
                 editing = false
             }) { Text("Done") } },
             dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
-            containerColor = Paper
+            containerColor = Tile,
+            tonalElevation = 0.dp
         )
-    }
-}
-
-
-@Composable
-private fun ScheduleRangeCalendar(
-    month: YearMonth,
-    start: LocalDate,
-    end: LocalDate,
-    changeMonth: (Long) -> Unit,
-    pick: (LocalDate) -> Unit
-) {
-    val first = month.atDay(1)
-    val leading = first.dayOfWeek.value % 7
-    val dayFormat = DateTimeFormatter.ofPattern("EEE, d MMM")
-    val dayDescription = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween) {
-        IconButton(onClick = { changeMonth(-1) }) {
-            Icon(Icons.Outlined.KeyboardArrowLeft, "Previous month", tint = Ink)
-        }
-        Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), color = Ink)
-        IconButton(onClick = { changeMonth(1) }) {
-            Icon(Icons.Outlined.KeyboardArrowRight, "Next month", tint = Ink)
-        }
-    }
-    Text(
-        if (start == end) start.format(dayFormat) else "${start.format(dayFormat)} → ${end.format(dayFormat)}",
-        color = Accent, fontSize = 12.sp
-    )
-    Row(Modifier.fillMaxWidth()) {
-        listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
-            Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.Center) {
-                Text(label, color = Muted, fontSize = 10.sp)
-            }
-        }
-    }
-    repeat(6) { week ->
-        Row(Modifier.fillMaxWidth()) {
-            repeat(7) { weekday ->
-                val number = week * 7 + weekday - leading + 1
-                if (number !in 1..month.lengthOfMonth()) {
-                    Spacer(Modifier.weight(1f).height(33.dp))
-                } else {
-                    val day = month.atDay(number)
-                    val inRange = day in start..end
-                    val endpoint = day == start || day == end
-                    Box(Modifier.weight(1f).height(33.dp)
-                        .appHapticClickable { pick(day) }
-                        .semantics {
-                            contentDescription = day.format(dayDescription)
-                            selected = inRange
-                        }, contentAlignment = Alignment.Center) {
-                        if (inRange && start != end) {
-                            Box(Modifier.fillMaxWidth().height(26.dp).background(Accent.copy(alpha = 0.16f)))
-                        }
-                        Box(Modifier.size(28.dp).background(
-                            if (endpoint) ActionFill else androidx.compose.ui.graphics.Color.Transparent,
-                            androidx.compose.foundation.shape.CircleShape
-                        ), contentAlignment = Alignment.Center) {
-                            Text(number.toString(), color = if (endpoint) ActionLabel else Ink, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
