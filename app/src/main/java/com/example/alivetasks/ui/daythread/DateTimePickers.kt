@@ -306,8 +306,8 @@ internal fun ScheduleTimePicker(
                         timeSelectorSelectedContentColor = ActionLabel,
                         timeSelectorUnselectedContainerColor = Paper,
                         timeSelectorUnselectedContentColor = Ink,
-                        periodSelectorSelectedContainerColor = ActionFill,
-                        periodSelectorSelectedContentColor = ActionLabel,
+                        periodSelectorSelectedContainerColor = Accent.copy(alpha = .16f),
+                        periodSelectorSelectedContentColor = Ink,
                         periodSelectorUnselectedContainerColor = Paper,
                         periodSelectorUnselectedContentColor = Ink,
                         periodSelectorBorderColor = FBorder
