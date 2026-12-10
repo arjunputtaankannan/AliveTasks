@@ -49,7 +49,7 @@ import com.example.alivetasks.ui.daythread.Tile
 import com.example.alivetasks.ui.daythread.EmojiIcon
 import com.example.alivetasks.ui.daythread.savedHabitVector
 import com.example.alivetasks.ui.icons.ProjectIcons
-import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.ui.daythread.ThreadFullscreenOverlay
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,8 +66,7 @@ class PinItemShortcutActivity : PinnedItemPickerActivity() {
             return
         }
         setContent {
-            val theme by settingsRepository.themePreferenceFlow.collectAsStateWithLifecycle()
-            AliveTasksTheme(themePreferenceString = theme) { Picker() }
+            WidgetPickerTheme(settingsRepository) { Picker() }
         }
     }
 
@@ -116,7 +115,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
             val term = query.trim()
             entries.orEmpty().filter { it.title.contains(term, true) || it.context?.contains(term, true) == true }
         }
-        Surface(Modifier.fillMaxSize(), color = Paper) {
+        ThreadFullscreenOverlay {
             Column(
                 Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                     .padding(horizontal = 26.dp, vertical = 8.dp),

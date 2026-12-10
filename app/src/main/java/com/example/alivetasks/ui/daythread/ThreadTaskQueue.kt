@@ -126,7 +126,7 @@ private fun <T> QueueMenu(label: String, options: List<Pair<T, String>>, selecti
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Paper) {
+        ThreadDropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Paper) {
             options.forEach { (value, name) ->
                 DropdownMenuItem(
                     text = { Text(if (value == selection) "✓ $name" else name, color = Ink, fontFamily = ManropeFamily) },

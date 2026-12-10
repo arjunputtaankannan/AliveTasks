@@ -227,7 +227,7 @@ internal fun FixedDayTimeline(
         }
     }
     if (editing) draft?.let { range ->
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { if (!saving) editing = false },
             title = { Text("Schedule task") },
             text = {

@@ -60,9 +60,9 @@ internal fun EmojiIconButton(value: String?, label: String, enabled: Boolean = t
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             dragHandle = null,
             shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            containerColor = Paper
+            containerColor = if (LocalHomeGlass.current) androidx.compose.ui.graphics.Color.Transparent else Paper
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Column(Modifier.fillMaxWidth().threadGlassOverlay(24.dp, Paper).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Choose an icon", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
                     if (value != null) HapticTextButton(onClick = { onChange(null); open = false }) {

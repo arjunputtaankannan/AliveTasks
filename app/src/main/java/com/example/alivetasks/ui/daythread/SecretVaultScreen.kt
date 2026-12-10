@@ -46,6 +46,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -67,6 +68,7 @@ import com.example.alivetasks.data.crypto.SecretKind
 import com.example.alivetasks.data.crypto.SecretVaultAccess
 import com.example.alivetasks.data.crypto.SecretVaultStore
 import com.example.alivetasks.data.crypto.VaultSecret
+import com.example.alivetasks.widget.HomeScreenShortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -101,6 +103,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val canPinShortcut = remember(context) { HomeScreenShortcuts.canPinVault(context) }
     var entries by remember { mutableStateOf<List<VaultSecret>?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
@@ -373,7 +376,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         item != null || unlockOptions -> "← VAULT"
         else -> "← DAY THREAD"
     }
-    Box(Modifier.fillMaxSize().background(Paper).statusBarsPadding().navigationBarsPadding().imePadding()) {
+    Box(Modifier.fillMaxSize().background(if (LocalHomeGlass.current) Color.Transparent else Paper).statusBarsPadding().navigationBarsPadding().imePadding()) {
         key(values != null, selected, editing, unlockOptions) {
             val scroll = rememberScrollState()
             Column(Modifier.fillMaxSize().padding(horizontal = 26.dp)) {
@@ -382,6 +385,13 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                     ThemedBackButton(backLabel, onClick = { if (!busy) returnFromPage() })
                     if (values != null) Row(verticalAlignment = Alignment.CenterVertically) {
                         if (vaultHome) {
+                            if (canPinShortcut) {
+                                VaultIconAction(Icons.Outlined.PushPin, "Add home screen shortcut", enabled = !busy) {
+                                    if (!HomeScreenShortcuts.pinSecretVault(context)) {
+                                        scope.launch { snackbar.showSnackbar("Could not add shortcut", duration = SnackbarDuration.Short) }
+                                    }
+                                }
+                            }
                             VaultIconAction(Icons.Outlined.Settings, "Unlock options", enabled = !busy) {
                                 error = null
                                 unlockOptions = true
@@ -411,7 +421,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                                 Caption("LOCKED")
                                 DayThreadHeading("Secret vault")
                             }
-                            Surface(color = Tile, shape = VaultShape) {
+                            ThreadGlassPanel(16.dp) {
                                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.Lock, null, tint = Accent, modifier = Modifier.size(19.dp))
@@ -436,7 +446,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                         }
                         unlockOptions -> {
                             DayThreadHeading("Unlock options")
-                            Surface(color = Tile, shape = VaultShape) {
+                            ThreadGlassPanel(16.dp) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Caption("VAULT PIN")
                                     BodyCaption("Your separate PIN is always available.")
@@ -492,10 +502,11 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             if (vaultHome) {
                 FloatingActionButton(
                     onClick = rememberAppHapticAction { error = null; editing = true },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp),
-                    shape = CircleShape,
-                    containerColor = Ink.copy(alpha = 0.60f),
-                    contentColor = OnFilled,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)
+                        .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(17.dp, Paper) else Modifier),
+                    shape = if (LocalHomeGlass.current) RoundedCornerShape(17.dp) else CircleShape,
+                    containerColor = overlayContainerColor(Ink.copy(alpha = 0.60f)),
+                    contentColor = if (LocalHomeGlass.current) Ink else OnFilled,
                     elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
                 ) {
                     Icon(Icons.Outlined.Add, "Add secret", modifier = Modifier.size(25.dp))
@@ -506,7 +517,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = if (vaultHome) 82.dp else 12.dp))
     }
     if (confirmingDelete && item != null && values != null) {
-        AlertDialog(onDismissRequest = { confirmingDelete = false }, containerColor = Paper,
+        ThreadAlertDialog(onDismissRequest = { confirmingDelete = false }, containerColor = Paper,
             title = { Text("Delete secret?", color = Ink) },
             text = { BodyCaption("This entry will be permanently removed from your vault.") },
             confirmButton = { TextButton(onClick = {
@@ -595,7 +606,7 @@ private fun SecretVaultList(
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     val (pinned, others) = matches.partition { it.pinned }
     if (matches.isEmpty()) {
-        Surface(color = Tile, shape = VaultShape) {
+        ThreadGlassPanel(16.dp) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(if (entries.isEmpty()) "Your vault is empty" else "No matching secrets", color = Ink, fontFamily = ManropeFamily)
                 BodyCaption(if (entries.isEmpty()) "Add a login, API key, or custom secret." else "Try another name or choose All.")
@@ -676,7 +687,7 @@ private fun SecretVaultDetail(
     }
 
     Caption("SECRET FIELDS")
-    Surface(color = Tile, shape = VaultShape) {
+    ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             item.fields.forEachIndexed { index, field ->
                 val show = index in revealed
@@ -750,7 +761,7 @@ private fun SecretVaultEditor(
             }
             Caption("SECRET FIELDS")
             fields.forEachIndexed { index, field ->
-                Surface(color = Tile, shape = VaultShape) {
+                ThreadGlassPanel(16.dp) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             VaultInput(field.label, { changeField(index, field.copy(label = it)) }, "Field name", singleLine = true,

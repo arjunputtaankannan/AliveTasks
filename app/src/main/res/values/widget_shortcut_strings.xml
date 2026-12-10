@@ -15,6 +15,7 @@
     <string name="shortcut_new_note">New note</string>
     <string name="shortcut_new_project">New project</string>
     <string name="shortcut_new_habit">New habit</string>
+    <string name="shortcut_secret_vault">Secret Vault</string>
     <item name="ic_capture_task" type="mipmap">@drawable/ic_capture_task_glass</item>
     <item name="ic_capture_note" type="mipmap">@drawable/ic_capture_note_glass</item>
     <item name="ic_capture_project" type="mipmap">@drawable/ic_capture_project_glass</item>

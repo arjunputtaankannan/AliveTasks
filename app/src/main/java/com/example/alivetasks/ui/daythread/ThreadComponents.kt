@@ -435,9 +435,9 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
             } }
         }
         Snackbar(
-            modifier = Modifier.border(1.dp, FBorder, shape),
+            modifier = Modifier.threadGlassOverlay(14.dp, Tile).border(1.dp, FBorder, shape),
             shape = shape,
-            containerColor = Tile,
+            containerColor = overlayContainerColor(Tile),
             contentColor = Ink,
             action = action
         ) {
@@ -468,7 +468,12 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
     )
     val scheme = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) darkColorScheme(primary = Accent, onPrimary = Paper, surface = Paper, background = Paper, onBackground = Ink, onSurface = Ink, surfaceVariant = Tile, onSurfaceVariant = Muted, outline = Muted, error = RailRed) else lightColorScheme(primary = Accent, onSurface = Ink,
         surface = Paper, background = Paper, onBackground = Ink, outline = Muted)
-    MaterialTheme(colorScheme = scheme, typography = typography) {
+    val controls = if (LocalHomeGlass.current) scheme.copy(
+        primary = Ink, onPrimary = OnFilled, secondary = Ink, onSecondary = OnFilled,
+        primaryContainer = Paper, onPrimaryContainer = Ink,
+        secondaryContainer = Paper, onSecondaryContainer = Ink
+    ) else scheme
+    MaterialTheme(colorScheme = controls, typography = typography) {
         CompositionLocalProvider(
             LocalContentColor provides Ink,
             LocalThreadFeedback provides feedback,

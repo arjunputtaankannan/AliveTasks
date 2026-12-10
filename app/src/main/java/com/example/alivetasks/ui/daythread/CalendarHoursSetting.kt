@@ -31,7 +31,7 @@ internal fun CalendarHoursSetting() {
         val last = endInput.toIntOrNull()
         val valid = first != null && last != null && first in 0..23 && last in 1..24 && first < last
         val keyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { editing = false },
             title = { Text("Calendar hours") },
             text = {

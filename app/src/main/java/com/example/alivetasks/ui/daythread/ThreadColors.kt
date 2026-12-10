@@ -11,7 +11,7 @@ internal val Ink: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xffe5edf6) else Color(0xff192d45)
 
 internal val Accent: Color
-    @Composable get() = if (LocalDarkAppearance.current) Color(0xffa6b7ff) else Color(0xff425bc1)
+    @Composable get() = if (LocalHomeGlass.current) Ink else if (LocalDarkAppearance.current) Color(0xffa6b7ff) else Color(0xff425bc1)
 
 internal val Muted: Color
     @Composable get() = when {

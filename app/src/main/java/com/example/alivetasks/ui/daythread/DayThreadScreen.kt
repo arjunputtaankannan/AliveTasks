@@ -180,8 +180,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                 properties = DialogProperties(usePlatformDefaultWidth = false)
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(24.dp), color = Paper, tonalElevation = 6.dp
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).threadGlassOverlay(24.dp, Paper),
+                    shape = RoundedCornerShape(24.dp), color = overlayContainerColor(Paper), tonalElevation = 6.dp
                 ) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp)) {
@@ -415,7 +415,13 @@ internal fun DayThreadScreen(
     }
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
-    var stack by rememberSaveable { mutableStateOf(arrayListOf("Day thread")) }
+    var stack by rememberSaveable {
+        mutableStateOf(
+            if (externalAction == com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT) {
+                arrayListOf("Day thread", "Secret vault")
+            } else arrayListOf("Day thread")
+        )
+    }
     var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
     var libraryTapCount by remember { mutableIntStateOf(0) }
     var lastLibraryTap by remember { mutableLongStateOf(0L) }
@@ -425,11 +431,12 @@ internal fun DayThreadScreen(
     val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val kind = screen.substringBefore("/")
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
-    val glassHome = kind == "Day thread" &&
-        themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
-    val glassOverWallpaper = glassHome && wallpaper != null
-    val homeDarkAppearance = glassOverWallpaper || (systemDarkAppearance && !glassHome)
-    if (glassHome) {
+    val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
+    val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
+    val image = rememberWallpaper(wallpaper.takeIf { glassTheme || kind == "Day thread" })
+    val glassOverWallpaper = glassTheme && useDarkGlass(image, opacity)
+    val pageDarkAppearance = glassOverWallpaper || (systemDarkAppearance && !glassTheme)
+    if (glassTheme) {
         val view = androidx.compose.ui.platform.LocalView.current
         val window = (context as android.app.Activity).window
         DisposableEffect(window, view, systemDarkAppearance) {
@@ -482,6 +489,16 @@ internal fun DayThreadScreen(
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_PROJECT -> visit("Create project")
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_HABIT -> addingHabit = true
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE -> visit("Notes")
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT -> {
+                libraryPanelOpen = false
+                libraryTapCount = 0
+                creationTray = null
+                sheet = ""
+                addingHabit = false
+                quickCapture = false
+                shortcutQuickAdd = false
+                stack = arrayListOf("Day thread", "Secret vault")
+            }
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_QUICK_ADD -> {
                 libraryPanelOpen = false
                 shortcutQuickAdd = true
@@ -601,6 +618,12 @@ internal fun DayThreadScreen(
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
+    CompositionLocalProvider(
+        LocalHomeGlass provides glassTheme,
+        LocalGlassWallpaper provides image,
+        LocalWallpaperOpacity provides opacity,
+        com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
+    ) {
     ThreadTheme(feedback = showFeedback) {
         ThemedDatePickerHost {
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
@@ -615,7 +638,8 @@ internal fun DayThreadScreen(
             else -> null
         }
         val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().dayHomeBackground()) {
+        if (glassTheme || kind == "Day thread") HomeWallpaper(image, glassTheme, systemDarkAppearance)
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
             val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current
@@ -703,12 +727,7 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
-            CompositionLocalProvider(
-                LocalHomeGlass provides glassHome,
-                com.example.alivetasks.ui.theme.LocalDarkAppearance provides homeDarkAppearance
-            ) {
-            if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize().dayHomeBackground()) {
-                if (kind == "Day thread") HomeWallpaper(wallpaper, glassHome, systemDarkAppearance)
+            if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
@@ -836,7 +855,7 @@ internal fun DayThreadScreen(
                                 }
                             }
                             val toolbar: @Composable () -> Unit = {
-                                Column(Modifier.fillMaxWidth().background(if (glassHome) Color.Transparent else Paper)) {
+                                Column(Modifier.fillMaxWidth().background(if (glassTheme) Color.Transparent else Paper)) {
                                     val showPlan = !isPast && !allComplete
                                     val toolbarPadding = if (showPlan) 14.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
@@ -901,7 +920,7 @@ internal fun DayThreadScreen(
                                     Spacer(Modifier.height(10.dp))
                                 }
                             }
-                            if (glassHome) item { toolbar() }
+                            if (glassTheme) item { toolbar() }
                             else stickyHeader { toolbar() }
                             if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
@@ -1156,12 +1175,7 @@ internal fun DayThreadScreen(
                 )
             }
         }
-        }
         if (showDock) {
-            CompositionLocalProvider(
-                LocalHomeGlass provides glassHome,
-                com.example.alivetasks.ui.theme.LocalDarkAppearance provides homeDarkAppearance
-            ) {
             FloatingDayNav(
                 route = kind,
                 onSelect = { destination ->
@@ -1185,7 +1199,6 @@ internal fun DayThreadScreen(
                 },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
             )
-        }
         }
         }
         }
@@ -1245,9 +1258,9 @@ internal fun DayThreadScreen(
                 dismiss = { quickCapture = false }
             )
         }
-        habitAwaitingHistoryConfirmation?.let { habit ->
+        habitAwaitingHistoryConfirmation?.takeUnless { kind == "Secret vault" }?.let { habit ->
             val checked = selectedDay.toString() in plan.history(habit)
-            AlertDialog(
+            ThreadAlertDialog(
                 onDismissRequest = { habitAwaitingHistoryConfirmation = null },
                 title = { Text("Edit past check-in?") },
                 text = { Text("Change ${habit.name} for ${selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}?") },
@@ -1261,8 +1274,8 @@ internal fun DayThreadScreen(
                 dismissButton = { HapticTextButton(onClick = { habitAwaitingHistoryConfirmation = null }) { Text("Cancel") } }
             )
         }
-        shareAwaitingConfirmation?.let { share ->
-            AlertDialog(
+        shareAwaitingConfirmation?.takeUnless { kind == "Secret vault" }?.let { share ->
+            ThreadAlertDialog(
                 onDismissRequest = { shareAwaitingConfirmation = null },
                 title = { Text(share.title.orEmpty().ifBlank { "Save shared text?" }) },
                 text = { Text(share.text) },
@@ -1275,6 +1288,7 @@ internal fun DayThreadScreen(
                 dismissButton = { HapticTextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
             )
         }
+    }
     }
 }
 

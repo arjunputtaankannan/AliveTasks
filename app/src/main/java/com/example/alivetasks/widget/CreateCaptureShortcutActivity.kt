@@ -15,9 +15,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.R
-import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.ui.daythread.ThreadAlertDialog
+import com.example.alivetasks.data.repository.SettingsRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class CreateCaptureShortcutActivity : ComponentActivity() {
+    @Inject lateinit var settingsRepository: SettingsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (intent.action != Intent.ACTION_CREATE_SHORTCUT && intent.action != AppWidgetManager.ACTION_APPWIDGET_CONFIGURE) {
@@ -25,9 +31,9 @@ class CreateCaptureShortcutActivity : ComponentActivity() {
             return
         }
         setContent {
-            AliveTasksTheme {
+            WidgetPickerTheme(settingsRepository) {
                 var error by remember { mutableStateOf(false) }
-                AlertDialog(
+                ThreadAlertDialog(
                     onDismissRequest = ::finish,
                     title = { Text(stringResource(R.string.widget_quick_add)) },
                     text = {

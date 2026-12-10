@@ -350,6 +350,9 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    val wallpaperOpacity = settingsRepository.wallpaperOpacity
+    fun updateWallpaperOpacity(value: Float) = settingsRepository.updateWallpaperOpacity(value)
+    fun saveWallpaperOpacity() = settingsRepository.saveWallpaperOpacity()
     val homeWallpaper = settingsRepository.homeWallpaper
     fun updateHomeWallpaper(uri: String?) = settingsRepository.updateHomeWallpaper(uri)
 

@@ -12,7 +12,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 // Coordinates are in dp so the bevel has the same depth in the picker and on the launcher.
-internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false, cornerOverrideDp: Float? = null, balanceReflection: Boolean = false): Bitmap {
+internal fun glassSurface(context: Context, width: Int, height: Int, position: Float, whiteShade: Boolean, forLauncher: Boolean = false, cornerOverrideDp: Float? = null, balanceReflection: Boolean = false, shortcutRim: Boolean = false): Bitmap {
     val scale = 2
     val bitmap = Bitmap.createBitmap(width * scale, height * scale, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -49,7 +49,7 @@ internal fun glassSurface(context: Context, width: Int, height: Int, position: F
 
     // Opposed reflections follow the rounded bevel and die out before reaching
     // the center. Rougher glass spreads a weaker reflection over a wider area.
-    val depth = min(radius, 6f + 5f * frost)
+    val depth = min(radius, if (shortcutRim) 2f else 6f + 5f * frost)
     val steps = (depth * scale).toInt().coerceAtLeast(1)
     paint.color = Color.WHITE
     paint.style = Paint.Style.STROKE
@@ -73,6 +73,13 @@ internal fun glassSurface(context: Context, width: Int, height: Int, position: F
             floatArrayOf(0f, 0.39f, 0.69f, 1f), Shader.TileMode.CLAMP)
         val r = (radius - inset).coerceAtLeast(0f)
         canvas.drawRoundRect(inset, inset, w - inset, h - inset, r, r, paint)
+    }
+    if (shortcutRim) {
+        paint.shader = null
+        paint.color = Color.argb(42, 255, 255, 255)
+        paint.strokeWidth = 0.6f
+        val inset = paint.strokeWidth / 2
+        canvas.drawRoundRect(inset, inset, w - inset, h - inset, radius - inset, radius - inset, paint)
     }
     return bitmap
 }

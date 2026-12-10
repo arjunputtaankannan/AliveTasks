@@ -1,5 +1,7 @@
 package com.example.alivetasks.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutManager
@@ -27,6 +29,7 @@ internal object HomeScreenShortcuts {
     const val ACTION_OPEN_ITEM = "com.example.alivetasks.widget.ACTION_OPEN_ITEM"
     const val EXTRA_ITEM_TYPE = "com.example.alivetasks.widget.EXTRA_ITEM_TYPE"
     const val EXTRA_ITEM_ID = "com.example.alivetasks.widget.EXTRA_ITEM_ID"
+    const val ACTION_OPEN_SECRET_VAULT = "com.example.alivetasks.widget.ACTION_OPEN_SECRET_VAULT"
     const val ACTION_OPEN_NOTE = "com.example.alivetasks.widget.ACTION_OPEN_NOTE"
     const val EXTRA_NOTE_ID = "com.example.alivetasks.widget.EXTRA_NOTE_ID"
 
@@ -67,13 +70,40 @@ internal object HomeScreenShortcuts {
     fun refreshCaptureArtwork(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val prefs = context.getSharedPreferences("home_screen_shortcuts", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("capture_artwork_widget_glass_v23", false)) return
+        if (prefs.getBoolean("capture_artwork_vault_glass_v1", false)) return
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         val pinned = manager.pinnedShortcuts.mapTo(hashSetOf()) { it.id }
-        val updates = Capture.entries.filter { it.shortcutId() in pinned }.map { captureShortcut(context, it) }
+        val updates = Capture.entries.filter { it.shortcutId() in pinned }.map { captureShortcut(context, it) } +
+            listOfNotNull(if ("secret-vault-home" in pinned) vaultShortcut(context) else null)
         if (updates.isEmpty() || ShortcutManagerCompat.updateShortcuts(context, updates)) {
-            prefs.edit().putBoolean("capture_artwork_widget_glass_v23", true).apply()
+            prefs.edit().putBoolean("capture_artwork_vault_glass_v1", true).apply()
         }
+    }
+
+    fun canPinVault(context: Context): Boolean =
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported) ||
+            isSupported(context)
+
+    fun pinSecretVault(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.isRequestPinAppWidgetSupported) {
+            return manager.requestPinAppWidget(ComponentName(context, GlassVaultWidget::class.java), null, null)
+        }
+        return request(context, vaultShortcut(context))
+    }
+
+    private fun vaultShortcut(context: Context): ShortcutInfoCompat {
+        val icon = GlassShortcutWidget.shortcutGlass(context)
+        context.getDrawable(R.drawable.ic_widget_vault)?.apply {
+            val inset = icon.width / 5
+            setBounds(inset, inset, icon.width - inset, icon.height - inset)
+            draw(Canvas(icon))
+        }
+        return ShortcutInfoCompat.Builder(context, "secret-vault-home")
+            .setShortLabel(context.getString(R.string.shortcut_secret_vault))
+            .setIcon(IconCompat.createWithBitmap(icon))
+            .setIntent(widgetIntent(context, ACTION_OPEN_SECRET_VAULT))
+            .build()
     }
 
     fun pin(context: Context, note: Note): Boolean = request(context, noteShortcut(

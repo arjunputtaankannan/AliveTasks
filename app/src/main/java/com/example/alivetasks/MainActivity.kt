@@ -78,7 +78,8 @@ class MainActivity : ComponentActivity() {
             HomeScreenShortcuts.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> HomeScreenShortcuts.ACTION_START_FOCUS
             HomeScreenShortcuts.ACTION_ADD_PROJECT,
             HomeScreenShortcuts.ACTION_ADD_HABIT,
-            HomeScreenShortcuts.ACTION_QUICK_ADD -> intent.action
+            HomeScreenShortcuts.ACTION_QUICK_ADD,
+            HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT -> intent.action
             HomeScreenShortcuts.ACTION_OPEN_ITEM -> {
                 val type = HomeScreenShortcuts.Capture.entries.firstOrNull {
                     it.name == intent.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_TYPE)

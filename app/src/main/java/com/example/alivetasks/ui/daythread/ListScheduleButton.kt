@@ -78,7 +78,7 @@ internal fun ListScheduleButton(
         val initial = if (field == "Start") start ?: LocalTime.of(9, 0)
             else end ?: start?.plusMinutes((estimate ?: 30).toLong()) ?: LocalTime.of(9, 30)
         val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = use24HourTime)
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { timeField = null },
             title = { Text("$field time") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(picker) } },
@@ -98,7 +98,7 @@ internal fun ListScheduleButton(
         val until = end
         val minutes = if (from != null && until != null) Duration.between(date.atTime(from), endDate.atTime(until)).toMinutes() else null
         val valid = endDate >= date && ((from == null && until == null) || (minutes != null && minutes >= MinTaskDuration))
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { editing = false },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -146,7 +146,7 @@ internal fun ListScheduleButton(
                             Text(if (repeat == RecurrenceHelper.NONE) "Repeat" else "Repeat · ${RecurrenceHelper.getLabel(repeat)}",
                                 color = Ink)
                         }
-                        DropdownMenu(expanded = repeatMenu, onDismissRequest = { repeatMenu = false }) {
+                        ThreadDropdownMenu(expanded = repeatMenu, onDismissRequest = { repeatMenu = false }) {
                             RecurrenceHelper.ALL_RULES.forEach { (rule, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = { repeat = rule; repeatMenu = false })
                             }

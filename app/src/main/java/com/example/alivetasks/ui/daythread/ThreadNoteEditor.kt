@@ -164,7 +164,7 @@ private fun VaultPinDialog(
         action == VaultAction.RemoveLock -> "Remove note lock"
         else -> "Unlock note"
     }
-    AlertDialog(
+    ThreadAlertDialog(
         onDismissRequest = dismiss, containerColor = Paper, title = { Text(label) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -439,7 +439,7 @@ internal fun NoteDraftScreen(
         Button(enabled = canSave, modifier = Modifier.fillMaxWidth(), onClick = saveNote) { Text(saveLabel) }
     }
 
-    if (confirmExit) AlertDialog(
+    if (confirmExit) ThreadAlertDialog(
         onDismissRequest = { confirmExit = false }, containerColor = Paper,
         title = { Text("Discard unsaved changes?") },
         confirmButton = { TextButton(onClick = back) { Text("Discard") } },
@@ -463,7 +463,7 @@ internal fun NoteDraftScreen(
     }
     if (showLink) {
         var url by remember { mutableStateOf("") }
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { showLink = false }, containerColor = Paper, title = { Text("Insert link") },
             text = { OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true) },
             confirmButton = {

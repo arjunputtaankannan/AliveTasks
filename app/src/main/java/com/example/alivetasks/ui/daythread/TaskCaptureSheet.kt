@@ -144,7 +144,7 @@ internal fun TaskCaptureSheet(
                     HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
                         Icon(Icons.Outlined.Flag, "Task priority", tint = if (priority == "Medium") Muted else Accent)
                     }
-                    DropdownMenu(expanded = priorityMenu, onDismissRequest = { priorityMenu = false }) {
+                    ThreadDropdownMenu(expanded = priorityMenu, onDismissRequest = { priorityMenu = false }) {
                         listOf("Low", "Medium", "High").forEach { option ->
                             HapticDropdownMenuItem(text = { Text("$option priority") }, onClick = {
                                 priority = option

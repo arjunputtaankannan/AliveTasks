@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 import com.example.alivetasks.ui.daythread.Ink
 import com.example.alivetasks.ui.daythread.Paper
 import com.example.alivetasks.ui.daythread.Tile
-import com.example.alivetasks.ui.theme.AliveTasksTheme
+import com.example.alivetasks.ui.daythread.ThreadFullscreenOverlay
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 
 @AndroidEntryPoint
@@ -71,15 +71,14 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
             return
         }
         setContent {
-            val theme by settingsRepository.themePreferenceFlow.collectAsStateWithLifecycle()
-            AliveTasksTheme(themePreferenceString = theme) {
+            WidgetPickerTheme(settingsRepository) {
                 if (!setupReady) {
-                    Surface(Modifier.fillMaxSize(), color = Paper) {
+                    ThreadFullscreenOverlay {
                         Column(Modifier.safeDrawingPadding().padding(horizontal = 26.dp, vertical = 8.dp)) {
                             WidgetSetupHeading("Widget setup", ::finish)
                         }
                     }
-                    return@AliveTasksTheme
+                    return@WidgetPickerTheme
                 }
                 val controls: @Composable () -> Unit = {
                     AppearancePicker(
@@ -91,7 +90,7 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
                     )
                 }
                 if (taskList) {
-                    Surface(Modifier.fillMaxSize(), color = Paper) {
+                    ThreadFullscreenOverlay {
                         Column(Modifier.safeDrawingPadding().padding(horizontal = 26.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),

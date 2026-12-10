@@ -80,6 +80,17 @@ class SettingsRepository @Inject constructor(
     private val _homeWallpaper = MutableStateFlow(prefs.getString("home_wallpaper", null))
     val homeWallpaper = _homeWallpaper.asStateFlow()
 
+    private val _wallpaperOpacity = MutableStateFlow(prefs.getFloat("wallpaper_opacity", 1f).coerceIn(0f, 1f))
+    val wallpaperOpacity = _wallpaperOpacity.asStateFlow()
+
+    fun updateWallpaperOpacity(value: Float) {
+        _wallpaperOpacity.value = value.coerceIn(0f, 1f)
+    }
+
+    fun saveWallpaperOpacity() {
+        prefs.edit().putFloat("wallpaper_opacity", _wallpaperOpacity.value).apply()
+    }
+
     fun updateHomeWallpaper(uri: String?) {
         prefs.edit().putString("home_wallpaper", uri).apply()
         _homeWallpaper.value = uri

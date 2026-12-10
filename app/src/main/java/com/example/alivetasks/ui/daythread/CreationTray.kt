@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -25,10 +26,12 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CreationTray(state: SheetState, dismiss: () -> Unit, growToStatusBar: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    val glass = LocalHomeGlass.current
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = state, dragHandle = null,
         modifier = if (growToStatusBar) Modifier.statusBarsPadding() else Modifier,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), containerColor = Paper, contentColor = Ink) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 16.dp),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = if (glass) Color.Transparent else Paper, contentColor = Ink) {
+        Column(Modifier.fillMaxWidth().threadGlassOverlay(24.dp, Paper).padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 16.dp),
             content = content)
     }
 }

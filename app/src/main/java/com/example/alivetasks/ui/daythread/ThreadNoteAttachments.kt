@@ -92,7 +92,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
         }
     }
     if (showViewer && loaded != null) NoteImageViewer(label, loaded) { showViewer = false }
-    if (showMissing) AlertDialog(
+    if (showMissing) ThreadAlertDialog(
         onDismissRequest = { showMissing = false }, containerColor = Paper, title = { Text("Image unavailable") },
         text = {
             val reason = if (load == ImageLoad.PermissionDenied) "Android no longer grants access to this image."
@@ -135,7 +135,7 @@ private fun NoteImageViewer(label: String, image: ImageBitmap, close: () -> Unit
         offset = if (scale > 1f) offset + pan else Offset.Zero
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = Paper) {
+        ThreadFullscreenOverlay {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.weight(1f), color = Ink)

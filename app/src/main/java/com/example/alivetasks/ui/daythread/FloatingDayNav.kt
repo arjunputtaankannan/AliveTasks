@@ -234,13 +234,14 @@ internal fun HomeRadialAdd(
             val selected = choice == highlighted
             Surface(
                 modifier = Modifier.align(Alignment.Center)
-                    .offset(HomeAddRadius * choice.x, HomeAddRadius * choice.y).size(HomeAddTarget),
+                    .offset(HomeAddRadius * choice.x, HomeAddRadius * choice.y).size(HomeAddTarget)
+                    .then(if (glass && !selected) Modifier.threadGlassOverlay(13.dp, Paper) else Modifier),
                 shape = RoundedCornerShape(13.dp),
-                color = if (selected) Accent else Ink,
+                color = if (selected) Accent else overlayContainerColor(Ink),
                 shadowElevation = 4.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (selected) Paper else OnFilled,
+                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (selected) Paper else if (glass) Ink else OnFilled,
                         modifier = Modifier.size(21.dp))
                 }
             }
@@ -257,10 +258,15 @@ internal fun SolidPlusButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Add,
     onClick: () -> Unit
 ) {
-    Surface(modifier = modifier, color = Ink, shape = if (roundedSquare) RoundedCornerShape(17.dp) else CircleShape) {
+    val glass = LocalHomeGlass.current
+    Surface(
+        modifier = if (glass) modifier.dayHomeGlass(17.dp, Paper) else modifier,
+        color = if (glass) Color.Transparent else Ink,
+        shape = if (glass || roundedSquare) RoundedCornerShape(17.dp) else CircleShape
+    ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = OnFilled, modifier = Modifier.size(26.dp))
+            Icon(icon, label, tint = if (glass) Ink else OnFilled, modifier = Modifier.size(26.dp))
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
+import kotlin.math.roundToInt
 import com.example.alivetasks.widget.HomeScreenShortcuts
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -189,8 +190,10 @@ internal fun LibraryQuickPanel(
                 alpha = fraction
                 translationY = -8.dp.toPx() * (1f - fraction)
             }
-            .clickable(interactionSource = null, indication = null) {},
-        color = Paper,
+            .clickable(interactionSource = null, indication = null) {}
+            .then(if (LocalHomeGlass.current) Modifier.background(Paper.copy(alpha = .67f), panelShape)
+                .dayHomeGlass(22.dp, Paper) else Modifier),
+        color = if (LocalHomeGlass.current) Color.Transparent else Paper,
         shape = panelShape
     ) {
         Column(
@@ -255,29 +258,38 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text("Make the app feel right for you.", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
         Spacer(Modifier.height(24.dp))
-        val appearance by vm.themePreference.collectAsStateWithLifecycle()
-        Caption("THEME")
-        Spacer(Modifier.height(8.dp))
-        LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
+        SettingsGroup {
+            val appearance by vm.themePreference.collectAsStateWithLifecycle()
+            Caption("THEME")
+            Spacer(Modifier.height(8.dp))
+            LibraryTabs(com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
+            Spacer(Modifier.height(20.dp))
+            Caption("HOME WALLPAPER")
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
+                    Text(if (wallpaper == null) "Choose wallpaper" else "Change wallpaper")
+                }
+                if (wallpaper != null) TextButton(onClick = {
+                    vm.updateHomeWallpaper(null)
+                    wallpaperError = false
+                }) { Text("Remove") }
+            }
+            if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
+            if (wallpaper != null) {
+                val opacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
+                Text("Wallpaper opacity  ${(opacity * 100).roundToInt()}%", color = Ink)
+                Slider(value = opacity, onValueChange = vm::updateWallpaperOpacity,
+                    onValueChangeFinished = vm::saveWallpaperOpacity,
+                    modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
+            }
+        }
         Spacer(Modifier.height(20.dp))
         val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
-        Caption("HOME WALLPAPER")
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
-                Text(if (wallpaper == null) "Choose wallpaper" else "Change wallpaper")
-            }
-            if (wallpaper != null) TextButton(onClick = {
-                vm.updateHomeWallpaper(null)
-                wallpaperError = false
-            }) { Text("Remove") }
-        }
-        if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.height(20.dp))
-        Caption("NAVIGATION")
-        Spacer(Modifier.height(8.dp))
-        Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        SettingsGroup {
+            Caption("NAVIGATION")
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Floating bottom navigation", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 Switch(checked = floatingNavEnabled, onCheckedChange = vm::updateFloatingNav,
@@ -285,26 +297,27 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             }
         }
         Spacer(Modifier.height(20.dp))
-        Caption("FOCUS DESIGN")
-        Spacer(Modifier.height(8.dp))
-        val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
-        LibraryTabs(listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
-            vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
+        SettingsGroup {
+            Caption("FOCUS DESIGN")
+            Spacer(Modifier.height(8.dp))
+            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
+            LibraryTabs(listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
+                vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
+            }
+            Spacer(Modifier.height(20.dp))
+            Caption("TIME FORMAT")
+            Spacer(Modifier.height(8.dp))
+            val use24HourTime = LocalUse24HourTime.current
+            LibraryTabs(listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
+                vm.updateTimeFormat(it == "24-hour")
+            }
+            Spacer(Modifier.height(20.dp))
+            CalendarHoursSetting()
         }
         Spacer(Modifier.height(20.dp))
-        Caption("TIME FORMAT")
-        Spacer(Modifier.height(8.dp))
-        val use24HourTime = LocalUse24HourTime.current
-        LibraryTabs(listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
-            vm.updateTimeFormat(it == "24-hour")
-        }
-        Spacer(Modifier.height(20.dp))
-        CalendarHoursSetting()
-        Spacer(Modifier.height(20.dp))
-        Caption("INTERACTION")
-        Spacer(Modifier.height(8.dp))
-        Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        SettingsGroup {
+            Caption("INTERACTION")
+            Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(14.dp))
@@ -338,13 +351,11 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         }
                     }
                 }
-            }
         }
         Spacer(Modifier.height(20.dp))
-        Caption("SAMPLE DATA")
-        Spacer(Modifier.height(8.dp))
-        Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SettingsGroup {
+            Caption("SAMPLE DATA")
+            Spacer(Modifier.height(8.dp))
                 Text(
                     "Load 10 projects, 40 linked notes, and 200 tasks. Includes timed plans, inbox items, overdue work, completed past days, today, and upcoming dates.",
                     color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
@@ -376,8 +387,14 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                 sampleWorkspaceMessage?.let { message ->
                     Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
-            }
         }
+    }
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    ThreadGlassPanel(16.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
     }
 }
 
@@ -434,7 +451,7 @@ private fun LazyListScope.libraryCollectionItems(
                     Spacer(Modifier.width(8.dp))
                     Text(projects.find { it.project.id == filters.project }?.project?.name ?: "Project: all ⌄",
                         Modifier.appHapticClickable { projectMenu = true }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
-                DropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
+                ThreadDropdownMenu(expanded = projectMenu, onDismissRequest = { projectMenu = false }) {
                     HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; projectMenu = false })
                     projects.forEach { p -> HapticDropdownMenuItem(text = { Text(p.project.name) }, onClick = { filters.project = p.project.id; projectMenu = false }) }
                 }
@@ -521,7 +538,7 @@ private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter): 
 
 @Composable
 private fun CollectionCard(tint: Color, content: @Composable RowScope.() -> Unit) {
-    Surface(color = Tile, shape = RoundedCornerShape(14.dp)) {
+    ThreadGlassPanel(14.dp) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(tint))
             content()
@@ -640,7 +657,7 @@ private fun ProjectDetailScreen(
     LibraryBack("← PROJECTS", back) {
         Box {
             Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (project.archivedAt == null) "Archive project" else "Restore project") }, onClick = {
                     vm.updateProject(project.copy(archivedAt = if (project.archivedAt == null) System.currentTimeMillis() else null))
                     menu = false
@@ -779,7 +796,7 @@ private fun TaskDetailScreen(
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
             Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (task.deletedAt != null) "Restore task" else "Archive task") }, onClick = {
                     if (task.deletedAt != null) vm.restoreTask(task.id) else vm.deleteTask(task.id)
                     menu = false
@@ -807,7 +824,7 @@ private fun TaskDetailScreen(
     val estimated = scheduledTaskMinutes(task) ?: plan.estimateOrNull(task.id)
     val dateRange = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct().joinToString(" → ", transform = ::shortDate)
     val endLabel = parseThreadTime(task.endTime)?.formatThreadTime(LocalUse24HourTime.current)
-    Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
+    ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
             TaskDetailFact("DATE", dateRange.ifBlank { "Inbox · unscheduled" })
             HorizontalDivider(color = FBorder)
@@ -900,7 +917,7 @@ private fun NoteDetailScreen(
         Box {
             Icon(Icons.Outlined.MoreHoriz, contentDescription = "Note options",
                 tint = Muted, modifier = Modifier.size(44.dp).appHapticClickable { menu = true }.padding(10.dp))
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (note.isEncrypted) "Remove note lock" else "Lock note") }, onClick = {
                     menu = false
                     changeLock()
@@ -1056,7 +1073,7 @@ private fun HabitHistoryScreen(
     Spacer(Modifier.height(10.dp))
     visible.forEach { habit ->
         val dates = plan.history(habit)
-        Surface(color = Tile, shape = RoundedCornerShape(14.dp)) {
+        ThreadGlassPanel(14.dp) {
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).appHapticClickable { selectedHabitId = habit.id; selectedDate = today.toString() }, verticalAlignment = Alignment.CenterVertically) {
                     HabitGlyph(habit.name, habit.emoji, Accent)
@@ -1273,7 +1290,7 @@ private fun TaskDraftScreen(
     Spacer(Modifier.height(14.dp))
     Caption("SCHEDULE")
     Spacer(Modifier.height(6.dp))
-    Surface(color = Tile, shape = RoundedCornerShape(16.dp)) {
+    ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val dates = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
             BodyCaption(dates.ifBlank { "Inbox · unscheduled" })
@@ -1471,7 +1488,7 @@ internal fun NoteBlocks(
                 }
                 NoteBodyKind.BULLET -> Text(noteRichText("•  ${block.text}", Accent, reading.hasDamagedFormatting) { openLink(it) }, color = Ink,
                     fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
-                NoteBodyKind.CODE -> Surface(color = Tile, shape = RoundedCornerShape(5.dp)) {
+                NoteBodyKind.CODE -> ThreadGlassPanel(5.dp) {
                     Text(block.text, Modifier.fillMaxWidth().padding(12.dp), color = Ink,
                         fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
@@ -1503,7 +1520,7 @@ internal fun NoteBlocks(
         val repair = issue.invalid && block?.kind == NoteBodyKind.LINK && replaceTarget != null
         var address by remember(issue) { mutableStateOf(block?.url.orEmpty()) }
         val normalized = noteWebLink(address)
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { linkProblem = null }, containerColor = Paper,
             title = {
                 Text(when {
@@ -1583,7 +1600,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
             if (kind == "Projects") Command(if (filters.targetSort) "Sort: Target" else "Sort: Name") { filters.targetSort = !filters.targetSort }
         }
         if (choosingProject) {
-            androidx.compose.material3.DropdownMenu(expanded = true, onDismissRequest = { choosingProject = false }) {
+            ThreadDropdownMenu(expanded = true, onDismissRequest = { choosingProject = false }) {
                 HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; choosingProject = false })
                 projects.forEach { entry ->
                     HapticDropdownMenuItem(text = { Text(entry.project.name) }, onClick = { filters.project = entry.project.id; choosingProject = false })

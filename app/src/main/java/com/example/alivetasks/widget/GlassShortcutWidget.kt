@@ -15,6 +15,9 @@ import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
 import android.util.Base64
+import android.util.SizeF
+import android.util.TypedValue
+import android.os.Build
 import java.io.ByteArrayOutputStream
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
@@ -90,8 +93,7 @@ open class GlassShortcutWidget : AppWidgetProvider() {
             val label = target.getStringExtra("glass_label")
             target.removeExtra("glass_type")
             target.removeExtra("glass_label")
-            val views = RemoteViews(context.packageName, R.layout.widget_glass_shortcut)
-            views.setImageViewBitmap(R.id.glass_shortcut_background, glassSurface(context, 54, 54, 0f, false, forLauncher = true, cornerOverrideDp = 14f))
+            val views = shortcutViews(context, id, target, label)
             val taskId = target.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_ID)
             val artwork = if (type == HomeScreenShortcuts.Capture.TASK && taskId != null) {
                 val task = AppDatabase.getDatabase(context).taskDao().getTaskByIdDirect(taskId)
@@ -139,12 +141,52 @@ open class GlassShortcutWidget : AppWidgetProvider() {
                     views.setImageViewBitmap(R.id.glass_shortcut_icon, grayscale)
                 }
             }
+            manager.updateAppWidget(id, views.forLauncherCell())
+        }
+
+        internal fun shortcutViews(context: Context, id: Int, target: Intent, label: String?): RemoteViews {
+            val views = RemoteViews(context.packageName, R.layout.widget_glass_shortcut)
+            views.setImageViewBitmap(R.id.glass_shortcut_background, shortcutGlass(context))
             views.setTextViewText(R.id.glass_shortcut_label, label)
             views.setOnClickPendingIntent(R.id.glass_shortcut_root,
                 PendingIntent.getActivity(context, id, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            manager.updateAppWidget(id, views)
+            return views
+        }
+
+        internal fun shortcutGlass(context: Context): Bitmap =
+            glassSurface(context, 54, 54, 0f, false, cornerOverrideDp = 14f, shortcutRim = true)
+    }
+}
+
+class GlassVaultWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val target = HomeScreenShortcuts.widgetIntent(context, HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT)
+        ids.forEach { id ->
+            val views = GlassShortcutWidget.shortcutViews(context, id, target, context.getString(R.string.shortcut_secret_vault))
+            views.setImageViewResource(R.id.glass_shortcut_icon, R.drawable.ic_widget_vault)
+            manager.updateAppWidget(id, views.forLauncherCell())
         }
     }
+}
+
+private fun RemoteViews.forLauncherCell(): RemoteViews {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
+    val dp = TypedValue.COMPLEX_UNIT_DIP
+    val layouts = linkedMapOf(SizeF(54f, 70f) to this)
+    for (edge in listOf(64f, 76f, 90f)) {
+        val labelSp = 10f * edge / 54f
+        val sized = RemoteViews(this).apply {
+            setViewLayoutWidth(R.id.glass_shortcut_tile, edge, dp)
+            setViewLayoutHeight(R.id.glass_shortcut_tile, edge, dp)
+            val glyph = 32f * edge / 54f
+            setViewLayoutWidth(R.id.glass_shortcut_icon, glyph, dp)
+            setViewLayoutHeight(R.id.glass_shortcut_icon, glyph, dp)
+            setViewLayoutMargin(R.id.glass_shortcut_label, RemoteViews.MARGIN_TOP, edge + 3f, dp)
+            setTextViewTextSize(R.id.glass_shortcut_label, TypedValue.COMPLEX_UNIT_SP, labelSp)
+        }
+        layouts[SizeF(edge, edge + 4f + labelSp * 1.4f)] = sized
+    }
+    return RemoteViews(layouts)
 }
 
 class GlassPinItemWidget : GlassShortcutWidget()

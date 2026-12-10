@@ -77,7 +77,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
             if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown) { expanded = !expanded }
     }
     Spacer(Modifier.height(8.dp))
-    if (visible.isNotEmpty()) Surface(color = Tile, shape = RoundedCornerShape(12.dp)) {
+    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             visible.forEachIndexed { index, habit ->
                 if (index > 0) HorizontalDivider(color = Paper)
@@ -322,14 +322,16 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
             }
         } else advance(step)
     }
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = Paper,
+    val glass = LocalHomeGlass.current
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = if (glass) Color.Transparent else Paper,
         // Keep the expanded month tray anchored at one height while paging through months.
         modifier = Modifier.statusBarsPadding().then(if (monthly) Modifier.fillMaxHeight() else Modifier),
-        dragHandle = { Box(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), contentAlignment = Alignment.Center) {
-            BottomSheetDefaults.DragHandle()
-        } },
+        dragHandle = null,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier)) {
+        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier).threadGlassOverlay(28.dp, Paper)) {
+        Box(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), contentAlignment = Alignment.Center) {
+            BottomSheetDefaults.DragHandle()
+        }
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
             .padding(top = if (monthly) 0.dp else 8.dp, bottom = 24.dp),
@@ -423,9 +425,9 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
             }
         }
     }
-    if (confirming) AlertDialog(
+    if (confirming) ThreadAlertDialog(
         onDismissRequest = { confirming = false },
-        shape = RoundedCornerShape(18.dp),
+        radius = 18.dp,
         containerColor = Paper,
         titleContentColor = Ink,
         textContentColor = Muted,
@@ -469,7 +471,7 @@ internal fun FocusDeck(
     }
     custom?.let { input ->
         val validMinutes = input.toIntOrNull()?.takeIf { it in 1..720 }
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { custom = null },
             title = { Text("Custom focus time", color = Ink) },
             text = {
@@ -869,10 +871,12 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             rows.sumOf { focusedMinutes(it.task.id).coerceIn(0, estimates[it.task.id] ?: 0) }
         )
     }.filter { it.minutes > 0 }
+    val glass = LocalHomeGlass.current
+    val sheetColor = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Tile else Color(0xfff5f8fb)
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.statusBarsPadding(),
-        dragHandle = null, containerColor = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Tile else Color(0xfff5f8fb)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 28.dp)) {
+        dragHandle = null, containerColor = if (glass) Color.Transparent else sheetColor) {
+        Column(Modifier.fillMaxWidth().threadGlassOverlay(28.dp, sheetColor).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 28.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (moving) "Choose a task to move" else "Time budget",
                     Modifier.weight(1f), color = Ink, fontSize = 25.sp)
@@ -935,7 +939,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
         var input by rememberSaveable(key) { mutableStateOf((if (key == "capacity") capacity else estimates[key])?.toString().orEmpty()) }
         val minutes = input.toIntOrNull()?.takeIf { it in 1..9999 }
         val invalidMinutes = input.isNotEmpty() && minutes == null
-        AlertDialog(onDismissRequest = { editing = null }, title = { Text(if (key == "capacity") "Edit capacity" else "Task estimate") },
+        ThreadAlertDialog(onDismissRequest = { editing = null }, title = { Text(if (key == "capacity") "Edit capacity" else "Task estimate") },
             text = { OutlinedTextField(input, { input = it.filter(Char::isDigit).take(4) }, singleLine = true, label = { Text("Minutes") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 isError = invalidMinutes,

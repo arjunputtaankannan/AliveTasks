@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.UnfoldMore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -238,7 +237,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
         val limit = selectedStart?.let { 1439 - it.hour * 60 - it.minute } ?: 1439
         val valid = minutes.toIntOrNull()?.takeIf { !startInvalid && it in MinTaskDuration..limit }
         val endPreview = if (valid != null) selectedStart?.plusMinutes(valid.toLong()) else null
-        AlertDialog(
+        ThreadAlertDialog(
             onDismissRequest = { editing = false },
             title = { Text(if (showSchedule) "Task schedule" else "Task duration") },
             text = {

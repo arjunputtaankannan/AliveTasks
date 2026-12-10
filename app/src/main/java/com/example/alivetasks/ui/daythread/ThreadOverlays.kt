@@ -1,0 +1,58 @@
+package com.example.alivetasks.ui.daythread
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun overlayContainerColor(base: Color) = if (LocalHomeGlass.current) Color.Transparent else base
+
+@Composable
+internal fun ThreadAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    radius: Dp = 28.dp,
+    containerColor: Color = AlertDialogDefaults.containerColor,
+    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
+    textContentColor: Color = AlertDialogDefaults.textContentColor,
+    tonalElevation: Dp = AlertDialogDefaults.TonalElevation
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
+        title = title, text = text, modifier = Modifier.threadGlassOverlay(radius, Paper),
+        shape = RoundedCornerShape(radius), containerColor = overlayContainerColor(containerColor),
+        titleContentColor = titleContentColor, textContentColor = textContentColor, tonalElevation = tonalElevation
+    )
+}
+
+@Composable
+internal fun ThreadDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    containerColor: Color = MenuDefaults.containerColor,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    DropdownMenu(
+        expanded = expanded, onDismissRequest = onDismissRequest,
+        modifier = Modifier.threadGlassOverlay(4.dp, Paper),
+        containerColor = overlayContainerColor(containerColor), content = content
+    )
+}
+
+@Composable
+internal fun ThreadFullscreenOverlay(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().dayHomeBackground()) {
+        if (LocalHomeGlass.current) HomeWallpaper(LocalGlassWallpaper.current, glassHome = true, darkAppearance = false)
+        content()
+    }
+}

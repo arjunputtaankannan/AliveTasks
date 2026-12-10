@@ -69,7 +69,7 @@ internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Bool
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         groups.forEach { group ->
             items(group.linked, key = { "${group.type.name}:${it.id}" }) { item ->
-                Surface(Modifier.appHapticClickable(enabled = enabled, onClick = group.open), color = Tile, shape = RoundedCornerShape(10.dp)) {
+                ThreadGlassPanel(10.dp, Modifier.appHapticClickable(enabled = enabled, onClick = group.open)) {
                     Row(Modifier.widthIn(max = 230.dp).heightIn(min = 36.dp).padding(horizontal = 9.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(group.type.icon, "Linked ${group.type.label}", tint = Accent, modifier = Modifier.size(16.dp))
@@ -102,7 +102,7 @@ internal fun CaptureLinkPicker(
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = Paper) {
+        ThreadFullscreenOverlay {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                 .padding(horizontal = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Spacer(Modifier.height(4.dp))
@@ -155,8 +155,7 @@ private fun CaptureChoiceRow(
     label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, choose: () -> Unit
 ) {
     val haptic = rememberAppHapticFeedback()
-    Surface(Modifier.fillMaxWidth().selectable(selected, role = Role.Button, onClick = { haptic(); choose() }),
-        shape = RoundedCornerShape(14.dp), color = Tile) {
+    ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = Role.Button, onClick = { haptic(); choose() })) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
