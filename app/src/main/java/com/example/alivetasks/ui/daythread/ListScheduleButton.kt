@@ -226,10 +226,10 @@ private fun ScheduleRangeCalendar(
                             Box(Modifier.fillMaxWidth().height(26.dp).background(Accent.copy(alpha = 0.16f)))
                         }
                         Box(Modifier.size(28.dp).background(
-                            if (endpoint) Accent else androidx.compose.ui.graphics.Color.Transparent,
+                            if (endpoint) ActionFill else androidx.compose.ui.graphics.Color.Transparent,
                             androidx.compose.foundation.shape.CircleShape
                         ), contentAlignment = Alignment.Center) {
-                            Text(number.toString(), color = if (endpoint) OnFilled else Ink, fontSize = 12.sp)
+                            Text(number.toString(), color = if (endpoint) ActionLabel else Ink, fontSize = 12.sp)
                         }
                     }
                 }

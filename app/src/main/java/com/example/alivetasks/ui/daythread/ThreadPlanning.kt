@@ -368,11 +368,11 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                             return@forEach
                         }
                         val active = cell == date
-                        Column(Modifier.weight(1f).background(if (active) Accent else Tile, RoundedCornerShape(6.dp))
+                        Column(Modifier.weight(1f).background(if (active) ActionFill else Tile, RoundedCornerShape(6.dp))
                             .appHapticClickable(enabled = cell <= day) { selectDate(cell) }
                             .padding(vertical = if (monthly) 2.dp else 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            val fg = if (active) OnFilled else Muted
+                            val fg = if (active) ActionLabel else Muted
                             Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
                             Text(cell.dayOfMonth.toString(), color = fg, fontSize = 14.sp)
                             Text(if (cell.toString() in dates) "✓" else "·", color = fg,

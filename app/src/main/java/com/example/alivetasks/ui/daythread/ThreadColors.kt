@@ -63,3 +63,6 @@ internal val ActionFill: Color
 
 internal val ActionLabel: Color
     @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkOnSurface else OnFilled
+
+internal val DatePickerSelectionLabel: Color
+    @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) ActionLabel else Paper

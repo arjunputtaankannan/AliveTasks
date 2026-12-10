@@ -136,7 +136,7 @@ internal fun DraggableDayTask(
 internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, showCard: Boolean = true) {
     if (drag.active == null) return
     val overInbox = drag.inbox.contains(drag.point)
-    val targetColor by animateColorAsState(if (overInbox) Accent else Tile, label = "Inbox drop target")
+    val targetColor by animateColorAsState(if (overInbox) ActionFill else Tile, label = "Inbox drop target")
     val density = LocalDensity.current
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
@@ -149,7 +149,7 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, s
         ) {
             Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                val color = if (overInbox) OnFilled else Ink
+                val color = if (overInbox) ActionLabel else Ink
                 Icon(Icons.Outlined.Inbox, contentDescription = null, tint = color)
                 Text(if (overInbox) "Release to move to Inbox" else "Drop in Inbox", color = color)
             }

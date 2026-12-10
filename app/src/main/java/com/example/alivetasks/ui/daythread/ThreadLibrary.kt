@@ -1151,13 +1151,13 @@ private fun HabitHistoryScreen(
                         val checked = date.toString() in dates
                         val outlinedToday = date == today && !checked
                         Box(Modifier.weight(1f).height(42.dp)
-                            .background(if (checked) Accent else Paper, RoundedCornerShape(8.dp))
+                            .background(if (checked) ActionFill else Paper, RoundedCornerShape(8.dp))
                             .then(if (outlinedToday) Modifier.border(1.dp, Accent, RoundedCornerShape(8.dp)) else Modifier)
                             .appHapticClickable(enabled = date <= today && !archivedView, onClickLabel = "${habit.name}, $date") {
                                 if (date == today) update(plan.reviseHistory(habit, date))
                                 else { selectedDate = date.toString(); selectedHabitId = habit.id }
                             }, contentAlignment = Alignment.Center) {
-                            Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) OnFilled else Accent,
+                            Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) ActionLabel else Accent,
                                 fontFamily = ManropeFamily, fontSize = 16.sp)
                         }
                     }

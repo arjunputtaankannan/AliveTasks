@@ -181,7 +181,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             ) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).threadGlassOverlay(24.dp, Paper),
-                    shape = RoundedCornerShape(24.dp), color = overlayContainerColor(Paper), tonalElevation = 6.dp
+                    shape = RoundedCornerShape(24.dp), color = overlayContainerColor(Tile), tonalElevation = 0.dp
                 ) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp)) {
@@ -226,7 +226,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             val isSelected = date == selectedDate
                                             Box(
                                                 Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                                    .background(if (isSelected) Accent else Color.Transparent)
+                                                    .background(if (isSelected) ActionFill else Color.Transparent)
                                                     .then(if (date != null) Modifier.appHapticClickable {
                                                         selectedDate = date
                                                         dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
@@ -234,12 +234,12 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (date != null) Text(
-                                                    number.toString(), color = if (isSelected) Paper else Ink,
+                                                    number.toString(), color = if (isSelected) DatePickerSelectionLabel else Ink,
                                                     fontFamily = ManropeFamily, fontSize = 15.sp
                                                 )
                                                 if (date in active.markedDays) {
                                                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp)
-                                                        .size(5.dp).background(if (isSelected) Paper else Accent, CircleShape))
+                                                        .size(5.dp).background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
                                                 }
                                             }
                                         }
@@ -308,7 +308,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         val activeQuickChoice = selectedDate == date
                                         Box(
                                             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
-                                                .background(if (activeQuickChoice) Accent else Tile)
+                                                .background(if (activeQuickChoice) ActionFill else Tile)
                                                 .appHapticClickable {
                                                     selectedDate = date
                                                     visibleMonth = java.time.YearMonth.from(date)
@@ -317,7 +317,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
-                                                label, color = if (activeQuickChoice) Paper else Accent,
+                                                label, color = if (activeQuickChoice) DatePickerSelectionLabel else Accent,
                                                 fontFamily = PlexMonoFamily, fontSize = 11.sp
                                             )
                                         }
@@ -326,8 +326,11 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                 Spacer(Modifier.height(8.dp))
                             }
                         }
+                        if (!LocalHomeGlass.current) HorizontalDivider(color = FBorder)
                         Row(
-                            Modifier.fillMaxWidth().background(Tile).padding(horizontal = 14.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth()
+                                .background(if (LocalHomeGlass.current) Tile else Color.Transparent)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
                         ) {
                             HapticTextButton(onClick = { request = null; active.onCancel() }) {

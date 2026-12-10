@@ -505,8 +505,8 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)
                         .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(17.dp, Paper) else Modifier),
                     shape = if (LocalHomeGlass.current) RoundedCornerShape(17.dp) else CircleShape,
-                    containerColor = overlayContainerColor(Ink.copy(alpha = 0.60f)),
-                    contentColor = if (LocalHomeGlass.current) Ink else OnFilled,
+                    containerColor = overlayContainerColor(ActionFill.copy(alpha = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) 1f else 0.60f)),
+                    contentColor = if (LocalHomeGlass.current) Ink else ActionLabel,
                     elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
                 ) {
                     Icon(Icons.Outlined.Add, "Add secret", modifier = Modifier.size(25.dp))

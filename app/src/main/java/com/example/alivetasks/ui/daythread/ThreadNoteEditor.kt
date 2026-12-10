@@ -436,7 +436,7 @@ internal fun NoteDraftScreen(
         }
     } else {
         editorContent(Modifier)
-        Button(enabled = canSave, modifier = Modifier.fillMaxWidth(), onClick = saveNote) { Text(saveLabel) }
+        Button(colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = ActionFill, contentColor = ActionLabel), enabled = canSave, modifier = Modifier.fillMaxWidth(), onClick = saveNote) { Text(saveLabel) }
     }
 
     if (confirmExit) ThreadAlertDialog(

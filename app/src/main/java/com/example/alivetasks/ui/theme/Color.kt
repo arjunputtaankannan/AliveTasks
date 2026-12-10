@@ -2,7 +2,7 @@ package com.example.alivetasks.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val DarkActionSlate = Color(0xFF394758)
+val DarkActionSlate = Color(0xFF304965)
 val ActionNavy = Color(0xFF192D45)
 
 // Modern Indigo & Violet Accents
