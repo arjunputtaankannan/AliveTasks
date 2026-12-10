@@ -179,6 +179,7 @@ internal fun DayThreadScreen(
     val kind = screen.substringBefore("/")
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
     val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
+    val glassFinish by mainViewModel.glassFinish.collectAsStateWithLifecycle()
     val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
     val image = rememberWallpaper(wallpaper.takeIf { glassTheme || kind == "Day thread" })
     val glassOverWallpaper = glassTheme && useDarkGlass(image, opacity)
@@ -369,6 +370,7 @@ internal fun DayThreadScreen(
         LocalHomeGlass provides glassTheme,
         LocalGlassWallpaper provides image,
         LocalWallpaperOpacity provides opacity,
+        LocalGlassFinish provides GlassFinish.entries[glassFinish],
         com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
     ) {
     ThreadTheme(feedback = showFeedback) {

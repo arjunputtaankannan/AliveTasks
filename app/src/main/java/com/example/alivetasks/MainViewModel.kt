@@ -350,6 +350,10 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    val glassFinish = settingsRepository.glassFinish
+    fun updateGlassFinish(value: Int) = settingsRepository.updateGlassFinish(value)
+    fun saveGlassFinish() = settingsRepository.saveGlassFinish()
+
     val wallpaperOpacity = settingsRepository.wallpaperOpacity
     fun updateWallpaperOpacity(value: Float) = settingsRepository.updateWallpaperOpacity(value)
     fun saveWallpaperOpacity() = settingsRepository.saveWallpaperOpacity()

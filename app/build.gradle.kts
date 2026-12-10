@@ -58,6 +58,7 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    implementation("androidx.emoji2:emoji2-emojipicker:1.5.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
@@ -66,7 +67,6 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.ui.test)
     implementation(libs.androidx.compose.foundation.layout)
-    implementation("androidx.emoji2:emoji2-emojipicker:1.5.0")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     coreLibraryDesugaring(libs.android.desugarJdkLibs)
     implementation(libs.androidx.room.ktx)

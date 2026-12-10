@@ -1,7 +1,9 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material3.*
@@ -39,49 +41,61 @@ internal fun EmojiIcon(emoji: String, tint: Color, size: Dp = 20.dp) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EmojiIconButton(value: String?, label: String, enabled: Boolean = true, onChange: (String?) -> Unit) {
+private fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onChange: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     HapticIconButton(enabled = enabled, onClick = {
         keyboard?.hide()
         open = true
     }) {
-        val iconModifier = Modifier.semantics { if (value != null) stateDescription = value }
-        Box(iconModifier, contentAlignment = Alignment.Center) {
-            if (value.isNullOrBlank()) Icon(Icons.Outlined.EmojiEmotions, label, tint = Muted)
-            else Box(Modifier.semantics { this.contentDescription = label }) { EmojiIcon(value, Accent, size = 24.dp) }
+        Box(Modifier.semantics {
+            contentDescription = label
+            if (value != null) stateDescription = value
+        }) {
+            if (value.isNullOrBlank()) Icon(Icons.Outlined.EmojiEmotions, null, tint = Muted)
+            else EmojiIcon(value, Accent, size = 24.dp)
         }
     }
     if (open) {
-        ModalBottomSheet(
+        Dialog(
             onDismissRequest = { open = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            dragHandle = null,
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-            containerColor = if (LocalHomeGlass.current) androidx.compose.ui.graphics.Color.Transparent else Paper
+            properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Column(Modifier.fillMaxWidth().threadGlassOverlay(24.dp, Paper).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Choose an icon", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                    if (value != null) HapticTextButton(onClick = { onChange(null); open = false }) {
-                        Text("Remove icon", color = Muted)
+            BoxWithConstraints(Modifier.fillMaxSize().navigationBarsPadding()) {
+                val gridHeight = minOf(280.dp, maxHeight * .55f)
+                Spacer(Modifier.matchParentSize().clickable { open = false })
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    color = if (LocalHomeGlass.current) Paper else Tile,
+                    contentColor = Ink
+                ) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Choose an icon", Modifier.weight(1f), fontFamily = ManropeFamily)
+                            if (value != null) {
+                                HapticTextButton(onClick = { onChange(null); open = false }) {
+                                    Text("Remove", color = Muted)
+                                }
+                            }
+                            HapticTextButton(onClick = { open = false }) { Text("Close", color = Accent) }
+                        }
+                        AndroidView(
+                            factory = { context -> EmojiPickerView(context).apply { emojiGridColumns = 8 } },
+                            modifier = Modifier.fillMaxWidth().height(gridHeight),
+                            update = { picker ->
+                                picker.setOnEmojiPickedListener {
+                                    onChange(it.emoji)
+                                    open = false
+                                }
+                            }
+                        )
                     }
                 }
-                AndroidView(
-                    factory = { context -> EmojiPickerView(context).apply { emojiGridColumns = 8 } },
-                    modifier = Modifier.fillMaxWidth().height(280.dp),
-                    update = { picker -> picker.setOnEmojiPickedListener {
-                        onChange(it.emoji)
-                        open = false
-                    } }
-                )
             }
         }
     }
 }
-
 
 @Composable
 internal fun ItemIconTitle(emoji: String?, modifier: Modifier = Modifier, title: @Composable () -> Unit) {
@@ -99,8 +113,8 @@ internal fun IconTitleRow(
     onIconChange: (String?) -> Unit,
     title: @Composable () -> Unit
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         EmojiIconButton(icon, label, enabled, onIconChange)
-        Box(Modifier.weight(1f)) { title() }
+        Box(Modifier.weight(1f, fill = false)) { title() }
     }
 }

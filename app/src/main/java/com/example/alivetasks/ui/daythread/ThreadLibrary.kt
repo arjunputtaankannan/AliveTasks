@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
@@ -261,6 +262,29 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             val appearance by vm.themePreference.collectAsStateWithLifecycle()
             SettingsChoices("Theme", com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
             Spacer(Modifier.height(14.dp))
+            if (appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value) {
+                val finish by vm.glassFinish.collectAsStateWithLifecycle()
+                val styles = GlassFinish.entries
+                Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
+                Slider(
+                    value = finish.toFloat(),
+                    onValueChange = { vm.updateGlassFinish(it.roundToInt()) },
+                    onValueChangeFinished = vm::saveGlassFinish,
+                    valueRange = 0f..styles.lastIndex.toFloat(),
+                    steps = styles.size - 2,
+                    modifier = Modifier.semantics {
+                        contentDescription = "Glass finish"
+                        stateDescription = styles[finish].label
+                    }
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    styles.forEach { style ->
+                        Text(style.label, color = if (style.ordinal == finish) Ink else Muted,
+                            fontFamily = ManropeFamily, fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
             Caption("HOME WALLPAPER")
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

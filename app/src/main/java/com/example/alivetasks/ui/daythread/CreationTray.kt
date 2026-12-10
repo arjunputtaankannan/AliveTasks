@@ -27,11 +27,13 @@ import java.time.LocalDate
 @Composable
 internal fun CreationTray(state: SheetState, dismiss: () -> Unit, growToStatusBar: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val glass = LocalHomeGlass.current
+    val radius = 24.dp
+    val trayShape = RoundedCornerShape(topStart = radius, topEnd = radius)
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = state, dragHandle = null,
         modifier = if (growToStatusBar) Modifier.statusBarsPadding() else Modifier,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = trayShape,
         containerColor = if (glass) Color.Transparent else Paper, contentColor = Ink) {
-        Column(Modifier.fillMaxWidth().threadGlassOverlay(24.dp, Paper).padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 16.dp),
+        Column(Modifier.fillMaxWidth().threadGlassOverlay(radius, Paper, trayShape).padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 16.dp),
             content = content)
     }
 }

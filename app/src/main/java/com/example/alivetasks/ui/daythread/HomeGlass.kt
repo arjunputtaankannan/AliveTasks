@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -8,6 +9,20 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
@@ -24,11 +39,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.IntSize
-import com.example.alivetasks.widget.glassSurface
 import kotlin.math.roundToInt
 
-internal data class WallpaperImage(val image: ImageBitmap, val tones: WallpaperTones)
+internal data class WallpaperImage(val image: ImageBitmap, val frosted: List<ImageBitmap>, val tones: WallpaperTones)
 internal data class WallpaperTones(val mean: Float, val spread: Float)
 
 internal fun sampleWallpaper(width: Int, height: Int, aspect: Float, pixelAt: (Int, Int) -> Int): WallpaperTones {
@@ -53,7 +68,46 @@ internal fun sampleWallpaper(width: Int, height: Int, aspect: Float, pixelAt: (I
 internal val LocalGlassWallpaper = staticCompositionLocalOf<WallpaperImage?> { null }
 internal val LocalWallpaperOpacity = androidx.compose.runtime.compositionLocalOf { 1f }
 
-// The fallback is smoked glass, with a broad reflection across the middle.
+internal enum class GlassFinish(
+    val label: String,
+    val sampleSize: Int,
+    val rimOpacity: Float,
+    val rimWidth: Dp,
+    val frostOpacity: Float
+) {
+    REALISTIC("Realistic", 160, .40f, .9.dp, .74f),
+    NATURAL("Natural", 78, .28f, .8.dp, .86f),
+    SOFT("Soft", 36, .16f, .7.dp, .94f)
+}
+
+internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL }
+
+private val GlassBackdrop = Brush.verticalGradient(
+    0f to Color(0xff202d52),
+    .42f to Color(0xff465976),
+    .72f to Color(0xff355665),
+    1f to Color(0xff202939)
+)
+
+private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.8f) })
+
+private data class GlassPosition(val offset: Offset, val viewport: IntSize)
+
+private fun Bitmap.frostedWallpaper(target: Int): ImageBitmap {
+    // Downsample in stages so bilinear filtering averages the wallpaper before magnifying it.
+    var layer = this
+    while (maxOf(layer.width, layer.height) > target) {
+        val ratio = maxOf(.5f, target.toFloat() / maxOf(layer.width, layer.height))
+        val next = Bitmap.createScaledBitmap(
+            layer, (layer.width * ratio).toInt().coerceAtLeast(1),
+            (layer.height * ratio).toInt().coerceAtLeast(1), true
+        )
+        if (next === layer) break
+        if (layer !== this) layer.recycle()
+        layer = next
+    }
+    return layer.asImageBitmap()
+}
 internal fun useDarkGlass(image: WallpaperImage?, opacity: Float): Boolean =
     .26f + ((image?.tones?.mean ?: .26f) - .26f) * opacity < .56f
 internal val LocalHomeGlass = staticCompositionLocalOf { false }
@@ -61,23 +115,60 @@ internal val LocalHomeGlass = staticCompositionLocalOf { false }
 @Composable
 internal fun Modifier.dayHomeBackground(): Modifier {
     if (!LocalHomeGlass.current) return background(Paper)
-    return background(Brush.linearGradient(listOf(Color(0xff242e32), Color(0xff526367), Color(0xff303c40), Color(0xff192023))))
+    return if (LocalGlassWallpaper.current != null) background(Color(0xff27292c)) else background(GlassBackdrop)
 }
 
 @Composable
-internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflection: Boolean = false): Modifier {
-    if (!LocalHomeGlass.current) return background(fallback, RoundedCornerShape(radius))
-    val context = LocalContext.current
-    val whiteShade = !com.example.alivetasks.ui.theme.LocalDarkAppearance.current
-    return drawWithCache {
-        val width = size.width.toDp().value.roundToInt().coerceAtLeast(1)
-        val height = size.height.toDp().value.roundToInt().coerceAtLeast(1)
-        val surface = glassSurface(
-            context, width, height, position = 0f, whiteShade = whiteShade,
-            cornerOverrideDp = radius.value, balanceReflection = balanceReflection
-        ).asImageBitmap()
-        val destination = IntSize(size.width.roundToInt(), size.height.roundToInt())
-        onDrawBehind { drawImage(surface, dstSize = destination) }
+internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflection: Boolean = false, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)): Modifier {
+    if (!LocalHomeGlass.current) return background(fallback, shape)
+    val finish = LocalGlassFinish.current
+    val wallpaper = LocalGlassWallpaper.current?.frosted?.get(finish.ordinal)
+    val opacity = LocalWallpaperOpacity.current
+    val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
+    var position by remember { mutableStateOf<GlassPosition?>(null) }
+    return onGloballyPositioned { coordinates ->
+        position = GlassPosition(coordinates.positionInRoot(), coordinates.findRootCoordinates().size)
+    }.drawWithCache {
+        val bounds = position
+        val mask = Path().apply {
+            when (val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)) {
+                is androidx.compose.ui.graphics.Outline.Rectangle -> addRect(outline.rect)
+                is androidx.compose.ui.graphics.Outline.Rounded -> addRoundRect(outline.roundRect)
+                is androidx.compose.ui.graphics.Outline.Generic -> addPath(outline.path)
+            }
+        }
+        val reflection = if (balanceReflection) Offset(size.width * .55f, size.height) else Offset(size.width, size.height)
+        val sheen = Brush.linearGradient(
+            listOf(Color.White.copy(alpha = .085f), Color.Transparent, Color.White.copy(alpha = .05f)),
+            end = reflection
+        )
+        val rim = Brush.linearGradient(
+            listOf(Color.White.copy(alpha = finish.rimOpacity), Color.White.copy(alpha = .08f), Color.White.copy(alpha = finish.rimOpacity * .65f)),
+            end = reflection
+        )
+        onDrawBehind {
+            clipPath(mask) {
+                if (wallpaper != null && bounds != null && opacity > 0f) {
+                    val scale = maxOf(bounds.viewport.width.toFloat() / wallpaper.width, bounds.viewport.height.toFloat() / wallpaper.height)
+                    val width = (wallpaper.width * scale).roundToInt()
+                    val height = (wallpaper.height * scale).roundToInt()
+                    if (width > 0 && height > 0) drawImage(
+                        wallpaper,
+                        dstOffset = IntOffset(
+                            ((bounds.viewport.width - width) / 2f - bounds.offset.x).roundToInt(),
+                            ((bounds.viewport.height - height) / 2f - bounds.offset.y).roundToInt()
+                        ),
+                        dstSize = IntSize(width, height),
+                        alpha = opacity * finish.frostOpacity,
+                        colorFilter = GlassSaturation,
+                        filterQuality = FilterQuality.Medium
+                    )
+                }
+                drawRect(if (dark) Color(0xff101c30).copy(alpha = .36f) else Color(0xfff3f7ff).copy(alpha = .53f))
+                drawRect(sheen)
+                drawPath(mask, rim, style = Stroke(finish.rimWidth.toPx()))
+            }
+        }
     }
 }
 
@@ -107,7 +198,7 @@ internal fun rememberWallpaper(uri: String?): WallpaperImage? {
                     resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
                 }
                 bitmap?.let {
-                    WallpaperImage(it.asImageBitmap(), sampleWallpaper(it.width, it.height, aspect, it::getPixel))
+                    WallpaperImage(it.asImageBitmap(), GlassFinish.entries.map { finish -> it.frostedWallpaper(finish.sampleSize) }, sampleWallpaper(it.width, it.height, aspect, it::getPixel))
                 }
             } catch (_: java.io.IOException) {
                 null
@@ -127,7 +218,7 @@ internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean, darkA
     val opacity = LocalWallpaperOpacity.current
     Image(wallpaper.image, contentDescription = null, modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop, alpha = opacity)
-    val glassAlpha = (.23f + .20f * wallpaper.tones.spread * opacity) * opacity
+    val glassAlpha = (.17f + .20f * wallpaper.tones.spread * opacity) * opacity
     val scrim = when {
         glassHome && !useDarkGlass(wallpaper, opacity) -> Color.White.copy(alpha = glassAlpha)
         glassHome -> Color.Black.copy(alpha = glassAlpha)
@@ -138,10 +229,14 @@ internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean, darkA
 }
 
 @Composable
-internal fun Modifier.threadGlassOverlay(radius: Dp, base: Color): Modifier {
+internal fun Modifier.threadGlassOverlay(
+    radius: Dp,
+    base: Color,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)
+): Modifier {
     if (!LocalHomeGlass.current) return this
-    return background(base.copy(alpha = .78f), RoundedCornerShape(radius))
-        .dayHomeGlass(radius, base)
+    return background(base.copy(alpha = .60f), shape)
+        .dayHomeGlass(radius, base, shape = shape)
 }
 
 @Composable
