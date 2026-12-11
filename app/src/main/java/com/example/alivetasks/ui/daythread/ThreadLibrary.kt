@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
@@ -263,7 +264,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
         SettingsGroup("Appearance", Icons.Outlined.Palette) {
             val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
-            SettingsChoices("Theme", themes.map { it.value }, appearance, vm::updateThemePreference)
+            SettingsChoices("Theme", themes.map { it.value }, appearance, choose = vm::updateThemePreference)
             if (glass) {
                 val finish by vm.glassFinish.collectAsStateWithLifecycle()
                 SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
@@ -294,6 +295,16 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     minimum = MinimumWallpaperOpacity, label = "Opacity", description = "Wallpaper opacity"
                 )
             }
+            if (glass && wallpaper == null) {
+                val background by vm.glassBackground.collectAsStateWithLifecycle()
+                val presets = GlassBackground.entries.associateBy { it.label }
+                SettingsChoices(
+                    "Built-in background",
+                    presets.keys.toList(),
+                    background.label,
+                    swatch = { presets[it]?.swatch }
+                ) { label -> presets[label]?.let(vm::updateGlassBackground) }
+            }
             HorizontalDivider(color = Ink.copy(alpha = .14f))
             val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
             SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
@@ -307,8 +318,9 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                 val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
                 SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
                     label = "Tray and popup glass finish")
+                val opacityLabel = if (wallpaper == null) "Background opacity" else "Wallpaper opacity"
                 SettingsWallpaperOpacity(opacity, vm::updateOverlayWallpaperOpacity, vm::saveOverlayWallpaperOpacity,
-                    minimum = 0f, label = "Wallpaper opacity", description = "Tray and popup wallpaper opacity")
+                    minimum = 0f, label = opacityLabel, description = "Tray and popup ${opacityLabel.lowercase()}")
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -462,7 +474,13 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
 }
 
 @Composable
-private fun SettingsChoices(label: String, values: List<String>, selected: String, choose: (String) -> Unit) {
+private fun SettingsChoices(
+    label: String,
+    values: List<String>,
+    selected: String,
+    swatch: ((String) -> Color?)? = null,
+    choose: (String) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = SettingsTouchTarget).appHapticClickable { expanded = true },
@@ -487,6 +505,9 @@ private fun SettingsChoices(label: String, values: List<String>, selected: Strin
                     val isSelected = value == selected
                     DropdownMenuItem(
                         text = { Text(value, color = Ink, fontFamily = ManropeFamily) },
+                        leadingIcon = swatch?.invoke(value)?.let { color ->
+                            { Box(Modifier.size(16.dp).background(color, CircleShape).border(1.dp, Ink.copy(alpha = .24f), CircleShape)) }
+                        },
                         trailingIcon = if (isSelected) {
                             { CompletionTick(tint = Ink) }
                         } else null,

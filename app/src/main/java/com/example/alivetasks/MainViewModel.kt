@@ -350,6 +350,10 @@ class MainViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = ThemePreference.SYSTEM.value
         )
+    internal val glassBackground = settingsRepository.glassBackground
+    internal fun updateGlassBackground(background: com.example.alivetasks.ui.theme.GlassBackground) =
+        settingsRepository.updateGlassBackground(background)
+
     val glassFinish = settingsRepository.glassFinish
     val overlayGlassFinish = settingsRepository.overlayGlassFinish
     val overlayWallpaperOpacity = settingsRepository.overlayWallpaperOpacity

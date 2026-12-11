@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,6 +85,14 @@ class SettingsRepository @Inject constructor(
     val themePreferenceFlow: StateFlow<String> = _themePreferenceFlow.asStateFlow()
     private val _homeWallpaper = MutableStateFlow(prefs.getString("home_wallpaper", null))
     val homeWallpaper = _homeWallpaper.asStateFlow()
+
+    private val _glassBackground = MutableStateFlow(GlassBackground.fromKey(prefs.getString("glass_background", null)))
+    internal val glassBackground = _glassBackground.asStateFlow()
+
+    internal fun updateGlassBackground(background: GlassBackground) {
+        prefs.edit().putString("glass_background", background.name).apply()
+        _glassBackground.value = background
+    }
 
     private val _glassFinish = MutableStateFlow((prefs.all["glass_finish"] as? Number)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f)
     val glassFinish = _glassFinish.asStateFlow()

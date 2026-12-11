@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.BlendMode
+import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.widget.glassFrost
 import com.example.alivetasks.widget.glassPolish
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -116,12 +117,7 @@ internal fun rememberFrostedWallpaper(wallpaper: WallpaperImage?, finish: Float)
         }
     }
 
-private val GlassBackdrop = Brush.verticalGradient(
-    0f to Color(0xff202d52),
-    .42f to Color(0xff465976),
-    .72f to Color(0xff355665),
-    1f to Color(0xff202939)
-)
+internal val LocalGlassBackground = staticCompositionLocalOf { GlassBackground.OCEAN }
 
 private const val WallpaperBaseBrightness = .50f
 
@@ -167,7 +163,13 @@ internal val LocalHomeGlass = staticCompositionLocalOf { false }
 @Composable
 internal fun Modifier.dayHomeBackground(wallpaperSelected: Boolean = LocalGlassWallpaper.current != null): Modifier {
     if (!LocalHomeGlass.current) return background(Paper)
-    return if (wallpaperSelected) background(Color(0xff27292c)) else background(GlassBackdrop)
+    if (wallpaperSelected) return background(Color(0xff27292c))
+
+    val placement = LocalWallpaperPlacement.current
+    val positioned = if (placement != null) {
+        onGloballyPositioned { placement.value = WallpaperPlacement(it.positionOnScreen(), it.size) }
+    } else this
+    return positioned.background(LocalGlassBackground.current.brush)
 }
 
 @Composable
@@ -194,8 +196,10 @@ internal fun Modifier.dayHomeGlass(
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val placement = LocalWallpaperPlacement.current
     val original = glassWallpaper?.image
+    val preset = LocalGlassBackground.current
+    val usePreset = overlay && original == null && opacity > 0f
     var position by remember { mutableStateOf(Offset.Unspecified) }
-    val positioned = if (wallpaper != null && placement != null && opacity > 0f) {
+    val positioned = if ((wallpaper != null || usePreset) && placement != null && opacity > 0f) {
         onGloballyPositioned { position = it.positionOnScreen() }
     } else this
     return positioned.drawWithCache {
@@ -215,13 +219,21 @@ internal fun Modifier.dayHomeGlass(
             listOf(Color.White.copy(alpha = rimOpacity), Color.White.copy(alpha = .08f), Color.White.copy(alpha = rimOpacity * .65f)),
             end = reflection
         )
+        val presetBackdrop = if (usePreset) {
+            val screen = placement?.value
+            val panelOrigin = position
+            if (screen != null && panelOrigin.isSpecified && screen.origin.isSpecified && screen.viewport.height > 0) {
+                preset.alignedBrush(screen.origin.y - panelOrigin.y, screen.viewport.height.toFloat())
+            } else preset.brush
+        } else null
         onDrawBehind {
             val backdrop = placement?.value
             val panelOrigin = position
             clipPath(mask) {
                 if (overlay) {
-                    // Keep live screen content from bleeding through the wallpaper crop.
+                    // Composite the background alone so text behind the overlay stays hidden.
                     drawRect(fallback.copy(alpha = 1f))
+                    presetBackdrop?.let { drawRect(it, alpha = opacity) }
                 }
                 // Popups and bottom sheets use different Compose roots. Use the
                 // screen coordinates of the actual wallpaper to keep the crop aligned.
@@ -250,7 +262,7 @@ internal fun Modifier.dayHomeGlass(
                 val tint = when {
                     original != null && dark -> Color.Black
                     original != null -> Color.White
-                    dark -> Color(0xff101c30)
+                    dark -> preset.surfaceTint
                     else -> Color(0xfff3f7ff)
                 }
                 drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))

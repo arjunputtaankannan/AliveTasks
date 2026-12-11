@@ -176,6 +176,7 @@ internal fun DayThreadScreen(
     var libraryTriggerTopPx by remember { mutableFloatStateOf(0f) }
     val screen = stack.last()
     val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
+    val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
     val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val kind = screen.substringBefore("/")
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
@@ -382,6 +383,7 @@ internal fun DayThreadScreen(
         LocalGlassWallpaper provides image,
         LocalWallpaperPlacement provides wallpaperPlacement,
         LocalWallpaperOpacity provides opacity,
+        LocalGlassBackground provides glassBackground,
         LocalGlassFinish provides glassFinish,
         LocalOverlayGlassFinish provides overlayGlassFinish,
         LocalOverlayWallpaperOpacity provides overlayWallpaperOpacity,
