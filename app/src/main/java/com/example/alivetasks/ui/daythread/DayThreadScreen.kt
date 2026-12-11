@@ -587,6 +587,11 @@ internal fun DayThreadScreen(
                                         }
                                     )
                                 }
+                                if (selectedDay != today) {
+                                    ThemedBackButton("Back to today", onClick = {
+                                        selectedDayText = today.toString()
+                                    })
+                                }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
                                     Column(horizontalAlignment = Alignment.End) {
