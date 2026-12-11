@@ -73,16 +73,21 @@ internal fun Heading(
 
 @Composable
 internal fun ThemedBackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Text(
-        label,
-        modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
-            .appHapticClickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        color = Ink,
-        fontFamily = ManropeFamily,
-        fontSize = 11.sp,
-        maxLines = 1
-    )
+    val radius = 12.dp
+    val shape = RoundedCornerShape(radius)
+    val background = if (LocalHomeGlass.current) {
+        Modifier.clip(shape).dayHomeGlass(radius, Tile, balanceReflection = true)
+    } else {
+        Modifier.clip(shape).background(Tile)
+    }
+    Box(
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).appHapticClickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(background.heightIn(min = 32.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+        }
+    }
 }
 
 @Composable
