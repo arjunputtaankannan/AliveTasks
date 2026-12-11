@@ -366,9 +366,11 @@ internal fun DayThreadScreen(
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
+    val wallpaperPlacement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
     CompositionLocalProvider(
         LocalHomeGlass provides glassTheme,
         LocalGlassWallpaper provides image,
+        LocalWallpaperPlacement provides wallpaperPlacement,
         LocalWallpaperOpacity provides opacity,
         LocalGlassFinish provides glassFinish,
         LocalFrostedWallpaper provides rememberFrostedWallpaper(if (glassTheme) image else null, glassFinish),

@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
@@ -24,9 +25,8 @@ import com.example.alivetasks.widget.glassFrost
 import com.example.alivetasks.widget.glassPolish
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -121,7 +121,10 @@ private val GlassBackdrop = Brush.verticalGradient(
 
 private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.8f) })
 
-private data class GlassPosition(val offset: Offset, val viewport: IntSize)
+internal data class WallpaperPlacement(val origin: Offset, val viewport: IntSize)
+
+internal val LocalWallpaperPlacement =
+    staticCompositionLocalOf<androidx.compose.runtime.MutableState<WallpaperPlacement?>?> { null }
 
 private fun Bitmap.frostedWallpaper(target: Int): ImageBitmap {
     // Downsample in stages so bilinear filtering averages the wallpaper before magnifying it.
@@ -163,10 +166,13 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
     val wallpaper = LocalFrostedWallpaper.current
     val opacity = LocalWallpaperOpacity.current
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
-    var position by remember { mutableStateOf<GlassPosition?>(null) }
-    return onGloballyPositioned { coordinates ->
-        position = GlassPosition(coordinates.positionInRoot(), coordinates.findRootCoordinates().size)
-    }.drawWithCache {
+    val placement = LocalWallpaperPlacement.current
+    val original = LocalGlassWallpaper.current?.image
+    var position by remember { mutableStateOf(Offset.Unspecified) }
+    val positioned = if (wallpaper != null && placement != null && opacity > 0f) {
+        onGloballyPositioned { position = it.positionOnScreen() }
+    } else this
+    return positioned.drawWithCache {
         val mask = Path().apply {
             when (val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)) {
                 is androidx.compose.ui.graphics.Outline.Rectangle -> addRect(outline.rect)
@@ -184,17 +190,26 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
             end = reflection
         )
         onDrawBehind {
-            val bounds = position
+            val backdrop = placement?.value
+            val panelOrigin = position
             clipPath(mask) {
-                if (wallpaper != null && bounds != null && opacity > 0f) {
-                    val scale = maxOf(bounds.viewport.width.toFloat() / wallpaper.width, bounds.viewport.height.toFloat() / wallpaper.height)
-                    val width = (wallpaper.width * scale).roundToInt()
-                    val height = (wallpaper.height * scale).roundToInt()
+                // Popups and bottom sheets use different Compose roots. Use the
+                // screen coordinates of the actual wallpaper to keep the crop aligned.
+                if (wallpaper != null && original != null && backdrop != null &&
+                    panelOrigin.isSpecified && backdrop.origin.isSpecified && opacity > 0f
+                ) {
+                    val scale = maxOf(
+                        backdrop.viewport.width.toFloat() / original.width,
+                        backdrop.viewport.height.toFloat() / original.height
+                    )
+                    val width = (original.width * scale).roundToInt()
+                    val height = (original.height * scale).roundToInt()
+                    val relative = panelOrigin - backdrop.origin
                     if (width > 0 && height > 0) drawImage(
                         wallpaper,
                         dstOffset = IntOffset(
-                            ((bounds.viewport.width - width) / 2f - bounds.offset.x).roundToInt(),
-                            ((bounds.viewport.height - height) / 2f - bounds.offset.y).roundToInt()
+                            ((backdrop.viewport.width - width) / 2f - relative.x).roundToInt(),
+                            ((backdrop.viewport.height - height) / 2f - relative.y).roundToInt()
                         ),
                         dstSize = IntSize(width, height),
                         alpha = opacity * frostOpacity,
@@ -254,8 +269,16 @@ internal fun rememberWallpaper(uri: String?): WallpaperImage? {
 internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean, darkAppearance: Boolean) {
     wallpaper ?: return
     val opacity = LocalWallpaperOpacity.current
-    Image(wallpaper.image, contentDescription = null, modifier = Modifier.fillMaxSize(),
-        contentScale = ContentScale.Crop, alpha = opacity)
+    val placement = if (glassHome) LocalWallpaperPlacement.current else null
+    Image(
+        wallpaper.image,
+        contentDescription = null,
+        modifier = Modifier.fillMaxSize().then(if (placement == null) Modifier else Modifier.onGloballyPositioned {
+            placement.value = WallpaperPlacement(it.positionOnScreen(), it.size)
+        }),
+        contentScale = ContentScale.Crop,
+        alpha = opacity
+    )
     val glassAlpha = (.17f + .20f * wallpaper.tones.spread * opacity) * opacity
     val scrim = when {
         glassHome && !useDarkGlass(wallpaper, opacity) -> Color.White.copy(alpha = glassAlpha)
