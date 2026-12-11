@@ -443,7 +443,7 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
 internal fun FocusDeck(
     item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, estimate: Int?, layout: String,
     linkedNotes: List<NoteWithRelatedNames>, modifier: Modifier = Modifier,
-    details: () -> Unit, openNote: (String) -> Unit, chooseLayout: (String) -> Unit,
+    details: () -> Unit, openNote: (String) -> Unit,
     back: () -> Unit
 ) {
     val circle = layout == "D1_D2"
@@ -502,8 +502,6 @@ internal fun FocusDeck(
         ) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 ThemedBackButton("← BACK", back)
-                Spacer(Modifier.weight(1f))
-                FocusDesignIcon(circle) { chooseLayout(if (circle) "D3_D4" else "D1_D2") }
             }
             Column(Modifier.padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusText(
@@ -750,33 +748,6 @@ private fun FocusDial(
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("LIGHT", color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp)
                 Text("DEEP", color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FocusDesignIcon(circle: Boolean, toggle: () -> Unit) {
-    val accent = Accent
-    Surface(
-        Modifier.size(48.dp).appHapticClickable(
-            onClickLabel = if (circle) "Switch to Arc" else "Switch to Circle", role = Role.Button, onClick = toggle
-        ),
-        color = Tile, shape = CircleShape
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(23.dp)) {
-                if (!circle) {
-                    drawCircle(accent, radius = size.minDimension * .42f, style = Stroke(1.5.dp.toPx()))
-                    drawCircle(accent, radius = size.minDimension * .27f, style = Stroke(1.dp.toPx()))
-                } else {
-                    for (dot in 0..8) {
-                        val angle = Math.PI * (1 + dot / 8.0)
-                        val radius = size.width * .42f
-                        drawCircle(accent, if (dot == 4) 2.dp.toPx() else 1.dp.toPx(),
-                            Offset(center.x + radius * cos(angle).toFloat(), center.y + 3.dp.toPx() + radius * sin(angle).toFloat()))
-                    }
-                }
             }
         }
     }

@@ -791,7 +791,7 @@ internal fun DayThreadScreen(
                                 item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
                                 taskNotes[item.task.id].orEmpty(), Modifier.fillParentMaxHeight(),
                                 details = { visit("Task/$id") }, openNote = { visit("Note/$it") },
-                                chooseLayout = mainViewModel::updateFocusLayoutPreference, back = back
+                                back = back
                             ) else {
                                 ThemedBackButton("← BACK", back)
                                 Caption("Task unavailable")
