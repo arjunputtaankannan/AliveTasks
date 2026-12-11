@@ -235,9 +235,10 @@ internal fun Modifier.dayHomeGlass(
                 ))
             }
         }
-        val bevelWidth = minOf(radius.toPx() * .32f, size.minDimension * .07f, (3.8f + 1.7f * frost).dp.toPx())
+        // Keep the edge fixed while the finish changes the glass face and backdrop.
+        val bevelWidth = minOf(radius.toPx() * .32f, size.minDimension * .07f, 3.8.dp.toPx())
             .let { if (subtleBevel) it * .72f else it }
-        val bevelAlpha = (.34f + .56f * polish) * if (subtleBevel) .68f else 1f
+        val bevelAlpha = if (subtleBevel) .90f * .68f else .90f
         val bevelSteps = 8
         val bevelStepWidth = bevelWidth / bevelSteps
         val shortRectangle = size.height <= 56.dp.toPx() && size.width >= size.height * 1.35f
