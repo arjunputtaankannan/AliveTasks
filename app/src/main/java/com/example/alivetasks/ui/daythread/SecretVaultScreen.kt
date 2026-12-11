@@ -602,10 +602,14 @@ private fun SecretVaultList(
         }
     )
     VaultTypePills(filter, includeAll = true, choose = chooseFilter)
-    val matches = entries.filter { (filter == null || it.kind == filter) && it.name.contains(query.trim(), ignoreCase = true) }
-        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
-    val (pinned, others) = matches.partition { it.pinned }
-    if (matches.isEmpty()) {
+    val (pinned, others) = remember(entries, filter, query) {
+        val search = query.trim()
+        entries.asSequence()
+            .filter { (filter == null || it.kind == filter) && it.name.contains(search, ignoreCase = true) }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .partition { it.pinned }
+    }
+    if (pinned.isEmpty() && others.isEmpty()) {
         ThreadGlassPanel(16.dp) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (entries.isEmpty()) "Your vault is empty" else "No matching secrets", color = Ink, fontFamily = ManropeFamily)

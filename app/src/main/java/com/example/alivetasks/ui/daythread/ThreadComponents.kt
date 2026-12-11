@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -329,12 +331,9 @@ internal fun TaskRowContent(
                     Modifier.size(if (listLayout) LibraryButtonHeight else TaskActionHeight).appHapticClickable(onClick = toggle),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        if (done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                        contentDescription = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}",
-                        tint = Ink,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    val description = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}"
+                    if (done) CompletionTick(tint = Ink, modifier = Modifier.semantics { contentDescription = description })
+                    else Icon(Icons.Outlined.RadioButtonUnchecked, description, tint = Ink, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -481,4 +480,10 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
             content = content
         )
     }
+}
+
+
+@Composable
+internal fun CompletionTick(tint: Color, modifier: Modifier = Modifier) {
+    Text("✓", modifier = modifier, color = tint, fontSize = 18.sp, maxLines = 1)
 }

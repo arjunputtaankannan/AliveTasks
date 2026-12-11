@@ -43,11 +43,13 @@ internal fun LazyListScope.taskQueue(
     val byAge = compareBy<TaskWithRelatedNames> {
         if (overdue) it.task.dueEndDate ?: it.task.dueStartDate.orEmpty() else ""
     }.thenBy { it.task.createdTime }
-    val matches = tasks.filter { entry ->
+    val trimmedQuery = query.trim()
+    val matches = tasks.asSequence().filter { entry ->
         (project == null || entry.task.projectId.orEmpty() == project) &&
             (priority == null || entry.task.priority == priority) &&
-            listOf(entry.task.taskName, entry.task.taskDescription.orEmpty(), entry.projectName ?: "Personal")
-                .any { it.contains(query.trim(), ignoreCase = true) }
+            (entry.task.taskName.contains(trimmedQuery, ignoreCase = true) ||
+                entry.task.taskDescription.orEmpty().contains(trimmedQuery, ignoreCase = true) ||
+                (entry.projectName ?: "Personal").contains(trimmedQuery, ignoreCase = true))
     }.sortedWith(when (sort) {
         QueueSort.Oldest -> byAge
         QueueSort.Newest -> byAge.reversed()
@@ -55,7 +57,7 @@ internal fun LazyListScope.taskQueue(
             priorities.indexOf(it.task.priority).let { rank -> if (rank < 0) priorities.size else rank }
         }.then(byAge)
         QueueSort.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.task.taskName }
-    })
+    }).toList()
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Heading(if (overdue) "Overdue" else "Inbox")
@@ -76,7 +78,7 @@ internal fun LazyListScope.taskQueue(
             if (overdue) "You’re caught up." else "Nothing waiting for a date."
         } else "No tasks match your search or filters.")
     }
-    itemsIndexed(matches, key = { _, task -> task.task.id }) { index, entry ->
+    itemsIndexed(matches, key = { _, task -> task.task.id }, contentType = { _, _ -> "queue-task" }) { index, entry ->
         val task = entry.task
         val captured = Instant.ofEpochMilli(task.createdTime).atZone(ZoneId.systemDefault()).toLocalDate()
         val due = runCatching { LocalDate.parse(task.dueEndDate ?: task.dueStartDate) }.getOrNull()

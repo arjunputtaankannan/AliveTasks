@@ -17,8 +17,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.BlendMode
 import com.example.alivetasks.widget.glassFrost
 import com.example.alivetasks.widget.glassPolish
@@ -86,6 +86,32 @@ internal enum class GlassFinish(
 
 internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL.ordinal.toFloat() }
 
+internal val LocalFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { null }
+
+@Composable
+internal fun rememberFrostedWallpaper(wallpaper: WallpaperImage?, finish: Float): ImageBitmap? =
+    remember(wallpaper, finish) {
+        wallpaper?.frosted?.let { levels ->
+            val index = finish.toInt()
+            val fraction = finish - index
+            val lower = levels[index]
+            if (fraction == 0f) lower else {
+                val output = ImageBitmap(lower.width, lower.height)
+                CanvasDrawScope().draw(
+                    androidx.compose.ui.unit.Density(1f),
+                    androidx.compose.ui.unit.LayoutDirection.Ltr,
+                    Canvas(output),
+                    androidx.compose.ui.geometry.Size(lower.width.toFloat(), lower.height.toFloat())
+                ) {
+                    val size = IntSize(lower.width, lower.height)
+                    drawImage(lower, dstSize = size, alpha = 1f - fraction)
+                    drawImage(levels[index + 1], dstSize = size, alpha = fraction, blendMode = BlendMode.Plus)
+                }
+                output
+            }
+        }
+    }
+
 private val GlassBackdrop = Brush.verticalGradient(
     0f to Color(0xff202d52),
     .42f to Color(0xff465976),
@@ -134,14 +160,13 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
     val rimOpacity = .16f + .24f * polish
     val rimWidth = lower.rimWidth + (upper.rimWidth - lower.rimWidth) * fraction
     val frostOpacity = lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction
-    val wallpapers = LocalGlassWallpaper.current?.frosted
+    val wallpaper = LocalFrostedWallpaper.current
     val opacity = LocalWallpaperOpacity.current
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     var position by remember { mutableStateOf<GlassPosition?>(null) }
     return onGloballyPositioned { coordinates ->
         position = GlassPosition(coordinates.positionInRoot(), coordinates.findRootCoordinates().size)
     }.drawWithCache {
-        val bounds = position
         val mask = Path().apply {
             when (val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)) {
                 is androidx.compose.ui.graphics.Outline.Rectangle -> addRect(outline.rect)
@@ -159,37 +184,23 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
             end = reflection
         )
         onDrawBehind {
+            val bounds = position
             clipPath(mask) {
-                if (wallpapers != null && bounds != null && opacity > 0f) {
-                    fun drawWallpaper(wallpaper: ImageBitmap, alpha: Float, blendMode: BlendMode = BlendMode.SrcOver) {
-                        val scale = maxOf(bounds.viewport.width.toFloat() / wallpaper.width, bounds.viewport.height.toFloat() / wallpaper.height)
-                        val width = (wallpaper.width * scale).roundToInt()
-                        val height = (wallpaper.height * scale).roundToInt()
-                        if (width > 0 && height > 0) drawImage(
-                            wallpaper,
-                            dstOffset = IntOffset(
-                                ((bounds.viewport.width - width) / 2f - bounds.offset.x).roundToInt(),
-                                ((bounds.viewport.height - height) / 2f - bounds.offset.y).roundToInt()
-                            ),
-                            dstSize = IntSize(width, height),
-                            alpha = alpha,
-                            blendMode = blendMode,
-                            colorFilter = GlassSaturation,
-                            filterQuality = FilterQuality.Medium
-                        )
-                    }
-                    if (fraction == 0f) {
-                        drawWallpaper(wallpapers[lower.ordinal], opacity * frostOpacity)
-                    } else {
-                        val canvas = drawContext.canvas
-                        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = opacity * frostOpacity })
-                        try {
-                            drawWallpaper(wallpapers[lower.ordinal], 1f - fraction)
-                            drawWallpaper(wallpapers[upper.ordinal], fraction, BlendMode.Plus)
-                        } finally {
-                            canvas.restore()
-                        }
-                    }
+                if (wallpaper != null && bounds != null && opacity > 0f) {
+                    val scale = maxOf(bounds.viewport.width.toFloat() / wallpaper.width, bounds.viewport.height.toFloat() / wallpaper.height)
+                    val width = (wallpaper.width * scale).roundToInt()
+                    val height = (wallpaper.height * scale).roundToInt()
+                    if (width > 0 && height > 0) drawImage(
+                        wallpaper,
+                        dstOffset = IntOffset(
+                            ((bounds.viewport.width - width) / 2f - bounds.offset.x).roundToInt(),
+                            ((bounds.viewport.height - height) / 2f - bounds.offset.y).roundToInt()
+                        ),
+                        dstSize = IntSize(width, height),
+                        alpha = opacity * frostOpacity,
+                        colorFilter = GlassSaturation,
+                        filterQuality = FilterQuality.Medium
+                    )
                 }
                 drawRect(if (dark) Color(0xff101c30).copy(alpha = .28f + .24f * frost) else Color(0xfff3f7ff).copy(alpha = .43f + .24f * frost))
                 drawRect(sheen)

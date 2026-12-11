@@ -3,7 +3,6 @@ package com.example.alivetasks.ui.daythread
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -12,6 +11,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,7 @@ internal fun FixedDayTimeline(
     drag: DayTaskDrag,
     estimate: (String) -> Int,
     onOpen: (Task) -> Unit,
+    onFocus: (Task) -> Unit,
     onComplete: (TaskWithRelatedNames) -> Unit,
     onDrop: (Task, Offset) -> Unit,
     onCreate: (String, IntRange, String?, (Boolean) -> Unit) -> Unit,
@@ -77,7 +80,7 @@ internal fun FixedDayTimeline(
 ) {
     var emoji by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf<String?>(null) }
     val gutter = if (LocalUse24HourTime.current) CalendarGutter else 62.dp
-    val contentStart = gutter + CalendarRail + 12.dp
+    val contentStart = gutter + CalendarRail + 16.dp
     val hourHeight = if (expanded) 108.dp else 54.dp
     val minimumVisualMinutes = kotlin.math.ceil(CalendarTouchMinimum / hourHeight * 60).toInt()
     val anytime = tasks.filter { parseThreadTime(it.task.startTime) == null }
@@ -201,9 +204,14 @@ internal fun FixedDayTimeline(
                 Box(Modifier.offset(x = contentStart + laneWidth * event.lane,
                     y = CalendarHourMarker + hourHeight * ((event.range.first - firstMinute) / 60f))
                     .width(laneWidth).height(maxOf(CalendarTouchMinimum, blockHeight))
-                    .padding(horizontal = 2.dp).clip(CalendarBlockShape)) {
+                    .padding(horizontal = 4.dp).clip(CalendarBlockShape)) {
                     val content: @Composable () -> Unit = {
-                        CalendarTaskBlock(task, event.range, blockHeight, editable, { onOpen(task) }, { onComplete(entry) })
+                        CalendarTaskBlock(
+                            task, event.range, blockHeight, editable,
+                            open = { onOpen(task) },
+                            focus = { onFocus(task) },
+                            complete = { onComplete(entry) }
+                        )
                     }
                     if (editable && task.status != "Done" && (task.dueEndDate == null || task.dueEndDate == task.dueStartDate)) {
                         DraggableDayTask(task, drag, anytime = false, drop = onDrop, keepSourceVisible = true, content = content)
@@ -264,10 +272,11 @@ private fun calendarTaskColor(task: Task) = when {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, editable: Boolean, open: () -> Unit, complete: () -> Unit) {
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, editable: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
     val tint = calendarTaskColor(task)
     val done = task.status == "Done"
     val compact = blockHeight < 40.dp
+    val actionWidth = if (!editable) 8.dp else if (done) 32.dp else 64.dp
     val label = rangeLabel(range)
     Box(Modifier.fillMaxSize()
         .semantics { contentDescription = label }
@@ -275,33 +284,55 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
         Row(
             Modifier.fillMaxWidth().height(blockHeight)
                 .background(tint.copy(alpha = 0.12f), CalendarBlockShape)
-                .padding(start = 6.dp, end = if (editable) 34.dp else 6.dp),
+                .padding(start = 8.dp, end = actionWidth),
             verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top
         ) {
             if (compact) {
-                Text(task.taskName, Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
-                    color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1)
-                Spacer(Modifier.width(6.dp))
+                Text(task.taskName, Modifier.weight(1f),
+                    color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
                 Text(rangeTime(range),
-                    Modifier.weight(0.85f, fill = false).basicMarquee(), color = Muted, fontSize = 10.sp,
+                    Modifier.weight(0.85f, fill = false), color = Muted, fontSize = 10.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
-                Column(Modifier.weight(1f).padding(top = 3.dp)) {
-                    Text(task.taskName, Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE),
-                        color = Ink, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1)
-                    Text(label, Modifier.basicMarquee(), color = Muted, fontSize = 10.sp,
+                Column(Modifier.weight(1f).padding(top = 4.dp)) {
+                    Text(task.taskName, Modifier.fillMaxWidth(),
+                        color = Ink, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, Modifier, color = Muted, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
 
             }
         }
         if (editable) {
-            Box(Modifier.align(Alignment.TopEnd).width(32.dp).height(CalendarTouchMinimum)
-                .semantics { contentDescription = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}" }
-                .appHapticClickable(onClick = complete)) {
-                Box(Modifier.fillMaxWidth().height(minOf(blockHeight, CalendarTouchMinimum)),
-                    contentAlignment = Alignment.Center) {
-                    Text(if (done) "✓" else "○", color = tint, fontSize = 18.sp)
+            Row(Modifier.align(Alignment.TopEnd).height(CalendarTouchMinimum)) {
+                if (!done) {
+                    Box(
+                        Modifier.width(32.dp).fillMaxHeight().appHapticClickable(onClick = focus),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
+                            contentAlignment = Alignment.Center) {
+                            Icon(Icons.Outlined.PlayArrow, "Focus on ${task.taskName}", tint = Ink,
+                                modifier = Modifier.size(20.dp))
+                        }
+                    }
+                }
+                Box(
+                    Modifier.width(32.dp).fillMaxHeight()
+                        .semantics { contentDescription = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}" }
+                        .appHapticClickable(onClick = complete),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
+                        contentAlignment = Alignment.Center) {
+                        if (done) {
+                            CompletionTick(tint)
+                        } else {
+                            Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = Ink,
+                                modifier = Modifier.size(22.dp))
+                        }
+                    }
                 }
             }
         }
@@ -315,7 +346,7 @@ private fun CalendarSelection(
 ) {
     val height = hourHeight * ((range.last - range.first) / 60f)
     Box(Modifier.fillMaxWidth().offset(y = CalendarHourMarker + hourHeight * ((range.first - firstMinute) / 60f))
-        .padding(start = contentStart + 2.dp, end = 2.dp)
+        .padding(start = contentStart + 4.dp, end = 4.dp)
         .height(if (preview) maxOf(height, CalendarBlockMinimum) else height)) {
         Box(Modifier.fillMaxWidth().height(height)
             .background(Accent.copy(alpha = 0.22f), CalendarBlockShape)
@@ -325,7 +356,7 @@ private fun CalendarSelection(
                 Modifier.align(Alignment.TopStart).padding(start = 4.dp),
                 shape = CalendarBlockShape, color = Tile
             ) {
-                Text("${rangeLabel(range)}  ${title.orEmpty()}", Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                Text("${rangeLabel(range)}  ${title.orEmpty()}", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     color = Ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {

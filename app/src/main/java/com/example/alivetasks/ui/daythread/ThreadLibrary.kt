@@ -651,8 +651,8 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     }
     CollectionCard(tint) {
         HapticIconButton(onClick = complete) {
-            Icon(if (isDone) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                if (isDone) "Reopen task" else "Mark complete", tint = tint, modifier = Modifier.size(20.dp))
+            if (isDone) CompletionTick(tint, Modifier.semantics { contentDescription = "Reopen task" })
+            else Icon(Icons.Outlined.RadioButtonUnchecked, "Mark complete", tint = tint, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f).heightIn(min = 72.dp).appHapticClickable(onClick = open).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
@@ -738,10 +738,16 @@ private fun ProjectDetailScreen(
     val project = entry.project
     var menu by rememberSaveable { mutableStateOf(false) }
     val milestones by vm.projectMilestones.collectAsStateWithLifecycle()
-    val projectMilestones = milestones.filter { it.projectId == project.id }.sortedBy { it.position }
-    val linkedTasks = tasks.filter { it.task.projectId == project.id && it.task.deletedAt == null }
-    val finished = linkedTasks.filter { it.task.status == "Done" }.sortedBy { it.task.completedAt ?: it.task.lastEditedTime }
-    val remaining = linkedTasks.filter { it.task.status != "Done" }
+    val projectMilestones = remember(milestones, project.id) {
+        milestones.filter { it.projectId == project.id }.sortedBy { it.position }
+    }
+    val linkedTasks = remember(tasks, project.id) {
+        tasks.filter { it.task.projectId == project.id && it.task.deletedAt == null }
+    }
+    val finished = remember(linkedTasks) {
+        linkedTasks.filter { it.task.status == "Done" }.sortedBy { it.task.completedAt ?: it.task.lastEditedTime }
+    }
+    val remaining = remember(linkedTasks) { linkedTasks.filter { it.task.status != "Done" } }
     val current = remaining.firstOrNull { it.task.status.equals("In progress", true) }
         ?: remaining.firstOrNull { it.task.dueStartDate == today.toString() }
     val upcoming = remaining.filter { it.task.id != current?.task?.id }.sortedWith(
@@ -783,8 +789,10 @@ private fun ProjectDetailScreen(
         }
         projectMilestones.forEach { milestone ->
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (milestone.completedAt != null) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                    null, tint = if (milestone.completedAt != null) Accent else Muted, modifier = Modifier.size(14.dp))
+                Box(Modifier.width(20.dp), contentAlignment = Alignment.Center) {
+                    if (milestone.completedAt != null) CompletionTick(Accent)
+                    else Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = Muted, modifier = Modifier.size(14.dp))
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(milestone.title, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
                 milestone.plannedAt?.let { Caption(shortDate(it)) }
@@ -875,16 +883,24 @@ private fun TaskDetailScreen(
 ) {
     val task = item.task
     var menu by rememberSaveable { mutableStateOf(false) }
-    val scheduled = tasks.filter { candidate ->
-        candidate.task.status != "Done" && candidate.task.dueStartDate?.let { start ->
-            start <= today.toString() && today.toString() <= (candidate.task.dueEndDate ?: start)
-        } == true
-    }.sortedWith(compareBy({ plan.order.indexOf(it.task.id).let { index -> if (index < 0) Int.MAX_VALUE else index } }, { it.task.startTime ?: "24:00" }))
-    val isEssential = scheduled.firstOrNull()?.task?.id == task.id
+    val order = plan.order
+    val essentialId = remember(tasks, order, today) {
+        val date = today.toString()
+        val ranks = order.withIndex().associate { (rank, id) -> id to rank }
+        tasks.asSequence().filter { candidate ->
+            candidate.task.status != "Done" && candidate.task.dueStartDate?.let { start ->
+                start <= date && date <= (candidate.task.dueEndDate ?: start)
+            } == true
+        }.minWithOrNull(compareBy(
+            { ranks[it.task.id] ?: Int.MAX_VALUE },
+            { it.task.startTime ?: "24:00" }
+        ))?.task?.id
+    }
+    val isEssential = essentialId == task.id
     val dateLabel = task.dueStartDate?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(it) } ?: "WAITING ROOM"
     val startLabel = parseThreadTime(task.startTime)?.formatThreadTime(LocalUse24HourTime.current)
     val eyebrow = listOfNotNull(dateLabel, startLabel, if (isEssential) "ESSENTIAL" else null).joinToString(" · ").uppercase()
-    val linked = notes.filter { task.id in it.note.links() }
+    val linked = remember(notes, task.id) { notes.filter { task.id in it.note.links() } }
     val focusActive = timer.taskId == task.id
 
     LibraryBack("← BACK TO YOUR WORK", back) {
@@ -1712,7 +1728,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
                 else -> true
             } }
             val sorted = if (filters.targetSort) matches.sortedBy { it.project.endDate ?: "9999" } else matches.sortedBy { it.project.name.lowercase() }
-            items(sorted, key = { it.project.id }) {
+            items(sorted, key = { it.project.id }, contentType = { "project" }) {
                 Record(it.project.name, "${it.completedTasks}/${it.totalTasks} tasks  ·  ${it.project.endDate ?: "No date"}") {
                     visit("Project/${it.project.id}")
                 }
@@ -1726,7 +1742,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
                 (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(it.note.lastEditedTime)
                     .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date) && (selected != "Favorites" || it.note.isPinned) &&
                 (filters.query.isEmpty() || !it.note.isEncrypted && it.note.title.contains(filters.query, true)) }
-            items(matches, key = { "note-" + it.note.id }) {
+            items(matches, key = { "note-" + it.note.id }, contentType = { "note" }) {
                 Record(if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled" },
                     if (selected == "Archived") "Archived" else if (it.note.isEncrypted) "Encrypted on this device"
                     else (it.note.content.lineSequence().firstOrNull()?.take(90) ?: it.projectName.orEmpty())) { visit("Note/${it.note.id}") }
@@ -1745,7 +1761,7 @@ private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedN
                 "Done" -> it.task.status == "Done"
                 else -> true
             } }
-            items(matches, key = { it.task.id }) {
+            items(matches, key = { it.task.id }, contentType = { "task" }) {
                 Record(it.task.taskName, "${it.task.status}  ·  ${it.projectName ?: "Personal"}") { visit("Task/${it.task.id}") }
             }
             if (matches.isEmpty()) item { Caption("No matching tasks") }

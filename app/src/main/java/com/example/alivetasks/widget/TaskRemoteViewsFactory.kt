@@ -178,17 +178,17 @@ class TaskRemoteViewsFactory(
             rv.setViewVisibility(R.id.widget_task_metadata, if (metadata.isBlank()) View.GONE else View.VISIBLE)
         }
 
-        val iconRes = if (isDone) R.drawable.ic_widget_checkbox_checked else R.drawable.ic_widget_checkbox_unchecked
-        rv.setImageViewResource(R.id.task_check, iconRes)
+        rv.setImageViewResource(R.id.task_check, R.drawable.ic_widget_checkbox_unchecked)
+        rv.setViewVisibility(R.id.task_check, if (isDone) View.GONE else View.VISIBLE)
+        rv.setViewVisibility(R.id.task_completion_tick, if (isDone) View.VISIBLE else View.GONE)
+        rv.setTextColor(R.id.task_completion_tick, appearance.title)
 
         if (isDone) {
             rv.setTextColor(R.id.task_title, Color.GRAY)
             rv.setInt(R.id.task_title, "setPaintFlags", Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG)
-            rv.setFloat(R.id.task_check, "setAlpha", 0.45f)
         } else {
             rv.setInt(R.id.task_title, "setPaintFlags", Paint.ANTI_ALIAS_FLAG)
             rv.setTextColor(R.id.task_title, appearance.title)
-            rv.setFloat(R.id.task_check, "setAlpha", 1.0f)
 
         }
 

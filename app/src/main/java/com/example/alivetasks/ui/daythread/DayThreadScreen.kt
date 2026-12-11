@@ -371,6 +371,7 @@ internal fun DayThreadScreen(
         LocalGlassWallpaper provides image,
         LocalWallpaperOpacity provides opacity,
         LocalGlassFinish provides glassFinish,
+        LocalFrostedWallpaper provides rememberFrostedWallpaper(if (glassTheme) image else null, glassFinish),
         com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
     ) {
     ThreadTheme(feedback = showFeedback) {
@@ -399,8 +400,8 @@ internal fun DayThreadScreen(
             var queueSort by rememberSaveable { mutableStateOf(QueueSort.Oldest) }
             var queueProject by rememberSaveable { mutableStateOf<String?>(null) }
             var queuePriority by rememberSaveable { mutableStateOf<String?>(null) }
-            val pendingIds = pending.map { it.task.id }
-            val pendingById = pending.associateBy { it.task.id }
+            val pendingIds = remember(pending) { pending.map { it.task.id } }
+            val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
             fun previewTaskOrder(task: Task, point: Offset) {
                 if (timelineMode || drag.inbox.contains(point)) return
@@ -731,6 +732,7 @@ internal fun DayThreadScreen(
                                     drag = drag,
                                     estimate = { plan.estimate(it) },
                                     onOpen = { visit("Task/${it.id}") },
+                                    onFocus = { visit("Energy/${it.id}") },
                                     onComplete = complete,
                                     onDrop = ::dropTask,
                                     onCreate = { name, range, emoji, result ->
@@ -754,11 +756,11 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             } else if (isPast) {
-                                itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }) { index, entry ->
+                                itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "historical-task" }) { index, entry ->
                                     taskRow(entry, parseThreadTime(entry.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME", true, index == 0)
                                 }
                             } else if (pending.isNotEmpty()) {
-                                itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }) { _, entry ->
+                                itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { _, entry ->
                                     Box(Modifier.animateItem()) {
                                         DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
                                             move = ::previewTaskOrder) {
@@ -904,13 +906,13 @@ internal fun DayThreadScreen(
                 }
                 if (kind == "Day thread") {
                     LibraryPanelOverlay(
-                        visible = libraryPanelOpen && libraryTriggerTopPx > 0f,
-                        showTrigger = scroll.firstVisibleItemIndex == 0 && libraryTriggerTopPx > 0f,
+                        isOpen = libraryPanelOpen,
+                        showTrigger = { scroll.firstVisibleItemIndex == 0 },
                         taskCount = tasks.size,
                         habitCount = habits.size,
                         projectCount = projects.size + archived.size,
                         noteCount = notes.notes.size,
-                        triggerTop = with(LocalDensity.current) { libraryTriggerTopPx.toDp() },
+                        triggerTopPx = { libraryTriggerTopPx },
                         dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
                         toggle = toggleLibrary,
                         navigate = visit
@@ -1043,17 +1045,20 @@ internal fun DayThreadScreen(
 
 @Composable
 private fun LibraryPanelOverlay(
-    visible: Boolean,
-    showTrigger: Boolean,
+    isOpen: Boolean,
+    showTrigger: () -> Boolean,
     taskCount: Int,
     habitCount: Int,
     projectCount: Int,
     noteCount: Int,
-    triggerTop: Dp,
+    triggerTopPx: () -> Float,
     dismiss: () -> Unit,
     toggle: () -> Unit,
     navigate: (String) -> Unit
 ) {
+    val showAnchor = showTrigger()
+    val triggerTop = if (showAnchor || isOpen) with(LocalDensity.current) { triggerTopPx().toDp() } else 0.dp
+    val visible = isOpen && triggerTop > 0.dp
     BackHandler(visible, onBack = dismiss)
     AnimatedVisibility(visible, enter = EnterTransition.None, exit = ExitTransition.None) {
         val progress by transition.animateFloat(
@@ -1083,7 +1088,7 @@ private fun LibraryPanelOverlay(
             )
         }
     }
-    if (showTrigger || visible) {
+    if ((showAnchor && triggerTop > 0.dp) || visible) {
         Box(Modifier.fillMaxSize()) {
             LibraryTrigger(
                 onClick = toggle,
