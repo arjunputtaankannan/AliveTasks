@@ -12,7 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -20,11 +23,12 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.BlendMode
 import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.widget.glassFrost
 import com.example.alivetasks.widget.glassPolish
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -39,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.asImageBitmap
@@ -77,12 +82,11 @@ internal val LocalWallpaperOpacity = androidx.compose.runtime.compositionLocalOf
 internal enum class GlassFinish(
     val label: String,
     val sampleSize: Int,
-    val rimWidth: Dp,
     val frostOpacity: Float
 ) {
-    REALISTIC("Realistic", 160, .9.dp, .74f),
-    NATURAL("Natural", 78, .8.dp, .86f),
-    SOFT("Soft", 36, .7.dp, .94f)
+    REALISTIC("Realistic", 160, .74f),
+    NATURAL("Natural", 78, .86f),
+    SOFT("Soft", 36, .94f)
 }
 
 
@@ -185,7 +189,8 @@ internal fun Modifier.dayHomeGlass(
     fallback: Color,
     balanceReflection: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
-    overlay: Boolean = false
+    overlay: Boolean = false,
+    subtleBevel: Boolean = false
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
     val finish = if (overlay) LocalOverlayGlassFinish.current else LocalGlassFinish.current
@@ -194,8 +199,6 @@ internal fun Modifier.dayHomeGlass(
     val fraction = finish - lower.ordinal
     val frost = glassFrost(finish)
     val polish = glassPolish(frost)
-    val rimOpacity = .16f + .24f * polish
-    val rimWidth = lower.rimWidth + (upper.rimWidth - lower.rimWidth) * fraction
     val frostOpacity = lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction
     val glassWallpaper = LocalGlassWallpaper.current
     val wallpaper = if (overlay) LocalOverlayFrostedWallpaper.current else LocalFrostedWallpaper.current
@@ -210,38 +213,92 @@ internal fun Modifier.dayHomeGlass(
         onGloballyPositioned { position = it.positionOnScreen() }
     } else this
     return positioned.drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)
         val mask = Path().apply {
-            when (val outline = shape.createOutline(size, layoutDirection, this@drawWithCache)) {
-                is androidx.compose.ui.graphics.Outline.Rectangle -> addRect(outline.rect)
-                is androidx.compose.ui.graphics.Outline.Rounded -> addRoundRect(outline.roundRect)
-                is androidx.compose.ui.graphics.Outline.Generic -> addPath(outline.path)
+            when (outline) {
+                is Outline.Rectangle -> addRect(outline.rect)
+                is Outline.Rounded -> addRoundRect(outline.roundRect)
+                is Outline.Generic -> addPath(outline.path)
             }
         }
+
+        // An inset follows the original corner curves, including trays with square lower corners.
+        fun insetMask(inset: Float): Path? {
+            if (outline !is Outline.Rounded) return null
+            val bounds = outline.roundRect
+            fun CornerRadius.inset() = CornerRadius((x - inset).coerceAtLeast(0f), (y - inset).coerceAtLeast(0f))
+            return Path().apply {
+                addRoundRect(RoundRect(
+                    bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset,
+                    bounds.topLeftCornerRadius.inset(), bounds.topRightCornerRadius.inset(),
+                    bounds.bottomRightCornerRadius.inset(), bounds.bottomLeftCornerRadius.inset()
+                ))
+            }
+        }
+        val bevelWidth = minOf(radius.toPx() * .32f, size.minDimension * .07f, (3.8f + 1.7f * frost).dp.toPx())
+            .let { if (subtleBevel) it * .72f else it }
+        val bevelAlpha = (.34f + .56f * polish) * if (subtleBevel) .68f else 1f
+        val bevelSteps = 8
+        val bevelStepWidth = bevelWidth / bevelSteps
+        val shortRectangle = size.height <= 56.dp.toPx() && size.width >= size.height * 1.35f
+        val bevelPaths = if (bevelWidth > 0f && outline is Outline.Rounded) {
+            List(bevelSteps) { index -> insetMask((index + .5f) * bevelStepWidth) }
+        } else emptyList()
         val reflection = if (balanceReflection) Offset(size.width * .55f, size.height) else Offset(size.width, size.height)
-        val sheen = Brush.linearGradient(
-            listOf(Color.White.copy(alpha = .085f), Color.Transparent, Color.White.copy(alpha = .05f)),
-            end = reflection
+        val compactness = 1f - ((size.minDimension - 48.dp.toPx()) / 144.dp.toPx()).coerceIn(0f, 1f)
+        // Slightly magnify the aligned backdrop on smaller glass controls.
+        val lensScale = 1f + .06f * polish * compactness * if (overlay) .5f else 1f
+        val reflectionRadius = maxOf(size.width * .60f, size.height * .38f).coerceAtLeast(1f)
+        val reflectionStrength = (.023f + .115f * polish) * (.52f + .48f * compactness)
+        val upperReflection = Brush.radialGradient(
+            0f to Color.White.copy(alpha = reflectionStrength),
+            .43f to Color.White.copy(alpha = reflectionStrength * .36f),
+            1f to Color.White.copy(alpha = 0f),
+            center = Offset(size.width * .19f, -size.height * .05f),
+            radius = reflectionRadius
         )
-        val rim = Brush.linearGradient(
-            listOf(Color.White.copy(alpha = rimOpacity), Color.White.copy(alpha = .08f), Color.White.copy(alpha = rimOpacity * .65f)),
+        val lowerReflection = Brush.radialGradient(
+            0f to Color.White.copy(alpha = reflectionStrength * .53f),
+            .52f to Color.White.copy(alpha = reflectionStrength * .16f),
+            1f to Color.White.copy(alpha = 0f),
+            center = Offset(size.width * .84f, size.height * 1.05f),
+            radius = reflectionRadius * .90f
+        )
+        val depth = Brush.verticalGradient(
+            .55f to Color.Transparent,
+            1f to Color(0xff19242c).copy(alpha = if (dark) .075f else .095f),
+            endY = size.height.coerceAtLeast(1f)
+        )
+        val edgeLight = if (original == null) androidx.compose.ui.graphics.lerp(preset.swatch, Color.White, .72f)
+            else if (dark) Color(0xffe5eef1) else Color.White
+        val bevelLight = if (shortRectangle) {
+            val highlight = if (dark) .45f else .66f
+            Brush.verticalGradient(
+                0f to edgeLight.copy(alpha = highlight),
+                .12f to edgeLight.copy(alpha = highlight * .24f),
+                .26f to edgeLight.copy(alpha = 0f),
+                .74f to edgeLight.copy(alpha = 0f),
+                .90f to edgeLight.copy(alpha = highlight * .20f),
+                1f to edgeLight.copy(alpha = highlight * .78f),
+                endY = size.height
+            )
+        } else Brush.linearGradient(
+            0f to edgeLight.copy(alpha = if (dark) .48f else .74f),
+            .25f to edgeLight.copy(alpha = if (dark) .23f else .46f),
+            .48f to edgeLight.copy(alpha = 0f),
+            .70f to Color(0xff17242a).copy(alpha = if (dark) .31f else .24f),
+            .88f to edgeLight.copy(alpha = if (dark) .19f else .38f),
+            1f to edgeLight.copy(alpha = if (dark) .34f else .59f),
             end = reflection
         )
         val builtInGlass = original == null
         val presetFace = if (builtInGlass) {
             val body = if (dark) .13f + .20f * frost else .24f + .22f * frost
             Brush.linearGradient(
-                0f to (if (dark) Color.White else preset.surfaceTint).copy(alpha = if (dark) .13f else body + .21f),
+                0f to (if (dark) Color.White else preset.surfaceTint)
+                    .copy(alpha = if (dark) .045f + .10f * polish else body + .21f * polish),
                 .46f to preset.surfaceTint.copy(alpha = body),
                 1f to preset.surfaceTint.copy(alpha = body + .07f),
-                end = reflection
-            )
-        } else null
-        val presetRim = if (builtInGlass) {
-            Brush.linearGradient(
-                0f to Color.White.copy(alpha = if (dark) .51f - .14f * frost else .92f),
-                .43f to Color.White.copy(alpha = if (dark) .12f else .30f),
-                .72f to Color(0xff24343d).copy(alpha = if (dark) .22f else .33f),
-                1f to Color.White.copy(alpha = if (dark) .33f else .76f),
                 end = reflection
             )
         } else null
@@ -253,11 +310,39 @@ internal fun Modifier.dayHomeGlass(
         val presetSize = if (screen != null && screen.viewport.height > 0) {
             androidx.compose.ui.geometry.Size(screen.viewport.width.toFloat(), screen.viewport.height.toFloat())
         } else size
-        val presetBackdrop = if (usePreset) preset.alignedBrush(presetOrigin.y, presetSize.height.coerceAtLeast(1f)) else null
-        val presetLight = if (usePreset) preset.ambientReflection(presetOrigin, presetSize) else null
-        onDrawBehind {
+        val lensCenter = Offset(size.width / 2f, size.height / 2f)
+        val refractedOrigin = lensCenter + (presetOrigin - lensCenter) * lensScale
+        val refractedSize = androidx.compose.ui.geometry.Size(presetSize.width * lensScale, presetSize.height * lensScale)
+        val presetBackdrop = if (usePreset) preset.alignedBrush(refractedOrigin.y, refractedSize.height.coerceAtLeast(1f)) else null
+        val presetLight = if (usePreset) preset.ambientReflection(refractedOrigin, refractedSize) else null
+        fun DrawScope.drawWallpaperSample(magnification: Float, alpha: Float) {
             val backdrop = placement?.value
-            val panelOrigin = position
+            val panel = position
+            if (wallpaper == null || original == null || backdrop == null ||
+                !panel.isSpecified || !backdrop.origin.isSpecified || alpha <= 0f
+            ) return
+
+            val scale = maxOf(
+                backdrop.viewport.width.toFloat() / original.width,
+                backdrop.viewport.height.toFloat() / original.height
+            )
+            val width = original.width * scale
+            val height = original.height * scale
+            if (width <= 0f || height <= 0f) return
+            val relative = panel - backdrop.origin
+            val aligned = Offset(
+                (backdrop.viewport.width - width) / 2f - relative.x,
+                (backdrop.viewport.height - height) / 2f - relative.y
+            )
+            val origin = lensCenter + (aligned - lensCenter) * magnification
+            drawImage(
+                wallpaper,
+                dstOffset = IntOffset(origin.x.roundToInt(), origin.y.roundToInt()),
+                dstSize = IntSize((width * magnification).roundToInt(), (height * magnification).roundToInt()),
+                alpha = alpha, colorFilter = GlassSaturation, filterQuality = FilterQuality.Medium
+            )
+        }
+        onDrawBehind {
             clipPath(mask) {
                 if (overlay) {
                     // Composite the background alone so text behind the overlay stays hidden.
@@ -265,43 +350,29 @@ internal fun Modifier.dayHomeGlass(
                     presetBackdrop?.let { drawRect(it, alpha = opacity) }
                     presetLight?.let { drawRect(it, alpha = opacity) }
                 }
-                // Popups and bottom sheets use different Compose roots. Use the
-                // screen coordinates of the actual wallpaper to keep the crop aligned.
-                if (wallpaper != null && original != null && backdrop != null &&
-                    panelOrigin.isSpecified && backdrop.origin.isSpecified && opacity > 0f
-                ) {
-                    val scale = maxOf(
-                        backdrop.viewport.width.toFloat() / original.width,
-                        backdrop.viewport.height.toFloat() / original.height
-                    )
-                    val width = (original.width * scale).roundToInt()
-                    val height = (original.height * scale).roundToInt()
-                    val relative = panelOrigin - backdrop.origin
-                    if (width > 0 && height > 0) drawImage(
-                        wallpaper,
-                        dstOffset = IntOffset(
-                            ((backdrop.viewport.width - width) / 2f - relative.x).roundToInt(),
-                            ((backdrop.viewport.height - height) / 2f - relative.y).roundToInt()
-                        ),
-                        dstSize = IntSize(width, height),
-                        alpha = opacity * if (overlay) 1f else frostOpacity,
-                        colorFilter = GlassSaturation,
-                        filterQuality = FilterQuality.Medium
-                    )
-                }
+                drawWallpaperSample(lensScale, opacity * if (overlay) 1f else frostOpacity)
                 val tint = when {
                     original != null && dark -> Color.Black
                     original != null -> Color.White
                     else -> preset.surfaceTint
                 }
-                if (presetFace != null && presetRim != null) {
+                if (presetFace != null) {
                     drawRect(presetFace)
-                    drawPath(mask, presetRim, alpha = .30f, style = Stroke(3.dp.toPx()))
-                    drawPath(mask, presetRim, style = Stroke(rimWidth.toPx()))
                 } else {
                     drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
-                    drawRect(sheen)
-                    drawPath(mask, rim, style = Stroke(rimWidth.toPx()))
+                }
+                drawRect(depth)
+                drawRect(upperReflection)
+                drawRect(lowerReflection)
+                bevelPaths.forEachIndexed { index, edge ->
+                    if (edge != null) {
+                        val falloff = 1f - index.toFloat() / bevelSteps
+                        drawPath(
+                            edge, bevelLight,
+                            alpha = falloff * falloff * bevelAlpha,
+                            style = Stroke(bevelStepWidth * 1.30f)
+                        )
+                    }
                 }
             }
         }

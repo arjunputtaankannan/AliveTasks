@@ -27,6 +27,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -137,7 +138,9 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val editable = today <= LocalDate.now()
             val glass = LocalHomeGlass.current
             val cardSize = if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
-            Column(cardSize.dayHomeGlass(if (glass) 14.dp else 9.dp, Tile)
+            val cardRadius = if (glass) 14.dp else 9.dp
+            Column(cardSize.dayHomeGlass(cardRadius, Tile, balanceReflection = glass, subtleBevel = glass)
+                .then(if (glass) Modifier.clip(RoundedCornerShape(cardRadius)) else Modifier)
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); toggle(habit) } }).padding(8.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
@@ -145,6 +148,8 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted,
                         Modifier.padding(top = 2.dp), size = 15.dp)
                     Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
+                        fontSize = if (glass) 13.sp else TextUnit.Unspecified,
+                        lineHeight = if (glass) 17.sp else TextUnit.Unspecified,
                         minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (editable) {
                         Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted,

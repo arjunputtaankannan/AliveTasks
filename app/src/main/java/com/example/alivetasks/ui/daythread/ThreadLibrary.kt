@@ -136,7 +136,7 @@ internal val LibraryButtonHeight = 31.dp
 internal fun LibraryTrigger(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val radius = 12.dp
     Row(
-        modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(radius))
+        modifier.heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight).clip(RoundedCornerShape(radius))
             // The overlay draws the visible trigger. Its in-row placeholder only supplies position.
             .then(if (LocalHomeGlass.current && onClick == null) Modifier
                 else Modifier.dayHomeGlass(radius, Tile, balanceReflection = true))
