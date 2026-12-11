@@ -66,12 +66,12 @@ internal class CaptureLinkedGroup(
 @Composable
 internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Boolean) {
     if (groups.all { it.linked.isEmpty() }) return
-    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         groups.forEach { group ->
             items(group.linked, key = { "${group.type.name}:${it.id}" }) { item ->
                 ThreadGlassPanel(10.dp, Modifier.appHapticClickable(enabled = enabled, onClick = group.open)) {
-                    Row(Modifier.widthIn(max = 230.dp).heightIn(min = 36.dp).padding(horizontal = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.widthIn(max = 230.dp).heightIn(min = 36.dp).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Icon(group.type.icon, "Linked ${group.type.label}", tint = Accent, modifier = Modifier.size(16.dp))
                         Text(item.label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -104,7 +104,7 @@ internal fun CaptureLinkPicker(
         decorFitsSystemWindows = false)) {
         ThreadFullscreenOverlay {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                .padding(horizontal = 26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                .padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.height(4.dp))
                 ThemedBackButton("← BACK", dismiss)
                 DayThreadHeading("Link ${if (multiple) type.plural else type.label}")
@@ -156,8 +156,8 @@ private fun CaptureChoiceRow(
 ) {
     val haptic = rememberAppHapticFeedback()
     ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = Role.Button, onClick = { haptic(); choose() })) {
-        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)

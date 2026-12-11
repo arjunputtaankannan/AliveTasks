@@ -33,7 +33,7 @@ internal fun CreationTray(state: SheetState, dismiss: () -> Unit, growToStatusBa
         modifier = if (growToStatusBar) Modifier.statusBarsPadding() else Modifier,
         shape = trayShape,
         containerColor = if (glass) Color.Transparent else Paper, contentColor = Ink) {
-        Column(Modifier.fillMaxWidth().threadGlassOverlay(radius, Paper, trayShape).padding(horizontal = 18.dp).padding(top = 12.dp, bottom = 16.dp),
+        Column(Modifier.fillMaxWidth().threadGlassOverlay(radius, Paper, trayShape).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
             content = content)
     }
 }
@@ -89,7 +89,7 @@ internal fun ProjectCaptureSheet(vm: MainViewModel, tasks: List<TaskWithRelatedN
                     )
                     if (saveError) Text("Couldn’t save the project. Check your task selection and try again.", color = RailRed)
                 }
-                HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)
+                HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HapticIconButton(onClick = { showDetails = !showDetails }) {
                         Icon(Icons.Outlined.Notes, "Project description", tint = if (showDetails || description.isNotBlank()) Accent else Muted)

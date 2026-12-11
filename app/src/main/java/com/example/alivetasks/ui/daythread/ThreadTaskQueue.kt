@@ -61,7 +61,7 @@ internal fun LazyListScope.taskQueue(
             Heading(if (overdue) "Overdue" else "Inbox")
             Caption(if (overdue) "Open tasks past their scheduled date." else "Captured work waiting for a date.")
             LibrarySearch(query, search, if (overdue) "Search overdue tasks" else "Search Inbox")
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 QueueMenu("Sort", QueueSort.entries.map { it to it.label }, sort, changeSort, Modifier.weight(1f))
                 QueueMenu(if (project == null) "All projects" else "Project ✓",
                     listOf(null to "All projects") + projects.toList().sortedBy { it.second }, project, changeProject, Modifier.weight(1.35f))
@@ -85,7 +85,7 @@ internal fun LazyListScope.taskQueue(
         val age = days?.let { if (overdue) "${it}d overdue" else if (it == 0L) "Added today" else "${it}d waiting" }
         val details = if (overdue) "Due ${due?.format(date) ?: "—"}" else "Captured ${captured.format(date)}"
         Surface(color = if (index == 0) Tile else Paper, shape = RoundedCornerShape(12.dp)) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Caption(details)
@@ -101,7 +101,7 @@ internal fun LazyListScope.taskQueue(
                     color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 22.sp, lineHeight = 28.sp)
                 Caption(listOfNotNull(entry.projectName ?: "Personal", task.priority, estimate(task.id)?.let { "${it}m" }).joinToString(" · "))
                 val pickDate = LocalThemedDatePicker.current
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Command("Today", primary = true) { schedule(entry, today) }
                     Command("Choose date ↗") { pickDate(today) { schedule(entry, it) } }
                     Command("Assign ↗") { visit("Schedule/${task.id}") }

@@ -80,15 +80,15 @@ class SettingsRepository @Inject constructor(
     private val _homeWallpaper = MutableStateFlow(prefs.getString("home_wallpaper", null))
     val homeWallpaper = _homeWallpaper.asStateFlow()
 
-    private val _glassFinish = MutableStateFlow(prefs.getInt("glass_finish", 1).coerceIn(0, 2))
+    private val _glassFinish = MutableStateFlow((prefs.all["glass_finish"] as? Number)?.toFloat()?.takeIf { it.isFinite() }?.coerceIn(0f, 2f) ?: 1f)
     val glassFinish = _glassFinish.asStateFlow()
 
-    fun updateGlassFinish(value: Int) {
-        _glassFinish.value = value.coerceIn(0, 2)
+    fun updateGlassFinish(value: Float) {
+        _glassFinish.value = value.coerceIn(0f, 2f)
     }
 
     fun saveGlassFinish() {
-        prefs.edit().putInt("glass_finish", _glassFinish.value).apply()
+        prefs.edit().putFloat("glass_finish", _glassFinish.value).apply()
     }
 
     private val _wallpaperOpacity = MutableStateFlow(prefs.getFloat("wallpaper_opacity", 1f).coerceIn(0f, 1f))

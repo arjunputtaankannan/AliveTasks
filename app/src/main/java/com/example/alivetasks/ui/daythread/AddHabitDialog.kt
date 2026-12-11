@@ -28,7 +28,7 @@ internal fun AddHabitSheet(onDismiss: () -> Unit, onSave: (String, String?) -> U
                 CaptureInput(name, { name = it }, "New habit", true, Modifier.focusRequester(titleFocus), true)
             }
         }
-        HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)
+        HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             CaptureSave(name.isNotBlank()) {

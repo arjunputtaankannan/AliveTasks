@@ -59,7 +59,7 @@ internal fun ListScheduleButton(
     if (trigger != null) trigger(openSchedule)
     else Row(
         Modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(12.dp)).background(Tile)
-            .appHapticClickable(enabled = enabled, onClick = openSchedule).padding(horizontal = 10.dp),
+            .appHapticClickable(enabled = enabled, onClick = openSchedule).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -105,17 +105,17 @@ internal fun ListScheduleButton(
                     HorizontalDivider(color = Tile)
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Schedule, null, tint = Muted, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         if (from == null && until == null) {
                             Text("Set time", Modifier.weight(1f).appHapticClickable { timeField = "Start" }
-                                .padding(vertical = 10.dp), color = Ink)
+                                .padding(vertical = 8.dp), color = Ink)
                         } else {
                             Text(from?.formatThreadTime(use24HourTime) ?: "Start",
-                                Modifier.appHapticClickable { timeField = "Start" }.padding(vertical = 10.dp),
+                                Modifier.appHapticClickable { timeField = "Start" }.padding(vertical = 8.dp),
                                 color = Accent, fontSize = 12.sp, maxLines = 1)
                             Text(" – ", color = Muted, maxLines = 1)
                             Text(until?.formatThreadTime(use24HourTime) ?: "End",
-                                Modifier.appHapticClickable { timeField = "End" }.padding(vertical = 10.dp),
+                                Modifier.appHapticClickable { timeField = "End" }.padding(vertical = 8.dp),
                                 color = Accent, fontSize = 12.sp, maxLines = 1)
                             if (valid && minutes != null) {
                                 val hours = minutes / 60
@@ -130,7 +130,7 @@ internal fun ListScheduleButton(
                         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).appHapticClickable { repeatMenu = true },
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Repeat, null, tint = Muted, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text(if (repeat == RecurrenceHelper.NONE) "Repeat" else "Repeat · ${RecurrenceHelper.getLabel(repeat)}",
                                 color = Ink)
                         }

@@ -75,7 +75,7 @@ internal fun ThemedBackButton(label: String, onClick: () -> Unit, modifier: Modi
         label,
         modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
             .appHapticClickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         color = Ink,
         fontFamily = ManropeFamily,
         fontSize = 11.sp,
@@ -95,7 +95,7 @@ internal fun Command(label: String, primary: Boolean = false, action: () -> Unit
         modifier = Modifier.appHapticClickable(onClick = action),
         color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(8.dp)
     ) {
-        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
     }
@@ -103,12 +103,12 @@ internal fun Command(label: String, primary: Boolean = false, action: () -> Unit
 
 @Composable
 internal fun CommandStrip(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), content = content)
 }
 
 @Composable
 internal fun Record(title: String, detail: String, open: () -> Unit) {
-    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open).padding(vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
         Text(title, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium)
         if (detail.isNotBlank()) Caption(detail)
     }
@@ -131,8 +131,8 @@ internal fun DoneTrailEntry(time: String, title: String, context: String, open: 
             Spacer(Modifier.size(12.dp).background(Paper, CircleShape).border(3.dp, Accent, CircleShape))
         }
         Column(
-            Modifier.weight(1f).padding(start = 12.dp, bottom = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+            Modifier.weight(1f).padding(start = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Caption("$time · COMPLETED")
             Text(
@@ -200,7 +200,7 @@ internal fun ThreadRow(
             }
         }
     val taskPanel = if (LocalHomeGlass.current) {
-        Modifier.padding(bottom = 6.dp).dayHomeGlass(14.dp, Tile).padding(8.dp)
+        Modifier.padding(bottom = 4.dp).dayHomeGlass(14.dp, Tile).padding(8.dp)
     } else Modifier
     TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
             reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = if (drawRail || titleAction == null) 17.dp else 2.dp).weight(1f).then(taskPanel),
@@ -243,7 +243,7 @@ internal fun TaskRowContent(
                     fontSize = 10.sp, maxLines = 1, softWrap = false,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(8.dp))
             }
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Text(item.projectName?.uppercase() ?: "PERSONAL",
@@ -282,7 +282,7 @@ internal fun TaskRowContent(
                 }
             }
             if (titleAction != null && !listLayout) {
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 titleAction()
             }
         }
@@ -314,12 +314,12 @@ internal fun TaskRowContent(
                 }
             } else {
                 if (focusElapsed != null && focusControl != null) Box(
-                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focusControl).padding(horizontal = 6.dp),
+                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focusControl).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 } else if (!done) Box(
-                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focus).padding(horizontal = 6.dp),
+                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focus).padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)

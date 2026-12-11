@@ -379,7 +379,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     Box(Modifier.fillMaxSize().background(if (LocalHomeGlass.current) Color.Transparent else Paper).statusBarsPadding().navigationBarsPadding().imePadding()) {
         key(values != null, selected, editing, unlockOptions) {
             val scroll = rememberScrollState()
-            Column(Modifier.fillMaxSize().padding(horizontal = 26.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp),
                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     ThemedBackButton(backLabel, onClick = { if (!busy) returnFromPage() })
@@ -410,7 +410,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                         }
                     } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                     .padding(top = 14.dp, bottom = if (vaultHome) 90.dp else 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (showProgress && values != null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent, trackColor = Tile)
                     error?.let { message ->
                         Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = RailRed)
@@ -422,8 +422,8 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                                 DayThreadHeading("Secret vault")
                             }
                             ThreadGlassPanel(16.dp) {
-                                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.Lock, null, tint = Accent, modifier = Modifier.size(19.dp))
                                         Text(if (hasPin) "Unlock your vault" else "Create a vault PIN",
                                             fontFamily = ManropeFamily, fontSize = 18.sp, color = Ink)
@@ -447,11 +447,11 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                         unlockOptions -> {
                             DayThreadHeading("Unlock options")
                             ThreadGlassPanel(16.dp) {
-                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Caption("VAULT PIN")
                                     BodyCaption("Your separate PIN is always available.")
                                     HorizontalDivider(color = Muted.copy(alpha = 0.25f))
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("Android unlock", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                                             BodyCaption(if (androidAvailable) "Use a supported face, fingerprint, or device screen lock."
@@ -502,7 +502,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             if (vaultHome) {
                 FloatingActionButton(
                     onClick = rememberAppHapticAction { error = null; editing = true },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp)
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
                         .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(17.dp, Paper) else Modifier),
                     shape = if (LocalHomeGlass.current) RoundedCornerShape(17.dp) else CircleShape,
                     containerColor = overlayContainerColor(ActionFill.copy(alpha = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) 1f else 0.60f)),
@@ -548,7 +548,7 @@ private fun VaultAction(
                 role = androidx.compose.ui.semantics.Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = foreground, fontFamily = ManropeFamily, fontSize = 14.sp,
@@ -591,8 +591,8 @@ private fun SecretVaultList(
         cursorBrush = SolidColor(Accent),
         decorationBox = { input ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Tile, RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) BodyCaption("Find a secret")
@@ -607,7 +607,7 @@ private fun SecretVaultList(
     val (pinned, others) = matches.partition { it.pinned }
     if (matches.isEmpty()) {
         ThreadGlassPanel(16.dp) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (entries.isEmpty()) "Your vault is empty" else "No matching secrets", color = Ink, fontFamily = ManropeFamily)
                 BodyCaption(if (entries.isEmpty()) "Add a login, API key, or custom secret." else "Try another name or choose All.")
             }
@@ -620,7 +620,7 @@ private fun SecretVaultList(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VaultTypePills(selected: SecretKind?, includeAll: Boolean, enabled: Boolean = true, choose: (SecretKind?) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         val kinds = if (includeAll) listOf(null) + SecretKind.entries else SecretKind.entries
         kinds.forEach { kind ->
             FilterChip(selected = selected == kind, enabled = enabled, onClick = { choose(kind) },
@@ -641,7 +641,7 @@ private fun VaultSection(label: String, entries: List<VaultSecret>, open: (Vault
             Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                     .appHapticClickable { open(item) }.padding(end = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(36.dp).background(Tile, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                         Icon(if (item.pinned) Icons.Outlined.PushPin else Icons.Outlined.Key, null, tint = Accent, modifier = Modifier.size(19.dp))
                     }
@@ -679,8 +679,8 @@ private fun SecretVaultDetail(
     }
     safeWebsite(item.website)?.let { uri ->
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(VaultShape).background(Tile)
-            .appHapticClickable { openSite(uri) }.padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            .appHapticClickable { openSite(uri) }.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(uri.host.orEmpty(), Modifier.weight(1f), color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Icon(Icons.Outlined.OpenInNew, "Open website", tint = Accent, modifier = Modifier.size(18.dp))
         }
@@ -688,7 +688,7 @@ private fun SecretVaultDetail(
 
     Caption("SECRET FIELDS")
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             item.fields.forEachIndexed { index, field ->
                 val show = index in revealed
                 Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 4.dp),
@@ -711,7 +711,7 @@ private fun SecretVaultDetail(
         }
     }
     if (item.notes.isNotBlank()) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Caption("NOTES")
             BodyCaption(item.notes)
         }
@@ -744,7 +744,7 @@ private fun SecretVaultEditor(
 
     Column(modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(top = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            .padding(top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent, trackColor = Tile)
             error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = RailRed) }
             DayThreadHeading(if (item == null) "Add secret" else "Edit secret")
@@ -762,7 +762,7 @@ private fun SecretVaultEditor(
             Caption("SECRET FIELDS")
             fields.forEachIndexed { index, field ->
                 ThreadGlassPanel(16.dp) {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             VaultInput(field.label, { changeField(index, field.copy(label = it)) }, "Field name", singleLine = true,
                                 modifier = Modifier.weight(1f), enabled = !busy, error = when {
@@ -799,7 +799,7 @@ private fun SecretVaultEditor(
 
 @Composable
 private fun VaultFooter(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Paper).padding(bottom = 10.dp),
+    Column(Modifier.fillMaxWidth().background(Paper).padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = Muted.copy(alpha = 0.25f))
         VaultAction(label, filled = true, enabled = enabled, modifier = Modifier.fillMaxWidth(), onClick = onClick)

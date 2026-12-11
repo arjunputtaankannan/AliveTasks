@@ -84,7 +84,7 @@ internal fun TaskCaptureSheet(
 
     CreationTray(sheetState, dismiss = { if (!saving) dismiss() }) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
                 CaptureInput(title, { title = it }, "New task", !saving, Modifier.focusRequester(requestTitle), true)
             }
@@ -120,9 +120,12 @@ internal fun TaskCaptureSheet(
                     enabled = !saving
                 )
                 if (priority != "Medium") Caption("$priority priority")
-                if (saveFailed) Text("Couldn’t save the task. Try again.", color = RailRed, fontSize = 13.sp)
             }
-            HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)
+            if (saveFailed) Text("Couldn’t save the task. Try again.", color = RailRed, fontSize = 13.sp)
+            if (title.isBlank() && !saving) {
+                Text("Enter a task title to save.", color = Muted, fontSize = 12.sp)
+            }
+            HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                 HapticIconButton(enabled = !saving, onClick = {
@@ -191,14 +194,17 @@ internal fun TaskCaptureSheet(
 internal fun CaptureInput(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
                          modifier: Modifier, singleLine: Boolean) {
     val style = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = if (singleLine) 17.sp else 15.sp)
-    BasicTextField(value, change, modifier.fillMaxWidth().semantics { contentDescription = label },
-        enabled = enabled, singleLine = singleLine, maxLines = if (singleLine) 1 else 4,
-        textStyle = style, cursorBrush = SolidColor(Accent),
-        keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Done else ImeAction.Default),
-        decorationBox = { field ->
-            Box(Modifier.fillMaxWidth().heightIn(min = 45.dp).padding(vertical = 9.dp), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) Text(label, style = style.copy(color = Muted))
-                field()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        BasicTextField(
+            value, change, modifier.fillMaxWidth().semantics { contentDescription = label },
+            enabled = enabled, singleLine = singleLine, maxLines = if (singleLine) 1 else 4,
+            textStyle = style, cursorBrush = SolidColor(Accent),
+            keyboardOptions = KeyboardOptions(imeAction = if (singleLine) ImeAction.Done else ImeAction.Default),
+            decorationBox = { field ->
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart) { field() }
             }
-        })
+        )
+    }
 }

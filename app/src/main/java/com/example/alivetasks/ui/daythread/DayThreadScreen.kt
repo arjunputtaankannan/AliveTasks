@@ -370,7 +370,7 @@ internal fun DayThreadScreen(
         LocalHomeGlass provides glassTheme,
         LocalGlassWallpaper provides image,
         LocalWallpaperOpacity provides opacity,
-        LocalGlassFinish provides GlassFinish.entries[glassFinish],
+        LocalGlassFinish provides glassFinish,
         com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
     ) {
     ThreadTheme(feedback = showFeedback) {
@@ -515,7 +515,7 @@ internal fun DayThreadScreen(
                                 MainViewModel.DayTaskFeed.Failed -> {
                                     item {
                                         DayThreadHeading("Couldn’t load tasks")
-                                        BodyCaption("Try reading your saved tasks again.", Modifier.padding(vertical = 12.dp))
+                                        BodyCaption("Try reading your saved tasks again.", Modifier.padding(vertical = 8.dp))
                                         Command("Try again", primary = true, action = mainViewModel::retryTaskRead)
                                     }
                                     return@LazyColumn
@@ -553,7 +553,7 @@ internal fun DayThreadScreen(
                                     Row(
                                         Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
                                             .appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                                            .padding(horizontal = 8.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -576,29 +576,29 @@ internal fun DayThreadScreen(
                                         Caption("DONE")
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(8.dp))
                                 DayProgress(done, total)
                                 if (allComplete) {
-                                    Spacer(Modifier.height(18.dp))
+                                    Spacer(Modifier.height(16.dp))
                                     Caption("ALL PLANNED TASKS COMPLETE")
-                                    Spacer(Modifier.height(14.dp))
+                                    Spacer(Modifier.height(16.dp))
                                     Text("Your day’s work is done.\nMake a little room for yourself.",
                                         color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp, lineHeight = 29.sp)
-                                    Spacer(Modifier.height(12.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     BodyCaption("No need to fill the space with another task.")
-                                    Spacer(Modifier.height(20.dp))
+                                    Spacer(Modifier.height(16.dp))
                                     Text("Look at tomorrow →", Modifier.appHapticClickable { visit("Timeline/${selectedDay.plusDays(1)}") },
                                         color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
-                                    Spacer(Modifier.height(18.dp))
+                                    Spacer(Modifier.height(16.dp))
                                     Text("View $trailCount completed ${if (trailCount == 1) "task" else "tasks"} ↗",
                                         Modifier.appHapticClickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                                 } else {
-                                    Spacer(Modifier.height(7.dp))
+                                    Spacer(Modifier.height(8.dp))
                                     Text(
                                         if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
                                         color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
                                     )
-                                    Spacer(Modifier.height(14.dp))
+                                    Spacer(Modifier.height(16.dp))
                                     if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
                                     else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                 }
@@ -615,7 +615,7 @@ internal fun DayThreadScreen(
                                                 Box(
                                                     Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
                                                         .dayHomeGlass(12.dp, Tile, balanceReflection = true).appHapticClickable { sheet = "Budget" }
-                                                        .padding(horizontal = 10.dp),
+                                                        .padding(horizontal = 8.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -666,7 +666,7 @@ internal fun DayThreadScreen(
                                                 color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                                         }
                                     }
-                                    Spacer(Modifier.height(10.dp))
+                                    Spacer(Modifier.height(8.dp))
                                 }
                             }
                             if (glassTheme) item { toolbar() }
@@ -717,7 +717,7 @@ internal fun DayThreadScreen(
                             if (isPast && historicalRows.isEmpty()) item {
                                 BodyCaption(
                                     "No tasks were scheduled or completed on this date.",
-                                    Modifier.padding(vertical = 12.dp)
+                                    Modifier.padding(vertical = 8.dp)
                                 )
                             }
                             if (timelineMode) item {
@@ -828,7 +828,7 @@ internal fun DayThreadScreen(
                                             Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
                                                 .appHapticClickable {
                                                     openDoneTrailDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
-                                                }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                }.padding(horizontal = 8.dp, vertical = 8.dp),
                                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
@@ -855,7 +855,7 @@ internal fun DayThreadScreen(
                             }
                             if (rows.isNotEmpty()) item {
                                 HorizontalDivider(color = Muted.copy(alpha = 0.28f))
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(8.dp))
                                 val use24HourTime = LocalUse24HourTime.current
                                 Column {
                                     rows.forEach { completedTask ->
@@ -946,7 +946,7 @@ internal fun DayThreadScreen(
                         else -> openQuickCapture()
                     }
                 },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp)
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
             )
         }
         }
@@ -976,7 +976,7 @@ internal fun DayThreadScreen(
                             }
                         },
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(androidx.compose.ui.res.painterResource(capture.itemIcon), null, tint = Accent)
                         Text(androidx.compose.ui.res.stringResource(capture.label), color = Ink)

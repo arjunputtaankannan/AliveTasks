@@ -77,7 +77,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
         },
         color = Tile, shape = RoundedCornerShape(10.dp)
     ) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (webAddress == null && load == ImageLoad.Loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (loaded != null) Image(loaded, null, Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = ContentScale.Fit)
             Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,

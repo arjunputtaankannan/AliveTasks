@@ -96,7 +96,7 @@ internal fun NoteVaultGate(
     val visibleBody = if (note.isEncrypted) plain.takeIf { opened } else note.content
     if (visibleBody == null) {
         ThemedBackButton("← BACK TO YOUR WORK", back)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Heading("Locked note")
         if (opened && error == null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -106,7 +106,7 @@ internal fun NoteVaultGate(
             Command("Try again") { decryptionAttempt++ }
         } else if (hasDraft) BodyCaption("The Vault locked when you left the app. Your draft is still here. Unlock to continue editing.")
         else BodyCaption("Enter your Vault PIN to view or edit this note.")
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         if (!opened) FPrimaryButton("Unlock note") { action = VaultAction.Open }
     } else {
         content(visibleBody) { action = if (note.isEncrypted) VaultAction.RemoveLock else VaultAction.Lock }
@@ -167,7 +167,7 @@ private fun VaultPinDialog(
     ThreadAlertDialog(
         onDismissRequest = dismiss, containerColor = Paper, title = { Text(label) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (setup) BodyCaption("Choose a PIN with at least four digits. You’ll use it to open locked notes.")
                 VaultPinField("Vault PIN", pin, enabled = !busy) { pin = it; error = null }
                 if (setup) VaultPinField("Confirm PIN", confirm, enabled = !busy) { confirm = it; error = null }
@@ -306,7 +306,7 @@ internal fun NoteDraftScreen(
         }
     }
     val editorContent: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!captureTray) {
                 ThemedBackButton("← BACK", leave)
                 Heading("Edit note")
@@ -418,7 +418,7 @@ internal fun NoteDraftScreen(
             }
             editorContent(Modifier.weight(1f, fill = false))
             linkedItems()
-            HorizontalDivider(Modifier.padding(top = 6.dp, bottom = 4.dp), color = FBorder)
+            HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
                 CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)

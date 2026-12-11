@@ -78,7 +78,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
     }
     Spacer(Modifier.height(8.dp))
     if (visible.isNotEmpty()) ThreadGlassPanel(12.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             visible.forEachIndexed { index, habit ->
                 if (index > 0) HorizontalDivider(color = Paper)
                 val logged = habit in checked
@@ -118,7 +118,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
         Spacer(Modifier.weight(1f))
         Text(
             if (swipingBackward) "← SWIPE" else "SWIPE →",
-            Modifier.padding(vertical = 7.dp)
+            Modifier.padding(vertical = 8.dp)
                 .appHapticClickable(enabled = ritualScroll.maxValue > 0) {
                     scope.launch {
                         val direction = if (swipingBackward) -1f else 1f
@@ -139,9 +139,9 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val cardSize = if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
             Column(cardSize.dayHomeGlass(if (glass) 14.dp else 9.dp, Tile)
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
-                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(11.dp),
+                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(8.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted,
                         Modifier.padding(top = 2.dp), size = 15.dp)
                     Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
@@ -153,7 +153,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                             })
                     }
                 }
-                Column(Modifier.padding(top = 7.dp)) {
+                Column(Modifier.padding(top = 8.dp)) {
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
                     val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
                     RitualWeekDots(week)
@@ -335,9 +335,9 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
         Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
             .padding(top = if (monthly) 0.dp else 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caption("DAILY RITUAL")
                 Heading(habit.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -410,7 +410,7 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
         }
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (date <= LocalDate.now() && habit.archivedAt == null) Command(checkAction, true) {
                     if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
                     else update(plan.reviseHistory(habit, date))
@@ -505,7 +505,7 @@ internal fun FocusDeck(
                 Spacer(Modifier.weight(1f))
                 FocusDesignIcon(circle) { chooseLayout(if (circle) "D3_D4" else "D1_D2") }
             }
-            Column(Modifier.padding(top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusText(
                     when { circle -> "Focus Deck"; active -> "Stay with one thing."; else -> "Find your focus." },
                     size = when { circle -> 40; active -> 33; else -> 37 },
@@ -524,13 +524,13 @@ internal fun FocusDeck(
                 FocusDial(circle, progress, timer.energy, plannedMinutes, focusTime(left + 999), status, dialWidth)
             }
             if (!circle && !active) {
-                Column(Modifier.padding(top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(top = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FocusPresets(timer.energy, circle, selectEnergy)
                     FocusDuration(minutes, circle) { custom = minutes.toString() }
                     HorizontalDivider(color = Muted.copy(alpha = .22f))
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val project = (item.projectName ?: "Personal").uppercase()
                 FocusText(
                     if (circle) "$project ↗" else "YOUR TASK / $project ↗",
@@ -552,12 +552,12 @@ internal fun FocusDeck(
                 }
             }
             if (circle && !active) {
-                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     FocusPresets(timer.energy, circle, selectEnergy)
                     FocusDuration(minutes, circle) { custom = minutes.toString() }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     active -> {
                         FocusPrimary(if (paused) "▷  Resume session" else "Ⅱ  Pause session") {
@@ -574,7 +574,7 @@ internal fun FocusDeck(
                         ) {
                             FocusText("End session", 13, modifier = Modifier
                                 .appHapticClickable(role = Role.Button, onClick = timer::end)
-                                .padding(horizontal = 16.dp, vertical = 12.dp))
+                                .padding(horizontal = 16.dp, vertical = 8.dp))
                         }
                     }
                     timer.taskId == null -> {
@@ -621,7 +621,7 @@ private fun FocusPrimary(label: String, action: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 54.dp).appHapticClickable(role = Role.Button, onClick = action),
         color = ActionFill, shape = RoundedCornerShape(7.dp)
     ) {
-        Box(Modifier.padding(12.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
             FocusText(label, 14, ActionLabel, FontWeight.SemiBold)
         }
     }
@@ -812,7 +812,7 @@ private fun FocusPresets(selected: String, circle: Boolean, choose: (String) -> 
                 color = if (isSelected) energyColor else Tile, shape = RoundedCornerShape(7.dp)
             ) {
                 Row(
-                    Modifier.padding(horizontal = 4.dp, vertical = 9.dp),
+                    Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                 ) {
@@ -876,11 +876,11 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.statusBarsPadding(),
         dragHandle = null, containerColor = if (glass) Color.Transparent else sheetColor) {
-        Column(Modifier.fillMaxWidth().threadGlassOverlay(28.dp, sheetColor).verticalScroll(rememberScrollState()).padding(horizontal = 26.dp, vertical = 28.dp)) {
+        Column(Modifier.fillMaxWidth().threadGlassOverlay(28.dp, sheetColor).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (moving) "Choose a task to move" else "Time budget",
                     Modifier.weight(1f), color = Ink, fontSize = 25.sp)
-                Text("×", Modifier.appHapticClickable(onClickLabel = "Close", onClick = dismiss).padding(10.dp), color = Muted, fontSize = 22.sp)
+                Text("×", Modifier.appHapticClickable(onClickLabel = "Close", onClick = dismiss).padding(8.dp), color = Muted, fontSize = 22.sp)
             }
             Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
             Spacer(Modifier.height(16.dp))
@@ -889,11 +889,11 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 Text(abs(capacity - planned).toString(), color = if (over) RailRed else Accent, fontSize = 64.sp, lineHeight = 72.sp)
                 Text(" min", color = Muted, fontSize = 22.sp)
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             CapacityStrip(planned, capacity, allocations, allocationTray = true)
             val focusWithinEstimates = allocations.sumOf { it.focusedMinutes }
-            if (focusWithinEstimates > 0) Caption("${focusWithinEstimates}m focused within estimates", Modifier.padding(top = 6.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (focusWithinEstimates > 0) Caption("${focusWithinEstimates}m focused within estimates", Modifier.padding(top = 4.dp))
+            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Caption("${planned}m estimated")
                 Spacer(Modifier.weight(1f))
                 Text("${capacity}m capacity · Edit ↗", Modifier.appHapticClickable { editing = "capacity" }.padding(vertical = 8.dp),
@@ -916,7 +916,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 }
                 HorizontalDivider(color = FBorder)
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             val breakdown = groups.mapNotNull { (name, rows) -> rows.sumOf { estimates[it.task.id] ?: 0 }.takeIf { it > 0 }?.let { "$name ${it}m" } }
             Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it. Shorten estimates or move a task."
                 else "Each bar = 5 minutes." + if (breakdown.isEmpty()) "" else " " + breakdown.joinToString(" · ") + ".",

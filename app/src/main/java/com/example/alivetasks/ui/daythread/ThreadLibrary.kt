@@ -72,9 +72,9 @@ private fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable 
 @Composable
 internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Tile, shape = RoundedCornerShape(6.dp)) {
-        Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             BasicTextField(value, onValueChange, modifier = Modifier.weight(1f), singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp),
                 decorationBox = { inner ->
@@ -87,7 +87,7 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
 
 @Composable
 internal fun LibraryTabs(values: List<String>, selected: String, choose: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         values.forEach { value ->
             Surface(Modifier.weight(1f).height(40.dp).appHapticClickable { choose(value) },
                 color = if (value == selected) ActionFill else Tile, shape = RoundedCornerShape(5.dp)) {
@@ -112,9 +112,9 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
 @Composable
 private fun LibrarySearchPrompt(onClick: () -> Unit) {
     Surface(Modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(6.dp)) {
-        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
             Text("Find a task, thought or project", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
         }
     }
@@ -132,7 +132,7 @@ internal fun LibraryTrigger(onClick: (() -> Unit)?, modifier: Modifier = Modifie
                 else Modifier.dayHomeGlass(radius, Tile, balanceReflection = true))
             .then(if (onClick == null) Modifier.graphicsLayer { alpha = 0f }
                 .clearAndSetSemantics {} else Modifier.appHapticClickable(onClick = onClick))
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -200,7 +200,7 @@ internal fun LibraryQuickPanel(
     ) {
         Column(
             Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(start = 22.dp, end = 20.dp, top = 52.dp, bottom = 12.dp)
+                .padding(start = 24.dp, end = 16.dp, top = 52.dp, bottom = 8.dp)
         ) {
             LibrarySearchPrompt { open("Search") }
             Spacer(Modifier.height(4.dp))
@@ -255,35 +255,43 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 
     Column(Modifier.fillMaxWidth()) {
         LibraryBack("← DAY THREAD", back)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Heading("Settings")
         Spacer(Modifier.height(24.dp))
         SettingsGroup {
             val appearance by vm.themePreference.collectAsStateWithLifecycle()
             SettingsChoices("Theme", com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             if (appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value) {
                 val finish by vm.glassFinish.collectAsStateWithLifecycle()
                 val styles = GlassFinish.entries
                 Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
                 Slider(
-                    value = finish.toFloat(),
-                    onValueChange = { vm.updateGlassFinish(it.roundToInt()) },
+                    value = finish,
+                    colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = FBorder),
+                    onValueChange = vm::updateGlassFinish,
                     onValueChangeFinished = vm::saveGlassFinish,
                     valueRange = 0f..styles.lastIndex.toFloat(),
-                    steps = styles.size - 2,
-                    modifier = Modifier.semantics {
+                    modifier = Modifier.fillMaxWidth().semantics {
                         contentDescription = "Glass finish"
-                        stateDescription = styles[finish].label
+                        stateDescription = styles[finish.roundToInt()].label
                     }
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     styles.forEach { style ->
-                        Text(style.label, color = if (style.ordinal == finish) Ink else Muted,
-                            fontFamily = ManropeFamily, fontSize = 11.sp)
+                        TextButton(
+                            onClick = {
+                                vm.updateGlassFinish(style.ordinal.toFloat())
+                                vm.saveGlassFinish()
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text(style.label, color = if (style.ordinal == finish.roundToInt()) Ink else Muted,
+                                fontFamily = ManropeFamily, fontSize = 11.sp)
+                        }
                     }
                 }
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
             }
             Caption("HOME WALLPAPER")
             Spacer(Modifier.height(8.dp))
@@ -305,40 +313,40 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(32.dp))
         val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
         SettingsGroup {
             Caption("NAVIGATION")
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Floating bottom navigation", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 Switch(checked = floatingNavEnabled, onCheckedChange = vm::updateFloatingNav,
                     colors = settingsSwitchColors(),
                     modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(32.dp))
         SettingsGroup {
             val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
             SettingsChoices("Focus design", listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
                 vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             val use24HourTime = LocalUse24HourTime.current
             SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
                 vm.updateTimeFormat(it == "24-hour")
             }
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             CalendarHoursSetting()
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(32.dp))
         SettingsGroup {
             Caption("INTERACTION")
             Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
+                    Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                         Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
@@ -370,7 +378,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     }
                 }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(32.dp))
         SettingsGroup {
             Caption("SAMPLE DATA")
             Spacer(Modifier.height(8.dp))
@@ -426,7 +434,7 @@ private fun settingsSwitchColors() = if (
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
     }
 }
 
@@ -436,9 +444,9 @@ internal fun SettingsRowValue(value: String) {
     val shape = RoundedCornerShape(8.dp)
     Row(
         Modifier.background(if (dark) Paper else Accent.copy(alpha = .10f), shape)
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(value, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         Text("›", color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
@@ -471,7 +479,7 @@ private fun SettingsChoices(label: String, values: List<String>, selected: Strin
                                     expanded = false
                                     choose(value)
                                 }
-                                .semantics { this.selected = value == selected }.padding(horizontal = 12.dp),
+                                .semantics { this.selected = value == selected }.padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(value, Modifier.weight(1f), color = Ink)
@@ -498,28 +506,28 @@ private fun LazyListScope.libraryCollectionItems(
         var projectMenu by rememberSaveable { mutableStateOf(false) }
         val title = kind
         LibraryBack("← DAY THREAD", back)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Heading(title)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         if (kind == "All tasks") {
             LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.fillMaxWidth())
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
         } else {
             LibrarySearch(filters.query, { filters.query = it }, "Search ${if (kind == "Projects") projects.size else notes.size} ${kind.lowercase()}", Modifier.fillMaxWidth())
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             LibraryTabs(
                 if (kind == "Projects") listOf("All", "Active", "Done", "Archived") else listOf("All", "Favorites", "Archived"),
                 filters.selection
             ) { filters.selection = it }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         val openDatePicker = LocalThemedDatePicker.current
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
                 Text(
                     filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
                     Modifier.appHapticClickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
@@ -568,7 +576,7 @@ private fun LazyListScope.libraryCollectionItems(
             }
             if (matches.isEmpty()) item { BodyCaption("No tasks match these filters.") }
             if (filters.selection != "Archived" && deletedTasks.isNotEmpty()) item {
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Text("${deletedTasks.size} archived tasks ↗", Modifier.appHapticClickable { filters.selection = "Archived" }, color = Accent, fontFamily = ManropeFamily, fontSize = 11.sp)
             }
         }
@@ -646,7 +654,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             Icon(if (isDone) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                 if (isDone) "Reopen task" else "Mark complete", tint = tint, modifier = Modifier.size(20.dp))
         }
-        Column(Modifier.weight(1f).heightIn(min = 72.dp).appHapticClickable(onClick = open).padding(vertical = 10.dp),
+        Column(Modifier.weight(1f).heightIn(min = 72.dp).appHapticClickable(onClick = open).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             Text("${task.dueStartDate?.let(::shortDate) ?: "Inbox"} · ${item.projectName ?: "Personal"}",
                 color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -671,12 +679,12 @@ internal fun shortDate(value: String): String = runCatching {
 private fun ProjectCollectionRow(entry: ProjectWithStats, open: () -> Unit) {
     val tint = entry.project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
     CollectionCard(tint) {
-        Row(Modifier.weight(1f).appHapticClickable(onClick = open).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).appHapticClickable(onClick = open).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val emoji = entry.project.emoji
             if (emoji != null) EmojiIcon(emoji, tint)
             else Icon(Icons.Outlined.Layers, null, tint = tint, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val due = entry.project.endDate?.let { "Due ${shortDate(it)}" } ?: "No target date"
                 Caption(due)
                 Text(entry.project.name, color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp,
@@ -701,13 +709,13 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, op
     }.getOrNull()
     val timeFormat = LocalUse24HourTime.current
     CollectionCard(tint) {
-        Row(Modifier.weight(1f).appHapticClickable(onClick = open).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).appHapticClickable(onClick = open).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val emoji = note.emoji.takeUnless { note.isEncrypted }
             if (emoji != null) EmojiIcon(emoji, tint)
             else Icon(if (note.isEncrypted) Icons.Outlined.Lock else Icons.Outlined.EditNote, null,
                 tint = tint, modifier = Modifier.size(20.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Caption(listOfNotNull(if (archived) "Archived" else context,
                     edited?.let { "${shortDate(it.toLocalDate().toString())} · ${it.toLocalTime().formatThreadTime(timeFormat)}" }).joinToString(" · "))
                 Text(if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled" },
@@ -752,29 +760,29 @@ private fun ProjectDetailScreen(
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
     ItemIconTitle(project.emoji) { Heading(project.name) }
-    Spacer(Modifier.height(5.dp))
+    Spacer(Modifier.height(4.dp))
     project.description?.takeIf(String::isNotBlank)?.let {
         Text(it, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp, lineHeight = 18.sp)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("${entry.completedTasks} / ${entry.totalTasks} tasks complete", Modifier.weight(1f), color = Accent,
             fontFamily = ManropeFamily, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         project.endDate?.let { Text("Due ${shortDate(it)}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 8.sp) }
     }
-    Spacer(Modifier.height(7.dp))
+    Spacer(Modifier.height(8.dp))
     Meter(entry.completedTasks, entry.totalTasks)
     if (projectMilestones.isNotEmpty()) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Caption(projectMilestones.first().title.uppercase())
             Spacer(Modifier.weight(1f))
             Text("Date order⌄", color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp)
         }
         projectMilestones.forEach { milestone ->
-            Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (milestone.completedAt != null) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                     null, tint = if (milestone.completedAt != null) Accent else Muted, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(8.dp))
@@ -783,7 +791,7 @@ private fun ProjectDetailScreen(
             }
         }
     }
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(16.dp))
     finished.forEach { ProjectWorkRow(it, "DONE · ${it.task.completedAt?.let(::shortTimestamp) ?: shortDate(it.task.dueEndDate ?: today.toString())}", Accent, true,
         estimateMinutes = plan.estimateOrNull(it.task.id), noteCount = notes.count { note -> it.task.id in note.note.links() },
         open = { visit("Task/${it.task.id}") }) }
@@ -801,15 +809,15 @@ private fun ProjectDetailScreen(
     if (linkedTasks.isEmpty()) Text("No project tasks yet.", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
     val projectNotes = notes.filter { it.note.projectId == project.id }
     if (projectNotes.isNotEmpty()) {
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
         HorizontalDivider(color = FBorder)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Caption("PROJECT NOTES · ${projectNotes.size}")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(projectNotes.joinToString(" · ") { if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled" } } + "  ↗",
             Modifier.appHapticClickable { visit("Note/${projectNotes.first().note.id}") }, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FActionButton("+ Task", Modifier.weight(1f)) { visit("Create project task/${project.id}") }
         FActionButton("+ Note", Modifier.weight(1f)) { visit("Create project note/${project.id}") }
@@ -838,8 +846,8 @@ private fun ProjectWorkRow(
             Spacer(Modifier.padding(top = 4.dp).size(if (emphasized) 14.dp else 11.dp)
                 .background(Paper, CircleShape).border(if (emphasized) 3.dp else 2.dp, color, CircleShape))
         }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, color = if (emphasized) Accent else Muted, fontFamily = ManropeFamily, fontSize = 8.sp, fontWeight = FontWeight.Medium)
             Text(item.task.taskName, color = if (item.task.status == "Done") Muted else Ink, fontFamily = ManropeFamily,
                 fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp)
@@ -849,7 +857,7 @@ private fun ProjectWorkRow(
             }.joinToString(" · ")
             if (details.isNotEmpty()) Text("$details ↗", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
         }
-        if (item.task.status != "Done") Text("▷ Focus", Modifier.appHapticClickable(onClick = focus).padding(top = 22.dp), color = Accent, fontFamily = ManropeFamily, fontSize = 10.sp)
+        if (item.task.status != "Done") Text("▷ Focus", Modifier.appHapticClickable(onClick = focus).padding(top = 24.dp), color = Accent, fontFamily = ManropeFamily, fontSize = 10.sp)
     }
 }
 
@@ -892,26 +900,26 @@ private fun TaskDetailScreen(
     }
     Spacer(Modifier.height(8.dp))
     Text(eyebrow, color = Accent, fontFamily = ManropeFamily, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     ItemIconTitle(task.emoji) {
         Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
     }
     if (item.projectName != null && task.projectId != null) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth().height(40.dp).appHapticClickable { visit("Project/${task.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.width(9.dp))
+            Spacer(Modifier.width(8.dp))
             Text(item.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
-            Spacer(Modifier.width(5.dp))
+            Spacer(Modifier.width(4.dp))
             Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(8.dp))
     val estimated = scheduledTaskMinutes(task) ?: plan.estimateOrNull(task.id)
     val dateRange = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct().joinToString(" → ", transform = ::shortDate)
     val endLabel = parseThreadTime(task.endTime)?.formatThreadTime(LocalUse24HourTime.current)
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             TaskDetailFact("DATE", dateRange.ifBlank { "Inbox · unscheduled" })
             HorizontalDivider(color = FBorder)
             TaskDetailFact("TIME", listOfNotNull(startLabel, endLabel).joinToString(" → ").ifBlank { "Anytime" })
@@ -921,32 +929,32 @@ private fun TaskDetailScreen(
             TaskDetailFact("PRIORITY", if (isEssential) "Today’s essential · ${task.priority}" else task.priority)
         }
     }
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(16.dp))
     Caption("DESCRIPTION")
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(4.dp))
     Text(task.taskDescription?.takeIf(String::isNotBlank) ?: "No description",
         color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
     if (task.subtasks.isNotEmpty()) {
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Caption("SMALL STEPS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
-        Spacer(Modifier.height(7.dp))
+        Spacer(Modifier.height(8.dp))
         task.subtasks.forEach { subtask ->
             Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).appHapticClickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (subtask.isDone) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null,
                     tint = if (subtask.isDone) Accent else Muted, modifier = Modifier.size(19.dp))
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
             }
         }
     }
     if (focusActive) {
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Caption(if (timer.deadline == 0L) "FOCUS PAUSED · READY TO RESUME" else "FOCUS IN PROGRESS")
     }
     if (linked.isNotEmpty()) {
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Caption("LINKED NOTES · ${linked.size}")
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         linked.forEach { linkedNote ->
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).appHapticClickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (linkedNote.note.isEncrypted) "Locked note" else linkedNote.note.title.ifBlank { "Untitled note" },
@@ -955,7 +963,7 @@ private fun TaskDetailScreen(
             }
         }
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (focusActive) {
             FActionButton("Open focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
@@ -963,7 +971,7 @@ private fun TaskDetailScreen(
         } else if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
         FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
     }
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     Text("Created ${shortTimestamp(task.createdTime)} · Edited ${detailTimestamp(task.lastEditedTime, today)}", color = Muted,
         fontFamily = ManropeFamily, fontSize = 9.sp)
     DetailEditAction("Edit task") { visit("Edit task/${task.id}") }
@@ -978,7 +986,7 @@ private fun detailTimestamp(value: Long, today: LocalDate): String = runCatching
 
 @Composable
 private fun DetailEditAction(label: String, edit: () -> Unit) {
-    Spacer(Modifier.height(18.dp))
+    Spacer(Modifier.height(16.dp))
     FActionButton(label, Modifier.fillMaxWidth(), action = edit)
 }
 
@@ -1002,7 +1010,7 @@ private fun NoteDetailScreen(
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
             Icon(Icons.Outlined.MoreHoriz, contentDescription = "Note options",
-                tint = Muted, modifier = Modifier.size(44.dp).appHapticClickable { menu = true }.padding(10.dp))
+                tint = Muted, modifier = Modifier.size(44.dp).appHapticClickable { menu = true }.padding(8.dp))
             ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (note.isEncrypted) "Remove note lock" else "Lock note") }, onClick = {
                     menu = false
@@ -1023,7 +1031,7 @@ private fun NoteDetailScreen(
     }
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val editedLabel = if (edited.toLocalDate() == today) "TODAY" else edited.format(DateTimeFormatter.ofPattern("MMM d")).uppercase()
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
     Text("NOTE · EDITED $editedLabel, ${edited.format(DateTimeFormatter.ofPattern("HH:mm"))}",
         color = Muted, fontFamily = noteReadingFont(), fontSize = 10.sp)
     Spacer(Modifier.height(24.dp))
@@ -1032,14 +1040,14 @@ private fun NoteDetailScreen(
             fontWeight = FontWeight.Medium, fontSize = 37.sp, lineHeight = 45.sp)
     }
     val linkedTasks = tasks.filter { it.task.id in note.links() }
-    if (entry.projectName != null || linkedTasks.isNotEmpty()) Spacer(Modifier.height(20.dp))
+    if (entry.projectName != null || linkedTasks.isNotEmpty()) Spacer(Modifier.height(16.dp))
     if (entry.projectName != null && note.projectId != null) {
         NoteDetailLink(entry.projectName, Icons.Outlined.Layers) { visit("Project/${note.projectId}") }
     }
     linkedTasks.forEach { linked ->
         NoteDetailLink(linked.task.taskName, Icons.Outlined.CheckCircle) { visit("Task/${linked.task.id}") }
     }
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(24.dp))
     var savingBody by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -1067,7 +1075,7 @@ private fun NoteDetailScreen(
         updateBody("Could not update the checklist.") { persistNoteChecklist(vm, note, body, lineIndex) }
     }
     saveError?.let { Text(it, color = RailRed) }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(16.dp))
     Text("Created ${shortTimestamp(note.createdTime)} · Saved on this device",
         color = Muted, fontFamily = noteReadingFont(), fontSize = 11.sp)
     DetailEditAction("Edit note", editNote)
@@ -1085,7 +1093,7 @@ private fun noteReadingFont(weight: FontWeight = FontWeight.Normal): FontFamily 
 private fun NoteDetailLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 46.dp).appHapticClickable(onClick = open).padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = Accent, modifier = Modifier.size(18.dp))
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1130,12 +1138,12 @@ private fun HabitHistoryScreen(
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
 
     LibraryBack(backLabel, back)
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
     DayThreadHeading("Habits")
     LibraryTabs(listOf("Active", "Archived"), if (archivedView) "Archived" else "Active") {
         archivedView = it == "Archived"
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
         Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
@@ -1146,8 +1154,8 @@ private fun HabitHistoryScreen(
             Icon(Icons.Outlined.KeyboardArrowRight, "Next week", tint = if (weekOffset < 0) Muted else Tile)
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         (0L..6L).forEach { dayIndex ->
             val date = monday.plusDays(dayIndex)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1156,11 +1164,11 @@ private fun HabitHistoryScreen(
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(8.dp))
     visible.forEach { habit ->
         val dates = plan.history(habit)
         ThreadGlassPanel(14.dp) {
-            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
                 Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).appHapticClickable { selectedHabitId = habit.id; selectedDate = today.toString() }, verticalAlignment = Alignment.CenterVertically) {
                     HabitGlyph(habit.name, habit.emoji, Accent)
                     Spacer(Modifier.width(8.dp))
@@ -1217,20 +1225,20 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             item {
                 Column(Modifier.fillMaxWidth()) {
                     LibraryBack("← DAY THREAD", back)
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
                     Heading("Library")
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(8.dp))
                     Text("Everything you’ve kept.\nNot just what’s on today.", color = Muted,
                         fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp)
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
                     LibrarySearchPrompt { visit("Search") }
-                    Spacer(Modifier.height(30.dp))
+                    Spacer(Modifier.height(32.dp))
                     LibraryCollectionRow("Tasks", tasks.size, "Open, completed and archived", ModernIcons.RoundedTasks) { visit("All tasks") }
                     LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", HomeAddChoice.HABIT.icon) { visit("Habits") }
                     LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", HomeAddChoice.PROJECT.icon) { visit("Projects") }
                     LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", HomeAddChoice.NOTE.icon) { visit("Notes") }
                     LibraryCollectionRow("Settings", null, "Interaction and app preferences", Icons.Outlined.Settings) { visit("Settings") }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text("Each collection includes its own date and status filters.\nNothing disappears when the day ends.",
                         color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, lineHeight = 16.sp)
                 }
@@ -1373,11 +1381,11 @@ private fun TaskDraftScreen(
             isError = titleMissing, supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null)
     }
     OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, enabled = !saving)
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     Caption("SCHEDULE")
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(4.dp))
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val dates = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
             BodyCaption(dates.ifBlank { "Inbox · unscheduled" })
             ListScheduleButton(schedule, today, autoEstimate ?: minutes, enabled = !saving,
@@ -1397,7 +1405,7 @@ private fun TaskDraftScreen(
             }) { Text("Move to Inbox") }
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(8.dp))
     if (autoEstimate != null) {
         TaskDetailFact("ESTIMATE · FROM SCHEDULE", "$autoEstimate min")
     } else if (original != null) {
@@ -1487,13 +1495,13 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
         }
     }
     when {
-        term.isEmpty() -> BodyCaption("Search by name, project, or words from a note.", Modifier.padding(top = 12.dp))
+        term.isEmpty() -> BodyCaption("Search by name, project, or words from a note.", Modifier.padding(top = 8.dp))
         matches.isEmpty() && !notes.loaded -> {
-            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+            LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             BodyCaption("Loading your notes…", Modifier.padding(top = 8.dp))
         }
         matches.isEmpty() -> {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             Text("No matches for “$term”", color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
             BodyCaption("Try a shorter term or a project name.", Modifier.padding(vertical = 8.dp))
             Command("Clear search") { query = "" }
@@ -1557,7 +1565,7 @@ internal fun NoteBlocks(
                     Icon(if (block.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
                         if (block.checked) "Checked" else "Unchecked",
                         tint = if (block.checked) Accent else Muted, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(9.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(rich, color = if (block.checked) Muted else Ink, fontFamily = bodyFont, fontSize = 14.sp, lineHeight = 20.sp)
                 }
                 NoteBodyKind.HEADING -> Text(rich, color = Ink, fontFamily = headingFont,
@@ -1568,14 +1576,14 @@ internal fun NoteBlocks(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Spacer(Modifier.width(3.dp).fillMaxHeight().background(Accent))
-                    Text(rich, Modifier.padding(start = 12.dp, top = 5.dp, bottom = 5.dp),
+                    Text(rich, Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
                         color = Muted, fontFamily = bodyFont, fontSize = if (detailed) 21.sp else 16.sp,
                         lineHeight = if (detailed) 28.sp else 22.sp)
                 }
                 NoteBodyKind.BULLET -> Text(noteRichText("•  ${block.text}", Accent, reading.hasDamagedFormatting) { openLink(it) }, color = Ink,
                     fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
                 NoteBodyKind.CODE -> ThreadGlassPanel(5.dp) {
-                    Text(block.text, Modifier.fillMaxWidth().padding(12.dp), color = Ink,
+                    Text(block.text, Modifier.fillMaxWidth().padding(8.dp), color = Ink,
                         fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 }
                 NoteBodyKind.IMAGE -> NoteAttachment(

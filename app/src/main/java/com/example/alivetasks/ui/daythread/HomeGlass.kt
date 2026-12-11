@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import com.example.alivetasks.widget.glassFrost
+import com.example.alivetasks.widget.glassPolish
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.findRootCoordinates
@@ -71,16 +76,15 @@ internal val LocalWallpaperOpacity = androidx.compose.runtime.compositionLocalOf
 internal enum class GlassFinish(
     val label: String,
     val sampleSize: Int,
-    val rimOpacity: Float,
     val rimWidth: Dp,
     val frostOpacity: Float
 ) {
-    REALISTIC("Realistic", 160, .40f, .9.dp, .74f),
-    NATURAL("Natural", 78, .28f, .8.dp, .86f),
-    SOFT("Soft", 36, .16f, .7.dp, .94f)
+    REALISTIC("Realistic", 160, .9.dp, .74f),
+    NATURAL("Natural", 78, .8.dp, .86f),
+    SOFT("Soft", 36, .7.dp, .94f)
 }
 
-internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL }
+internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL.ordinal.toFloat() }
 
 private val GlassBackdrop = Brush.verticalGradient(
     0f to Color(0xff202d52),
@@ -122,7 +126,15 @@ internal fun Modifier.dayHomeBackground(): Modifier {
 internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflection: Boolean = false, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
     val finish = LocalGlassFinish.current
-    val wallpaper = LocalGlassWallpaper.current?.frosted?.get(finish.ordinal)
+    val lower = GlassFinish.entries[finish.toInt()]
+    val upper = GlassFinish.entries[(lower.ordinal + 1).coerceAtMost(GlassFinish.entries.lastIndex)]
+    val fraction = finish - lower.ordinal
+    val frost = glassFrost(finish)
+    val polish = glassPolish(frost)
+    val rimOpacity = .16f + .24f * polish
+    val rimWidth = lower.rimWidth + (upper.rimWidth - lower.rimWidth) * fraction
+    val frostOpacity = lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction
+    val wallpapers = LocalGlassWallpaper.current?.frosted
     val opacity = LocalWallpaperOpacity.current
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     var position by remember { mutableStateOf<GlassPosition?>(null) }
@@ -143,30 +155,45 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
             end = reflection
         )
         val rim = Brush.linearGradient(
-            listOf(Color.White.copy(alpha = finish.rimOpacity), Color.White.copy(alpha = .08f), Color.White.copy(alpha = finish.rimOpacity * .65f)),
+            listOf(Color.White.copy(alpha = rimOpacity), Color.White.copy(alpha = .08f), Color.White.copy(alpha = rimOpacity * .65f)),
             end = reflection
         )
         onDrawBehind {
             clipPath(mask) {
-                if (wallpaper != null && bounds != null && opacity > 0f) {
-                    val scale = maxOf(bounds.viewport.width.toFloat() / wallpaper.width, bounds.viewport.height.toFloat() / wallpaper.height)
-                    val width = (wallpaper.width * scale).roundToInt()
-                    val height = (wallpaper.height * scale).roundToInt()
-                    if (width > 0 && height > 0) drawImage(
-                        wallpaper,
-                        dstOffset = IntOffset(
-                            ((bounds.viewport.width - width) / 2f - bounds.offset.x).roundToInt(),
-                            ((bounds.viewport.height - height) / 2f - bounds.offset.y).roundToInt()
-                        ),
-                        dstSize = IntSize(width, height),
-                        alpha = opacity * finish.frostOpacity,
-                        colorFilter = GlassSaturation,
-                        filterQuality = FilterQuality.Medium
-                    )
+                if (wallpapers != null && bounds != null && opacity > 0f) {
+                    fun drawWallpaper(wallpaper: ImageBitmap, alpha: Float, blendMode: BlendMode = BlendMode.SrcOver) {
+                        val scale = maxOf(bounds.viewport.width.toFloat() / wallpaper.width, bounds.viewport.height.toFloat() / wallpaper.height)
+                        val width = (wallpaper.width * scale).roundToInt()
+                        val height = (wallpaper.height * scale).roundToInt()
+                        if (width > 0 && height > 0) drawImage(
+                            wallpaper,
+                            dstOffset = IntOffset(
+                                ((bounds.viewport.width - width) / 2f - bounds.offset.x).roundToInt(),
+                                ((bounds.viewport.height - height) / 2f - bounds.offset.y).roundToInt()
+                            ),
+                            dstSize = IntSize(width, height),
+                            alpha = alpha,
+                            blendMode = blendMode,
+                            colorFilter = GlassSaturation,
+                            filterQuality = FilterQuality.Medium
+                        )
+                    }
+                    if (fraction == 0f) {
+                        drawWallpaper(wallpapers[lower.ordinal], opacity * frostOpacity)
+                    } else {
+                        val canvas = drawContext.canvas
+                        canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { alpha = opacity * frostOpacity })
+                        try {
+                            drawWallpaper(wallpapers[lower.ordinal], 1f - fraction)
+                            drawWallpaper(wallpapers[upper.ordinal], fraction, BlendMode.Plus)
+                        } finally {
+                            canvas.restore()
+                        }
+                    }
                 }
-                drawRect(if (dark) Color(0xff101c30).copy(alpha = .36f) else Color(0xfff3f7ff).copy(alpha = .53f))
+                drawRect(if (dark) Color(0xff101c30).copy(alpha = .28f + .24f * frost) else Color(0xfff3f7ff).copy(alpha = .43f + .24f * frost))
                 drawRect(sheen)
-                drawPath(mask, rim, style = Stroke(finish.rimWidth.toPx()))
+                drawPath(mask, rim, style = Stroke(rimWidth.toPx()))
             }
         }
     }

@@ -70,7 +70,7 @@ private fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onC
                     color = if (LocalHomeGlass.current) Paper else Tile,
                     contentColor = Ink
                 ) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Choose an icon", Modifier.weight(1f), fontFamily = ManropeFamily)
                             if (value != null) {

@@ -103,14 +103,14 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                     shape = RoundedCornerShape(24.dp), color = overlayContainerColor(Tile), tonalElevation = 0.dp
                 ) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
                             Text("SELECT DATE", color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
                                 color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, maxLines = 1
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
                             Column(
                                 Modifier.fillMaxWidth().calendarSwipes { vertical, step ->
                                     visibleMonth = if (vertical) visibleMonth.plusYears(step) else visibleMonth.plusMonths(step)
@@ -153,7 +153,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             fontFamily = ManropeFamily, fontSize = 15.sp
                                         )
                                         if (date in active.markedDays) {
-                                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp)
+                                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
                                                 .size(5.dp).background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
                                         }
                                     }
@@ -163,7 +163,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                 Text("•  Completed tasks", Modifier.padding(top = 4.dp),
                                     color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                             }
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = dateEntry,
                                 onValueChange = { input ->
@@ -209,13 +209,13 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                 }
                                 Text(error, color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
                             }
-                            Spacer(Modifier.height(14.dp))
+                            Spacer(Modifier.height(16.dp))
                             val today = LocalDate.now()
                             listOf(
                                 listOf("TODAY" to today, "YESTERDAY" to today.minusDays(1)),
                                 listOf("TOMORROW" to today.plusDays(1), "NEXT WEEK" to today.plusWeeks(1))
                             ).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     row.forEach { (label, date) ->
                                         val activeQuickChoice = selectedDate == date
                                         Box(
@@ -242,7 +242,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                         Row(
                             Modifier.fillMaxWidth()
                                 .background(if (LocalHomeGlass.current) Tile else Color.Transparent)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
                         ) {
                             HapticTextButton(onClick = { request = null }) {
