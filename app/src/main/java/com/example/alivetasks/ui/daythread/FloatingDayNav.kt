@@ -1,10 +1,10 @@
 package com.example.alivetasks.ui.daythread
 
 import androidx.compose.ui.graphics.Color
+import com.example.alivetasks.ui.theme.ActionNavy
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -93,16 +93,18 @@ internal fun FloatingDayNav(
             },
             shape = RoundedCornerShape(22.dp),
             color = if (LocalHomeGlass.current) Color.Transparent else Paper,
-            shadowElevation = if (LocalHomeGlass.current) 0.dp else 16.dp,
-            border = if (LocalHomeGlass.current) null else BorderStroke(1.dp, FBorder)
+            shadowElevation = if (LocalHomeGlass.current) 0.dp else 16.dp
         ) {
             Row(
                 Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                val glass = LocalHomeGlass.current
+                val selectedFill = if (glass) ActionFill else ActionNavy
+                val selectedLabel = if (glass) ActionLabel else Color.White
                 tabs.forEachIndexed { index, tab ->
                     val selected = index == active
-                    val foreground by animateColorAsState(if (selected) ActionLabel else Muted, tween(180), label = "Dock tab tint")
+                    val foreground by animateColorAsState(if (selected) selectedLabel else Muted, tween(180), label = "Dock tab tint")
                     val pillAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "Dock selection")
                     val capsule = RoundedCornerShape(percent = 50)
                     Box(
@@ -118,7 +120,7 @@ internal fun FloatingDayNav(
                         Box(Modifier.matchParentSize().graphicsLayer {
                             alpha = pillAlpha
                             scaleX = 0.86f + pillAlpha * 0.14f
-                        }.background(ActionFill, capsule))
+                        }.background(selectedFill, capsule))
                         val icon = when (tab) {
                             DockTab.HOME -> ModernIcons.RoundedHome
                             DockTab.TASKS -> ModernIcons.RoundedTasks
@@ -222,11 +224,11 @@ internal fun HomeRadialAdd(
                         }
                     }
                 },
-            color = if (glass) Color.Transparent else ActionFill,
+            color = if (glass) Color.Transparent else ActionNavy,
             shape = RoundedCornerShape(17.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else ActionLabel, modifier = Modifier.size(26.dp))
+                Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else Color.White, modifier = Modifier.size(26.dp))
             }
         }
         if (expanded) HomeAddChoice.entries.forEach { choice ->
@@ -259,12 +261,12 @@ internal fun SolidPlusButton(
     val glass = LocalHomeGlass.current
     Surface(
         modifier = if (glass) modifier.dayHomeGlass(17.dp, Paper) else modifier,
-        color = if (glass) Color.Transparent else ActionFill,
+        color = if (glass) Color.Transparent else ActionNavy,
         shape = RoundedCornerShape(17.dp)
     ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = if (glass) Ink else ActionLabel, modifier = Modifier.size(26.dp))
+            Icon(icon, label, tint = if (glass) Ink else Color.White, modifier = Modifier.size(26.dp))
         }
     }
 }

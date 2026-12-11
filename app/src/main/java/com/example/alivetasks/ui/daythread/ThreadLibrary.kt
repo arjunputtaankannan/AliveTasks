@@ -6,6 +6,8 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -261,14 +263,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         SettingsGroup {
             val appearance by vm.themePreference.collectAsStateWithLifecycle()
             SettingsChoices("Theme", com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             if (appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value) {
                 val finish by vm.glassFinish.collectAsStateWithLifecycle()
                 val styles = GlassFinish.entries
                 Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
-                Slider(
+                SettingsSlider(
                     value = finish,
-                    colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = FBorder),
                     onValueChange = vm::updateGlassFinish,
                     onValueChangeFinished = vm::saveGlassFinish,
                     valueRange = 0f..styles.lastIndex.toFloat(),
@@ -291,7 +292,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
             }
             Caption("HOME WALLPAPER")
             Spacer(Modifier.height(8.dp))
@@ -309,13 +310,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                 val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
                 val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
                 Text("Wallpaper opacity  ${(opacity * 100).roundToInt()}%", color = Ink)
-                Slider(value = opacity, onValueChange = vm::updateWallpaperOpacity,
+                SettingsSlider(value = opacity, onValueChange = vm::updateWallpaperOpacity,
                     valueRange = MinimumWallpaperOpacity..1f,
                     onValueChangeFinished = vm::saveWallpaperOpacity,
                     modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
             }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
         val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
         SettingsGroup {
             Caption("NAVIGATION")
@@ -328,21 +329,21 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
             }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
         SettingsGroup {
             val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
             SettingsChoices("Focus design", listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
                 vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             val use24HourTime = LocalUse24HourTime.current
             SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
                 vm.updateTimeFormat(it == "24-hour")
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
             CalendarHoursSetting()
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
         SettingsGroup {
             Caption("INTERACTION")
             Spacer(Modifier.height(8.dp))
@@ -368,11 +369,11 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         ).forEach { (level, label) ->
                             Surface(
                                 Modifier.weight(1f).height(40.dp).clickable { updateHapticLevel(level) },
-                                color = if (hapticLevel == level) ActionFill else Color.Transparent,
+                                color = if (hapticLevel == level) settingsSelectedFill() else Color.Transparent,
                                 shape = RoundedCornerShape(9.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(label, color = if (hapticLevel == level) ActionLabel else Muted,
+                                    Text(label, color = if (hapticLevel == level) settingsSelectedLabel() else Muted,
                                         fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
                                 }
                             }
@@ -380,40 +381,36 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     }
                 }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
         SettingsGroup {
-            Caption("SAMPLE DATA")
-            Spacer(Modifier.height(8.dp))
-                Text(
-                    "Load 10 projects, 40 linked notes, and 200 tasks. Includes timed plans, inbox items, overdue work, completed past days, today, and upcoming dates.",
-                    color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
-                )
-                if (sampleWorkspaceBusy != null) {
-                    Text(sampleWorkspaceBusy.orEmpty(), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Ink)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Accent, strokeWidth = 2.dp)
-                    }
-                } else if (sampleWorkspaceAvailable == null) {
-                    if (sampleWorkspaceMessage == null) {
-                        Text("Checking sample data…", color = Ink)
-                    } else {
-                        FPrimaryButton("Retry") { vm.refreshSampleWorkspaceState() }
-                    }
-                } else if (sampleWorkspaceAvailable == true) {
-                    FPrimaryButton("Load missing sample data") { vm.loadSampleWorkspace() }
-                    Surface(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { vm.clearSampleWorkspace() },
-                        color = Paper, shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("Remove sample data", color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Sample data", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                Switch(
+                    checked = sampleWorkspaceAvailable == true,
+                    onCheckedChange = { enabled ->
+                        when {
+                            sampleWorkspaceAvailable == null -> vm.refreshSampleWorkspaceState()
+                            enabled -> vm.loadSampleWorkspace()
+                            else -> vm.clearSampleWorkspace()
                         }
+                    },
+                    enabled = sampleWorkspaceBusy == null &&
+                        (sampleWorkspaceAvailable != null || sampleWorkspaceMessage != null),
+                    colors = settingsSwitchColors(),
+                    modifier = Modifier.semantics {
+                        contentDescription = "Sample data"
+                        sampleWorkspaceBusy?.let { stateDescription = it }
                     }
-                } else {
-                    FPrimaryButton("Load sample data") { vm.loadSampleWorkspace() }
-                }
-                sampleWorkspaceMessage?.let { message ->
-                    Text(message, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                )
+            }
+            sampleWorkspaceMessage?.takeIf { sampleWorkspaceAvailable == null || it.startsWith("Sample data could not") }
+                ?.let { message ->
+                    Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
+                        fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
         }
     }
@@ -424,9 +421,9 @@ private fun settingsSwitchColors() = if (
     com.example.alivetasks.ui.theme.LocalDarkAppearance.current && !LocalHomeGlass.current
 ) {
     SwitchDefaults.colors(
-        checkedThumbColor = Ink,
-        checkedTrackColor = FBorder,
-        checkedBorderColor = FBorder,
+        checkedThumbColor = Color.White,
+        checkedTrackColor = ActionNavy,
+        checkedBorderColor = ActionNavy,
         uncheckedThumbColor = Muted,
         uncheckedTrackColor = Paper,
         uncheckedBorderColor = FBorder
@@ -436,7 +433,7 @@ private fun settingsSwitchColors() = if (
 @Composable
 private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), content = content)
     }
 }
 
@@ -445,19 +442,21 @@ internal fun SettingsRowValue(value: String) {
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current && !LocalHomeGlass.current
     val shape = RoundedCornerShape(8.dp)
     Row(
-        Modifier.background(if (dark) Paper else Accent.copy(alpha = .10f), shape)
+        Modifier.background(if (dark) ActionNavy else Accent.copy(alpha = .10f), shape)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(value, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-        Text("›", color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp)
+        val labelColor = if (dark) Color.White else Accent
+        Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Text("›", color = labelColor, fontFamily = ManropeFamily, fontSize = 12.sp)
     }
 }
 
 @Composable
 private fun SettingsChoices(label: String, values: List<String>, selected: String, choose: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { expanded = true },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -476,7 +475,9 @@ private fun SettingsChoices(label: String, values: List<String>, selected: Strin
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (value == selected) Accent.copy(alpha = .10f) else Color.Transparent)
+                                .background(if (value == selected) {
+                                    if (dark) ActionNavy else Accent.copy(alpha = .10f)
+                                } else Color.Transparent)
                                 .appHapticClickable {
                                     expanded = false
                                     choose(value)
@@ -484,14 +485,51 @@ private fun SettingsChoices(label: String, values: List<String>, selected: Strin
                                 .semantics { this.selected = value == selected }.padding(horizontal = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(value, Modifier.weight(1f), color = Ink)
-                            if (value == selected) Text("✓", color = Accent)
+                            Text(value, Modifier.weight(1f), color = if (dark && value == selected) Color.White else Ink)
+                            if (value == selected) Text("✓", color = if (dark) Color.White else Accent)
                         }
                     }
                 }
             }
         )
     }
+}
+
+@Composable
+private fun settingsSelectedFill() = if (LocalHomeGlass.current) ActionFill else ActionNavy
+
+@Composable
+private fun settingsSelectedLabel() = if (LocalHomeGlass.current) ActionLabel else Color.White
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val active = if (LocalHomeGlass.current) Accent else ActionNavy
+    val inactive = if (LocalDarkAppearance.current || LocalHomeGlass.current) FBorder else Accent.copy(alpha = .15f)
+    val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        valueRange = valueRange,
+        modifier = modifier.fillMaxWidth(),
+        thumb = {
+            Box(Modifier.size(20.dp)
+                .background(active, CircleShape)
+                .border(2.dp, if (LocalHomeGlass.current) Paper else Color.White, CircleShape))
+        },
+        track = {
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(inactive)) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(active, CircleShape))
+            }
+        }
+    )
 }
 
 private fun LazyListScope.libraryCollectionItems(

@@ -47,6 +47,8 @@ private val CalendarHourMarker = CalendarHourLabelHeight / 2
 private val CalendarGutter = 52.dp
 private val CalendarRail = 20.dp
 private val CalendarBlockShape = RoundedCornerShape(8.dp)
+private val GlassCalendarBlockRadius = 14.dp
+private val GlassCalendarBlockShape = RoundedCornerShape(GlassCalendarBlockRadius)
 
 private data class CalendarTask(
     val entry: TaskWithRelatedNames, val range: IntRange, val lane: Int, val visualEnd: Int
@@ -79,6 +81,7 @@ internal fun FixedDayTimeline(
     anytimeRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit
 ) {
     var emoji by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf<String?>(null) }
+    val taskBlockShape = if (LocalHomeGlass.current) GlassCalendarBlockShape else CalendarBlockShape
     val gutter = if (LocalUse24HourTime.current) CalendarGutter else 62.dp
     val contentStart = gutter + CalendarRail + 16.dp
     val hourHeight = if (expanded) 108.dp else 54.dp
@@ -204,7 +207,7 @@ internal fun FixedDayTimeline(
                 Box(Modifier.offset(x = contentStart + laneWidth * event.lane,
                     y = CalendarHourMarker + hourHeight * ((event.range.first - firstMinute) / 60f))
                     .width(laneWidth).height(maxOf(CalendarTouchMinimum, blockHeight))
-                    .padding(horizontal = 4.dp).clip(CalendarBlockShape)) {
+                    .padding(horizontal = 4.dp).clip(taskBlockShape)) {
                     val content: @Composable () -> Unit = {
                         CalendarTaskBlock(
                             task, event.range, blockHeight, editable,
@@ -283,7 +286,8 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
         .appHapticClickable(onClick = open)) {
         Row(
             Modifier.fillMaxWidth().height(blockHeight)
-                .background(tint.copy(alpha = 0.12f), CalendarBlockShape)
+                .dayHomeGlass(GlassCalendarBlockRadius, tint.copy(alpha = 0.12f),
+                    shape = if (LocalHomeGlass.current) GlassCalendarBlockShape else CalendarBlockShape)
                 .padding(start = 8.dp, end = actionWidth),
             verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top
         ) {

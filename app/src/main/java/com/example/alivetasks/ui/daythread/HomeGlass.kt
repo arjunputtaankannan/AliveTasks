@@ -91,7 +91,7 @@ internal val LocalFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { nu
 @Composable
 internal fun rememberFrostedWallpaper(wallpaper: WallpaperImage?, finish: Float): ImageBitmap? =
     remember(wallpaper, finish) {
-        wallpaper?.frosted?.let { levels ->
+        wallpaper?.frosted?.takeIf { it.isNotEmpty() }?.let { levels ->
             val index = finish.toInt()
             val fraction = finish - index
             val lower = levels[index]
@@ -161,9 +161,9 @@ internal fun useDarkGlass(image: WallpaperImage?, opacity: Float): Boolean {
 internal val LocalHomeGlass = staticCompositionLocalOf { false }
 
 @Composable
-internal fun Modifier.dayHomeBackground(): Modifier {
+internal fun Modifier.dayHomeBackground(wallpaperSelected: Boolean = LocalGlassWallpaper.current != null): Modifier {
     if (!LocalHomeGlass.current) return background(Paper)
-    return if (LocalGlassWallpaper.current != null) background(Color(0xff27292c)) else background(GlassBackdrop)
+    return if (wallpaperSelected) background(Color(0xff27292c)) else background(GlassBackdrop)
 }
 
 @Composable
@@ -247,43 +247,71 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
 }
 
 
+private data class CachedWallpaper(val uri: String, val aspect: Float, val image: WallpaperImage)
+
+@Volatile
+private var cachedWallpaper: CachedWallpaper? = null
+
 @Composable
 internal fun rememberWallpaper(uri: String?): WallpaperImage? {
     if (uri == null) return null
     val resolver = LocalContext.current.contentResolver
     val config = LocalConfiguration.current
     val aspect = config.screenWidthDp.coerceAtLeast(1).toFloat() / config.screenHeightDp.coerceAtLeast(1)
-    val image by androidx.compose.runtime.produceState<WallpaperImage?>(null, uri, resolver, aspect) {
-        value = null
-        value = withContext(Dispatchers.IO) {
-            try {
-                val source = Uri.parse(uri)
-                val bitmap = if (Build.VERSION.SDK_INT >= 28) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, source)) { decoder, info, _ ->
-                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                        val largestSide = maxOf(info.size.width, info.size.height)
-                        decoder.setTargetSampleSize((largestSide / 1600).coerceAtLeast(1))
-                    }
-                } else {
-                    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
-                    options.inSampleSize = (maxOf(options.outWidth, options.outHeight) / 1600).coerceAtLeast(1)
-                    options.inJustDecodeBounds = false
-                    resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
-                }
-                bitmap?.let {
-                    WallpaperImage(it.asImageBitmap(), GlassFinish.entries.map { finish -> it.frostedWallpaper(finish.sampleSize) }, sampleWallpaper(it.width, it.height, aspect, it::getPixel))
-                }
-            } catch (_: java.io.IOException) {
-                null
-            } catch (_: SecurityException) {
-                null
-            } catch (_: IllegalArgumentException) {
-                null
-            }
-        }
+    val cached = remember(uri, aspect) {
+        cachedWallpaper?.takeIf { it.uri == uri && it.aspect == aspect }
     }
-    return image
+    return androidx.compose.runtime.key(uri, resolver, aspect) {
+        val image by androidx.compose.runtime.produceState(cached?.image, uri, resolver, aspect) {
+            if (cached != null) return@produceState
+            val decoded = withContext(Dispatchers.IO) {
+                try {
+                    val source = Uri.parse(uri)
+                    val bitmap = if (Build.VERSION.SDK_INT >= 28) {
+                        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, source)) { decoder, info, _ ->
+                            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                            val width = info.size.width
+                            val height = info.size.height
+                            val largestSide = maxOf(width, height)
+                            if (largestSide > 1600) {
+                                val scale = 1600f / largestSide
+                                decoder.setTargetSize(
+                                    (width * scale).roundToInt().coerceAtLeast(1),
+                                    (height * scale).roundToInt().coerceAtLeast(1)
+                                )
+                            }
+                        }
+                    } else {
+                        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
+                        options.inSampleSize = (maxOf(options.outWidth, options.outHeight) / 1600).coerceAtLeast(1)
+                        options.inJustDecodeBounds = false
+                        resolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it, null, options) }
+                    }
+                    bitmap?.let {
+                        it to WallpaperImage(
+                            it.asImageBitmap(), emptyList(),
+                            sampleWallpaper(it.width, it.height, aspect, it::getPixel)
+                        )
+                    }
+                } catch (_: java.io.IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                } catch (_: IllegalArgumentException) {
+                    null
+                }
+            } ?: return@produceState
+            val (bitmap, preview) = decoded
+            value = preview
+            val ready = withContext(Dispatchers.Default) {
+                preview.copy(frosted = GlassFinish.entries.map { bitmap.frostedWallpaper(it.sampleSize) })
+            }
+            cachedWallpaper = CachedWallpaper(uri, aspect, ready)
+            value = ready
+        }
+        image
+    }
 }
 
 @Composable
@@ -294,7 +322,7 @@ internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean) {
     if (glassHome && opacity < 1f) {
         // Keep the broad colors in their original regions as photo detail fades.
         Image(
-            wallpaper.frosted.last(),
+            wallpaper.frosted.lastOrNull() ?: wallpaper.image,
             contentDescription = null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,

@@ -390,7 +390,7 @@ internal fun DayThreadScreen(
             else -> null
         }
         val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
-        Box(Modifier.fillMaxSize().dayHomeBackground()) {
+        Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
         HomeWallpaper(image, glassTheme)
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
@@ -672,8 +672,7 @@ internal fun DayThreadScreen(
                                     Spacer(Modifier.height(8.dp))
                                 }
                             }
-                            if (glassTheme) item { toolbar() }
-                            else stickyHeader { toolbar() }
+                            stickyHeader(key = "day-toolbar") { toolbar() }
                             if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
