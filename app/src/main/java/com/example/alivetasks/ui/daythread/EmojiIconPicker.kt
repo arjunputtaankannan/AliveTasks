@@ -66,8 +66,8 @@ private fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onC
                 val gridHeight = minOf(280.dp, maxHeight * .55f)
                 Spacer(Modifier.matchParentSize().clickable { open = false })
                 Surface(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                    color = if (LocalHomeGlass.current) Paper else Tile,
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().threadGlassOverlay(0.dp, Paper),
+                    color = overlayContainerColor(Tile),
                     contentColor = Ink
                 ) {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {

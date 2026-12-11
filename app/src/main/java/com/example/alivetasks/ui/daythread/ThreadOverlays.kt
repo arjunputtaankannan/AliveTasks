@@ -62,9 +62,12 @@ internal fun ThreadDropdownMenu(
 }
 
 @Composable
-internal fun ThreadFullscreenOverlay(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().dayHomeBackground()) {
-        if (LocalHomeGlass.current) HomeWallpaper(LocalGlassWallpaper.current, glassHome = true)
+internal fun ThreadFullscreenOverlay(popup: Boolean = false, content: @Composable () -> Unit) {
+    val glass = LocalHomeGlass.current
+    val glassPopup = glass && popup
+    val background = if (glassPopup) Modifier.threadGlassOverlay(0.dp, Paper) else Modifier.dayHomeBackground()
+    Box(Modifier.fillMaxSize().then(background)) {
+        if (glass && !glassPopup) HomeWallpaper(LocalGlassWallpaper.current, glassHome = true)
         content()
     }
 }

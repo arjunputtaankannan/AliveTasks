@@ -135,7 +135,7 @@ private fun NoteImageViewer(label: String, image: ImageBitmap, close: () -> Unit
         offset = if (scale > 1f) offset + pan else Offset.Zero
     }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        ThreadFullscreenOverlay {
+        ThreadFullscreenOverlay(popup = true) {
             Column(Modifier.fillMaxSize().systemBarsPadding().padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.weight(1f), color = Ink)

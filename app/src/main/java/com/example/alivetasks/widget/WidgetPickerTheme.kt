@@ -7,6 +7,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.daythread.LocalGlassWallpaper
 import com.example.alivetasks.ui.daythread.LocalWallpaperOpacity
+import com.example.alivetasks.ui.daythread.LocalOverlayGlassFinish
+import com.example.alivetasks.ui.daythread.LocalOverlayWallpaperOpacity
 import com.example.alivetasks.ui.daythread.rememberWallpaper
 import com.example.alivetasks.ui.daythread.useDarkGlass
 import com.example.alivetasks.ui.daythread.LocalHomeGlass
@@ -21,11 +23,15 @@ internal fun WidgetPickerTheme(settings: SettingsRepository, content: @Composabl
     AliveTasksTheme(themePreferenceString = theme) {
         val glass = theme == ThemePreference.GLASS.value
         val opacity by settings.wallpaperOpacity.collectAsStateWithLifecycle()
+        val overlayGlassFinish by settings.overlayGlassFinish.collectAsStateWithLifecycle()
+        val overlayWallpaperOpacity by settings.overlayWallpaperOpacity.collectAsStateWithLifecycle()
         val image = rememberWallpaper(wallpaper.takeIf { glass })
         CompositionLocalProvider(
             LocalHomeGlass provides glass,
             LocalGlassWallpaper provides image,
             LocalWallpaperOpacity provides opacity,
+            LocalOverlayGlassFinish provides overlayGlassFinish,
+            LocalOverlayWallpaperOpacity provides overlayWallpaperOpacity,
             LocalDarkAppearance provides if (glass) useDarkGlass(image, opacity) else LocalDarkAppearance.current,
             content = content
         )

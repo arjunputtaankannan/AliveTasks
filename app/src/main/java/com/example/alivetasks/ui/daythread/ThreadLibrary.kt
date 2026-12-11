@@ -259,45 +259,14 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Heading("Settings")
         Spacer(Modifier.height(16.dp))
+        val appearance by vm.themePreference.collectAsStateWithLifecycle()
+        val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
         SettingsGroup("Appearance", Icons.Outlined.Palette) {
-            val appearance by vm.themePreference.collectAsStateWithLifecycle()
             val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
             SettingsChoices("Theme", themes.map { it.value }, appearance, vm::updateThemePreference)
-            if (appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value) {
+            if (glass) {
                 val finish by vm.glassFinish.collectAsStateWithLifecycle()
-                val styles = GlassFinish.entries
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
-                    SettingsSlider(
-                        value = finish,
-                        onValueChange = vm::updateGlassFinish,
-                        onValueChangeFinished = vm::saveGlassFinish,
-                        valueRange = 0f..styles.lastIndex.toFloat(),
-                        modifier = Modifier.weight(1f).semantics {
-                            contentDescription = "Glass finish"
-                            stateDescription = styles[finish.roundToInt()].label
-                        }
-                    )
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    styles.forEach { style ->
-                        val current = style.ordinal == finish.roundToInt()
-                        Box(
-                            Modifier.weight(1f).heightIn(min = SettingsTouchTarget)
-                                .semantics { selected = current }
-                                .appHapticClickable {
-                                    vm.updateGlassFinish(style.ordinal.toFloat())
-                                    vm.saveGlassFinish()
-                                }
-                                .padding(vertical = 8.dp)
-                                .background(if (current) settingsValuePillFill() else Color.Transparent, RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
-                                fontFamily = ManropeFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
-                        }
-                    }
-                }
+                SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
             }
             HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -320,15 +289,10 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             if (wallpaper != null) {
                 val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
                 val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Opacity", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                    Text("${(opacity * 100).roundToInt()}%", color = Ink, fontSize = 12.sp, fontFamily = PlexMonoFamily)
-                }
-                SettingsSlider(value = opacity, onValueChange = vm::updateWallpaperOpacity,
-                    valueRange = MinimumWallpaperOpacity..1f,
-                    onValueChangeFinished = vm::saveWallpaperOpacity,
-                    modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
+                SettingsWallpaperOpacity(
+                    opacity, vm::updateWallpaperOpacity, vm::saveWallpaperOpacity,
+                    minimum = MinimumWallpaperOpacity, label = "Opacity", description = "Wallpaper opacity"
+                )
             }
             HorizontalDivider(color = Ink.copy(alpha = .14f))
             val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
@@ -337,6 +301,17 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        if (glass) {
+            SettingsGroup("Trays and popups", Icons.Outlined.Layers) {
+                val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
+                val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
+                SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
+                    label = "Tray and popup glass finish")
+                SettingsWallpaperOpacity(opacity, vm::updateOverlayWallpaperOpacity, vm::saveOverlayWallpaperOpacity,
+                    minimum = 0f, label = "Wallpaper opacity", description = "Tray and popup wallpaper opacity")
+            }
+            Spacer(Modifier.height(12.dp))
+        }
         SettingsGroup("Calendar", Icons.Outlined.CalendarToday) {
             val use24HourTime = LocalUse24HourTime.current
             SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
@@ -527,6 +502,62 @@ private fun SettingsChoices(label: String, values: List<String>, selected: Strin
     }
 }
 
+
+@Composable
+private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: () -> Unit, label: String = "Glass finish") {
+    val styles = GlassFinish.entries
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
+        SettingsSlider(
+            value = finish,
+            onValueChange = update,
+            onValueChangeFinished = save,
+            valueRange = 0f..styles.lastIndex.toFloat(),
+            modifier = Modifier.weight(1f).semantics {
+                contentDescription = label
+                stateDescription = styles[finish.roundToInt()].label
+            }
+        )
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        styles.forEach { style ->
+            val current = style.ordinal == finish.roundToInt()
+            Box(
+                Modifier.weight(1f).heightIn(min = SettingsTouchTarget)
+                    .semantics { selected = current }
+                    .appHapticClickable {
+                        update(style.ordinal.toFloat())
+                        save()
+                    }
+                    .padding(vertical = 8.dp)
+                    .background(if (current) settingsValuePillFill() else Color.Transparent, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
+                    fontFamily = ManropeFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
+
+}
+
+@Composable
+private fun SettingsWallpaperOpacity(
+    opacity: Float,
+    update: (Float) -> Unit,
+    save: () -> Unit,
+    minimum: Float,
+    label: String,
+    description: String
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+        Text("${(opacity * 100).roundToInt()}%", color = Ink, fontSize = 12.sp, fontFamily = PlexMonoFamily)
+    }
+    SettingsSlider(value = opacity, onValueChange = update, valueRange = minimum..1f,
+        onValueChangeFinished = save, modifier = Modifier.semantics { contentDescription = description })
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

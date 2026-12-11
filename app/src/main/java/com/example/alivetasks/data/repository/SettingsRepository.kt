@@ -107,6 +107,28 @@ class SettingsRepository @Inject constructor(
         prefs.edit().putFloat("wallpaper_opacity", _wallpaperOpacity.value).apply()
     }
 
+    private val _overlayGlassFinish = MutableStateFlow(prefs.getFloat("overlay_glass_finish", 2f).coerceIn(0f, 2f))
+    val overlayGlassFinish = _overlayGlassFinish.asStateFlow()
+
+    fun updateOverlayGlassFinish(value: Float) {
+        _overlayGlassFinish.value = value.coerceIn(0f, 2f)
+    }
+
+    fun saveOverlayGlassFinish() {
+        prefs.edit().putFloat("overlay_glass_finish", _overlayGlassFinish.value).apply()
+    }
+
+    private val _overlayWallpaperOpacity = MutableStateFlow(prefs.getFloat("overlay_wallpaper_opacity", .10f).coerceIn(0f, 1f))
+    val overlayWallpaperOpacity = _overlayWallpaperOpacity.asStateFlow()
+
+    fun updateOverlayWallpaperOpacity(value: Float) {
+        _overlayWallpaperOpacity.value = value.coerceIn(0f, 1f)
+    }
+
+    fun saveOverlayWallpaperOpacity() {
+        prefs.edit().putFloat("overlay_wallpaper_opacity", _overlayWallpaperOpacity.value).apply()
+    }
+
     fun updateHomeWallpaper(uri: String?) {
         prefs.edit().putString("home_wallpaper", uri).apply()
         _homeWallpaper.value = uri

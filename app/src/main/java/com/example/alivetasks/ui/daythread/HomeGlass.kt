@@ -88,6 +88,9 @@ internal enum class GlassFinish(
 internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL.ordinal.toFloat() }
 
 internal val LocalFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { null }
+internal val LocalOverlayGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.SOFT.ordinal.toFloat() }
+internal val LocalOverlayWallpaperOpacity = androidx.compose.runtime.compositionLocalOf { .10f }
+internal val LocalOverlayFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { null }
 
 @Composable
 internal fun rememberFrostedWallpaper(wallpaper: WallpaperImage?, finish: Float): ImageBitmap? =
@@ -176,9 +179,7 @@ internal fun Modifier.dayHomeGlass(
     overlay: Boolean = false
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
-    val baselineFinish = LocalGlassFinish.current
-    val maxFinish = GlassFinish.entries.lastIndex.toFloat()
-    val finish = if (overlay) (baselineFinish + maxFinish * .20f).coerceAtMost(maxFinish) else baselineFinish
+    val finish = if (overlay) LocalOverlayGlassFinish.current else LocalGlassFinish.current
     val lower = GlassFinish.entries[finish.toInt()]
     val upper = GlassFinish.entries[(lower.ordinal + 1).coerceAtMost(GlassFinish.entries.lastIndex)]
     val fraction = finish - lower.ordinal
@@ -187,11 +188,12 @@ internal fun Modifier.dayHomeGlass(
     val rimOpacity = .16f + .24f * polish
     val rimWidth = lower.rimWidth + (upper.rimWidth - lower.rimWidth) * fraction
     val frostOpacity = lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction
-    val wallpaper = LocalFrostedWallpaper.current
-    val opacity = wallpaperAlpha(LocalWallpaperOpacity.current)
+    val glassWallpaper = LocalGlassWallpaper.current
+    val wallpaper = if (overlay) LocalOverlayFrostedWallpaper.current else LocalFrostedWallpaper.current
+    val opacity = if (overlay) LocalOverlayWallpaperOpacity.current else wallpaperAlpha(LocalWallpaperOpacity.current)
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val placement = LocalWallpaperPlacement.current
-    val original = LocalGlassWallpaper.current?.image
+    val original = glassWallpaper?.image
     var position by remember { mutableStateOf(Offset.Unspecified) }
     val positioned = if (wallpaper != null && placement != null && opacity > 0f) {
         onGloballyPositioned { position = it.positionOnScreen() }
@@ -217,8 +219,10 @@ internal fun Modifier.dayHomeGlass(
             val backdrop = placement?.value
             val panelOrigin = position
             clipPath(mask) {
-                // A solid backing keeps live screen content from bleeding through the wallpaper crop.
-                if (overlay) drawRect(fallback.copy(alpha = 1f))
+                if (overlay) {
+                    // Keep live screen content from bleeding through the wallpaper crop.
+                    drawRect(fallback.copy(alpha = 1f))
+                }
                 // Popups and bottom sheets use different Compose roots. Use the
                 // screen coordinates of the actual wallpaper to keep the crop aligned.
                 if (wallpaper != null && original != null && backdrop != null &&

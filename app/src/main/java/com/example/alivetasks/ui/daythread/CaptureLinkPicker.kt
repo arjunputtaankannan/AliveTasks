@@ -101,7 +101,7 @@ internal fun CaptureLinkPicker(
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false)) {
-        ThreadFullscreenOverlay {
+        ThreadFullscreenOverlay(popup = true) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                 .padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.height(4.dp))

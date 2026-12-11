@@ -351,6 +351,13 @@ class MainViewModel @Inject constructor(
             initialValue = ThemePreference.SYSTEM.value
         )
     val glassFinish = settingsRepository.glassFinish
+    val overlayGlassFinish = settingsRepository.overlayGlassFinish
+    val overlayWallpaperOpacity = settingsRepository.overlayWallpaperOpacity
+
+    fun updateOverlayGlassFinish(value: Float) = settingsRepository.updateOverlayGlassFinish(value)
+    fun saveOverlayGlassFinish() = settingsRepository.saveOverlayGlassFinish()
+    fun updateOverlayWallpaperOpacity(value: Float) = settingsRepository.updateOverlayWallpaperOpacity(value)
+    fun saveOverlayWallpaperOpacity() = settingsRepository.saveOverlayWallpaperOpacity()
     fun updateGlassFinish(value: Float) = settingsRepository.updateGlassFinish(value)
     fun saveGlassFinish() = settingsRepository.saveGlassFinish()
 

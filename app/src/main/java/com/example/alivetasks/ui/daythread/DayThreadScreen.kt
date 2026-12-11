@@ -181,6 +181,8 @@ internal fun DayThreadScreen(
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
     val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
     val glassFinish by mainViewModel.glassFinish.collectAsStateWithLifecycle()
+    val overlayGlassFinish by mainViewModel.overlayGlassFinish.collectAsStateWithLifecycle()
+    val overlayWallpaperOpacity by mainViewModel.overlayWallpaperOpacity.collectAsStateWithLifecycle()
     val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
     val image = rememberWallpaper(wallpaper)
     val glassOverWallpaper = glassTheme && useDarkGlass(image, opacity)
@@ -381,6 +383,11 @@ internal fun DayThreadScreen(
         LocalWallpaperPlacement provides wallpaperPlacement,
         LocalWallpaperOpacity provides opacity,
         LocalGlassFinish provides glassFinish,
+        LocalOverlayGlassFinish provides overlayGlassFinish,
+        LocalOverlayWallpaperOpacity provides overlayWallpaperOpacity,
+        LocalOverlayFrostedWallpaper provides rememberFrostedWallpaper(
+            image.takeIf { glassTheme && overlayWallpaperOpacity > 0f }, overlayGlassFinish
+        ),
         LocalFrostedWallpaper provides rememberFrostedWallpaper(if (glassTheme) image else null, glassFinish),
         com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
     ) {
