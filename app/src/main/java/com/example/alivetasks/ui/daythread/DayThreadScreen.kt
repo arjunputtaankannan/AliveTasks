@@ -604,7 +604,7 @@ internal fun DayThreadScreen(
                                 }
                             }
                             val toolbar: @Composable () -> Unit = {
-                                Column(Modifier.fillMaxWidth().background(if (glassTheme) Color.Transparent else Paper)) {
+                                Column(Modifier.fillMaxWidth()) {
                                     val showPlan = !isPast && !allComplete
                                     val toolbarPadding = if (showPlan) 14.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
@@ -885,7 +885,7 @@ internal fun DayThreadScreen(
                     }
                 }
                 if (!hasDock && bottomAction != null) {
-                    SolidPlusButton(bottomAction, roundedSquare = kind == "All tasks",
+                    SolidPlusButton(bottomAction,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
                         when (kind) {

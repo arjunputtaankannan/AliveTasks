@@ -22,7 +22,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -137,7 +136,7 @@ internal fun FloatingDayNav(
             }
         }
         if (onHomeChoice != null) HomeRadialAdd(addLabel, onHomeChoice, onClick = onAdd)
-        else SolidPlusButton(addLabel, roundedSquare = route == "All tasks", onClick = onAdd)
+        else SolidPlusButton(addLabel, onClick = onAdd)
     }
 }
 
@@ -254,7 +253,6 @@ internal fun SolidPlusButton(
     label: String,
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = HomePlusSize,
-    roundedSquare: Boolean = false,
     icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Add,
     onClick: () -> Unit
 ) {
@@ -262,7 +260,7 @@ internal fun SolidPlusButton(
     Surface(
         modifier = if (glass) modifier.dayHomeGlass(17.dp, Paper) else modifier,
         color = if (glass) Color.Transparent else ActionFill,
-        shape = if (glass || roundedSquare) RoundedCornerShape(17.dp) else CircleShape
+        shape = RoundedCornerShape(17.dp)
     ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
