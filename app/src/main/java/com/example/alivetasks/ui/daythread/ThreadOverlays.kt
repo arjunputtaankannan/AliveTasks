@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 
@@ -43,13 +44,20 @@ internal fun ThreadDropdownMenu(
     containerColor: Color = MenuDefaults.containerColor,
     radius: Dp = 4.dp,
     properties: PopupProperties = PopupProperties(focusable = true),
+    modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset.Zero,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val glass = LocalHomeGlass.current
     DropdownMenu(
         expanded = expanded, onDismissRequest = onDismissRequest,
-        modifier = Modifier.threadGlassOverlay(radius, Paper),
+        modifier = modifier.threadGlassOverlay(radius, Paper),
+        offset = offset,
         shape = RoundedCornerShape(radius), properties = properties,
-        containerColor = overlayContainerColor(containerColor), content = content
+        containerColor = overlayContainerColor(containerColor),
+        tonalElevation = if (glass) 0.dp else MenuDefaults.TonalElevation,
+        shadowElevation = if (glass) 0.dp else MenuDefaults.ShadowElevation,
+        content = content
     )
 }
 

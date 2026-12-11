@@ -131,7 +131,8 @@ private fun <T> QueueMenu(label: String, options: List<Pair<T, String>>, selecti
         ThreadDropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = Paper) {
             options.forEach { (value, name) ->
                 DropdownMenuItem(
-                    text = { Text(if (value == selection) "✓ $name" else name, color = Ink, fontFamily = ManropeFamily) },
+                    text = { Text(name, color = Ink, fontFamily = ManropeFamily) },
+                    trailingIcon = if (value == selection) ({ CompletionTick(tint = Ink) }) else null,
                     onClick = { select(value); open = false }
                 )
             }

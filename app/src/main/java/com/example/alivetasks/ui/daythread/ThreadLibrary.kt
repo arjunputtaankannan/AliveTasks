@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
+import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -21,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.lazy.*
@@ -245,11 +250,14 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         LibraryBack("← DAY THREAD", back)
         Spacer(Modifier.height(8.dp))
         Heading("Settings")
-        Spacer(Modifier.height(24.dp))
-        SettingsGroup {
+        Spacer(Modifier.height(16.dp))
+        SettingsGroup("Appearance") {
             val appearance by vm.themePreference.collectAsStateWithLifecycle()
             SettingsChoices("Theme", com.example.alivetasks.ui.theme.ThemePreference.entries.map { it.value }, appearance, vm::updateThemePreference)
-            Spacer(Modifier.height(8.dp))
+            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
+            SettingsChoices("Focus design", listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
+                vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
+            }
             if (appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value) {
                 val finish by vm.glassFinish.collectAsStateWithLifecycle()
                 val styles = GlassFinish.entries
@@ -259,7 +267,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     onValueChange = vm::updateGlassFinish,
                     onValueChangeFinished = vm::saveGlassFinish,
                     valueRange = 0f..styles.lastIndex.toFloat(),
-                    modifier = Modifier.fillMaxWidth().semantics {
+                    modifier = Modifier.semantics {
                         contentDescription = "Glass finish"
                         stateDescription = styles[finish.roundToInt()].label
                     }
@@ -278,10 +286,9 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
             }
-            Caption("HOME WALLPAPER")
             Spacer(Modifier.height(8.dp))
+            Text("Home wallpaper", color = Ink, fontFamily = ManropeFamily)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
                     Text(if (wallpaper == null) "Choose wallpaper" else "Change wallpaper")
@@ -302,54 +309,37 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                     modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
             }
         }
-        Spacer(Modifier.height(24.dp))
-        val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
-        SettingsGroup {
-            Caption("NAVIGATION")
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Floating bottom navigation", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
-                Switch(checked = floatingNavEnabled, onCheckedChange = vm::updateFloatingNav,
-                    colors = settingsSwitchColors(),
-                    modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        SettingsGroup {
-            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
-            SettingsChoices("Focus design", listOf("D3 / D4 · Energy", "D1 / D2 · Circle"), if (focusLayout == "D1_D2") "D1 / D2 · Circle" else "D3 / D4 · Energy") {
-                vm.updateFocusLayoutPreference(if (it == "D1 / D2 · Circle") "D1_D2" else "D3_D4")
-            }
-            Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(16.dp))
+        SettingsGroup("Calendar") {
             val use24HourTime = LocalUse24HourTime.current
             SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
                 vm.updateTimeFormat(it == "24-hour")
             }
-            Spacer(Modifier.height(8.dp))
             CalendarHoursSetting()
         }
-        Spacer(Modifier.height(24.dp))
-        SettingsGroup {
-            Caption("INTERACTION")
-            Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Vibration, contentDescription = null, tint = Accent, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
-                        Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
-                    }
-                    Switch(
-                        checked = hapticsEnabled,
-                        onCheckedChange = ::updateHapticsEnabled,
-                        colors = settingsSwitchColors(),
-                        modifier = Modifier.semantics { contentDescription = "Haptic feedback" }
-                    )
-                }
-        }
-        Spacer(Modifier.height(24.dp))
-        SettingsGroup {
+        Spacer(Modifier.height(16.dp))
+        SettingsGroup("App preferences") {
+            val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
+            Row(Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Floating bottom navigation", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                Switch(checked = floatingNavEnabled, onCheckedChange = vm::updateFloatingNav,
+                    colors = settingsSwitchColors(),
+                    modifier = Modifier.semantics { contentDescription = "Floating bottom navigation" })
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Haptic feedback", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                Switch(
+                    checked = hapticsEnabled,
+                    onCheckedChange = ::updateHapticsEnabled,
+                    colors = settingsSwitchColors(),
+                    modifier = Modifier.semantics { contentDescription = "Haptic feedback" }
+                )
+            }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -398,69 +388,78 @@ private fun settingsSwitchColors() = if (
 } else SwitchDefaults.colors()
 
 @Composable
-private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(
+                title, color = Ink, fontFamily = ManropeFamily,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 4.dp)
+            )
+            content()
+        }
     }
 }
 
 @Composable
-internal fun SettingsRowValue(value: String) {
-    val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current && !LocalHomeGlass.current
-    val shape = RoundedCornerShape(8.dp)
+internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
+    val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
+    val labelColor = if (dark) DarkOnSurfaceVariant else Accent
+    val fill = if (dark) DarkSurfaceVariant else labelColor.copy(alpha = .10f)
     Row(
-        Modifier.background(if (dark) ActionNavy else Accent.copy(alpha = .10f), shape)
+        Modifier.background(fill, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        val labelColor = if (dark) Color.White else Accent
         Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-        Text("›", color = labelColor, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Icon(
+            if (dropdown) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+            contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp)
+        )
     }
 }
 
 @Composable
 private fun SettingsChoices(label: String, values: List<String>, selected: String, choose: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { expanded = true },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-        SettingsRowValue(selected)
-    }
-    if (expanded) {
-        SettingsDialog(
-            onDismiss = { expanded = false },
-            heading = label,
-            content = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    values.forEach { value ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (value == selected) {
-                                    if (dark) ActionNavy else Accent.copy(alpha = .10f)
-                                } else Color.Transparent)
-                                .appHapticClickable {
-                                    expanded = false
-                                    choose(value)
-                                }
-                                .semantics { this.selected = value == selected }.padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(value, Modifier.weight(1f), color = if (dark && value == selected) Color.White else Ink)
-                            if (value == selected) Text("✓", color = if (dark) Color.White else Accent)
+        val density = LocalDensity.current
+        val menuWidth = 192.dp
+        var anchorWidth by remember { mutableIntStateOf(0) }
+        Box(Modifier.onSizeChanged { anchorWidth = it.width }) {
+            SettingsRowValue(selected, dropdown = true)
+            ThreadDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                containerColor = Tile,
+                radius = 12.dp,
+                modifier = Modifier.width(menuWidth),
+                offset = DpOffset(with(density) { anchorWidth.toDp() } - menuWidth, 0.dp)
+            ) {
+                values.forEach { value ->
+                    val isSelected = value == selected
+                    DropdownMenuItem(
+                        text = { Text(value, color = Ink, fontFamily = ManropeFamily) },
+                        trailingIcon = if (isSelected) {
+                            { CompletionTick(tint = Ink) }
+                        } else null,
+                        modifier = Modifier.semantics { this.selected = isSelected },
+                        onClick = {
+                            expanded = false
+                            choose(value)
                         }
-                    }
+                    )
                 }
             }
-        )
+        }
     }
 }
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -957,8 +956,10 @@ private fun TaskDetailScreen(
         Spacer(Modifier.height(8.dp))
         task.subtasks.forEach { subtask ->
             Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).appHapticClickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (subtask.isDone) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank, null,
-                    tint = if (subtask.isDone) Accent else Muted, modifier = Modifier.size(19.dp))
+                Box(Modifier.width(19.dp), contentAlignment = Alignment.Center) {
+                    if (subtask.isDone) CompletionTick(tint = Accent)
+                    else Icon(Icons.Outlined.CheckBoxOutlineBlank, null, tint = Muted, modifier = Modifier.size(19.dp))
+                }
                 Spacer(Modifier.width(8.dp))
                 Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
             }

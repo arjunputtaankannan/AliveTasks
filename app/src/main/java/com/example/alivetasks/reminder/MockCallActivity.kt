@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Snooze
 import androidx.compose.material.icons.filled.VolumeUp
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.AppDatabase
+import com.example.alivetasks.ui.daythread.CompletionTick
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import kotlinx.coroutines.*
 import java.util.Locale
@@ -605,7 +605,7 @@ fun MockCallScreen(
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF10B981))
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = Color.White)
+                            CompletionTick(tint = Color.White)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Mark Task as Completed", fontWeight = FontWeight.Bold, color = Color.White)
                         }
@@ -886,7 +886,7 @@ fun AlarmScreen(
                             contentColor = Color.White
                         )
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        CompletionTick(tint = LocalContentColor.current)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(if (type == "TASK") "Mark Done" else "Dismiss", fontWeight = FontWeight.SemiBold)
                     }

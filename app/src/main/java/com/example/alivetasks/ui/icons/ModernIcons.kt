@@ -653,23 +653,6 @@ object ModernIcons {
     }
 
     /**
-     * Modern Checkmark
-     */
-    val Check: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "Check",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(5.5f, 12.5f); lineTo(9.5f, 16.5f); lineTo(18.5f, 7.5f)
-            }
-        }.build()
-    }
-
-    /**
      * Modern Rounded Padlock (AES Encrypted Vault)
      */
     val Lock: ImageVector by lazy {

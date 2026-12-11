@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -163,7 +162,7 @@ private fun CaptureChoiceRow(
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 context?.let { Caption(it) }
             }
-            if (selected) Icon(Icons.Outlined.Check, null, tint = Accent)
+            if (selected) CompletionTick(tint = Accent)
         }
     }
 }
