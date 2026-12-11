@@ -35,7 +35,7 @@ internal fun WidgetPickerTheme(settings: SettingsRepository, content: @Composabl
             LocalGlassBackground provides glassBackground,
             LocalOverlayGlassFinish provides overlayGlassFinish,
             LocalOverlayWallpaperOpacity provides overlayWallpaperOpacity,
-            LocalDarkAppearance provides if (glass) useDarkGlass(image, opacity) else LocalDarkAppearance.current,
+            LocalDarkAppearance provides if (glass) useDarkGlass(image, opacity, fallbackDark = wallpaper != null || glassBackground.dark) else LocalDarkAppearance.current,
             content = content
         )
     }

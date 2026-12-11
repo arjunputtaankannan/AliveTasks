@@ -186,8 +186,8 @@ internal fun DayThreadScreen(
     val overlayWallpaperOpacity by mainViewModel.overlayWallpaperOpacity.collectAsStateWithLifecycle()
     val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
     val image = rememberWallpaper(wallpaper)
-    val glassOverWallpaper = glassTheme && useDarkGlass(image, opacity)
-    val pageDarkAppearance = glassOverWallpaper || (systemDarkAppearance && !glassTheme)
+    val glassUsesDarkAppearance = glassTheme && useDarkGlass(image, opacity, fallbackDark = wallpaper != null || glassBackground.dark)
+    val pageDarkAppearance = if (glassTheme) glassUsesDarkAppearance else systemDarkAppearance
     if (glassTheme) {
         val view = androidx.compose.ui.platform.LocalView.current
         val window = (context as android.app.Activity).window
@@ -195,8 +195,8 @@ internal fun DayThreadScreen(
             val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
             onDispose { bars.isAppearanceLightStatusBars = !systemDarkAppearance }
         }
-        LaunchedEffect(window, view, glassOverWallpaper) {
-            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !glassOverWallpaper
+        LaunchedEffect(window, view, glassUsesDarkAppearance) {
+            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !glassUsesDarkAppearance
         }
     }
     val id = screen.substringAfter("/", "")

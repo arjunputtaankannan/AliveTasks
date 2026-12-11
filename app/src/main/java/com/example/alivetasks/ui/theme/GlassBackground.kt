@@ -1,7 +1,10 @@
 package com.example.alivetasks.ui.theme
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 internal enum class GlassBackground(
     val label: String,
@@ -9,7 +12,8 @@ internal enum class GlassBackground(
     val swatch: Color,
     lower: Color,
     bottom: Color,
-    val surfaceTint: Color
+    val surfaceTint: Color,
+    val dark: Boolean = true
 ) {
     OCEAN("Ocean", Color(0xff202d52), Color(0xff465976), Color(0xff355665), Color(0xff202939), Color(0xff101c30)),
     SLATE("Slate", Color(0xff23272c), Color(0xff4b535b), Color(0xff394148), Color(0xff22262a), Color(0xff181c20)),
@@ -17,13 +21,28 @@ internal enum class GlassBackground(
     DUNE("Dune", Color(0xff302720), Color(0xff5c4b3c), Color(0xff4c3d32), Color(0xff2b2420), Color(0xff261c15)),
     PLUM("Plum", Color(0xff2b2330), Color(0xff574260), Color(0xff473751), Color(0xff29212f), Color(0xff211725)),
     CLAY("Clay", Color(0xff352420), Color(0xff69483f), Color(0xff523831), Color(0xff2d211f), Color(0xff291b17)),
-    OLIVE("Olive", Color(0xff2b2c1f), Color(0xff55583d), Color(0xff444830), Color(0xff25281d), Color(0xff202217));
+    OLIVE("Olive", Color(0xff2b2c1f), Color(0xff55583d), Color(0xff444830), Color(0xff25281d), Color(0xff202217)),
+    MIDNIGHT("Midnight", Color(0xff151922), Color(0xff313747), Color(0xff282d3b), Color(0xff181c25), Color(0xff141822)),
+    PORCELAIN("Porcelain", Color(0xfff1f4f6), Color(0xffdce5ee), Color(0xffe5edf1), Color(0xffcdd8e2), Color(0xfff4f8fc), dark = false),
+    LINEN("Linen", Color(0xfff5f0e7), Color(0xffe5d9c5), Color(0xffeee4d5), Color(0xffdac9b0), Color(0xfffcf6ed), dark = false),
+    SEA_GLASS("Sea Glass", Color(0xffedf5f1), Color(0xffcfe5dd), Color(0xffe1eee5), Color(0xffbfdbd3), Color(0xfff1faf5), dark = false);
 
     private val colorStops = arrayOf(0f to top, .42f to swatch, .72f to lower, 1f to bottom)
     val brush = Brush.verticalGradient(*colorStops)
 
     fun alignedBrush(top: Float, height: Float): Brush =
         Brush.verticalGradient(*colorStops, startY = top, endY = top + height)
+
+    fun ambientReflection(origin: Offset, size: Size): Brush {
+        val light = if (dark) lerp(swatch, Color.White, .26f) else Color.White
+        return Brush.radialGradient(
+            0f to light.copy(alpha = if (dark) .42f else .76f),
+            .50f to light.copy(alpha = if (dark) .17f else .34f),
+            1f to light.copy(alpha = 0f),
+            center = origin + Offset(size.width * .18f, size.height * .24f),
+            radius = maxOf(size.width, size.height * .64f).coerceAtLeast(1f)
+        )
+    }
 
     companion object {
         fun fromKey(key: String?): GlassBackground = entries.firstOrNull { it.name == key } ?: OCEAN

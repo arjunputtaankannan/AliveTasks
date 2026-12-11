@@ -297,12 +297,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             }
             if (glass && wallpaper == null) {
                 val background by vm.glassBackground.collectAsStateWithLifecycle()
-                val presets = GlassBackground.entries.associateBy { it.label }
+                val presets = remember { GlassBackground.entries.sortedBy { it.dark }.associateBy { it.label } }
                 SettingsChoices(
                     "Built-in background",
                     presets.keys.toList(),
                     background.label,
-                    swatch = { presets[it]?.swatch }
+                    swatch = { presets[it]?.swatch },
+                    group = { if (presets[it]?.dark == true) "Dark" else "Light" }
                 ) { label -> presets[label]?.let(vm::updateGlassBackground) }
             }
             HorizontalDivider(color = Ink.copy(alpha = .14f))
@@ -363,12 +364,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 @Composable
 private fun settingsSwitchColors(): SwitchColors = if (LocalHomeGlass.current) {
     val track = settingsValuePillFill()
+    val lightGlass = !LocalDarkAppearance.current
     SwitchDefaults.colors(
         checkedThumbColor = Color.White,
-        checkedTrackColor = track,
+        checkedTrackColor = if (lightGlass) Ink.copy(alpha = .68f) else track,
         checkedBorderColor = Color.Transparent,
         uncheckedThumbColor = Color.White,
-        uncheckedTrackColor = track,
+        uncheckedTrackColor = if (lightGlass) Ink.copy(alpha = .30f) else track,
         uncheckedBorderColor = Color.Transparent,
         disabledCheckedThumbColor = Color.White.copy(alpha = .5f),
         disabledCheckedTrackColor = track,
@@ -479,6 +481,7 @@ private fun SettingsChoices(
     values: List<String>,
     selected: String,
     swatch: ((String) -> Color?)? = null,
+    group: ((String) -> String)? = null,
     choose: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -501,7 +504,12 @@ private fun SettingsChoices(
                 modifier = Modifier.width(menuWidth),
                 offset = DpOffset(with(density) { anchorWidth.toDp() } - menuWidth, 0.dp)
             ) {
-                values.forEach { value ->
+                values.forEachIndexed { index, value ->
+                    val section = group?.invoke(value)
+                    if (section != null && (index == 0 || section != group?.invoke(values[index - 1]))) {
+                        Text(section, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                            .semantics { heading() }, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                     val isSelected = value == selected
                     DropdownMenuItem(
                         text = { Text(value, color = Ink, fontFamily = ManropeFamily) },
@@ -590,7 +598,11 @@ private fun SettingsSlider(
     modifier: Modifier = Modifier
 ) {
     val glass = LocalHomeGlass.current
-    val active = if (glass) Color(0xffe0e0e0) else ActionNavy
+    val active = when {
+        !glass -> ActionNavy
+        LocalDarkAppearance.current -> Color(0xffe0e0e0)
+        else -> Ink.copy(alpha = .74f)
+    }
     val inactive = when {
         glass -> settingsValuePillFill()
         LocalDarkAppearance.current -> FBorder

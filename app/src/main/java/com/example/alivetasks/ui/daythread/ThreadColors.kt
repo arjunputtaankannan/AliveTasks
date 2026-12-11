@@ -31,6 +31,7 @@ internal val DefaultProjectColor: Color
 internal val Muted: Color
     @Composable get() = when {
         LocalHomeGlass.current && LocalDarkAppearance.current -> Color(0xffedf3f8)
+        LocalHomeGlass.current -> Color(0xff40556a)
         LocalDarkAppearance.current -> DarkOnSurfaceVariant
         else -> Color(0xff596e84)
     }

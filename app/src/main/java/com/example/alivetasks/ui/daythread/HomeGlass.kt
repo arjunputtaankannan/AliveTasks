@@ -152,8 +152,8 @@ internal const val MinimumWallpaperOpacity = .01f
 
 private fun wallpaperAlpha(opacity: Float): Float = opacity.coerceIn(MinimumWallpaperOpacity, 1f)
 
-internal fun useDarkGlass(image: WallpaperImage?, opacity: Float): Boolean {
-    val mean = image?.tones?.mean ?: return true
+internal fun useDarkGlass(image: WallpaperImage?, opacity: Float, fallbackDark: Boolean = true): Boolean {
+    val mean = image?.tones?.mean ?: return fallbackDark
     val alpha = wallpaperAlpha(opacity)
     return mean * (WallpaperBaseBrightness + (1f - WallpaperBaseBrightness) * alpha) < .56f
 }
@@ -169,7 +169,14 @@ internal fun Modifier.dayHomeBackground(wallpaperSelected: Boolean = LocalGlassW
     val positioned = if (placement != null) {
         onGloballyPositioned { placement.value = WallpaperPlacement(it.positionOnScreen(), it.size) }
     } else this
-    return positioned.background(LocalGlassBackground.current.brush)
+    val preset = LocalGlassBackground.current
+    return positioned.drawWithCache {
+        val ambient = preset.ambientReflection(Offset.Zero, size)
+        onDrawBehind {
+            drawRect(preset.brush)
+            drawRect(ambient)
+        }
+    }
 }
 
 @Composable
@@ -219,13 +226,35 @@ internal fun Modifier.dayHomeGlass(
             listOf(Color.White.copy(alpha = rimOpacity), Color.White.copy(alpha = .08f), Color.White.copy(alpha = rimOpacity * .65f)),
             end = reflection
         )
-        val presetBackdrop = if (usePreset) {
-            val screen = placement?.value
-            val panelOrigin = position
-            if (screen != null && panelOrigin.isSpecified && screen.origin.isSpecified && screen.viewport.height > 0) {
-                preset.alignedBrush(screen.origin.y - panelOrigin.y, screen.viewport.height.toFloat())
-            } else preset.brush
+        val builtInGlass = original == null
+        val presetFace = if (builtInGlass) {
+            val body = if (dark) .13f + .20f * frost else .24f + .22f * frost
+            Brush.linearGradient(
+                0f to (if (dark) Color.White else preset.surfaceTint).copy(alpha = if (dark) .13f else body + .21f),
+                .46f to preset.surfaceTint.copy(alpha = body),
+                1f to preset.surfaceTint.copy(alpha = body + .07f),
+                end = reflection
+            )
         } else null
+        val presetRim = if (builtInGlass) {
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = if (dark) .51f - .14f * frost else .92f),
+                .43f to Color.White.copy(alpha = if (dark) .12f else .30f),
+                .72f to Color(0xff24343d).copy(alpha = if (dark) .22f else .33f),
+                1f to Color.White.copy(alpha = if (dark) .33f else .76f),
+                end = reflection
+            )
+        } else null
+        val screen = if (usePreset) placement?.value else null
+        val panelOrigin = if (usePreset) position else Offset.Unspecified
+        val presetOrigin = if (screen != null && panelOrigin.isSpecified && screen.origin.isSpecified && screen.viewport.height > 0) {
+            screen.origin - panelOrigin
+        } else Offset.Zero
+        val presetSize = if (screen != null && screen.viewport.height > 0) {
+            androidx.compose.ui.geometry.Size(screen.viewport.width.toFloat(), screen.viewport.height.toFloat())
+        } else size
+        val presetBackdrop = if (usePreset) preset.alignedBrush(presetOrigin.y, presetSize.height.coerceAtLeast(1f)) else null
+        val presetLight = if (usePreset) preset.ambientReflection(presetOrigin, presetSize) else null
         onDrawBehind {
             val backdrop = placement?.value
             val panelOrigin = position
@@ -234,6 +263,7 @@ internal fun Modifier.dayHomeGlass(
                     // Composite the background alone so text behind the overlay stays hidden.
                     drawRect(fallback.copy(alpha = 1f))
                     presetBackdrop?.let { drawRect(it, alpha = opacity) }
+                    presetLight?.let { drawRect(it, alpha = opacity) }
                 }
                 // Popups and bottom sheets use different Compose roots. Use the
                 // screen coordinates of the actual wallpaper to keep the crop aligned.
@@ -262,12 +292,17 @@ internal fun Modifier.dayHomeGlass(
                 val tint = when {
                     original != null && dark -> Color.Black
                     original != null -> Color.White
-                    dark -> preset.surfaceTint
-                    else -> Color(0xfff3f7ff)
+                    else -> preset.surfaceTint
                 }
-                drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
-                drawRect(sheen)
-                drawPath(mask, rim, style = Stroke(rimWidth.toPx()))
+                if (presetFace != null && presetRim != null) {
+                    drawRect(presetFace)
+                    drawPath(mask, presetRim, alpha = .30f, style = Stroke(3.dp.toPx()))
+                    drawPath(mask, presetRim, style = Stroke(rimWidth.toPx()))
+                } else {
+                    drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
+                    drawRect(sheen)
+                    drawPath(mask, rim, style = Stroke(rimWidth.toPx()))
+                }
             }
         }
     }
