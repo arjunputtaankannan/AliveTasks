@@ -568,8 +568,15 @@ internal fun DayThreadScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        Text(selectedDay.format(DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy")).uppercase(),
-                                            color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
+                                        val dayLabel = when (selectedDay) {
+                                            today -> "Today"
+                                            today.minusDays(1) -> "Yesterday"
+                                            today.plusDays(1) -> "Tomorrow"
+                                            else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
+                                        }
+                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+                                        Text("$dayLabel, $dateLabel".uppercase(),
+                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
                                         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(Modifier.weight(1f))
