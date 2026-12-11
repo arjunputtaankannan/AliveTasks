@@ -234,25 +234,11 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     val sampleWorkspaceBusy by vm.sampleWorkspaceBusy.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.refreshSampleWorkspaceState() }
     var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
-    var hapticLevel by remember {
-        mutableStateOf(AppHaptics.level(context).takeUnless { it == AppHaptics.Level.DISABLED } ?: AppHaptics.Level.LOW)
-    }
 
     fun updateHapticsEnabled(enabled: Boolean) {
         hapticsEnabled = enabled
-        if (enabled && hapticLevel == AppHaptics.Level.DISABLED) {
-            hapticLevel = AppHaptics.Level.LOW
-            AppHaptics.setLevel(context, hapticLevel)
-        }
         AppHaptics.setEnabled(context, enabled)
         if (enabled) AppHaptics.perform(context)
-    }
-
-    fun updateHapticLevel(level: AppHaptics.Level) {
-        hapticLevel = level
-        AppHaptics.setLevel(context, level)
-        AppHaptics.setEnabled(context, hapticsEnabled)
-        if (hapticsEnabled) AppHaptics.perform(context)
     }
 
     Column(Modifier.fillMaxWidth()) {
@@ -354,31 +340,12 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
                         Text("Haptic feedback", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                         Text("Gentle feedback for taps and actions", color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                     }
-                    Switch(checked = hapticsEnabled, onCheckedChange = ::updateHapticsEnabled, colors = settingsSwitchColors())
-                }
-                if (hapticsEnabled) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Paper).padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        listOf(
-                            AppHaptics.Level.HIGH to "High",
-                            AppHaptics.Level.MEDIUM to "Medium",
-                            AppHaptics.Level.LOW to "Low"
-                        ).forEach { (level, label) ->
-                            Surface(
-                                Modifier.weight(1f).height(40.dp).clickable { updateHapticLevel(level) },
-                                color = if (hapticLevel == level) settingsSelectedFill() else Color.Transparent,
-                                shape = RoundedCornerShape(9.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(label, color = if (hapticLevel == level) settingsSelectedLabel() else Muted,
-                                        fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = ::updateHapticsEnabled,
+                        colors = settingsSwitchColors(),
+                        modifier = Modifier.semantics { contentDescription = "Haptic feedback" }
+                    )
                 }
         }
         Spacer(Modifier.height(24.dp))
@@ -494,12 +461,6 @@ private fun SettingsChoices(label: String, values: List<String>, selected: Strin
         )
     }
 }
-
-@Composable
-private fun settingsSelectedFill() = if (LocalHomeGlass.current) ActionFill else ActionNavy
-
-@Composable
-private fun settingsSelectedLabel() = if (LocalHomeGlass.current) ActionLabel else Color.White
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
