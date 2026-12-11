@@ -306,9 +306,11 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
             }
             if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
             if (wallpaper != null) {
-                val opacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
+                val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
+                val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
                 Text("Wallpaper opacity  ${(opacity * 100).roundToInt()}%", color = Ink)
                 Slider(value = opacity, onValueChange = vm::updateWallpaperOpacity,
+                    valueRange = MinimumWallpaperOpacity..1f,
                     onValueChangeFinished = vm::saveWallpaperOpacity,
                     modifier = Modifier.semantics { contentDescription = "Wallpaper opacity" })
             }

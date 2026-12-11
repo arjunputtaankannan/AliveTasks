@@ -119,6 +119,12 @@ private val GlassBackdrop = Brush.verticalGradient(
     1f to Color(0xff202939)
 )
 
+private const val WallpaperBaseBrightness = .50f
+
+private val WallpaperBaseFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
+    setToScale(WallpaperBaseBrightness, WallpaperBaseBrightness, WallpaperBaseBrightness, 1f)
+})
+
 private val GlassSaturation = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.8f) })
 
 internal data class WallpaperPlacement(val origin: Offset, val viewport: IntSize)
@@ -141,8 +147,17 @@ private fun Bitmap.frostedWallpaper(target: Int): ImageBitmap {
     }
     return layer.asImageBitmap()
 }
-internal fun useDarkGlass(image: WallpaperImage?, opacity: Float): Boolean =
-    .26f + ((image?.tones?.mean ?: .26f) - .26f) * opacity < .56f
+// Existing saved zero values map to the minimum visible opacity.
+internal const val MinimumWallpaperOpacity = .01f
+
+private fun wallpaperAlpha(opacity: Float): Float = opacity.coerceIn(MinimumWallpaperOpacity, 1f)
+
+internal fun useDarkGlass(image: WallpaperImage?, opacity: Float): Boolean {
+    val mean = image?.tones?.mean ?: return true
+    val alpha = wallpaperAlpha(opacity)
+    return mean * (WallpaperBaseBrightness + (1f - WallpaperBaseBrightness) * alpha) < .56f
+}
+
 internal val LocalHomeGlass = staticCompositionLocalOf { false }
 
 @Composable
@@ -164,7 +179,7 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
     val rimWidth = lower.rimWidth + (upper.rimWidth - lower.rimWidth) * fraction
     val frostOpacity = lower.frostOpacity + (upper.frostOpacity - lower.frostOpacity) * fraction
     val wallpaper = LocalFrostedWallpaper.current
-    val opacity = LocalWallpaperOpacity.current
+    val opacity = wallpaperAlpha(LocalWallpaperOpacity.current)
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val placement = LocalWallpaperPlacement.current
     val original = LocalGlassWallpaper.current?.image
@@ -217,7 +232,13 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
                         filterQuality = FilterQuality.Medium
                     )
                 }
-                drawRect(if (dark) Color(0xff101c30).copy(alpha = .28f + .24f * frost) else Color(0xfff3f7ff).copy(alpha = .43f + .24f * frost))
+                val tint = when {
+                    original != null && dark -> Color.Black
+                    original != null -> Color.White
+                    dark -> Color(0xff101c30)
+                    else -> Color(0xfff3f7ff)
+                }
+                drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
                 drawRect(sheen)
                 drawPath(mask, rim, style = Stroke(rimWidth.toPx()))
             }
@@ -266,10 +287,20 @@ internal fun rememberWallpaper(uri: String?): WallpaperImage? {
 }
 
 @Composable
-internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean, darkAppearance: Boolean) {
+internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean) {
     wallpaper ?: return
-    val opacity = LocalWallpaperOpacity.current
+    val opacity = wallpaperAlpha(LocalWallpaperOpacity.current)
     val placement = if (glassHome) LocalWallpaperPlacement.current else null
+    if (glassHome && opacity < 1f) {
+        // Keep the broad colors in their original regions as photo detail fades.
+        Image(
+            wallpaper.frosted.last(),
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop,
+            colorFilter = WallpaperBaseFilter
+        )
+    }
     Image(
         wallpaper.image,
         contentDescription = null,
@@ -283,10 +314,10 @@ internal fun HomeWallpaper(wallpaper: WallpaperImage?, glassHome: Boolean, darkA
     val scrim = when {
         glassHome && !useDarkGlass(wallpaper, opacity) -> Color.White.copy(alpha = glassAlpha)
         glassHome -> Color.Black.copy(alpha = glassAlpha)
-        darkAppearance -> Color.Black.copy(alpha = .64f * opacity)
-        else -> Color.White.copy(alpha = .65f * opacity)
+        com.example.alivetasks.ui.theme.LocalDarkAppearance.current -> Color.Black.copy(alpha = .64f * opacity)
+        else -> Color.Transparent
     }
-    Box(Modifier.fillMaxSize().background(scrim))
+    if (scrim != Color.Transparent) Box(Modifier.fillMaxSize().background(scrim))
 }
 
 @Composable

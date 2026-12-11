@@ -181,7 +181,7 @@ internal fun DayThreadScreen(
     val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
     val glassFinish by mainViewModel.glassFinish.collectAsStateWithLifecycle()
     val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
-    val image = rememberWallpaper(wallpaper.takeIf { glassTheme || kind == "Day thread" })
+    val image = rememberWallpaper(wallpaper)
     val glassOverWallpaper = glassTheme && useDarkGlass(image, opacity)
     val pageDarkAppearance = glassOverWallpaper || (systemDarkAppearance && !glassTheme)
     if (glassTheme) {
@@ -391,7 +391,7 @@ internal fun DayThreadScreen(
         }
         val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
         Box(Modifier.fillMaxSize().dayHomeBackground()) {
-        if (glassTheme || kind == "Day thread") HomeWallpaper(image, glassTheme, systemDarkAppearance)
+        HomeWallpaper(image, glassTheme)
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
             val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current

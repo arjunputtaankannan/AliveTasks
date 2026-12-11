@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupProperties
 
 @Composable
 internal fun overlayContainerColor(base: Color) = if (LocalHomeGlass.current) Color.Transparent else base
@@ -40,11 +41,14 @@ internal fun ThreadDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     containerColor: Color = MenuDefaults.containerColor,
+    radius: Dp = 4.dp,
+    properties: PopupProperties = PopupProperties(focusable = true),
     content: @Composable ColumnScope.() -> Unit
 ) {
     DropdownMenu(
         expanded = expanded, onDismissRequest = onDismissRequest,
-        modifier = Modifier.threadGlassOverlay(4.dp, Paper),
+        modifier = Modifier.threadGlassOverlay(radius, Paper),
+        shape = RoundedCornerShape(radius), properties = properties,
         containerColor = overlayContainerColor(containerColor), content = content
     )
 }
@@ -52,7 +56,7 @@ internal fun ThreadDropdownMenu(
 @Composable
 internal fun ThreadFullscreenOverlay(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().dayHomeBackground()) {
-        if (LocalHomeGlass.current) HomeWallpaper(LocalGlassWallpaper.current, glassHome = true, darkAppearance = false)
+        if (LocalHomeGlass.current) HomeWallpaper(LocalGlassWallpaper.current, glassHome = true)
         content()
     }
 }

@@ -147,7 +147,12 @@ internal fun TaskCaptureSheet(
                     HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
                         Icon(Icons.Outlined.Flag, "Task priority", tint = if (priority == "Medium") Muted else Accent)
                     }
-                    ThreadDropdownMenu(expanded = priorityMenu, onDismissRequest = { priorityMenu = false }) {
+                    ThreadDropdownMenu(
+                        expanded = priorityMenu,
+                        onDismissRequest = { priorityMenu = false },
+                        radius = 12.dp,
+                        properties = androidx.compose.ui.window.PopupProperties(focusable = false)
+                    ) {
                         listOf("Low", "Medium", "High").forEach { option ->
                             HapticDropdownMenuItem(text = { Text("$option priority") }, onClick = {
                                 priority = option
