@@ -190,7 +190,8 @@ internal fun Modifier.dayHomeGlass(
     balanceReflection: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
     overlay: Boolean = false,
-    liftedTile: Boolean = false
+    liftedTile: Boolean = false,
+    horizontalEdgeHighlights: Boolean = false
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
     val finish = if (overlay) LocalOverlayGlassFinish.current else LocalGlassFinish.current
@@ -271,7 +272,7 @@ internal fun Modifier.dayHomeGlass(
         )
         val edgeLight = if (original == null) androidx.compose.ui.graphics.lerp(preset.swatch, Color.White, .72f)
             else if (dark) Color(0xffe5eef1) else Color.White
-        val bevelLight = if (shortRectangle) {
+        val bevelLight = if (shortRectangle || horizontalEdgeHighlights) {
             val highlight = if (dark) .45f else .66f
             Brush.verticalGradient(
                 0f to edgeLight.copy(alpha = highlight),

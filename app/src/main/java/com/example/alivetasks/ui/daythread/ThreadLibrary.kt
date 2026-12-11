@@ -768,9 +768,16 @@ private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter): 
 
 @Composable
 private fun CollectionCard(tint: Color, content: @Composable RowScope.() -> Unit) {
-    ThreadGlassPanel(14.dp) {
+    val glass = LocalHomeGlass.current
+    val radius = if (glass) 17.dp else 14.dp
+    Surface(
+        modifier = if (glass) Modifier.dayHomeGlass(radius, Paper, horizontalEdgeHighlights = true) else Modifier,
+        color = if (glass) Color.Transparent else Tile,
+        shape = RoundedCornerShape(radius)
+    ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(tint))
+            val rail = if (glass) Modifier.padding(start = 6.dp, top = 12.dp, bottom = 12.dp) else Modifier
+            Box(rail.width(3.dp).fillMaxHeight().background(tint, if (glass) CircleShape else androidx.compose.ui.graphics.RectangleShape))
             content()
         }
     }
