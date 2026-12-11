@@ -138,8 +138,8 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val editable = today <= LocalDate.now()
             val glass = LocalHomeGlass.current
             val cardSize = if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
-            val cardRadius = if (glass) 14.dp else 9.dp
-            Column(cardSize.dayHomeGlass(cardRadius, Tile, balanceReflection = glass, subtleBevel = glass)
+            val cardRadius = if (glass) 17.dp else 9.dp
+            Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, liftedTile = glass)
                 .then(if (glass) Modifier.clip(RoundedCornerShape(cardRadius)) else Modifier)
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); toggle(habit) } }).padding(8.dp),
