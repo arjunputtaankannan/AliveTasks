@@ -25,7 +25,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
@@ -147,12 +154,7 @@ internal fun TaskCaptureSheet(
                     HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
                         Icon(Icons.Outlined.Flag, "Task priority", tint = if (priority == "Medium") Muted else Accent)
                     }
-                    ThreadDropdownMenu(
-                        expanded = priorityMenu,
-                        onDismissRequest = { priorityMenu = false },
-                        radius = 12.dp,
-                        properties = androidx.compose.ui.window.PopupProperties(focusable = false)
-                    ) {
+                    if (priorityMenu) AbovePriorityMenu(dismiss = { priorityMenu = false }) {
                         listOf("Low", "Medium", "High").forEach { option ->
                             HapticDropdownMenuItem(text = { Text("$option priority") }, onClick = {
                                 priority = option
@@ -211,5 +213,40 @@ internal fun CaptureInput(value: String, change: (String) -> Unit, label: String
                     contentAlignment = Alignment.CenterStart) { field() }
             }
         )
+    }
+}
+
+private object AbovePriorityPosition : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val start = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left
+            else anchorBounds.right - popupContentSize.width
+        return IntOffset(
+            start.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            (anchorBounds.top - popupContentSize.height).coerceAtLeast(0)
+        )
+    }
+}
+
+@Composable
+private fun AbovePriorityMenu(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Popup(
+        popupPositionProvider = AbovePriorityPosition,
+        onDismissRequest = dismiss,
+        properties = PopupProperties(focusable = false)
+    ) {
+        val radius = 12.dp
+        Surface(
+            modifier = Modifier.threadGlassOverlay(radius, Paper),
+            shape = RoundedCornerShape(radius),
+            color = overlayContainerColor(Tile),
+            shadowElevation = if (LocalHomeGlass.current) 0.dp else 4.dp
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
+        }
     }
 }

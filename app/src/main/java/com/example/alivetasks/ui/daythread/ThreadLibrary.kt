@@ -207,8 +207,7 @@ internal fun LibraryQuickPanel(
                 translationY = -8.dp.toPx() * (1f - fraction)
             }
             .clickable(interactionSource = null, indication = null) {}
-            .then(if (LocalHomeGlass.current) Modifier.background(Paper.copy(alpha = .67f), panelShape)
-                .dayHomeGlass(22.dp, Paper) else Modifier),
+            .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(22.dp, Paper, overlay = true) else Modifier),
         color = if (LocalHomeGlass.current) Color.Transparent else Paper,
         shape = panelShape
     ) {
@@ -381,9 +380,23 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun settingsSwitchColors() = if (
-    com.example.alivetasks.ui.theme.LocalDarkAppearance.current && !LocalHomeGlass.current
-) {
+private fun settingsSwitchColors(): SwitchColors = if (LocalHomeGlass.current) {
+    val track = settingsValuePillFill()
+    SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = track,
+        checkedBorderColor = Color.Transparent,
+        uncheckedThumbColor = Color.White,
+        uncheckedTrackColor = track,
+        uncheckedBorderColor = Color.Transparent,
+        disabledCheckedThumbColor = Color.White.copy(alpha = .5f),
+        disabledCheckedTrackColor = track,
+        disabledCheckedBorderColor = Color.Transparent,
+        disabledUncheckedThumbColor = Color.White.copy(alpha = .5f),
+        disabledUncheckedTrackColor = track,
+        disabledUncheckedBorderColor = Color.Transparent
+    )
+} else if (LocalDarkAppearance.current) {
     SwitchDefaults.colors(
         checkedThumbColor = Color.White,
         checkedTrackColor = ActionNavy,
@@ -408,10 +421,14 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
+private fun settingsValuePillFill(): Color =
+    if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkSurfaceVariant else Accent.copy(alpha = .10f)
+
+@Composable
 internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
     val labelColor = if (dark) DarkOnSurfaceVariant else Accent
-    val fill = if (dark) DarkSurfaceVariant else labelColor.copy(alpha = .10f)
+    val fill = settingsValuePillFill()
     Row(
         Modifier.background(fill, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -477,8 +494,13 @@ private fun SettingsSlider(
     onValueChangeFinished: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val active = if (LocalHomeGlass.current) Accent else ActionNavy
-    val inactive = if (LocalDarkAppearance.current || LocalHomeGlass.current) FBorder else Accent.copy(alpha = .15f)
+    val glass = LocalHomeGlass.current
+    val active = if (glass) Color(0xffe0e0e0) else ActionNavy
+    val inactive = when {
+        glass -> settingsValuePillFill()
+        LocalDarkAppearance.current -> FBorder
+        else -> Accent.copy(alpha = .15f)
+    }
     val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
     Slider(
         value = value,
@@ -489,7 +511,7 @@ private fun SettingsSlider(
         thumb = {
             Box(Modifier.size(20.dp)
                 .background(active, CircleShape)
-                .border(2.dp, if (LocalHomeGlass.current) Paper else Color.White, CircleShape))
+                .then(if (glass) Modifier else Modifier.border(2.dp, Color.White, CircleShape)))
         },
         track = {
             Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(inactive)) {

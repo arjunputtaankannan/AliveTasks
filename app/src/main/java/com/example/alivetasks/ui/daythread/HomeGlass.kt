@@ -84,6 +84,7 @@ internal enum class GlassFinish(
     SOFT("Soft", 36, .7.dp, .94f)
 }
 
+
 internal val LocalGlassFinish = androidx.compose.runtime.compositionLocalOf { GlassFinish.NATURAL.ordinal.toFloat() }
 
 internal val LocalFrostedWallpaper = staticCompositionLocalOf<ImageBitmap?> { null }
@@ -167,9 +168,17 @@ internal fun Modifier.dayHomeBackground(wallpaperSelected: Boolean = LocalGlassW
 }
 
 @Composable
-internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflection: Boolean = false, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)): Modifier {
+internal fun Modifier.dayHomeGlass(
+    radius: Dp,
+    fallback: Color,
+    balanceReflection: Boolean = false,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
+    overlay: Boolean = false
+): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
-    val finish = LocalGlassFinish.current
+    val baselineFinish = LocalGlassFinish.current
+    val maxFinish = GlassFinish.entries.lastIndex.toFloat()
+    val finish = if (overlay) (baselineFinish + maxFinish * .20f).coerceAtMost(maxFinish) else baselineFinish
     val lower = GlassFinish.entries[finish.toInt()]
     val upper = GlassFinish.entries[(lower.ordinal + 1).coerceAtMost(GlassFinish.entries.lastIndex)]
     val fraction = finish - lower.ordinal
@@ -208,6 +217,8 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
             val backdrop = placement?.value
             val panelOrigin = position
             clipPath(mask) {
+                // A solid backing keeps live screen content from bleeding through the wallpaper crop.
+                if (overlay) drawRect(fallback.copy(alpha = 1f))
                 // Popups and bottom sheets use different Compose roots. Use the
                 // screen coordinates of the actual wallpaper to keep the crop aligned.
                 if (wallpaper != null && original != null && backdrop != null &&
@@ -227,7 +238,7 @@ internal fun Modifier.dayHomeGlass(radius: Dp, fallback: Color, balanceReflectio
                             ((backdrop.viewport.height - height) / 2f - relative.y).roundToInt()
                         ),
                         dstSize = IntSize(width, height),
-                        alpha = opacity * frostOpacity,
+                        alpha = opacity * if (overlay) 1f else frostOpacity,
                         colorFilter = GlassSaturation,
                         filterQuality = FilterQuality.Medium
                     )
@@ -355,8 +366,7 @@ internal fun Modifier.threadGlassOverlay(
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)
 ): Modifier {
     if (!LocalHomeGlass.current) return this
-    return background(base.copy(alpha = .60f), shape)
-        .dayHomeGlass(radius, base, shape = shape)
+    return dayHomeGlass(radius, base, shape = shape, overlay = true)
 }
 
 @Composable
