@@ -360,6 +360,7 @@ class MainViewModel @Inject constructor(
     val homeWallpaper = settingsRepository.homeWallpaper
     fun updateHomeWallpaper(uri: String?) = settingsRepository.updateHomeWallpaper(uri)
 
+    val dailyRitualsEnabled = settingsRepository.dailyRitualsEnabled
     val floatingNavEnabled = settingsRepository.floatingNavEnabled
     val use24HourTime = settingsRepository.use24HourTime
 
@@ -1015,6 +1016,7 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun updateDailyRituals(enabled: Boolean) = settingsRepository.updateDailyRituals(enabled)
     fun updateFloatingNav(enabled: Boolean) = settingsRepository.updateFloatingNav(enabled)
 
     fun updateTimeFormat(use24HourTime: Boolean) = settingsRepository.updateTimeFormat(use24HourTime)

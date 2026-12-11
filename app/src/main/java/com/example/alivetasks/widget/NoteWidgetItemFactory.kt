@@ -89,7 +89,9 @@ class NoteWidgetItemFactory(
         val type = Capture.entries.firstOrNull { it.name == prefs.getString(PREF_TYPE + appWidgetId, null) } ?: Capture.NOTE
         val db = AppDatabase.getDatabase(context)
         val cards = try {
-            if (type == Capture.NOTE && (id == null || id == "ALL_NOTES")) {
+            if (type == Capture.HABIT && !com.example.alivetasks.data.repository.SettingsRepository.dailyRitualsEnabled(context)) {
+                listOf(Card("Daily rituals are off. Turn them on in Settings.", type))
+            } else if (type == Capture.NOTE && (id == null || id == "ALL_NOTES")) {
                 db.noteDao().getAllNotesWithRelatedNamesDirect().map(::noteCard)
                     .ifEmpty { listOf(Card("No notes yet.", type)) }
             } else {

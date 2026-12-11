@@ -60,6 +60,7 @@ internal fun FloatingDayNav(
     onSelect: (String) -> Unit,
     addLabel: String,
     onHomeChoice: ((HomeAddChoice) -> Unit)? = null,
+    showHabits: Boolean = true,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -137,7 +138,7 @@ internal fun FloatingDayNav(
                 }
             }
         }
-        if (onHomeChoice != null) HomeRadialAdd(addLabel, onHomeChoice, onClick = onAdd)
+        if (onHomeChoice != null) HomeRadialAdd(addLabel, onHomeChoice, showHabits = showHabits, onClick = onAdd)
         else SolidPlusButton(addLabel, onClick = onAdd)
     }
 }
@@ -161,9 +162,10 @@ private val HomeAddTarget = 42.dp
 @Composable
 internal fun HomeRadialAdd(
     label: String, onChoose: (HomeAddChoice) -> Unit,
-    modifier: Modifier = Modifier, onClick: () -> Unit
+    modifier: Modifier = Modifier, showHabits: Boolean = true, onClick: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val choices = remember(showHabits) { HomeAddChoice.entries.filter { showHabits || it != HomeAddChoice.HABIT } }
     var highlighted by remember { mutableStateOf<HomeAddChoice?>(null) }
     val choose by rememberUpdatedState(onChoose)
     val tap by rememberUpdatedState(onClick)
@@ -176,11 +178,11 @@ internal fun HomeRadialAdd(
                 .semantics {
                     role = Role.Button
                     onClick { haptic(); tap(); true }
-                    customActions = HomeAddChoice.entries.map { choice ->
+                    customActions = choices.map { choice ->
                         CustomAccessibilityAction("Add ${choice.label.lowercase()}") { choose(choice); true }
                     }
                 }
-                .pointerInput(Unit) {
+                .pointerInput(choices) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
@@ -204,7 +206,7 @@ internal fun HomeRadialAdd(
                             while (true) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 if (change.isConsumed) break
-                                val target = HomeAddChoice.entries.firstOrNull { choice ->
+                                val target = choices.firstOrNull { choice ->
                                     (change.position - center - Offset(choice.x * radius, choice.y * radius)).getDistance() <=
                                         HomeAddTarget.toPx() / 2f
                                 }
@@ -231,7 +233,7 @@ internal fun HomeRadialAdd(
                 Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else Color.White, modifier = Modifier.size(26.dp))
             }
         }
-        if (expanded) HomeAddChoice.entries.forEach { choice ->
+        if (expanded) choices.forEach { choice ->
             val selected = choice == highlighted
             Surface(
                 modifier = Modifier.align(Alignment.Center)

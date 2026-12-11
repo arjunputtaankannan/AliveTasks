@@ -26,6 +26,11 @@ class SettingsRepository @Inject constructor(
 
     companion object {
         private const val KEY_APP_THEME = "app_theme"
+        private const val KEY_DAILY_RITUALS = "daily_rituals_enabled"
+
+        internal fun dailyRitualsEnabled(context: Context): Boolean =
+            context.getSharedPreferences("alive_tasks_prefs", Context.MODE_PRIVATE).getBoolean(KEY_DAILY_RITUALS, true)
+
         private const val KEY_FLOATING_NAV = "floating_bottom_navigation"
         private const val KEY_USE_24_HOUR_TIME = "use_24_hour_time"
         private const val KEY_FOCUS_LAYOUT = "focus_layout"
@@ -106,6 +111,9 @@ class SettingsRepository @Inject constructor(
         prefs.edit().putString("home_wallpaper", uri).apply()
         _homeWallpaper.value = uri
     }
+
+    private val _dailyRitualsEnabled = MutableStateFlow(dailyRitualsEnabled(context))
+    val dailyRitualsEnabled = _dailyRitualsEnabled.asStateFlow()
 
     private val _floatingNavEnabled = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_NAV, false))
     val floatingNavEnabled = _floatingNavEnabled.asStateFlow()
@@ -296,6 +304,14 @@ class SettingsRepository @Inject constructor(
     suspend fun updateThemePreference(themePreference: String) {
         prefs.edit().putString(KEY_APP_THEME, themePreference).apply()
         _themePreferenceFlow.value = themePreference
+    }
+
+    fun updateDailyRituals(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DAILY_RITUALS, enabled).apply()
+        _dailyRitualsEnabled.value = enabled
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = com.example.alivetasks.widget.NoteWidgetProvider.widgetIds(context, manager)
+        if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, com.example.alivetasks.R.id.widget_note_list_view)
     }
 
     fun updateFloatingNav(enabled: Boolean) {

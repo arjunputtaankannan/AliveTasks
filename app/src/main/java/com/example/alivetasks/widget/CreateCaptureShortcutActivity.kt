@@ -32,13 +32,16 @@ class CreateCaptureShortcutActivity : ComponentActivity() {
         }
         setContent {
             WidgetPickerTheme(settingsRepository) {
+                val dailyRitualsEnabled by settingsRepository.dailyRitualsEnabled.collectAsState()
                 var error by remember { mutableStateOf(false) }
                 ThreadAlertDialog(
                     onDismissRequest = ::finish,
                     title = { Text(stringResource(R.string.widget_quick_add)) },
                     text = {
                         Column {
-                            HomeScreenShortcuts.Capture.entries.forEach { capture ->
+                            HomeScreenShortcuts.Capture.entries.filter {
+                                dailyRitualsEnabled || it != HomeScreenShortcuts.Capture.HABIT
+                            }.forEach { capture ->
                                 Row(
                                     Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                                         try {

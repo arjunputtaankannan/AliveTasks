@@ -94,7 +94,10 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
 
     @Composable
     protected fun Picker(appearanceOptions: (@Composable () -> Unit)? = null) {
-        var type by rememberSaveable { mutableStateOf(Capture.NOTE) }
+        val dailyRitualsEnabled = SettingsRepository.dailyRitualsEnabled(this)
+        val availableTypes = remember(dailyRitualsEnabled) { Capture.entries.filter { dailyRitualsEnabled || it != Capture.HABIT } }
+        var savedType by rememberSaveable { mutableStateOf(Capture.NOTE) }
+        val type = savedType.takeIf { it in availableTypes } ?: Capture.NOTE
         var query by rememberSaveable { mutableStateOf("") }
         var retry by remember { mutableIntStateOf(0) }
         var entries by remember(type) { mutableStateOf<List<Entry>?>(null) }
@@ -125,12 +128,12 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                 if (WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
                     appearanceOptions?.invoke()
                 }
-                LibraryTabs(Capture.entries.map { it.type }, type.type) { label ->
-                    val option = Capture.entries.first { it.type == label }
+                LibraryTabs(availableTypes.map { it.type }, type.type) { label ->
+                    val option = availableTypes.first { it.type == label }
                     if (!pinning && type != option) {
                         query = ""
                         pinError = false
-                        type = option
+                        savedType = option
                     }
                 }
                 LibrarySearch(query, { if (!pinning) query = it }, "Search ${type.type.lowercase()} titles",

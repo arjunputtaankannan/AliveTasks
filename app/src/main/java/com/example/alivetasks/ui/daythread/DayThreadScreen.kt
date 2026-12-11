@@ -132,6 +132,7 @@ internal fun DayThreadScreen(
     val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val overdueCandidates by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
+    val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
     val habits = allHabits.filter { it.archivedAt == null }
     val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
@@ -227,6 +228,13 @@ internal fun DayThreadScreen(
     var quickCapture by rememberSaveable { mutableStateOf(false) }
     var shortcutQuickAdd by rememberSaveable { mutableStateOf(false) }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
+    LaunchedEffect(dailyRitualsEnabled) {
+        if (!dailyRitualsEnabled) {
+            addingHabit = false
+            habitAwaitingHistoryConfirmation = null
+            stack = ArrayList(stack.filterNot { it.substringBefore("/") == "Habits" })
+        }
+    }
     var shareAwaitingConfirmation by remember { mutableStateOf<DayThreadIncomingShare?>(null) }
     LaunchedEffect(externalAction, tasks) {
         when (externalAction) {
@@ -235,7 +243,7 @@ internal fun DayThreadScreen(
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_NOTE,
             "com.example.alivetasks.ACTION_ADD_NOTE" -> visit("Create note")
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_PROJECT -> visit("Create project")
-            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_HABIT -> addingHabit = true
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_HABIT -> addingHabit = dailyRitualsEnabled
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE -> visit("Notes")
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT -> {
                 libraryPanelOpen = false
@@ -267,7 +275,7 @@ internal fun DayThreadScreen(
                             "HABIT" -> "Habits"
                             else -> "Note"
                         }
-                        visit("$route/$id")
+                        if (route != "Habits" || dailyRitualsEnabled) visit("$route/$id")
                     }
                 }
             }
@@ -285,7 +293,7 @@ internal fun DayThreadScreen(
     }
     val chooseHomeAdd: (HomeAddChoice) -> Unit = { choice ->
         when (choice) {
-            HomeAddChoice.HABIT -> addingHabit = true
+            HomeAddChoice.HABIT -> addingHabit = dailyRitualsEnabled
             HomeAddChoice.PROJECT -> visit("Create project")
             HomeAddChoice.NOTE -> visit("Create note")
         }
@@ -601,9 +609,11 @@ internal fun DayThreadScreen(
                                         if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
                                         color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
                                     )
-                                    Spacer(Modifier.height(16.dp))
-                                    if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
-                                    else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                    if (dailyRitualsEnabled) {
+                                        Spacer(Modifier.height(16.dp))
+                                        if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
+                                        else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                    }
                                 }
                             }
                             val toolbar: @Composable () -> Unit = {
@@ -884,7 +894,7 @@ internal fun DayThreadScreen(
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
                             row, toggle, complete,
                             if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
-                            mainViewModel, back, noteAccess)
+                            dailyRitualsEnabled, mainViewModel, back, noteAccess)
                     }
                 }
                 if (!hasDock && bottomAction != null) {
@@ -895,12 +905,12 @@ internal fun DayThreadScreen(
                             "All tasks" -> quickCapture = true
                             "Projects" -> visit("Create project")
                             "Notes" -> visit("Create note")
-                            "Habits" -> addingHabit = true
+                            "Habits" -> addingHabit = dailyRitualsEnabled
                         }
                     }
                 }
                 if (!hasDock && showCaptureButton && !libraryPanelOpen && drag.active == null) {
-                    HomeRadialAdd("Quick capture", chooseHomeAdd,
+                    HomeRadialAdd("Quick capture", chooseHomeAdd, showHabits = dailyRitualsEnabled,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
                         onClick = openQuickCapture)
@@ -910,7 +920,7 @@ internal fun DayThreadScreen(
                         isOpen = libraryPanelOpen,
                         showTrigger = { scroll.firstVisibleItemIndex == 0 },
                         taskCount = tasks.size,
-                        habitCount = habits.size,
+                        habitCount = habits.size.takeIf { dailyRitualsEnabled },
                         projectCount = projects.size + archived.size,
                         noteCount = notes.notes.size,
                         triggerTopPx = { libraryTriggerTopPx },
@@ -941,6 +951,7 @@ internal fun DayThreadScreen(
                     "All tasks" -> "New task"
                     else -> "Quick capture"
                 },
+                showHabits = dailyRitualsEnabled,
                 onHomeChoice = chooseHomeAdd.takeIf { kind == "Day thread" },
                 onAdd = {
                     when (kind) {
@@ -967,7 +978,9 @@ internal fun DayThreadScreen(
             CreationTray(state, dismiss = { shortcutQuickAdd = false }) {
                 Heading("Quick Add")
                 Spacer(Modifier.height(8.dp))
-                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.entries.forEach { capture ->
+                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.entries.filter {
+                    dailyRitualsEnabled || it != com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT
+                }.forEach { capture ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable {
                             shortcutQuickAdd = false
@@ -975,7 +988,7 @@ internal fun DayThreadScreen(
                                 com.example.alivetasks.widget.HomeScreenShortcuts.Capture.TASK -> quickCapture = true
                                 com.example.alivetasks.widget.HomeScreenShortcuts.Capture.NOTE -> visit("Create note")
                                 com.example.alivetasks.widget.HomeScreenShortcuts.Capture.PROJECT -> visit("Create project")
-                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT -> addingHabit = true
+                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT -> addingHabit = dailyRitualsEnabled
                             }
                         },
                         verticalAlignment = Alignment.CenterVertically,
@@ -987,7 +1000,7 @@ internal fun DayThreadScreen(
                 }
             }
         }
-        if (addingHabit) AddHabitSheet(onDismiss = { addingHabit = false }) { name, icon ->
+        if (dailyRitualsEnabled && addingHabit) AddHabitSheet(onDismiss = { addingHabit = false }) { name, icon ->
             mainViewModel.insertHabit(name, icon)
             addingHabit = false
         }
@@ -1010,7 +1023,7 @@ internal fun DayThreadScreen(
                 dismiss = { quickCapture = false }
             )
         }
-        habitAwaitingHistoryConfirmation?.takeUnless { kind == "Secret vault" }?.let { habit ->
+        habitAwaitingHistoryConfirmation?.takeUnless { !dailyRitualsEnabled || kind == "Secret vault" }?.let { habit ->
             val checked = selectedDay.toString() in plan.history(habit)
             ThreadAlertDialog(
                 onDismissRequest = { habitAwaitingHistoryConfirmation = null },
@@ -1049,7 +1062,7 @@ private fun LibraryPanelOverlay(
     isOpen: Boolean,
     showTrigger: () -> Boolean,
     taskCount: Int,
-    habitCount: Int,
+    habitCount: Int?,
     projectCount: Int,
     noteCount: Int,
     triggerTopPx: () -> Float,

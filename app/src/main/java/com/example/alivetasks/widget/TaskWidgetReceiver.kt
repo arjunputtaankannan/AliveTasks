@@ -21,6 +21,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION")
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_SET_HABIT_CHECK_IN) {
+            if (!com.example.alivetasks.data.repository.SettingsRepository.dailyRitualsEnabled(context)) return
             val id = intent.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_ID) ?: return
             val checked = intent.getBooleanExtra(EXTRA_IS_DONE, false)
             val pending = goAsync()

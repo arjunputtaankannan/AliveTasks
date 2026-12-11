@@ -190,7 +190,7 @@ private fun LibraryCollectionRow(
 @Composable
 internal fun LibraryQuickPanel(
     taskCount: Int,
-    habitCount: Int,
+    habitCount: Int?,
     projectCount: Int,
     noteCount: Int,
     progress: () -> Float,
@@ -220,7 +220,7 @@ internal fun LibraryQuickPanel(
             LibrarySearchPrompt { open("Search") }
             Spacer(Modifier.height(4.dp))
             LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", ModernIcons.RoundedTasks, compact = true) { open("All tasks") }
-            LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
+            if (habitCount != null) LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
             LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
             LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
             Spacer(Modifier.height(4.dp))
@@ -347,6 +347,8 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         Spacer(Modifier.height(12.dp))
         SettingsGroup("App preferences", Icons.Outlined.Tune) {
             val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
+            val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
+            SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
             SettingsToggle("Floating navigation", floatingNavEnabled, vm::updateFloatingNav)
             SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
             SettingsToggle(
@@ -1304,6 +1306,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
     projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, timer: ThreadTimer, visit: (String) -> Unit,
     row: @Composable (TaskWithRelatedNames) -> Unit, toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
     habitBackLabel: String,
+    dailyRitualsEnabled: Boolean,
     vm: MainViewModel, back: () -> Unit, noteAccess: NoteAccess) {
     val project = projects.find { it.project.id == id }
     val task = (tasks + deletedTasks).find { it.task.id == id }
@@ -1322,7 +1325,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                     LibrarySearchPrompt { visit("Search") }
                     Spacer(Modifier.height(32.dp))
                     LibraryCollectionRow("Tasks", tasks.size, "Open, completed and archived", ModernIcons.RoundedTasks) { visit("All tasks") }
-                    LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", HomeAddChoice.HABIT.icon) { visit("Habits") }
+                    if (dailyRitualsEnabled) LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", HomeAddChoice.HABIT.icon) { visit("Habits") }
                     LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", HomeAddChoice.PROJECT.icon) { visit("Projects") }
                     LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", HomeAddChoice.NOTE.icon) { visit("Notes") }
                     LibraryCollectionRow("Settings", null, "Interaction and app preferences", Icons.Outlined.Settings) { visit("Settings") }
@@ -1333,7 +1336,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
         }
         "Settings" -> item { AppSettingsScreen(vm, back) }
-        "Search" -> item { ThreadSearch(tasks, projects, notes, habits, visit) }
+        "Search" -> item { ThreadSearch(tasks, projects, notes, habits, dailyRitualsEnabled, visit) }
         "Create task", "Create dated task", "Create project task", "Edit task" -> item {
             if (kind == "Edit task" && task == null) {
                 BodyCaption("This task is no longer available. Go back and choose another task.")
@@ -1563,19 +1566,19 @@ private fun ProjectDraftScreen(project: Project, vm: MainViewModel, onSaved: () 
 }
 
 @Composable
-private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: NotesFeedState, habits: List<Habit>, visit: (String) -> Unit) {
+private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: NotesFeedState, habits: List<Habit>, dailyRitualsEnabled: Boolean, visit: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val term = query.trim()
     Heading("Search everything")
     OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(),
-        label = { Text("Tasks, habits, projects, notes") }, singleLine = true)
-    val matches = remember(term, tasks, habits, projects, notes) {
+        label = { Text(if (dailyRitualsEnabled) "Tasks, habits, projects, notes" else "Tasks, projects, notes") }, singleLine = true)
+    val matches = remember(term, tasks, habits, projects, notes, dailyRitualsEnabled) {
         buildList<Triple<String, String, String>> {
             if (term.isNotEmpty()) {
                 tasks.filter { entry ->
                     listOfNotNull(entry.task.taskName, entry.task.taskDescription, entry.projectName).any { it.contains(term, true) }
                 }.forEach { add(Triple(it.task.taskName, "Task", "Task/${it.task.id}")) }
-                habits.filter { it.name.contains(term, true) }.forEach { add(Triple(it.name, "Habit", "Habits")) }
+                if (dailyRitualsEnabled) habits.filter { it.name.contains(term, true) }.forEach { add(Triple(it.name, "Habit", "Habits")) }
                 projects.filter { it.project.name.contains(term, true) }.forEach { add(Triple(it.project.name, "Project", "Project/${it.project.id}")) }
                 notes.notes.filter { !it.note.isEncrypted && (it.note.title.contains(term, true) || it.note.content.contains(term, true)) }
                     .forEach { add(Triple(it.note.title, "Note", "Note/${it.note.id}")) }
