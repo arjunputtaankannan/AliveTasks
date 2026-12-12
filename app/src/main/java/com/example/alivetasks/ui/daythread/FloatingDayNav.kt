@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -58,6 +59,7 @@ internal fun isFloatingNavRoute(route: String) = DockTab.entries.any { it.route 
 internal fun FloatingDayNav(
     route: String,
     onSelect: (String) -> Unit,
+    onSearch: () -> Unit,
     addLabel: String,
     onHomeChoice: ((HomeAddChoice) -> Unit)? = null,
     showHabits: Boolean = true,
@@ -134,6 +136,20 @@ internal fun FloatingDayNav(
                             Text(tab.label, color = foreground, fontFamily = ManropeFamily, fontSize = 9.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                         }
+                    }
+                }
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(percent = 50))
+                        .appHapticClickable(role = Role.Button, onClick = onSearch),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+                        Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp,
+                            fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
             }

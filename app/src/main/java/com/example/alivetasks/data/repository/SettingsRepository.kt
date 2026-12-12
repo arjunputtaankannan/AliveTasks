@@ -146,6 +146,14 @@ class SettingsRepository @Inject constructor(
     private val _dailyRitualsEnabled = MutableStateFlow(dailyRitualsEnabled(context))
     val dailyRitualsEnabled = _dailyRitualsEnabled.asStateFlow()
 
+    private val _collapseTaskGroupsByDefault = MutableStateFlow(prefs.getBoolean("collapse_task_groups_by_default", false))
+    val collapseTaskGroupsByDefault = _collapseTaskGroupsByDefault.asStateFlow()
+
+    fun updateCollapseTaskGroupsByDefault(enabled: Boolean) {
+        prefs.edit().putBoolean("collapse_task_groups_by_default", enabled).apply()
+        _collapseTaskGroupsByDefault.value = enabled
+    }
+
     private val _floatingNavEnabled = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_NAV, false))
     val floatingNavEnabled = _floatingNavEnabled.asStateFlow()
 

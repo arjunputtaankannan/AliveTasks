@@ -81,10 +81,13 @@ internal fun ThemedBackButton(label: String, onClick: () -> Unit, modifier: Modi
         Modifier.clip(shape).background(Tile)
     }
     Box(
-        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).appHapticClickable(onClick = onClick),
+        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(shape)
+            .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Box(background.heightIn(min = 32.dp).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        Box(background.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center) {
             Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
         }
     }

@@ -131,7 +131,6 @@ internal fun DayThreadScreen(
     val taskFeed by mainViewModel.dayTaskFeed.collectAsStateWithLifecycle()
     val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
-    val overdueCandidates by mainViewModel.overdueTasks.collectAsStateWithLifecycle()
     val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
     val habits = allHabits.filter { it.archivedAt == null }
@@ -150,7 +149,7 @@ internal fun DayThreadScreen(
         }.sortedWith(compareBy({ ranks[it.task.id] ?: Int.MAX_VALUE }, { it.task.startTime ?: "24:00" }))
     }
     val pending = dayRows.filter { it.task.status != "Done" }
-    val overdue = overdueCandidates.filter { (it.task.dueEndDate ?: it.task.dueStartDate.orEmpty()) < today.toString() }
+    val overdue = remember(tasks, today) { tasks.filter { it.task.isOverdueOn(today.toString()) } }
     val waiting = backlog.filter { it.task.status != "Done" }
     val completed = remember(tasks, dayRows, selectedDay) {
         val scheduled = dayRows.mapTo(mutableSetOf()) { it.task.id }
@@ -204,10 +203,16 @@ internal fun DayThreadScreen(
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
     }
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
+    val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
+    val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
     val visit: (String) -> Unit = { destination ->
         libraryPanelOpen = false
         libraryTapCount = 0
         when {
+            destination == "All tasks/Inbox" || destination == "All tasks/Due" -> {
+                taskFilters.selection = destination.substringAfter("/")
+                stack = arrayListOf("Day thread", "All tasks")
+            }
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
                 stack = arrayListOf("Day thread")
@@ -412,13 +417,10 @@ internal fun DayThreadScreen(
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
             val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current
-            val filters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+            val filters = if (kind == "All tasks") taskFilters
+                else rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
             val noteEditor = kind in setOf("Edit note", "Create note", "Create project note")
-            var queueQuery by rememberSaveable { mutableStateOf("") }
-            var queueSort by rememberSaveable { mutableStateOf(QueueSort.Oldest) }
-            var queueProject by rememberSaveable { mutableStateOf<String?>(null) }
-            var queuePriority by rememberSaveable { mutableStateOf<String?>(null) }
             val pendingIds = remember(pending) { pending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
@@ -500,11 +502,12 @@ internal fun DayThreadScreen(
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
-                    .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project" || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
+                    .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project") Modifier.imePadding() else Modifier),
                     state = scroll,
                     contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = if (kind == "All tasks") 10.dp else 14.dp,
                         bottom = when {
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
+                            !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
                             hasDock || bottomAction != null -> 96.dp
                             showCaptureButton && feedbackHost.currentSnackbarData != null -> 172.dp
                             showCaptureButton -> 100.dp
@@ -671,9 +674,9 @@ internal fun DayThreadScreen(
                                             ) {
                                                 if (showPlan) {
                                                     DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
-                                                        count = overdue.size, countColor = RailRed, pulse = overdue.isNotEmpty()) { visit("Overdue") }
+                                                        count = overdue.size, countColor = RailRed, pulse = overdue.isNotEmpty()) { visit("All tasks/Due") }
                                                     DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
-                                                        count = waiting.size) { visit("Waiting room") }
+                                                        count = waiting.size) { visit("All tasks/Inbox") }
                                                 }
                                                 DayToolbarAction("Search", Icons.Outlined.Search, buttonSize) { visit("Search") }
                                                 if (timelineMode) DayToolbarAction(
@@ -807,7 +810,7 @@ internal fun DayThreadScreen(
                                 BodyCaption("Capture a task now or schedule one from the Inbox.", Modifier.padding(vertical = 8.dp))
                                 CommandStrip {
                                     if (selectedDay != today) Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
-                                    Command("Inbox") { visit("Waiting room") }
+                                    Command("Inbox") { visit("All tasks/Inbox") }
                                 }
                             }
                             if (!isPast && trailCount > 0 && !allComplete) item {
@@ -826,17 +829,6 @@ internal fun DayThreadScreen(
                             ) else {
                                 ThemedBackButton("← BACK", back)
                                 Caption("Task unavailable")
-                            }
-                        }
-                        "Waiting room", "Overdue" -> {
-                            taskQueue(kind == "Overdue", if (kind == "Overdue") overdue else waiting,
-                                queueQuery, { queueQuery = it }, queueSort, { queueSort = it }, queueProject, { queueProject = it },
-                                queuePriority, { queuePriority = it }, plan::estimateOrNull, visit, today) { entry, date ->
-                                val task = entry.task
-                                val span = runCatching {
-                                    java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate))
-                                }.getOrNull()
-                                mainViewModel.rescheduleTask(task.id, date.toString(), span?.let { date.plusDays(it).toString() })
                             }
                         }
                         "Done Trail" -> {
@@ -915,7 +907,17 @@ internal fun DayThreadScreen(
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
                             row, toggle, complete,
                             if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
-                            dailyRitualsEnabled, mainViewModel, back, noteAccess)
+                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, noteAccess, hasFloatingNav = hasDock)
+                    }
+                }
+                if (!hasDock && isFloatingNavRoute(kind) && bottomAction != null && !quickCapture && sheet.isEmpty()) {
+                    ThreadGlassPanel(
+                        16.dp,
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                            .padding(end = 21.dp, bottom = if (feedbackHost.currentSnackbarData != null) 150.dp else 80.dp),
+                        horizontalEdgeHighlights = true
+                    ) {
+                        ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
                     }
                 }
                 if (!hasDock && bottomAction != null) {
@@ -961,6 +963,7 @@ internal fun DayThreadScreen(
         if (showDock) {
             FloatingDayNav(
                 route = kind,
+                onSearch = { visit("Search") },
                 onSelect = { destination ->
                     libraryPanelOpen = false
                     stack = if (destination == "Day thread") arrayListOf("Day thread")
