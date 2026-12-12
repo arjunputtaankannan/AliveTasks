@@ -203,6 +203,7 @@ internal fun DayThreadScreen(
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
     }
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
+    var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var focusLinkPicker by rememberSaveable(id) { mutableStateOf<CaptureLink?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
     val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
@@ -214,6 +215,7 @@ internal fun DayThreadScreen(
                 taskFilters.selection = destination.substringAfter("/")
                 stack = arrayListOf("Day thread", "All tasks")
             }
+            destination.startsWith("Assign project/") -> assignProjectTaskId = destination.substringAfter("/")
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
                 stack = arrayListOf("Day thread")
@@ -1018,6 +1020,26 @@ internal fun DayThreadScreen(
             )
         }
         }
+        }
+        tasks.firstOrNull { it.task.id == assignProjectTaskId && it.task.deletedAt == null }?.task?.let { task ->
+            CaptureLinkPicker(
+                CaptureLink.PROJECT,
+                captureProjectChoices(projects, task.projectId),
+                setOfNotNull(task.projectId),
+                dismiss = { assignProjectTaskId = null },
+                clearLabel = "Personal",
+                hint = task.taskName,
+                title = "Assign project",
+                emptyMessage = "No projects yet."
+            ) { ids ->
+                assignProjectTaskId = null
+                val projectId = ids.singleOrNull()
+                if (projectId != task.projectId) {
+                    mainViewModel.setTaskProject(task.id, projectId) { saved ->
+                        showFeedback(if (!saved) "Couldn’t update the project" else if (projectId == null) "Moved to Personal" else "Project assigned")
+                    }
+                }
+            }
         }
         val focusTask = if (kind == "Focus" || kind == "Energy") tasks.find { it.task.id == id }?.task else null
         if (focusTask != null) {

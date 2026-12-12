@@ -24,6 +24,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -48,6 +52,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -101,6 +106,7 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
 }
 
 private val TasksControlRadius = 12.dp
+private val TaskFocusIconSize = 20.dp
 internal val TasksTabRadius = 8.dp
 internal val TasksActionVerticalPadding = 8.dp
 
@@ -813,7 +819,7 @@ private fun LazyListScope.libraryCollectionItems(
                             today = today, vm = vm,
                             queueStatus = queueStatus,
                             scheduleActions = if (showScheduleActions) {
-                                { QueueScheduleActions(today, entry, visit, schedule, compact = true) }
+                                { QueueScheduleActions(today, entry, visit, schedule, vm) }
                             } else null
                         )
                     }
@@ -1281,7 +1287,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     }
     val archived = task.deletedAt != null
     val schedule = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
-    val showScheduleChip = queueStatus == null && schedule != null
+    val hasDate = !task.dueStartDate.isNullOrBlank() || !task.dueEndDate.isNullOrBlank()
 
     Column(Modifier.fillMaxWidth()) {
         Column(
@@ -1303,81 +1309,134 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).padding(end = 8.dp)) {
-                if (queueStatus != null || schedule == null) {
-                    scheduleActions?.invoke()
-                } else {
-                    val scheduleChip: @Composable (() -> Unit) -> Unit = { edit ->
-                        Box(
-                            if (archived) Modifier else Modifier.heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(TasksTabRadius))
-                                .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = edit),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
-                                Row(
-                                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Schedule, null, tint = Ink, modifier = Modifier.size(14.dp))
-                                    BodyCaption(schedule)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val iconOnlyFocus = !isDone && !archived && taskFocusLabelCrowdsActions(
+                maxWidth, schedule, hasDate, scheduleActions != null, task.projectId == null
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f).padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (schedule != null && (hasDate || scheduleActions == null)) {
+                        val scheduleChip: @Composable (() -> Unit) -> Unit = { edit ->
+                            Box(
+                                Modifier.weight(1f, fill = false).then(
+                                    if (archived) Modifier else Modifier.heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(TasksTabRadius))
+                                        .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = edit)
+                                ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
+                                    Text(
+                                        schedule, Modifier.padding(8.dp), color = Muted, fontFamily = ManropeFamily,
+                                        fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
+                        if (archived) {
+                            scheduleChip {}
+                        } else {
+                            TaskRowScheduleEditor(task, today, vm, scheduleChip)
+                        }
                     }
-                    if (archived) {
-                        scheduleChip {}
-                    } else {
-                        val feedback = LocalThreadFeedback.current
-                        ListScheduleButton(task, today, estimate = null, trigger = scheduleChip) { from, until, start, end, repeat ->
-                            vm.setDayThreadSchedule(task.id, from.toString(), start?.toString(), end?.toString(), until.toString(), repeat) { saved ->
-                                feedback(if (saved) "Schedule updated" else "Couldn’t update the task time")
+                    scheduleActions?.invoke()
+                }
+                if (!isDone && !archived) {
+                    Box(
+                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(TasksTabRadius))
+                            .appHapticClickable(role = Role.Button, onClick = focus),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
+                            Row(
+                                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                TaskFocusPlayIcon(
+                                    modifier = if (iconOnlyFocus) Modifier.semantics { contentDescription = "Focus" } else Modifier
+                                )
+                                if (!iconOnlyFocus) Text("Focus", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
                             }
                         }
                     }
                 }
-            }
-            if (!isDone && !archived) {
-                Box(
-                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(RoundedCornerShape(TasksTabRadius))
-                        .appHapticClickable(role = Role.Button, onClick = focus),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
-                        Text("▷ Focus", Modifier.padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
-                            color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(TasksTabRadius)).appHapticClickable(role = Role.Button, onClick = {
+                    if (archived) open()
+                    else if (!animating) {
+                        animating = true
+                        scope.launch {
+                            kotlinx.coroutines.delay(220)
+                            onComplete()
+                            kotlinx.coroutines.delay(500)
+                            animating = false
+                        }
                     }
-                }
-            }
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(TasksTabRadius)).appHapticClickable(role = Role.Button, onClick = {
-                if (archived) open()
-                else if (!animating) {
-                    animating = true
-                    scope.launch {
-                        kotlinx.coroutines.delay(220)
-                        onComplete()
-                        kotlinx.coroutines.delay(500)
-                        animating = false
+                }), contentAlignment = Alignment.Center) {
+                    when {
+                        archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
+                        else -> TaskCheckboxMark(
+                            checked = checked,
+                            modifier = Modifier.semantics(mergeDescendants = true) {
+                                contentDescription = if (isDone) "Reopen task" else "Mark complete"
+                            },
+                            size = 22.dp
+                        )
                     }
-                }
-            }), contentAlignment = Alignment.Center) {
-                when {
-                    archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
-                    else -> TaskCheckboxMark(
-                        checked = checked,
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = if (isDone) "Reopen task" else "Mark complete"
-                        },
-                        size = 22.dp
-                    )
                 }
             }
         }
-        if (showScheduleChip) scheduleActions?.invoke()
         TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
+    }
+}
+
+@Composable
+private fun taskFocusLabelCrowdsActions(
+    availableWidth: androidx.compose.ui.unit.Dp,
+    schedule: String?,
+    hasDate: Boolean,
+    hasScheduleActions: Boolean,
+    unassigned: Boolean
+): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val textStyle = LocalTextStyle.current.copy(fontFamily = ManropeFamily)
+    fun textWidth(label: String, fontSize: Int) = with(density) {
+        measurer.measure(label, style = textStyle.copy(fontSize = fontSize.sp), maxLines = 1).size.width.toDp()
+    }
+
+    val focusWidth = maxOf(48.dp, textWidth("Focus", 11) + TaskFocusIconSize + 20.dp)
+    val assignWidth = if (hasScheduleActions && unassigned) maxOf(48.dp, textWidth("Assign", 11) + 35.dp) else 0.dp
+    val actionsWidth = if (hasScheduleActions && !hasDate) {
+        maxOf(48.dp, textWidth("Today", 11) + 16.dp) +
+            maxOf(48.dp, textWidth("Choose date", 11) + 35.dp) + 8.dp +
+            if (unassigned) assignWidth + 8.dp else 0.dp
+    } else {
+        val scheduleWidth = schedule?.let { textWidth(it, 12) + 16.dp } ?: 0.dp
+        scheduleWidth + assignWidth + if (scheduleWidth > 0.dp && assignWidth > 0.dp) 8.dp else 0.dp
+    }
+    return actionsWidth + focusWidth + 56.dp > availableWidth
+}
+
+@Composable
+private fun TaskFocusPlayIcon(modifier: Modifier = Modifier) {
+    val tint = Ink
+    Canvas(modifier.size(TaskFocusIconSize)) {
+        val triangle = Path().apply {
+            moveTo(size.width * .3f, size.height * .3f)
+            quadraticTo(size.width * .3f, size.height * .2f, size.width * .4f, size.height * .264f)
+            lineTo(size.width * .69f, size.height * .449f)
+            quadraticTo(size.width * .77f, size.height * .5f, size.width * .69f, size.height * .551f)
+            lineTo(size.width * .4f, size.height * .736f)
+            quadraticTo(size.width * .3f, size.height * .8f, size.width * .3f, size.height * .7f)
+            close()
+        }
+        drawPath(triangle, tint, style = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 

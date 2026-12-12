@@ -823,8 +823,8 @@ class MainViewModel @Inject constructor(
         saveTask(onSaved) { appRepository.linkNoteToTask(noteId, taskId) }
     }
 
-    fun setTaskProject(taskId: String, projectId: String?) {
-        viewModelScope.launch { appRepository.setTaskProject(taskId, projectId) }
+    fun setTaskProject(taskId: String, projectId: String?, onSaved: ((Boolean) -> Unit)? = null) {
+        saveTask(onSaved) { appRepository.setTaskProject(taskId, projectId) }
     }
 
     fun observeProjectMilestones(projectId: String) = appRepository.observeProjectMilestones(projectId)

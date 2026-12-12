@@ -7,9 +7,12 @@ import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import java.time.Instant
 import java.time.LocalDate
@@ -42,6 +45,21 @@ internal fun inboxWaitingLabel(createdTime: Long, today: LocalDate): String {
     return if (days == 0L) "Added today" else "${days}d waiting"
 }
 
+@Composable
+internal fun TaskRowScheduleEditor(
+    task: Task,
+    today: LocalDate,
+    vm: MainViewModel,
+    trigger: @Composable (() -> Unit) -> Unit
+) {
+    val feedback = LocalThreadFeedback.current
+    ListScheduleButton(task, today, estimate = null, trigger = trigger) { from, until, start, end, repeat ->
+        vm.setDayThreadSchedule(task.id, from.toString(), start?.toString(), end?.toString(), until.toString(), repeat) { saved ->
+            feedback(if (saved) "Schedule updated" else "Couldn’t update the task time")
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun QueueScheduleActions(
@@ -49,45 +67,51 @@ internal fun QueueScheduleActions(
     entry: TaskWithRelatedNames,
     visit: (String) -> Unit,
     schedule: (TaskWithRelatedNames, LocalDate) -> Unit,
-    compact: Boolean = false
+    vm: MainViewModel
 ) {
-    val pickDate = LocalThemedDatePicker.current
-    val actions = listOf(
-        "Today" to { schedule(entry, today) },
-        "Choose date" to { pickDate(today) { schedule(entry, it) } },
-        "Assign" to { visit("Schedule/${entry.task.id}") }
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp)) {
-        actions.forEachIndexed { index, (label, action) ->
-            if (compact) {
-                Box(
-                    Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(RoundedCornerShape(TasksTabRadius))
-                        .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action),
-                    contentAlignment = androidx.compose.ui.Alignment.Center
+    val task = entry.task
+    val assign = { visit("Assign project/${task.id}") }
+    if (!task.dueStartDate.isNullOrBlank() || !task.dueEndDate.isNullOrBlank()) {
+        if (task.projectId == null) TaskQueueAction("Assign", onClick = assign)
+        return
+    }
+
+    TaskRowScheduleEditor(task, today, vm) { editSchedule ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaskQueueAction("Today", primary = true) { schedule(entry, today) }
+            TaskQueueAction("Choose date", onClick = editSchedule)
+            if (task.projectId == null) TaskQueueAction("Assign", onClick = assign)
+        }
+    }
+}
+
+@Composable
+private fun TaskQueueAction(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(TasksTabRadius))
+            .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (primary) {
+            Text(
+                label, Modifier.background(ActionFill, RoundedCornerShape(TasksTabRadius))
+                    .padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
+                color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp
+            )
+        } else {
+            ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
+                Row(
+                    Modifier.padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (index == 0) {
-                        Text(label, Modifier.background(ActionFill, RoundedCornerShape(TasksTabRadius))
-                            .padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
-                            color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp)
-                    } else {
-                        ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
-                            Row(
-                                Modifier.padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
-                                Icon(
-                                    androidx.compose.material.icons.Icons.Outlined.ArrowOutward,
-                                    contentDescription = null, tint = Ink, modifier = Modifier.size(11.dp)
-                                )
-                            }
-                        }
-                    }
+                    Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                    Icon(
+                        androidx.compose.material.icons.Icons.Outlined.ArrowOutward,
+                        contentDescription = null, tint = Ink, modifier = Modifier.size(11.dp)
+                    )
                 }
-            } else {
-                Command(if (index == 0) label else "$label ↗", primary = index == 0, action = action)
             }
         }
     }
