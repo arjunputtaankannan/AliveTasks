@@ -54,12 +54,12 @@ internal class NoteDraftMemory {
     internal var draft: NoteEditorDraft? = null
 }
 
-internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?) {
+internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?, initialTaskId: String? = null) {
     private val initialTitle = original?.title.orEmpty()
     private val initialEmoji = original?.emoji
     private val initialText = initialBody
     private val initialProject = initialProjectId
-    private val initialTasks = original?.links().orEmpty()
+    private val initialTasks = original?.links() ?: setOfNotNull(initialTaskId)
     var title by mutableStateOf(initialTitle)
     var emoji by mutableStateOf(initialEmoji)
     var body by mutableStateOf(TextFieldValue(initialBody))
@@ -208,10 +208,11 @@ internal fun NoteDraftScreen(
     original: Note?, initialBody: String, initialProjectId: String?,
     projects: List<ProjectWithStats>, tasks: List<TaskWithRelatedNames>, vm: MainViewModel, back: () -> Unit,
     memory: NoteDraftMemory = remember { NoteDraftMemory() },
-    captureTray: Boolean = false
+    captureTray: Boolean = false,
+    initialTaskId: String? = null
 ) {
     val editor = remember(original?.id, memory) {
-        memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId).also { memory.draft = it }
+        memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId, initialTaskId).also { memory.draft = it }
     }
     var title by editor::title
     var emoji by editor::emoji

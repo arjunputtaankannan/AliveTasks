@@ -203,6 +203,7 @@ internal fun DayThreadScreen(
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
     }
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
+    var focusLinkPicker by rememberSaveable(id) { mutableStateOf<CaptureLink?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
     val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
     val visit: (String) -> Unit = { destination ->
@@ -218,7 +219,7 @@ internal fun DayThreadScreen(
                 stack = arrayListOf("Day thread")
             }
             destination == "Create project" || destination == "Create note" ||
-                destination.startsWith("Create project note/") -> creationTray = destination
+                destination.substringBefore("/") in setOf("Create project note", "Create task note", "Create task project") -> creationTray = destination
             destination.startsWith("Focus/") -> stack = ArrayList(stack + "Energy/${destination.substringAfter("Focus/")}")
             destination != screen -> stack = ArrayList(stack + destination)
         }
@@ -504,6 +505,7 @@ internal fun DayThreadScreen(
                     .then(dateSwipe)
                     .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project") Modifier.imePadding() else Modifier),
                     state = scroll,
+                    userScrollEnabled = kind != "Focus" && kind != "Energy",
                     contentPadding = PaddingValues(
                         start = if (kind == "All tasks") 24.dp else 26.dp,
                         end = if (kind == "All tasks") 24.dp else 26.dp,
@@ -828,12 +830,33 @@ internal fun DayThreadScreen(
                             }
                         }
                         "Focus", "Energy" -> item {
-                            if (item != null) FocusDeck(
-                                item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
-                                taskNotes[item.task.id].orEmpty(), Modifier.fillParentMaxHeight(),
-                                details = { visit("Task/$id") }, openNote = { visit("Note/$it") },
-                                back = back
-                            ) else {
+                            if (item != null) {
+                                val task = item.task
+                                val linked = taskNotes[task.id].orEmpty()
+                                val noteLabel = when (linked.size) {
+                                    0 -> "Add a note"
+                                    1 -> linked.single().note.let { if (it.isEncrypted) "Locked note" else it.title.ifBlank { "Untitled note" } }
+                                    else -> "${linked.size} linked notes"
+                                }
+                                FocusDeck(
+                                    item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
+                                    noteLabel, item.projectName ?: "Add a project", Modifier.fillParentMaxHeight(),
+                                    details = { visit("Task/$id") },
+                                    openNotes = {
+                                        when (linked.size) {
+                                            0 -> focusLinkPicker = CaptureLink.NOTE
+                                            1 -> visit("Note/${linked.single().note.id}")
+                                            else -> focusLinkPicker = CaptureLink.NOTE
+                                        }
+                                    },
+                                    openProject = {
+                                        val projectId = task.projectId
+                                        if (projectId != null && item.projectName != null) visit("Project/$projectId")
+                                        else focusLinkPicker = CaptureLink.PROJECT
+                                    },
+                                    back = back
+                                )
+                            } else {
                                 ThemedBackButton("← BACK", back)
                                 Caption("Task unavailable")
                             }
@@ -996,12 +1019,64 @@ internal fun DayThreadScreen(
         }
         }
         }
+        val focusTask = if (kind == "Focus" || kind == "Energy") tasks.find { it.task.id == id }?.task else null
+        if (focusTask != null) {
+            when (focusLinkPicker) {
+                CaptureLink.PROJECT -> CaptureLinkPicker(
+                    CaptureLink.PROJECT, captureProjectChoices(projects, null), emptySet(),
+                    dismiss = { focusLinkPicker = null },
+                    title = "Add a project",
+                    emptyMessage = "No projects yet.",
+                    addAction = "Create a project" to {
+                        focusLinkPicker = null
+                        visit("Create task project/$id")
+                    },
+                    singleSelection = true
+                ) { ids ->
+                    ids.singleOrNull()?.let { mainViewModel.setTaskProject(id, it) }
+                    focusLinkPicker = null
+                }
+                CaptureLink.NOTE -> {
+                    val linkedNotes = taskNotes[id].orEmpty()
+                    val addingNote = linkedNotes.isEmpty()
+                    CaptureLinkPicker(
+                        CaptureLink.NOTE,
+                        captureNoteChoices(if (addingNote) notes.notes else linkedNotes),
+                        emptySet(),
+                        dismiss = { focusLinkPicker = null },
+                        title = if (addingNote) "Add a note" else "Linked notes",
+                        emptyMessage = "No notes yet.",
+                        addAction = "Create a note" to {
+                            focusLinkPicker = null
+                            visit("Create task note/$id")
+                        },
+                        singleSelection = true,
+                        choicesOpenScreen = !addingNote
+                    ) { ids ->
+                        focusLinkPicker = null
+                        ids.singleOrNull()?.let { noteId ->
+                            if (addingNote) {
+                                mainViewModel.linkNoteToTask(noteId, id) { saved ->
+                                    showFeedback(if (saved) "Note linked" else "Couldn’t link the note")
+                                }
+                            } else visit("Note/$noteId")
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
         creationTray?.let { destination ->
-            if (destination == "Create project") {
-                ProjectCaptureSheet(mainViewModel, tasks, dismiss = { creationTray = null })
-            } else {
-                NoteDraftScreen(null, "", destination.substringAfter("/", "").ifBlank { null },
-                    projects, tasks, mainViewModel, back = { creationTray = null }, captureTray = true)
+            val targetId = destination.substringAfter("/", "").ifBlank { null }
+            when (destination.substringBefore("/")) {
+                "Create project", "Create task project" ->
+                    ProjectCaptureSheet(mainViewModel, tasks, dismiss = { creationTray = null }, initialTaskId = targetId)
+                else -> {
+                    val initialTask = if (destination.startsWith("Create task note/")) tasks.find { it.task.id == targetId }?.task else null
+                    val initialProjectId = if (destination.startsWith("Create project note/")) targetId else initialTask?.projectId
+                    NoteDraftScreen(null, "", initialProjectId, projects, tasks, mainViewModel,
+                        back = { creationTray = null }, captureTray = true, initialTaskId = initialTask?.id)
+                }
             }
         }
         if (shortcutQuickAdd) {

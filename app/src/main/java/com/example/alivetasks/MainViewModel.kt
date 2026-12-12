@@ -819,6 +819,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun linkNoteToTask(noteId: String, taskId: String, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) { appRepository.linkNoteToTask(noteId, taskId) }
+    }
+
     fun setTaskProject(taskId: String, projectId: String?) {
         viewModelScope.launch { appRepository.setTaskProject(taskId, projectId) }
     }

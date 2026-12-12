@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -85,9 +86,14 @@ internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Bool
 internal fun CaptureLinkPicker(
     type: CaptureLink, choices: List<CaptureChoice>, selectedIds: Set<String>, dismiss: () -> Unit,
     clearLabel: String? = null, hint: String? = null, emptyMessage: String? = null,
-    outsideProject: List<CaptureChoice> = emptyList(), apply: (Set<String>) -> Unit
+    outsideProject: List<CaptureChoice> = emptyList(),
+    title: String? = null,
+    addAction: Pair<String, () -> Unit>? = null,
+    singleSelection: Boolean = clearLabel != null,
+    choicesOpenScreen: Boolean = false,
+    apply: (Set<String>) -> Unit
 ) {
-    val multiple = clearLabel == null
+    val multiple = !singleSelection
     var query by rememberSaveable(type) { mutableStateOf("") }
     var selection by rememberSaveable(type) { mutableStateOf(ArrayList(selectedIds)) }
     fun toggle(id: String) {
@@ -106,12 +112,15 @@ internal fun CaptureLinkPicker(
                 .padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.height(4.dp))
                 ThemedBackButton("← BACK", dismiss)
-                DayThreadHeading("Link ${if (multiple) type.plural else type.label}")
+                DayThreadHeading(title ?: "Link ${if (multiple) type.plural else type.label}")
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Search ${type.plural}") }, shape = RoundedCornerShape(12.dp))
                 hint?.let { BodyCaption(it) }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)) {
+                    if (addAction != null) item {
+                        CaptureChoiceRow(addAction.first, null, false, type.icon, opensScreen = true, choose = addAction.second)
+                    }
                     if (clearLabel != null) item {
                         CaptureChoiceRow(clearLabel, null, selectedIds.isEmpty(), Icons.Outlined.RemoveCircleOutline) { apply(emptySet()) }
                     }
@@ -125,7 +134,7 @@ internal fun CaptureLinkPicker(
                     }
                     items(results, key = { it.id }) { choice ->
                         CaptureChoiceRow(choice.label, choice.context,
-                            if (multiple) choice.id in selection else choice.id in selectedIds, type.icon) {
+                            if (multiple) choice.id in selection else choice.id in selectedIds, type.icon, opensScreen = choicesOpenScreen) {
                             if (multiple) toggle(choice.id) else apply(setOf(choice.id))
                         }
                     }
@@ -151,7 +160,8 @@ internal fun CaptureLinkPicker(
 
 @Composable
 private fun CaptureChoiceRow(
-    label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector, choose: () -> Unit
+    label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector,
+    opensScreen: Boolean = false, choose: () -> Unit
 ) {
     val haptic = rememberAppHapticFeedback()
     ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = Role.Button, onClick = { haptic(); choose() })) {
@@ -163,6 +173,7 @@ private fun CaptureChoiceRow(
                 context?.let { Caption(it) }
             }
             if (selected) CompletionTick(tint = Accent)
+            if (opensScreen) Icon(Icons.Outlined.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
         }
     }
 }

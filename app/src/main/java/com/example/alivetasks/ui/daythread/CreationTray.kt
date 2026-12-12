@@ -54,7 +54,12 @@ internal fun FocusCreationTitle(state: SheetState, requester: FocusRequester) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ProjectCaptureSheet(vm: MainViewModel, tasks: List<TaskWithRelatedNames>, dismiss: () -> Unit) {
+internal fun ProjectCaptureSheet(
+    vm: MainViewModel,
+    tasks: List<TaskWithRelatedNames>,
+    dismiss: () -> Unit,
+    initialTaskId: String? = null
+) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -63,7 +68,7 @@ internal fun ProjectCaptureSheet(vm: MainViewModel, tasks: List<TaskWithRelatedN
     var description by rememberSaveable { mutableStateOf("") }
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var date by rememberSaveable { mutableStateOf<String?>(null) }
-    var linkedIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var linkedIds by rememberSaveable { mutableStateOf(ArrayList(listOfNotNull(initialTaskId))) }
     var choosingTasks by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }

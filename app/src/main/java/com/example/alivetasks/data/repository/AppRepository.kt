@@ -453,11 +453,8 @@ class AppRepository @Inject constructor(
             if (linkedNoteId == null) {
                 taskDao.insertTask(task)
             } else database.withTransaction {
-                val note = checkNotNull(noteDao.getNoteByIdDirect(linkedNoteId))
-                check(note.deletedAt == null)
-                val links = JSONArray(note.taskIdsJson ?: "[]")
                 taskDao.insertTask(task)
-                noteDao.updateNote(note.copy(taskIdsJson = links.put(task.id).toString()))
+                appendTaskLink(linkedNoteId, task.id)
             }
             if (reminderTimeMillis != null) {
                 val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
@@ -561,6 +558,24 @@ class AppRepository @Inject constructor(
         )
         taskDao.updateTask(updated)
         notifyWidgetsDataChanged()
+    }
+
+    suspend fun linkNoteToTask(noteId: String, taskId: String) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
+            check(task.deletedAt == null)
+            appendTaskLink(noteId, taskId)
+        }
+        notifyWidgetsDataChanged()
+    }
+
+    private suspend fun appendTaskLink(noteId: String, taskId: String) {
+        val note = checkNotNull(noteDao.getNoteByIdDirect(noteId))
+        check(note.deletedAt == null)
+        val links = JSONArray(note.taskIdsJson ?: "[]")
+        if (note.taskId != taskId && (0 until links.length()).none { links.optString(it) == taskId }) {
+            noteDao.updateNote(note.copy(taskIdsJson = links.put(taskId).toString()))
+        }
     }
 
     suspend fun setTaskProject(taskId: String, projectId: String?) = withContext(Dispatchers.IO) {

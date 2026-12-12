@@ -1280,18 +1280,8 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         else -> Color(0xff98621e)
     }
     val archived = task.deletedAt != null
-    val date = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct()
-        .joinToString(" – ", transform = ::shortDate).takeIf(String::isNotEmpty)
-    val use24HourTime = LocalUse24HourTime.current
-    val start = parseThreadTime(task.startTime)?.formatThreadTime(use24HourTime)
-    val end = parseThreadTime(task.endTime)?.formatThreadTime(use24HourTime)
-    val time = when {
-        start != null && end != null -> "$start – $end"
-        end != null -> "Ends at $end"
-        else -> start
-    }
-    val schedule = listOfNotNull(date, time).joinToString(" · ")
-    val showScheduleChip = queueStatus == null && schedule.isNotEmpty()
+    val schedule = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
+    val showScheduleChip = queueStatus == null && schedule != null
 
     Column(Modifier.fillMaxWidth()) {
         Column(
@@ -1315,7 +1305,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f).padding(end = 8.dp)) {
-                if (!showScheduleChip) {
+                if (queueStatus != null || schedule == null) {
                     scheduleActions?.invoke()
                 } else {
                     val scheduleChip: @Composable (() -> Unit) -> Unit = { edit ->
@@ -1389,6 +1379,19 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         if (showScheduleChip) scheduleActions?.invoke()
         TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
     }
+}
+
+internal fun Task.scheduleDateTimeLabel(use24HourTime: Boolean): String? {
+    val date = listOfNotNull(dueStartDate, dueEndDate).distinct()
+        .joinToString(" – ", transform = ::shortDate).takeIf(String::isNotEmpty)
+    val start = parseThreadTime(startTime)?.formatThreadTime(use24HourTime)
+    val end = parseThreadTime(endTime)?.formatThreadTime(use24HourTime)
+    val time = when {
+        start != null && end != null -> "$start – $end"
+        end != null -> "Ends at $end"
+        else -> start
+    }
+    return listOfNotNull(date, time).joinToString(" · ").takeIf(String::isNotEmpty)
 }
 
 internal fun shortDate(value: String): String = runCatching {
