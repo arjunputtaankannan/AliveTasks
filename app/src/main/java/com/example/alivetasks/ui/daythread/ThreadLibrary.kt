@@ -106,7 +106,7 @@ internal val TasksActionVerticalPadding = 8.dp
 
 @Composable
 internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolean = false, choose: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grouped) 8.dp else 4.dp)) {
         values.forEach { value ->
             val shape = RoundedCornerShape(if (grouped) TasksTabRadius else 5.dp)
             Box(
@@ -671,7 +671,7 @@ private fun LazyListScope.libraryCollectionItems(
     hasFloatingNav: Boolean,
     today: LocalDate,
     collapseTaskGroupsByDefault: Boolean,
-    updateCollapseTaskGroupsByDefault: (Boolean) -> Unit,
+    vm: MainViewModel,
     schedule: (TaskWithRelatedNames, LocalDate) -> Unit
 ) {
     val taskMatches = if (kind == "All tasks") {
@@ -696,17 +696,17 @@ private fun LazyListScope.libraryCollectionItems(
         if (kind == "All tasks") {
             if (hasFloatingNav) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                    TasksViewMenu(filters, tasks, deletedTasks, notes, today, collapseTaskGroupsByDefault, updateCollapseTaskGroupsByDefault)
+                    TasksViewMenu(filters, tasks, deletedTasks, notes, today, collapseTaskGroupsByDefault, vm::updateCollapseTaskGroupsByDefault)
                 }
             } else {
                 LibraryBack("← DAY THREAD", back) {
-                    TasksViewMenu(filters, tasks, deletedTasks, notes, today, collapseTaskGroupsByDefault, updateCollapseTaskGroupsByDefault)
+                    TasksViewMenu(filters, tasks, deletedTasks, notes, today, collapseTaskGroupsByDefault, vm::updateCollapseTaskGroupsByDefault)
                 }
             }
         } else if (!hasFloatingNav) {
             LibraryBack("← DAY THREAD", back)
         }
-        Spacer(Modifier.height(if (kind == "All tasks") 4.dp else 8.dp))
+        Spacer(Modifier.height(8.dp))
         if (kind == "All tasks") {
             TasksSummary(tasks, today)
             Spacer(Modifier.height(16.dp))
@@ -747,8 +747,8 @@ private fun LazyListScope.libraryCollectionItems(
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp))
         }
-        Spacer(Modifier.height(if (kind == "All tasks") 4.dp else 8.dp))
     }
 
     when (kind) {
@@ -806,10 +806,16 @@ private fun LazyListScope.libraryCollectionItems(
                             "Due" -> overdueAgeLabel(entry, today)
                             else -> null
                         }
-                        LibraryTaskRow(entry, isDone = entry.task.status == "Done", open = { visit("Task/${entry.task.id}") },
+                        val isDone = entry.task.status == "Done"
+                        val showScheduleActions = !isDone && filters.selection in setOf("All", "Inbox", "Due")
+                        LibraryTaskRow(entry, isDone = isDone, open = { visit("Task/${entry.task.id}") },
                             focus = { visit("Energy/${entry.task.id}") }, complete = { complete(entry) },
+                            today = today, vm = vm,
                             queueStatus = queueStatus,
-                            queueActions = { QueueScheduleActions(today, entry, visit, schedule, compact = true) })
+                            scheduleActions = if (showScheduleActions) {
+                                { QueueScheduleActions(today, entry, visit, schedule, compact = true) }
+                            } else null
+                        )
                     }
                 }
             }
@@ -876,11 +882,11 @@ private fun TasksSummary(tasks: List<TaskWithRelatedNames>, today: LocalDate) {
     )
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.weight(1f)) { DayThreadHeading("Tasks") }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Heading(tasks.size.toString())
                 Caption("TOTAL TASKS")
@@ -907,8 +913,8 @@ private fun TasksTabs(filters: CollectionFilter) {
     var expanded by remember { mutableStateOf(false) }
     ThreadGlassPanel(TasksControlRadius, horizontalEdgeHighlights = true) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.weight(1f)) {
@@ -927,7 +933,7 @@ private fun TasksTabs(filters: CollectionFilter) {
                         Modifier.fillMaxWidth().height(40.dp)
                             .then(if (active) Modifier.background(ActionFill, RoundedCornerShape(TasksTabRadius)) else Modifier)
                             .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (active) {
@@ -954,7 +960,7 @@ private fun TasksTabs(filters: CollectionFilter) {
 @Composable
 private fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggle: () -> Unit) {
     Row(
-        Modifier.padding(top = 8.dp, bottom = 4.dp).fillMaxWidth().heightIn(min = 48.dp)
+        Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)
             .semantics { heading(); stateDescription = if (expanded) "Expanded" else "Collapsed" }
             .clip(RoundedCornerShape(TasksTabRadius))
             .appHapticClickable(role = Role.Button, onClick = toggle)
@@ -1020,9 +1026,9 @@ private fun TasksViewMenu(
             .appHapticClickable(role = Role.Button) { page = "View" },
             contentAlignment = Alignment.CenterStart) {
             ThreadGlassPanel(TasksControlRadius, horizontalEdgeHighlights = true) {
-                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 10.dp),
+                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.Tune, null, tint = Ink, modifier = Modifier.size(16.dp))
                     Text("Sort & filter", color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
                     Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
@@ -1043,7 +1049,7 @@ private fun TasksViewMenu(
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Sort & filter", tint = Ink) },
                     onClick = rememberAppHapticAction { page = "View" }
                 )
-                TasksDivider(Modifier.padding(horizontal = 12.dp))
+                TasksDivider(Modifier.padding(horizontal = 16.dp))
             }
             when (page) {
                 "Sort" -> QueueSort.entries.forEach { sort ->
@@ -1060,7 +1066,7 @@ private fun TasksViewMenu(
                             page = null
                         }
                     }
-                    TasksDivider(Modifier.padding(horizontal = 12.dp))
+                    TasksDivider(Modifier.padding(horizontal = 16.dp))
                     val toggleDefault = rememberAppHapticAction {
                         filters.taskGroupExpansionOverrides = emptySet()
                         updateCollapseTaskGroupsByDefault(!collapseTaskGroupsByDefault)
@@ -1069,17 +1075,13 @@ private fun TasksViewMenu(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(TasksTabRadius))
                             .toggleable(collapseTaskGroupsByDefault, role = Role.Checkbox, onValueChange = { toggleDefault() })
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Collapse groups by default", Modifier.weight(1f), color = Ink,
                             fontFamily = ManropeFamily, fontSize = 13.sp)
-                        Checkbox(
-                            checked = collapseTaskGroupsByDefault,
-                            onCheckedChange = null,
-                            colors = CheckboxDefaults.colors(checkedColor = ActionFill, checkmarkColor = ActionLabel, uncheckedColor = Muted)
-                        )
+                        TaskCheckboxMark(collapseTaskGroupsByDefault)
                     }
                 }
                 "Project" -> (listOf(null to "All projects", "" to "Personal") + projectOptions).forEach { (id, name) ->
@@ -1160,10 +1162,10 @@ private fun TasksDivider(modifier: Modifier = Modifier, color: Color = compactLi
 
 @Composable
 private fun TasksMenuHeading(label: String, divider: Boolean = false) {
-    if (divider) TasksDivider(Modifier.padding(horizontal = 12.dp))
+    if (divider) TasksDivider(Modifier.padding(horizontal = 16.dp))
     Text(
         label,
-        modifier = Modifier.padding(start = 12.dp, top = 8.dp).semantics { heading() },
+        modifier = Modifier.padding(start = 16.dp, top = 8.dp).semantics { heading() },
         color = Muted,
         fontFamily = ManropeFamily,
         fontWeight = FontWeight.SemiBold,
@@ -1261,7 +1263,8 @@ private fun CollectionCard(tint: Color, content: @Composable RowScope.() -> Unit
 
 @Composable
 private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit,
-    queueStatus: String? = null, queueActions: @Composable () -> Unit = {}
+    today: LocalDate, vm: MainViewModel,
+    queueStatus: String? = null, scheduleActions: (@Composable () -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
     val onComplete by rememberUpdatedState(complete)
@@ -1288,13 +1291,14 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         else -> start
     }
     val schedule = listOfNotNull(date, time).joinToString(" · ")
+    val showScheduleChip = queueStatus == null && schedule.isNotEmpty()
 
     Column(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(TasksTabRadius))
                 .appHapticClickable(role = Role.Button, onClick = open)
-                .padding(vertical = 4.dp)
+                .padding(vertical = 8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -1303,25 +1307,44 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     Text(queueStatus, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
             ItemIconTitle(task.emoji, Modifier.fillMaxWidth()) {
                 Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
                     fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).padding(end = 4.dp)) {
-                if (queueStatus != null) {
-                    queueActions()
-                } else if (schedule.isNotEmpty()) {
-                    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
-                        Row(
-                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                if (!showScheduleChip) {
+                    scheduleActions?.invoke()
+                } else {
+                    val scheduleChip: @Composable (() -> Unit) -> Unit = { edit ->
+                        Box(
+                            if (archived) Modifier else Modifier.heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(TasksTabRadius))
+                                .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = edit),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Outlined.Schedule, null, tint = Ink, modifier = Modifier.size(14.dp))
-                            BodyCaption(schedule)
+                            ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
+                                Row(
+                                    Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Schedule, null, tint = Ink, modifier = Modifier.size(14.dp))
+                                    BodyCaption(schedule)
+                                }
+                            }
+                        }
+                    }
+                    if (archived) {
+                        scheduleChip {}
+                    } else {
+                        val feedback = LocalThreadFeedback.current
+                        ListScheduleButton(task, today, estimate = null, trigger = scheduleChip) { from, until, start, end, repeat ->
+                            vm.setDayThreadSchedule(task.id, from.toString(), start?.toString(), end?.toString(), until.toString(), repeat) { saved ->
+                                feedback(if (saved) "Schedule updated" else "Couldn’t update the task time")
+                            }
                         }
                     }
                 }
@@ -1339,7 +1362,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     }
                 }
             }
-            Box(Modifier.size(48.dp).clip(CircleShape).appHapticClickable(role = Role.Button, onClick = {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(TasksTabRadius)).appHapticClickable(role = Role.Button, onClick = {
                 if (archived) open()
                 else if (!animating) {
                     animating = true
@@ -1353,27 +1376,17 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             }), contentAlignment = Alignment.Center) {
                 when {
                     archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
-                    else -> Box(
-                        Modifier.size(22.dp)
-                            .border(1.dp, Ink.copy(alpha = .65f), CircleShape)
-                            .semantics(mergeDescendants = true) {
-                                contentDescription = if (isDone) "Reopen task" else "Mark complete"
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = checked,
-                            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
-                                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(180), initialScale = .55f),
-                            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
-                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = .55f)
-                        ) {
-                            CompletionTick(Ink, Modifier.offset(y = (-1).dp))
-                        }
-                    }
+                    else -> TaskCheckboxMark(
+                        checked = checked,
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = if (isDone) "Reopen task" else "Mark complete"
+                        },
+                        size = 22.dp
+                    )
                 }
             }
         }
+        if (showScheduleChip) scheduleActions?.invoke()
         TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
     }
 }
@@ -1693,10 +1706,7 @@ private fun TaskDetailScreen(
         Spacer(Modifier.height(8.dp))
         task.subtasks.forEach { subtask ->
             Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).appHapticClickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(19.dp), contentAlignment = Alignment.Center) {
-                    if (subtask.isDone) CompletionTick(tint = Accent)
-                    else Icon(Icons.Outlined.CheckBoxOutlineBlank, null, tint = Muted, modifier = Modifier.size(19.dp))
-                }
+                TaskCheckboxMark(subtask.isDone)
                 Spacer(Modifier.width(8.dp))
                 Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
             }
@@ -2037,7 +2047,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
         "All tasks", "Projects", "Notes" -> {
             libraryCollectionItems(
                 kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back,
-                complete, hasFloatingNav, LocalDate.now(), collapseTaskGroupsByDefault, vm::updateCollapseTaskGroupsByDefault
+                complete, hasFloatingNav, LocalDate.now(), collapseTaskGroupsByDefault, vm
             ) { entry, date ->
                 val task = entry.task
                 val duration = runCatching {

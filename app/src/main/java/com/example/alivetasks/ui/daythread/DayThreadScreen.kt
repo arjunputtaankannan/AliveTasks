@@ -504,7 +504,10 @@ internal fun DayThreadScreen(
                     .then(dateSwipe)
                     .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project") Modifier.imePadding() else Modifier),
                     state = scroll,
-                    contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = if (kind == "All tasks") 10.dp else 14.dp,
+                    contentPadding = PaddingValues(
+                        start = if (kind == "All tasks") 24.dp else 26.dp,
+                        end = if (kind == "All tasks") 24.dp else 26.dp,
+                        top = if (kind == "All tasks") 8.dp else 14.dp,
                         bottom = when {
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
                             !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
@@ -514,7 +517,11 @@ internal fun DayThreadScreen(
                             feedbackHost.currentSnackbarData != null -> 80.dp
                             else -> 14.dp
                         }),
-                    verticalArrangement = Arrangement.spacedBy(if (kind == "Day thread") 0.dp else 10.dp)) {
+                    verticalArrangement = Arrangement.spacedBy(when (kind) {
+                        "Day thread" -> 0.dp
+                        "All tasks" -> 8.dp
+                        else -> 10.dp
+                    })) {
                     if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                         item {
                             ThemedBackButton(

@@ -340,8 +340,7 @@ internal fun TaskRowContent(
                     contentAlignment = Alignment.Center
                 ) {
                     val description = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}"
-                    if (done) CompletionTick(tint = Ink, modifier = Modifier.semantics { contentDescription = description })
-                    else Icon(Icons.Outlined.RadioButtonUnchecked, description, tint = Ink, modifier = Modifier.size(22.dp))
+                    TaskCheckboxMark(done, Modifier.semantics { contentDescription = description }, size = 22.dp)
                 }
             }
         }
@@ -509,6 +508,27 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
     }
 }
 
+
+@Composable
+internal fun TaskCheckboxMark(checked: Boolean, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    val shape = RoundedCornerShape(HomePlusCornerRadius * (size / HomePlusSize))
+    Box(
+        modifier.size(size)
+            .background(if (checked) ActionFill else Color.Transparent, shape)
+            .then(if (checked) Modifier else Modifier.border(0.5.dp, Muted, shape)),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = checked,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(180), initialScale = .55f),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = .55f)
+        ) {
+            CompletionTick(if (checked) ActionLabel else Ink, Modifier.offset(y = (-2).dp))
+        }
+    }
+}
 
 @Composable
 internal fun CompletionTick(tint: Color, modifier: Modifier = Modifier) {

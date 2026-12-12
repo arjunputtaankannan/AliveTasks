@@ -57,7 +57,7 @@ internal fun QueueScheduleActions(
         "Choose date" to { pickDate(today) { schedule(entry, it) } },
         "Assign" to { visit("Schedule/${entry.task.id}") }
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 4.dp)) {
         actions.forEachIndexed { index, (label, action) ->
             if (compact) {
                 Box(
@@ -75,7 +75,7 @@ internal fun QueueScheduleActions(
                             Row(
                                 Modifier.padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
                                 Icon(

@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -330,12 +329,7 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
                 ) {
                     Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
                         contentAlignment = Alignment.Center) {
-                        if (done) {
-                            CompletionTick(tint)
-                        } else {
-                            Icon(Icons.Outlined.RadioButtonUnchecked, null, tint = Ink,
-                                modifier = Modifier.size(22.dp))
-                        }
+                        TaskCheckboxMark(done, size = 22.dp)
                     }
                 }
             }

@@ -44,7 +44,8 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.icons.ModernIcons
 import kotlin.math.abs
 
-private val HomePlusSize = 54.dp
+internal val HomePlusSize = 54.dp
+internal val HomePlusCornerRadius = 17.dp
 
 private enum class DockTab(val label: String, val route: String) {
     HOME("Home", "Day thread"),
@@ -190,7 +191,7 @@ internal fun HomeRadialAdd(
     Box(modifier.size(HomePlusSize)) {
         Surface(
             modifier = Modifier.fillMaxSize()
-                .then(if (glass) Modifier.dayHomeGlass(17.dp, Paper) else Modifier)
+                .then(if (glass) Modifier.dayHomeGlass(HomePlusCornerRadius, Paper) else Modifier)
                 .semantics {
                     role = Role.Button
                     onClick { haptic(); tap(); true }
@@ -243,7 +244,7 @@ internal fun HomeRadialAdd(
                     }
                 },
             color = if (glass) Color.Transparent else ActionNavy,
-            shape = RoundedCornerShape(17.dp)
+            shape = RoundedCornerShape(HomePlusCornerRadius)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else Color.White, modifier = Modifier.size(26.dp))
@@ -278,9 +279,9 @@ internal fun SolidPlusButton(
 ) {
     val glass = LocalHomeGlass.current
     Surface(
-        modifier = if (glass) modifier.dayHomeGlass(17.dp, Paper) else modifier,
+        modifier = if (glass) modifier.dayHomeGlass(HomePlusCornerRadius, Paper) else modifier,
         color = if (glass) Color.Transparent else ActionNavy,
-        shape = RoundedCornerShape(17.dp)
+        shape = RoundedCornerShape(HomePlusCornerRadius)
     ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
