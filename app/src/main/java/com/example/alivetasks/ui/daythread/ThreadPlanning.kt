@@ -78,10 +78,10 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
             if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown) { expanded = !expanded }
     }
     Spacer(Modifier.height(8.dp))
-    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp) {
+    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp, horizontalEdgeHighlights = true) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             visible.forEachIndexed { index, habit ->
-                if (index > 0) HorizontalDivider(color = Paper)
+                if (index > 0) HorizontalDivider(color = compactListDividerColor())
                 val logged = habit in checked
                 Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(habit.name, Modifier.weight(1f).padding(end = 8.dp), color = Ink,
@@ -89,7 +89,11 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     if (logged) Text("✓ Checked in", Modifier.appHapticClickable { toggle(habit) }.padding(8.dp),
                         color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                    else ThemedBackButton("Log check-in", { toggle(habit) }, Modifier.background(Paper, RoundedCornerShape(12.dp)))
+                    else {
+                        val backdrop = if (LocalHomeGlass.current) Modifier
+                            else Modifier.background(Paper, RoundedCornerShape(12.dp))
+                        ThemedBackButton("Log check-in", { toggle(habit) }, backdrop)
+                    }
                 }
             }
         }

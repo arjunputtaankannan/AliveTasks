@@ -179,12 +179,7 @@ private fun LibraryCollectionRow(
             Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
         }
         if (showDivider) {
-            val dividerColor = when {
-                !compact -> FBorder
-                LocalDarkAppearance.current -> Color.White.copy(alpha = .18f)
-                else -> Color.Black.copy(alpha = .12f)
-            }
-            HorizontalDivider(color = dividerColor)
+            HorizontalDivider(color = if (compact) compactListDividerColor() else FBorder)
         }
     }
 }

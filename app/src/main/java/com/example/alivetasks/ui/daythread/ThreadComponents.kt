@@ -511,3 +511,8 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
 internal fun CompletionTick(tint: Color, modifier: Modifier = Modifier) {
     Text("✓", modifier = modifier, color = tint, fontSize = 18.sp, maxLines = 1)
 }
+
+@Composable
+internal fun compactListDividerColor(): Color =
+    if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Color.White.copy(alpha = .18f)
+    else Color.Black.copy(alpha = .12f)

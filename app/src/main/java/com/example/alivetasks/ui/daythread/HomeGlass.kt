@@ -511,11 +511,12 @@ internal fun ThreadGlassPanel(
     radius: Dp,
     modifier: Modifier = Modifier,
     color: Color = Tile,
+    horizontalEdgeHighlights: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val glass = LocalHomeGlass.current
     androidx.compose.material3.Surface(
-        modifier = if (glass) modifier.dayHomeGlass(radius, color) else modifier,
+        modifier = if (glass) modifier.dayHomeGlass(radius, color, horizontalEdgeHighlights = horizontalEdgeHighlights) else modifier,
         shape = RoundedCornerShape(radius),
         color = if (glass) Color.Transparent else color,
         content = content
