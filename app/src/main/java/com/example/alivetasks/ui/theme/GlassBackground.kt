@@ -23,11 +23,15 @@ internal enum class GlassBackground(
     CLAY("Clay", Color(0xff352420), Color(0xff69483f), Color(0xff523831), Color(0xff2d211f), Color(0xff291b17)),
     OLIVE("Olive", Color(0xff2b2c1f), Color(0xff55583d), Color(0xff444830), Color(0xff25281d), Color(0xff202217)),
     MIDNIGHT("Midnight", Color(0xff151922), Color(0xff313747), Color(0xff282d3b), Color(0xff181c25), Color(0xff141822)),
-    PORCELAIN("Porcelain", Color(0xfff1f4f6), Color(0xffdce5ee), Color(0xffe5edf1), Color(0xffcdd8e2), Color(0xfff4f8fc), dark = false),
-    LINEN("Linen", Color(0xfff5f0e7), Color(0xffe5d9c5), Color(0xffeee4d5), Color(0xffdac9b0), Color(0xfffcf6ed), dark = false),
-    SEA_GLASS("Sea Glass", Color(0xffedf5f1), Color(0xffcfe5dd), Color(0xffe1eee5), Color(0xffbfdbd3), Color(0xfff1faf5), dark = false);
+    PORCELAIN("Porcelain", Color(0xffe9eff5), Color(0xffb8c9d8), Color(0xffdce7ef), Color(0xffa5b9cc), Color(0xffbdcddd), dark = false),
+    LINEN("Linen", Color(0xfff4ebdc), Color(0xffd5bea1), Color(0xffebdcc8), Color(0xffc2a88b), Color(0xffd8c3a9), dark = false),
+    SEA_GLASS("Sea Glass", Color(0xffe6f3ed), Color(0xffa9cdc3), Color(0xffd2e9df), Color(0xff94bdb2), Color(0xffb5d6cc), dark = false);
 
-    private val colorStops = arrayOf(0f to top, .42f to swatch, .72f to lower, 1f to bottom)
+    private val colorStops = if (dark) {
+        arrayOf(0f to top, .42f to swatch, .72f to lower, 1f to bottom)
+    } else {
+        arrayOf(0f to swatch, .29f to top, .53f to swatch, .64f to lower, 1f to bottom)
+    }
     val brush = Brush.verticalGradient(*colorStops)
 
     fun alignedBrush(top: Float, height: Float): Brush =
@@ -36,8 +40,8 @@ internal enum class GlassBackground(
     fun ambientReflection(origin: Offset, size: Size): Brush {
         val light = if (dark) lerp(swatch, Color.White, .26f) else Color.White
         return Brush.radialGradient(
-            0f to light.copy(alpha = if (dark) .42f else .76f),
-            .50f to light.copy(alpha = if (dark) .17f else .34f),
+            0f to light.copy(alpha = if (dark) .42f else .50f),
+            .50f to light.copy(alpha = if (dark) .17f else .19f),
             1f to light.copy(alpha = 0f),
             center = origin + Offset(size.width * .18f, size.height * .24f),
             radius = maxOf(size.width, size.height * .64f).coerceAtLeast(1f)

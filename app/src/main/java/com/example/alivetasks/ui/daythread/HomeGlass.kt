@@ -269,10 +269,12 @@ internal fun Modifier.dayHomeGlass(
             1f to Color(0xff19242c).copy(alpha = if (dark) .075f else .095f),
             endY = size.height.coerceAtLeast(1f)
         )
-        val edgeLight = if (original == null) androidx.compose.ui.graphics.lerp(preset.swatch, Color.White, .72f)
+        val lightPreset = original == null && !preset.dark
+        val edgeLight = if (lightPreset) Color.White
+            else if (original == null) androidx.compose.ui.graphics.lerp(preset.swatch, Color.White, .72f)
             else if (dark) Color(0xffe5eef1) else Color.White
         val bevelLight = if (shortRectangle || horizontalEdgeHighlights) {
-            val highlight = if (dark) .45f else .66f
+            val highlight = if (lightPreset) .95f else if (dark) .45f else .66f
             Brush.verticalGradient(
                 0f to edgeLight.copy(alpha = highlight),
                 .12f to edgeLight.copy(alpha = highlight * .24f),
@@ -283,22 +285,31 @@ internal fun Modifier.dayHomeGlass(
                 endY = size.height
             )
         } else Brush.linearGradient(
-            0f to edgeLight.copy(alpha = if (dark) .48f else .74f),
+            0f to edgeLight.copy(alpha = if (lightPreset) .95f else if (dark) .48f else .74f),
             .25f to edgeLight.copy(alpha = if (dark) .23f else .46f),
             .48f to edgeLight.copy(alpha = 0f),
             .70f to Color(0xff17242a).copy(alpha = if (dark) .31f else .24f),
             .88f to edgeLight.copy(alpha = if (dark) .19f else .38f),
-            1f to edgeLight.copy(alpha = if (dark) .34f else .59f),
+            1f to edgeLight.copy(alpha = if (lightPreset) .90f else if (dark) .34f else .59f),
             end = reflection
         )
+        val lightEdgeShade = if (lightPreset) Brush.verticalGradient(
+            0f to Color.Transparent,
+            .30f to Color.Transparent,
+            .78f to Color(0xff18272d).copy(alpha = .10f),
+            1f to Color(0xff18272d).copy(alpha = .24f),
+            endY = size.height
+        ) else null
+        val lightEdgeWidth = 1.5.dp.toPx()
+        val lightEdgePath = lightEdgeShade?.let { insetMask(lightEdgeWidth) }
         val builtInGlass = original == null
         val presetFace = if (builtInGlass) {
-            val body = if (dark) .13f + .20f * frost else .24f + .22f * frost
+            val body = if (dark) .13f + .20f * frost else .06f + .16f * frost
             Brush.linearGradient(
-                0f to (if (dark) Color.White else preset.surfaceTint)
-                    .copy(alpha = if (dark) .045f + .10f * polish else body + .21f * polish),
+                0f to Color.White
+                    .copy(alpha = if (dark) .045f + .10f * polish else .08f + .12f * polish),
                 .46f to preset.surfaceTint.copy(alpha = body),
-                1f to preset.surfaceTint.copy(alpha = body + .07f),
+                1f to preset.surfaceTint.copy(alpha = body + if (dark) .07f else .03f),
                 end = reflection
             )
         } else null
@@ -364,6 +375,9 @@ internal fun Modifier.dayHomeGlass(
                 drawRect(depth)
                 drawRect(upperReflection)
                 drawRect(lowerReflection)
+                if (lightEdgeShade != null && lightEdgePath != null) {
+                    drawPath(lightEdgePath, lightEdgeShade, style = Stroke(lightEdgeWidth))
+                }
                 bevelPaths.forEachIndexed { index, edge ->
                     if (edge != null) {
                         val falloff = 1f - index.toFloat() / bevelSteps
