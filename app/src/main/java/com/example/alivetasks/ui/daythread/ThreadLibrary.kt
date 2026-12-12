@@ -12,9 +12,6 @@ import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,11 +98,12 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
 }
 
 @Composable
-internal fun LibraryTabs(values: List<String>, selected: String, choose: (String) -> Unit) {
+internal fun LibraryTabs(values: List<String>, selected: String, rounded: Boolean = false, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         values.forEach { value ->
             Surface(Modifier.weight(1f).height(40.dp).appHapticClickable { choose(value) },
-                color = if (value == selected) ActionFill else Tile, shape = RoundedCornerShape(5.dp)) {
+                color = if (value == selected) ActionFill else if (rounded) Color.Transparent else Tile,
+                shape = if (rounded) CircleShape else RoundedCornerShape(5.dp)) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(value, color = if (value == selected) ActionLabel else Ink,
                         fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
@@ -669,17 +667,35 @@ private fun LazyListScope.libraryCollectionItems(
         }
         Spacer(Modifier.height(8.dp))
         if (kind == "All tasks") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val currentDate = LocalDate.now().toString()
+            val openTasks = tasks.filter { it.task.status != "Done" }
+            val overdueCount = openTasks.count { entry ->
+                val start = entry.task.dueStartDate
+                !start.isNullOrBlank() && start < currentDate && (entry.task.dueEndDate ?: start) < currentDate
+            }
+            val inboxCount = openTasks.count { it.task.dueStartDate.isNullOrBlank() }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Box(Modifier.weight(1f)) { DayThreadHeading("Tasks") }
                 Column(horizontalAlignment = Alignment.End) {
-                    Heading(taskMatches.size.toString())
-                    Caption(if (filters.selection == "Archived") "ARCHIVED" else "TASKS")
+                    Heading(tasks.size.toString())
+                    Caption("TOTAL TASKS")
+                }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Caption("OPEN  ${openTasks.size}")
+                    Caption("OVERDUE  $overdueCount")
+                    Caption("INBOX  $inboxCount")
                 }
             }
             Spacer(Modifier.height(16.dp))
-            ThreadGlassPanel(12.dp) {
-                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
+            ThreadGlassPanel(24.dp, horizontalEdgeHighlights = true) {
+                Column(Modifier.fillMaxWidth().padding(4.dp)) {
+                    LibraryTabs(listOf("All", "Inbox", "Open", "Done", "Archived"), filters.selection, rounded = true) {
+                        filters.selection = it
+                    }
                 }
             }
         } else {
@@ -695,17 +711,45 @@ private fun LazyListScope.libraryCollectionItems(
         val openDatePicker = LocalThemedDatePicker.current
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
-                    Modifier.appHapticClickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
-                    color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
-                )
-                if (filters.date.isNotEmpty()) Text("  ×", Modifier.appHapticClickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
+                if (kind == "All tasks" && filters.selection != "Inbox") {
+                    Box(
+                        Modifier.heightIn(min = 48.dp).appHapticClickable(role = Role.Button) {
+                            openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) {
+                                filters.date = it.toString()
+                            }
+                        },
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+                            Row(
+                                Modifier.heightIn(min = 32.dp).padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Outlined.CalendarMonth, null, tint = Ink, modifier = Modifier.size(16.dp))
+                                Text(filters.date.ifEmpty { "All dates" }, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+                                Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                } else if (kind != "All tasks") {
+                    Icon(Icons.Outlined.CalendarMonth, null, tint = Muted, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        filters.date.ifEmpty { when (kind) { "Projects" -> "Any target date"; "Notes" -> "Edited: all dates"; else -> "All dates" } } + "⌄",
+                        Modifier.appHapticClickable { openDatePicker(filters.date.takeIf(String::isNotEmpty)?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() } },
+                        color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1
+                    )
+                }
+                if (filters.selection != "Inbox" && filters.date.isNotEmpty()) Text("  ×", Modifier.appHapticClickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
             }
             when (kind) {
-                "All tasks" -> Unit
+                "All tasks" -> Caption(
+                    if (filters.selection == "Archived") "ARCHIVED  ·  ${taskMatches.size}"
+                    else if (filters.selection == "Done") "DONE  ·  ${taskMatches.size}"
+                    else if (filters.selection == "Inbox") "INBOX  ·  ${taskMatches.size}"
+                    else "OPEN  ·  ${taskMatches.count { it.task.status != "Done" }}"
+                )
                 "Projects" -> Text(if (filters.targetSort) "Sort: target ↑" else "Sort & filter ↗",
                     Modifier.appHapticClickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
                 "Notes" -> {
@@ -728,7 +772,6 @@ private fun LazyListScope.libraryCollectionItems(
             val open = matches.filter { it.task.status != "Done" && filters.selection != "Done" }
             val done = matches.filter { it.task.status == "Done" && filters.selection != "Open" }
             if (open.isNotEmpty()) {
-                item { Caption("OPEN · ${open.size}") }
                 items(open, key = { "library-task-${it.task.id}" }, contentType = { "library-task" }) { entry ->
                     LibraryTaskRow(entry, isDone = false, open = { visit("Task/${entry.task.id}") },
                         focus = { visit("Energy/${entry.task.id}") }, complete = { complete(entry) })
@@ -784,6 +827,7 @@ private fun LazyListScope.libraryCollectionItems(
 
 private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter): Boolean {
     val task = item.task
+    if (filters.selection == "Inbox") return task.status != "Done" && task.dueStartDate.isNullOrBlank()
     val dateMatch = filters.date.isEmpty() || task.dueStartDate?.let { start ->
         start <= filters.date && filters.date <= (task.dueEndDate ?: start)
     } == true
@@ -813,30 +857,6 @@ private fun CollectionCard(tint: Color, content: @Composable RowScope.() -> Unit
 }
 
 
-private fun taskCardShape(radius: Float, scoopRadius: Float, lipRadius: Float) = GenericShape { size, layoutDirection ->
-    val w = size.width
-    val h = size.height
-    fun x(value: Float) = if (layoutDirection == LayoutDirection.Ltr) value else w - value
-
-    moveTo(x(radius), 0f)
-    lineTo(x(w - radius), 0f)
-    quadraticTo(x(w), 0f, x(w), radius)
-    val scoopX = w - lipRadius
-    val scoopY = h - lipRadius
-    val notchTop = scoopY - scoopRadius
-    val notchLeft = scoopX - scoopRadius
-    val arcHandle = scoopRadius * .55228475f
-    lineTo(x(w), notchTop - lipRadius)
-    quadraticTo(x(w), notchTop, x(scoopX), notchTop)
-    cubicTo(x(scoopX - arcHandle), notchTop, x(notchLeft), scoopY - arcHandle, x(notchLeft), scoopY)
-    quadraticTo(x(notchLeft), h, x(notchLeft - lipRadius), h)
-    lineTo(x(radius), h)
-    quadraticTo(x(0f), h, x(0f), h - radius)
-    lineTo(x(0f), radius)
-    quadraticTo(x(0f), 0f, x(radius), 0f)
-    close()
-}
-
 @Composable
 private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -845,56 +865,57 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     val checked = if (animating) !isDone else isDone
     val task = item.task
     val glass = LocalHomeGlass.current
-    val tint = taskRailColor(item)
-    val archived = task.deletedAt != null
-    val density = LocalDensity.current
-    val shape = remember(density) {
-        with(density) { taskCardShape(14.dp.toPx(), 22.dp.toPx(), 9.dp.toPx()) }
+    val priority = task.priority
+    val priorityColor = when {
+        priority.equals("High", ignoreCase = true) -> RailRed
+        priority.equals("Low", ignoreCase = true) -> RailPlum
+        LocalDarkAppearance.current -> Color(0xffe7ba78)
+        else -> Color(0xff98621e)
     }
-    Box(Modifier.fillMaxWidth()) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().then(if (glass) {
-                Modifier.dayHomeGlass(14.dp, Tile, shape = shape)
-            } else Modifier),
-            shape = shape,
-            color = if (glass) Color.Transparent else Tile,
-            border = BorderStroke(1.dp, compactListDividerColor())
-        ) {
-            Box {
-                val rail = if (glass) Modifier.padding(start = 6.dp, top = 12.dp, bottom = 12.dp) else Modifier
-                Box(Modifier.matchParentSize()) {
-                    Box(rail.width(3.dp).fillMaxHeight().background(tint, if (glass) CircleShape else androidx.compose.ui.graphics.RectangleShape))
-                }
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 68.dp)
-                        .padding(start = 16.dp, end = 64.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
-                        .appHapticClickable(onClick = open).wrapContentHeight(Alignment.CenterVertically)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
-                                fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
-                            val dates = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct()
-                            val date = dates.joinToString(" – ", transform = ::shortDate).takeIf(String::isNotEmpty)
-                            val use24HourTime = LocalUse24HourTime.current
-                            val start = parseThreadTime(task.startTime)?.formatThreadTime(use24HourTime)
-                            val end = parseThreadTime(task.endTime)?.formatThreadTime(use24HourTime)
-                            val time = when {
-                                start != null && end != null -> "$start – $end"
-                                end != null -> "Ends at $end"
-                                else -> start
-                            }
-                            val schedule = listOfNotNull(date, time).joinToString(" · ")
-                            if (schedule.isNotEmpty()) BodyCaption(schedule)
-                        }
-                    }
-                    if (!isDone && !archived) ThemedBackButton("▷ Focus", focus)
-                }
+    val archived = task.deletedAt != null
+    val date = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct()
+        .joinToString(" – ", transform = ::shortDate).takeIf(String::isNotEmpty)
+    val use24HourTime = LocalUse24HourTime.current
+    val start = parseThreadTime(task.startTime)?.formatThreadTime(use24HourTime)
+    val end = parseThreadTime(task.endTime)?.formatThreadTime(use24HourTime)
+    val time = when {
+        start != null && end != null -> "$start – $end"
+        end != null -> "Ends at $end"
+        else -> start
+    }
+    val schedule = listOfNotNull(date, time).joinToString(" · ")
+
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
+            Text("$priority PRIORITY".uppercase(), color = priorityColor, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+            Spacer(Modifier.height(4.dp))
+            ItemIconTitle(task.emoji, Modifier.fillMaxWidth()) {
+                Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
+                    fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
             }
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).padding(end = 4.dp)) {
+                if (schedule.isNotEmpty()) {
+                    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+                        Row(
+                            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Outlined.Schedule, null, tint = Ink, modifier = Modifier.size(14.dp))
+                            BodyCaption(schedule)
+                        }
+                    }
+                }
+            }
+            if (!isDone && !archived) {
+                ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+                    Text("▷ Focus", Modifier.appHapticClickable(role = Role.Button, onClick = focus)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                }
+            }
             Box(Modifier.size(48.dp).appHapticClickable(role = Role.Button, onClick = {
                 if (archived) open()
                 else if (!animating) {
@@ -910,7 +931,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 when {
                     archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
                     else -> Box(
-                        Modifier.offset(x = 12.dp, y = 13.dp).size(24.dp)
+                        Modifier.size(22.dp)
                             .border(1.dp, Ink.copy(alpha = .65f), CircleShape)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = if (isDone) "Reopen task" else "Mark complete"
@@ -924,12 +945,13 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                             exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
                                 androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = .55f)
                         ) {
-                            CompletionTick(Ink)
+                            CompletionTick(Ink, Modifier.offset(y = (-1).dp))
                         }
                     }
                 }
             }
         }
+        HorizontalDivider(color = compactListDividerColor().copy(alpha = .08f))
     }
 }
 
@@ -1697,7 +1719,7 @@ private fun TaskDraftScreen(
     Caption("SCHEDULE")
     Spacer(Modifier.height(4.dp))
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(4.dp)) {
             val dates = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
             BodyCaption(dates.ifBlank { "Inbox · unscheduled" })
             ListScheduleButton(schedule, today, autoEstimate ?: minutes, enabled = !saving,

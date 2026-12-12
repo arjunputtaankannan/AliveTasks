@@ -623,9 +623,9 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    internal fun completeTaskWithUndo(taskId: String, onCompleted: (TaskCompletionUndo) -> Unit) {
+    internal fun changeTaskStatusWithUndo(taskId: String, isDone: Boolean, onChanged: (TaskCompletionUndo) -> Unit) {
         viewModelScope.launch {
-            appRepository.completeTaskWithUndo(taskId)?.let(onCompleted)
+            appRepository.changeTaskStatusWithUndo(taskId, isDone)?.let(onChanged)
         }
     }
 

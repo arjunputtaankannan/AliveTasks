@@ -576,8 +576,8 @@ class AppRepository @Inject constructor(
         changeTaskStatus(taskId, status)
     }
 
-    internal suspend fun completeTaskWithUndo(taskId: String): TaskCompletionUndo? =
-        changeTaskStatus(taskId, "Done")
+    internal suspend fun changeTaskStatusWithUndo(taskId: String, isDone: Boolean): TaskCompletionUndo? =
+        changeTaskStatus(taskId, if (isDone) "Done" else "In progress")
 
     private suspend fun changeTaskStatus(taskId: String, status: String): TaskCompletionUndo? = withContext(Dispatchers.IO) {
         val existing = taskDao.getTaskByIdDirect(taskId)
@@ -632,7 +632,7 @@ class AppRepository @Inject constructor(
         }
         existing?.projectId?.let { syncProjectMilestones(it) }
         notifyWidgetsDataChanged()
-        if (status == "Done" && existing != null && existing.status != "Done" && updated != null) {
+        if (existing != null && existing.status != status && updated != null) {
             TaskCompletionUndo(existing, updated)
         } else null
     }

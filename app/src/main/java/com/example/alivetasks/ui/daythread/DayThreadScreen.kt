@@ -335,19 +335,19 @@ internal fun DayThreadScreen(
         val task = entry.task
         val markingDone = task.status != "Done"
         if (timer.taskId == task.id) timer.end()
-        if (markingDone && (kind == "Day thread" || kind == "All tasks" || kind == "Task")) {
-            mainViewModel.completeTaskWithUndo(task.id) { receipt ->
-                plan.recordCompletion(task.id, true)
+        if (kind == "Day thread" || kind == "All tasks" || kind == "Task") {
+            mainViewModel.changeTaskStatusWithUndo(task.id, markingDone) { receipt ->
+                plan.recordCompletion(task.id, markingDone)
                 if (activeUndoContext === undoContext) feedbackScope.launch {
                     feedbackHost.currentSnackbarData?.dismiss()
                     val result = feedbackHost.showSnackbar(
-                        message = "Task completed",
+                        message = if (markingDone) "Task completed" else "Task reopened",
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         mainViewModel.undoTaskCompletion(receipt) { restored ->
-                            if (restored) plan.recordCompletion(task.id, false)
+                            if (restored) plan.recordCompletion(task.id, !markingDone)
                             else if (activeUndoContext === undoContext) showFeedback("Task changed. Couldn’t undo.")
                         }
                     }
