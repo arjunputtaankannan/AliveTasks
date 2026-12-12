@@ -335,7 +335,7 @@ internal fun DayThreadScreen(
         val task = entry.task
         val markingDone = task.status != "Done"
         if (timer.taskId == task.id) timer.end()
-        if (kind == "Day thread" && markingDone) {
+        if (markingDone && (kind == "Day thread" || kind == "All tasks" || kind == "Task")) {
             mainViewModel.completeTaskWithUndo(task.id) { receipt ->
                 plan.recordCompletion(task.id, true)
                 if (activeUndoContext === undoContext) feedbackScope.launch {

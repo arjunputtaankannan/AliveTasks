@@ -840,6 +840,10 @@ private fun taskCardShape(radius: Float, centerInset: Float, centerRise: Float, 
 
 @Composable
 private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val onComplete by rememberUpdatedState(complete)
+    var animating by remember(item.task.id, isDone) { mutableStateOf(false) }
+    val checked = if (animating) !isDone else isDone
     val task = item.task
     val glass = LocalHomeGlass.current
     val tint = taskRailColor(item)
@@ -848,15 +852,6 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     val shape = remember(density) {
         with(density) { taskCardShape(14.dp.toPx(), 28.dp.toPx(), 33.dp.toPx(), 18.dp.toPx()) }
     }
-    val tag = if (task.priority.equals("High", ignoreCase = true)) "High priority" else item.projectName ?: task.priority
-    val tagTint = if (task.priority.equals("High", ignoreCase = true)) RailRed else tint
-    val summary = listOfNotNull(
-        task.dueStartDate?.let(::shortDate),
-        task.startTime?.let { taskScheduleLabel(task, scheduledTaskMinutes(task)) },
-        RecurrenceHelper.getShortLabel(task.recurrenceRule),
-        task.totalSubtasksCount.takeIf { it > 0 }?.let { "${task.completedSubtasksCount}/$it steps" }
-    ).joinToString(" · ")
-
     Box(Modifier.fillMaxWidth()) {
         Surface(
             modifier = Modifier.fillMaxWidth().then(if (glass) {
@@ -866,46 +861,72 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             color = if (glass) Color.Transparent else Tile,
             border = BorderStroke(1.dp, compactListDividerColor())
         ) {
-            Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
-                Column(
-                    Modifier.fillMaxWidth().appHapticClickable(onClick = open),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ItemIconTitle(task.emoji, Modifier.weight(1f)) {
-                            Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
-                                fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
-                        }
-                        if (tag.isNotBlank()) {
-                            Text(tag, Modifier.widthIn(max = 104.dp)
-                                .background(tagTint.copy(alpha = .17f), CircleShape)
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                                color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
-                        Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,
-                            lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
+            Box {
+                val rail = if (glass) Modifier.padding(start = 6.dp, top = 12.dp, bottom = 12.dp) else Modifier
+                Box(Modifier.matchParentSize()) {
+                    Box(rail.width(3.dp).fillMaxHeight().background(tint, if (glass) CircleShape else androidx.compose.ui.graphics.RectangleShape))
                 }
                 Row(
-                    Modifier.fillMaxWidth().padding(end = 52.dp).heightIn(min = 52.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().heightIn(min = 68.dp)
+                        .padding(start = 16.dp, end = 64.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    BodyCaption(summary.ifBlank { "Anytime" }, Modifier.weight(1f))
+                    ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
+                        .appHapticClickable(onClick = open).wrapContentHeight(Alignment.CenterVertically)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
+                                fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
+                            val dates = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct()
+                            val date = dates.joinToString(" – ", transform = ::shortDate).takeIf(String::isNotEmpty)
+                            val use24HourTime = LocalUse24HourTime.current
+                            val start = parseThreadTime(task.startTime)?.formatThreadTime(use24HourTime)
+                            val end = parseThreadTime(task.endTime)?.formatThreadTime(use24HourTime)
+                            val time = when {
+                                start != null && end != null -> "$start – $end"
+                                end != null -> "Ends at $end"
+                                else -> start
+                            }
+                            val schedule = listOfNotNull(date, time).joinToString(" · ")
+                            if (schedule.isNotEmpty()) BodyCaption(schedule)
+                        }
+                    }
                     if (!isDone && !archived) ThemedBackButton("▷ Focus", focus)
                 }
             }
         }
         Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 9.dp)) {
-            HapticIconButton(onClick = if (archived) open else complete) {
+            HapticIconButton(onClick = {
+                if (archived) open()
+                else if (!animating) {
+                    animating = true
+                    scope.launch {
+                        kotlinx.coroutines.delay(220)
+                        onComplete()
+                        kotlinx.coroutines.delay(500)
+                        animating = false
+                    }
+                }
+            }) {
                 when {
                     archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
-                    isDone -> CompletionTick(Ink, Modifier.size(30.dp).semantics { contentDescription = "Reopen task" })
-                    else -> Box(Modifier.size(32.dp).padding(2.7.dp)
-                        .border(1.dp, Ink.copy(alpha = .65f), CircleShape)
-                        .semantics { contentDescription = "Mark complete" })
+                    else -> Box(
+                        Modifier.size(24.dp).border(1.dp, Ink.copy(alpha = .65f), CircleShape)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = if (isDone) "Reopen task" else "Mark complete"
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = checked,
+                            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) +
+                                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(180), initialScale = .55f),
+                            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                                androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(160), targetScale = .55f)
+                        ) {
+                            CompletionTick(Ink)
+                        }
+                    }
                 }
             }
         }
