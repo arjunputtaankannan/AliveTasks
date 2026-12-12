@@ -78,7 +78,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
             if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown) { expanded = !expanded }
     }
     Spacer(Modifier.height(8.dp))
-    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp, horizontalEdgeHighlights = true) {
+    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp, horizontalEdgeHighlights = visible.size <= 3) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             visible.forEachIndexed { index, habit ->
                 if (index > 0) HorizontalDivider(color = compactListDividerColor())
