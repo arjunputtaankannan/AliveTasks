@@ -190,7 +190,6 @@ internal fun Modifier.dayHomeGlass(
     balanceReflection: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
     overlay: Boolean = false,
-    liftedTile: Boolean = false,
     horizontalEdgeHighlights: Boolean = false
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
@@ -287,10 +286,9 @@ internal fun Modifier.dayHomeGlass(
             0f to edgeLight.copy(alpha = if (dark) .48f else .74f),
             .25f to edgeLight.copy(alpha = if (dark) .23f else .46f),
             .48f to edgeLight.copy(alpha = 0f),
-            .70f to if (liftedTile) edgeLight.copy(alpha = if (dark) .17f else .27f)
-                else Color(0xff17242a).copy(alpha = if (dark) .31f else .24f),
-            .88f to edgeLight.copy(alpha = if (dark) { if (liftedTile) .32f else .19f } else { if (liftedTile) .51f else .38f }),
-            1f to edgeLight.copy(alpha = if (dark) { if (liftedTile) .47f else .34f } else { if (liftedTile) .72f else .59f }),
+            .70f to Color(0xff17242a).copy(alpha = if (dark) .31f else .24f),
+            .88f to edgeLight.copy(alpha = if (dark) .19f else .38f),
+            1f to edgeLight.copy(alpha = if (dark) .34f else .59f),
             end = reflection
         )
         val builtInGlass = original == null
