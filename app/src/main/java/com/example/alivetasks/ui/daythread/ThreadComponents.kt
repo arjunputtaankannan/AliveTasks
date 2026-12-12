@@ -40,7 +40,7 @@ internal val ManropeFamily = FontFamily(
 internal val PlexMonoFamily = FontFamily(androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular))
 
 @Composable
-private fun taskRailColor(item: TaskWithRelatedNames): Color {
+internal fun taskRailColor(item: TaskWithRelatedNames): Color {
     val projectColor = item.projectColor?.let { value ->
         runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrNull()
     }

@@ -12,6 +12,9 @@ import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +70,7 @@ import com.example.alivetasks.ui.text.parseNoteBody
 import com.example.alivetasks.ui.text.replaceNoteBlockTarget
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.example.alivetasks.util.RecurrenceHelper
 import org.json.JSONArray
 
 
@@ -660,16 +664,26 @@ private fun LazyListScope.libraryCollectionItems(
     item(key = "collection-header") {
         var projectMenu by rememberSaveable { mutableStateOf(false) }
         val title = kind
-        LibraryBack("← DAY THREAD", back)
+        LibraryBack("← DAY THREAD", back) {
+            ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
+        }
         Spacer(Modifier.height(8.dp))
-        Heading(title)
-        Spacer(Modifier.height(16.dp))
         if (kind == "All tasks") {
-            LibrarySearch(filters.query, { filters.query = it }, "Search ${tasks.size} tasks", Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { DayThreadHeading("Tasks") }
+                Column(horizontalAlignment = Alignment.End) {
+                    Heading(taskMatches.size.toString())
+                    Caption(if (filters.selection == "Archived") "ARCHIVED" else "TASKS")
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            ThreadGlassPanel(12.dp) {
+                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LibraryTabs(listOf("All", "Open", "Done", "Archived"), filters.selection) { filters.selection = it }
+                }
+            }
         } else {
-            LibrarySearch(filters.query, { filters.query = it }, "Search ${if (kind == "Projects") projects.size else notes.size} ${kind.lowercase()}", Modifier.fillMaxWidth())
+            Heading(title)
             Spacer(Modifier.height(16.dp))
             LibraryTabs(
                 if (kind == "Projects") listOf("All", "Active", "Done", "Archived") else listOf("All", "Favorites", "Archived"),
@@ -691,9 +705,7 @@ private fun LazyListScope.libraryCollectionItems(
                 if (filters.date.isNotEmpty()) Text("  ×", Modifier.appHapticClickable { filters.date = "" }, color = Accent, fontSize = 14.sp)
             }
             when (kind) {
-                "All tasks" -> {
-                    Text("${taskMatches.size} records", color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp)
-                }
+                "All tasks" -> Unit
                 "Projects" -> Text(if (filters.targetSort) "Sort: target ↑" else "Sort & filter ↗",
                     Modifier.appHapticClickable { filters.targetSort = !filters.targetSort }, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, maxLines = 1)
                 "Notes" -> {
@@ -745,7 +757,7 @@ private fun LazyListScope.libraryCollectionItems(
                     "Archived" -> archived
                     else -> true
                 }
-                statusMatches && project.project.name.contains(filters.query, true) &&
+                statusMatches &&
                     (filters.date.isEmpty() || project.project.endDate == filters.date)
             }
             val sorted = if (filters.targetSort) matches.sortedBy { it.project.endDate ?: "9999" } else matches.sortedBy { it.project.name.lowercase() }
@@ -760,9 +772,7 @@ private fun LazyListScope.libraryCollectionItems(
                 val isFavorite = note.note.isPinned
                 (filters.selection != "Favorites" || isFavorite) &&
                     (filters.project.isEmpty() || note.note.projectId == filters.project) &&
-                    (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(note.note.lastEditedTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date) &&
-                    (filters.query.isBlank() || if (note.note.isEncrypted) "Locked note".contains(filters.query, true)
-                    else note.note.title.contains(filters.query, true) || note.note.content.contains(filters.query, true))
+                    (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(note.note.lastEditedTime).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date)
             }.sortedByDescending { it.note.lastEditedTime }
             items(matches, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
                 NoteCollectionRow(entry, filters.selection == "Archived") { visit("Note/${entry.note.id}") }
@@ -782,7 +792,7 @@ private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter): 
         "Done" -> task.status == "Done"
         else -> true
     }
-    return task.taskName.contains(filters.query, true) && dateMatch && statusMatch
+    return dateMatch && statusMatch
 }
 
 @Composable
@@ -802,33 +812,102 @@ private fun CollectionCard(tint: Color, content: @Composable RowScope.() -> Unit
     }
 }
 
+
+private fun taskCardShape(radius: Float, centerInset: Float, centerRise: Float, clearance: Float) = GenericShape { size, layoutDirection ->
+    val w = size.width
+    val h = size.height
+    fun x(value: Float) = if (layoutDirection == LayoutDirection.Ltr) value else w - value
+
+    moveTo(x(radius), 0f)
+    lineTo(x(w - radius), 0f)
+    quadraticTo(x(w), 0f, x(w), radius)
+    val cx = w - centerInset
+    val cy = h - centerRise
+    val shoulder = cy - clearance * .45f
+    val outerBend = clearance * .42f
+    lineTo(x(w), shoulder - outerBend)
+    quadraticTo(x(w), shoulder, x(w - outerBend), shoulder)
+    cubicTo(x(cx + clearance * .9f), shoulder, x(cx + clearance * .8f), cy - clearance, x(cx), cy - clearance)
+    cubicTo(x(cx - clearance * .55f), cy - clearance, x(cx - clearance), cy - clearance * .55f, x(cx - clearance), cy)
+    cubicTo(x(cx - clearance), cy + clearance * .62f, x(cx - clearance * .65f), cy + clearance, x(cx - clearance * .25f), cy + clearance)
+    cubicTo(x(cx + clearance * .5f), cy + clearance, x(cx + clearance * .45f), h, x(cx - clearance * .4f), h)
+    lineTo(x(radius), h)
+    quadraticTo(x(0f), h, x(0f), h - radius)
+    lineTo(x(0f), radius)
+    quadraticTo(x(0f), 0f, x(radius), 0f)
+    close()
+}
+
 @Composable
 private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
     val task = item.task
-    val tint = when {
-        isDone -> Muted
-        task.priority.equals("High", true) -> RailRed
-        item.projectName == null -> RailPlum
-        else -> Accent
+    val glass = LocalHomeGlass.current
+    val tint = taskRailColor(item)
+    val archived = task.deletedAt != null
+    val density = LocalDensity.current
+    val shape = remember(density) {
+        with(density) { taskCardShape(14.dp.toPx(), 28.dp.toPx(), 33.dp.toPx(), 18.dp.toPx()) }
     }
-    CollectionCard(tint) {
-        HapticIconButton(onClick = complete) {
-            if (isDone) CompletionTick(tint, Modifier.semantics { contentDescription = "Reopen task" })
-            else Icon(Icons.Outlined.RadioButtonUnchecked, "Mark complete", tint = tint, modifier = Modifier.size(20.dp))
-        }
-        Column(Modifier.weight(1f).heightIn(min = 72.dp).appHapticClickable(onClick = open).padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-            Text("${task.dueStartDate?.let(::shortDate) ?: "Inbox"} · ${item.projectName ?: "Personal"}",
-                color = tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ItemIconTitle(task.emoji) {
-                Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontSize = 19.sp, lineHeight = 23.sp,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val tag = if (task.priority.equals("High", ignoreCase = true)) "High priority" else item.projectName ?: task.priority
+    val tagTint = if (task.priority.equals("High", ignoreCase = true)) RailRed else tint
+    val summary = listOfNotNull(
+        task.dueStartDate?.let(::shortDate),
+        task.startTime?.let { taskScheduleLabel(task, scheduledTaskMinutes(task)) },
+        RecurrenceHelper.getShortLabel(task.recurrenceRule),
+        task.totalSubtasksCount.takeIf { it > 0 }?.let { "${task.completedSubtasksCount}/$it steps" }
+    ).joinToString(" · ")
+
+    Box(Modifier.fillMaxWidth()) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().then(if (glass) {
+                Modifier.dayHomeGlass(14.dp, Tile, shape = shape)
+            } else Modifier),
+            shape = shape,
+            color = if (glass) Color.Transparent else Tile,
+            border = BorderStroke(1.dp, compactListDividerColor())
+        ) {
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 4.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().appHapticClickable(onClick = open),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ItemIconTitle(task.emoji, Modifier.weight(1f)) {
+                            Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
+                                fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
+                        }
+                        if (tag.isNotBlank()) {
+                            Text(tag, Modifier.widthIn(max = 104.dp)
+                                .background(tagTint.copy(alpha = .17f), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
+                        Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,
+                            lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(end = 52.dp).heightIn(min = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BodyCaption(summary.ifBlank { "Anytime" }, Modifier.weight(1f))
+                    if (!isDone && !archived) ThemedBackButton("▷ Focus", focus)
+                }
             }
-            if (task.startTime != null) BodyCaption(taskScheduleLabel(task, scheduledTaskMinutes(task)))
         }
-        HapticIconButton(onClick = if (isDone) open else focus) {
-            Icon(if (isDone) Icons.Outlined.ChevronRight else Icons.Outlined.PlayArrow,
-                if (isDone) "Open task" else "Focus task", tint = Accent, modifier = Modifier.size(19.dp))
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 9.dp)) {
+            HapticIconButton(onClick = if (archived) open else complete) {
+                when {
+                    archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
+                    isDone -> CompletionTick(Ink, Modifier.size(30.dp).semantics { contentDescription = "Reopen task" })
+                    else -> Box(Modifier.size(32.dp).padding(2.7.dp)
+                        .border(1.dp, Ink.copy(alpha = .65f), CircleShape)
+                        .semantics { contentDescription = "Mark complete" })
+                }
+            }
         }
     }
 }
@@ -1059,9 +1138,14 @@ private fun TaskDetailScreen(
         ))?.task?.id
     }
     val isEssential = essentialId == task.id
-    val dateLabel = task.dueStartDate?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("EEE, d MMM")) }.getOrDefault(it) } ?: "WAITING ROOM"
-    val startLabel = parseThreadTime(task.startTime)?.formatThreadTime(LocalUse24HourTime.current)
-    val eyebrow = listOfNotNull(dateLabel, startLabel, if (isEssential) "ESSENTIAL" else null).joinToString(" · ").uppercase()
+    val use24HourTime = LocalUse24HourTime.current
+    val startLabel = task.startTime?.takeIf(String::isNotBlank)?.let {
+        parseThreadTime(it)?.formatThreadTime(use24HourTime) ?: it
+    }
+    val endLabel = task.endTime?.takeIf(String::isNotBlank)?.let {
+        parseThreadTime(it)?.formatThreadTime(use24HourTime) ?: it
+    }
+    val statusLabel = if (task.deletedAt != null) "Archived · ${task.status}" else task.status
     val linked = remember(notes, task.id) { notes.filter { task.id in it.note.links() } }
     val focusActive = timer.taskId == task.id
 
@@ -1076,42 +1160,67 @@ private fun TaskDetailScreen(
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    Text(eyebrow, color = Accent, fontFamily = ManropeFamily, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(16.dp))
-    ItemIconTitle(task.emoji) {
-        Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 30.sp, lineHeight = 36.sp)
-    }
-    if (item.projectName != null && task.projectId != null) {
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth().height(40.dp).appHapticClickable { visit("Project/${task.projectId}") }, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Layers, null, tint = Accent, modifier = Modifier.size(19.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(item.projectName, color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
-            Spacer(Modifier.width(4.dp))
-            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+    ThreadGlassPanel(16.dp) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Caption(statusLabel.uppercase())
+            ItemIconTitle(task.emoji) { DayThreadHeading(task.taskName) }
+            if (item.projectName != null && task.projectId != null) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { visit("Project/${task.projectId}") },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.size(8.dp).background(taskRailColor(item), CircleShape))
+                    Text(item.projectName.uppercase(), color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+                }
+            }
+            task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(description, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
+                }
+            }
         }
     }
+    Spacer(Modifier.height(24.dp))
+    Caption("TASK DETAILS")
     Spacer(Modifier.height(8.dp))
     val estimated = scheduledTaskMinutes(task) ?: plan.estimateOrNull(task.id)
-    val dateRange = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct().joinToString(" → ", transform = ::shortDate)
-    val endLabel = parseThreadTime(task.endTime)?.formatThreadTime(LocalUse24HourTime.current)
+    val dateRange = listOfNotNull(task.dueStartDate, task.dueEndDate)
+        .distinct().joinToString(" – ") { date ->
+            runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("d MMM yyyy")) }.getOrDefault(date)
+        }
+    val timeRange = when {
+        startLabel != null && endLabel != null -> "$startLabel – $endLabel"
+        endLabel != null -> "Ends at $endLabel"
+        else -> startLabel ?: "Anytime"
+    }
+    val reminder = task.reminderTimeMillis?.let { timestamp ->
+        val mode = when (task.reminderMode) {
+            "ALARM" -> "Alarm"
+            "CALL" -> "Call"
+            else -> "Notification"
+        }
+        "$mode · ${taskDetailTimestamp(timestamp, use24HourTime)}"
+    }
+    val facts = listOfNotNull(
+        "DATE" to dateRange.ifBlank { "Unscheduled" },
+        "TIME" to timeRange,
+        estimated?.let { "ESTIMATE" to "$it min" },
+        "PRIORITY" to if (isEssential) "${task.priority} · Today’s essential" else task.priority,
+        RecurrenceHelper.getShortLabel(task.recurrenceRule)?.let { "REPEATS" to RecurrenceHelper.getLabel(task.recurrenceRule) },
+        reminder?.let { "REMINDER" to it },
+        task.completedAt?.takeIf { task.status == "Done" }?.let { "COMPLETED" to taskDetailTimestamp(it, use24HourTime) }
+    )
     ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            TaskDetailFact("DATE", dateRange.ifBlank { "Inbox · unscheduled" })
-            HorizontalDivider(color = FBorder)
-            TaskDetailFact("TIME", listOfNotNull(startLabel, endLabel).joinToString(" → ").ifBlank { "Anytime" })
-            HorizontalDivider(color = FBorder)
-            TaskDetailFact("ESTIMATE", estimated?.let { "$it min" } ?: "No estimate")
-            HorizontalDivider(color = FBorder)
-            TaskDetailFact("PRIORITY", if (isEssential) "Today’s essential · ${task.priority}" else task.priority)
+            facts.forEachIndexed { index, (label, value) ->
+                if (index > 0) HorizontalDivider(color = compactListDividerColor())
+                TaskDetailFact(label, value)
+            }
         }
     }
-    Spacer(Modifier.height(16.dp))
-    Caption("DESCRIPTION")
-    Spacer(Modifier.height(4.dp))
-    Text(task.taskDescription?.takeIf(String::isNotBlank) ?: "No description",
-        color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
     if (task.subtasks.isNotEmpty()) {
         Spacer(Modifier.height(16.dp))
         Caption("SMALL STEPS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
@@ -1152,16 +1261,17 @@ private fun TaskDetailScreen(
         FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
     }
     Spacer(Modifier.height(16.dp))
-    Text("Created ${shortTimestamp(task.createdTime)} · Edited ${detailTimestamp(task.lastEditedTime, today)}", color = Muted,
-        fontFamily = ManropeFamily, fontSize = 9.sp)
+    Text("Created ${taskDetailTimestamp(task.createdTime, use24HourTime)}", color = Muted,
+        fontFamily = ManropeFamily, fontSize = 12.sp)
+    Text("Edited ${taskDetailTimestamp(task.lastEditedTime, use24HourTime)}", color = Muted,
+        fontFamily = ManropeFamily, fontSize = 12.sp)
     DetailEditAction("Edit task") { visit("Edit task/${task.id}") }
 }
 
-private fun detailTimestamp(value: Long, today: LocalDate): String = runCatching {
+private fun taskDetailTimestamp(value: Long, use24HourTime: Boolean): String = runCatching {
     val local = java.time.Instant.ofEpochMilli(value).atZone(java.time.ZoneId.systemDefault())
-    val date = local.toLocalDate()
-    val prefix = if (date == today) "today" else date.format(DateTimeFormatter.ofPattern("MMM d"))
-    "$prefix, ${local.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+    val date = local.toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy"))
+    "$date · ${local.toLocalTime().formatThreadTime(use24HourTime)}"
 }.getOrDefault("")
 
 @Composable
@@ -1835,110 +1945,13 @@ internal fun NoteBlocks(
 
 private data class NoteLinkProblem(val block: NoteBodyBlock?, val invalid: Boolean, val offlineAddress: String? = null)
 
-internal class CollectionFilter(query: String = "", selection: String = "All", date: String = "", project: String = "") {
+internal class CollectionFilter(selection: String = "All", date: String = "", project: String = "") {
     var date by mutableStateOf(date)
     var project by mutableStateOf(project)
-    var query by mutableStateOf(query)
     var selection by mutableStateOf(selection)
     var targetSort by mutableStateOf(false)
     companion object {
         val saver = androidx.compose.runtime.saveable.listSaver<CollectionFilter, String>(
-            save = { listOf(it.query, it.selection, it.date, it.project, it.targetSort.toString()) }, restore = { CollectionFilter(it[0], it[1], it[2], it[3]).also { f -> f.targetSort = it[4].toBoolean() } })
+            save = { listOf(it.selection, it.date, it.project, it.targetSort.toString()) }, restore = { it.takeLast(4).let { saved -> CollectionFilter(saved[0], saved[1], saved[2]).also { f -> f.targetSort = saved[3].toBoolean() } } })
     }
 }
-
-private fun LazyListScope.collections(kind: String, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
-    notes: List<NoteWithRelatedNames>, deletedNotes: List<NoteWithRelatedNames>, filters: CollectionFilter, visit: (String) -> Unit) {
-    val selected = filters.selection
-    item {
-        Heading(kind)
-        OutlinedTextField(filters.query, { filters.query = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search $kind") }, singleLine = true)
-        CommandStrip {
-            val choices = when (kind) {
-                "Projects" -> listOf("All", "Active", "Done", "Archived")
-                "Notes" -> listOf("All", "Favorites", "Archived")
-                else -> listOf("All", "Open", "Done", "Archived")
-            }
-            choices.forEach { Command(it, it == selected) { filters.selection = it } }
-        }
-    }
-    item {
-        val openDatePicker = LocalThemedDatePicker.current
-        var choosingProject by rememberSaveable { mutableStateOf(false) }
-        CommandStrip {
-            Command(filters.date.ifEmpty { if (kind == "Projects") "Target date" else if (kind == "Notes") "Edited date" else "Scheduled date" }) {
-                openDatePicker(filters.date.takeIf { it.isNotEmpty() }?.let(LocalDate::parse) ?: LocalDate.now()) { filters.date = it.toString() }
-            }
-            if (filters.date.isNotEmpty()) Command("All dates") { filters.date = "" }
-            if (kind == "Notes") Command(projects.find { it.project.id == filters.project }?.project?.name ?: "All projects") { choosingProject = true }
-            if (kind == "Projects") Command(if (filters.targetSort) "Sort: Target" else "Sort: Name") { filters.targetSort = !filters.targetSort }
-        }
-        if (choosingProject) {
-            ThreadDropdownMenu(expanded = true, onDismissRequest = { choosingProject = false }) {
-                HapticDropdownMenuItem(text = { Text("All projects") }, onClick = { filters.project = ""; choosingProject = false })
-                projects.forEach { entry ->
-                    HapticDropdownMenuItem(text = { Text(entry.project.name) }, onClick = { filters.project = entry.project.id; choosingProject = false })
-                }
-            }
-        }
-    }
-    when (kind) {
-        "Projects" -> {
-            item { Command("+ New project") { visit("Create project") } }
-            val matches = projects.filter { it.project.name.contains(filters.query, true) && (filters.date.isEmpty() || it.project.endDate == filters.date) && when (selected) {
-                "Archived" -> it.project.archivedAt != null
-                "Active" -> it.project.archivedAt == null && it.project.status != "DONE"
-                "Done" -> it.project.status == "DONE"
-                else -> true
-            } }
-            val sorted = if (filters.targetSort) matches.sortedBy { it.project.endDate ?: "9999" } else matches.sortedBy { it.project.name.lowercase() }
-            items(sorted, key = { it.project.id }, contentType = { "project" }) {
-                Record(it.project.name, "${it.completedTasks}/${it.totalTasks} tasks  ·  ${it.project.endDate ?: "No date"}") {
-                    visit("Project/${it.project.id}")
-                }
-            }
-            if (matches.isEmpty()) item { Caption("No matching projects") }
-        }
-        "Notes" -> {
-            item { Command("+ New note") { visit("Create note") } }
-            val noteSource = if (selected == "Archived") deletedNotes else notes
-            val matches = noteSource.filter { (filters.project.isEmpty() || filters.project == it.note.projectId) &&
-                (filters.date.isEmpty() || java.time.Instant.ofEpochMilli(it.note.lastEditedTime)
-                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() == filters.date) && (selected != "Favorites" || it.note.isPinned) &&
-                (filters.query.isEmpty() || !it.note.isEncrypted && it.note.title.contains(filters.query, true)) }
-            items(matches, key = { "note-" + it.note.id }, contentType = { "note" }) {
-                Record(if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled" },
-                    if (selected == "Archived") "Archived" else if (it.note.isEncrypted) "Encrypted on this device"
-                    else (it.note.content.lineSequence().firstOrNull()?.take(90) ?: it.projectName.orEmpty())) { visit("Note/${it.note.id}") }
-            }
-            if (matches.isEmpty()) item { Caption("No matching notes") }
-        }
-        else -> {
-            item { Command("+ New task") { visit("Create task") } }
-            val taskSource = if (selected == "Archived") deletedTasks else tasks
-            val matches = taskSource.filter { it.task.taskName.contains(filters.query, true) &&
-                (filters.date.isEmpty() || it.task.dueStartDate?.let { first ->
-                    first <= filters.date && filters.date <= (it.task.dueEndDate ?: first)
-                } == true) && when (selected) {
-                "Archived" -> true
-                "Open" -> it.task.status != "Done"
-                "Done" -> it.task.status == "Done"
-                else -> true
-            } }
-            items(matches, key = { it.task.id }, contentType = { "task" }) {
-                Record(it.task.taskName, "${it.task.status}  ·  ${it.projectName ?: "Personal"}") { visit("Task/${it.task.id}") }
-            }
-            if (matches.isEmpty()) item { Caption("No matching tasks") }
-        }
-    }
-}
-
-
-
-
-
-
-
-
-
