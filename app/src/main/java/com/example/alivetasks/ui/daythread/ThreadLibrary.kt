@@ -665,7 +665,7 @@ private fun LazyListScope.libraryCollectionItems(
         LibraryBack("← DAY THREAD", back) {
             ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(if (kind == "All tasks") 4.dp else 8.dp))
         if (kind == "All tasks") {
             val currentDate = LocalDate.now().toString()
             val openTasks = tasks.filter { it.task.status != "Done" }

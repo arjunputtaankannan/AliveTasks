@@ -502,7 +502,7 @@ internal fun DayThreadScreen(
                     .then(dateSwipe)
                     .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project" || kind == "Waiting room" || kind == "Overdue") Modifier.imePadding() else Modifier),
                     state = scroll,
-                    contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 14.dp,
+                    contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = if (kind == "All tasks") 10.dp else 14.dp,
                         bottom = when {
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
                             hasDock || bottomAction != null -> 96.dp
