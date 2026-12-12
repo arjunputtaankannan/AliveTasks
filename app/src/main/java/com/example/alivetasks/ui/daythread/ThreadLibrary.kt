@@ -12,6 +12,7 @@ import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -362,24 +363,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun settingsSwitchColors(): SwitchColors = if (LocalHomeGlass.current) {
-    val track = settingsValuePillFill()
-    val lightGlass = !LocalDarkAppearance.current
-    SwitchDefaults.colors(
-        checkedThumbColor = Color.White,
-        checkedTrackColor = if (lightGlass) Ink.copy(alpha = .68f) else track,
-        checkedBorderColor = Color.Transparent,
-        uncheckedThumbColor = Color.White,
-        uncheckedTrackColor = if (lightGlass) Ink.copy(alpha = .30f) else track,
-        uncheckedBorderColor = Color.Transparent,
-        disabledCheckedThumbColor = Color.White.copy(alpha = .5f),
-        disabledCheckedTrackColor = track,
-        disabledCheckedBorderColor = Color.Transparent,
-        disabledUncheckedThumbColor = Color.White.copy(alpha = .5f),
-        disabledUncheckedTrackColor = track,
-        disabledUncheckedBorderColor = Color.Transparent
-    )
-} else if (LocalDarkAppearance.current) {
+private fun settingsSwitchColors(): SwitchColors = if (LocalDarkAppearance.current) {
     SwitchDefaults.colors(
         checkedThumbColor = Color.White,
         checkedTrackColor = ActionNavy,
@@ -401,11 +385,30 @@ private fun SettingsToggle(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
-            colors = settingsSwitchColors(), modifier = Modifier.semantics {
-                contentDescription = label
-                status?.let { stateDescription = it }
-            })
+        val semantics = Modifier.semantics {
+            contentDescription = label
+            status?.let { stateDescription = it }
+        }
+        if (LocalHomeGlass.current) {
+            Box(
+                semantics.sizeIn(minWidth = 52.dp, minHeight = SettingsTouchTarget)
+                    .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(52.dp, 28.dp)
+                        .dayHomeGlass(14.dp, Paper, horizontalEdgeHighlights = true)
+                        .background(Ink.copy(alpha = if (checked && enabled) .22f else .06f), CircleShape)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+                ) {
+                    Box(Modifier.size(20.dp).settingsGlassThumb(enabled))
+                }
+            }
+        } else {
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
+                colors = settingsSwitchColors(), modifier = semantics)
+        }
     }
 }
 
@@ -436,6 +439,14 @@ private fun SettingsGroup(
 private fun settingsValuePillFill(): Color =
     if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkSurfaceVariant else Accent.copy(alpha = .10f)
 
+@Composable
+private fun Modifier.settingsControlSurface(): Modifier =
+    if (LocalHomeGlass.current) {
+        dayHomeGlass(8.dp, Paper, horizontalEdgeHighlights = true)
+    } else {
+        background(settingsValuePillFill(), RoundedCornerShape(8.dp))
+    }
+
 private val SettingsControlHeight = 32.dp
 private val SettingsTouchTarget = 48.dp
 
@@ -448,7 +459,7 @@ private fun SettingsWallpaperButton(onClick: () -> Unit, content: @Composable ()
     ) {
         Box(
             Modifier.sizeIn(minWidth = SettingsControlHeight, minHeight = SettingsControlHeight)
-                .background(settingsValuePillFill(), RoundedCornerShape(8.dp))
+                .settingsControlSurface()
                 .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
             content = { content() }
@@ -462,7 +473,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     val labelColor = if (dark) DarkOnSurfaceVariant else Accent
     val fill = settingsValuePillFill()
     Row(
-        Modifier.heightIn(min = SettingsControlHeight).background(fill, RoundedCornerShape(8.dp))
+        Modifier.heightIn(min = SettingsControlHeight).settingsControlSurface()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -559,7 +570,7 @@ private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: ()
                         save()
                     }
                     .padding(vertical = 8.dp)
-                    .background(if (current) settingsValuePillFill() else Color.Transparent, RoundedCornerShape(8.dp)),
+                    .then(if (current) Modifier.settingsControlSurface() else Modifier),
                 contentAlignment = Alignment.Center
             ) {
                 Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
@@ -616,17 +627,46 @@ private fun SettingsSlider(
         valueRange = valueRange,
         modifier = modifier.fillMaxWidth(),
         thumb = {
-            Box(Modifier.size(20.dp)
-                .background(active, CircleShape)
-                .then(if (glass) Modifier else Modifier.border(2.dp, Color.White, CircleShape)))
+            Box(Modifier.size(20.dp).then(if (glass) {
+                Modifier.settingsGlassThumb()
+            } else {
+                Modifier.background(active, CircleShape).border(2.dp, Color.White, CircleShape)
+            }))
         },
         track = {
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(inactive)) {
-                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(active, CircleShape))
+            Box(Modifier.fillMaxWidth().height(if (glass) 8.dp else 6.dp).clip(CircleShape)
+                .then(if (glass) Modifier.dayHomeGlass(4.dp, Paper, horizontalEdgeHighlights = true)
+                    else Modifier.background(inactive))) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().then(if (glass) {
+                    Modifier.background(sliderGlassHighlight(active), CircleShape)
+                } else Modifier.background(active, CircleShape)))
             }
         }
     )
 }
+
+@Composable
+private fun Modifier.settingsGlassThumb(enabled: Boolean = true): Modifier {
+    val hasWallpaper = LocalGlassWallpaper.current != null
+    val swatch = if (hasWallpaper) Color.White else LocalGlassBackground.current.swatch
+    val shade = if (hasWallpaper) Color(0xffc9c9c9) else swatch
+    val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)
+    val opacity = if (enabled) .96f else .52f
+    val finish = androidx.compose.ui.graphics.Brush.verticalGradient(
+        0f to Color.White.copy(alpha = .82f),
+        .24f to tint.copy(alpha = opacity),
+        .76f to shade.copy(alpha = opacity),
+        1f to Color.White.copy(alpha = .48f)
+    )
+    return background(swatch.copy(alpha = opacity), CircleShape).background(finish, CircleShape)
+}
+
+private fun sliderGlassHighlight(tint: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(
+    0f to Color.White.copy(alpha = .42f),
+    .24f to tint.copy(alpha = .27f),
+    .70f to tint.copy(alpha = .17f),
+    1f to Color.White.copy(alpha = .23f)
+)
 
 private fun LazyListScope.libraryCollectionItems(
     kind: String, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
