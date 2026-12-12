@@ -813,7 +813,7 @@ private fun CollectionCard(tint: Color, content: @Composable RowScope.() -> Unit
 }
 
 
-private fun taskCardShape(radius: Float, centerInset: Float, centerRise: Float, clearance: Float) = GenericShape { size, layoutDirection ->
+private fun taskCardShape(radius: Float, scoopRadius: Float, lipRadius: Float) = GenericShape { size, layoutDirection ->
     val w = size.width
     val h = size.height
     fun x(value: Float) = if (layoutDirection == LayoutDirection.Ltr) value else w - value
@@ -821,16 +821,15 @@ private fun taskCardShape(radius: Float, centerInset: Float, centerRise: Float, 
     moveTo(x(radius), 0f)
     lineTo(x(w - radius), 0f)
     quadraticTo(x(w), 0f, x(w), radius)
-    val cx = w - centerInset
-    val cy = h - centerRise
-    val shoulder = cy - clearance * .45f
-    val outerBend = clearance * .42f
-    lineTo(x(w), shoulder - outerBend)
-    quadraticTo(x(w), shoulder, x(w - outerBend), shoulder)
-    cubicTo(x(cx + clearance * .9f), shoulder, x(cx + clearance * .8f), cy - clearance, x(cx), cy - clearance)
-    cubicTo(x(cx - clearance * .55f), cy - clearance, x(cx - clearance), cy - clearance * .55f, x(cx - clearance), cy)
-    cubicTo(x(cx - clearance), cy + clearance * .62f, x(cx - clearance * .65f), cy + clearance, x(cx - clearance * .25f), cy + clearance)
-    cubicTo(x(cx + clearance * .5f), cy + clearance, x(cx + clearance * .45f), h, x(cx - clearance * .4f), h)
+    val scoopX = w - lipRadius
+    val scoopY = h - lipRadius
+    val notchTop = scoopY - scoopRadius
+    val notchLeft = scoopX - scoopRadius
+    val arcHandle = scoopRadius * .55228475f
+    lineTo(x(w), notchTop - lipRadius)
+    quadraticTo(x(w), notchTop, x(scoopX), notchTop)
+    cubicTo(x(scoopX - arcHandle), notchTop, x(notchLeft), scoopY - arcHandle, x(notchLeft), scoopY)
+    quadraticTo(x(notchLeft), h, x(notchLeft - lipRadius), h)
     lineTo(x(radius), h)
     quadraticTo(x(0f), h, x(0f), h - radius)
     lineTo(x(0f), radius)
@@ -850,7 +849,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     val archived = task.deletedAt != null
     val density = LocalDensity.current
     val shape = remember(density) {
-        with(density) { taskCardShape(14.dp.toPx(), 28.dp.toPx(), 33.dp.toPx(), 18.dp.toPx()) }
+        with(density) { taskCardShape(14.dp.toPx(), 22.dp.toPx(), 9.dp.toPx()) }
     }
     Box(Modifier.fillMaxWidth()) {
         Surface(
@@ -895,8 +894,8 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 9.dp)) {
-            HapticIconButton(onClick = {
+        Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp)) {
+            Box(Modifier.size(48.dp).appHapticClickable(role = Role.Button, onClick = {
                 if (archived) open()
                 else if (!animating) {
                     animating = true
@@ -907,11 +906,12 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                         animating = false
                     }
                 }
-            }) {
+            }), contentAlignment = Alignment.Center) {
                 when {
                     archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
                     else -> Box(
-                        Modifier.size(24.dp).border(1.dp, Ink.copy(alpha = .65f), CircleShape)
+                        Modifier.offset(x = 12.dp, y = 13.dp).size(24.dp)
+                            .border(1.dp, Ink.copy(alpha = .65f), CircleShape)
                             .semantics(mergeDescendants = true) {
                                 contentDescription = if (isDone) "Reopen task" else "Mark complete"
                             },
