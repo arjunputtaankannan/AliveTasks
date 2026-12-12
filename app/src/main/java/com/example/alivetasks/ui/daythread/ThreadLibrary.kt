@@ -402,7 +402,7 @@ private fun SettingsToggle(
                         .padding(horizontal = 4.dp),
                     contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    Box(Modifier.size(20.dp).settingsGlassThumb(enabled))
+                    Box(Modifier.size(20.dp).glassControlHighlight(enabled))
                 }
             }
         } else {
@@ -628,7 +628,7 @@ private fun SettingsSlider(
         modifier = modifier.fillMaxWidth(),
         thumb = {
             Box(Modifier.size(20.dp).then(if (glass) {
-                Modifier.settingsGlassThumb()
+                Modifier.glassControlHighlight()
             } else {
                 Modifier.background(active, CircleShape).border(2.dp, Color.White, CircleShape)
             }))
@@ -643,22 +643,6 @@ private fun SettingsSlider(
             }
         }
     )
-}
-
-@Composable
-private fun Modifier.settingsGlassThumb(enabled: Boolean = true): Modifier {
-    val hasWallpaper = LocalGlassWallpaper.current != null
-    val swatch = if (hasWallpaper) Color.White else LocalGlassBackground.current.swatch
-    val shade = if (hasWallpaper) Color(0xffc9c9c9) else swatch
-    val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)
-    val opacity = if (enabled) .96f else .52f
-    val finish = androidx.compose.ui.graphics.Brush.verticalGradient(
-        0f to Color.White.copy(alpha = .82f),
-        .24f to tint.copy(alpha = opacity),
-        .76f to shade.copy(alpha = opacity),
-        1f to Color.White.copy(alpha = .48f)
-    )
-    return background(swatch.copy(alpha = opacity), CircleShape).background(finish, CircleShape)
 }
 
 private fun sliderGlassHighlight(tint: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(

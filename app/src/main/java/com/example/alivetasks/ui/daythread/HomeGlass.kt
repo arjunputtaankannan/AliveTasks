@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -519,4 +520,20 @@ internal fun ThreadGlassPanel(
         color = if (glass) Color.Transparent else color,
         content = content
     )
+}
+
+@Composable
+internal fun Modifier.glassControlHighlight(enabled: Boolean = true): Modifier {
+    val hasWallpaper = LocalGlassWallpaper.current != null
+    val swatch = if (hasWallpaper) Color.White else LocalGlassBackground.current.swatch
+    val shade = if (hasWallpaper) Color(0xffc9c9c9) else swatch
+    val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)
+    val opacity = if (enabled) .96f else .52f
+    val finish = androidx.compose.ui.graphics.Brush.verticalGradient(
+        0f to Color.White.copy(alpha = .82f),
+        .24f to tint.copy(alpha = opacity),
+        .76f to shade.copy(alpha = opacity),
+        1f to Color.White.copy(alpha = .48f)
+    )
+    return background(swatch.copy(alpha = opacity), CircleShape).background(finish, CircleShape)
 }

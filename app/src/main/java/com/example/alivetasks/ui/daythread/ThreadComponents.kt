@@ -401,13 +401,32 @@ internal fun CapacityStrip(
 
 @Composable
 internal fun DayProgress(done: Int, total: Int) {
+    val glass = LocalHomeGlass.current
+    val tint = Accent
+    val completedGlass = remember(tint) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(tint.copy(alpha = .88f), tint.copy(alpha = .62f))
+        )
+    }
+    val pendingGlass = remember(tint) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(tint.copy(alpha = .20f), tint.copy(alpha = .09f))
+        )
+    }
     if (total !in 1..24) Meter(done, total)
     else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(total) { index ->
-            Spacer(Modifier.weight(1f).height(5.dp).background(if (index < done) Accent else Tile, CircleShape))
+            val completed = index < done
+            val dash = Modifier.weight(1f).height(5.dp)
+            Spacer(if (glass) {
+                dash.background(if (completed) completedGlass else pendingGlass, CircleShape)
+            } else {
+                dash.background(if (completed) Accent else Tile, CircleShape)
+            })
         }
     }
 }
+
 
 @Composable
 internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
