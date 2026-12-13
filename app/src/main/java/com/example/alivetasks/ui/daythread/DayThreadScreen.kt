@@ -207,6 +207,9 @@ internal fun DayThreadScreen(
     var focusLinkPicker by rememberSaveable(id) { mutableStateOf<CaptureLink?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
     val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
+    val projectFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+    val noteFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+    val isCollection = kind in setOf("All tasks", "Projects", "Notes")
     val visit: (String) -> Unit = { destination ->
         libraryPanelOpen = false
         libraryTapCount = 0
@@ -420,8 +423,11 @@ internal fun DayThreadScreen(
         state.SaveableStateProvider(screen) {
             val openDatePicker = LocalThemedDatePicker.current
             val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current
-            val filters = if (kind == "All tasks") taskFilters
-                else rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+            val filters = when (kind) {
+                "Projects" -> projectFilters
+                "Notes" -> noteFilters
+                else -> taskFilters
+            }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
             val noteEditor = kind in setOf("Edit note", "Create note", "Create project note")
             val pendingIds = remember(pending) { pending.map { it.task.id } }
@@ -509,9 +515,9 @@ internal fun DayThreadScreen(
                     state = scroll,
                     userScrollEnabled = kind != "Focus" && kind != "Energy",
                     contentPadding = PaddingValues(
-                        start = if (kind == "All tasks") 24.dp else 26.dp,
-                        end = if (kind == "All tasks") 24.dp else 26.dp,
-                        top = if (kind == "All tasks") 8.dp else 14.dp,
+                        start = if (isCollection) 24.dp else 26.dp,
+                        end = if (isCollection) 24.dp else 26.dp,
+                        top = if (isCollection) 8.dp else 14.dp,
                         bottom = when {
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
                             !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
@@ -523,7 +529,7 @@ internal fun DayThreadScreen(
                         }),
                     verticalArrangement = Arrangement.spacedBy(when (kind) {
                         "Day thread" -> 0.dp
-                        "All tasks" -> 8.dp
+                        "All tasks", "Projects", "Notes" -> 8.dp
                         else -> 10.dp
                     })) {
                     if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
