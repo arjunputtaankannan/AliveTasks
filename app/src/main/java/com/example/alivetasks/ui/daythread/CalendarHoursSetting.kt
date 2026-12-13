@@ -21,7 +21,7 @@ internal fun CalendarHoursSetting() {
 
     val use24HourTime = LocalUse24HourTime.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { editing = true },
+        Modifier.settingsRowClick { editing = true },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
     ) {
@@ -54,15 +54,15 @@ internal fun CalendarHoursSetting() {
                     Text("Use whole hours in 24-hour time. Tasks outside these hours stay visible.")
                     OutlinedTextField(startInput, { startInput = it.filter(Char::isDigit).take(2) },
                         label = { Text("Start hour (0–23)") }, singleLine = true, keyboardOptions = keyboard, modifier = Modifier.fillMaxWidth(),
-                        colors = fieldColors)
+                        colors = fieldColors, shape = androidx.compose.foundation.shape.RoundedCornerShape(HomeControlRadius))
                     OutlinedTextField(endInput, { endInput = it.filter(Char::isDigit).take(2) },
                         label = { Text("End hour (1–24)") }, singleLine = true, keyboardOptions = keyboard, modifier = Modifier.fillMaxWidth(),
-                        colors = fieldColors)
+                        colors = fieldColors, shape = androidx.compose.foundation.shape.RoundedCornerShape(HomeControlRadius))
                     if (!valid) Text("Enter an end hour after the start hour.", color = RailRed)
                 }
             },
             confirm = {
-                Button(colors = ButtonDefaults.buttonColors(containerColor = ActionFill, contentColor = ActionLabel), enabled = valid, onClick = {
+                Button(shape = androidx.compose.foundation.shape.RoundedCornerShape(HomeControlRadius), colors = ButtonDefaults.buttonColors(containerColor = ActionFill, contentColor = ActionLabel), enabled = valid, onClick = {
                     start = checkNotNull(first)
                     end = checkNotNull(last)
                     prefs.edit().putInt(CalendarStartHourKey, start).putInt(CalendarEndHourKey, end).apply()

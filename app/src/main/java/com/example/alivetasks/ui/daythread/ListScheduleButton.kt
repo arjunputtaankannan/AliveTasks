@@ -116,15 +116,15 @@ internal fun ListScheduleButton(
                         Icon(Icons.Outlined.Schedule, null, tint = Muted, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         if (from == null && until == null) {
-                            Text("Set time", Modifier.weight(1f).appHapticClickable { timeField = "Start" }
+                            Text("Set time", Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { timeField = "Start" }
                                 .padding(vertical = 8.dp), color = Ink)
                         } else {
                             Text(from?.formatThreadTime(use24HourTime) ?: "Start",
-                                Modifier.appHapticClickable { timeField = "Start" }.padding(vertical = 8.dp),
+                                Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { timeField = "Start" }.padding(vertical = 8.dp),
                                 color = Accent, fontSize = 12.sp, maxLines = 1)
                             Text(" – ", color = Muted, maxLines = 1)
                             Text(until?.formatThreadTime(use24HourTime) ?: "End",
-                                Modifier.appHapticClickable { timeField = "End" }.padding(vertical = 8.dp),
+                                Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { timeField = "End" }.padding(vertical = 8.dp),
                                 color = Accent, fontSize = 12.sp, maxLines = 1)
                             if (valid && minutes != null) {
                                 val hours = minutes / 60
@@ -136,7 +136,7 @@ internal fun ListScheduleButton(
                     }
                     HorizontalDivider(color = Tile)
                     Box {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).appHapticClickable { repeatMenu = true },
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { repeatMenu = true },
                             verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Repeat, null, tint = Muted, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
@@ -145,7 +145,7 @@ internal fun ListScheduleButton(
                         }
                         ThreadDropdownMenu(expanded = repeatMenu, onDismissRequest = { repeatMenu = false }) {
                             RecurrenceHelper.ALL_RULES.forEach { (rule, label) ->
-                                DropdownMenuItem(text = { Text(label) }, onClick = { repeat = rule; repeatMenu = false })
+                                HapticDropdownMenuItem(text = { Text(label) }, onClick = { repeat = rule; repeatMenu = false })
                             }
                         }
                     }

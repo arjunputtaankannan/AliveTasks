@@ -183,7 +183,8 @@ internal fun CommandStrip(content: @Composable RowScope.() -> Unit) {
 
 @Composable
 internal fun Record(title: String, detail: String, open: () -> Unit) {
-    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        .appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
         Text(title, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium)
         if (detail.isNotBlank()) Caption(detail)
     }
@@ -522,7 +523,7 @@ internal fun DayProgress(done: Int, total: Int) {
 
 @Composable
 internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
-    Box(Modifier.size(44.dp).appHapticClickable(onClick = action), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = action), contentAlignment = Alignment.Center) {
         Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(20.dp))
     }
 }

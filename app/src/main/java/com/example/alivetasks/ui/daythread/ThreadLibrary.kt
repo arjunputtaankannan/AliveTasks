@@ -133,7 +133,7 @@ internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolea
 
 @Composable
 internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
-    Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = ActionFill, shape = RoundedCornerShape(HomeControlRadius)) {
+    Surface(modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = action), color = ActionFill, shape = RoundedCornerShape(HomeControlRadius)) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 13.sp)
         }
@@ -142,7 +142,7 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
 
 @Composable
 private fun LibrarySearchPrompt(onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
+    Surface(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -182,7 +182,7 @@ private fun LibraryCollectionRow(
     showDivider: Boolean = true,
     open: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = open)) {
         Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 46.dp else 78.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
             Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
@@ -407,6 +407,7 @@ private fun SettingsToggle(
         if (LocalHomeGlass.current) {
             Box(
                 semantics.sizeIn(minWidth = 52.dp, minHeight = SettingsTouchTarget)
+                    .clip(RoundedCornerShape(HomeControlRadius))
                     .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
                 contentAlignment = Alignment.Center
             ) {
@@ -433,7 +434,7 @@ private fun SettingsGroup(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    ThreadGlassPanel(16.dp) {
+    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth().background(settingsValuePillFill())
@@ -457,18 +458,25 @@ private fun settingsValuePillFill(): Color =
 @Composable
 private fun Modifier.settingsControlSurface(): Modifier =
     if (LocalHomeGlass.current) {
-        dayHomeGlass(8.dp, Paper, horizontalEdgeHighlights = true)
+        dayHomeGlass(SettingsControlRadius, Paper, horizontalEdgeHighlights = true)
     } else {
-        background(settingsValuePillFill(), RoundedCornerShape(8.dp))
+        background(settingsValuePillFill(), RoundedCornerShape(SettingsControlRadius))
     }
 
+private val SettingsControlRadius = 8.dp
 private val SettingsControlHeight = 32.dp
 private val SettingsTouchTarget = 48.dp
+
+@Composable
+internal fun Modifier.settingsRowClick(onClick: () -> Unit): Modifier =
+    fillMaxWidth().heightIn(min = SettingsTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
+        .appHapticClickable(role = Role.Button, onClick = onClick)
 
 @Composable
 private fun SettingsWallpaperButton(onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         Modifier.sizeIn(minWidth = SettingsTouchTarget, minHeight = SettingsTouchTarget)
+            .clip(RoundedCornerShape(SettingsControlRadius))
             .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -486,7 +494,6 @@ private fun SettingsWallpaperButton(onClick: () -> Unit, content: @Composable ()
 internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
     val labelColor = if (dark) DarkOnSurfaceVariant else Accent
-    val fill = settingsValuePillFill()
     Row(
         Modifier.heightIn(min = SettingsControlHeight).settingsControlSurface()
             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -512,7 +519,7 @@ private fun SettingsChoices(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = SettingsTouchTarget).appHapticClickable { expanded = true },
+        Modifier.settingsRowClick { expanded = true },
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -545,7 +552,7 @@ private fun SettingsChoices(
                         trailingIcon = if (isSelected) {
                             { CompletionTick(tint = Ink) }
                         } else null,
-                        modifier = Modifier.semantics { this.selected = isSelected },
+                        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)).semantics { this.selected = isSelected },
                         onClick = {
                             expanded = false
                             choose(value)
@@ -579,6 +586,7 @@ private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: ()
             val current = style.ordinal == finish.roundToInt()
             Box(
                 Modifier.weight(1f).heightIn(min = SettingsTouchTarget)
+                    .clip(RoundedCornerShape(SettingsControlRadius))
                     .semantics { selected = current }
                     .appHapticClickable {
                         update(style.ordinal.toFloat())
@@ -1568,7 +1576,13 @@ private fun ProjectDetailScreen(
 
     LibraryBack(backLabel, back) {
         Box {
-            Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button, onClickLabel = "More options") { menu = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("•••", color = Muted, fontSize = 18.sp)
+            }
             ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (project.archivedAt == null) "Archive project" else "Restore project") }, onClick = {
                     vm.updateProject(project.copy(archivedAt = if (project.archivedAt == null) System.currentTimeMillis() else null))
@@ -1656,7 +1670,7 @@ private fun ProjectWorkRow(
     open: () -> Unit,
     focus: () -> Unit = open
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).appHapticClickable(onClick = open), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = open), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(18.dp).height(78.dp), contentAlignment = Alignment.TopCenter) {
             val borderColor = FBorder
             Canvas(Modifier.fillMaxSize()) {
@@ -1683,7 +1697,7 @@ private fun ProjectWorkRow(
 
 @Composable
 private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
-    Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(HomeControlRadius)) {
+    Surface(modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = action), color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
     }
 }
@@ -1718,7 +1732,13 @@ private fun TaskDetailScreen(
 
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
-            Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button, onClickLabel = "More options") { menu = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("•••", color = Muted, fontSize = 18.sp)
+            }
             ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (task.deletedAt != null) "Restore task" else "Archive task") }, onClick = {
                     if (task.deletedAt != null) vm.restoreTask(task.id) else vm.deleteTask(task.id)
@@ -1734,7 +1754,7 @@ private fun TaskDetailScreen(
             ItemIconTitle(task.emoji) { DayThreadHeading(task.taskName) }
             if (item.projectName != null && task.projectId != null) {
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable { visit("Project/${task.projectId}") },
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { visit("Project/${task.projectId}") },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1794,7 +1814,7 @@ private fun TaskDetailScreen(
         Caption("SMALL STEPS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
         Spacer(Modifier.height(8.dp))
         task.subtasks.forEach { subtask ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).appHapticClickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { vm.toggleSubtaskCompletion(task.id, subtask.id) }, verticalAlignment = Alignment.CenterVertically) {
                 TaskCheckboxMark(subtask.isDone)
                 Spacer(Modifier.width(8.dp))
                 Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
@@ -1810,7 +1830,7 @@ private fun TaskDetailScreen(
         Caption("LINKED NOTES · ${linked.size}")
         Spacer(Modifier.height(4.dp))
         linked.forEach { linkedNote ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 34.dp).appHapticClickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (linkedNote.note.isEncrypted) "Locked note" else linkedNote.note.title.ifBlank { "Untitled note" },
                     Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
                 Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
@@ -1865,7 +1885,7 @@ private fun NoteDetailScreen(
     LibraryBack("← BACK TO YOUR WORK", back) {
         Box {
             Icon(Icons.Outlined.MoreHoriz, contentDescription = "Note options",
-                tint = Muted, modifier = Modifier.size(44.dp).appHapticClickable { menu = true }.padding(8.dp))
+                tint = Muted, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { menu = true }.padding(8.dp))
             ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 HapticDropdownMenuItem(text = { Text(if (note.isEncrypted) "Remove note lock" else "Lock note") }, onClick = {
                     menu = false
@@ -1947,7 +1967,7 @@ private fun noteReadingFont(weight: FontWeight = FontWeight.Normal): FontFamily 
 @Composable
 private fun NoteDetailLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, open: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 46.dp).appHapticClickable(onClick = open).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = open).padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(icon, null, tint = Accent, modifier = Modifier.size(18.dp))

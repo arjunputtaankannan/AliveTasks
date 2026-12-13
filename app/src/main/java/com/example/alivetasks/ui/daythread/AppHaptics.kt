@@ -14,6 +14,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 
@@ -129,5 +131,9 @@ internal fun HapticIconButton(
 
 @Composable
 internal fun HapticDropdownMenuItem(text: @Composable () -> Unit, onClick: () -> Unit) {
-    DropdownMenuItem(text = text, onClick = rememberAppHapticAction(onClick))
+    DropdownMenuItem(
+        text = text,
+        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
+        onClick = rememberAppHapticAction(onClick)
+    )
 }
