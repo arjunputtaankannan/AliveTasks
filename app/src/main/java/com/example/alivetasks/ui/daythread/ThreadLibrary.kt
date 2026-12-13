@@ -1376,7 +1376,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
 }
 
 @Composable
-private fun taskFocusLabelCrowdsActions(
+internal fun taskFocusLabelCrowdsActions(
     availableWidth: androidx.compose.ui.unit.Dp,
     schedule: String?,
     hasDate: Boolean,
@@ -1428,7 +1428,7 @@ internal fun TaskFocusButton(iconOnly: Boolean, focus: () -> Unit) {
 }
 
 @Composable
-private fun TaskFocusPlayIcon(modifier: Modifier = Modifier) {
+internal fun TaskFocusPlayIcon(modifier: Modifier = Modifier) {
     val tint = Ink
     Canvas(modifier.size(TaskFocusIconSize)) {
         val triangle = Path().apply {

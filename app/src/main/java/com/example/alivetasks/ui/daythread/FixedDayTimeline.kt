@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +44,7 @@ private val CalendarHourLabelHeight = 22.dp
 private val CalendarHourMarker = CalendarHourLabelHeight / 2
 private val CalendarGutter = 52.dp
 private val CalendarRail = 20.dp
-private val CalendarBlockShape = RoundedCornerShape(8.dp)
+private val CalendarBlockShape = RoundedCornerShape(HomeControlRadius)
 private val GlassCalendarBlockRadius = 14.dp
 private val GlassCalendarBlockShape = RoundedCornerShape(GlassCalendarBlockRadius)
 
@@ -303,13 +302,14 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
         Row(Modifier.align(Alignment.TopEnd).height(CalendarTouchMinimum)) {
             if (!done && focus != null) {
                 Box(
-                    Modifier.width(32.dp).fillMaxHeight().appHapticClickable(onClick = focus),
+                    Modifier.width(32.dp).fillMaxHeight().clip(RoundedCornerShape(HomeControlRadius))
+                        .semantics { contentDescription = "Focus on ${task.taskName}" }
+                        .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = focus),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
                         contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.PlayArrow, "Focus on ${task.taskName}", tint = Ink,
-                            modifier = Modifier.size(20.dp))
+                        TaskFocusPlayIcon()
                     }
                 }
             }
@@ -344,7 +344,8 @@ private fun CalendarSelection(
             }
         } else {
             Text("+ Add · ${rangeLabel(range)}", Modifier.fillMaxHeight().align(Alignment.Center)
-                .appHapticClickable(onClick = onEdit).wrapContentHeight(), color = Ink, fontSize = 11.sp,
+                .clip(CalendarBlockShape).appHapticClickable(onClick = onEdit)
+                .padding(horizontal = 8.dp).wrapContentHeight(), color = Ink, fontSize = 11.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             CalendarResizeHandle("Drag start time", Modifier.align(Alignment.TopStart), Alignment.TopCenter, hourHeight, resizeStart)
             CalendarResizeHandle("Drag end time", Modifier.align(Alignment.BottomEnd), Alignment.BottomCenter, hourHeight, resizeEnd)

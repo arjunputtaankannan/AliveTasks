@@ -62,7 +62,8 @@ import kotlinx.coroutines.flow.collect
 @Composable
 private fun RitualSectionTitle(history: () -> Unit) {
     Row(
-        Modifier.appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
+        Modifier.clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
@@ -138,13 +139,13 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
         Spacer(Modifier.weight(1f))
         Text(
             if (swipingBackward) "← SWIPE" else "SWIPE →",
-            Modifier.padding(vertical = 8.dp)
+            Modifier.clip(RoundedCornerShape(HomeControlRadius))
                 .appHapticClickable(enabled = ritualScroll.maxValue > 0) {
                     scope.launch {
                         val direction = if (swipingBackward) -1f else 1f
                         ritualScroll.animateScrollBy(direction * with(density) { 122.dp.toPx() })
                     }
-                },
+                }.padding(vertical = 8.dp),
             color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily
         )
     }
@@ -159,7 +160,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val cardSize = if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
             val cardRadius = if (glass) 17.dp else 9.dp
             Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
-                .then(if (glass) Modifier.clip(RoundedCornerShape(cardRadius)) else Modifier)
+                .clip(RoundedCornerShape(cardRadius))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); toggle(habit) } }).padding(8.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
@@ -941,7 +942,8 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 Caption("${planned}m estimated")
                 Spacer(Modifier.weight(1f))
                 if (readOnly) Caption("${capacity}m capacity")
-                else Text("${capacity}m capacity · Edit ↗", Modifier.appHapticClickable { editing = "capacity" }.padding(vertical = 8.dp),
+                else Text("${capacity}m capacity · Edit ↗", Modifier.clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button) { editing = "capacity" }.padding(vertical = 8.dp),
                     color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
             }
             if (!moving && unestimated > 0) {
@@ -952,7 +954,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             }
             tasks.filter { !moving || it.task.status != "Done" }.forEach { row ->
                 val editable = !readOnly && row.task.status != "Done"
-                val rowAction = if (editable) Modifier.appHapticClickable {
+                val rowAction = if (editable) Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button) {
                     if (moving) { save(); dismiss(); move(row) } else editing = row.task.id
                 } else Modifier
                 Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),

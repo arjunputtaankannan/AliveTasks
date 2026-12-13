@@ -783,7 +783,8 @@ internal fun DayThreadScreen(
                                         val overBy = dayRows.sumOf { plan.estimateFor(it.task) ?: 0 } - plan.capacity
                                         if (overBy > 0) {
                                             Text("${overBy}m over budget",
-                                                Modifier.appHapticClickable { sheet = "Budget" }.padding(top = 4.dp),
+                                                Modifier.clip(RoundedCornerShape(HomeControlRadius))
+                                                    .appHapticClickable { sheet = "Budget" }.padding(top = 4.dp),
                                                 color = RailRed, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                                         }
                                     }
@@ -794,49 +795,62 @@ internal fun DayThreadScreen(
                             if (!allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, first ->
                                 val task = entry.task
-                                val linked = taskNotes[task.id].orEmpty()
-                                val focused = !isPast && timer.taskId == task.id
-                                val elapsed = timer.elapsed(now)
-                                ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.isNotEmpty(),
-                                    { changePriority(entry.task, it) },
-                                    { openTaskNotes(entry.task.id) },
-                                    { visit("Task/${entry.task.id}") }, { openTaskProject(entry) },
-                                    { visit("Energy/${entry.task.id}") }, { complete(entry) },
-                                    focusElapsed = if (focused) "%02d:%02d".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-                                    focusPaused = focused && timer.deadline == 0L,
-                                    railStartsAtDot = first,
-                                    pastTaskActions = if (isPast && task.status != "Done") {
-                                        {
-                                            PastTaskMoveActions(task, today, plan, mainViewModel, showFeedback)
-                                        }
-                                    } else null,
-                                    scheduleAction = if (task.status != "Done") {
-                                        {
-                                            val estimate = plan.estimateFor(task)
-                                            if (timelineMode && !isPast) {
-                                                TaskDurationHandle(task, estimate, showSchedule = false) { _, duration ->
-                                                    plan.allocate(task.id, duration)
-                                                }
-                                            } else {
-                                                val dateLabel = if (isPast) task.scheduleDateTimeLabel(LocalUse24HourTime.current) else null
-                                                ListScheduleButton(task, selectedDay, estimate, emptyLabel = dateLabel) { date, endDate, start, end, repeat ->
-                                                    mainViewModel.setDayThreadSchedule(task.id, date.toString(),
-                                                        start?.toString(), end?.toString(), endDate.toString(), repeat) { saved ->
-                                                        if (saved) {
-                                                            if (start != null && end != null && date == endDate) {
-                                                                val targetPlan = if (date == selectedDay) plan else DayPlan(prefs, date)
-                                                                targetPlan.allocate(task.id, java.time.Duration.between(start, end).toMinutes().toInt())
-                                                            } else if (estimate != null && date != selectedDay) {
-                                                                DayPlan(prefs, date).allocate(task.id, estimate)
-                                                            }
-                                                            showFeedback("Schedule updated")
-                                                        } else showFeedback("Couldn’t update the task time")
+                                val estimate = plan.estimateFor(task)
+                                val open = { visit("Task/${task.id}") }
+                                val toggleTask = { complete(entry) }
+                                fun saveSchedule(date: LocalDate, endDate: LocalDate, start: LocalTime?, end: LocalTime?, repeat: String) {
+                                    mainViewModel.setDayThreadSchedule(task.id, date.toString(),
+                                        start?.toString(), end?.toString(), endDate.toString(), repeat) { saved ->
+                                        if (saved) {
+                                            if (start != null && end != null && date == endDate) {
+                                                plan.forDate(date).allocate(task.id, java.time.Duration.between(start, end).toMinutes().toInt())
+                                            } else if (estimate != null && date != selectedDay) {
+                                                plan.forDate(date).allocate(task.id, estimate)
+                                            }
+                                            showFeedback("Schedule updated")
+                                        } else showFeedback("Couldn’t update the task time")
+                                    }
+                                }
+                                if (isPast && task.status != "Done") {
+                                    val scheduleLabel = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
+                                        ?: shortDate(selectedDay.toString())
+                                    ListScheduleButton(
+                                        task, selectedDay, estimate,
+                                        trigger = { editSchedule ->
+                                            PastOpenTaskEntry(
+                                                task, scheduleLabel, first,
+                                                onPriorityChange = { changePriority(task, it) },
+                                                open = open, toggle = toggleTask, editSchedule = editSchedule
+                                            ) {
+                                                PastTaskMoveActions(task, today, plan, mainViewModel, showFeedback, editSchedule)
+                                            }
+                                        },
+                                        onSave = ::saveSchedule
+                                    )
+                                } else {
+                                    val focused = !isPast && timer.taskId == task.id
+                                    val elapsed = timer.elapsed(now)
+                                    ThreadRow(entry, plan.estimateOrNull(task.id), !taskNotes[task.id].isNullOrEmpty(),
+                                        { changePriority(task, it) },
+                                        { openTaskNotes(task.id) },
+                                        open, { openTaskProject(entry) },
+                                        { visit("Energy/${task.id}") }, toggleTask,
+                                        focusElapsed = if (focused) "%02d:%02d".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
+                                        focusPaused = focused && timer.deadline == 0L,
+                                        railStartsAtDot = first,
+                                        scheduleAction = if (task.status != "Done") {
+                                            {
+                                                if (timelineMode) {
+                                                    TaskDurationHandle(task, estimate, showSchedule = false) { _, duration ->
+                                                        plan.allocate(task.id, duration)
                                                     }
+                                                } else {
+                                                    ListScheduleButton(task, selectedDay, estimate, onSave = ::saveSchedule)
                                                 }
                                             }
-                                        }
-                                    } else null
-                                )
+                                        } else null
+                                    )
+                                }
                             }
                             if (timelineMode) item {
                                 FixedDayTimeline(
@@ -1234,8 +1248,8 @@ private fun DayToolbarAction(
     onClick: () -> Unit
 ) {
     Box(
-        Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(9.dp))
-            .appHapticClickable(onClick = onClick),
+        Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         val pulseModifier = if (pulse) {

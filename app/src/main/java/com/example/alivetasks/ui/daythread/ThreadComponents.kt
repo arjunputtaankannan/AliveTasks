@@ -19,8 +19,9 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.DarkOnPrimaryContainer
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.R
 import kotlinx.coroutines.delay
@@ -164,8 +167,8 @@ internal fun DayThreadHeading(value: String) = Text(
 @Composable
 internal fun Command(label: String, primary: Boolean = false, action: () -> Unit) {
     Surface(
-        modifier = Modifier.appHapticClickable(onClick = action),
-        color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(8.dp)
+        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button, onClick = action),
+        color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(HomeControlRadius)
     ) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
@@ -199,15 +202,61 @@ internal fun DoneTrailEntry(
     toggle: () -> Unit
 ) {
     val task = entry.task
+    TrailTaskEntry(task, first = false, open, toggle,
+        priority = { PriorityText(task.priority) },
+        schedule = {
+            Spacer(Modifier.weight(1f))
+            Caption(listOfNotNull(time, estimate?.let { "${it}m" }).joinToString(" · "))
+        },
+        links = { TaskLinks(entry, hasNote, project, notes, showAddActions = false) }
+    )
+}
+
+@Composable
+internal fun PastOpenTaskEntry(
+    task: Task,
+    scheduleLabel: String,
+    first: Boolean,
+    onPriorityChange: (String) -> Unit,
+    open: () -> Unit,
+    toggle: () -> Unit,
+    editSchedule: () -> Unit,
+    links: @Composable () -> Unit
+) {
+    TrailTaskEntry(task, first, open, toggle,
+        priority = { HomePriorityDropdown(task.priority, onPriorityChange) },
+        schedule = {
+            Box(
+                Modifier.weight(1f).heightIn(min = HomePriorityHeight).clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = editSchedule),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Text(scheduleLabel, color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp,
+                    lineHeight = 14.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        },
+        links = links
+    )
+}
+
+@Composable
+private fun TrailTaskEntry(
+    task: Task,
+    first: Boolean,
+    open: () -> Unit,
+    toggle: () -> Unit,
+    priority: @Composable () -> Unit,
+    schedule: @Composable RowScope.() -> Unit,
+    links: @Composable () -> Unit
+) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        TaskRail(taskPriorityColor(task.priority), first = false)
+        TaskRail(taskPriorityColor(task.priority), first)
         val inset = if (LocalHomeGlass.current) 8.dp else 0.dp
         Column(Modifier.weight(1f).padding(start = 12.dp + inset, end = inset, bottom = 8.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PriorityText(task.priority)
-                Spacer(Modifier.weight(1f))
-                Caption(listOfNotNull(time, estimate?.let { "${it}m" }).joinToString(" · "))
+                priority()
+                schedule()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
@@ -218,7 +267,7 @@ internal fun DoneTrailEntry(
                 }
                 TaskCompletionCheckbox(task, onToggle = toggle)
             }
-            TaskLinks(entry, hasNote, project, notes, showAddActions = false)
+            links()
         }
     }
 }
@@ -240,7 +289,7 @@ private fun TaskLinks(
         }
         // Keep the project column aligned even when a completed task has no note.
         Box(Modifier.width(80.dp), contentAlignment = Alignment.CenterEnd) {
-            if (showAddActions || hasNote) TaskActionLink(if (hasNote) "Open note" else "Add a note", notes)
+            if (showAddActions || hasNote) TaskActionLink(if (hasNote) "Open note" else "Add a note", onClick = notes)
         }
     }
 }
@@ -249,7 +298,7 @@ private fun TaskLinks(
 private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) {
     val name = entry.projectName
     if (entry.task.projectId == null || name.isNullOrBlank()) {
-        TaskActionLink("Assign project", onClick)
+        TaskActionLink("Assign project", onClick = onClick)
         return
     }
     val color = Accent
@@ -266,16 +315,25 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) 
 }
 
 @Composable
-private fun TaskActionLink(label: String, onClick: () -> Unit) {
-    val color = Accent
-    Row(
+internal fun TaskActionLink(
+    label: String,
+    primary: Boolean = false,
+    tint: Color = Color.Unspecified,
+    onClick: () -> Unit
+) {
+    val color = when {
+        tint != Color.Unspecified -> tint
+        !primary -> Accent
+        LocalDarkAppearance.current -> DarkOnPrimaryContainer
+        else -> ActionNavy
+    }
+    Box(
         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        contentAlignment = Alignment.Center
     ) {
-        Text(label, Modifier.weight(1f, fill = false), color = color, fontFamily = ManropeFamily, fontSize = 12.sp)
-        Icon(Icons.Outlined.ArrowOutward, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text("$label\u00a0↗", color = color, fontFamily = ManropeFamily, fontSize = 12.sp,
+            fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, lineHeight = 16.sp)
     }
 }
 
@@ -328,14 +386,11 @@ internal fun ThreadRow(
     railStartsAtDot: Boolean,
     focusElapsed: String?,
     focusPaused: Boolean,
-    pastTaskActions: (@Composable () -> Unit)?,
     scheduleAction: (@Composable () -> Unit)?
 ) {
     val task = item.task
     val done = task.status == "Done"
     val glass = LocalHomeGlass.current
-    val configuration = LocalConfiguration.current
-    val compact = configuration.screenWidthDp < 380 || configuration.fontScale > 1.1f
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         TaskRail(taskPriorityColor(task.priority), railStartsAtDot, checked = done)
         val panel = if (glass) Modifier.dayHomeGlass(14.dp, Tile).padding(horizontal = 8.dp) else Modifier
@@ -355,20 +410,27 @@ internal fun ThreadRow(
                     fontWeight = if (glass) FontWeight.SemiBold else FontWeight.Medium,
                     fontSize = 24.sp, lineHeight = 28.sp)
             }
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            var controlsWidth by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            val iconOnlyFocus = !done && focusElapsed == null &&
+                controlsWidth > 0 && taskFocusLabelCrowdsActions(
+                    with(density) { controlsWidth.toDp() } - 20.dp, taskScheduleLabel(task, estimate),
+                    hasDate = true, hasScheduleActions = false, unassigned = false
+                )
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).onSizeChanged { controlsWidth = it.width },
+                verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).padding(end = 8.dp), contentAlignment = Alignment.CenterStart) {
                     if (scheduleAction != null) scheduleAction()
                     else BodyCaption(taskScheduleLabel(task, estimate))
                 }
                 if (focusElapsed != null) {
                     TaskQueueAction(if (focusPaused) "Resume" else "Pause", onClick = focus)
-                } else if (!done && pastTaskActions == null) {
-                    TaskFocusButton(iconOnly = compact, focus = focus)
+                } else if (!done) {
+                    TaskFocusButton(iconOnly = iconOnlyFocus, focus = focus)
                 }
                 TaskCompletionCheckbox(task, onToggle = toggle)
             }
-            if (pastTaskActions != null) pastTaskActions()
-            else TaskLinks(item, hasNote, project, notes, showAddActions = !done)
+            TaskLinks(item, hasNote, project, notes, showAddActions = !done)
         }
     }
 }
@@ -466,7 +528,8 @@ internal fun ThreadIcon(label: String, icon: ImageVector, action: () -> Unit) {
 @Composable
 internal fun ThreadIconCompact(label: String, icon: ImageVector, action: () -> Unit) {
     Box(
-        Modifier.size(48.dp).appHapticClickable(onClick = action),
+        Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(role = Role.Button, onClick = action),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = label, tint = Ink, modifier = Modifier.size(18.dp))

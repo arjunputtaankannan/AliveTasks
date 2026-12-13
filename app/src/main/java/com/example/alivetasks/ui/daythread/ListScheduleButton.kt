@@ -1,6 +1,5 @@
 package com.example.alivetasks.ui.daythread
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -13,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
@@ -63,14 +63,16 @@ internal fun ListScheduleButton(
                 onClickLabel = "Edit schedule", onClick = openSchedule),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            Modifier.heightIn(min = LibraryButtonHeight).background(Tile, RoundedCornerShape(HomeControlRadius))
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(Icons.Outlined.Schedule, "Edit schedule", tint = Accent, modifier = Modifier.size(17.dp))
-            Text(emptyLabel ?: taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp)
+        ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+            Row(
+                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(Icons.Outlined.Schedule, null, tint = Accent, modifier = Modifier.size(17.dp))
+                Text(emptyLabel ?: taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 

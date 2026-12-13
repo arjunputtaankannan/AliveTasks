@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -268,9 +269,10 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
         )
     }
     val scheduleLabel = if (showSchedule) taskScheduleLabel(task, estimate) else null
-    Surface(color = Tile, shape = RoundedCornerShape(9.dp)) {
-        Row(
-            Modifier.then(if (showSchedule) Modifier else Modifier.pointerInput(task.id, duration, maxDuration) {
+    Box(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(HomeControlRadius))
+            .then(if (showSchedule) Modifier else Modifier.pointerInput(task.id, duration, maxDuration) {
                 var dy = 0f
                 detectVerticalDragGestures(
                     onDragStart = { dy = 0f; resizing = true },
@@ -285,18 +287,22 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
                     dy += delta
                     preview = (duration + (dy / 24.dp.toPx()).roundToInt() * 15).coerceIn(MinTaskDuration, maxDuration)
                 }
-            }).heightIn(min = if (showSchedule) 48.dp else TaskActionHeight)
-                .semantics { contentDescription = if (scheduleLabel != null) "Edit schedule, $scheduleLabel" else if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
+            }).semantics { contentDescription = if (scheduleLabel != null) "Edit schedule, $scheduleLabel" else if (hasDuration || resizing) "Task duration, $preview minutes" else "Set task duration" }
                 .appHapticClickable(role = Role.Button) {
                     startInput = start?.toString().orEmpty()
                     minutes = if (hasDuration) duration.toString() else ""
                     editing = true
-                }
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(if (showSchedule) Icons.Outlined.Schedule else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
-            Text(scheduleLabel ?: if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
+                },
+        contentAlignment = Alignment.Center
+    ) {
+        ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+            Row(
+                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(if (showSchedule) Icons.Outlined.Schedule else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
+                Text(scheduleLabel ?: if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
+            }
         }
     }
 }

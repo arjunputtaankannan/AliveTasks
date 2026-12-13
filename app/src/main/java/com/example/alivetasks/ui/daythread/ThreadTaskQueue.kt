@@ -93,10 +93,20 @@ internal fun PastTaskMoveActions(
     today: LocalDate,
     plan: DayPlan,
     vm: MainViewModel,
-    feedback: (String) -> Unit
+    feedback: (String) -> Unit,
+    chooseDate: () -> Unit
 ) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TaskQueueAction("Move to today", primary = true) {
+    val secondaryTint = if (LocalHomeGlass.current && com.example.alivetasks.ui.theme.LocalDarkAppearance.current) {
+        Ink.copy(alpha = .74f)
+    } else Muted
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TaskActionLink("Choose a date", tint = secondaryTint, onClick = chooseDate)
+        TaskActionLink("Move to Inbox", tint = secondaryTint) {
+            vm.setDayThreadSchedule(task.id, null, null, null) { saved ->
+                feedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
+            }
+        }
+        TaskActionLink("Move to today", primary = true) {
             val startDate = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val span = if (startDate != null && endDate != null) {
@@ -107,11 +117,6 @@ internal fun PastTaskMoveActions(
             ) { saved ->
                 if (saved) plan.estimateFor(task)?.let { plan.forDate(today).allocate(task.id, it) }
                 feedback(if (saved) "Moved to today" else "Couldn’t move task to today")
-            }
-        }
-        TaskQueueAction("Move to Inbox") {
-            vm.setDayThreadSchedule(task.id, null, null, null) { saved ->
-                feedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
             }
         }
     }
