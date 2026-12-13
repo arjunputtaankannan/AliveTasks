@@ -67,7 +67,7 @@ internal fun TaskCaptureSheet(
     var startTime by rememberSaveable { mutableStateOf<String?>(null) }
     var endTime by rememberSaveable { mutableStateOf<String?>(null) }
     var recurrence by rememberSaveable { mutableStateOf<String?>(null) }
-    var priority by rememberSaveable { mutableStateOf("Medium") }
+    var priority by rememberSaveable { mutableStateOf(Task.NO_PRIORITY) }
     var projectId by rememberSaveable { mutableStateOf<String?>(null) }
     var priorityMenu by remember { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
@@ -126,7 +126,7 @@ internal fun TaskCaptureSheet(
                     },
                     enabled = !saving
                 )
-                if (priority != "Medium") Caption("$priority priority")
+                PriorityText(priority)
             }
             if (saveFailed) Text("Couldn’t save the task. Try again.", color = RailRed, fontSize = 13.sp)
             if (title.isBlank() && !saving) {
@@ -152,14 +152,12 @@ internal fun TaskCaptureSheet(
                 }
                 Box {
                     HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
-                        Icon(Icons.Outlined.Flag, "Task priority", tint = if (priority == "Medium") Muted else Accent)
+                        Icon(Icons.Outlined.Flag, "Task priority", tint = taskPriorityColor(priority))
                     }
                     if (priorityMenu) AbovePriorityMenu(dismiss = { priorityMenu = false }) {
-                        listOf("Low", "Medium", "High").forEach { option ->
-                            HapticDropdownMenuItem(text = { Text("$option priority") }, onClick = {
-                                priority = option
-                                priorityMenu = false
-                            })
+                        PriorityOptions(priority) { option ->
+                            priority = option
+                            priorityMenu = false
                         }
                     }
                 }

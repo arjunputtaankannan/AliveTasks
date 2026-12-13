@@ -662,7 +662,7 @@ class MainViewModel @Inject constructor(
                 startDate = startDate,
                 endDate = endDate,
                 projectId = projectId,
-                priority = priority ?: "Medium",
+                priority = priority?.takeIf { it.isNotBlank() } ?: Task.NO_PRIORITY,
                 subtasksJson = subtasksJson,
                 reminderTimeMillis = reminderTimeMillis,
                 reminderMode = reminderMode,
@@ -821,6 +821,10 @@ class MainViewModel @Inject constructor(
 
     fun linkNoteToTask(noteId: String, taskId: String, onSaved: (Boolean) -> Unit) {
         saveTask(onSaved) { appRepository.linkNoteToTask(noteId, taskId) }
+    }
+
+    fun setTaskPriority(taskId: String, priority: String, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) { appRepository.setTaskPriority(taskId, priority) }
     }
 
     fun setTaskProject(taskId: String, projectId: String?, onSaved: ((Boolean) -> Unit)? = null) {

@@ -57,14 +57,21 @@ internal fun ListScheduleButton(
         editing = true
     }
     if (trigger != null) trigger(openSchedule)
-    else Row(
-        Modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(HomeControlRadius)).background(Tile)
-            .appHapticClickable(enabled = enabled, onClick = openSchedule).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    else Box(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button,
+                onClickLabel = "Edit schedule", onClick = openSchedule),
+        contentAlignment = Alignment.Center
     ) {
-        Icon(Icons.Outlined.Schedule, "Edit schedule", tint = Accent, modifier = Modifier.size(17.dp))
-        Text(emptyLabel ?: taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp)
+        Row(
+            Modifier.heightIn(min = LibraryButtonHeight).background(Tile, RoundedCornerShape(HomeControlRadius))
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(Icons.Outlined.Schedule, "Edit schedule", tint = Accent, modifier = Modifier.size(17.dp))
+            Text(emptyLabel ?: taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp)
+        }
     }
 
     if (timeField != null) {

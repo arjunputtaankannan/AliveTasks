@@ -209,7 +209,7 @@ class DataBackupManager @Inject constructor(
                         emoji = obj.optString("emoji").ifBlank { null },
                         taskDescription = obj.optString("taskDescription").ifBlank { null },
                         status = obj.optString("status", "Not started"),
-                        priority = obj.optString("priority", "Medium"),
+                        priority = obj.optString("priority", Task.NO_PRIORITY).ifBlank { Task.NO_PRIORITY },
                         dueStartDate = obj.optString("dueStartDate").ifBlank { null },
                         dueEndDate = obj.optString("dueEndDate").ifBlank { null },
                         projectId = obj.optString("projectId").ifBlank { null },

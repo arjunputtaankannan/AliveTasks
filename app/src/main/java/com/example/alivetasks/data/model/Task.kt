@@ -27,7 +27,7 @@ data class Task(
     val taskName: String,
     val taskDescription: String? = null,
     val status: String = "Not started", // "Not started", "In progress", "Done"
-    val priority: String = "Medium", // "Low", "Medium", "High"
+    val priority: String = NO_PRIORITY,
     val dueStartDate: String? = null,
     val dueEndDate: String? = null,
     val projectId: String? = null,
@@ -45,6 +45,10 @@ data class Task(
     val completedAt: Long? = null,
     val emoji: String? = null
 ) {
+    companion object {
+        const val NO_PRIORITY = "No priority"
+    }
+
     val subtasks: List<Subtask>
         get() = SubtaskHelper.parseJson(subtasksJson)
 

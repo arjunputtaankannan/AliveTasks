@@ -148,12 +148,11 @@ internal fun DayThreadScreen(
     val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
     val dayRows = remember(tasks, selectedDay, plan.order) {
         val dayText = selectedDay.toString()
-        val ranks = plan.order.withIndex().associate { it.value to it.index }
         tasks.filter { item ->
             val start = item.task.dueStartDate
             val end = item.task.dueEndDate ?: start
             !start.isNullOrBlank() && start <= dayText && !end.isNullOrBlank() && dayText <= end
-        }.sortedWith(compareBy({ ranks[it.task.id] ?: Int.MAX_VALUE }, { it.task.startTime ?: "24:00" }))
+        }.sortedWith(dayTaskOrder(plan.order))
     }
     val pending = dayRows.filter { it.task.status != "Done" }
     val overdue = remember(tasks, today) { tasks.filter { it.task.isOverdueOn(today.toString()) } }
@@ -165,7 +164,7 @@ internal fun DayThreadScreen(
             else (item.task.completedAt ?: plan.completedAt(item.task.id).takeIf { it > 0 })?.let { completedAt ->
                 java.time.Instant.ofEpochMilli(completedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == selectedDay
             } ?: (item.task.id in scheduled)
-        }.sortedBy { it.task.completedAt ?: plan.completedAt(it.task.id) }
+        }.sortedWith(unprioritizedLast.thenBy { it.task.completedAt ?: plan.completedAt(it.task.id) })
     }
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
@@ -379,6 +378,11 @@ internal fun DayThreadScreen(
     val taskNotes = remember(notes.notes) {
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
+    }
+    fun changePriority(task: Task, priority: String) {
+        mainViewModel.setTaskPriority(task.id, priority) { saved ->
+            if (!saved) showFeedback("Couldn’t update priority. Try again.")
+        }
     }
     fun openTaskNotes(taskId: String) {
         val singleNote = taskNotes[taskId]?.singleOrNull()
@@ -797,6 +801,7 @@ internal fun DayThreadScreen(
                                 val focused = !isPast && timer.taskId == entry.task.id
                                 val elapsed = timer.elapsed(now)
                                 ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.isNotEmpty(),
+                                    { changePriority(entry.task, it) },
                                     { openTaskNotes(entry.task.id) },
                                     { visit("Task/${entry.task.id}") }, { openTaskProject(entry) },
                                     { visit("Energy/${entry.task.id}") }, { complete(entry) },

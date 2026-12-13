@@ -417,7 +417,7 @@ class AppRepository @Inject constructor(
         startDate: String? = null,
         endDate: String? = null,
         projectId: String? = null,
-        priority: String = "Medium",
+        priority: String = Task.NO_PRIORITY,
         subtasksJson: String? = null,
         reminderTimeMillis: Long? = null,
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
@@ -503,7 +503,7 @@ class AppRepository @Inject constructor(
             taskName = name,
             taskDescription = description,
             status = status,
-            priority = priority ?: "Medium",
+            priority = priority ?: existing.priority,
             dueStartDate = startDate,
             dueEndDate = endDate,
             projectId = projectId,
@@ -538,7 +538,7 @@ class AppRepository @Inject constructor(
                 context = context,
                 taskId = taskId,
                 taskTitle = name,
-                priority = priority ?: "Medium",
+                priority = updated.priority,
                 projectName = projectName,
                 description = description,
                 type = "TASK",
@@ -576,6 +576,11 @@ class AppRepository @Inject constructor(
         if (note.taskId != taskId && (0 until links.length()).none { links.optString(it) == taskId }) {
             noteDao.updateNote(note.copy(taskIdsJson = links.put(taskId).toString()))
         }
+    }
+
+    suspend fun setTaskPriority(taskId: String, priority: String) = withContext(Dispatchers.IO) {
+        check(taskDao.updatePriority(taskId, priority) == 1) { "Task no longer available" }
+        notifyWidgetsDataChanged()
     }
 
     suspend fun setTaskProject(taskId: String, projectId: String?) = withContext(Dispatchers.IO) {

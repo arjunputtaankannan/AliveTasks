@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -92,7 +91,7 @@ private fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable 
 
 @Composable
 internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
-    Surface(modifier, color = Tile, shape = RoundedCornerShape(6.dp)) {
+    Surface(modifier, color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -106,16 +105,14 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
     }
 }
 
-private val TasksControlRadius = 12.dp
 private val TaskFocusIconSize = 20.dp
-internal val TasksTabRadius = 8.dp
 internal val TasksActionVerticalPadding = 8.dp
 
 @Composable
 internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolean = false, choose: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grouped) 8.dp else 4.dp)) {
         values.forEach { value ->
-            val shape = RoundedCornerShape(if (grouped) TasksTabRadius else 5.dp)
+            val shape = RoundedCornerShape(HomeControlRadius)
             Box(
                 Modifier.weight(1f).height(if (grouped) 48.dp else 40.dp)
                     .clip(shape).appHapticClickable { choose(value) },
@@ -136,7 +133,7 @@ internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolea
 
 @Composable
 internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
-    Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = ActionFill, shape = RoundedCornerShape(6.dp)) {
+    Surface(modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = action), color = ActionFill, shape = RoundedCornerShape(HomeControlRadius)) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 13.sp)
         }
@@ -145,7 +142,7 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
 
 @Composable
 private fun LibrarySearchPrompt(onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(6.dp)) {
+    Surface(Modifier.fillMaxWidth().height(48.dp).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -943,7 +940,7 @@ private fun CollectionTabs(kind: String, filters: CollectionFilter) {
     val extraTabs = if (kind == "All tasks") listOf("Open", "Done", "Archived") else listOf("Archived")
     val selected = filters.selection
     var expanded by remember { mutableStateOf(false) }
-    ThreadGlassPanel(TasksControlRadius, horizontalEdgeHighlights = true) {
+    ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -957,13 +954,13 @@ private fun CollectionTabs(kind: String, filters: CollectionFilter) {
                 Box(
                     Modifier.width(if (active) 88.dp else 48.dp).height(48.dp)
                         .semantics { stateDescription = if (active) selected else "" }
-                        .clip(RoundedCornerShape(TasksTabRadius))
+                        .clip(RoundedCornerShape(HomeControlRadius))
                         .appHapticClickable(role = Role.Button) { expanded = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
                         Modifier.fillMaxWidth().height(40.dp)
-                            .then(if (active) Modifier.background(ActionFill, RoundedCornerShape(TasksTabRadius)) else Modifier)
+                            .then(if (active) Modifier.background(ActionFill, RoundedCornerShape(HomeControlRadius)) else Modifier)
                             .padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
@@ -994,7 +991,7 @@ private fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggle
     Row(
         Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)
             .semantics { heading(); stateDescription = if (expanded) "Expanded" else "Collapsed" }
-            .clip(RoundedCornerShape(TasksTabRadius))
+            .clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = toggle)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1012,13 +1009,6 @@ private val TaskGroupDateFormat = DateTimeFormatter.ofPattern("MMM d, uuuu")
 
 internal enum class TaskGroup(val label: String) {
     None("None"), Date("Date"), Project("Project"), Priority("Priority"), Status("Status")
-}
-
-private fun priorityGroupRank(priority: String) = when (priority.lowercase()) {
-    "high" -> 0
-    "medium" -> 1
-    "low" -> 2
-    else -> 3
 }
 
 @Composable
@@ -1071,10 +1061,10 @@ private fun CollectionViewMenu(
         ?: noteOptions.firstOrNull { it.note.id == filters.taskNote }?.let(noteTitle)
         ?: "Linked note"
     Box {
-        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(TasksControlRadius))
+        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button) { page = "View" },
             contentAlignment = Alignment.CenterStart) {
-            ThreadGlassPanel(TasksControlRadius, horizontalEdgeHighlights = true) {
+            ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
                 Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1093,7 +1083,7 @@ private fun CollectionViewMenu(
         ) {
             if (page != null && page != "View") {
                 DropdownMenuItem(
-                    modifier = Modifier.clip(RoundedCornerShape(TasksTabRadius)),
+                    modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
                     text = { Text(page.orEmpty(), color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold) },
                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Sort & filter", tint = Ink) },
                     onClick = rememberAppHapticAction { page = "View" }
@@ -1127,7 +1117,7 @@ private fun CollectionViewMenu(
                     }
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(TasksTabRadius))
+                            .clip(RoundedCornerShape(HomeControlRadius))
                             .toggleable(collapseTaskGroupsByDefault, role = Role.Checkbox, onValueChange = { toggleDefault() })
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1144,7 +1134,8 @@ private fun CollectionViewMenu(
                         page = null
                     }
                 }
-                "Priority" -> (listOf(null to "All priorities") + listOf("High", "Medium", "Low").map { it to it })
+                "Priority" -> (listOf(null to "All priorities") + TaskPriorityOptions
+                    .filter { isTasks || it != Task.NO_PRIORITY }.map { it to it })
                     .forEach { (priority, label) ->
                         TaskViewMenuOption(label, selected = priority == filters.taskPriority) {
                             filters.taskPriority = priority
@@ -1231,7 +1222,7 @@ private fun TasksMenuHeading(label: String, divider: Boolean = false) {
 @Composable
 private fun TasksMenuLink(label: String, value: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
-        modifier = Modifier.clip(RoundedCornerShape(TasksTabRadius)),
+        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
@@ -1259,7 +1250,7 @@ private fun TasksMenuLink(label: String, value: String? = null, onClick: () -> U
 @Composable
 private fun TaskViewMenuOption(label: String, selected: Boolean = false, detail: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
-        modifier = Modifier.clip(RoundedCornerShape(TasksTabRadius)),
+        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
         text = {
             Column(Modifier.padding(vertical = if (detail == null) 0.dp else 6.dp)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily)
@@ -1311,13 +1302,13 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     Column(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(TasksTabRadius))
+                .clip(RoundedCornerShape(HomeControlRadius))
                 .appHapticClickable(role = Role.Button, onClick = open)
                 .padding(vertical = 8.dp)
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                TaskPriorityLabel(task.priority)
+                PriorityText(task.priority)
                 if (queueStatus != null) {
                     Text(queueStatus, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
@@ -1343,12 +1334,12 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                             Box(
                                 Modifier.weight(1f, fill = false).then(
                                     if (archived) Modifier else Modifier.heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(TasksTabRadius))
+                                        .clip(RoundedCornerShape(HomeControlRadius))
                                         .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = edit)
                                 ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
+                                ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
                                     Text(
                                         schedule, Modifier.padding(8.dp), color = Muted, fontFamily = ManropeFamily,
                                         fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -1369,7 +1360,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 }
                 if (archived) {
                     Box(
-                        Modifier.size(48.dp).clip(RoundedCornerShape(TasksTabRadius))
+                        Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
                             .appHapticClickable(role = Role.Button, onClick = open),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1413,7 +1404,8 @@ private fun taskFocusLabelCrowdsActions(
 }
 
 @Composable
-internal fun TaskFocusButton(iconOnly: Boolean, focus: () -> Unit, radius: Dp = TasksTabRadius) {
+internal fun TaskFocusButton(iconOnly: Boolean, focus: () -> Unit) {
+    val radius = HomeControlRadius
     Box(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(radius))
@@ -1528,7 +1520,7 @@ private fun CollectionEntryRow(
     Column(Modifier.fillMaxWidth()) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(TasksTabRadius))
+                .clip(RoundedCornerShape(HomeControlRadius))
                 .appHapticClickable(role = Role.Button, onClickLabel = openLabel, onClick = open)
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1689,7 +1681,7 @@ private fun ProjectWorkRow(
 
 @Composable
 private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
-    Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(6.dp)) {
+    Surface(modifier.height(48.dp).appHapticClickable(onClick = action), color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
     }
 }
@@ -1704,15 +1696,11 @@ private fun TaskDetailScreen(
     val order = plan.order
     val essentialId = remember(tasks, order, today) {
         val date = today.toString()
-        val ranks = order.withIndex().associate { (rank, id) -> id to rank }
         tasks.asSequence().filter { candidate ->
             candidate.task.status != "Done" && candidate.task.dueStartDate?.let { start ->
                 start <= date && date <= (candidate.task.dueEndDate ?: start)
             } == true
-        }.minWithOrNull(compareBy(
-            { ranks[it.task.id] ?: Int.MAX_VALUE },
-            { it.task.startTime ?: "24:00" }
-        ))?.task?.id
+        }.minWithOrNull(dayTaskOrder(order))?.task?.id
     }
     val isEssential = essentialId == task.id
     val use24HourTime = LocalUse24HourTime.current
@@ -2240,7 +2228,7 @@ private fun TaskDraftScreen(
     var description by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskDescription.orEmpty()) }
     var date by rememberSaveable(original?.id, initialDate) { mutableStateOf(initialDate ?: original?.dueStartDate) }
     var projectId by rememberSaveable(original?.id, initialProjectId) { mutableStateOf(initialProjectId) }
-    var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: "Medium") }
+    var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: Task.NO_PRIORITY) }
     var endDate by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.dueEndDate) }
     var startTime by rememberSaveable(original?.id) { mutableStateOf(original?.startTime) }
     var endTime by rememberSaveable(original?.id) { mutableStateOf(original?.endTime) }
@@ -2307,7 +2295,11 @@ private fun TaskDraftScreen(
         }
     }
     Caption("PRIORITY")
-    CommandStrip { listOf("Low", "Medium", "High").forEach { value -> Command(value, priority == value) { priority = value } } }
+    CommandStrip {
+        TaskPriorityOptions.forEach { value ->
+            Command(value, priority.equals(value, ignoreCase = true)) { priority = value }
+        }
+    }
     if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (saveFailed) Text("Couldn’t save the task. Your draft is still here.", color = RailRed)
     if (!saving) Command(if (saveFailed) "Retry save" else "Save task", true) {
