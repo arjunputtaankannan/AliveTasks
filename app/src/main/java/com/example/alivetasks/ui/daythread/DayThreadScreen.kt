@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
@@ -421,8 +422,8 @@ internal fun DayThreadScreen(
         Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
         HomeWallpaper(image, glassTheme)
         state.SaveableStateProvider(screen) {
-            val openDatePicker = LocalThemedDatePicker.current
-            val openDoneTrailDatePicker = LocalDoneTrailDatePicker.current
+            val openMarkedDatePicker = LocalMarkedDatePicker.current
+            var showCompletedTasks by rememberSaveable(selectedDayText) { mutableStateOf(true) }
             val filters = when (kind) {
                 "Projects" -> projectFilters
                 "Notes" -> noteFilters
@@ -532,7 +533,7 @@ internal fun DayThreadScreen(
                         "All tasks", "Projects", "Notes" -> 8.dp
                         else -> 10.dp
                     })) {
-                    if (kind !in setOf("Day thread", "Done Trail", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
+                    if (kind !in setOf("Day thread", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
                         item {
                             ThemedBackButton(
                                 "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
@@ -574,7 +575,6 @@ internal fun DayThreadScreen(
                             } else emptyList()
                             val done = if (isPast) historicalIds.size else dayRows.size - pending.size
                             val total = if (isPast) historicalRows.size else dayRows.size
-                            val trailCount = completed.size
                             val allComplete = !isPast && dayRows.isNotEmpty() && pending.isEmpty()
                             val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
                             val heading = when {
@@ -592,7 +592,18 @@ internal fun DayThreadScreen(
                                     val headerChipShape = RoundedCornerShape(headerRadius)
                                     Row(
                                         Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
-                                            .appHapticClickable { openDatePicker(selectedDay) { selectedDayText = it.toString() } }
+                                            .appHapticClickable {
+                                                val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                                                    val task = entry.task
+                                                    if (task.status != "Done") return@mapNotNullTo null
+                                                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
+                                                        java.time.Instant.ofEpochMilli(it)
+                                                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                                    } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                                }
+                                                if (completed.isNotEmpty()) markedDays.add(selectedDay)
+                                                openMarkedDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
+                                            }
                                             .padding(horizontal = 8.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -641,9 +652,6 @@ internal fun DayThreadScreen(
                                     Spacer(Modifier.height(16.dp))
                                     Text("Look at tomorrow →", Modifier.appHapticClickable { visit("Timeline/${selectedDay.plusDays(1)}") },
                                         color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
-                                    Spacer(Modifier.height(16.dp))
-                                    Text("View $trailCount completed ${if (trailCount == 1) "task" else "tasks"} ↗",
-                                        Modifier.appHapticClickable { visit("Done Trail") }, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                                 } else {
                                     Spacer(Modifier.height(8.dp))
                                     Text(
@@ -657,6 +665,53 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             }
+                            fun LazyListScope.completedSection() {
+                                if (completed.isEmpty()) return
+                                item(key = "completed-tasks-header") {
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(top = 16.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .appHapticClickable { showCompletedTasks = !showCompletedTasks }
+                                            .heightIn(min = 48.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CompletionTick(Ink, Modifier.clearAndSetSemantics { })
+                                        Text(
+                                            "Done Trail",
+                                            modifier = Modifier.weight(1f),
+                                            color = Ink, fontFamily = ManropeFamily,
+                                            fontWeight = FontWeight.Medium, fontSize = 19.sp
+                                        )
+                                        Caption("${completed.size} COMPLETED")
+                                        Icon(
+                                            if (showCompletedTasks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            contentDescription = if (showCompletedTasks) "Hide completed tasks" else "Show completed tasks",
+                                            tint = Muted
+                                        )
+                                    }
+                                    HorizontalDivider(color = Muted.copy(alpha = 0.2f))
+                                    if (showCompletedTasks) Spacer(Modifier.height(8.dp))
+                                }
+                                if (showCompletedTasks) {
+                                    items(completed, key = { "completed-task-${it.task.id}" }, contentType = { "completed-task" }) { entry ->
+                                        val task = entry.task
+                                        val use24HourTime = LocalUse24HourTime.current
+                                        val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { millis ->
+                                            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+                                                .toLocalTime().formatThreadTime(use24HourTime)
+                                        }
+                                        val noteCount = taskNotes[task.id]?.size ?: 0
+                                        val details = buildString {
+                                            append(entry.projectName ?: "Personal")
+                                            plan.estimateOrNull(task.id)?.let { append(" · ${it}m") }
+                                            if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"}")
+                                        }
+                                        DoneTrailEntry(at, task.taskName, details, { visit("Task/${task.id}") }, { complete(entry) })
+                                    }
+                                }
+                            }
+                            if (allComplete) completedSection()
                             val toolbar: @Composable () -> Unit = {
                                 Column(Modifier.fillMaxWidth()) {
                                     val showPlan = !isPast && !allComplete
@@ -830,12 +885,7 @@ internal fun DayThreadScreen(
                                     Command("Inbox") { visit("All tasks/Inbox") }
                                 }
                             }
-                            if (!isPast && trailCount > 0 && !allComplete) item {
-                                Record(
-                                    "✓  $trailCount completed ${if (trailCount == 1) "task" else "tasks"}",
-                                    "Open Done Trail ↗"
-                                ) { visit("Done Trail") }
-                            }
+                            if (!isPast && !allComplete) completedSection()
                         }
                         "Focus", "Energy" -> item {
                             if (item != null) {
@@ -867,79 +917,6 @@ internal fun DayThreadScreen(
                             } else {
                                 ThemedBackButton("← BACK", back)
                                 Caption("Task unavailable")
-                            }
-                        }
-                        "Done Trail" -> {
-                            val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
-                                val task = entry.task
-                                if (task.status != "Done") return@mapNotNullTo null
-                                (task.completedAt ?: plan.completedAt(task.id))?.let {
-                                    java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                            }
-                            if (completed.isNotEmpty()) markedDays.add(selectedDay)
-                            val rows = completed
-                            item {
-                                Column(Modifier.fillMaxWidth()) {
-                                    Row(
-                                        Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        ThemedBackButton("← FINISH THE DAY", back)
-                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("EEE, dd MMM"))
-                                        Row(
-                                            Modifier.clip(RoundedCornerShape(12.dp)).background(Tile)
-                                                .appHapticClickable {
-                                                    openDoneTrailDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
-                                                }.padding(horizontal = 8.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(dateLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
-                                            Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null,
-                                                modifier = Modifier.size(14.dp), tint = Ink)
-                                        }
-                                    }
-                                    Spacer(Modifier.height(16.dp))
-                                    DayThreadHeading("Done Trail")
-                                    Spacer(Modifier.height(4.dp))
-                                    val countLabel = when (rows.size) {
-                                        0 -> "No tasks completed on this date."
-                                        1 -> "1 task completed."
-                                        else -> "${rows.size} tasks completed."
-                                    }
-                                    Text(countLabel, color = Ink, fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp)
-                                    if (rows.isNotEmpty()) {
-                                        Text("Small steps, now behind you.", color = Muted,
-                                            fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 20.sp)
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                }
-                            }
-                            if (rows.isNotEmpty()) item {
-                                HorizontalDivider(color = Muted.copy(alpha = 0.28f))
-                                Spacer(Modifier.height(8.dp))
-                                val use24HourTime = LocalUse24HourTime.current
-                                Column {
-                                    rows.forEach { completedTask ->
-                                        val at = completedTask.task.completedAt?.let { millis ->
-                                            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                                .toLocalTime().formatThreadTime(use24HourTime)
-                                        } ?: "COMPLETED"
-                                        val noteCount = taskNotes[completedTask.task.id]?.size ?: 0
-                                        val details = buildString {
-                                            append(completedTask.projectName ?: "Personal")
-                                            plan.estimateOrNull(completedTask.task.id)?.let { append(" · ${it}m") }
-                                            if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"} ↗")
-                                        }
-                                        DoneTrailEntry(
-                                            at, completedTask.task.taskName, details,
-                                            { visit("Task/${completedTask.task.id}") },
-                                            { complete(completedTask) }
-                                        )
-                                    }
-                                }
                             }
                         }
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,

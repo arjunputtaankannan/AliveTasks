@@ -126,7 +126,7 @@ internal fun Record(title: String, detail: String, open: () -> Unit) {
 }
 
 @Composable
-internal fun DoneTrailEntry(time: String, title: String, context: String, open: () -> Unit, undo: () -> Unit) {
+internal fun DoneTrailEntry(time: String?, title: String, context: String, open: () -> Unit, undo: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             val accentColor = Accent
@@ -144,7 +144,7 @@ internal fun DoneTrailEntry(time: String, title: String, context: String, open: 
             Modifier.weight(1f).padding(start = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Caption("$time · COMPLETED")
+            Caption(time?.let { "$it · COMPLETED" } ?: "COMPLETED")
             Text(
                 title, Modifier.fillMaxWidth().appHapticClickable(onClick = open),
                 color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,

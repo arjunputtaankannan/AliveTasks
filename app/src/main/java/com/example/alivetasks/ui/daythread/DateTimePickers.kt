@@ -30,7 +30,7 @@ private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (
 
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
 
-internal val LocalDoneTrailDatePicker =
+internal val LocalMarkedDatePicker =
     staticCompositionLocalOf<(LocalDate, Set<LocalDate>, (LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
 
 private val DateEntryFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
@@ -73,14 +73,14 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             request = DatePickerRequest(date, onPicked)
         }
     }
-    val openDoneTrailPicker = remember {
+    val openMarkedPicker = remember {
         { date: LocalDate, markedDays: Set<LocalDate>, onPicked: (LocalDate) -> Unit ->
             request = DatePickerRequest(date, onPicked, markedDays)
         }
     }
     CompositionLocalProvider(
         LocalThemedDatePicker provides openPicker,
-        LocalDoneTrailDatePicker provides openDoneTrailPicker,
+        LocalMarkedDatePicker provides openMarkedPicker,
         content = content
     )
     request?.let { active ->
