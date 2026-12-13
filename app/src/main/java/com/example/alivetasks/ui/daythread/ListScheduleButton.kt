@@ -58,7 +58,7 @@ internal fun ListScheduleButton(
     }
     if (trigger != null) trigger(openSchedule)
     else Row(
-        Modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(12.dp)).background(Tile)
+        Modifier.heightIn(min = LibraryButtonHeight).clip(RoundedCornerShape(HomeControlRadius)).background(Tile)
             .appHapticClickable(enabled = enabled, onClick = openSchedule).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)

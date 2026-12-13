@@ -14,12 +14,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -107,6 +111,14 @@ internal fun CaptureLinkPicker(
     }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        val dark = LocalDarkAppearance.current
+        LaunchedEffect(view, dark) {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = !dark
+            bars.isAppearanceLightNavigationBars = !dark
+        }
         ThreadFullscreenOverlay(popup = true) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                 .padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

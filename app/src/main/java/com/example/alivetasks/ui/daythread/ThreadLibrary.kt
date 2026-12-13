@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -157,7 +158,7 @@ internal val LibraryButtonHeight = 31.dp
 
 @Composable
 internal fun LibraryTrigger(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val radius = 12.dp
+    val radius = HomeControlRadius
     Row(
         modifier.heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight).clip(RoundedCornerShape(radius))
             // The overlay draws the visible trigger. Its in-row placeholder only supplies position.
@@ -1302,19 +1303,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     today: LocalDate, vm: MainViewModel,
     queueStatus: String? = null, scheduleActions: (@Composable () -> Unit)? = null
 ) {
-    val scope = rememberCoroutineScope()
-    val onComplete by rememberUpdatedState(complete)
-    var animating by remember(item.task.id, isDone) { mutableStateOf(false) }
-    val checked = if (animating) !isDone else isDone
     val task = item.task
-    val glass = LocalHomeGlass.current
-    val priority = task.priority
-    val priorityColor = when {
-        priority.equals("High", ignoreCase = true) -> RailRed
-        priority.equals("Low", ignoreCase = true) -> RailPlum
-        LocalDarkAppearance.current -> Color(0xffe7ba78)
-        else -> Color(0xff98621e)
-    }
     val archived = task.deletedAt != null
     val schedule = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
     val hasDate = !task.dueStartDate.isNullOrBlank() || !task.dueEndDate.isNullOrBlank()
@@ -1328,7 +1317,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                Text("${priority} PRIORITY".uppercase(), color = priorityColor, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+                TaskPriorityLabel(task.priority)
                 if (queueStatus != null) {
                     Text(queueStatus, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
@@ -1376,48 +1365,18 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     scheduleActions?.invoke()
                 }
                 if (!isDone && !archived) {
+                    TaskFocusButton(iconOnlyFocus, focus)
+                }
+                if (archived) {
                     Box(
-                        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(TasksTabRadius))
-                            .appHapticClickable(role = Role.Button, onClick = focus),
+                        Modifier.size(48.dp).clip(RoundedCornerShape(TasksTabRadius))
+                            .appHapticClickable(role = Role.Button, onClick = open),
                         contentAlignment = Alignment.Center
                     ) {
-                        ThreadGlassPanel(TasksTabRadius, horizontalEdgeHighlights = true) {
-                            Row(
-                                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                TaskFocusPlayIcon(
-                                    modifier = if (iconOnlyFocus) Modifier.semantics { contentDescription = "Focus" } else Modifier
-                                )
-                                if (!iconOnlyFocus) Text("Focus", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
-                            }
-                        }
+                        Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
                     }
-                }
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(TasksTabRadius)).appHapticClickable(role = Role.Button, onClick = {
-                    if (archived) open()
-                    else if (!animating) {
-                        animating = true
-                        scope.launch {
-                            kotlinx.coroutines.delay(220)
-                            onComplete()
-                            kotlinx.coroutines.delay(500)
-                            animating = false
-                        }
-                    }
-                }), contentAlignment = Alignment.Center) {
-                    when {
-                        archived -> Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
-                        else -> TaskCheckboxMark(
-                            checked = checked,
-                            modifier = Modifier.semantics(mergeDescendants = true) {
-                                contentDescription = if (isDone) "Reopen task" else "Mark complete"
-                            },
-                            size = 22.dp
-                        )
-                    }
+                } else {
+                    TaskCompletionCheckbox(task, onToggle = complete)
                 }
             }
         }
@@ -1451,6 +1410,29 @@ private fun taskFocusLabelCrowdsActions(
         scheduleWidth + assignWidth + if (scheduleWidth > 0.dp && assignWidth > 0.dp) 8.dp else 0.dp
     }
     return actionsWidth + focusWidth + 56.dp > availableWidth
+}
+
+@Composable
+internal fun TaskFocusButton(iconOnly: Boolean, focus: () -> Unit, radius: Dp = TasksTabRadius) {
+    Box(
+        Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(RoundedCornerShape(radius))
+            .appHapticClickable(role = Role.Button, onClick = focus),
+        contentAlignment = Alignment.Center
+    ) {
+        ThreadGlassPanel(radius, horizontalEdgeHighlights = true) {
+            Row(
+                Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TaskFocusPlayIcon(
+                    modifier = if (iconOnly) Modifier.semantics { contentDescription = "Focus" } else Modifier
+                )
+                if (!iconOnly) Text("Focus", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+            }
+        }
+    }
 }
 
 @Composable
@@ -1568,7 +1550,8 @@ private fun CollectionEntryRow(
 @Composable
 private fun ProjectDetailScreen(
     entry: ProjectWithStats, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
-    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit
+    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit,
+    backLabel: String
 ) {
     val project = entry.project
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -1589,7 +1572,7 @@ private fun ProjectDetailScreen(
         compareBy<TaskWithRelatedNames>({ it.task.dueStartDate ?: "9999" }, { it.task.startTime ?: "24:00" }, { it.task.createdTime })
     )
 
-    LibraryBack("← PROJECTS", back) {
+    LibraryBack(backLabel, back) {
         Box {
             Text("•••", Modifier.appHapticClickable { menu = true }.padding(horizontal = 8.dp), color = Muted, fontSize = 18.sp)
             ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -1765,7 +1748,8 @@ private fun TaskDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(Modifier.size(8.dp).background(taskRailColor(item), CircleShape))
+                    val projectColor = item.projectColor?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+                    Box(Modifier.size(8.dp).background(projectColor ?: DefaultProjectColor, CircleShape))
                     Text(item.projectName.uppercase(), color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                     Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
                 }
@@ -2095,8 +2079,8 @@ private fun HabitHistoryScreen(
 
 internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
     projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, timer: ThreadTimer, visit: (String) -> Unit,
-    row: @Composable (TaskWithRelatedNames) -> Unit, toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
-    habitBackLabel: String,
+    toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
+    previousRoute: String?,
     dailyRitualsEnabled: Boolean,
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, noteAccess: NoteAccess, hasFloatingNav: Boolean) {
@@ -2158,7 +2142,10 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 }
             }
         }
-        "Habits" -> item { HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, habitBackLabel, back, id.ifEmpty { null }) }
+        "Habits" -> item {
+            val backLabel = if (previousRoute == "Library") "← LIBRARY" else "← DAY THREAD"
+            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, backLabel, back, id.ifEmpty { null })
+        }
         "All tasks", "Projects", "Notes" -> {
             libraryCollectionItems(
                 kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back,
@@ -2172,8 +2159,14 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
         }
         "Project" -> item {
-            if (project != null) ProjectDetailScreen(project, tasks, notes.notes, today, plan, vm, visit, back)
-            else {
+            if (project != null) {
+                val backLabel = when (previousRoute) {
+                    "Day thread" -> "← DAY THREAD"
+                    "Projects" -> "← PROJECTS"
+                    else -> "← BACK TO YOUR WORK"
+                }
+                ProjectDetailScreen(project, tasks, notes.notes, today, plan, vm, visit, back, backLabel)
+            } else {
                 ThemedBackButton("← BACK", back)
                 BodyCaption("Project unavailable")
             }

@@ -2,9 +2,6 @@ package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,18 +12,27 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal val ManropeFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W200),
@@ -40,16 +46,19 @@ internal val ManropeFamily = FontFamily(
 internal val PlexMonoFamily = FontFamily(androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular))
 
 @Composable
-internal fun taskRailColor(item: TaskWithRelatedNames): Color {
-    val projectColor = item.projectColor?.let { value ->
-        runCatching { Color(android.graphics.Color.parseColor(value)) }.getOrNull()
-    }
-    return projectColor ?: when {
-        item.task.projectId == null -> RailPlum
-        item.task.priority.equals("high", ignoreCase = true) -> RailRed
-        item.task.priority.equals("low", ignoreCase = true) -> RailPlum
-        else -> DefaultProjectColor
-    }
+internal fun taskPriorityColor(priority: String): Color = when {
+    priority.equals("High", ignoreCase = true) -> RailRed
+    priority.equals("Low", ignoreCase = true) -> RailPlum
+    LocalDarkAppearance.current -> Color(0xffe7ba78)
+    else -> Color(0xff98621e)
+}
+
+@Composable
+internal fun TaskPriorityLabel(priority: String) {
+    Text(
+        "${priority.uppercase()} PRIORITY", color = taskPriorityColor(priority),
+        fontFamily = PlexMonoFamily, fontSize = 10.sp, lineHeight = 16.sp
+    )
 }
 
 @Composable
@@ -126,36 +135,92 @@ internal fun Record(title: String, detail: String, open: () -> Unit) {
 }
 
 @Composable
-internal fun DoneTrailEntry(time: String?, title: String, context: String, open: () -> Unit, undo: () -> Unit) {
+internal fun DoneTrailEntry(
+    entry: TaskWithRelatedNames,
+    time: String?,
+    estimate: Int?,
+    hasNote: Boolean,
+    open: () -> Unit,
+    project: () -> Unit,
+    notes: () -> Unit,
+    toggle: () -> Unit
+) {
+    val task = entry.task
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.width(18.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            val accentColor = Accent
-            Canvas(Modifier.fillMaxSize()) {
-                drawLine(
-                    accentColor,
-                    androidx.compose.ui.geometry.Offset(center.x, 0f),
-                    androidx.compose.ui.geometry.Offset(center.x, size.height),
-                    2.dp.toPx()
-                )
+        TaskRail(taskPriorityColor(task.priority), first = false)
+        Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TaskPriorityLabel(task.priority)
+                Spacer(Modifier.weight(1f))
+                Caption(listOfNotNull(time, estimate?.let { "${it}m" }).joinToString(" · "))
             }
-            Spacer(Modifier.size(12.dp).background(Paper, CircleShape).border(3.dp, Accent, CircleShape))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(TasksTabRadius))
+                    .appHapticClickable(role = Role.Button, onClick = open)
+                    .padding(vertical = 8.dp)) {
+                    Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                        fontSize = 22.sp, lineHeight = 28.sp)
+                }
+                TaskCompletionCheckbox(task, onToggle = toggle)
+            }
+            TaskLinks(entry, hasNote, project, notes, showAddActions = false)
         }
-        Column(
-            Modifier.weight(1f).padding(start = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Caption(time?.let { "$it · COMPLETED" } ?: "COMPLETED")
-            Text(
-                title, Modifier.fillMaxWidth().appHapticClickable(onClick = open),
-                color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
-                fontSize = 22.sp, lineHeight = 28.sp
-            )
-            Text(context, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp)
-            Text(
-                "Undo completion ↶", Modifier.appHapticClickable(onClick = undo).padding(vertical = 4.dp),
-                color = Accent, fontFamily = ManropeFamily, fontSize = 12.sp
-            )
+    }
+}
+
+@Composable
+private fun TaskLinks(
+    entry: TaskWithRelatedNames,
+    hasNote: Boolean,
+    project: () -> Unit,
+    notes: () -> Unit,
+    showAddActions: Boolean
+) {
+    val showProject = showAddActions || (entry.task.projectId != null && !entry.projectName.isNullOrBlank())
+    if (!showProject && !hasNote) return
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (showProject) TaskProjectAction(entry, project)
         }
+        if (showAddActions || hasNote) TaskNoteAction(hasNote, notes)
+    }
+}
+
+@Composable
+private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) {
+    val name = entry.projectName
+    if (entry.task.projectId == null || name.isNullOrBlank()) {
+        TaskQueueAction("Assign", onClick = onClick)
+        return
+    }
+    val color = Accent
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(TasksTabRadius))
+            .appHapticClickable(role = Role.Button, onClickLabel = "Open project", onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(Icons.Outlined.Folder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Text("$name\u00a0↗", Modifier.weight(1f, fill = false), color = color, fontFamily = ManropeFamily,
+            fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun TaskNoteAction(hasNote: Boolean, onClick: () -> Unit) {
+    val label = if (hasNote) "Open note" else "Add a note"
+    val color = Accent
+    Row(
+        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(TasksTabRadius))
+            .appHapticClickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, Modifier.weight(1f, fill = false), color = color, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Icon(Icons.Outlined.ArrowOutward, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -176,173 +241,85 @@ internal fun RailCompletionMark(dotCenterY: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-internal fun ThreadRow(
-    item: TaskWithRelatedNames,
-    estimate: Int?,
-    noteCount: Int,
-    notes: () -> Unit,
-    open: () -> Unit,
-    project: () -> Unit,
-    focus: () -> Unit,
-    toggle: () -> Unit,
-    reorder: ((Int) -> Unit)? = null,
-    timeLabel: String = parseThreadTime(item.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME",
-    drawRail: Boolean = true,
-    railStartsAtDot: Boolean = false,
-    focusElapsed: String? = null,
-    focusControl: (() -> Unit)? = null,
-    focusPaused: Boolean = false,
-    pastDone: Boolean? = null,
-    titleAction: (@Composable () -> Unit)? = null,
-    listLayout: Boolean = false
-) {
-    val tint = taskRailColor(item)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        if (drawRail) {
-            Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val x = center.x
-                    val startY = if (railStartsAtDot) TaskMetadataHeight.toPx() / 2 else 0f
-                    drawLine(tint, androidx.compose.ui.geometry.Offset(x, startY), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
-                }
-                Spacer(Modifier.padding(top = (TaskMetadataHeight - 16.dp) / 2).size(16.dp).background(Paper, CircleShape).border(4.dp, tint, CircleShape))
-                if (pastDone == true) RailCompletionMark(dotCenterY = TaskMetadataHeight / 2)
-            }
+private fun TaskRail(tint: Color, first: Boolean, checked: Boolean = false) {
+    val diameter = 16.dp
+    val centerY = 16.dp
+    Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.fillMaxSize()) {
+            val startY = if (first) centerY.toPx() else 0f
+            drawLine(tint, androidx.compose.ui.geometry.Offset(center.x, startY),
+                androidx.compose.ui.geometry.Offset(center.x, size.height), 2.dp.toPx())
         }
-    val taskPanel = if (LocalHomeGlass.current) {
-        Modifier.padding(bottom = 4.dp).dayHomeGlass(14.dp, Tile).padding(8.dp)
-    } else Modifier
-    TaskRowContent(item, estimate, noteCount, notes, open, project, focus, toggle,
-            reorder, timeLabel, Modifier.padding(start = if (drawRail) 12.dp else 0.dp, bottom = if (drawRail || titleAction == null) 17.dp else 2.dp).weight(1f).then(taskPanel),
-            focusElapsed, focusControl, focusPaused, pastDone, titleAction, listLayout)
+        Spacer(Modifier.padding(top = centerY - diameter / 2).size(diameter)
+            .background(Paper, CircleShape).border(diameter / 4, tint, CircleShape))
+        if (checked) RailCompletionMark(dotCenterY = centerY)
     }
 }
 
+internal val HomeControlRadius = 12.dp
 internal val TaskActionHeight = 26.dp
-internal val TaskMetadataHeight = TaskActionHeight
 
 @Composable
-internal fun TaskRowContent(
+internal fun ThreadRow(
     item: TaskWithRelatedNames,
     estimate: Int?,
-    noteCount: Int,
+    hasNote: Boolean,
     notes: () -> Unit,
     open: () -> Unit,
     project: () -> Unit,
     focus: () -> Unit,
     toggle: () -> Unit,
-    reorder: ((Int) -> Unit)? = null,
-    timeLabel: String = parseThreadTime(item.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME",
-    modifier: Modifier = Modifier,
-    focusElapsed: String? = null,
-    focusControl: (() -> Unit)? = null,
-    focusPaused: Boolean = false,
-    pastDone: Boolean? = null,
-    titleAction: (@Composable () -> Unit)? = null,
-    listLayout: Boolean = false
+    railStartsAtDot: Boolean,
+    focusElapsed: String?,
+    focusPaused: Boolean,
+    pastDone: Boolean?,
+    scheduleAction: (@Composable () -> Unit)?
 ) {
     val task = item.task
     val done = pastDone ?: (task.status == "Done")
-    val tint = taskRailColor(item)
-    Column(modifier) {
-        Row(Modifier.heightIn(min = TaskMetadataHeight), verticalAlignment = Alignment.CenterVertically) {
-            if ((!listLayout && timeLabel.isNotBlank()) || focusElapsed != null) {
-                Text(
-                    if (focusElapsed != null) "IN PROGRESS · ${focusElapsed.substringBefore(" elapsed")}" else timeLabel,
-                    Modifier.widthIn(max = if (titleAction == null) 128.dp else 88.dp), color = Muted, fontFamily = PlexMonoFamily,
-                    fontSize = 10.sp, maxLines = 1, softWrap = false,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.width(8.dp))
-            }
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(item.projectName?.uppercase() ?: "PERSONAL",
-                    Modifier.weight(1f, fill = false).appHapticClickable(enabled = task.projectId != null, onClick = project),
-                    color = if (LocalHomeGlass.current) Ink else tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1,
-                    softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                if (task.projectId != null && item.projectName != null) {
-                    Text("↗", Modifier.appHapticClickable(onClick = project).padding(start = 2.dp),
-                        color = if (LocalHomeGlass.current) Ink else tint, fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+    val glass = LocalHomeGlass.current
+    val configuration = LocalConfiguration.current
+    val compact = configuration.screenWidthDp < 380 || configuration.fontScale > 1.1f
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        TaskRail(taskPriorityColor(task.priority), railStartsAtDot, checked = done)
+        val panel = if (glass) Modifier.dayHomeGlass(14.dp, Tile).padding(horizontal = 8.dp) else Modifier
+        Column(Modifier.weight(1f).padding(start = 12.dp, bottom = 8.dp).then(panel)) {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(TasksTabRadius))
+                    .appHapticClickable(role = Role.Button, onClick = open).padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TaskPriorityLabel(task.priority)
+                    if (focusElapsed != null) {
+                        Spacer(Modifier.weight(1f))
+                        Caption(if (focusPaused) "PAUSED · $focusElapsed" else "IN PROGRESS · $focusElapsed")
+                    }
+                }
+                ItemIconTitle(task.emoji, Modifier.fillMaxWidth()) {
+                    Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
+                        fontWeight = if (glass) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = 24.sp, lineHeight = 28.sp)
                 }
             }
-            if (reorder != null) {
-                val latestReorder = rememberUpdatedState(reorder)
-                val dragDistance = remember(task.id) { mutableFloatStateOf(0f) }
-                val thresholdPx = with(LocalDensity.current) { 72.dp.toPx() }
-                Box(
-                    Modifier.width(44.dp).height(20.dp).draggable(
-                        orientation = Orientation.Vertical,
-                        state = rememberDraggableState { delta ->
-                            var remaining = dragDistance.floatValue + delta
-                            while (remaining >= thresholdPx) {
-                                latestReorder.value(1)
-                                remaining -= thresholdPx
-                            }
-                            while (remaining <= -thresholdPx) {
-                                latestReorder.value(-1)
-                                remaining += thresholdPx
-                            }
-                            dragDistance.floatValue = remaining
-                        },
-                        onDragStopped = { dragDistance.floatValue = 0f }
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Outlined.DragIndicator, contentDescription = "Reorder task", tint = Accent, modifier = Modifier.size(20.dp).rotate(90f))
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(end = 8.dp), contentAlignment = Alignment.CenterStart) {
+                    if (scheduleAction != null) scheduleAction()
+                    else BodyCaption(taskScheduleLabel(task, estimate))
+                }
+                if (pastDone != null) {
+                    Caption(if (done) "DONE" else "OPEN")
+                } else {
+                    if (focusElapsed != null) {
+                        TaskQueueAction(if (focusPaused) "Resume" else "Pause", onClick = focus)
+                    } else if (!done) {
+                        TaskFocusButton(iconOnly = compact, focus = focus, radius = HomeControlRadius)
+                    }
+                    TaskCompletionCheckbox(task, onToggle = toggle)
                 }
             }
-            if (titleAction != null && !listLayout) {
-                Spacer(Modifier.width(4.dp))
-                titleAction()
-            }
-        }
-        ItemIconTitle(task.emoji, Modifier.fillMaxWidth().appHapticClickable(onClick = open)) {
-            Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
-                fontWeight = if (LocalHomeGlass.current) FontWeight.SemiBold else FontWeight.Medium,
-                fontSize = 24.sp, lineHeight = 28.sp, softWrap = true)
-        }
-        if (listLayout) {
-            Spacer(Modifier.height(4.dp))
-            if (titleAction != null) titleAction()
-            else Text(
-                taskScheduleLabel(task, estimate), color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(buildString {
-                if (!listLayout && titleAction == null && pastDone == null) {
-                    append(estimate?.let { "$it min" } ?: "Estimate needed")
-                    append(" · ")
-                }
-                append(if (noteCount > 0) "$noteCount note${if (noteCount == 1) "" else "s"} ↗" else "Add a note ↗")
-            }, Modifier.weight(1f).appHapticClickable(onClick = notes)
-                .heightIn(min = if (listLayout) LibraryButtonHeight else 0.dp).wrapContentHeight(), color = if (LocalHomeGlass.current) Muted else Accent, fontFamily = ManropeFamily,
-                fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (pastDone != null) {
-                Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterEnd) {
-                    Text(if (done) "Done" else "Open", color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                }
-            } else {
-                if (focusElapsed != null && focusControl != null) Box(
-                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focusControl).padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (focusPaused) "▷ Resume ↗" else "Ⅱ Pause ↗", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                } else if (!done) Box(
-                    Modifier.height(if (listLayout) LibraryButtonHeight else TaskActionHeight).clip(RoundedCornerShape(if (listLayout) 12.dp else 9.dp)).background(Tile).appHapticClickable(onClick = focus).padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("▷ Focus", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                }
-                Spacer(Modifier.width(if (listLayout) 6.dp else 4.dp))
-                Box(
-                    Modifier.size(if (listLayout) LibraryButtonHeight else TaskActionHeight).appHapticClickable(onClick = toggle),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val description = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}"
-                    TaskCheckboxMark(done, Modifier.semantics { contentDescription = description }, size = 22.dp)
-                }
-            }
+            TaskLinks(item, hasNote, project, notes, showAddActions = !done)
         }
     }
 }
@@ -508,6 +485,43 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
     }
 }
 
+
+@Composable
+internal fun TaskCompletionCheckbox(
+    task: Task,
+    modifier: Modifier = Modifier.size(48.dp),
+    markHeight: Dp = 48.dp,
+    onToggle: () -> Unit
+) {
+    val done = task.status == "Done"
+    var pending by remember(task.id, done) { mutableStateOf(false) }
+    val checked = if (pending) !done else done
+    // Scrolling the row off screen during the tick animation must still commit the tap.
+    val scope = LocalLifecycleOwner.current.lifecycleScope
+    Box(
+        modifier.clip(RoundedCornerShape(TasksTabRadius))
+            .semantics {
+                toggleableState = ToggleableState(checked)
+                contentDescription = if (checked) "Reopen ${task.taskName}" else "Complete ${task.taskName}"
+            }
+            .appHapticClickable(enabled = !pending, role = Role.Checkbox) {
+                if (pending) return@appHapticClickable
+                pending = true
+                scope.launch {
+                    delay(220)
+                    onToggle()
+                    // A successful status update resets pending through the remember key.
+                    delay(500)
+                    pending = false
+                }
+            },
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Box(Modifier.height(markHeight), contentAlignment = Alignment.Center) {
+            TaskCheckboxMark(checked, Modifier.clearAndSetSemantics {}, size = 22.dp)
+        }
+    }
+}
 
 @Composable
 internal fun TaskCheckboxMark(checked: Boolean, modifier: Modifier = Modifier, size: Dp = 20.dp) {

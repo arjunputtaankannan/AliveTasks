@@ -32,6 +32,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
@@ -205,7 +211,7 @@ internal fun DayThreadScreen(
     }
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
     var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
-    var focusLinkPicker by rememberSaveable(id) { mutableStateOf<CaptureLink?>(null) }
+    var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
     val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
     val projectFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
@@ -374,18 +380,15 @@ internal fun DayThreadScreen(
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
     }
-    val row: @Composable (TaskWithRelatedNames) -> Unit = { item ->
-        val linked = taskNotes[item.task.id].orEmpty()
-        val focused = timer.taskId == item.task.id
-        val elapsed = timer.elapsed(now)
-        ThreadRow(item, plan.estimateOrNull(item.task.id), linked.size,
-            { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${item.task.id}") },
-            { visit("Task/${item.task.id}") }, { visit("Project/${item.task.projectId}") },
-            { visit("Energy/${item.task.id}") }, { complete(item) },
-            railStartsAtDot = pending.firstOrNull()?.task?.id == item.task.id,
-            focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-            focusControl = if (focused) ({ visit("Energy/${item.task.id}") }) else null,
-            focusPaused = focused && timer.deadline == 0L)
+    fun openTaskNotes(taskId: String) {
+        val singleNote = taskNotes[taskId]?.singleOrNull()
+        if (singleNote != null) visit("Note/${singleNote.note.id}")
+        else notePickerTaskId = taskId
+    }
+    fun openTaskProject(entry: TaskWithRelatedNames) {
+        val projectId = entry.task.projectId
+        if (projectId != null && !entry.projectName.isNullOrBlank()) visit("Project/$projectId")
+        else visit("Assign project/${entry.task.id}")
     }
     val item = tasks.find { it.task.id == id }
     val state = rememberSaveableStateHolder()
@@ -419,8 +422,16 @@ internal fun DayThreadScreen(
             else -> null
         }
         val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
-        Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
-        HomeWallpaper(image, glassTheme)
+        // Replay just the backdrop under the pinned controls, with the same crop and opacity.
+        val backdrop = if (kind == "Day thread" && (glassTheme || image != null)) rememberGraphicsLayer() else null
+        Box(Modifier.fillMaxSize()) {
+        val recordBackdrop = if (backdrop == null) Modifier else Modifier.drawWithContent {
+            backdrop.record { this@drawWithContent.drawContent() }
+            drawLayer(backdrop)
+        }
+        Box(Modifier.matchParentSize().then(recordBackdrop).dayHomeBackground(wallpaperSelected = wallpaper != null)) {
+            HomeWallpaper(image, glassTheme)
+        }
         state.SaveableStateProvider(screen) {
             val openMarkedDatePicker = LocalMarkedDatePicker.current
             var showCompletedTasks by rememberSaveable(selectedDayText) { mutableStateOf(true) }
@@ -588,7 +599,7 @@ internal fun DayThreadScreen(
                             }
                             item {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    val headerRadius = 12.dp
+                                    val headerRadius = HomeControlRadius
                                     val headerChipShape = RoundedCornerShape(headerRadius)
                                     Row(
                                         Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
@@ -690,7 +701,7 @@ internal fun DayThreadScreen(
                                             tint = Muted
                                         )
                                     }
-                                    HorizontalDivider(color = Muted.copy(alpha = 0.2f))
+                                    HorizontalDivider(thickness = Dp.Hairline, color = compactListDividerColor())
                                     if (showCompletedTasks) Spacer(Modifier.height(8.dp))
                                 }
                                 if (showCompletedTasks) {
@@ -701,19 +712,20 @@ internal fun DayThreadScreen(
                                             java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
                                                 .toLocalTime().formatThreadTime(use24HourTime)
                                         }
-                                        val noteCount = taskNotes[task.id]?.size ?: 0
-                                        val details = buildString {
-                                            append(entry.projectName ?: "Personal")
-                                            plan.estimateOrNull(task.id)?.let { append(" · ${it}m") }
-                                            if (noteCount > 0) append(" · $noteCount note${if (noteCount == 1) "" else "s"}")
-                                        }
-                                        DoneTrailEntry(at, task.taskName, details, { visit("Task/${task.id}") }, { complete(entry) })
+                                        DoneTrailEntry(
+                                            entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
+                                            open = { visit("Task/${task.id}") },
+                                            project = { openTaskProject(entry) },
+                                            notes = { openTaskNotes(task.id) },
+                                            toggle = { complete(entry) }
+                                        )
                                     }
                                 }
                             }
                             if (allComplete) completedSection()
                             val toolbar: @Composable () -> Unit = {
-                                Column(Modifier.fillMaxWidth()) {
+                                // Block taps on rows hidden behind gaps between the pinned controls.
+                                Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
                                     val showPlan = !isPast && !allComplete
                                     val toolbarPadding = if (showPlan) 14.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
@@ -780,21 +792,19 @@ internal fun DayThreadScreen(
                             }
                             stickyHeader(key = "day-toolbar") { toolbar() }
                             if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
-                            val taskRow: @Composable (TaskWithRelatedNames, String, Boolean, Boolean) -> Unit = { entry, timeLabel, drawRail, first ->
+                            val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, first ->
                                 val linked = taskNotes[entry.task.id].orEmpty()
                                 val focused = !isPast && timer.taskId == entry.task.id
                                 val elapsed = timer.elapsed(now)
-                                ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.size,
-                                    { if (linked.size == 1) visit("Note/${linked.first().note.id}") else visit("Task/${entry.task.id}") },
-                                    { visit("Task/${entry.task.id}") }, { entry.task.projectId?.let { visit("Project/$it") } },
+                                ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.isNotEmpty(),
+                                    { openTaskNotes(entry.task.id) },
+                                    { visit("Task/${entry.task.id}") }, { openTaskProject(entry) },
                                     { visit("Energy/${entry.task.id}") }, { complete(entry) },
-                                    timeLabel = timeLabel, drawRail = drawRail,
-                                    focusElapsed = if (focused) "%02d:%02d elapsed".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-                                    focusControl = if (focused) ({ visit("Energy/${entry.task.id}") }) else null,
+                                    focusElapsed = if (focused) "%02d:%02d".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
                                     focusPaused = focused && timer.deadline == 0L,
                                     railStartsAtDot = first,
                                     pastDone = if (isPast) entry.task.id in historicalIds else null,
-                                    titleAction = if (!isPast && entry.task.status != "Done") {
+                                    scheduleAction = if (!isPast && entry.task.status != "Done") {
                                         {
                                             val task = entry.task
                                             val estimate = plan.estimateFor(task)
@@ -819,8 +829,8 @@ internal fun DayThreadScreen(
                                                 }
                                             }
                                         }
-                                    } else null,
-                                    listLayout = !timelineMode)
+                                    } else null
+                                )
                             }
                             if (isPast && historicalRows.isEmpty()) item {
                                 BodyCaption(
@@ -855,24 +865,23 @@ internal fun DayThreadScreen(
                                     }
                                 ) { entry, first ->
                                     val task = entry.task
-                                    if (isPast || task.status == "Done") taskRow(entry, "", true, first)
+                                    if (isPast || task.status == "Done") taskRow(entry, first)
                                     else key(task.id) {
                                         DraggableDayTask(task, drag, anytime = true, drop = ::dropTask) {
-                                            taskRow(entry, "", true, first)
+                                            taskRow(entry, first)
                                         }
                                     }
                                 }
                             } else if (isPast) {
                                 itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "historical-task" }) { index, entry ->
-                                    taskRow(entry, parseThreadTime(entry.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME", true, index == 0)
+                                    taskRow(entry, index == 0)
                                 }
                             } else if (pending.isNotEmpty()) {
                                 itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { _, entry ->
                                     Box(Modifier.animateItem()) {
                                         DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
                                             move = ::previewTaskOrder) {
-                                            taskRow(entry, parseThreadTime(entry.task.startTime)?.formatThreadTime(LocalUse24HourTime.current) ?: "ANYTIME", true,
-                                                displayedPending.firstOrNull()?.task?.id == entry.task.id)
+                                            taskRow(entry, displayedPending.firstOrNull()?.task?.id == entry.task.id)
                                         }
                                     }
                                 }
@@ -900,18 +909,8 @@ internal fun DayThreadScreen(
                                     item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
                                     noteLabel, item.projectName ?: "Add a project", Modifier.fillParentMaxHeight(),
                                     details = { visit("Task/$id") },
-                                    openNotes = {
-                                        when (linked.size) {
-                                            0 -> focusLinkPicker = CaptureLink.NOTE
-                                            1 -> visit("Note/${linked.single().note.id}")
-                                            else -> focusLinkPicker = CaptureLink.NOTE
-                                        }
-                                    },
-                                    openProject = {
-                                        val projectId = task.projectId
-                                        if (projectId != null && item.projectName != null) visit("Project/$projectId")
-                                        else focusLinkPicker = CaptureLink.PROJECT
-                                    },
+                                    openNotes = { openTaskNotes(id) },
+                                    openProject = { openTaskProject(item) },
                                     back = back
                                 )
                             } else {
@@ -920,10 +919,13 @@ internal fun DayThreadScreen(
                             }
                         }
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
-                            row, toggle, complete,
-                            if (stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/") == "Library") "← LIBRARY" else "← DAY THREAD",
+                            toggle, complete,
+                            stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, noteAccess, hasFloatingNav = hasDock)
                     }
+                }
+                if (kind == "Day thread") {
+                    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).homeBackdrop(backdrop))
                 }
                 if (!hasDock && isFloatingNavRoute(kind) && bottomAction != null && !quickCapture && sheet.isEmpty()) {
                     ThreadGlassPanel(
@@ -1013,7 +1015,11 @@ internal fun DayThreadScreen(
                 clearLabel = "Personal",
                 hint = task.taskName,
                 title = "Assign project",
-                emptyMessage = "No projects yet."
+                emptyMessage = "No projects yet.",
+                addAction = "Create a project" to {
+                    assignProjectTaskId = null
+                    visit("Create task project/${task.id}")
+                }
             ) { ids ->
                 assignProjectTaskId = null
                 val projectId = ids.singleOrNull()
@@ -1024,51 +1030,31 @@ internal fun DayThreadScreen(
                 }
             }
         }
-        val focusTask = if (kind == "Focus" || kind == "Energy") tasks.find { it.task.id == id }?.task else null
-        if (focusTask != null) {
-            when (focusLinkPicker) {
-                CaptureLink.PROJECT -> CaptureLinkPicker(
-                    CaptureLink.PROJECT, captureProjectChoices(projects, null), emptySet(),
-                    dismiss = { focusLinkPicker = null },
-                    title = "Add a project",
-                    emptyMessage = "No projects yet.",
-                    addAction = "Create a project" to {
-                        focusLinkPicker = null
-                        visit("Create task project/$id")
-                    },
-                    singleSelection = true
-                ) { ids ->
-                    ids.singleOrNull()?.let { mainViewModel.setTaskProject(id, it) }
-                    focusLinkPicker = null
-                }
-                CaptureLink.NOTE -> {
-                    val linkedNotes = taskNotes[id].orEmpty()
-                    val addingNote = linkedNotes.isEmpty()
-                    CaptureLinkPicker(
-                        CaptureLink.NOTE,
-                        captureNoteChoices(if (addingNote) notes.notes else linkedNotes),
-                        emptySet(),
-                        dismiss = { focusLinkPicker = null },
-                        title = if (addingNote) "Add a note" else "Linked notes",
-                        emptyMessage = "No notes yet.",
-                        addAction = "Create a note" to {
-                            focusLinkPicker = null
-                            visit("Create task note/$id")
-                        },
-                        singleSelection = true,
-                        choicesOpenScreen = !addingNote
-                    ) { ids ->
-                        focusLinkPicker = null
-                        ids.singleOrNull()?.let { noteId ->
-                            if (addingNote) {
-                                mainViewModel.linkNoteToTask(noteId, id) { saved ->
-                                    showFeedback(if (saved) "Note linked" else "Couldn’t link the note")
-                                }
-                            } else visit("Note/$noteId")
+        notePickerTaskId?.let { taskId ->
+            val linkedNotes = taskNotes[taskId].orEmpty()
+            val addingNote = linkedNotes.isEmpty()
+            CaptureLinkPicker(
+                CaptureLink.NOTE,
+                captureNoteChoices(if (addingNote) notes.notes else linkedNotes),
+                emptySet(),
+                dismiss = { notePickerTaskId = null },
+                title = if (addingNote) "Add a note" else "Linked notes",
+                emptyMessage = "No notes yet.",
+                addAction = "Create a note" to {
+                    notePickerTaskId = null
+                    visit("Create task note/$taskId")
+                },
+                singleSelection = true,
+                choicesOpenScreen = !addingNote
+            ) { ids ->
+                notePickerTaskId = null
+                ids.singleOrNull()?.let { noteId ->
+                    if (addingNote) {
+                        mainViewModel.linkNoteToTask(noteId, taskId) { saved ->
+                            showFeedback(if (saved) "Note linked" else "Couldn’t link the note")
                         }
-                    }
+                    } else visit("Note/$noteId")
                 }
-                else -> Unit
             }
         }
         creationTray?.let { destination ->
@@ -1225,6 +1211,17 @@ private fun LibraryPanelOverlay(
 
 
 
+
+@Composable
+private fun Modifier.homeBackdrop(backdrop: GraphicsLayer?): Modifier {
+    if (backdrop == null) return background(Paper)
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
+        clipRect {
+            translate(-origin.x, -origin.y) { drawLayer(backdrop) }
+        }
+    }
+}
 
 @Composable
 private fun DayToolbarAction(

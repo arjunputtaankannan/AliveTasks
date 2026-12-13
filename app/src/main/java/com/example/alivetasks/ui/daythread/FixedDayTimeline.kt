@@ -153,7 +153,7 @@ internal fun FixedDayTimeline(
         val usableWidth = (maxWidth - contentStart).coerceAtLeast(1.dp)
         val rail = IdleRail
         val paper = Paper
-        val colors = scheduled.map { calendarTaskColor(it.entry.task) }
+        val colors = scheduled.map { taskPriorityColor(it.entry.task.priority) }
         Canvas(Modifier.offset(x = gutter).width(CalendarRail).fillMaxHeight()) {
             val x = center.x
             val dotOffset = CalendarHourMarker.toPx()
@@ -265,17 +265,10 @@ internal fun FixedDayTimeline(
     }
 }
 
-@Composable
-private fun calendarTaskColor(task: Task) = when {
-    task.priority.equals("High", true) -> RailRed
-    task.priority.equals("Low", true) -> Muted
-    else -> Accent
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, editable: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
-    val tint = calendarTaskColor(task)
+    val tint = taskPriorityColor(task.priority)
     val done = task.status == "Done"
     val compact = blockHeight < 40.dp
     val actionWidth = if (!editable) 8.dp else if (done) 32.dp else 64.dp
@@ -321,17 +314,11 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
                         }
                     }
                 }
-                Box(
-                    Modifier.width(32.dp).fillMaxHeight()
-                        .semantics { contentDescription = if (done) "Reopen ${task.taskName}" else "Complete ${task.taskName}" }
-                        .appHapticClickable(onClick = complete),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
-                        contentAlignment = Alignment.Center) {
-                        TaskCheckboxMark(done, size = 22.dp)
-                    }
-                }
+                TaskCompletionCheckbox(
+                    task, Modifier.width(32.dp).fillMaxHeight(),
+                    markHeight = minOf(blockHeight, CalendarTouchMinimum),
+                    onToggle = complete
+                )
             }
         }
     }

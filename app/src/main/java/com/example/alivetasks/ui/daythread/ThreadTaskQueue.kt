@@ -86,7 +86,7 @@ internal fun QueueScheduleActions(
 }
 
 @Composable
-private fun TaskQueueAction(label: String, primary: Boolean = false, onClick: () -> Unit) {
+internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(RoundedCornerShape(TasksTabRadius))
