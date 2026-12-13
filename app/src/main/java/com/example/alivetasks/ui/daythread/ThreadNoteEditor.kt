@@ -1,13 +1,12 @@
 package com.example.alivetasks.ui.daythread
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -60,12 +59,12 @@ internal class NoteEditorDraft(original: Note?, initialBody: String, initialProj
     private val initialText = initialBody
     private val initialProject = initialProjectId
     private val initialTasks = original?.links() ?: setOfNotNull(initialTaskId)
-    var title by mutableStateOf(initialTitle)
+    val titleField = TextFieldState(initialTitle)
     var emoji by mutableStateOf(initialEmoji)
     var body by mutableStateOf(TextFieldValue(initialBody))
     var projectId by mutableStateOf(initialProjectId)
     var taskIds by mutableStateOf(initialTasks)
-    val dirty: Boolean get() = title != initialTitle || emoji != initialEmoji || body.text != initialText ||
+    val dirty: Boolean get() = titleField.text.toString() != initialTitle || emoji != initialEmoji || body.text != initialText ||
         projectId != initialProject || taskIds != initialTasks
 }
 
@@ -196,10 +195,10 @@ private fun VaultPinField(label: String, value: String, enabled: Boolean, change
 }
 
 @Composable
-private fun NoteFormatAction(iconOnly: Boolean, icon: ImageVector, label: String, enabled: Boolean, action: () -> Unit) {
-    if (iconOnly) HapticIconButton(enabled = enabled, onClick = action) {
+private fun NoteFormatAction(icon: ImageVector, label: String, enabled: Boolean, action: () -> Unit) {
+    HapticIconButton(enabled = enabled, onClick = action) {
         Icon(icon, label, tint = Ink, modifier = Modifier.size(22.dp))
-    } else Command(label, action = action)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -208,13 +207,12 @@ internal fun NoteDraftScreen(
     original: Note?, initialBody: String, initialProjectId: String?,
     projects: List<ProjectWithStats>, tasks: List<TaskWithRelatedNames>, vm: MainViewModel, back: () -> Unit,
     memory: NoteDraftMemory = remember { NoteDraftMemory() },
-    captureTray: Boolean = false,
     initialTaskId: String? = null
 ) {
     val editor = remember(original?.id, memory) {
         memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId, initialTaskId).also { memory.draft = it }
     }
-    var title by editor::title
+    val title = editor.titleField.text.toString()
     var emoji by editor::emoji
     var body by editor::body
     var projectId by editor::projectId
@@ -240,7 +238,6 @@ internal fun NoteDraftScreen(
     }
     val dirty = editor.dirty
     val leave: () -> Unit = { if (!saving) { if (dirty) confirmExit = true else back() } }
-    if (!captureTray) BackHandler(onBack = leave)
     val titleFocus = remember { FocusRequester() }
     var bodyFocused by remember { mutableStateOf(false) }
 
@@ -263,29 +260,21 @@ internal fun NoteDraftScreen(
     val openTaskPicker = { keyboard?.hide(); picker = "Tasks" }
     val openProjectPicker = { keyboard?.hide(); picker = "Project" }
 
-    val linkTools: @Composable () -> Unit = {
-        CommandStrip {
-            val project = projects.firstOrNull { it.project.id == projectId }?.project?.name
-            Command(project ?: "Link project") { picker = "Project" }
-            Command(if (taskIds.isEmpty()) "Link tasks" else "${taskIds.size} linked tasks") { picker = "Tasks" }
-            Command(if (preview) "Edit text" else "Preview") { preview = !preview }
-        }
-    }
     val formatTools: @Composable () -> Unit = {
         CommandStrip {
-            NoteFormatAction(captureTray, Icons.Outlined.FormatBold, "Bold", !saving) { body = toggleWrap(body, "**", "bold") }
-            NoteFormatAction(captureTray, Icons.Outlined.FormatItalic, "Italic", !saving) { body = toggleWrap(body, "*", "italic") }
-            NoteFormatAction(captureTray, Icons.Outlined.FormatUnderlined, "Underline", !saving) { body = toggleDelimitedStyle(body, "<u>", "</u>", "underline") }
-            NoteFormatAction(captureTray, Icons.Outlined.StrikethroughS, "Strike", !saving) { body = toggleDelimitedStyle(body, "~~", "~~", "strikethrough") }
-            NoteFormatAction(captureTray, Icons.Outlined.Title, "Heading", !saving) { body = toggleNotePrefix(body, "# ") }
-            NoteFormatAction(captureTray, Icons.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
-            NoteFormatAction(captureTray, Icons.Outlined.FormatListNumbered, "Numbered", !saving) { body = toggleNotePrefix(body, "1. ") }
-            NoteFormatAction(captureTray, Icons.Outlined.Checklist, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
-            NoteFormatAction(captureTray, Icons.Outlined.FormatQuote, "Quote", !saving) { body = toggleNotePrefix(body, "> ") }
-            NoteFormatAction(captureTray, Icons.Outlined.Code, "Code", !saving) { body = toggleDelimitedStyle(body, "`", "`", "code") }
-            NoteFormatAction(captureTray, Icons.Outlined.HorizontalRule, "Divider", !saving) { body = replaceNoteSelection(body, "\n\n---\n\n") }
-            NoteFormatAction(captureTray, Icons.Outlined.Link, "Link", !saving) { showLink = true }
-            if (!draft.isEncrypted) NoteFormatAction(captureTray, Icons.Outlined.Image, "Image", !saving) { imagePicker.launch(arrayOf("image/*")) }
+            NoteFormatAction(Icons.Outlined.FormatBold, "Bold", !saving) { body = toggleWrap(body, "**", "bold") }
+            NoteFormatAction(Icons.Outlined.FormatItalic, "Italic", !saving) { body = toggleWrap(body, "*", "italic") }
+            NoteFormatAction(Icons.Outlined.FormatUnderlined, "Underline", !saving) { body = toggleDelimitedStyle(body, "<u>", "</u>", "underline") }
+            NoteFormatAction(Icons.Outlined.StrikethroughS, "Strike", !saving) { body = toggleDelimitedStyle(body, "~~", "~~", "strikethrough") }
+            NoteFormatAction(Icons.Outlined.Title, "Heading", !saving) { body = toggleNotePrefix(body, "# ") }
+            NoteFormatAction(Icons.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
+            NoteFormatAction(Icons.Outlined.FormatListNumbered, "Numbered", !saving) { body = toggleNotePrefix(body, "1. ") }
+            NoteFormatAction(Icons.Outlined.Checklist, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
+            NoteFormatAction(Icons.Outlined.FormatQuote, "Quote", !saving) { body = toggleNotePrefix(body, "> ") }
+            NoteFormatAction(Icons.Outlined.Code, "Code", !saving) { body = toggleDelimitedStyle(body, "`", "`", "code") }
+            NoteFormatAction(Icons.Outlined.HorizontalRule, "Divider", !saving) { body = replaceNoteSelection(body, "\n\n---\n\n") }
+            NoteFormatAction(Icons.Outlined.Link, "Link", !saving) { showLink = true }
+            if (!draft.isEncrypted) NoteFormatAction(Icons.Outlined.Image, "Image", !saving) { imagePicker.launch(arrayOf("image/*")) }
         }
     }
 
@@ -308,32 +297,20 @@ internal fun NoteDraftScreen(
     }
     val editorContent: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!captureTray) {
-                ThemedBackButton("← BACK", leave)
-                Heading("Edit note")
-                IconTitleRow(emoji, "Note icon", !saving, onIconChange = { emoji = it }) {
-                    OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") },
-                        singleLine = true, enabled = !saving, shape = RoundedCornerShape(12.dp))
-                }
-            }
-            if (!captureTray) {
-                linkTools()
-            }
             if (preview) {
-                Column(if (captureTray) Modifier.verticalScroll(rememberScrollState()) else Modifier) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     NoteBlocks(body.text)
                 }
             } else {
-                if (!captureTray) formatTools()
                 val colors = NoteEditorColors(Accent, Muted, Tile)
                 val formatting = remember(colors) { noteMarkdownVisualTransformation(24, colors) }
                 val updateText: (TextFieldValue) -> Unit = {
                     body = continueNoteList(body, moveTrailingSpaceOutsideInlineFormat(body, it))
                 }
-                if (captureTray) {
+                Box(Modifier.fillMaxWidth().weight(1f, fill = false).protectTextDrag()) {
                     androidx.compose.foundation.text.BasicTextField(body, updateText,
                         Modifier.fillMaxWidth().onFocusChanged { bodyFocused = it.isFocused },
-                        enabled = !saving, visualTransformation = formatting,
+                        enabled = !saving, minLines = 3, visualTransformation = formatting,
                         textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily,
                             fontSize = 15.sp, lineHeight = 22.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
@@ -343,9 +320,7 @@ internal fun NoteDraftScreen(
                                 input()
                             }
                         })
-                } else OutlinedTextField(body, updateText, Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp),
-                    label = { Text("Note body") }, minLines = 7, enabled = !saving,
-                    visualTransformation = formatting, shape = RoundedCornerShape(12.dp))
+                }
                 slashQueryOf(body)?.let { query ->
                     val options = SlashAction.entries.filter {
                         (it != SlashAction.IMAGE || !draft.isEncrypted) &&
@@ -365,7 +340,6 @@ internal fun NoteDraftScreen(
                     }
                 }
             }
-            if (!captureTray) linkedItems()
             error?.let { Text(it, color = RailRed) }
         }
     }
@@ -396,56 +370,42 @@ internal fun NoteDraftScreen(
     }
     val saveLabel = if (saving) "Saving…" else if (error?.startsWith("Could not save") == true) "Retry save" else "Save note"
     val canSave = !saving && (title.isNotBlank() || body.text.isNotBlank())
-    if (captureTray) {
-        val preventDismissal by rememberUpdatedState(saving || dirty)
-        val onLeave by rememberUpdatedState(leave)
-        // Material3 keys the sheet state on this callback. Keep it stable while the draft changes.
-        val confirmSheetChange: (SheetValue) -> Boolean = remember {
-            { target ->
-                if (target == SheetValue.Hidden && preventDismissal) {
-                    onLeave()
-                    false
-                } else true
-            }
+    val preventDismissal by rememberUpdatedState(saving || dirty)
+    val onLeave by rememberUpdatedState(leave)
+    // Material3 keys the sheet state on this callback. Keep it stable while the draft changes.
+    val confirmSheetChange: (SheetValue) -> Boolean = remember {
+        { target ->
+            if (target == SheetValue.Hidden && preventDismissal) {
+                onLeave()
+                false
+            } else true
         }
-        val state = rememberModalBottomSheetState(
-            skipPartiallyExpanded = true,
-            confirmValueChange = confirmSheetChange
-        )
-        FocusCreationTitle(state, titleFocus)
-        CreationTray(state, leave, growToStatusBar = true) {
-            IconTitleRow(emoji, "Note icon", !saving, onIconChange = { emoji = it }) {
-                CaptureInput(title, { title = it }, "New note", !saving, Modifier.focusRequester(titleFocus), true)
+    }
+    val state = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = confirmSheetChange
+    )
+    FocusCreationTitle(state, titleFocus)
+    CreationTray(state, leave, growToStatusBar = true) {
+        TrayTitle(editor.titleField, if (original == null) "New note" else "Edit note",
+            "Note title", titleFocus, "Note icon", emoji, !saving) { emoji = it }
+        editorContent(Modifier.weight(1f, fill = false))
+        linkedItems()
+        HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
+            CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)
+            Spacer(Modifier.weight(1f))
+            HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
+                Icon(if (preview) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                    if (preview) "Edit text" else "Preview", tint = if (preview) Accent else Muted)
             }
-            editorContent(Modifier.weight(1f, fill = false))
-            linkedItems()
-            HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
-                CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)
-                Spacer(Modifier.weight(1f))
-                HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
-                    Icon(if (preview) Icons.Outlined.Edit else Icons.Outlined.Visibility,
-                        if (preview) "Edit text" else "Preview", tint = if (preview) Accent else Muted)
-                }
-                CaptureSave(canSave, saveLabel, saveNote)
-            }
-            if (!preview && bodyFocused) {
-                HorizontalDivider(color = FBorder)
-                formatTools()
-            }
+            CaptureSave(canSave, saveLabel, saveNote)
         }
-    } else {
-        editorContent(Modifier)
-        Button(
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                containerColor = glassAwareButtonContainerColor(ActionFill), contentColor = ActionLabel
-            ),
-            shape = RoundedCornerShape(HomeControlRadius),
-            enabled = canSave,
-            modifier = Modifier.fillMaxWidth().then(if (canSave) Modifier.builtInGlassButtonFace(HomeControlRadius) else Modifier),
-            onClick = saveNote
-        ) { Text(saveLabel) }
+        if (!preview && bodyFocused) {
+            HorizontalDivider(color = FBorder)
+            formatTools()
+        }
     }
 
     if (confirmExit) ThreadAlertDialog(

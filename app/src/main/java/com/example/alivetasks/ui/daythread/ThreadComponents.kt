@@ -444,10 +444,10 @@ internal fun ThreadRow(
 internal data class BudgetAllocation(val minutes: Int, val color: Color, val focusedMinutes: Int = 0)
 
 @Composable
-internal fun Meter(done: Int, total: Int) {
+internal fun Meter(done: Int, total: Int, track: Color = Tile) {
     val progress = if (total == 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
     val fraction by androidx.compose.animation.core.animateFloatAsState(progress, label = "Day progress")
-    Box(Modifier.fillMaxWidth().height(5.dp).background(Tile)) {
+    Box(Modifier.fillMaxWidth().height(5.dp).background(track)) {
         Spacer(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Accent))
     }
 }

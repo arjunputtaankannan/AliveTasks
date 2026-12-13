@@ -17,7 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import com.example.alivetasks.data.model.Project
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
@@ -58,32 +59,55 @@ internal fun ProjectCaptureSheet(
     vm: MainViewModel,
     tasks: List<TaskWithRelatedNames>,
     dismiss: () -> Unit,
-    initialTaskId: String? = null
+    initialTaskId: String? = null,
+    original: Project? = null
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var name by rememberSaveable { mutableStateOf("") }
-    var emoji by rememberSaveable { mutableStateOf<String?>(null) }
-    var description by rememberSaveable { mutableStateOf("") }
-    var showDetails by rememberSaveable { mutableStateOf(false) }
-    var date by rememberSaveable { mutableStateOf<String?>(null) }
-    var linkedIds by rememberSaveable { mutableStateOf(ArrayList(listOfNotNull(initialTaskId))) }
+    val nameField = rememberTextFieldState(original?.name.orEmpty())
+    val name = nameField.text.toString()
+    var emoji by rememberSaveable { mutableStateOf(original?.emoji) }
+    val descriptionField = rememberTextFieldState(original?.description.orEmpty())
+    val description = descriptionField.text.toString()
+    val detailsFocus = remember { FocusRequester() }
+    var showDetails by rememberSaveable { mutableStateOf(description.isNotBlank()) }
+    var requestDetails by remember { mutableStateOf(false) }
+    LaunchedEffect(requestDetails) {
+        if (requestDetails) {
+            detailsFocus.requestFocus()
+            keyboard?.show()
+            requestDetails = false
+        }
+    }
+    var date by rememberSaveable { mutableStateOf(original?.endDate) }
+    val initialLinks = rememberSaveable(original?.id) {
+        ArrayList(tasks.filter { original != null && it.task.projectId == original.id && it.task.deletedAt == null }
+            .map { it.task.id })
+    }
+    var linkedIds by rememberSaveable(original?.id) {
+        mutableStateOf(if (original == null) ArrayList(listOfNotNull(initialTaskId)) else initialLinks)
+    }
     var choosingTasks by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val taskChoices = remember(tasks) { captureTaskChoices(tasks, unassignedOnly = true) }
+    val taskChoices = remember(tasks, original?.id) {
+        captureTaskChoices(tasks.filter { it.task.projectId == null || it.task.projectId == original?.id })
+    }
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, { if (!saving) dismiss() }) {
         ThemedDatePickerHost {
             val pickDate = LocalThemedDatePicker.current
             Column {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    IconTitleRow(emoji, "Project icon", !saving, onIconChange = { emoji = it }) {
-                        CaptureInput(name, { name = it }, "New project", true, Modifier.focusRequester(titleFocus), true)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TrayTitle(nameField, if (original == null) "New project" else "Edit project",
+                        "Enter a project name", titleFocus, "Project icon", emoji, !saving) { emoji = it }
+                    if (showDetails) {
+                        BodyCaption("Description")
+                        TrayInput(descriptionField, "Description", "Add details", detailsFocus, !saving, isTitle = false)
                     }
-                    if (showDetails) CaptureInput(description, { description = it }, "Add details", true, Modifier, false)
                     date?.let { Caption("Target · ${shortDate(it)}") }
                     CaptureLinkedItems(
                         CaptureLinkedGroup(CaptureLink.TASK, taskChoices, linkedIds.toSet()) {
@@ -96,17 +120,28 @@ internal fun ProjectCaptureSheet(
                 }
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HapticIconButton(onClick = { showDetails = !showDetails }) {
+                    HapticIconButton(enabled = !saving, onClick = {
+                        if (showDetails && description.isBlank()) showDetails = false
+                        else { showDetails = true; requestDetails = true }
+                    }) {
                         Icon(Icons.Outlined.Notes, "Project description", tint = if (showDetails || description.isNotBlank()) Accent else Muted)
                     }
-                    HapticIconButton(onClick = {
+                    HapticIconButton(enabled = !saving, onClick = {
                         keyboard?.hide()
                         pickDate(date?.let(LocalDate::parse) ?: LocalDate.now()) { date = it.toString() }
                     }) {
                         Icon(Icons.Outlined.CalendarMonth, "Project target date", tint = if (date == null) Muted else Accent)
                     }
-                    CaptureLinkButton(CaptureLink.TASK, linkedIds.isNotEmpty(), !saving) { keyboard?.hide(); choosingTasks = true }
-                    if (date != null) HapticTextButton(onClick = { date = null }) { Text("Clear date", color = Muted) }
+                    if (original == null) {
+                        CaptureLinkButton(CaptureLink.TASK, linkedIds.isNotEmpty(), !saving) { keyboard?.hide(); choosingTasks = true }
+                    } else {
+                        HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); choosingTasks = true }) {
+                            Icon(CaptureLink.TASK.icon, null, tint = Ink, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Tasks (${linkedIds.size})", color = Ink)
+                        }
+                    }
+                    if (date != null) HapticTextButton(enabled = !saving, onClick = { date = null }) { Text("Clear date", color = Muted) }
                     Spacer(Modifier.weight(1f))
                     CaptureSave(name.isNotBlank() && !saving, if (saving) "Saving…" else "Save") {
                         val selected = linkedIds.toSet()
@@ -114,7 +149,10 @@ internal fun ProjectCaptureSheet(
                         saveError = false
                         scope.launch {
                             try {
-                                vm.createLinkedProject(name.trim(), description.trim().ifBlank { null }, date, selected, emoji)
+                                val details = description.trim().ifBlank { null }
+                                if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji)
+                                else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
+                                    endDate = date, emoji = emoji), initialLinks.toSet(), selected)
                                 keyboard?.hide()
                                 dismiss()
                             } catch (cancelled: CancellationException) {
@@ -131,7 +169,8 @@ internal fun ProjectCaptureSheet(
         }
     }
     if (choosingTasks) CaptureLinkPicker(CaptureLink.TASK, taskChoices, linkedIds.toSet(),
-        dismiss = { choosingTasks = false }, hint = "Tasks without a project") {
+        dismiss = { choosingTasks = false }, title = if (original == null) "Add tasks" else "Project tasks",
+        hint = if (original == null) "Tasks without a project" else "Select unassigned tasks to add them. Uncheck to unlink.") {
         linkedIds = ArrayList(it)
         choosingTasks = false
     }

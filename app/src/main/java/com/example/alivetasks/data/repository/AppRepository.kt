@@ -448,6 +448,24 @@ class AppRepository @Inject constructor(
         }
     }
 
+    suspend fun saveProjectDetails(project: Project, add: Set<String>, remove: Set<String>) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val current = checkNotNull(projectDao.getProjectByIdDirect(project.id))
+            check(current.deletedAt == null)
+            val now = System.currentTimeMillis()
+            projectDao.updateProject(current.copy(name = project.name, description = project.description,
+                emoji = project.emoji, endDate = project.endDate, lastEditedTime = now))
+            // Only touch links the user changed. Never take a task from another project.
+            for (id in add + remove) {
+                val task = checkNotNull(taskDao.getTaskByIdDirect(id))
+                check(task.deletedAt == null && (task.projectId == null || task.projectId == project.id))
+                taskDao.updateTask(task.copy(projectId = if (id in add) project.id else null, lastEditedTime = now))
+            }
+            if (add.isNotEmpty() || remove.isNotEmpty()) syncProjectMilestones(project.id)
+        }
+        notifyWidgetsDataChanged()
+    }
+
     suspend fun updateProject(project: Project) = withContext(Dispatchers.IO) {
         projectDao.updateProject(project.copy(lastEditedTime = System.currentTimeMillis()))
     }

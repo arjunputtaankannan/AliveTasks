@@ -111,13 +111,10 @@ internal fun TaskCaptureSheet(
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val titleLabel = if (original == null) "New task" else "Edit task"
-            Text(titleLabel, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-            IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
-                TaskTrayInput(titleField, titleLabel, "Enter a task title", requestTitle, !saving, isTitle = true)
-            }
+            TrayTitle(titleField, titleLabel, "Enter a task title", requestTitle, "Task icon", emoji, !saving) { emoji = it }
             if (showDescription) {
                 Text("Description", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-                TaskTrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
+                TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
             }
             startDate?.let { date ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -231,7 +228,7 @@ internal fun TaskCaptureSheet(
 
 // Let the text field handle selection first. Once a long press starts, keep
 // remaining drag motion out of the scrollable column and the dismissible sheet.
-private fun Modifier.protectTextDrag() = pointerInput(Unit) {
+internal fun Modifier.protectTextDrag() = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val deadline = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
@@ -246,7 +243,20 @@ private fun Modifier.protectTextDrag() = pointerInput(Unit) {
 }
 
 @Composable
-private fun TaskTrayInput(
+internal fun TrayTitle(
+    state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
+    iconLabel: String, emoji: String?, enabled: Boolean, onIconChange: (String?) -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        IconTitleRow(emoji, iconLabel, enabled, onIconChange) {
+            TrayInput(state, label, placeholder, requester, enabled, isTitle = true)
+        }
+    }
+}
+
+@Composable
+internal fun TrayInput(
     state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
     enabled: Boolean, isTitle: Boolean
 ) {

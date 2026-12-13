@@ -211,7 +211,7 @@ internal fun DayThreadScreen(
     }
     val id = screen.substringAfter("/", "")
     LaunchedEffect(kind, id) {
-        if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
+        if (kind != "Note" || noteAccess.unlockedId != id) noteAccess.clear()
     }
     var taskTray by rememberSaveable { mutableStateOf<String?>(null) }
     val quickCapture = taskTray != null
@@ -500,7 +500,6 @@ internal fun DayThreadScreen(
                 else -> taskFilters
             }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
-            val noteEditor = kind in setOf("Edit note", "Create note", "Create project note")
             val pendingIds = remember(pending) { pending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
@@ -583,11 +582,14 @@ internal fun DayThreadScreen(
                     item ?: deletedTasks.find { it.task.id == id }, tasks, notes, selectedDay, plan,
                     timer, mainViewModel, visit, back, complete, scroll, feedbackHost
                 )
+            } else if (kind == "Project" || kind == "Note") {
+                LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
+                    mainViewModel, visit, back, noteAccess, scroll, feedbackHost)
             } else if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
-                    .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit project") Modifier.imePadding() else Modifier),
+                    .then(if (kind.startsWith("Create")) Modifier.imePadding() else Modifier),
                     state = scroll,
                     userScrollEnabled = kind != "Focus" && kind != "Energy",
                     contentPadding = PaddingValues(
@@ -609,7 +611,7 @@ internal fun DayThreadScreen(
                         "All tasks", "Projects", "Notes" -> 8.dp
                         else -> 10.dp
                     })) {
-                    if (kind !in setOf("Day thread", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Edit note", "Create note", "Create project note")) {
+                    if (kind !in setOf("Day thread", "Library", "Settings", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Create note", "Create project note")) {
                         item {
                             ThemedBackButton(
                                 "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
@@ -990,7 +992,7 @@ internal fun DayThreadScreen(
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                             toggle, complete,
                             stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
-                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, noteAccess, hasFloatingNav = hasDock,
+                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, hasFloatingNav = hasDock,
                             collectionSelection = collectionSelection, applySelection = applySelection)
                     }
                 }
@@ -1136,7 +1138,7 @@ internal fun DayThreadScreen(
                     val initialTask = if (destination.startsWith("Create task note/")) tasks.find { it.task.id == targetId }?.task else null
                     val initialProjectId = if (destination.startsWith("Create project note/")) targetId else initialTask?.projectId
                     NoteDraftScreen(null, "", initialProjectId, projects, tasks, mainViewModel,
-                        back = { creationTray = null }, captureTray = true, initialTaskId = initialTask?.id)
+                        back = { creationTray = null }, initialTaskId = initialTask?.id)
                 }
             }
         }

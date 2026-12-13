@@ -824,6 +824,9 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    suspend fun saveProjectDetails(project: Project, initial: Set<String>, selected: Set<String>) =
+        appRepository.saveProjectDetails(project, selected - initial, initial - selected)
+
     fun updateProject(project: Project) {
         viewModelScope.launch {
             appRepository.updateProject(project)

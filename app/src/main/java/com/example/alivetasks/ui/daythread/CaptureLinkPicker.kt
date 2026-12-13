@@ -140,13 +140,13 @@ internal fun CaptureLinkPicker(
                         item { BodyCaption("Linked outside this project. Tap a task to remove its link.") }
                         items(outsideProject, key = { it.id }) { choice ->
                             CaptureChoiceRow(choice.label, choice.context ?: "No project",
-                                choice.id in selection, type.icon) { toggle(choice.id) }
+                                choice.id in selection, type.icon, checkbox = true) { toggle(choice.id) }
                         }
                         if (choices.isNotEmpty()) item { Caption("Tasks in this project") }
                     }
                     items(results, key = { it.id }) { choice ->
                         CaptureChoiceRow(choice.label, choice.context,
-                            if (multiple) choice.id in selection else choice.id in selectedIds, type.icon, opensScreen = choicesOpenScreen) {
+                            if (multiple) choice.id in selection else choice.id in selectedIds, type.icon, opensScreen = choicesOpenScreen, checkbox = multiple) {
                             if (multiple) toggle(choice.id) else apply(setOf(choice.id))
                         }
                     }
@@ -173,18 +173,19 @@ internal fun CaptureLinkPicker(
 @Composable
 private fun CaptureChoiceRow(
     label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector,
-    opensScreen: Boolean = false, choose: () -> Unit
+    opensScreen: Boolean = false, checkbox: Boolean = false, choose: () -> Unit
 ) {
     val haptic = rememberAppHapticFeedback()
-    ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = Role.Button, onClick = { haptic(); choose() })) {
+    ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = if (checkbox) Role.Checkbox else Role.Button, onClick = { haptic(); choose() })) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
+            if (checkbox) TaskCheckboxMark(selected)
+            else Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 context?.let { Caption(it) }
             }
-            if (selected) CompletionTick(tint = Accent)
+            if (selected && !checkbox) CompletionTick(tint = Accent)
             if (opensScreen) Icon(Icons.Outlined.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
         }
     }
