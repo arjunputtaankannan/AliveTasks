@@ -42,6 +42,9 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.snapshotFlow
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.ui.theme.DarkSurfaceVariant
+import com.example.alivetasks.ui.theme.LightSurfaceVariant
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import java.time.LocalDate
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -70,7 +73,7 @@ private fun RitualSectionTitle(history: () -> Unit) {
 @Composable
 internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> Unit, toggle: (Habit) -> Unit) {
     if (habits.isEmpty()) return
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var expanded by rememberSaveable(plan.date) { mutableStateOf(false) }
     val checked = habits.filter { plan.date.toString() in plan.history(it) }
     val visible = if (expanded) habits else habits.filterNot { it in checked }
     Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -90,13 +93,22 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
                     Text(habit.name, Modifier.weight(1f).padding(end = 8.dp), color = Ink,
                         fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    if (logged) Text("✓ Checked in", Modifier.appHapticClickable { toggle(habit) }.padding(8.dp),
-                        color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                    else {
-                        val backdrop = if (LocalHomeGlass.current) Modifier
-                            else Modifier.background(Paper, RoundedCornerShape(12.dp))
-                        ThemedBackButton("Log check-in", { toggle(habit) }, backdrop)
-                    }
+                    if (logged) {
+                        Row(
+                            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                                .appHapticClickable(role = Role.Button, onClickLabel = "Change check-in") { toggle(habit) }
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            CompletionTick(Accent, Modifier.clearAndSetSemantics { })
+                            Text("Checked in", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                        }
+                    } else ThemedBackButton(
+                        "Log check-in",
+                        onClick = { toggle(habit) },
+                        fillColor = if (LocalDarkAppearance.current) DarkSurfaceVariant else LightSurfaceVariant
+                    )
                 }
             }
         }
@@ -878,7 +890,7 @@ private fun FocusDuration(minutes: Int, edit: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
-                          focusedMinutes: (String) -> Int,
+                          readOnly: Boolean, focusedMinutes: (String) -> Int,
                           move: (TaskWithRelatedNames) -> Unit, dismiss: () -> Unit) {
     var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
     val estimates = remember { mutableStateMapOf<String, Int>().apply {
@@ -893,7 +905,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
         plan.limit(capacity)
         estimates.forEach(plan::allocate)
     }
-    val moving = choosingMove && over
+    val moving = !readOnly && choosingMove && over
     val groups = tasks.groupBy { it.projectName ?: "Personal" }
     val allocations = groups.values.map { rows ->
         val tint = rows.first().projectColor?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: RailPlum
@@ -928,7 +940,8 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Caption("${planned}m estimated")
                 Spacer(Modifier.weight(1f))
-                Text("${capacity}m capacity · Edit ↗", Modifier.appHapticClickable { editing = "capacity" }.padding(vertical = 8.dp),
+                if (readOnly) Caption("${capacity}m capacity")
+                else Text("${capacity}m capacity · Edit ↗", Modifier.appHapticClickable { editing = "capacity" }.padding(vertical = 8.dp),
                     color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
             }
             if (!moving && unestimated > 0) {
@@ -938,36 +951,39 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 )
             }
             tasks.filter { !moving || it.task.status != "Done" }.forEach { row ->
-                val editable = row.task.status != "Done"
-                Row(Modifier.fillMaxWidth().appHapticClickable(enabled = editable) {
+                val editable = !readOnly && row.task.status != "Done"
+                val rowAction = if (editable) Modifier.appHapticClickable {
                     if (moving) { save(); dismiss(); move(row) } else editing = row.task.id
-                }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                } else Modifier
+                Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
-                    Text(if (moving) "Move ↗" else (estimates[row.task.id]?.let { "${it}m" } ?: "Set time") + if (editable) " ⌄" else "",
+                    Text(if (moving) "Move ↗" else (estimates[row.task.id]?.let { "${it}m" } ?: if (readOnly) "No estimate" else "Set time") + if (editable) " ⌄" else "",
                         color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 }
                 HorizontalDivider(color = FBorder)
             }
             Spacer(Modifier.height(16.dp))
             val breakdown = groups.mapNotNull { (name, rows) -> rows.sumOf { estimates[it.task.id] ?: 0 }.takeIf { it > 0 }?.let { "$name ${it}m" } }
-            Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it. Shorten estimates or move a task."
+            Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it." +
+                    if (readOnly) "" else " Shorten estimates or move a task."
                 else "Each bar = 5 minutes." + if (breakdown.isEmpty()) "" else " " + breakdown.joinToString(" · ") + ".",
                 color = if (over) RailRed else Muted, fontSize = 11.sp, lineHeight = 15.sp)
             Spacer(Modifier.height(16.dp))
-            val canMove = over && tasks.any { it.task.status != "Done" }
+            val canMove = !readOnly && over && tasks.any { it.task.status != "Done" }
             if (canMove) {
                 Command(if (moving) "Back to allocation" else "Choose a task to move") {
                     choosingMove = !choosingMove
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            if (!moving) FPrimaryButton("Save allocation") {
+            if (!readOnly && !moving) FPrimaryButton("Save allocation") {
                 save()
                 dismiss()
             }
         }
     }
-    editing?.let { key ->
+    editing?.takeUnless { readOnly }?.let { key ->
         var input by rememberSaveable(key) { mutableStateOf((if (key == "capacity") capacity else estimates[key])?.toString().orEmpty()) }
         val minutes = input.toIntOrNull()?.takeIf { it in 1..9999 }
         val invalidMinutes = input.isNotEmpty() && minutes == null

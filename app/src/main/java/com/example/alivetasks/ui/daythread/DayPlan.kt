@@ -8,6 +8,7 @@ import com.example.alivetasks.data.model.Habit
 /** Only thread-specific preferences belong here. Room owns the underlying records. */
 internal class DayPlan(private val prefs: SharedPreferences, private val day: LocalDate) {
     val date: LocalDate get() = day
+    fun forDate(date: LocalDate): DayPlan = if (date == day) this else DayPlan(prefs, date)
     private fun key(field: String) = "$day/$field"
     var capacity by mutableIntStateOf(prefs.getInt(key("capacity"), if (day.dayOfWeek.value >= 6) 90 else 120))
         private set

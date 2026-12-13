@@ -67,9 +67,9 @@ internal fun FixedDayTimeline(
     tasks: List<TaskWithRelatedNames>,
     expanded: Boolean,
     day: LocalDate,
+    canPlan: Boolean,
     dayStartHour: Int,
     dayEndHour: Int,
-    editable: Boolean,
     drag: DayTaskDrag,
     estimate: (String) -> Int,
     onOpen: (Task) -> Unit,
@@ -139,7 +139,7 @@ internal fun FixedDayTimeline(
         Caption("Anytime", Modifier.width(gutter))
         Column(Modifier.weight(1f)) { anytime.forEachIndexed { i, entry -> anytimeRow(entry, i == 0) } }
     }
-    val tapGrid = if (!editable) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight, contentStart) {
+    val tapGrid = if (!canPlan) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight, contentStart) {
         detectTapGestures { point ->
             if (point.x >= contentStart.toPx()) {
                 val start = (firstMinute + ((point.y - CalendarHourMarker.toPx()) / hourHeight.toPx() * 4).toInt() * 15)
@@ -209,13 +209,13 @@ internal fun FixedDayTimeline(
                     .padding(horizontal = 4.dp).clip(taskBlockShape)) {
                     val content: @Composable () -> Unit = {
                         CalendarTaskBlock(
-                            task, event.range, blockHeight, editable,
+                            task, event.range, blockHeight,
                             open = { onOpen(task) },
-                            focus = { onFocus(task) },
+                            focus = if (canPlan) ({ onFocus(task) }) else null,
                             complete = { onComplete(entry) }
                         )
                     }
-                    if (editable && task.status != "Done" && (task.dueEndDate == null || task.dueEndDate == task.dueStartDate)) {
+                    if (canPlan && task.status != "Done" && (task.dueEndDate == null || task.dueEndDate == task.dueStartDate)) {
                         DraggableDayTask(task, drag, anytime = false, drop = onDrop, keepSourceVisible = true, content = content)
                     } else content()
                 }
@@ -267,11 +267,11 @@ internal fun FixedDayTimeline(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, editable: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit) {
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     val done = task.status == "Done"
     val compact = blockHeight < 40.dp
-    val actionWidth = if (!editable) 8.dp else if (done) 32.dp else 64.dp
+    val actionWidth = if (done || focus == null) 32.dp else 64.dp
     val label = rangeLabel(range)
     Box(Modifier.fillMaxSize()
         .semantics { contentDescription = label }
@@ -300,26 +300,24 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
 
             }
         }
-        if (editable) {
-            Row(Modifier.align(Alignment.TopEnd).height(CalendarTouchMinimum)) {
-                if (!done) {
-                    Box(
-                        Modifier.width(32.dp).fillMaxHeight().appHapticClickable(onClick = focus),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
-                            contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.PlayArrow, "Focus on ${task.taskName}", tint = Ink,
-                                modifier = Modifier.size(20.dp))
-                        }
+        Row(Modifier.align(Alignment.TopEnd).height(CalendarTouchMinimum)) {
+            if (!done && focus != null) {
+                Box(
+                    Modifier.width(32.dp).fillMaxHeight().appHapticClickable(onClick = focus),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.PlayArrow, "Focus on ${task.taskName}", tint = Ink,
+                            modifier = Modifier.size(20.dp))
                     }
                 }
-                TaskCompletionCheckbox(
-                    task, Modifier.width(32.dp).fillMaxHeight(),
-                    markHeight = minOf(blockHeight, CalendarTouchMinimum),
-                    onToggle = complete
-                )
             }
+            TaskCompletionCheckbox(
+                task, Modifier.width(32.dp).fillMaxHeight(),
+                markHeight = minOf(blockHeight, CalendarTouchMinimum),
+                onToggle = complete
+            )
         }
     }
 }

@@ -129,13 +129,18 @@ internal fun Heading(
 )
 
 @Composable
-internal fun ThemedBackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ThemedBackButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fillColor: Color = Color.Unspecified
+) {
     val radius = 12.dp
     val shape = RoundedCornerShape(radius)
     val background = if (LocalHomeGlass.current) {
         Modifier.clip(shape).dayHomeGlass(radius, Tile, balanceReflection = true)
     } else {
-        Modifier.clip(shape).background(Tile)
+        Modifier.clip(shape).background(if (fillColor == Color.Unspecified) Tile else fillColor)
     }
     Box(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -323,11 +328,11 @@ internal fun ThreadRow(
     railStartsAtDot: Boolean,
     focusElapsed: String?,
     focusPaused: Boolean,
-    pastDone: Boolean?,
+    pastTaskActions: (@Composable () -> Unit)?,
     scheduleAction: (@Composable () -> Unit)?
 ) {
     val task = item.task
-    val done = pastDone ?: (task.status == "Done")
+    val done = task.status == "Done"
     val glass = LocalHomeGlass.current
     val configuration = LocalConfiguration.current
     val compact = configuration.screenWidthDp < 380 || configuration.fontScale > 1.1f
@@ -355,18 +360,15 @@ internal fun ThreadRow(
                     if (scheduleAction != null) scheduleAction()
                     else BodyCaption(taskScheduleLabel(task, estimate))
                 }
-                if (pastDone != null) {
-                    Caption(if (done) "DONE" else "OPEN")
-                } else {
-                    if (focusElapsed != null) {
-                        TaskQueueAction(if (focusPaused) "Resume" else "Pause", onClick = focus)
-                    } else if (!done) {
-                        TaskFocusButton(iconOnly = compact, focus = focus)
-                    }
-                    TaskCompletionCheckbox(task, onToggle = toggle)
+                if (focusElapsed != null) {
+                    TaskQueueAction(if (focusPaused) "Resume" else "Pause", onClick = focus)
+                } else if (!done && pastTaskActions == null) {
+                    TaskFocusButton(iconOnly = compact, focus = focus)
                 }
+                TaskCompletionCheckbox(task, onToggle = toggle)
             }
-            TaskLinks(item, hasNote, project, notes, showAddActions = !done)
+            if (pastTaskActions != null) pastTaskActions()
+            else TaskLinks(item, hasNote, project, notes, showAddActions = !done)
         }
     }
 }

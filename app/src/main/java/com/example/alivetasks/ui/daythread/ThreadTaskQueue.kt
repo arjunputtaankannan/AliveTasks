@@ -86,6 +86,37 @@ internal fun QueueScheduleActions(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PastTaskMoveActions(
+    task: Task,
+    today: LocalDate,
+    plan: DayPlan,
+    vm: MainViewModel,
+    feedback: (String) -> Unit
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TaskQueueAction("Move to today", primary = true) {
+            val startDate = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val span = if (startDate != null && endDate != null) {
+                java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate).coerceAtLeast(0)
+            } else 0
+            vm.setDayThreadSchedule(
+                task.id, today.toString(), task.startTime, task.endTime, today.plusDays(span).toString()
+            ) { saved ->
+                if (saved) plan.estimateFor(task)?.let { plan.forDate(today).allocate(task.id, it) }
+                feedback(if (saved) "Moved to today" else "Couldn’t move task to today")
+            }
+        }
+        TaskQueueAction("Move to Inbox") {
+            vm.setDayThreadSchedule(task.id, null, null, null) { saved ->
+                feedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
+            }
+        }
+    }
+}
+
 @Composable
 internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: () -> Unit) {
     Box(

@@ -114,6 +114,7 @@ internal fun DayThreadScreen(
     var today by remember { mutableStateOf(LocalDate.now()) }
     var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
+    val isPast = selectedDay < today
     val timer = remember { ThreadTimer(prefs) }
     val noteAccess = remember { NoteAccess() }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -160,10 +161,13 @@ internal fun DayThreadScreen(
     val completed = remember(tasks, dayRows, selectedDay) {
         val scheduled = dayRows.mapTo(mutableSetOf()) { it.task.id }
         tasks.filter { item ->
-            if (item.task.status != "Done") false
-            else (item.task.completedAt ?: plan.completedAt(item.task.id).takeIf { it > 0 })?.let { completedAt ->
-                java.time.Instant.ofEpochMilli(completedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == selectedDay
-            } ?: (item.task.id in scheduled)
+            val task = item.task
+            if (task.status != "Done") return@filter false
+            // Keep scheduled tasks in this day's Done Trail when completed on a different day.
+            task.id in scheduled ||
+                (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { completedAt ->
+                    java.time.Instant.ofEpochMilli(completedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == selectedDay
+                } == true
         }.sortedWith(unprioritizedLast.thenBy { it.task.completedAt ?: plan.completedAt(it.task.id) })
     }
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
@@ -425,7 +429,7 @@ internal fun DayThreadScreen(
             "Habits" -> "Add habit"
             else -> null
         }
-        val showCaptureButton = kind == "Day thread" && !selectedDay.isBefore(today)
+        val showCaptureButton = kind == "Day thread"
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
         val backdrop = if (kind == "Day thread" && (glassTheme || image != null)) rememberGraphicsLayer() else null
         Box(Modifier.fillMaxSize()) {
@@ -578,25 +582,15 @@ internal fun DayThreadScreen(
                                 }
                                 is MainViewModel.DayTaskFeed.Ready -> Unit
                             }
-                            val isPast = selectedDay < today
-                            val historicalIds = if (isPast) completed.mapTo(hashSetOf()) { it.task.id } else emptySet()
-                            val historicalRows = if (isPast) {
-                                val end = selectedDay.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                                val scheduled = dayRows.filter {
-                                    it.task.status != "Done" || it.task.id in historicalIds ||
-                                        (it.task.completedAt ?: plan.completedAt(it.task.id)) >= end
-                                }
-                                (scheduled + completed).distinctBy { it.task.id }
-                            } else emptyList()
-                            val done = if (isPast) historicalIds.size else dayRows.size - pending.size
-                            val total = if (isPast) historicalRows.size else dayRows.size
-                            val allComplete = !isPast && dayRows.isNotEmpty() && pending.isEmpty()
+                            val done = completed.size
+                            val total = pending.size + done
+                            val allComplete = dayRows.isNotEmpty() && pending.isEmpty()
                             val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
                             val heading = when {
                                 allComplete -> "You did enough."
                                 isPast -> if (selectedDay.dayOfWeek.value >= 6) "Recovery day" else "Day thread"
                                 active != null && timer.needsPickup -> "Pick up where you left off."
-                                dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / dayRows.size >= .75f -> "Finish the day."
+                                dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / total >= .75f -> "Finish the day."
                                 active != null -> "In your flow."
                                 selectedDay.dayOfWeek.value >= 6 -> "Recovery day"
                                 else -> "Day thread"
@@ -656,7 +650,7 @@ internal fun DayThreadScreen(
                                 }
                                 Spacer(Modifier.height(8.dp))
                                 DayProgress(done, total)
-                                if (allComplete) {
+                                if (allComplete && !isPast) {
                                     Spacer(Modifier.height(16.dp))
                                     Caption("ALL PLANNED TASKS COMPLETE")
                                     Spacer(Modifier.height(16.dp))
@@ -673,11 +667,11 @@ internal fun DayThreadScreen(
                                         if (selectedDay.dayOfWeek.value >= 6) "Rest is part of making progress." else "A little progress, every day.",
                                         color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp
                                     )
-                                    if (dailyRitualsEnabled) {
-                                        Spacer(Modifier.height(16.dp))
-                                        if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
-                                        else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
-                                    }
+                                }
+                                if (dailyRitualsEnabled && (isPast || !allComplete)) {
+                                    Spacer(Modifier.height(4.dp))
+                                    if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
+                                    else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                 }
                             }
                             fun LazyListScope.completedSection() {
@@ -713,8 +707,10 @@ internal fun DayThreadScreen(
                                         val task = entry.task
                                         val use24HourTime = LocalUse24HourTime.current
                                         val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { millis ->
-                                            java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                                .toLocalTime().formatThreadTime(use24HourTime)
+                                            val completion = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+                                            val time = completion.toLocalTime().formatThreadTime(use24HourTime)
+                                            if (completion.toLocalDate() == selectedDay) time
+                                            else "${completion.format(DateTimeFormatter.ofPattern("d MMM"))} · $time"
                                         }
                                         DoneTrailEntry(
                                             entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
@@ -730,16 +726,17 @@ internal fun DayThreadScreen(
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
                                 Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
-                                    val showPlan = !isPast && !allComplete
-                                    val toolbarPadding = if (showPlan) 14.dp else 6.dp
+                                    val showPlan = !allComplete
+                                    val toolbarPadding = if (showPlan || isPast) 14.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
                                         val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
                                         val toolbarHeight = 38.dp
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            if (showPlan) {
+                                            if (showPlan || isPast) {
                                                 Box(
                                                     Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
-                                                        .dayHomeGlass(12.dp, Tile, balanceReflection = true).appHapticClickable { sheet = "Budget" }
+                                                        .dayHomeGlass(12.dp, Tile, balanceReflection = true)
+                                                        .appHapticClickable { sheet = "Budget" }
                                                         .padding(horizontal = 8.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -766,7 +763,6 @@ internal fun DayThreadScreen(
                                                     DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
                                                         count = waiting.size) { visit("All tasks/Inbox") }
                                                 }
-                                                DayToolbarAction("Search", Icons.Outlined.Search, buttonSize) { visit("Search") }
                                                 if (timelineMode) DayToolbarAction(
                                                     if (timelineExpanded) "Collapse timeline" else "Expand timeline",
                                                     if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
@@ -795,10 +791,11 @@ internal fun DayThreadScreen(
                                 }
                             }
                             stickyHeader(key = "day-toolbar") { toolbar() }
-                            if (!isPast && !allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
+                            if (!allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
                             val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, first ->
-                                val linked = taskNotes[entry.task.id].orEmpty()
-                                val focused = !isPast && timer.taskId == entry.task.id
+                                val task = entry.task
+                                val linked = taskNotes[task.id].orEmpty()
+                                val focused = !isPast && timer.taskId == task.id
                                 val elapsed = timer.elapsed(now)
                                 ThreadRow(entry, plan.estimateOrNull(entry.task.id), linked.isNotEmpty(),
                                     { changePriority(entry.task, it) },
@@ -808,17 +805,21 @@ internal fun DayThreadScreen(
                                     focusElapsed = if (focused) "%02d:%02d".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
                                     focusPaused = focused && timer.deadline == 0L,
                                     railStartsAtDot = first,
-                                    pastDone = if (isPast) entry.task.id in historicalIds else null,
-                                    scheduleAction = if (!isPast && entry.task.status != "Done") {
+                                    pastTaskActions = if (isPast && task.status != "Done") {
                                         {
-                                            val task = entry.task
+                                            PastTaskMoveActions(task, today, plan, mainViewModel, showFeedback)
+                                        }
+                                    } else null,
+                                    scheduleAction = if (task.status != "Done") {
+                                        {
                                             val estimate = plan.estimateFor(task)
-                                            if (timelineMode) {
+                                            if (timelineMode && !isPast) {
                                                 TaskDurationHandle(task, estimate, showSchedule = false) { _, duration ->
                                                     plan.allocate(task.id, duration)
                                                 }
                                             } else {
-                                                ListScheduleButton(task, selectedDay, estimate) { date, endDate, start, end, repeat ->
+                                                val dateLabel = if (isPast) task.scheduleDateTimeLabel(LocalUse24HourTime.current) else null
+                                                ListScheduleButton(task, selectedDay, estimate, emptyLabel = dateLabel) { date, endDate, start, end, repeat ->
                                                     mainViewModel.setDayThreadSchedule(task.id, date.toString(),
                                                         start?.toString(), end?.toString(), endDate.toString(), repeat) { saved ->
                                                         if (saved) {
@@ -837,20 +838,14 @@ internal fun DayThreadScreen(
                                     } else null
                                 )
                             }
-                            if (isPast && historicalRows.isEmpty()) item {
-                                BodyCaption(
-                                    "No tasks were scheduled or completed on this date.",
-                                    Modifier.padding(vertical = 8.dp)
-                                )
-                            }
                             if (timelineMode) item {
                                 FixedDayTimeline(
-                                    tasks = if (isPast) historicalRows else dayRows,
+                                    tasks = dayRows,
                                     expanded = timelineExpanded,
                                     day = selectedDay,
+                                    canPlan = !isPast,
                                     dayStartHour = prefs.getInt(CalendarStartHourKey, 0),
                                     dayEndHour = prefs.getInt(CalendarEndHourKey, 24),
-                                    editable = !isPast,
                                     drag = drag,
                                     estimate = { plan.estimate(it) },
                                     onOpen = { visit("Task/${it.id}") },
@@ -877,29 +872,27 @@ internal fun DayThreadScreen(
                                         }
                                     }
                                 }
-                            } else if (isPast) {
-                                itemsIndexed(historicalRows, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "historical-task" }) { index, entry ->
-                                    taskRow(entry, index == 0)
-                                }
                             } else if (pending.isNotEmpty()) {
                                 itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { _, entry ->
                                     Box(Modifier.animateItem()) {
-                                        DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
+                                        val first = displayedPending.firstOrNull()?.task?.id == entry.task.id
+                                        if (isPast) taskRow(entry, first)
+                                        else DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
                                             move = ::previewTaskOrder) {
-                                            taskRow(entry, displayedPending.firstOrNull()?.task?.id == entry.task.id)
+                                            taskRow(entry, first)
                                         }
                                     }
                                 }
                             }
-                            if (selectedDay >= today && pending.isEmpty() && !allComplete) item {
+                            if (pending.isEmpty() && !allComplete) item {
                                 Heading(if (selectedDay == today) "No tasks planned today" else "No tasks planned for this date")
                                 BodyCaption("Capture a task now or schedule one from the Inbox.", Modifier.padding(vertical = 8.dp))
                                 CommandStrip {
-                                    if (selectedDay != today) Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
+                                    if (selectedDay > today) Command("Plan a task", primary = true) { visit("Create dated task/$selectedDay") }
                                     Command("Inbox") { visit("All tasks/Inbox") }
                                 }
                             }
-                            if (!isPast && !allComplete) completedSection()
+                            if (!allComplete) completedSection()
                         }
                         "Focus", "Energy" -> item {
                             if (item != null) {
@@ -932,7 +925,7 @@ internal fun DayThreadScreen(
                 if (kind == "Day thread") {
                     Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).homeBackdrop(backdrop))
                 }
-                if (!hasDock && isFloatingNavRoute(kind) && bottomAction != null && !quickCapture && sheet.isEmpty()) {
+                if (!hasDock && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && sheet.isEmpty() && !libraryPanelOpen && drag.active == null) {
                     ThreadGlassPanel(
                         16.dp,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
@@ -1106,12 +1099,14 @@ internal fun DayThreadScreen(
             mainViewModel.insertHabit(name, icon)
             addingHabit = false
         }
-        if (sheet.isNotEmpty()) PlanningSheet(
-            dayRows, plan,
-            focusedMinutes = { (timer.focusedMillis(it, now) / 60_000L).toInt() },
-            move = { visit("Schedule/${it.task.id}") },
-            dismiss = { sheet = "" }
-        )
+        if (sheet.isNotEmpty()) key(selectedDay) {
+            PlanningSheet(
+                dayRows, plan, readOnly = isPast,
+                focusedMinutes = { (timer.focusedMillis(it, now) / 60_000L).toInt() },
+                move = { visit("Schedule/${it.task.id}") },
+                dismiss = { sheet = "" }
+            )
+        }
         if (quickCapture) {
             TaskCaptureSheet(
                 selectedDay = selectedDay,
