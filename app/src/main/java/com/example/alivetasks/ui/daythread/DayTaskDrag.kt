@@ -209,7 +209,7 @@ internal fun taskScheduleLabel(task: Task, estimate: Int?): String {
         val until = listOfNotNull(shortDate(endDate), parseThreadTime(task.endTime)?.formatThreadTime(use24HourTime)).joinToString(" ")
         return "$from → $until"
     }
-    val duration = end?.let { java.time.Duration.between(start, it).toMinutes().toInt() } ?: estimate
+    val duration = estimate ?: end?.let { java.time.Duration.between(start, it).toMinutes().toInt() }
     val time = when {
         start == null -> "Anytime"
         end != null -> "${start.formatThreadTime(use24HourTime)}–${end.formatThreadTime(use24HourTime)}"

@@ -58,3 +58,5 @@ data class Task(
     val totalSubtasksCount: Int
         get() = subtasks.size
 }
+
+data class TaskNoteChange(val previousId: String?, val newId: String?)

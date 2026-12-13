@@ -89,7 +89,7 @@ internal fun PriorityText(priority: String) {
 private val HomePriorityHeight = 32.dp
 
 @Composable
-private fun HomePriorityDropdown(priority: String, onChange: (String) -> Unit) {
+internal fun HomePriorityDropdown(priority: String, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         Row(

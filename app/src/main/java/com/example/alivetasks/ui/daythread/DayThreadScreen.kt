@@ -213,6 +213,8 @@ internal fun DayThreadScreen(
     LaunchedEffect(kind, id) {
         if (kind !in setOf("Note", "Edit note") || noteAccess.unlockedId != id) noteAccess.clear()
     }
+    var taskTray by rememberSaveable { mutableStateOf<String?>(null) }
+    val quickCapture = taskTray != null
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
     var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
@@ -230,6 +232,9 @@ internal fun DayThreadScreen(
                 taskFilters.selection = destination.substringAfter("/")
                 stack = arrayListOf("Day thread", "All tasks")
             }
+            destination.startsWith("Edit task/") || destination.startsWith("Create dated task/") ||
+                destination.startsWith("Create project task/") || destination == "Create task" -> taskTray = destination
+            destination.startsWith("Task notes/") -> notePickerTaskId = destination.substringAfter("/")
             destination.startsWith("Assign project/") -> assignProjectTaskId = destination.substringAfter("/")
             destination.startsWith("Timeline/") -> {
                 selectedDayText = destination.substringAfter("Timeline/")
@@ -254,7 +259,6 @@ internal fun DayThreadScreen(
     }
     var sheet by rememberSaveable { mutableStateOf("") }
     var addingHabit by rememberSaveable { mutableStateOf(false) }
-    var quickCapture by rememberSaveable { mutableStateOf(false) }
     var shortcutQuickAdd by rememberSaveable { mutableStateOf(false) }
     var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
     LaunchedEffect(dailyRitualsEnabled) {
@@ -268,7 +272,7 @@ internal fun DayThreadScreen(
     LaunchedEffect(externalAction, tasks) {
         when (externalAction) {
             com.example.alivetasks.widget.TaskWidgetProvider.ACTION_ADD_TASK,
-            "com.example.alivetasks.ACTION_ADD_TASK" -> quickCapture = true
+            "com.example.alivetasks.ACTION_ADD_TASK" -> taskTray = "Create task"
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_NOTE,
             "com.example.alivetasks.ACTION_ADD_NOTE" -> visit("Create note")
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_PROJECT -> visit("Create project")
@@ -280,7 +284,7 @@ internal fun DayThreadScreen(
                 creationTray = null
                 sheet = ""
                 addingHabit = false
-                quickCapture = false
+                taskTray = null
                 shortcutQuickAdd = false
                 stack = arrayListOf("Day thread", "Secret vault")
             }
@@ -318,7 +322,7 @@ internal fun DayThreadScreen(
         }
     }
     val openQuickCapture: () -> Unit = {
-        quickCapture = true
+        taskTray = "Create task"
     }
     val chooseHomeAdd: (HomeAddChoice) -> Unit = { choice ->
         when (choice) {
@@ -574,11 +578,16 @@ internal fun DayThreadScreen(
             val dateSwipe = if (kind == "Day thread") Modifier.dayThreadSwipes { step ->
                 selectedDayText = selectedDay.plusDays(step).toString()
             } else Modifier
-            if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
+            if (kind == "Task") {
+                TaskDetailPage(
+                    item ?: deletedTasks.find { it.task.id == id }, tasks, notes, selectedDay, plan,
+                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost
+                )
+            } else if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
                 LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
-                    .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit task" || kind == "Edit project") Modifier.imePadding() else Modifier),
+                    .then(if (noteEditor || kind.startsWith("Create") || kind == "Edit project") Modifier.imePadding() else Modifier),
                     state = scroll,
                     userScrollEnabled = kind != "Focus" && kind != "Energy",
                     contentPadding = PaddingValues(
@@ -878,7 +887,7 @@ internal fun DayThreadScreen(
                                 } else {
                                     val focused = !isPast && timer.taskId == task.id
                                     val elapsed = timer.elapsed(now)
-                                    ThreadRow(entry, plan.estimateOrNull(task.id), !taskNotes[task.id].isNullOrEmpty(),
+                                    ThreadRow(entry, estimate, !taskNotes[task.id].isNullOrEmpty(),
                                         { changePriority(task, it) },
                                         { openTaskNotes(task.id) },
                                         open, { openTaskProject(entry) },
@@ -966,7 +975,7 @@ internal fun DayThreadScreen(
                                     else -> "${linked.size} linked notes"
                                 }
                                 FocusDeck(
-                                    item, timer, now, plan.estimateOrNull(id), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
+                                    item, timer, now, plan.forTask(item.task).estimateFor(item.task), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
                                     noteLabel, item.projectName ?: "Add a project", Modifier.fillParentMaxHeight(),
                                     details = { visit("Task/$id") },
                                     openNotes = { openTaskNotes(id) },
@@ -978,7 +987,7 @@ internal fun DayThreadScreen(
                                 Caption("Task unavailable")
                             }
                         }
-                        else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
+                        else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                             toggle, complete,
                             stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, noteAccess, hasFloatingNav = hasDock,
@@ -1003,7 +1012,7 @@ internal fun DayThreadScreen(
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
                         when (kind) {
-                            "All tasks" -> quickCapture = true
+                            "All tasks" -> taskTray = "Create task"
                             "Projects" -> visit("Create project")
                             "Notes" -> visit("Create note")
                             "Habits" -> addingHabit = dailyRitualsEnabled
@@ -1143,7 +1152,7 @@ internal fun DayThreadScreen(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable {
                             shortcutQuickAdd = false
                             when (capture) {
-                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.TASK -> quickCapture = true
+                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.TASK -> taskTray = "Create task"
                                 com.example.alivetasks.widget.HomeScreenShortcuts.Capture.NOTE -> visit("Create note")
                                 com.example.alivetasks.widget.HomeScreenShortcuts.Capture.PROJECT -> visit("Create project")
                                 com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT -> addingHabit = dailyRitualsEnabled
@@ -1170,18 +1179,36 @@ internal fun DayThreadScreen(
                 dismiss = { sheet = "" }
             )
         }
-        if (quickCapture) {
-            TaskCaptureSheet(
-                selectedDay = selectedDay,
-                projects = projects,
-                notes = notes.notes,
-                viewModel = mainViewModel,
-                onSaved = { scheduled ->
-                    quickCapture = false
-                    showFeedback(if (scheduled) "Scheduled task saved" else "Task saved to Inbox")
-                },
-                dismiss = { quickCapture = false }
-            )
+        taskTray?.let { route ->
+            val mode = route.substringBefore("/")
+            val target = route.substringAfter("/", "")
+            val editing = mode == "Edit task"
+            val original = if (editing) tasks.find { it.task.id == target }?.task else null
+            if (editing && original == null) {
+                if (taskFeed is MainViewModel.DayTaskFeed.Ready) LaunchedEffect(route) {
+                    taskTray = null
+                    showFeedback("This task is no longer available.")
+                }
+            } else key(route) {
+                TaskCaptureSheet(
+                    selectedDay = selectedDay,
+                    original = original,
+                    initialDate = target.takeIf { mode == "Create dated task" },
+                    initialProjectId = target.takeIf { mode == "Create project task" },
+                    projects = projects + archived,
+                    notes = notes.notes,
+                    viewModel = mainViewModel,
+                    onSaved = { scheduled ->
+                        taskTray = null
+                        showFeedback(when {
+                            editing -> "Task updated"
+                            scheduled -> "Scheduled task saved"
+                            else -> "Task saved to Inbox"
+                        })
+                    },
+                    dismiss = { taskTray = null }
+                )
+            }
         }
         habitAwaitingHistoryConfirmation?.takeUnless { !dailyRitualsEnabled || kind == "Secret vault" }?.let { habit ->
             val checked = selectedDay.toString() in plan.history(habit)

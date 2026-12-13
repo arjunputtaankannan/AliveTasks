@@ -1,6 +1,12 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +44,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskNoteChange
 import com.example.alivetasks.util.RecurrenceHelper
 import java.time.LocalDate
 import java.util.UUID
@@ -46,6 +53,9 @@ import java.util.UUID
 @Composable
 internal fun TaskCaptureSheet(
     selectedDay: LocalDate,
+    original: Task?,
+    initialDate: String?,
+    initialProjectId: String?,
     projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>,
     viewModel: MainViewModel,
@@ -56,22 +66,30 @@ internal fun TaskCaptureSheet(
     val requestDetails = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val id = rememberSaveable { UUID.randomUUID().toString() }
-    var title by rememberSaveable { mutableStateOf("") }
-    var emoji by rememberSaveable { mutableStateOf<String?>(null) }
-    var description by rememberSaveable { mutableStateOf("") }
-    var showDescription by rememberSaveable { mutableStateOf(false) }
+    val id = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
+    val titleField = rememberTextFieldState(original?.taskName.orEmpty())
+    val title = titleField.text.toString()
+    var emoji by rememberSaveable { mutableStateOf(original?.emoji) }
+    val descriptionField = rememberTextFieldState(original?.taskDescription.orEmpty())
+    val description = descriptionField.text.toString()
+    var showDescription by rememberSaveable { mutableStateOf(description.isNotBlank()) }
     var focusDetails by remember { mutableStateOf(false) }
-    var startDate by rememberSaveable { mutableStateOf<String?>(null) }
-    var endDate by rememberSaveable { mutableStateOf<String?>(null) }
-    var startTime by rememberSaveable { mutableStateOf<String?>(null) }
-    var endTime by rememberSaveable { mutableStateOf<String?>(null) }
-    var recurrence by rememberSaveable { mutableStateOf<String?>(null) }
-    var priority by rememberSaveable { mutableStateOf(Task.NO_PRIORITY) }
-    var projectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var startDate by rememberSaveable { mutableStateOf(original?.dueStartDate ?: initialDate) }
+    var endDate by rememberSaveable { mutableStateOf(original?.dueEndDate) }
+    var startTime by rememberSaveable { mutableStateOf(original?.startTime) }
+    var endTime by rememberSaveable { mutableStateOf(original?.endTime) }
+    var recurrence by rememberSaveable { mutableStateOf(original?.recurrenceRule) }
+    var priority by rememberSaveable { mutableStateOf(original?.priority ?: Task.NO_PRIORITY) }
+    var projectId by rememberSaveable { mutableStateOf(original?.projectId ?: initialProjectId) }
     var priorityMenu by remember { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
-    var linkedNoteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val linkedIds = remember(notes, id) {
+        if (original == null) emptyList() else notes.filter { id in it.note.links() }.map { it.note.id }
+    }
+    var noteChanged by rememberSaveable { mutableStateOf(false) }
+    var chosenNote by rememberSaveable { mutableStateOf<String?>(null) }
+    val linkedNoteId = if (noteChanged) chosenNote else linkedIds.singleOrNull()
+    val multipleNotes = linkedIds.size > 1
     val projectChoices = remember(projects, projectId) { captureProjectChoices(projects, projectId) }
     val noteChoices = remember(notes) { captureNoteChoices(notes) }
     var saving by remember { mutableStateOf(false) }
@@ -92,12 +110,14 @@ internal fun TaskCaptureSheet(
     CreationTray(sheetState, dismiss = { if (!saving) dismiss() }) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val titleLabel = if (original == null) "New task" else "Edit task"
+            Text(titleLabel, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
             IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
-                CaptureInput(title, { title = it }, "New task", !saving, Modifier.focusRequester(requestTitle), true)
+                TaskTrayInput(titleField, titleLabel, "Enter a task title", requestTitle, !saving, isTitle = true)
             }
             if (showDescription) {
-                CaptureInput(description, { description = it }, "Add details", !saving,
-                    Modifier.focusRequester(requestDetails), false)
+                Text("Description", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                TaskTrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
             }
             startDate?.let { date ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -111,7 +131,7 @@ internal fun TaskCaptureSheet(
                             endDate = null
                             startTime = null
                             endTime = null
-                            recurrence = null
+                            recurrence = if (original == null) null else RecurrenceHelper.NONE
                         }) { Icon(Icons.Outlined.Close, "Clear schedule", tint = Muted, modifier = Modifier.size(18.dp)) }
                     }
                 }
@@ -120,18 +140,15 @@ internal fun TaskCaptureSheet(
                         keyboard?.hide()
                         picker = "project"
                     },
-                    CaptureLinkedGroup(CaptureLink.NOTE, noteChoices, setOfNotNull(linkedNoteId)) {
+                    CaptureLinkedGroup(CaptureLink.NOTE, noteChoices, if (multipleNotes) linkedIds.toSet() else setOfNotNull(linkedNoteId)) {
                         keyboard?.hide()
-                        picker = "note"
+                        if (!multipleNotes) picker = "note"
                     },
                     enabled = !saving
                 )
                 PriorityText(priority)
             }
             if (saveFailed) Text("Couldn’t save the task. Try again.", color = RailRed, fontSize = 13.sp)
-            if (title.isBlank() && !saving) {
-                Text("Enter a task title to save.", color = Muted, fontSize = 12.sp)
-            }
             HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
@@ -162,18 +179,34 @@ internal fun TaskCaptureSheet(
                     }
                 }
                 CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving) { keyboard?.hide(); picker = "project" }
-                CaptureLinkButton(CaptureLink.NOTE, linkedNoteId != null, !saving) { keyboard?.hide(); picker = "note" }
+                CaptureLinkButton(CaptureLink.NOTE, multipleNotes || linkedNoteId != null, !saving && !multipleNotes) { keyboard?.hide(); picker = "note" }
             }
             HapticTextButton(enabled = title.isNotBlank() && !saving, onClick = {
                 saving = true
                 saveFailed = false
-                viewModel.createTask(
-                    title.trim(), description.trim().ifBlank { null }, startDate, endDate, projectId, priority,
-                    startTime = startTime, endTime = endTime, recurrenceRule = recurrence, linkedNoteId = linkedNoteId, emoji = emoji
-                ) { success ->
+                val saved: (Boolean) -> Unit = { success ->
                     saving = false
                     if (success) { keyboard?.hide(); onSaved(startDate != null) }
                     else saveFailed = true
+                }
+                val name = title.trim()
+                val details = description.trim().ifBlank { null }
+                if (original == null) {
+                    viewModel.createTask(
+                        name, details, startDate, endDate, projectId, priority,
+                        startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
+                        linkedNoteId = linkedNoteId, emoji = emoji, onSaved = saved
+                    )
+                } else {
+                    val previousNote = linkedIds.singleOrNull()
+                    viewModel.updateTask(
+                        original.copy(emoji = emoji), name, details, startDate, endDate, projectId, priority,
+                        reminderTimeMillis = original.reminderTimeMillis.takeIf { startDate != null || original.dueStartDate == null },
+                        startTime = startTime, endTime = endTime, newRecurrenceRule = recurrence,
+                        noteChange = if (noteChanged && !multipleNotes && previousNote != linkedNoteId)
+                            TaskNoteChange(previousNote, linkedNoteId) else null,
+                        onSaved = saved
+                    )
                 }
             }) {
                 Text(if (saving) "Saving…" else "Save", color = if (title.isNotBlank() && !saving) Accent else Muted,
@@ -189,9 +222,53 @@ internal fun TaskCaptureSheet(
         }
         "note" -> CaptureLinkPicker(CaptureLink.NOTE, noteChoices, setOfNotNull(linkedNoteId),
             dismiss = { picker = null }, clearLabel = "No linked note") { ids ->
-            linkedNoteId = ids.firstOrNull()
+            chosenNote = ids.firstOrNull()
+            noteChanged = true
             picker = null
         }
+    }
+}
+
+// Let the text field handle selection first. Once a long press starts, keep
+// remaining drag motion out of the scrollable column and the dismissible sheet.
+private fun Modifier.protectTextDrag() = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val deadline = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
+        while (true) {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            if (change.uptimeMillis >= deadline) {
+                if (change.position != change.previousPosition) change.consume()
+            } else if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+        }
+    }
+}
+
+@Composable
+private fun TaskTrayInput(
+    state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
+    enabled: Boolean, isTitle: Boolean
+) {
+    val style = TextStyle(color = Ink, fontFamily = ManropeFamily,
+        fontSize = if (isTitle) 17.sp else 15.sp, lineHeight = if (isTitle) 24.sp else 22.sp)
+    Box(Modifier.fillMaxWidth().protectTextDrag()) {
+        BasicTextField(
+            state = state,
+            modifier = Modifier.fillMaxWidth().focusRequester(requester).semantics { contentDescription = label },
+            enabled = enabled,
+            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (isTitle) 3 else 5),
+            textStyle = style,
+            cursorBrush = SolidColor(Accent),
+            keyboardOptions = KeyboardOptions(imeAction = if (isTitle) ImeAction.Done else ImeAction.Default),
+            decorator = { field ->
+                Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 8.dp),
+                    contentAlignment = Alignment.CenterStart) {
+                    if (state.text.isEmpty()) Text(placeholder, style = style, color = Muted, maxLines = 1)
+                    field()
+                }
+            }
+        )
     }
 }
 

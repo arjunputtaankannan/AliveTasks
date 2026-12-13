@@ -1,5 +1,6 @@
 package com.example.alivetasks.data.repository
 
+import com.example.alivetasks.data.model.TaskNoteChange
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -565,7 +566,8 @@ class AppRepository @Inject constructor(
         startTime: String? = null,
         endTime: String? = null,
         recurrenceRule: String? = null,
-        emoji: String?
+        emoji: String?,
+        noteChange: TaskNoteChange? = null
     ) = withContext(Dispatchers.IO) {
         val existing = checkNotNull(taskDao.getTaskByIdDirect(taskId)) { "Task no longer exists." }
         val updated = Task(
@@ -591,7 +593,21 @@ class AppRepository @Inject constructor(
             deletedAt = existing.deletedAt,
             emoji = emoji
         )
-        taskDao.updateTask(updated)
+        database.withTransaction {
+            taskDao.updateTask(updated)
+            if (noteChange != null) {
+                noteChange.previousId?.let { id ->
+                    val note = checkNotNull(noteDao.getNoteByIdDirect(id))
+                    val ids = JSONArray(note.taskIdsJson ?: "[]")
+                    for (i in ids.length() - 1 downTo 0) {
+                        if (ids.optString(i) == taskId) ids.remove(i)
+                    }
+                    noteDao.updateNote(note.copy(taskId = note.taskId?.takeUnless { it == taskId },
+                        taskIdsJson = ids.toString()))
+                }
+                noteChange.newId?.let { appendTaskLink(it, taskId) }
+            }
+        }
         existing?.projectId?.let { syncProjectMilestones(it) }
         projectId?.let { syncProjectMilestones(it) }
 

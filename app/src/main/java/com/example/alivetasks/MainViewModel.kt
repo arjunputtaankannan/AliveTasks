@@ -1,5 +1,6 @@
 package com.example.alivetasks
 
+import com.example.alivetasks.data.model.TaskNoteChange
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -719,6 +720,7 @@ class MainViewModel @Inject constructor(
         startTime: String? = taskToUpdate.startTime,
         endTime: String? = taskToUpdate.endTime,
         newRecurrenceRule: String? = taskToUpdate.recurrenceRule,
+        noteChange: TaskNoteChange? = null,
         onSaved: ((Boolean) -> Unit)? = null
     ) {
         saveTask(onSaved) {
@@ -737,7 +739,8 @@ class MainViewModel @Inject constructor(
                 startTime = startTime,
                 endTime = endTime,
                 recurrenceRule = newRecurrenceRule,
-                emoji = taskToUpdate.emoji
+                emoji = taskToUpdate.emoji,
+                noteChange = noteChange
             )
         }
     }

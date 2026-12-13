@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import java.time.LocalDate
 import com.example.alivetasks.data.model.Habit
+import com.example.alivetasks.data.model.Task
 
 /** Only thread-specific preferences belong here. Room owns the underlying records. */
 internal class DayPlan(private val prefs: SharedPreferences, private val day: LocalDate) {
@@ -16,13 +17,31 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
         private set
     private val estimates = mutableStateMapOf<String, Int>()
     fun estimateOrNull(id: String): Int? = estimates[id] ?: if (prefs.contains(key("estimate/$id"))) prefs.getInt(key("estimate/$id"), 20) else null
-    fun estimateFor(task: com.example.alivetasks.data.model.Task): Int? =
-        scheduledTaskMinutes(task, day) ?: estimateOrNull(task.id)
+    fun forTask(task: Task): DayPlan {
+        val start = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return this
+        val end = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: start
+        return if (day in start..end) this else forDate(start)
+    }
+
+    // Older estimates include automatically copied durations. Only an explicit edit
+    // overrides a timed block, and resizing that block restores the new duration.
+    fun estimateFor(task: Task): Int? {
+        val saved = estimateOrNull(task.id)
+        val duration = scheduledTaskMinutes(task, day) ?: return saved
+        return if (prefs.getInt(key("estimateBase/${task.id}"), -1) == duration) saved ?: duration else duration
+    }
 
     fun estimate(id: String) = estimateOrNull(id) ?: 20
-    fun allocate(id: String, minutes: Int) {
+    fun allocate(id: String, minutes: Int, scheduledMinutes: Int? = null) {
+        val edit = prefs.edit().putInt(key("estimate/$id"), minutes)
+        if (scheduledMinutes != null && scheduledMinutes != minutes) edit.putInt(key("estimateBase/$id"), scheduledMinutes)
+        else edit.remove(key("estimateBase/$id"))
+        edit.apply()
         estimates[id] = minutes
-        prefs.edit().putInt(key("estimate/$id"), minutes).apply()
+    }
+
+    fun setEstimate(task: Task, minutes: Int) {
+        allocate(task.id, minutes, scheduledTaskMinutes(task, day))
     }
     fun limit(minutes: Int) {
         capacity = minutes

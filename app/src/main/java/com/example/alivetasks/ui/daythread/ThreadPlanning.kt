@@ -897,18 +897,23 @@ private fun FocusDuration(minutes: Int, edit: () -> Unit) {
 internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                           readOnly: Boolean, focusedMinutes: (String) -> Int,
                           move: (TaskWithRelatedNames) -> Unit, dismiss: () -> Unit) {
-    var capacity by rememberSaveable { mutableIntStateOf(plan.capacity) }
-    val estimates = remember { mutableStateMapOf<String, Int>().apply {
-        tasks.forEach { row -> plan.estimateFor(row.task)?.let { put(row.task.id, it) } }
-    } }
-    val planned = estimates.values.sum()
+    val feedback = LocalThreadFeedback.current
+    var capacity by rememberSaveable(plan.date) { mutableIntStateOf(plan.capacity) }
+    var changes by rememberSaveable(plan.date) { mutableStateOf(hashMapOf<String, Int>()) }
+    val estimates = tasks.associate { row ->
+        row.task.id to (changes[row.task.id] ?: plan.estimateFor(row.task))
+    }
+    val planned = estimates.values.filterNotNull().sum()
     val over = planned > capacity
-    val unestimated = tasks.count { it.task.status != "Done" && it.task.id !in estimates }
+    val (doneTasks, openTasks) = tasks.partition { it.task.status == "Done" }
+    val unestimated = openTasks.count { estimates[it.task.id] == null }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingMove by rememberSaveable { mutableStateOf(false) }
     fun save() {
         plan.limit(capacity)
-        estimates.forEach(plan::allocate)
+        openTasks.forEach { row ->
+            changes[row.task.id]?.let { plan.setEstimate(row.task, it) }
+        }
     }
     val moving = !readOnly && choosingMove && over
     val groups = tasks.groupBy { it.projectName ?: "Personal" }
@@ -956,18 +961,42 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     Modifier.padding(bottom = 8.dp)
                 )
             }
-            tasks.filter { !moving || it.task.status != "Done" }.forEach { row ->
-                val editable = !readOnly && row.task.status != "Done"
-                val rowAction = if (editable) Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button) {
+            if (!moving && openTasks.isNotEmpty()) {
+                Caption("OPEN · ${openTasks.size}" + if (readOnly) " · READ ONLY" else "", Modifier.padding(top = 8.dp))
+            }
+            openTasks.forEach { row ->
+                val rowAction = if (!readOnly) Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button) {
                     if (moving) { save(); dismiss(); move(row) } else editing = row.task.id
                 } else Modifier
                 Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
-                    Text(if (moving) "Move ↗" else (estimates[row.task.id]?.let { "${it}m" } ?: if (readOnly) "No estimate" else "Set time") + if (editable) " ⌄" else "",
-                        color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp))
+                    val minutes = estimates[row.task.id]?.let { "${it}m" }
+                    val label = when {
+                        moving -> "Move ↗"
+                        readOnly -> minutes ?: "No estimate"
+                        else -> "${minutes ?: "Set estimate"} ⌄"
+                    }
+                    Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 }
-                HorizontalDivider(color = FBorder)
+                HorizontalDivider(color = compactListDividerColor())
+            }
+            if (!moving && doneTasks.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Caption("DONE · ${doneTasks.size} · READ ONLY")
+                BodyCaption("Estimates for completed tasks count toward your budget.", Modifier.padding(top = 4.dp))
+                doneTasks.forEach { row ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        CompletionTick(Muted)
+                        Text(row.task.taskName, Modifier.weight(1f), color = Muted, fontSize = 14.sp)
+                        Text(estimates[row.task.id]?.let { "${it}m" } ?: "No estimate",
+                            color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    }
+                    HorizontalDivider(color = compactListDividerColor())
+                }
             }
             Spacer(Modifier.height(16.dp))
             val breakdown = groups.mapNotNull { (name, rows) -> rows.sumOf { estimates[it.task.id] ?: 0 }.takeIf { it > 0 }?.let { "$name ${it}m" } }
@@ -976,7 +1005,7 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 else "Each bar = 5 minutes." + if (breakdown.isEmpty()) "" else " " + breakdown.joinToString(" · ") + ".",
                 color = if (over) RailRed else Muted, fontSize = 11.sp, lineHeight = 15.sp)
             Spacer(Modifier.height(16.dp))
-            val canMove = !readOnly && over && tasks.any { it.task.status != "Done" }
+            val canMove = !readOnly && over && openTasks.isNotEmpty()
             if (canMove) {
                 Command(if (moving) "Back to allocation" else "Choose a task to move") {
                     choosingMove = !choosingMove
@@ -986,21 +1015,41 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             if (!readOnly && !moving) FPrimaryButton("Save allocation") {
                 save()
                 dismiss()
+                feedback("Allocation saved")
             }
         }
     }
     editing?.takeUnless { readOnly }?.let { key ->
-        var input by rememberSaveable(key) { mutableStateOf((if (key == "capacity") capacity else estimates[key])?.toString().orEmpty()) }
-        val minutes = input.toIntOrNull()?.takeIf { it in 1..9999 }
-        val invalidMinutes = input.isNotEmpty() && minutes == null
-        ThreadAlertDialog(onDismissRequest = { editing = null }, title = { Text(if (key == "capacity") "Edit capacity" else "Task estimate") },
-            text = { OutlinedTextField(input, { input = it.filter(Char::isDigit).take(4) }, singleLine = true, label = { Text("Minutes") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                isError = invalidMinutes,
-                supportingText = if (invalidMinutes) ({ Text("Enter a whole number from 1 to 9999.") }) else null) },
-            confirmButton = { HapticTextButton(enabled = minutes != null, onClick = {
-                minutes?.let { if (key == "capacity") capacity = it else estimates[key] = it }
-                editing = null
-            }) { Text("Apply") } }, dismissButton = { HapticTextButton(onClick = { editing = null }) { Text("Cancel") } })
+        EstimateMinutesDialog(
+            initial = if (key == "capacity") capacity else estimates[key],
+            title = if (key == "capacity") "Edit capacity" else "Task estimate",
+            dismiss = { editing = null }
+        ) { minutes ->
+            if (key == "capacity") capacity = minutes
+            else changes = HashMap(changes).apply { put(key, minutes) }
+            editing = null
+        }
     }
+}
+
+@Composable
+internal fun EstimateMinutesDialog(
+    initial: Int?, title: String = "Task estimate", dismiss: () -> Unit, apply: (Int) -> Unit
+) {
+    var input by rememberSaveable(initial, title) { mutableStateOf(initial?.toString().orEmpty()) }
+    val minutes = input.toIntOrNull()?.takeIf { it in 1..9999 }
+    val invalid = input.isNotEmpty() && minutes == null
+    ThreadAlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(input, { input = it.filter(Char::isDigit).take(4) }, singleLine = true,
+                label = { Text("Minutes") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = invalid, supportingText = if (invalid) ({ Text("Enter a whole number from 1 to 9999.") }) else null)
+        },
+        confirmButton = {
+            HapticTextButton(enabled = minutes != null, onClick = { minutes?.let(apply) }) { Text("Apply") }
+        },
+        dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } }
+    )
 }

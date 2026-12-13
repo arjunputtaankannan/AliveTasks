@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -58,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1781,12 +1779,107 @@ private fun FActionButton(label: String, modifier: Modifier = Modifier, primary:
 }
 
 @Composable
+private fun TaskOptionsMenu(
+    label: String, enabled: Boolean = true, options: @Composable (dismiss: () -> Unit) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(enabled = enabled, role = Role.Button, onClickLabel = label) { expanded = true },
+            contentAlignment = Alignment.Center) {
+            Text("•••", color = Muted, fontSize = 18.sp)
+        }
+        ThreadDropdownMenu(expanded, { expanded = false }, containerColor = Paper, radius = 16.dp) {
+            options { expanded = false }
+        }
+    }
+}
+
+@Composable
+internal fun TaskDetailPage(
+    entry: TaskWithRelatedNames?, tasks: List<TaskWithRelatedNames>, notes: NotesFeedState,
+    today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel,
+    visit: (String) -> Unit, back: () -> Unit, complete: (TaskWithRelatedNames) -> Unit,
+    scroll: LazyListState, feedbackHost: SnackbarHostState
+) {
+    val taskId = entry?.task?.id
+    val linked = remember(notes.notes, taskId) {
+        if (taskId == null) emptyList() else notes.notes.filter { taskId in it.note.links() }
+    }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        Box(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 14.dp)) {
+            if (entry == null) ThemedBackButton("← BACK", back)
+            else TaskDetailHeader(entry.task, when {
+                !notes.loaded -> null
+                linked.isEmpty() -> "Add a note"
+                else -> "Open note"
+            }, vm, visit, back)
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = scroll,
+                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 14.dp)
+            ) {
+                item {
+                    if (entry != null) TaskDetailScreen(entry, tasks, notes, today, plan, vm, visit, linked)
+                    else BodyCaption("Task unavailable")
+                }
+            }
+            ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp))
+        }
+        if (entry != null) {
+            Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp)) {
+                TaskActions(entry.task, timer, vm, visit) { complete(entry) }
+                if (entry.task.deletedAt == null) {
+                    DetailEditAction("Edit task") { visit("Edit task/${entry.task.id}") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskDetailHeader(
+    task: Task, noteAction: String?, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit
+) {
+    val archived = task.deletedAt != null
+    val canSchedule = !archived && task.status != "Done"
+    val feedback = LocalThreadFeedback.current
+    LibraryBack("← BACK", back) {
+        TaskOptionsMenu("Task options") { dismiss ->
+            if (!archived) {
+                TaskViewMenuOption("Edit task") { dismiss(); visit("Edit task/${task.id}") }
+                TaskViewMenuOption(if (task.projectId == null) "Assign project" else "Change project") {
+                    dismiss()
+                    visit("Assign project/${task.id}")
+                }
+                if (noteAction != null) TaskViewMenuOption(noteAction) {
+                    dismiss()
+                    visit("Task notes/${task.id}")
+                }
+                if (canSchedule && task.dueStartDate != null) TaskViewMenuOption("Move to Inbox") {
+                    dismiss()
+                    vm.setDayThreadSchedule(task.id, null, null, null, repeatRule = RecurrenceHelper.NONE) {
+                        feedback(if (it) "Moved to Inbox" else "Couldn’t move task")
+                    }
+                }
+                TasksDivider(Modifier.padding(horizontal = 16.dp))
+            }
+            TaskViewMenuOption(if (archived) "Restore task" else "Archive task") {
+                dismiss()
+                if (archived) vm.restoreTask(task.id) else vm.deleteTask(task.id)
+            }
+        }
+    }
+}
+
+@Composable
 private fun TaskDetailScreen(
-    item: TaskWithRelatedNames, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
-    today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, complete: () -> Unit
+    item: TaskWithRelatedNames, tasks: List<TaskWithRelatedNames>, notes: NotesFeedState,
+    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>
 ) {
     val task = item.task
-    var menu by rememberSaveable { mutableStateOf(false) }
     val order = plan.order
     val essentialId = remember(tasks, order, today) {
         val date = today.toString()
@@ -1798,69 +1891,43 @@ private fun TaskDetailScreen(
     }
     val isEssential = essentialId == task.id
     val use24HourTime = LocalUse24HourTime.current
-    val startLabel = task.startTime?.takeIf(String::isNotBlank)?.let {
-        parseThreadTime(it)?.formatThreadTime(use24HourTime) ?: it
-    }
-    val endLabel = task.endTime?.takeIf(String::isNotBlank)?.let {
-        parseThreadTime(it)?.formatThreadTime(use24HourTime) ?: it
-    }
     val statusLabel = if (task.deletedAt != null) "Archived · ${task.status}" else task.status
-    val linked = remember(notes, task.id) { notes.filter { task.id in it.note.links() } }
-    val focusActive = timer.taskId == task.id
-
-    LibraryBack("← BACK TO YOUR WORK", back) {
-        Box {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-                    .appHapticClickable(role = Role.Button, onClickLabel = "More options") { menu = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("•••", color = Muted, fontSize = 18.sp)
-            }
-            ThreadDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                HapticDropdownMenuItem(text = { Text(if (task.deletedAt != null) "Restore task" else "Archive task") }, onClick = {
-                    if (task.deletedAt != null) vm.restoreTask(task.id) else vm.deleteTask(task.id)
-                    menu = false
-                })
-            }
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    ThreadGlassPanel(16.dp) {
+    val archived = task.deletedAt != null
+    val canSchedule = !archived && task.status != "Done"
+    val feedback = LocalThreadFeedback.current
+    val openNote = { visit("Task notes/${task.id}") }
+    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Caption(statusLabel.uppercase())
-            ItemIconTitle(task.emoji) { DayThreadHeading(task.taskName) }
-            if (item.projectName != null && task.projectId != null) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { visit("Project/${task.projectId}") },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val projectColor = item.projectColor?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
-                    Box(Modifier.size(8.dp).background(projectColor ?: DefaultProjectColor, CircleShape))
-                    Text(item.projectName.uppercase(), color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                    Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
+                if (archived || task.status == "Done") PriorityText(task.priority)
+                else HomePriorityDropdown(task.priority) { priority ->
+                    vm.setTaskPriority(task.id, priority) { saved ->
+                        if (!saved) feedback("Couldn’t update priority. Try again.")
+                    }
                 }
+                Caption(statusLabel.uppercase())
             }
+            ItemIconTitle(task.emoji) { DayThreadHeading(task.taskName) }
             task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
                 androidx.compose.foundation.text.selection.SelectionContainer {
                     Text(description, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
+            if (isEssential) BodyCaption("Today’s essential")
         }
     }
-    Spacer(Modifier.height(24.dp))
-    Caption("TASK DETAILS")
-    Spacer(Modifier.height(8.dp))
-    val estimated = scheduledTaskMinutes(task) ?: plan.estimateOrNull(task.id)
-    val dateRange = listOfNotNull(task.dueStartDate, task.dueEndDate)
-        .distinct().joinToString(" – ") { date ->
-            runCatching { LocalDate.parse(date).format(DateTimeFormatter.ofPattern("d MMM yyyy")) }.getOrDefault(date)
+    Spacer(Modifier.height(16.dp))
+    val taskPlan = remember(plan, task.dueStartDate, task.dueEndDate) { plan.forTask(task) }
+    val estimated = taskPlan.estimateFor(task)
+    val canEstimate = canSchedule && taskPlan.date >= LocalDate.now()
+    var editingEstimate by rememberSaveable(task.id) { mutableStateOf(false) }
+    if (editingEstimate && canEstimate) {
+        EstimateMinutesDialog(estimated, dismiss = { editingEstimate = false }) { minutes ->
+            taskPlan.setEstimate(task, minutes)
+            editingEstimate = false
+            feedback("Estimate saved")
         }
-    val timeRange = when {
-        startLabel != null && endLabel != null -> "$startLabel – $endLabel"
-        endLabel != null -> "Ends at $endLabel"
-        else -> startLabel ?: "Anytime"
     }
     val reminder = task.reminderTimeMillis?.let { timestamp ->
         val mode = when (task.reminderMode) {
@@ -1871,19 +1938,43 @@ private fun TaskDetailScreen(
         "$mode · ${taskDetailTimestamp(timestamp, use24HourTime)}"
     }
     val facts = listOfNotNull(
-        "DATE" to dateRange.ifBlank { "Unscheduled" },
-        "TIME" to timeRange,
-        estimated?.let { "ESTIMATE" to "$it min" },
-        "PRIORITY" to if (isEssential) "${task.priority} · Today’s essential" else task.priority,
-        RecurrenceHelper.getShortLabel(task.recurrenceRule)?.let { "REPEATS" to RecurrenceHelper.getLabel(task.recurrenceRule) },
-        reminder?.let { "REMINDER" to it },
-        task.completedAt?.takeIf { task.status == "Done" }?.let { "COMPLETED" to taskDetailTimestamp(it, use24HourTime) }
+        RecurrenceHelper.getShortLabel(task.recurrenceRule)?.let { "Repeats" to RecurrenceHelper.getLabel(task.recurrenceRule) },
+        reminder?.let { "Reminder" to it },
+        "Created" to taskDetailTimestamp(task.createdTime, use24HourTime),
+        "Last modified" to taskDetailTimestamp(task.lastEditedTime, use24HourTime)
     )
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            facts.forEachIndexed { index, (label, value) ->
-                if (index > 0) HorizontalDivider(color = compactListDividerColor())
-                TaskDetailFact(label, value)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            TaskScheduleRow(task, today, canSchedule) { from, until, start, end, repeat ->
+                vm.setDayThreadSchedule(task.id, from, start, end, until, repeat) {
+                    feedback(if (it) "Schedule updated" else "Couldn’t update schedule")
+                }
+            }
+            TasksDivider()
+            TaskProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",
+                enabled = canEstimate) { editingEstimate = true }
+            TasksDivider()
+            TaskProperty("Project", item.projectName ?: if (archived) "None" else "Assign project",
+                enabled = !archived || item.projectName != null) {
+                visit(if (item.projectName != null) "Project/${task.projectId}" else "Assign project/${task.id}")
+            }
+            if (linked.isEmpty()) {
+                TasksDivider()
+                TaskProperty("Note", when {
+                    !notes.loaded -> "Loading…"
+                    archived -> "None"
+                    else -> "Add a note"
+                }, enabled = !archived && notes.loaded, action = openNote)
+            }
+            linked.forEach { entry ->
+                val note = entry.note
+                TasksDivider()
+                TaskProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
+                    preview = if (note.isEncrypted) null else notes.previews[note.id]) { visit("Note/${note.id}") }
+            }
+            facts.forEach { (label, value) ->
+                TasksDivider()
+                TaskProperty(label, value, enabled = false) {}
             }
         }
     }
@@ -1899,36 +1990,72 @@ private fun TaskDetailScreen(
             }
         }
     }
+}
+
+@Composable
+private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, complete: () -> Unit) {
+    val focusActive = timer.taskId == task.id
+    Spacer(Modifier.height(16.dp))
     if (focusActive) {
-        Spacer(Modifier.height(16.dp))
         Caption(if (timer.deadline == 0L) "FOCUS PAUSED · READY TO RESUME" else "FOCUS IN PROGRESS")
+        Spacer(Modifier.height(8.dp))
     }
-    if (linked.isNotEmpty()) {
-        Spacer(Modifier.height(16.dp))
-        Caption("LINKED NOTES · ${linked.size}")
-        Spacer(Modifier.height(4.dp))
-        linked.forEach { linkedNote ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { visit("Note/${linkedNote.note.id}") }, verticalAlignment = Alignment.CenterVertically) {
-                Text(if (linkedNote.note.isEncrypted) "Locked note" else linkedNote.note.title.ifBlank { "Untitled note" },
-                    Modifier.weight(1f), color = Accent, fontFamily = ManropeFamily, fontSize = 13.sp)
-                Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
-            }
+    if (task.deletedAt != null) {
+        FActionButton("Restore task", Modifier.fillMaxWidth()) { vm.restoreTask(task.id) }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (focusActive) {
+                FActionButton("Open focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
+                FActionButton("End session", Modifier.weight(1f), primary = false) { timer.end() }
+            } else if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
+            FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
         }
     }
-    Spacer(Modifier.height(16.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (focusActive) {
-            FActionButton("Open focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
-            FActionButton("End session", Modifier.weight(1f), primary = false) { timer.end() }
-        } else if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
-        FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
+}
+
+@Composable
+private fun TaskProperty(
+    label: String, value: String, enabled: Boolean = true, preview: String? = null,
+    action: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        .then(if (enabled) Modifier.appHapticClickable(role = Role.Button, onClick = action) else Modifier)
+        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.width(72.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+        Column(Modifier.weight(1f)) {
+            Text(value, color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
+            if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+        }
+        if (enabled) Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
     }
-    Spacer(Modifier.height(16.dp))
-    Text("Created ${taskDetailTimestamp(task.createdTime, use24HourTime)}", color = Muted,
-        fontFamily = ManropeFamily, fontSize = 12.sp)
-    Text("Edited ${taskDetailTimestamp(task.lastEditedTime, use24HourTime)}", color = Muted,
-        fontFamily = ManropeFamily, fontSize = 12.sp)
-    DetailEditAction("Edit task") { visit("Edit task/${task.id}") }
+}
+
+@Composable
+private fun TaskScheduleRow(
+    task: Task, today: LocalDate, enabled: Boolean,
+    save: (String, String, String?, String?, String) -> Unit
+) {
+    val use24 = LocalUse24HourTime.current
+    fun time(raw: String?) = raw?.takeIf(String::isNotBlank)?.let { parseThreadTime(it)?.formatThreadTime(use24) ?: it }
+    val date = listOfNotNull(task.dueStartDate, task.dueEndDate).distinct().joinToString(" – ") {
+        runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM yyyy")) }.getOrDefault(it)
+    }
+    val start = time(task.startTime)
+    val end = time(task.endTime)
+    val range = when {
+        start != null && end != null -> "$start – $end"
+        end != null -> "Ends at $end"
+        else -> start
+    }
+    val label = listOfNotNull(date.takeIf(String::isNotBlank), range).joinToString(" · ")
+        .ifBlank { if (enabled) "Set date and time" else "Unscheduled" }
+    ListScheduleButton(task, today, null, enabled = enabled, trigger = { open ->
+        TaskProperty("Schedule", label, enabled, action = open)
+    }) { from, until, first, last, repeat ->
+        save(from.toString(), until.toString(), first?.toString(), last?.toString(), repeat)
+    }
 }
 
 private fun taskDetailTimestamp(value: Long, use24HourTime: Boolean): String = runCatching {
@@ -1941,14 +2068,6 @@ private fun taskDetailTimestamp(value: Long, use24HourTime: Boolean): String = r
 private fun DetailEditAction(label: String, edit: () -> Unit) {
     Spacer(Modifier.height(16.dp))
     FActionButton(label, Modifier.fillMaxWidth(), action = edit)
-}
-
-@Composable
-private fun TaskDetailFact(label: String, value: String) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Caption(label)
-        Text(value, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp)
-    }
 }
 
 @Composable
@@ -2166,7 +2285,7 @@ private fun HabitHistoryScreen(
 }
 
 internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
-    projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, timer: ThreadTimer, visit: (String) -> Unit,
+    projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, visit: (String) -> Unit,
     toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
     previousRoute: String?,
     dailyRitualsEnabled: Boolean,
@@ -2202,22 +2321,6 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
         }
         "Settings" -> item { AppSettingsScreen(vm, back) }
         "Search" -> item { ThreadSearch(tasks, projects, notes, habits, dailyRitualsEnabled, visit) }
-        "Create task", "Create dated task", "Create project task", "Edit task" -> item {
-            if (kind == "Edit task" && task == null) {
-                BodyCaption("This task is no longer available. Go back and choose another task.")
-                return@item
-            }
-            TaskDraftScreen(
-                task = if (kind == "Edit task") task else null,
-                initialDate = when (kind) { "Create dated task" -> id; "Edit task" -> task?.task?.dueStartDate; else -> null },
-                initialProjectId = if (kind == "Create project task") id else if (kind == "Edit task") task?.task?.projectId else null,
-                projects = projects,
-                today = today,
-                plan = plan,
-                vm = vm,
-                onSaved = { back() }
-            )
-        }
         "Edit project" -> project?.let { entry -> item { ProjectDraftScreen(project = entry.project, vm = vm, onSaved = { back() }) } }
         "Edit note" -> item {
             if (note == null) {
@@ -2258,13 +2361,6 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             } else {
                 ThemedBackButton("← BACK", back)
                 BodyCaption("Project unavailable")
-            }
-        }
-        "Task" -> item {
-            if (task != null) TaskDetailScreen(task, tasks, notes.notes, today, plan, timer, vm, visit, back) { complete(task) }
-            else {
-                ThemedBackButton("← BACK", back)
-                BodyCaption("Task unavailable")
             }
         }
         "Note" -> item {
@@ -2308,123 +2404,6 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
             Command("Keep waiting") { back() }
             Command("Edit task details") { visit("Edit task/$id") }
-        }
-    }
-}
-
-@Composable
-private fun TaskDraftScreen(
-    task: TaskWithRelatedNames?,
-    initialDate: String?,
-    initialProjectId: String?,
-    projects: List<ProjectWithStats>,
-    today: LocalDate,
-    plan: DayPlan,
-    vm: MainViewModel,
-    onSaved: () -> Unit
-) {
-    val original = task?.task
-    var title by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskName.orEmpty()) }
-    var emoji by rememberSaveable(original?.id) { mutableStateOf(original?.emoji) }
-    var description by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.taskDescription.orEmpty()) }
-    var date by rememberSaveable(original?.id, initialDate) { mutableStateOf(initialDate ?: original?.dueStartDate) }
-    var projectId by rememberSaveable(original?.id, initialProjectId) { mutableStateOf(initialProjectId) }
-    var priority by rememberSaveable(original?.id) { mutableStateOf(original?.priority ?: Task.NO_PRIORITY) }
-    var endDate by rememberSaveable(original?.id, initialDate) { mutableStateOf(original?.dueEndDate) }
-    var startTime by rememberSaveable(original?.id) { mutableStateOf(original?.startTime) }
-    var endTime by rememberSaveable(original?.id) { mutableStateOf(original?.endTime) }
-    var recurrence by rememberSaveable(original?.id) { mutableStateOf(original?.recurrenceRule) }
-    val draftId = rememberSaveable(original?.id) { original?.id ?: java.util.UUID.randomUUID().toString() }
-    val schedule = (original ?: Task(id = draftId, taskName = "")).copy(
-        dueStartDate = date, dueEndDate = endDate, startTime = startTime, endTime = endTime, recurrenceRule = recurrence
-    )
-    val autoEstimate = scheduledTaskMinutes(schedule)
-    var estimate by rememberSaveable(original?.id) { mutableStateOf(original?.id?.let(plan::estimateOrNull)?.toString().orEmpty()) }
-    val feedback = LocalThreadFeedback.current
-    var saving by remember { mutableStateOf(false) }
-    var editorVisible by remember { mutableStateOf(true) }
-    DisposableEffect(Unit) { onDispose { editorVisible = false } }
-    var saveFailed by rememberSaveable { mutableStateOf(false) }
-    var attempted by rememberSaveable { mutableStateOf(false) }
-    val titleMissing = attempted && title.isBlank()
-    val minutes = estimate.toIntOrNull()?.takeIf { it in 1..9999 }
-    val estimateInvalid = estimate.isNotBlank() && minutes == null
-    DayThreadHeading(if (original == null) "Add task" else "Edit task")
-    IconTitleRow(emoji, "Task icon", !saving, onIconChange = { emoji = it }) {
-        OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Task") }, singleLine = true, enabled = !saving,
-            isError = titleMissing, supportingText = if (titleMissing) ({ Text("Enter a task name.") }) else null)
-    }
-    OutlinedTextField(description, { description = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Description") }, minLines = 2, enabled = !saving)
-    Spacer(Modifier.height(16.dp))
-    Caption("SCHEDULE")
-    Spacer(Modifier.height(4.dp))
-    ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(4.dp)) {
-            val dates = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
-            BodyCaption(dates.ifBlank { "Inbox · unscheduled" })
-            ListScheduleButton(schedule, today, autoEstimate ?: minutes, enabled = !saving,
-                emptyLabel = if (date == null) "Set date and time" else null) { from, until, start, end, repeat ->
-                date = from.toString()
-                endDate = until.toString()
-                startTime = start?.toString()
-                endTime = end?.toString()
-                recurrence = repeat
-            }
-            if (date != null && !saving) HapticTextButton(onClick = {
-                date = null
-                endDate = null
-                startTime = null
-                endTime = null
-                recurrence = null
-            }) { Text("Move to Inbox") }
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    if (autoEstimate != null) {
-        TaskDetailFact("ESTIMATE · FROM SCHEDULE", "$autoEstimate min")
-    } else if (original != null) {
-        OutlinedTextField(estimate, { estimate = it }, Modifier.fillMaxWidth(),
-            label = { Text("Estimate in minutes") }, singleLine = true, enabled = !saving, isError = estimateInvalid,
-            supportingText = if (estimateInvalid) ({ Text("Enter a whole number from 1 to 9999.") }) else null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-    }
-    Caption("PROJECT")
-    CommandStrip {
-        Command("Personal", projectId == null) { projectId = null }
-        projects.filter { it.project.archivedAt == null && it.project.deletedAt == null }.forEach { entry ->
-            Command(entry.project.name, entry.project.id == projectId) { projectId = entry.project.id }
-        }
-    }
-    Caption("PRIORITY")
-    CommandStrip {
-        TaskPriorityOptions.forEach { value ->
-            Command(value, priority.equals(value, ignoreCase = true)) { priority = value }
-        }
-    }
-    if (saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (saveFailed) Text("Couldn’t save the task. Your draft is still here.", color = RailRed)
-    if (!saving) Command(if (saveFailed) "Retry save" else "Save task", true) {
-        attempted = true
-        if (title.isNotBlank() && (autoEstimate != null || !estimateInvalid)) {
-            saving = true
-            saveFailed = false
-            val savedMinutes = minutes
-            val saved: (Boolean) -> Unit = saved@{ success ->
-                if (!editorVisible) return@saved
-                saving = false
-                saveFailed = !success
-                if (success) {
-                    if (original != null && savedMinutes != null && autoEstimate == null) plan.allocate(original.id, savedMinutes)
-                    feedback("Task saved")
-                    onSaved()
-                }
-            }
-            if (original == null) vm.createTask(title.trim(), description.trim().ifBlank { null }, date, endDate,
-                projectId, priority, startTime = startTime, endTime = endTime, recurrenceRule = recurrence, emoji = emoji, onSaved = saved)
-            else vm.updateTask(original.copy(emoji = emoji), title.trim(), description.trim().ifBlank { null }, date,
-                endDate,
-                projectId, priority, original.subtasksJson, original.reminderTimeMillis,
-                original.reminderMode, startTime, endTime, recurrence, onSaved = saved)
         }
     }
 }
