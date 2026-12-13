@@ -631,6 +631,35 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    internal fun applyCollectionBatchAction(
+        action: com.example.alivetasks.data.model.CollectionBatchAction,
+        ids: Set<String>,
+        onResult: (com.example.alivetasks.data.repository.CollectionBatchResult) -> Unit
+    ) {
+        viewModelScope.launch {
+            onResult(appRepository.applyCollectionBatchAction(action, ids))
+        }
+    }
+
+    internal fun undoCollectionCompletion(
+        receipts: List<TaskCompletionUndo>,
+        onResult: (List<TaskCompletionUndo>) -> Unit
+    ) {
+        viewModelScope.launch {
+            val restored = receipts.filter { receipt ->
+                try {
+                    appRepository.undoTaskCompletion(receipt)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.e("MainViewModel", "Could not undo a task completion", error)
+                    false
+                }
+            }
+            onResult(restored)
+        }
+    }
+
     internal fun undoTaskCompletion(receipt: TaskCompletionUndo, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             onResult(appRepository.undoTaskCompletion(receipt))

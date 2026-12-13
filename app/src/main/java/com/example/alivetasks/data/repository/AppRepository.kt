@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.example.alivetasks.data.model.CollectionBatchAction
+import com.example.alivetasks.data.model.CollectionBatchAction.*
 import androidx.room.withTransaction
 import com.example.alivetasks.R
 import com.example.alivetasks.data.dao.HabitDao
@@ -41,6 +43,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 internal data class TaskCompletionUndo(val before: Task, val after: Task)
+
+internal data class CollectionBatchResult(
+    val changedIds: Set<String>,
+    val completionReceipts: List<TaskCompletionUndo>,
+    val failedCount: Int
+)
 
 @Singleton
 class AppRepository @Inject constructor(
@@ -375,6 +383,68 @@ class AppRepository @Inject constructor(
             }
         }
         return project
+    }
+
+    internal suspend fun applyCollectionBatchAction(
+        action: CollectionBatchAction,
+        ids: Set<String>
+    ): CollectionBatchResult = withContext(Dispatchers.IO) {
+        val changed = mutableSetOf<String>()
+        val receipts = mutableListOf<TaskCompletionUndo>()
+        var failed = 0
+        for (id in ids) {
+            try {
+                if (applyCollectionAction(action, id, receipts)) changed += id
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("AppRepository", "Collection action failed: $action", error)
+                failed++
+            }
+        }
+        CollectionBatchResult(changed, receipts, failed)
+    }
+
+    private suspend fun applyCollectionAction(
+        action: CollectionBatchAction,
+        id: String,
+        receipts: MutableList<TaskCompletionUndo>
+    ): Boolean {
+        return when (action) {
+            CompleteTasks, ReopenTasks -> {
+                val task = taskDao.getTaskByIdDirect(id) ?: return false
+                val done = action == CompleteTasks
+                if (task.deletedAt != null || (task.status == "Done") == done) return false
+                val receipt = changeTaskStatusWithUndo(id, done) ?: return false
+                receipts += receipt
+                true
+            }
+            ArchiveTasks, RestoreTasks -> {
+                val task = taskDao.getTaskByIdDirect(id) ?: return false
+                val archive = action == ArchiveTasks
+                if ((task.deletedAt != null) == archive) return false
+                if (archive) deleteTask(id) else restoreTask(id)
+                true
+            }
+            ArchiveNotes, RestoreNotes -> {
+                val note = noteDao.getNoteByIdDirect(id) ?: return false
+                val archive = action == ArchiveNotes
+                if ((note.deletedAt != null) == archive) return false
+                if (archive) deleteNote(id) else restoreNote(id)
+                true
+            }
+            FavoriteNotes, UnfavoriteNotes -> {
+                val note = noteDao.getNoteByIdDirect(id) ?: return false
+                val favorite = action == FavoriteNotes
+                if (note.deletedAt != null || note.isPinned == favorite) return false
+                toggleNotePinned(id, favorite)
+                true
+            }
+            ArchiveProjects, RestoreProjects -> {
+                val now = System.currentTimeMillis()
+                projectDao.setProjectArchiveState(id, now.takeIf { action == ArchiveProjects }, now) > 0
+            }
+        }
     }
 
     suspend fun updateProject(project: Project) = withContext(Dispatchers.IO) {

@@ -66,6 +66,14 @@ interface ProjectDao {
     @Query("DELETE FROM projects WHERE id = :projectId")
     suspend fun deleteProjectById(projectId: String)
 
+    @Query(
+        """UPDATE projects SET archivedAt = :archivedAt, lastEditedTime = :updatedAt
+            WHERE id = :id AND deletedAt IS NULL
+            AND ((archivedAt IS NULL AND :archivedAt IS NOT NULL)
+                OR (archivedAt IS NOT NULL AND :archivedAt IS NULL))"""
+    )
+    suspend fun setProjectArchiveState(id: String, archivedAt: Long?, updatedAt: Long): Int
+
     @Query("SELECT id FROM projects WHERE id IN (:ids)")
     suspend fun getExistingIds(ids: List<String>): List<String>
 

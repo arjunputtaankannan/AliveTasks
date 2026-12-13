@@ -2,6 +2,7 @@ package com.example.alivetasks.ui.daythread
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import com.example.alivetasks.data.model.CollectionBatchAction
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
@@ -220,6 +221,7 @@ internal fun DayThreadScreen(
     val projectFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
     val noteFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
     val isCollection = kind in setOf("All tasks", "Projects", "Notes")
+    val collectionSelection = remember(screen) { CollectionSelection() }
     val visit: (String) -> Unit = { destination ->
         libraryPanelOpen = false
         libraryTapCount = 0
@@ -246,7 +248,10 @@ internal fun DayThreadScreen(
         if (libraryTapCount >= 3) visit("Secret vault")
         else libraryPanelOpen = !libraryPanelOpen
     }
-    val back: () -> Unit = { if (stack.size > 1) stack = ArrayList(stack.dropLast(1)) }
+    val back: () -> Unit = {
+        if (collectionSelection.active) collectionSelection.close()
+        else if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
+    }
     var sheet by rememberSaveable { mutableStateOf("") }
     var addingHabit by rememberSaveable { mutableStateOf(false) }
     var quickCapture by rememberSaveable { mutableStateOf(false) }
@@ -322,7 +327,7 @@ internal fun DayThreadScreen(
             HomeAddChoice.NOTE -> visit("Create note")
         }
     }
-    BackHandler(stack.size > 1 && sheet.isEmpty(), back)
+    BackHandler((stack.size > 1 || collectionSelection.active) && sheet.isEmpty(), back)
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
@@ -379,6 +384,47 @@ internal fun DayThreadScreen(
             mainViewModel.updateTaskStatus(task.id, markingDone)
         }
     }
+    val applySelection: (CollectionBatchAction, Set<String>) -> Unit = apply@{ action, ids ->
+        if (collectionSelection.busy || ids.isEmpty()) return@apply
+        collectionSelection.busy = true
+        mainViewModel.applyCollectionBatchAction(action, ids) { result ->
+            collectionSelection.busy = false
+            val markingDone = action == CollectionBatchAction.CompleteTasks
+            result.completionReceipts.forEach { receipt ->
+                plan.recordCompletion(receipt.after.id, markingDone)
+            }
+            val updatesTimer = result.completionReceipts.isNotEmpty() || action == CollectionBatchAction.ArchiveTasks
+            if (updatesTimer && timer.taskId in result.changedIds) timer.end()
+            collectionSelection.close()
+            if (activeUndoContext === undoContext) {
+                val noun = when (kind) {
+                    "Projects" -> "project"
+                    "Notes" -> "note"
+                    else -> "task"
+                }
+                val count = result.changedIds.size
+                val message = when {
+                    count == 0 && result.failedCount > 0 -> "Couldn’t update selected ${noun}s"
+                    count == 0 -> "No ${noun}s needed updating"
+                    result.failedCount > 0 -> "${action.resultLabel} $count. Couldn’t update ${result.failedCount}."
+                    else -> "${action.resultLabel} $count $noun${if (count == 1) "" else "s"}"
+                }
+                if (result.completionReceipts.isEmpty()) showFeedback(message)
+                else feedbackScope.launch {
+                    feedbackHost.currentSnackbarData?.dismiss()
+                    val undo = feedbackHost.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+                    if (undo == SnackbarResult.ActionPerformed) {
+                        mainViewModel.undoCollectionCompletion(result.completionReceipts) { restored ->
+                            restored.forEach { receipt -> plan.recordCompletion(receipt.before.id, receipt.before.status == "Done") }
+                            if (restored.size < result.completionReceipts.size && activeUndoContext === undoContext) {
+                                showFeedback(if (restored.isEmpty()) "Tasks changed. Couldn’t undo." else "Some tasks had changed and couldn’t be undone.")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     val taskNotes = remember(notes.notes) {
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
@@ -422,8 +468,8 @@ internal fun DayThreadScreen(
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
         val floatingNavEnabled by mainViewModel.floatingNavEnabled.collectAsStateWithLifecycle()
         val hasDock = floatingNavEnabled && isFloatingNavRoute(kind)
-        val showDock = hasDock && !libraryPanelOpen && drag.active == null && !quickCapture && sheet.isEmpty()
-        val bottomAction = when (kind) {
+        val showDock = hasDock && !collectionSelection.active && !libraryPanelOpen && drag.active == null && !quickCapture && sheet.isEmpty()
+        val bottomAction = if (collectionSelection.active) null else when (kind) {
             "All tasks" -> "Add task"
             "Projects" -> "Add project"
             "Notes" -> "Add note"
@@ -540,6 +586,7 @@ internal fun DayThreadScreen(
                         end = if (isCollection) 24.dp else 26.dp,
                         top = if (isCollection) 8.dp else 14.dp,
                         bottom = when {
+                            collectionSelection.active -> if (feedbackHost.currentSnackbarData == null) 16.dp else 80.dp
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
                             !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
                             hasDock || bottomAction != null -> 96.dp
@@ -934,7 +981,8 @@ internal fun DayThreadScreen(
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, timer, visit,
                             toggle, complete,
                             stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
-                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, noteAccess, hasFloatingNav = hasDock)
+                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, noteAccess, hasFloatingNav = hasDock,
+                            collectionSelection = collectionSelection, applySelection = applySelection)
                     }
                 }
                 if (kind == "Day thread") {
