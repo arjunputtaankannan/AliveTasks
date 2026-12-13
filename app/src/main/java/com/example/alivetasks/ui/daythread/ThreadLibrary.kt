@@ -1299,7 +1299,8 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     val schedule = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
     val hasDate = !task.dueStartDate.isNullOrBlank() || !task.dueEndDate.isNullOrBlank()
 
-    Column(Modifier.fillMaxWidth()) {
+    val glass = LocalHomeGlass.current
+    Column(Modifier.fillMaxWidth().threadItemGlass()) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(HomeControlRadius))
@@ -1371,7 +1372,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 }
             }
         }
-        TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
+        if (!glass) TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
     }
 }
 
@@ -1517,7 +1518,8 @@ private fun CollectionEntryRow(
     open: () -> Unit,
     details: @Composable ColumnScope.() -> Unit
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    val glass = LocalHomeGlass.current
+    Column(Modifier.fillMaxWidth().threadItemGlass()) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(HomeControlRadius))
@@ -1535,7 +1537,7 @@ private fun CollectionEntryRow(
             }
             details()
         }
-        TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
+        if (!glass) TasksDivider(color = compactListDividerColor().copy(alpha = .08f))
     }
 }
 

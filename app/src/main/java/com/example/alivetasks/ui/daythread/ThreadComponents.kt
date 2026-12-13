@@ -240,6 +240,10 @@ internal fun PastOpenTaskEntry(
 }
 
 @Composable
+internal fun Modifier.threadItemGlass(): Modifier =
+    if (LocalHomeGlass.current) dayHomeGlass(14.dp, Tile).padding(horizontal = 8.dp) else this
+
+@Composable
 private fun TrailTaskEntry(
     task: Task,
     first: Boolean,
@@ -251,8 +255,7 @@ private fun TrailTaskEntry(
 ) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         TaskRail(taskPriorityColor(task.priority), first)
-        val inset = if (LocalHomeGlass.current) 8.dp else 0.dp
-        Column(Modifier.weight(1f).padding(start = 12.dp + inset, end = inset, bottom = 8.dp)) {
+        Column(Modifier.weight(1f).padding(start = 12.dp, bottom = 8.dp).threadItemGlass()) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 priority()
@@ -393,8 +396,7 @@ internal fun ThreadRow(
     val glass = LocalHomeGlass.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         TaskRail(taskPriorityColor(task.priority), railStartsAtDot, checked = done)
-        val panel = if (glass) Modifier.dayHomeGlass(14.dp, Tile).padding(horizontal = 8.dp) else Modifier
-        Column(Modifier.weight(1f).padding(start = 12.dp, bottom = 8.dp).then(panel)) {
+        Column(Modifier.weight(1f).padding(start = 12.dp, bottom = 8.dp).threadItemGlass()) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (done) PriorityText(task.priority)
