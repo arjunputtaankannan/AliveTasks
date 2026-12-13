@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.daythread.LocalGlassBackground
 import com.example.alivetasks.ui.daythread.LocalGlassWallpaper
+import com.example.alivetasks.ui.daythread.LocalGlassWallpaperSelected
 import com.example.alivetasks.ui.daythread.LocalWallpaperOpacity
 import com.example.alivetasks.ui.daythread.LocalOverlayGlassFinish
 import com.example.alivetasks.ui.daythread.LocalOverlayWallpaperOpacity
@@ -31,6 +32,7 @@ internal fun WidgetPickerTheme(settings: SettingsRepository, content: @Composabl
         CompositionLocalProvider(
             LocalHomeGlass provides glass,
             LocalGlassWallpaper provides image,
+            LocalGlassWallpaperSelected provides (wallpaper != null),
             LocalWallpaperOpacity provides opacity,
             LocalGlassBackground provides glassBackground,
             LocalOverlayGlassFinish provides overlayGlassFinish,

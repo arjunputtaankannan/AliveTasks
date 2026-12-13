@@ -658,8 +658,9 @@ private fun FocusText(
 private fun FocusPrimary(label: String, action: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(FocusControlShape)
+            .builtInGlassButtonFace(FocusControlRadius, FocusControlShape)
             .appHapticClickable(role = Role.Button, onClick = action),
-        color = ActionFill, shape = FocusControlShape
+        color = glassAwareButtonContainerColor(ActionFill), shape = FocusControlShape
     ) {
         Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
             FocusText(label, 14, ActionLabel, FontWeight.SemiBold)
@@ -844,11 +845,14 @@ private fun FocusPresets(selected: String, choose: (String) -> Unit) {
         listOf("Light", "Steady", "Deep").forEach { label ->
             val isSelected = selected == label
             val energyColor = focusEnergyColor(label)
+            val usePresetTint = useBuiltInGlassButtons
+            val selectedTint = if (usePresetTint) ActionLabel else OnFilled
             Surface(
                 Modifier.weight(1f).heightIn(min = 48.dp).clip(FocusControlShape)
+                    .builtInGlassButtonFace(FocusControlRadius, FocusControlShape, emphasized = isSelected)
                     .semantics { this.selected = isSelected }
                     .appHapticClickable(role = Role.Button) { choose(label) },
-                color = if (isSelected) energyColor else Tile, shape = FocusControlShape
+                color = glassAwareButtonContainerColor(if (isSelected) energyColor else Tile), shape = FocusControlShape
             ) {
                 Row(
                     Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -856,9 +860,9 @@ private fun FocusPresets(selected: String, choose: (String) -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                 ) {
                     Icon(focusEnergyIcon(label), contentDescription = null,
-                        tint = if (isSelected) OnFilled else energyColor, modifier = Modifier.size(15.dp))
+                        tint = if (isSelected) selectedTint else energyColor, modifier = Modifier.size(15.dp))
                     FocusText(label, 12,
-                        if (isSelected) OnFilled else Ink)
+                        if (isSelected) selectedTint else Ink)
                 }
             }
         }

@@ -78,6 +78,7 @@ internal fun sampleWallpaper(width: Int, height: Int, aspect: Float, pixelAt: (I
     return WallpaperTones(samples.average().toFloat(), samples[129] - samples[14])
 }
 internal val LocalGlassWallpaper = staticCompositionLocalOf<WallpaperImage?> { null }
+internal val LocalGlassWallpaperSelected = staticCompositionLocalOf { false }
 internal val LocalWallpaperOpacity = androidx.compose.runtime.compositionLocalOf { 1f }
 
 internal enum class GlassFinish(
@@ -523,9 +524,42 @@ internal fun ThreadGlassPanel(
     )
 }
 
+internal val useBuiltInGlassButtons: Boolean
+    @Composable get() = LocalHomeGlass.current && !LocalGlassWallpaperSelected.current
+
+@Composable
+internal fun Modifier.glassButtonFace(
+    radius: Dp,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)
+): Modifier = dayHomeGlass(radius, Paper, shape = shape, horizontalEdgeHighlights = true)
+
+@Composable
+internal fun Modifier.builtInGlassButtonFace(
+    radius: Dp,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
+    emphasized: Boolean = true
+): Modifier {
+    if (!useBuiltInGlassButtons) return this
+    val face = if (emphasized) background(ActionFill.copy(alpha = .26f), shape) else this
+    return face.glassButtonFace(radius, shape)
+}
+
+@Composable
+internal fun Modifier.glassAwareButtonBackground(
+    radius: Dp,
+    fallback: Color,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
+    emphasized: Boolean = true
+): Modifier = if (useBuiltInGlassButtons) builtInGlassButtonFace(radius, shape, emphasized)
+    else background(fallback, shape)
+
+@Composable
+internal fun glassAwareButtonContainerColor(fallback: Color): Color =
+    if (useBuiltInGlassButtons) Color.Transparent else fallback
+
 @Composable
 internal fun Modifier.glassControlHighlight(enabled: Boolean = true): Modifier {
-    val hasWallpaper = LocalGlassWallpaper.current != null
+    val hasWallpaper = LocalGlassWallpaperSelected.current
     val swatch = if (hasWallpaper) Color.White else LocalGlassBackground.current.swatch
     val shade = if (hasWallpaper) Color(0xffc9c9c9) else swatch
     val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)

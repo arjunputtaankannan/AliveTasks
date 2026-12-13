@@ -167,8 +167,11 @@ internal fun DayThreadHeading(value: String) = Text(
 @Composable
 internal fun Command(label: String, primary: Boolean = false, action: () -> Unit) {
     Surface(
-        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button, onClick = action),
-        color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(HomeControlRadius)
+        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius))
+            .builtInGlassButtonFace(HomeControlRadius, emphasized = primary)
+            .appHapticClickable(role = Role.Button, onClick = action),
+        color = glassAwareButtonContainerColor(if (primary) ActionFill else Tile),
+        shape = RoundedCornerShape(HomeControlRadius)
     ) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
             Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)

@@ -404,6 +404,7 @@ internal fun DayThreadScreen(
     CompositionLocalProvider(
         LocalHomeGlass provides glassTheme,
         LocalGlassWallpaper provides image,
+        LocalGlassWallpaperSelected provides (wallpaper != null),
         LocalWallpaperPlacement provides wallpaperPlacement,
         LocalWallpaperOpacity provides opacity,
         LocalGlassBackground provides glassBackground,

@@ -220,7 +220,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         val activeQuickChoice = selectedDate == date
                                         Box(
                                             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
-                                                .background(if (activeQuickChoice) ActionFill else Tile)
+                                                .glassAwareButtonBackground(16.dp, if (activeQuickChoice) ActionFill else Tile, emphasized = activeQuickChoice)
                                                 .appHapticClickable {
                                                     selectedDate = date
                                                     visibleMonth = java.time.YearMonth.from(date)

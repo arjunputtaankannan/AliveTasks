@@ -124,7 +124,7 @@ internal fun FloatingDayNav(
                         Box(Modifier.matchParentSize().graphicsLayer {
                             alpha = pillAlpha
                             scaleX = 0.86f + pillAlpha * 0.14f
-                        }.background(selectedFill, capsule))
+                        }.glassAwareButtonBackground(HomePlusCornerRadius, selectedFill, capsule))
                         val icon = when (tab) {
                             DockTab.HOME -> ModernIcons.RoundedHome
                             DockTab.TASKS -> ModernIcons.RoundedTasks
@@ -255,13 +255,14 @@ internal fun HomeRadialAdd(
             Surface(
                 modifier = Modifier.align(Alignment.Center)
                     .offset(HomeAddRadius * choice.x, HomeAddRadius * choice.y).size(HomeAddTarget)
-                    .then(if (glass && !selected) Modifier.threadGlassOverlay(13.dp, Paper) else Modifier),
+                    .then(if (glass && !selected) Modifier.threadGlassOverlay(13.dp, Paper)
+                        else if (selected) Modifier.builtInGlassButtonFace(13.dp) else Modifier),
                 shape = RoundedCornerShape(13.dp),
-                color = if (selected && glass) Accent else overlayContainerColor(ActionFill),
+                color = if (selected && glass) glassAwareButtonContainerColor(ActionFill) else overlayContainerColor(ActionFill),
                 shadowElevation = 4.dp
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (selected && glass) Paper else if (glass) Ink else ActionLabel,
+                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (glass && !selected) Ink else ActionLabel,
                         modifier = Modifier.size(21.dp))
                 }
             }

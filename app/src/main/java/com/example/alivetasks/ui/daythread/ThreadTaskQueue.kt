@@ -1,7 +1,6 @@
 package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -132,7 +131,7 @@ internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: (
     ) {
         if (primary) {
             Text(
-                label, Modifier.background(ActionFill, RoundedCornerShape(HomeControlRadius))
+                label, Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
                     .padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
                 color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp
             )

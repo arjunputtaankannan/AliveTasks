@@ -533,16 +533,22 @@ private fun VaultAction(
     label: String, filled: Boolean = false, enabled: Boolean = true,
     modifier: Modifier = Modifier, onClick: () -> Unit
 ) {
-    val background = if (filled && enabled) Ink else Tile
+    val glass = LocalHomeGlass.current
+    val background = when {
+        !filled || !enabled -> Tile
+        glass -> ActionFill
+        else -> Ink
+    }
     val foreground = when {
         !enabled -> Muted
+        filled && glass -> ActionLabel
         filled -> Paper
         else -> Ink
     }
     Box(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(background)
+            .glassAwareButtonBackground(12.dp, background, emphasized = filled && enabled)
             .appHapticClickable(
                 enabled = enabled,
                 role = androidx.compose.ui.semantics.Role.Button,

@@ -120,7 +120,9 @@ internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolea
             ) {
                 Box(
                     Modifier.fillMaxWidth().height(40.dp)
-                        .background(if (value == selected) ActionFill else if (grouped) Color.Transparent else Tile, shape),
+                        .then(if (grouped && value != selected) Modifier else Modifier.glassAwareButtonBackground(
+                            HomeControlRadius, if (value == selected) ActionFill else Tile, shape, emphasized = value == selected
+                        )),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(value, color = if (value == selected) ActionLabel else Ink,
@@ -133,7 +135,11 @@ internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolea
 
 @Composable
 internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action: () -> Unit) {
-    Surface(modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = action), color = ActionFill, shape = RoundedCornerShape(HomeControlRadius)) {
+    Surface(
+        modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .builtInGlassButtonFace(HomeControlRadius).appHapticClickable(onClick = action),
+        color = glassAwareButtonContainerColor(ActionFill), shape = RoundedCornerShape(HomeControlRadius)
+    ) {
         Box(contentAlignment = Alignment.Center) {
             Text(label, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 13.sp)
         }
@@ -142,7 +148,11 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
 
 @Composable
 private fun LibrarySearchPrompt(onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = onClick), color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
+    Surface(
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .builtInGlassButtonFace(HomeControlRadius, emphasized = false).appHapticClickable(onClick = onClick),
+        color = glassAwareButtonContainerColor(Tile), shape = RoundedCornerShape(HomeControlRadius)
+    ) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -458,7 +468,7 @@ private fun settingsValuePillFill(): Color =
 @Composable
 private fun Modifier.settingsControlSurface(): Modifier =
     if (LocalHomeGlass.current) {
-        dayHomeGlass(SettingsControlRadius, Paper, horizontalEdgeHighlights = true)
+        glassButtonFace(SettingsControlRadius)
     } else {
         background(settingsValuePillFill(), RoundedCornerShape(SettingsControlRadius))
     }
@@ -968,7 +978,7 @@ private fun CollectionTabs(kind: String, filters: CollectionFilter) {
                 ) {
                     Row(
                         Modifier.fillMaxWidth().height(40.dp)
-                            .then(if (active) Modifier.background(ActionFill, RoundedCornerShape(HomeControlRadius)) else Modifier)
+                            .then(if (active) Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier)
                             .padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
@@ -1697,7 +1707,12 @@ private fun ProjectWorkRow(
 
 @Composable
 private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
-    Surface(modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = action), color = if (primary) ActionFill else Tile, shape = RoundedCornerShape(HomeControlRadius)) {
+    Surface(
+        modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .builtInGlassButtonFace(HomeControlRadius, emphasized = primary).appHapticClickable(onClick = action),
+        color = glassAwareButtonContainerColor(if (primary) ActionFill else Tile),
+        shape = RoundedCornerShape(HomeControlRadius)
+    ) {
         Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
     }
 }

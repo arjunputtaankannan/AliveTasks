@@ -62,7 +62,11 @@ internal fun CalendarHoursSetting() {
                 }
             },
             confirm = {
-                Button(shape = androidx.compose.foundation.shape.RoundedCornerShape(HomeControlRadius), colors = ButtonDefaults.buttonColors(containerColor = ActionFill, contentColor = ActionLabel), enabled = valid, onClick = {
+                Button(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(HomeControlRadius),
+                    modifier = if (valid) Modifier.builtInGlassButtonFace(HomeControlRadius) else Modifier,
+                    colors = ButtonDefaults.buttonColors(containerColor = glassAwareButtonContainerColor(ActionFill), contentColor = ActionLabel),
+                    enabled = valid, onClick = {
                     start = checkNotNull(first)
                     end = checkNotNull(last)
                     prefs.edit().putInt(CalendarStartHourKey, start).putInt(CalendarEndHourKey, end).apply()

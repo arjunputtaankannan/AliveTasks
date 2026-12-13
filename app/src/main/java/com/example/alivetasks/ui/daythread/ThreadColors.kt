@@ -2,6 +2,7 @@ package com.example.alivetasks.ui.daythread
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.ui.theme.ActionNavy
 import com.example.alivetasks.ui.theme.DarkActionSlate
@@ -60,10 +61,24 @@ internal val OnFilled: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffffffff)
 
 internal val ActionFill: Color
-    @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkActionSlate else Ink
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xffe5edf6)
+        LocalHomeGlass.current -> {
+            val background = LocalGlassBackground.current
+            lerp(background.swatch, Color.White, if (background.dark) .10f else .16f)
+        }
+        LocalDarkAppearance.current -> DarkActionSlate
+        else -> Ink
+    }
 
 internal val ActionLabel: Color
-    @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkOnSurface else OnFilled
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xff111923)
+        LocalHomeGlass.current && LocalGlassBackground.current.dark -> Ink
+        LocalHomeGlass.current -> ActionNavy
+        LocalDarkAppearance.current -> DarkOnSurface
+        else -> OnFilled
+    }
 
 internal val DatePickerSelectionLabel: Color
-    @Composable get() = if (LocalDarkAppearance.current && !LocalHomeGlass.current) ActionLabel else Paper
+    @Composable get() = if (LocalHomeGlass.current || LocalDarkAppearance.current) ActionLabel else Paper
