@@ -241,7 +241,7 @@ internal fun PastOpenTaskEntry(
 
 @Composable
 internal fun Modifier.threadItemGlass(): Modifier =
-    if (LocalHomeGlass.current) dayHomeGlass(14.dp, Tile).padding(horizontal = 8.dp) else this
+    if (LocalHomeGlass.current) dayHomeGlass(14.dp, Tile, horizontalEdgeHighlights = true).padding(horizontal = 8.dp) else this
 
 @Composable
 private fun TrailTaskEntry(
