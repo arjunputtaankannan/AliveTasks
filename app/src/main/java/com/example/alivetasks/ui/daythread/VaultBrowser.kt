@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Paint
@@ -210,15 +211,14 @@ internal fun VaultBrowser(
         }.sortedByDescending { it.pinned }
     }
     val document = view == VaultView.NOTES && !bin
-    val sectionMode = if (document && options.group == 0 && group == null && groups.isNotEmpty()) 1 else options.group
-    val buckets = remember(shown, sectionMode, bin) {
-        if (bin || sectionMode == 0) mapOf("" to shown) else shown.groupBy {
-            when (sectionMode) {
+    val buckets = remember(shown, options.group, bin) {
+        if (bin || options.group == 0) mapOf("" to shown) else shown.groupBy {
+            when (options.group) {
                 1 -> it.groupId
                 2 -> it.kind.label
                 else -> it.name.substring(0, it.name.offsetByCodePoints(0, 1)).uppercase()
             }
-        }.let { if (sectionMode == 3) it.toSortedMap() else it }
+        }.let { if (options.group == 3) it.toSortedMap() else it }
     }
     val editing = draft != null || groupDraft != null
     LaunchedEffect(editing) { onEditing(editing) }
@@ -240,19 +240,30 @@ internal fun VaultBrowser(
                     VaultIconAction(Icons.Outlined.Settings, "Settings", enabled = !busy) { menu = VaultMenu.SETTINGS }
                     ThreadDropdownMenu(menu == VaultMenu.SETTINGS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
-                        Column(Modifier.width(264.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                        Column(Modifier.width(264.dp).padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Caption("VIEW")
-                            LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
-                                view = VaultView.entries.first { it.label == label }
-                                expanded = null
-                                swiped = null
-                                prefs.edit().putString("vault_view", view.name).remove("table_view").apply()
+                            VaultSettingRow("View", Icons.Outlined.ViewQuilt, compact = true)
+                            Box(Modifier.padding(horizontal = 12.dp)) {
+                                LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
+                                    view = VaultView.entries.first { it.label == label }
+                                    expanded = null
+                                    swiped = null
+                                    prefs.edit().putString("vault_view", view.name).remove("table_view").apply()
+                                }
                             }
                         }
+                        VaultSwitch("Show passwords", show, Icons.Outlined.Visibility, toggleVisibility)
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
-                        VaultSwitch("Show passwords", show, toggleVisibility)
-                        VaultSwitch("Sample data", data.pairs.any { it.sample } || data.groups.any { it.sample }) { enabled ->
+                        VaultSwitch("Show in Library", library, Icons.Outlined.Layers) {
+                            library = it
+                            prefs.edit().putBoolean("show_library", it).apply()
+                        }
+                        if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.Outlined.AddToHomeScreen) { menu = null; shortcut() }
+                        TasksDivider(Modifier.padding(horizontal = 16.dp))
+                        VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
+                        VaultOption("Recycle bin · $deleted", icon = Icons.Outlined.DeleteOutline) { bin = true; select(group) }
+                        if (data.pairs.any { !it.sample && it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
+                        VaultSwitch("Sample data", data.pairs.any { it.sample } || data.groups.any { it.sample }, Icons.Outlined.Science) { enabled ->
                             if (!busy) {
                                 menu = null
                                 persist(data.withSamplePairs(enabled)) {
@@ -261,16 +272,9 @@ internal fun VaultBrowser(
                                 }
                             }
                         }
-                        VaultSwitch("Show in Library", library) {
-                            library = it
-                            prefs.edit().putBoolean("show_library", it).apply()
-                        }
-                        VaultOption("Unlock options ↗") { menu = null; unlockSettings() }
-                        if (shortcut != null) VaultOption("Add home shortcut") { menu = null; shortcut() }
-                        VaultOption("Manage groups") { menu = VaultMenu.GROUPS }
-                        VaultOption("Recycle bin · $deleted") { bin = true; select(group) }
-                        if (data.pairs.any { !it.sample && it.deletedAt == 0L }) VaultOption("Export") { menu = null; export() }
-                        VaultOption("Lock now") { menu = null; lock() }
+                        TasksDivider(Modifier.padding(horizontal = 16.dp))
+                        VaultOption("Unlock options ↗", icon = Icons.Outlined.LockOpen) { menu = null; unlockSettings() }
+                        VaultOption("Lock now", icon = Icons.Outlined.Lock) { menu = null; lock() }
                     }
                     ThreadDropdownMenu(menu == VaultMenu.GROUPS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
@@ -351,12 +355,12 @@ internal fun VaultBrowser(
                             else -> "Tap + to add your first pair."
                         })
                     }
-                    buckets.forEach { (label, values) ->
-                        val grouped = !bin && sectionMode != 0
+                    buckets.entries.forEachIndexed { sectionIndex, (label, values) ->
+                        val grouped = !bin && options.group != 0
                         val collapsed = grouped && ((options.collapsed && query.isBlank()) xor (label in folds))
                         if (grouped) item(key = "header:$label") {
-                            val g = if (sectionMode == 1) groups[label] else null
-                            if (document) {
+                            val g = if (options.group == 1) groups[label] else null
+                            if (document && sectionIndex > 0) {
                                 Spacer(Modifier.height(16.dp))
                                 HorizontalDivider(thickness = 1.dp, color = Ink.copy(alpha = .32f))
                             }
@@ -364,6 +368,9 @@ internal fun VaultBrowser(
                                 .appHapticClickable { folds = if (label in folds) folds - label else folds + label },
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (g != null) GroupBadge(g, true)
+                                else if (document && options.group == 1 && label.isEmpty()) {
+                                    GroupTabIcon(ungroupedView, Ink)
+                                }
                                 Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
                                     color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
                                     fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
@@ -381,10 +388,11 @@ internal fun VaultBrowser(
                                     expanded = if (expanded == p.id) null else p.id
                                 }
                                 if (expanded != p.id) return@itemsIndexed
-                            } else if (document && index > 0) {
-                                HorizontalDivider(thickness = .5.dp, color = Muted.copy(alpha = .24f))
-                            } else if (!grouped && index > 0) Spacer(Modifier.height(8.dp))
-                            SecretCard(p, first, last, if (group == null && sectionMode != 1) groups[p.groupId] else null,
+                            } else if (document && !grouped && index > 0) {
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp),
+                                    thickness = .5.dp, color = Muted.copy(alpha = .24f))
+                            } else if ((!grouped || document) && index > 0) Spacer(Modifier.height(8.dp))
+                            SecretCard(p, first, last, if (group == null && options.group != 1) groups[p.groupId] else null,
                                 expanded == p.id, swiped == p.id, show, busy, copy, openSite,
                                 expand = { expanded = if (expanded == p.id) null else p.id },
                                 swipe = { swiped = if (it) p.id else null },
@@ -471,17 +479,50 @@ internal fun VaultBrowser(
 }
 
 @Composable
-internal fun VaultOption(label: String, selected: Boolean = false, action: () -> Unit) {
-    DropdownMenuItem(text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp) },
-        onClick = action, trailingIcon = { if (selected) Text("✓", color = Ink, fontSize = 18.sp) })
+private fun VaultSettingRow(
+    label: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    trailing: @Composable () -> Unit = {}
+) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = if (compact) 24.dp else 48.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = Ink)
+        }
+        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
+            fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
+        trailing()
+    }
 }
 
 @Composable
-internal fun VaultSwitch(label: String, checked: Boolean, toggle: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily)
-        Switch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
+internal fun VaultOption(label: String, selected: Boolean = false, icon: ImageVector? = null, action: () -> Unit) {
+    if (icon != null) {
+        VaultSettingRow(label, icon, Modifier.clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(role = Role.Button, onClick = action))
+    } else {
+        DropdownMenuItem(text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp) },
+            onClick = action, trailingIcon = { if (selected) Text("✓", color = Ink, fontSize = 18.sp) })
+    }
+}
+
+@Composable
+internal fun VaultSwitch(label: String, checked: Boolean, icon: ImageVector? = null, toggle: (Boolean) -> Unit) {
+    if (icon != null) {
+        VaultSettingRow(label, icon) {
+            Switch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily)
+            Switch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
+        }
     }
 }
 
