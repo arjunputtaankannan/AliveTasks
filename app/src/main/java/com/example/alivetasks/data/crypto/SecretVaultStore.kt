@@ -11,12 +11,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 internal enum class SecretKind(val label: String, val fields: List<String>) {
-    LOGIN("Login", listOf("Username", "Password")),
+    LOGIN("Login", listOf("")),
     API_KEY("API key", listOf("API key")),
     CUSTOM("Custom", listOf(""))
 }
 
-internal data class SecretField(val label: String, val value: String = "")
+internal data class SecretField(val label: String, val value: String = "", val website: String = "", val notes: String = "",
+    val legacyField: Boolean = false)
 
 internal data class VaultSecret(
     val id: String,
@@ -26,14 +27,7 @@ internal data class VaultSecret(
     val website: String = "",
     val notes: String = "",
     val pinned: Boolean = false
-) {
-    fun quickField(): SecretField {
-        val preferred = listOf("password", "api key", "token", "secret", "key")
-        return preferred.firstNotNullOfOrNull { name ->
-            fields.firstOrNull { it.label.equals(name, ignoreCase = true) }
-        } ?: fields.first()
-    }
-}
+)
 
 internal object SecretVaultStore {
     const val SessionMillis = 90_000L
@@ -66,7 +60,9 @@ internal object SecretVaultStore {
                 kind = SecretKind.valueOf(record.getString("kind")),
                 fields = List(fields.length()) { i ->
                     val field = fields.getJSONObject(i)
-                    SecretField(field.getString("label"), field.getString("value"))
+                    SecretField(field.getString("label"), field.getString("value"),
+                        field.optString("website"), field.optString("notes"),
+                        legacyField = !field.optBoolean("pair", false))
                 },
                 website = record.optString("website"), notes = record.optString("notes"),
                 pinned = record.optBoolean("pinned")
@@ -80,7 +76,8 @@ internal object SecretVaultStore {
         entries.forEach { entry ->
             val fields = JSONArray()
             entry.fields.forEach { field ->
-                fields.put(JSONObject().put("label", field.label).put("value", field.value))
+                fields.put(JSONObject().put("label", field.label).put("value", field.value)
+                    .put("pair", !field.legacyField).put("website", field.website).put("notes", field.notes))
             }
             records.put(JSONObject().put("id", entry.id).put("name", entry.name)
                 .put("kind", entry.kind.name).put("fields", fields).put("website", entry.website)

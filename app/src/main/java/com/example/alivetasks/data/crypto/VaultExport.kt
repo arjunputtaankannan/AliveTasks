@@ -22,7 +22,7 @@ internal object VaultExport {
         fun fits(text: String) = text.length <= 32767 && text.count { it == '\n' } <= 253
         return entries.sumOf { it.fields.size.toLong() } < 1048576L && entries.all { entry ->
             fits(entry.id) && fits(entry.name) && fits(entry.website) && fits(entry.notes) &&
-                entry.fields.all { fits(it.label) && fits(it.value) }
+                entry.fields.all { fits(it.label) && fits(it.value) && fits(it.website) && fits(it.notes) }
         }
     }
 
@@ -64,7 +64,11 @@ internal object VaultExport {
             writer.appendLine("Type: ${entry.kind.label}")
             writer.appendLine("Pinned: ${entry.pinned}")
             writer.appendLine("Website: ${entry.website}")
-            entry.fields.forEach { writer.appendLine("${it.label}: ${it.value}") }
+            entry.fields.forEach {
+                writer.appendLine("${it.label}: ${it.value}")
+                if (it.website.isNotEmpty()) writer.appendLine("  Field website: ${it.website}")
+                if (it.notes.isNotEmpty()) writer.appendLine("  Field notes: ${it.notes}")
+            }
             writer.appendLine("Notes: ${entry.notes}")
             writer.appendLine("ID: ${entry.id}")
         }
@@ -124,7 +128,7 @@ internal object VaultExport {
             }
             part("xl/worksheets/sheet1.xml") {
                 append("""<worksheet xmlns="$SHEET"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>""")
-                listOf(26, 14, 24, 42, 36, 48, 12, 38).forEachIndexed { i, width ->
+                listOf(26, 14, 24, 42, 36, 48, 12, 38, 36, 48).forEachIndexed { i, width ->
                     val col = i + 1
                     append("""<col min="$col" max="$col" width="$width" customWidth="1"/>""")
                 }
@@ -137,14 +141,14 @@ internal object VaultExport {
                     cells.forEach { cell(it) }
                     append("</row>")
                 }
-                row("Name", "Type", "Field", "Value", "Website", "Notes", "Pinned", "Entry ID")
+                row("Name", "Type", "Field", "Value", "Website", "Notes", "Pinned", "Entry ID", "Field website", "Field notes")
                 entries.forEach { entry ->
                     entry.fields.forEach { field ->
                         row(entry.name, entry.kind.label, field.label, field.value, entry.website,
-                            entry.notes, entry.pinned.toString(), entry.id)
+                            entry.notes, entry.pinned.toString(), entry.id, field.website, field.notes)
                     }
                 }
-                append("""</sheetData><autoFilter ref="A1:H$count"/></worksheet>""")
+                append("""</sheetData><autoFilter ref="A1:J$count"/></worksheet>""")
             }
         }
     }

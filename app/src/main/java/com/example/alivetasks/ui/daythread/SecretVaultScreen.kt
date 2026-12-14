@@ -38,8 +38,7 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.*
@@ -126,7 +125,9 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf<SecretKind?>(null) }
-    var newlyCreatedId by remember { mutableStateOf<String?>(null) }
+    var fieldIndex by remember { mutableStateOf<Int?>(null) }
+    val display = remember { appContext.getSharedPreferences("vault_display", Context.MODE_PRIVATE) }
+    var showValues by remember { mutableStateOf(display.getBoolean("show_values", true)) }
     var generation by remember { mutableIntStateOf(0) }
 
     var sessionKey by remember { mutableStateOf<SecretKey?>(null) }
@@ -152,7 +153,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         chooseExport = false
         exportMessage = null
         if (entries != null) destination = null
-        newlyCreatedId = null
+        fieldIndex = null
         entries = null
         sessionKey = null
         unlockOptions = false
@@ -357,9 +358,9 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         }
     }
 
-    fun copy(field: SecretField) {
+    fun copy(value: String) {
         val clipboard = context.getSystemService(ClipboardManager::class.java)
-        val clip = ClipData.newPlainText("Vault secret", field.value)
+        val clip = ClipData.newPlainText("Vault secret", value)
         clip.description.extras = PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
@@ -373,10 +374,10 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     fun returnFromPage() {
         error = null
         when {
-            editing -> editing = false
+            editing -> { editing = false; fieldIndex = null }
             unlockOptions -> unlockOptions = false
             selected != null -> {
-                newlyCreatedId = null
+                fieldIndex = null
                 selected = null
             }
             else -> { lock(); back() }
@@ -416,11 +417,22 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                         VaultIconAction(Icons.Outlined.Lock, "Lock vault", enabled = !busy) { lock() }
                     }
                 }
+                if (values != null && !unlockOptions) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Show passwords", Modifier.weight(1f), color = Ink,
+                            fontFamily = ManropeFamily, fontSize = 14.sp)
+                        Switch(checked = showValues, onCheckedChange = {
+                            showValues = it
+                            display.edit().putBoolean("show_values", it).apply()
+                        }, modifier = Modifier.semantics { contentDescription = "Show passwords" })
+                    }
+                }
                 if (editing && values != null) {
-                    SecretVaultEditor(item, busy, error, Modifier.weight(1f)) { updated ->
+                    SecretVaultEditor(item, busy, error, Modifier.weight(1f), showValues, fieldIndex) { updated ->
                             persist(if (item == null) values + updated else values.map { if (it.id == updated.id) updated else it }) {
-                                newlyCreatedId = updated.id.takeIf { item == null }
                                 selected = updated.id
+                                fieldIndex = null
                                 editing = false
                             }
                         }
@@ -491,9 +503,10 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                             }
                         }
                         item != null -> SecretVaultDetail(
-                            item, busy, initiallyRevealed = newlyCreatedId == item.id, copy = ::copy,
+                            item, busy, showValues, copy = ::copy,
+                            editField = { fieldIndex = it; error = null; editing = true },
                             pin = { persist(values.map { if (it.id == item.id) it.copy(pinned = !it.pinned) else it }) {} },
-                            edit = { newlyCreatedId = null; error = null; editing = true },
+                            edit = { fieldIndex = null; error = null; editing = true },
                             delete = { confirmingDelete = true },
                             openSite = { uri ->
                                 try { context.startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)) }
@@ -503,7 +516,13 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                         else -> {
                             SecretVaultList(values, query, { query = it }, filter, { filter = it },
                                 export = if (values.isEmpty() || busy) null else ({ chooseExport = true }),
-                                open = { selected = it.id }, copy = { copy(it.quickField()) })
+                                open = { selected = it.id }, copy = ::copy, showValues = showValues,
+                                editField = { entry, index ->
+                                    selected = entry.id
+                                    fieldIndex = index
+                                    error = null
+                                    editing = true
+                                })
                         }
                     }
                 }
@@ -675,7 +694,8 @@ private fun VaultIconAction(
 private fun SecretVaultList(
     entries: List<VaultSecret>, query: String, search: (String) -> Unit,
     filter: SecretKind?, chooseFilter: (SecretKind?) -> Unit,
-    export: (() -> Unit)?, open: (VaultSecret) -> Unit, copy: (VaultSecret) -> Unit
+    export: (() -> Unit)?, open: (VaultSecret) -> Unit, copy: (String) -> Unit,
+    showValues: Boolean, editField: (VaultSecret, Int) -> Unit
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -693,7 +713,7 @@ private fun SecretVaultList(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) BodyCaption("Find a secret")
+                    if (query.isEmpty()) BodyCaption("Find a name, username or website")
                     input()
                 }
             }
@@ -703,7 +723,10 @@ private fun SecretVaultList(
     val (pinned, others) = remember(entries, filter, query) {
         val search = query.trim()
         entries.asSequence()
-            .filter { (filter == null || it.kind == filter) && it.name.contains(search, ignoreCase = true) }
+            .filter { (filter == null || it.kind == filter) &&
+                (it.name.contains(search, ignoreCase = true) || it.fields.any { pair ->
+                    pair.label.contains(search, ignoreCase = true) || pair.website.contains(search, ignoreCase = true)
+                }) }
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
             .partition { it.pinned }
     }
@@ -715,8 +738,8 @@ private fun SecretVaultList(
             }
         }
     }
-    if (pinned.isNotEmpty()) VaultSection("PINNED", pinned, open, copy)
-    if (others.isNotEmpty()) VaultSection(if (pinned.isEmpty()) "SECRETS" else "OTHER SECRETS", others, open, copy)
+    if (pinned.isNotEmpty()) VaultSection("PINNED", pinned, open, copy, showValues, editField)
+    if (others.isNotEmpty()) VaultSection(if (pinned.isEmpty()) "SECRETS" else "OTHER SECRETS", others, open, copy, showValues, editField)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -736,44 +759,83 @@ private fun VaultTypePills(selected: SecretKind?, includeAll: Boolean, enabled: 
 }
 
 @Composable
-private fun VaultSection(label: String, entries: List<VaultSecret>, open: (VaultSecret) -> Unit, copy: (VaultSecret) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
-        Caption(label, Modifier.padding(bottom = 4.dp))
-        entries.forEachIndexed { index, item ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                    .appHapticClickable { open(item) }.padding(end = 8.dp),
+private fun VaultSection(
+    label: String, entries: List<VaultSecret>, open: (VaultSecret) -> Unit,
+    copy: (String) -> Unit, showValues: Boolean, editField: (VaultSecret, Int) -> Unit
+) {
+    Caption(label)
+    entries.forEach { item ->
+        ThreadGlassPanel(16.dp) {
+            Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(VaultShape)
+                    .appHapticClickable { open(item) }.padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.size(36.dp).background(Tile, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                        Icon(if (item.pinned) Icons.Outlined.PushPin else Icons.Outlined.Key, null, tint = Accent, modifier = Modifier.size(19.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(item.name, color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp, maxLines = 2,
-                            overflow = TextOverflow.Ellipsis)
-                        Caption(item.kind.label)
-                    }
+                    Icon(if (item.pinned) Icons.Outlined.PushPin else Icons.Outlined.Key, null,
+                        tint = Accent, modifier = Modifier.size(18.dp))
+                    Text(item.name.ifBlank { item.kind.label }, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
+                        fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Open secret", tint = Muted)
                 }
-                VaultIconAction(Icons.Outlined.ContentCopy, "Copy ${item.quickField().label} for ${item.name}") {
-                    copy(item)
+                VaultFields(item, showValues, copy) { editField(item, it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultFields(
+    item: VaultSecret, showValues: Boolean, copy: (String) -> Unit,
+    openSite: ((Uri) -> Unit)? = null, editField: (Int) -> Unit
+) {
+    val compact = openSite == null
+    item.fields.forEachIndexed { index, field ->
+        if (compact || index > 0) HorizontalDivider(color = Muted.copy(alpha = 0.18f))
+        val login = item.kind == SecretKind.LOGIN && !field.legacyField
+        val keyLabel = if (login) "Username or email" else "Key"
+        val valueLabel = if (login) "Password" else "Value"
+        VaultPairRow(keyLabel, field.label, compact, { editField(index) }) {
+            copy(field.label)
+        }
+        VaultPairRow(valueLabel, if (showValues) field.value else "••••••••", compact,
+            { editField(index) }) { copy(field.value) }
+        if (openSite != null) {
+            safeWebsite(field.website)?.let { uri ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(VaultShape)
+                    .appHapticClickable { openSite(uri) }.padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(uri.host.orEmpty(), Modifier.weight(1f), color = Ink, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Outlined.OpenInNew, "Open website", tint = Accent, modifier = Modifier.size(18.dp))
                 }
             }
-            if (index < entries.lastIndex) HorizontalDivider(color = Muted.copy(alpha = 0.25f))
+            if (field.notes.isNotBlank()) BodyCaption(field.notes)
         }
+    }
+}
+
+@Composable
+private fun VaultPairRow(label: String, value: String, compact: Boolean, edit: () -> Unit, copy: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).heightIn(min = 56.dp).clip(VaultShape)
+            .appHapticClickable(onClick = edit).padding(8.dp),
+            verticalArrangement = Arrangement.Center) {
+            Caption("$label ↗")
+            Text(value, color = Ink, fontFamily = PlexMonoFamily, fontSize = 14.sp,
+                maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+        }
+        VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label", onClick = copy)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SecretVaultDetail(
-    item: VaultSecret, busy: Boolean, initiallyRevealed: Boolean,
-    copy: (SecretField) -> Unit, pin: () -> Unit, edit: () -> Unit, delete: () -> Unit, openSite: (Uri) -> Unit
+    item: VaultSecret, busy: Boolean, showValues: Boolean, editField: (Int) -> Unit,
+    copy: (String) -> Unit, pin: () -> Unit, edit: () -> Unit, delete: () -> Unit, openSite: (Uri) -> Unit
 ) {
-    var revealed by remember(item.id) {
-        mutableStateOf(if (initiallyRevealed) item.fields.indices.toSet() else emptySet())
-    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Caption(item.kind.label.uppercase())
-        DayThreadHeading(item.name)
+        DayThreadHeading(item.name.ifBlank { item.kind.label })
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         VaultAction("Edit secret", filled = true, enabled = !busy, onClick = edit)
@@ -791,25 +853,7 @@ private fun SecretVaultDetail(
     Caption("SECRET FIELDS")
     ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-            item.fields.forEachIndexed { index, field ->
-                val show = index in revealed
-                Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(start = 2.dp)) {
-                        Caption(field.label)
-                        Text(if (show) field.value else "••••••••", color = Ink,
-                            fontFamily = PlexMonoFamily, fontSize = 14.sp)
-                    }
-                    VaultIconAction(if (show) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        "${if (show) "Hide" else "Reveal"} ${field.label}", background = false) {
-                        revealed = if (show) revealed - index else revealed + index
-                    }
-                    VaultIconAction(Icons.Outlined.ContentCopy, "Copy ${field.label}", background = false) {
-                        copy(field)
-                    }
-                }
-                if (index < item.fields.lastIndex) HorizontalDivider(color = Muted.copy(alpha = 0.25f))
-            }
+            VaultFields(item, showValues, copy, openSite, editField)
         }
     }
     if (item.notes.isNotBlank()) {
@@ -828,7 +872,7 @@ private fun SecretVaultDetail(
 @Composable
 private fun SecretVaultEditor(
     item: VaultSecret?, busy: Boolean, error: String?, modifier: Modifier,
-    save: (VaultSecret) -> Unit
+    showValues: Boolean, fieldIndex: Int?, save: (VaultSecret) -> Unit
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     var name by remember(item?.id) { mutableStateOf(item?.name.orEmpty()) }
@@ -838,8 +882,7 @@ private fun SecretVaultEditor(
     var fields by remember(item?.id) { mutableStateOf(item?.fields ?: kind.fields.map { SecretField(it) }) }
     var attempted by remember(item?.id) { mutableStateOf(false) }
     val websiteInvalid = website.isNotBlank() && safeWebsite(website.trim()) == null
-    val labels = fields.map { it.label.trim().lowercase(java.util.Locale.ROOT) }
-    val duplicateLabels = labels.groupingBy { it }.eachCount().values.any { it > 1 }
+    var expanded by remember { mutableStateOf(setOf<Int>()) }
     fun changeField(index: Int, field: SecretField) {
         fields = fields.toMutableList().apply { set(index, field) }
     }
@@ -849,51 +892,76 @@ private fun SecretVaultEditor(
             .padding(top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent, trackColor = Tile)
             error?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = RailRed) }
-            DayThreadHeading(if (item == null) "Add secret" else "Edit secret")
-            VaultInput(name, { name = it }, "Name", singleLine = true, enabled = !busy,
-                error = "Enter a name.".takeIf { attempted && name.isBlank() })
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Caption("TYPE")
+            DayThreadHeading(when {
+                fieldIndex != null -> "Pair details"
+                item == null -> "Add secret"
+                else -> "Edit secret"
+            })
+            if (fieldIndex == null) {
                 VaultTypePills(kind, includeAll = false, enabled = !busy) { option ->
                     if (option != null) {
-                        if (item == null && fields == kind.fields.map { SecretField(it) }) fields = option.fields.map { SecretField(it) }
+                        if (item == null && fields == kind.fields.map { SecretField(it) }) {
+                            fields = option.fields.map { SecretField(it) }
+                        }
                         kind = option
                     }
                 }
+                VaultInput(name, { name = it }, "Name (optional)", singleLine = true, enabled = !busy)
             }
-            Caption("SECRET FIELDS")
             fields.forEachIndexed { index, field ->
+                if (fieldIndex != null && index != fieldIndex) return@forEachIndexed
+                val login = kind == SecretKind.LOGIN && !field.legacyField
+                val invalid = field.website.isNotBlank() && safeWebsite(field.website.trim()) == null
                 ThreadGlassPanel(16.dp) {
-                    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            VaultInput(field.label, { changeField(index, field.copy(label = it)) }, "Field name", singleLine = true,
-                                modifier = Modifier.weight(1f), enabled = !busy, error = when {
-                                attempted && field.label.isBlank() -> "Label this field."
-                                attempted && duplicateLabels && labels.count { it == labels[index] } > 1 -> "Use a unique field name."
-                                else -> null
-                                })
-                            if (fields.size > 1) VaultIconAction(Icons.Outlined.RemoveCircleOutline,
-                                "Remove field ${index + 1}", enabled = !busy, background = false) {
-                                fields = fields.toMutableList().apply { removeAt(index) }
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VaultInput(field.label, { changeField(index, field.copy(label = it)) },
+                            if (login) "Username or email" else "Key", singleLine = true, enabled = !busy,
+                            error = (if (login) "Enter a username or email." else "Enter a key.")
+                                .takeIf { attempted && field.label.isBlank() })
+                        VaultInput(field.value, { changeField(index, field.copy(value = it)) },
+                            if (login) "Password" else "Value", secret = true, reveal = showValues,
+                            enabled = !busy, error = (if (login) "Enter a password." else "Enter a value.")
+                                .takeIf { attempted && field.value.isBlank() })
+                        if (fieldIndex == null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                VaultAction(if (index in expanded) "Hide details" else "Website & notes",
+                                    enabled = !busy, modifier = Modifier.weight(1f)) {
+                                    expanded = if (index in expanded) expanded - index else expanded + index
+                                }
+                                if (fields.size > 1) VaultIconAction(Icons.Outlined.RemoveCircleOutline,
+                                    "Remove pair ${index + 1}", enabled = !busy, background = false) {
+                                    fields = fields.toMutableList().apply { removeAt(index) }
+                                    expanded = emptySet()
+                                }
                             }
                         }
-                        VaultInput(field.value, { changeField(index, field.copy(value = it)) }, "Value", secret = true,
-                            enabled = !busy, error = "Enter a value.".takeIf { attempted && field.value.isBlank() })
+                        if (fieldIndex != null || index in expanded || (attempted && invalid)) {
+                            VaultInput(field.website, { changeField(index, field.copy(website = it)) },
+                                "Website (optional)", singleLine = true, keyboard = KeyboardType.Uri, enabled = !busy,
+                                error = "Enter a full link starting with https:// or http://.".takeIf { attempted && invalid })
+                            VaultInput(field.notes, { changeField(index, field.copy(notes = it)) },
+                                "Notes (optional)", enabled = !busy)
+                        }
                     }
                 }
             }
-            VaultAction("+ Add field", enabled = !busy) { fields = fields + SecretField("") }
-            VaultInput(website, { website = it }, "Website (optional)", singleLine = true, keyboard = KeyboardType.Uri,
-                enabled = !busy, error = "Enter an HTTP or HTTPS link without a username or password.".takeIf { attempted && websiteInvalid })
-            VaultInput(notes, { notes = it }, "Notes (optional)", enabled = !busy)
+            if (fieldIndex == null) VaultAction("+ Add pair", enabled = !busy) { fields = fields + SecretField("") }
+            if (fieldIndex == null && (item?.website?.isNotBlank() == true || item?.notes?.isNotBlank() == true)) {
+                Caption("SECRET DETAILS")
+                VaultInput(website, { website = it }, "Website (optional)", singleLine = true, keyboard = KeyboardType.Uri,
+                    enabled = !busy, error = "Enter a valid link.".takeIf { attempted && websiteInvalid })
+                VaultInput(notes, { notes = it }, "Notes (optional)", enabled = !busy)
+            }
         }
-        VaultFooter(label = "Save secret", enabled = !busy) {
+        VaultFooter(label = if (fieldIndex == null) "Save secret" else "Save pair", enabled = !busy) {
             attempted = true
-            if (name.isNotBlank() && !websiteInvalid && !duplicateLabels &&
-                fields.all { it.label.isNotBlank() && it.value.isNotBlank() }) {
+            if ((fieldIndex != null || !websiteInvalid) && fields.all {
+                    it.label.isNotBlank() && it.value.isNotBlank() &&
+                        (it.website.isBlank() || safeWebsite(it.website.trim()) != null)
+                }) {
                 keyboard?.hide()
                 save(VaultSecret(item?.id ?: UUID.randomUUID().toString(), name.trim(), kind,
-                    fields.map { it.copy(label = it.label.trim()) }, website.trim(), notes, item?.pinned ?: false))
+                    fields.map { it.copy(website = it.website.trim()) }, website.trim(), notes, item?.pinned ?: false))
             }
         }
     }
@@ -913,12 +981,12 @@ private fun VaultInput(
     value: String, change: (String) -> Unit, label: String,
     singleLine: Boolean = false, secret: Boolean = false, enabled: Boolean = true,
     keyboard: KeyboardType = KeyboardType.Text, error: String? = null,
-    modifier: Modifier = Modifier.fillMaxWidth()
+    modifier: Modifier = Modifier.fillMaxWidth(), reveal: Boolean = false
 ) {
     OutlinedTextField(value, change, modifier, enabled = enabled, singleLine = singleLine,
         maxLines = if (singleLine) 1 else 5, label = { Text(label) }, shape = RoundedCornerShape(14.dp),
         keyboardOptions = KeyboardOptions(keyboardType = if (secret && keyboard == KeyboardType.Text) KeyboardType.Password else keyboard, autoCorrectEnabled = !secret),
-        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         isError = error != null, supportingText = error?.let { { Text(it) } },
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink,
             focusedBorderColor = Accent, unfocusedBorderColor = Muted.copy(alpha = 0.65f), cursorColor = Accent,
