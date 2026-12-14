@@ -117,7 +117,6 @@ class TaskReminderReceiver : BroadcastReceiver() {
             ?: if (isMockCall) ReminderManager.MODE_CALL else ReminderManager.MODE_NOTIFICATION
 
         Log.d(TAG, "onReceive triggered for '$title' ($type) mode=$reminderMode, action=${intent.action}")
-
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         when (intent.action) {
@@ -140,11 +139,12 @@ class TaskReminderReceiver : BroadcastReceiver() {
             }
             ACTION_DISMISS, ACTION_MARK_DONE -> {
                 notificationManager.cancel(entityId.hashCode())
-                if (intent.action == ACTION_MARK_DONE && type == "TASK") {
+                if (type == "TASK" && intent.action in setOf(ACTION_DISMISS, ACTION_MARK_DONE)) {
                     val result = goAsync()
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
-                            repository.updateTaskStatus(entityId, "Done")
+                            if (intent.action == ACTION_MARK_DONE) repository.updateTaskStatus(entityId, "Done")
+                            else repository.clearTaskReminder(entityId)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to complete reminder task", e)
                         } finally {
@@ -178,7 +178,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val wakeLockDuration = if (reminderMode == ReminderManager.MODE_NOTIFICATION) 5_000L else 15_000L
             val wakeLock = powerManager?.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+                PowerManager.PARTIAL_WAKE_LOCK,
                 "AliveTasks:ReminderWakeLock"
             )
             wakeLock?.acquire(wakeLockDuration)
@@ -296,6 +296,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
             .setSound(ringtoneUri)
             .setVibrate(vibratePattern)
             .setAutoCancel(true)
+            .setDeleteIntent(dismissPendingIntent)
 
         when (reminderMode) {
             ReminderManager.MODE_NOTIFICATION -> {

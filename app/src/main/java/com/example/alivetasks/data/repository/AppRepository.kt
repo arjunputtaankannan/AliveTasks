@@ -661,6 +661,13 @@ class AppRepository @Inject constructor(
         changeTaskStatus(taskId, status)
     }
 
+    suspend fun clearTaskReminder(taskId: String) = withContext(Dispatchers.IO) {
+        taskDao.getTaskByIdDirect(taskId)?.let { task ->
+            taskDao.updateTask(task.copy(reminderTimeMillis = null, lastEditedTime = System.currentTimeMillis()))
+            ReminderManager.cancelReminder(context, taskId)
+        }
+    }
+
     internal suspend fun changeTaskStatusWithUndo(taskId: String, isDone: Boolean): TaskCompletionUndo? =
         changeTaskStatus(taskId, if (isDone) "Done" else "In progress")
 

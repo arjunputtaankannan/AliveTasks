@@ -83,7 +83,7 @@ internal fun TaskReminderDialog(
                 LibraryTabs(modes.values.toList(), reminderName(mode)) { name ->
                     mode = modes.entries.first { it.value == name }.key
                 }
-                if (mode == ReminderManager.MODE_CALL) BodyCaption("A simulated incoming call plays your task reminder.")
+                if (mode == ReminderManager.MODE_CALL) BodyCaption("A simulated incoming call plays your task reminder. Allow full-screen alerts for it to appear while the phone is locked.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     HapticTextButton(onClick = { datePicker(selected.toLocalDate()) { selected = it.atTime(selected.toLocalTime()) } }) {
                         Text(shortDate(selected.toLocalDate().toString()), color = Accent)

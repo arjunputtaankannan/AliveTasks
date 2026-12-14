@@ -79,6 +79,9 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         )
 
         entityId = intent.getStringExtra(ReminderManager.EXTRA_ID) ?: ""
+        // Once the full-screen alert is open, remove its notification so reopening the
+        // app cannot launch the same call screen a second time from a stale alert.
+        if (entityId.isNotBlank()) clearNotification()
         title = intent.getStringExtra(ReminderManager.EXTRA_TITLE) ?: "Task Reminder"
         description = intent.getStringExtra(ReminderManager.EXTRA_DESCRIPTION)
         type = intent.getStringExtra(ReminderManager.EXTRA_TYPE) ?: "TASK"
@@ -110,7 +113,7 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         projectName = projectName,
                         onDismiss = {
                             stopRinging()
-                            dismissNotification()
+                            dismissCallReminder()
                             finish()
                         },
                         onComplete = {
@@ -154,7 +157,7 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         },
                         onDecline = {
                             stopRinging()
-                            dismissNotification()
+                            dismissCallReminder()
                             finish()
                         },
                         onReplayVoice = {
@@ -262,10 +265,22 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun dismissNotification() {
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.cancel(entityId.hashCode())
+    private fun clearNotification() {
+        getSystemService(NotificationManager::class.java)
+            .cancel(entityId.hashCode())
     }
+
+    private fun dismissCallReminder() {
+        clearNotification()
+        if (entityId.isNotBlank()) sendBroadcast(Intent(this, TaskReminderReceiver::class.java).apply {
+            action = "com.example.alivetasks.ACTION_DISMISS"
+            putExtra(ReminderManager.EXTRA_ID, entityId)
+            putExtra(ReminderManager.EXTRA_TYPE, type)
+        })
+        else ReminderManager.cancelReminder(this, entityId)
+    }
+
+    private fun dismissNotification() = clearNotification()
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {

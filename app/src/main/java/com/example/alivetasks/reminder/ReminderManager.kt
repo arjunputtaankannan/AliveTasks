@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.example.alivetasks.MainActivity
 import com.example.alivetasks.data.AppDatabase
 
 object ReminderManager {
@@ -98,9 +99,13 @@ object ReminderManager {
         }
 
         try {
-            if (reminderMode == MODE_ALARM) {
-                // Only explicit Alarm reminders should appear as the device's next clock alarm.
-                val showIntent = Intent(context, MockCallActivity::class.java).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                // Alarm-clock scheduling wakes the device reliably for both alarm and call alerts.
+                val showIntent = Intent(
+                    context,
+                    if (reminderMode == MODE_NOTIFICATION) MainActivity::class.java
+                    else MockCallActivity::class.java
+                ).apply {
                     putExtra(EXTRA_ID, taskId)
                     putExtra(EXTRA_TITLE, taskTitle)
                     putExtra(EXTRA_DESCRIPTION, description)
@@ -121,15 +126,7 @@ object ReminderManager {
                     AlarmManager.AlarmClockInfo(triggerTimeMillis, showPendingIntent),
                     pendingIntent
                 )
-                Log.d(TAG, "Scheduled explicit alarm clock for '$taskTitle'")
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                // Calls and normal reminders need idle delivery, but are not clock alarms.
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.RTC_WAKEUP,
-                    triggerTimeMillis,
-                    pendingIntent
-                )
-                Log.d(TAG, "Scheduled exact idle-allowed $reminderMode reminder for '$taskTitle'")
+                Log.d(TAG, "Scheduled wake-up $reminderMode alarm for '$taskTitle'")
             } else {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTimeMillis, pendingIntent)
             }
