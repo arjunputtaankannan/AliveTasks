@@ -88,6 +88,10 @@ internal fun Modifier.symbolTint(tint: Color?) = drawWithContent {
 }
 
 
+private enum class VaultView(val label: String) {
+    CARDS("Cards"), TABLE("Table"), NOTES("Notes")
+}
+
 private enum class VaultMenu { SETTINGS, ADD, GROUPS, MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
@@ -117,7 +121,11 @@ internal fun VaultBrowser(
 ) {
     val prefs = LocalContext.current.getSharedPreferences("vault_display", Context.MODE_PRIVATE)
     var library by remember { mutableStateOf(prefs.getBoolean("show_library", false)) }
-    var table by remember { mutableStateOf(prefs.getBoolean("table_view", false)) }
+    var view by remember {
+        val saved = prefs.getString("vault_view", null)
+        mutableStateOf(VaultView.entries.firstOrNull { it.name == saved }
+            ?: if (prefs.getBoolean("table_view", false)) VaultView.TABLE else VaultView.CARDS)
+    }
     var menu by remember { mutableStateOf<VaultMenu?>(null) }
     var options by remember { mutableStateOf(ViewOptions()) }
     var query by remember { mutableStateOf("") }
@@ -201,14 +209,16 @@ internal fun VaultBrowser(
             else -> pairs
         }.sortedByDescending { it.pinned }
     }
-    val buckets = remember(shown, options.group, bin) {
-        if (bin || options.group == 0) mapOf("" to shown) else shown.groupBy {
-            when (options.group) {
+    val document = view == VaultView.NOTES && !bin
+    val sectionMode = if (document && options.group == 0 && group == null && groups.isNotEmpty()) 1 else options.group
+    val buckets = remember(shown, sectionMode, bin) {
+        if (bin || sectionMode == 0) mapOf("" to shown) else shown.groupBy {
+            when (sectionMode) {
                 1 -> it.groupId
                 2 -> it.kind.label
                 else -> it.name.substring(0, it.name.offsetByCodePoints(0, 1)).uppercase()
             }
-        }.let { if (options.group == 3) it.toSortedMap() else it }
+        }.let { if (sectionMode == 3) it.toSortedMap() else it }
     }
     val editing = draft != null || groupDraft != null
     LaunchedEffect(editing) { onEditing(editing) }
@@ -230,12 +240,17 @@ internal fun VaultBrowser(
                     VaultIconAction(Icons.Outlined.Settings, "Settings", enabled = !busy) { menu = VaultMenu.SETTINGS }
                     ThreadDropdownMenu(menu == VaultMenu.SETTINGS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
-                        VaultSwitch("Table view", table) { enabled ->
-                            table = enabled
-                            expanded = null
-                            swiped = null
-                            prefs.edit().putBoolean("table_view", enabled).apply()
+                        Column(Modifier.width(264.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Caption("VIEW")
+                            LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
+                                view = VaultView.entries.first { it.label == label }
+                                expanded = null
+                                swiped = null
+                                prefs.edit().putString("vault_view", view.name).remove("table_view").apply()
+                            }
                         }
+                        TasksDivider(Modifier.padding(horizontal = 16.dp))
                         VaultSwitch("Show passwords", show, toggleVisibility)
                         VaultSwitch("Sample data", data.pairs.any { it.sample } || data.groups.any { it.sample }) { enabled ->
                             if (!busy) {
@@ -313,12 +328,12 @@ internal fun VaultBrowser(
                 }
             }
             if (bin && !searching) BodyCaption("Deleted pairs stay here for 30 days.")
-            val inTable = table && !bin && shown.isNotEmpty()
+            val inTable = view == VaultView.TABLE && !bin && shown.isNotEmpty()
             val columns = remember(inTable, shown, group, options.group, data.groups) {
                 if (inTable) vaultColumns(shown, group == null && options.group != 1 && groups.isNotEmpty())
                 else emptyList()
             }
-            key(group, options, bin, query, inTable) {
+            key(group, options, bin, query, view) {
                 val horizontal = rememberScrollState()
                 if (inTable) {
                     Text("Hold a cell to copy · Tap a link to open · Tap a title for details",
@@ -337,16 +352,21 @@ internal fun VaultBrowser(
                         })
                     }
                     buckets.forEach { (label, values) ->
-                        val grouped = !bin && options.group != 0
+                        val grouped = !bin && sectionMode != 0
                         val collapsed = grouped && ((options.collapsed && query.isBlank()) xor (label in folds))
                         if (grouped) item(key = "header:$label") {
-                            val g = if (options.group == 1) groups[label] else null
+                            val g = if (sectionMode == 1) groups[label] else null
+                            if (document) {
+                                Spacer(Modifier.height(16.dp))
+                                HorizontalDivider(thickness = 1.dp, color = Ink.copy(alpha = .32f))
+                            }
                             Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                                 .appHapticClickable { folds = if (label in folds) folds - label else folds + label },
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (g != null) GroupBadge(g, true)
                                 Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
-                                    color = Ink, fontSize = 19.sp, fontFamily = ManropeFamily)
+                                    color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
+                                    fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
                                 Caption(values.size.toString())
                                 Icon(if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, tint = Muted)
                             }
@@ -361,13 +381,16 @@ internal fun VaultBrowser(
                                     expanded = if (expanded == p.id) null else p.id
                                 }
                                 if (expanded != p.id) return@itemsIndexed
+                            } else if (document && index > 0) {
+                                HorizontalDivider(thickness = .5.dp, color = Muted.copy(alpha = .24f))
                             } else if (!grouped && index > 0) Spacer(Modifier.height(8.dp))
-                            SecretCard(p, first, last, if (group == null && options.group != 1) groups[p.groupId] else null,
+                            SecretCard(p, first, last, if (group == null && sectionMode != 1) groups[p.groupId] else null,
                                 expanded == p.id, swiped == p.id, show, busy, copy, openSite,
                                 expand = { expanded = if (expanded == p.id) null else p.id },
                                 swipe = { swiped = if (it) p.id else null },
                                 pulsing = pulse?.first == p.id,
-                                plain = groups[p.groupId]?.color == NO_GROUP_COLOR,
+                                document = document,
+                                plain = document || groups[p.groupId]?.color == NO_GROUP_COLOR,
                                 favorite = {
                                     if (pulse == null) {
                                         haptic()
@@ -626,10 +649,34 @@ internal fun GroupBadge(g: SecretGroup, iconOnly: Boolean = false) {
 }
 
 @Composable
+private fun PairIcon(p: VaultSecret) {
+    Icon(p.kind.symbol, p.kind.label, Modifier.size(26.dp).background(Muted.copy(alpha = 0.1f),
+        RoundedCornerShape(8.dp)).padding(4.dp), Ink)
+}
+
+@Composable
+private fun VaultHeart(pinned: Boolean, pulsing: Boolean, busy: Boolean, favorite: () -> Unit) {
+    val liked = pinned xor pulsing
+    val scale = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(pulsing) {
+        if (pulsing) {
+            scale.animateTo(1.28f, androidx.compose.animation.core.tween(105))
+            scale.animateTo(1f, androidx.compose.animation.core.tween(160))
+        } else scale.snapTo(1f)
+    }
+    IconButton(onClick = favorite, enabled = !busy && !pulsing) {
+        Icon(if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            if (liked) "Remove favorite" else "Favorite", Modifier.size(20.dp)
+                .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+            ActionFill)
+    }
+}
+
+@Composable
 private fun SecretCard(
     p: VaultSecret, first: Boolean, last: Boolean, group: SecretGroup?, expanded: Boolean, swiped: Boolean, show: Boolean, busy: Boolean,
     copy: (String, String) -> Unit, openSite: (Uri) -> Unit,
-    pulsing: Boolean, plain: Boolean, expand: () -> Unit, swipe: (Boolean) -> Unit, favorite: () -> Unit, edit: () -> Unit,
+    pulsing: Boolean, plain: Boolean, document: Boolean, expand: () -> Unit, swipe: (Boolean) -> Unit, favorite: () -> Unit, edit: () -> Unit,
     delete: () -> Unit, restore: () -> Unit
 ) {
     val bin = p.deletedAt != 0L
@@ -677,14 +724,35 @@ private fun SecretCard(
         Box(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(-offset.toInt(), 0) }
             .clip(radius).then(if (plain) Modifier else
                 Modifier.dayHomeGlass(16.dp, Tile, shape = radius, horizontalEdgeHighlights = true))) {
-            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
+            if (document) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PairIcon(p)
+                        Text(p.name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink,
+                            fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                        if (group != null) GroupBadge(group)
+                        VaultHeart(p.pinned, pulsing, busy, favorite)
+                    }
+                    fields.forEachIndexed { index, field ->
+                        if (field.value.isNotBlank()) {
+                            val label = p.fieldLabel(index)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                FieldText(field, label, show, false, Modifier.weight(1f), openSite)
+                                VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label", background = false) {
+                                    copy(field.value, label)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
                 if (!first) HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.2f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
                         .appHapticClickable { if (swiped) swipe(false) else expand() },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(p.kind.symbol, p.kind.label, Modifier.size(26.dp).background(Muted.copy(alpha = 0.1f),
-                            RoundedCornerShape(8.dp)).padding(4.dp), Ink)
+                        PairIcon(p)
                         Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
                             fontSize = 16.sp, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
                         Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
@@ -692,20 +760,7 @@ private fun SecretCard(
                     }
                     if (group != null) GroupBadge(group)
                     if (!bin) {
-                        val liked = p.pinned xor pulsing
-                        val scale = remember(p.id) { androidx.compose.animation.core.Animatable(1f) }
-                        LaunchedEffect(pulsing) {
-                            if (pulsing) {
-                                scale.animateTo(1.28f, androidx.compose.animation.core.tween(105))
-                                scale.animateTo(1f, androidx.compose.animation.core.tween(160))
-                            } else scale.snapTo(1f)
-                        }
-                        IconButton(onClick = favorite, enabled = !busy && !pulsing) {
-                            Icon(if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                if (liked) "Remove favorite" else "Favorite", Modifier.size(20.dp)
-                                    .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-                                ActionFill)
-                        }
+                        VaultHeart(p.pinned, pulsing, busy, favorite)
                     }
                 }
                 if (expanded) {
