@@ -68,6 +68,9 @@ import com.example.alivetasks.data.crypto.SecretKind
 import com.example.alivetasks.data.crypto.SecretVaultAccess
 import com.example.alivetasks.data.crypto.SecretVaultStore
 import com.example.alivetasks.data.crypto.VaultSecret
+import com.example.alivetasks.data.crypto.VaultExport
+import com.example.alivetasks.data.crypto.VaultExportFormat
+import com.example.alivetasks.data.crypto.VaultExportResult
 import com.example.alivetasks.widget.HomeScreenShortcuts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -107,6 +110,16 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     var entries by remember { mutableStateOf<List<VaultSecret>?>(null) }
     var selected by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
+    var chooseExport by remember { mutableStateOf(false) }
+    var destination by remember { mutableStateOf<Pair<VaultExportFormat, Uri>?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    // Only the destination survives the picker pause. The existing lock clears all records and keys.
+    val textPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.TEXT.mime)) { uri ->
+        destination = uri?.let { VaultExportFormat.TEXT to it }
+    }
+    val excelPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.EXCEL.mime)) { uri ->
+        destination = uri?.let { VaultExportFormat.EXCEL to it }
+    }
     var confirmingDelete by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var showProgress by remember { mutableStateOf(false) }
@@ -136,6 +149,9 @@ internal fun SecretVaultScreen(back: () -> Unit) {
 
     fun lock(message: String? = null) {
         generation++
+        chooseExport = false
+        exportMessage = null
+        if (entries != null) destination = null
         newlyCreatedId = null
         entries = null
         sessionKey = null
@@ -420,6 +436,10 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Caption("LOCKED")
                                 DayThreadHeading("Secret vault")
+                                if (destination != null) {
+                                    BodyCaption("Unlock again to confirm your export. No secrets have been written yet.")
+                                    HapticTextButton(onClick = { destination = null }) { Text("Cancel export") }
+                                }
                             }
                             ThreadGlassPanel(16.dp) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -482,6 +502,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                         )
                         else -> {
                             SecretVaultList(values, query, { query = it }, filter, { filter = it },
+                                export = if (values.isEmpty() || busy) null else ({ chooseExport = true }),
                                 open = { selected = it.id }, copy = { copy(it.quickField()) })
                         }
                     }
@@ -515,6 +536,73 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         }
         ThreadFeedbackHost(state = snackbar, modifier = Modifier.align(Alignment.BottomCenter)
             .padding(horizontal = 12.dp, vertical = if (vaultHome) 82.dp else 12.dp))
+    }
+    if (vaultHome && values != null && !busy) {
+        val target = destination
+        if (chooseExport) {
+            val excelAvailable = remember(values) { VaultExport.fitsExcel(values) }
+            ThreadAlertDialog(
+                onDismissRequest = { chooseExport = false }, containerColor = Paper,
+                title = { Text("Export all secrets?", color = Ink) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BodyCaption("Includes all ${values.size} entries, even those hidden by filters.")
+                        Text("Both files are unencrypted. Anyone with the file can read your passwords and keys.",
+                            color = RailRed, fontSize = 14.sp)
+                        BodyCaption("Choose a private location, then unlock again to confirm.")
+                        VaultExportFormat.entries.forEach { format ->
+                            VaultAction("${format.label} (.${format.extension})", modifier = Modifier.fillMaxWidth(),
+                                enabled = format != VaultExportFormat.EXCEL || excelAvailable) {
+                                chooseExport = false
+                                val picker = if (format == VaultExportFormat.TEXT) textPicker else excelPicker
+                                try {
+                                    picker.launch("Vault-${System.currentTimeMillis()}.${format.extension}")
+                                } catch (_: ActivityNotFoundException) {
+                                    exportMessage = "No document picker is available. Your vault is unchanged."
+                                }
+                            }
+                        }
+                        if (!excelAvailable) BodyCaption("These entries exceed Excel’s limits. Use Text to keep every value.")
+                    }
+                },
+                confirmButton = { TextButton(onClick = { chooseExport = false }) { Text("Cancel") } }
+            )
+        } else if (target != null) {
+            val (format, uri) = target
+            ThreadAlertDialog(
+                onDismissRequest = { destination = null }, containerColor = Paper,
+                title = { Text("Save unencrypted ${format.label} file?", color = Ink) },
+                text = { BodyCaption("Write all ${values.size} entries to the location you chose? The exported file has no PIN protection. Your vault will stay unchanged.") },
+                dismissButton = { TextButton(onClick = { destination = null }) { Text("Cancel") } },
+                confirmButton = {
+                    TextButton(onClick = {
+                        destination = null
+                        val total = values.size
+                        val fields = values.sumOf { it.fields.size }
+                        runVault({
+                            try {
+                                VaultExport.write(appContext.contentResolver, uri, format, values)
+                            } catch (cancel: CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                VaultExportResult.FAILED
+                            }
+                        }) { result ->
+                            exportMessage = when (result) {
+                                VaultExportResult.VERIFIED -> "Saved and verified $total entries ($fields fields). Open the file and check it before deleting anything."
+                                VaultExportResult.UNVERIFIED -> "File written, but this location did not allow verification. Check the file before deleting anything."
+                                VaultExportResult.FAILED -> "Export failed. The file may be incomplete. Keep your vault entries and try a new file in a private local folder."
+                            }
+                        }
+                    }) { Text("Export all") }
+                }
+            )
+        }
+        exportMessage?.let { message ->
+            ThreadAlertDialog(onDismissRequest = { exportMessage = null }, containerColor = Paper,
+                title = { Text("Vault export", color = Ink) }, text = { BodyCaption(message) },
+                confirmButton = { TextButton(onClick = { exportMessage = null }) { Text("Close") } })
+        }
     }
     if (confirmingDelete && item != null && values != null) {
         ThreadAlertDialog(onDismissRequest = { confirmingDelete = false }, containerColor = Paper,
@@ -587,9 +675,13 @@ private fun VaultIconAction(
 private fun SecretVaultList(
     entries: List<VaultSecret>, query: String, search: (String) -> Unit,
     filter: SecretKind?, chooseFilter: (SecretKind?) -> Unit,
-    open: (VaultSecret) -> Unit, copy: (VaultSecret) -> Unit
+    export: (() -> Unit)?, open: (VaultSecret) -> Unit, copy: (VaultSecret) -> Unit
 ) {
-    DayThreadHeading("Secret vault")
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) { DayThreadHeading("Secret vault") }
+        if (export != null) VaultAction("Export", onClick = export)
+    }
     BasicTextField(
         value = query, onValueChange = search, singleLine = true,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search secrets" },
