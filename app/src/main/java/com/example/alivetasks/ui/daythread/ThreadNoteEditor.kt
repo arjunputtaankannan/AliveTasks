@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -304,12 +307,36 @@ internal fun NoteDraftScreen(
             } else {
                 val colors = NoteEditorColors(Accent, Muted, Tile)
                 val formatting = remember(colors) { noteMarkdownVisualTransformation(24, colors) }
+                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
                 val updateText: (TextFieldValue) -> Unit = {
                     body = continueNoteList(body, moveTrailingSpaceOutsideInlineFormat(body, it))
                 }
                 Box(Modifier.fillMaxWidth().weight(1f, fill = false).protectTextDrag()) {
                     androidx.compose.foundation.text.BasicTextField(body, updateText,
-                        Modifier.fillMaxWidth().onFocusChanged { bodyFocused = it.isFocused },
+                        Modifier.fillMaxWidth().onFocusChanged { bodyFocused = it.isFocused }
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown || !body.selection.collapsed ||
+                                    event.isShiftPressed || event.isAltPressed || event.isCtrlPressed ||
+                                    event.isMetaPressed || saving) return@onPreviewKeyEvent false
+                                val down = event.key == Key.DirectionDown
+                                if (!down && event.key != Key.DirectionUp) return@onPreviewKeyEvent false
+                                val lines = layout ?: return@onPreviewKeyEvent false
+                                val visible = formatting.filter(body.annotatedString)
+                                if (lines.layoutInput.text.text != visible.text.text) return@onPreviewKeyEvent false
+                                // Arrow keys move through displayed lines, not hidden URLs and markup.
+                                val caret = visible.offsetMapping.originalToTransformed(body.selection.start)
+                                val target = lines.getLineForOffset(caret) + if (down) 1 else -1
+                                val next = when {
+                                    target < 0 -> 0
+                                    target >= lines.lineCount -> visible.text.length
+                                    else -> lines.getOffsetForPosition(Offset(lines.getCursorRect(caret).left,
+                                        (lines.getLineTop(target) + lines.getLineBottom(target)) / 2f))
+                                }
+                                body = body.copy(selection = TextRange(visible.offsetMapping.transformedToOriginal(next)),
+                                    composition = null)
+                                true
+                            },
+                        onTextLayout = { layout = it },
                         enabled = !saving, minLines = 3, visualTransformation = formatting,
                         textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily,
                             fontSize = 15.sp, lineHeight = 22.sp),

@@ -460,16 +460,20 @@ private fun isPlainEnter(old: TextFieldValue, new: TextFieldValue): Boolean {
 }
 
 internal fun moveTrailingSpaceOutsideInlineFormat(previous: TextFieldValue, edited: TextFieldValue): TextFieldValue {
-    if (!edited.selection.collapsed) return edited
-    val caret = edited.selection.start
-    if (caret <= 0 || edited.text[caret - 1] != ' ' ||
-        previous.text != edited.text.removeRange(caret - 1, caret)) return edited
-    val closing = listOf("***", "**", "~~", "</u>", "`", "*")
-        .firstOrNull { edited.text.startsWith(it, caret) } ?: return edited
-    val beforeSpace = edited.text.substring(0, caret - 1)
-    val afterClosing = edited.text.substring(caret + closing.length)
-    val updated = beforeSpace + closing + " " + afterClosing
-    return TextFieldValue(updated, TextRange(beforeSpace.length + closing.length + 1))
+    if (!edited.selection.collapsed || !previous.selection.collapsed || edited.text.length != previous.text.length + 1) return edited
+    val at = previous.selection.start
+    if (edited.selection.start != at + 1 || at >= previous.text.length) return edited
+    val separator = edited.text[at]
+    if (separator != ' ' && separator != '\n') return edited
+    if (previous.text[at] !in "*~<`" || previous.text != edited.text.removeRange(at, at + 1)) return edited
+
+    // Only cross hidden closing delimiters. An opening marker or a literal
+    // character inside a fenced code block must stay on its original side.
+    val mapping = noteMarkdownVisualTransformation(24).filter(AnnotatedString(previous.text)).offsetMapping
+    val after = mapping.transformedToOriginal(mapping.originalToTransformed(at))
+    if (after <= at) return edited
+    val text = previous.text.replaceRange(after, after, separator.toString())
+    return TextFieldValue(text, TextRange(after + 1))
 }
 
 /** Enter on a list line continues the list; Enter on an empty item ends it. Backspace right after a prefix removes the whole prefix. */

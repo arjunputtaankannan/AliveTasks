@@ -2518,9 +2518,9 @@ internal fun NoteBlocks(
                     ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(if (block.checked) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                        if (block.checked) "Checked" else "Unchecked",
-                        tint = if (block.checked) Accent else Muted, modifier = Modifier.size(18.dp))
+                    TaskCheckboxMark(block.checked, Modifier.clearAndSetSemantics {
+                        contentDescription = if (block.checked) "Checked" else "Unchecked"
+                    })
                     Spacer(Modifier.width(8.dp))
                     Text(rich, color = if (block.checked) Muted else Ink, fontFamily = bodyFont, fontSize = 14.sp, lineHeight = 20.sp)
                 }
