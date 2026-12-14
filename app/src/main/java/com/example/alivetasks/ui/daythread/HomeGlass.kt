@@ -558,10 +558,10 @@ internal fun glassAwareButtonContainerColor(fallback: Color): Color =
     if (useBuiltInGlassButtons) Color.Transparent else fallback
 
 @Composable
-internal fun Modifier.glassControlHighlight(enabled: Boolean = true): Modifier {
-    val hasWallpaper = LocalGlassWallpaperSelected.current
-    val swatch = if (hasWallpaper) Color.White else LocalGlassBackground.current.swatch
-    val shade = if (hasWallpaper) Color(0xffc9c9c9) else swatch
+internal fun Modifier.glassControlHighlight(enabled: Boolean = true, neutral: Boolean = false): Modifier {
+    val whiteThumb = neutral || LocalGlassWallpaperSelected.current
+    val swatch = if (whiteThumb) Color.White else LocalGlassBackground.current.swatch
+    val shade = if (whiteThumb) Color(0xffc9c9c9) else swatch
     val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)
     val opacity = if (enabled) .96f else .52f
     val finish = androidx.compose.ui.graphics.Brush.verticalGradient(

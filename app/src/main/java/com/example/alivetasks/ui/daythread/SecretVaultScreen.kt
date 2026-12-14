@@ -491,7 +491,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                                             BodyCaption(if (androidAvailable) "Use a supported face, fingerprint, or device screen lock."
                                                 else "Set a secure screen lock to enable Android unlock.")
                                         }
-                                        Switch(checked = androidEnabled, enabled = !busy && (androidAvailable || androidEnabled),
+                                        Switch(checked = androidEnabled, colors = appSwitchColors(), enabled = !busy && (androidAvailable || androidEnabled),
                                             modifier = Modifier.semantics { contentDescription = "Android unlock" },
                                             onCheckedChange = { enable ->
                                                 if (enable) promptAndroid(VaultAuthAction.ENABLE_ANDROID)
@@ -548,7 +548,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     if (vaultHome && !busy) {
         val values = remember(contents) {
             val names = contents.groups.associate { it.id to it.name }
-            contents.pairs.filter { it.deletedAt == 0L && !it.sample }.map { it.copy(groupId = names[it.groupId].orEmpty()) }
+            contents.pairs.filter { it.deletedAt == 0L }.map { it.copy(groupId = names[it.groupId].orEmpty()) }
         }
         val target = destination
         if (chooseExport) {
@@ -558,7 +558,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                 title = { Text("Export all secrets?", color = Ink) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BodyCaption("Includes all ${values.size} entries, including filtered pairs. Deleted and sample pairs are excluded.")
+                        BodyCaption("Includes all ${values.size} entries, including filtered pairs. Deleted pairs are excluded.")
                         Text("Both files are unencrypted. Anyone with the file can read your passwords and keys.",
                             color = RailRed, fontSize = 14.sp)
                         BodyCaption("Choose a private location, then unlock again to confirm.")

@@ -16,7 +16,7 @@ internal enum class SecretKind(val label: String) {
 }
 
 internal const val NO_GROUP_COLOR = -1
-internal data class SecretGroup(val id: String, val name: String, val symbol: String, val color: Int, val sample: Boolean = false)
+internal data class SecretGroup(val id: String, val name: String, val symbol: String, val color: Int)
 
 internal data class VaultContents(
     val pairs: List<VaultSecret> = emptyList(),
@@ -62,8 +62,7 @@ internal data class VaultSecret(
     val fields: List<SecretField>,
     val pinned: Boolean = false,
     val groupId: String = "",
-    val deletedAt: Long = 0L,
-    val sample: Boolean = false
+    val deletedAt: Long = 0L
 )
 
 internal object SecretVaultStore {
@@ -79,9 +78,10 @@ internal object SecretVaultStore {
 
     @Synchronized
     fun read(context: Context, key: SecretKey): VaultContents {
-        val all = parse(decrypt(key, vaultFile(context).readFully()))
+        var migrated = false
+        val all = parse(decrypt(key, vaultFile(context).readFully())) { migrated = true }
         val current = all.purgeExpired(System.currentTimeMillis())
-        if (all.pairs.size != current.pairs.size) write(context, key, current)
+        if (migrated || all.pairs.size != current.pairs.size) write(context, key, current)
         return current
     }
 
@@ -91,7 +91,7 @@ internal object SecretVaultStore {
 
     fun removeLegacy(context: Context) = legacyFile(context).delete()
 
-    private fun parse(bytes: ByteArray): VaultContents {
+    private fun parse(bytes: ByteArray, onMigration: () -> Unit = {}): VaultContents {
         val json = try { bytes.toString(Charsets.UTF_8) } finally { bytes.fill(0) }
         // Earlier versions stored the records directly in an array.
         val root = if (json.trimStart().startsWith("[")) null else JSONObject(json)
@@ -100,12 +100,16 @@ internal object SecretVaultStore {
         val pairs = buildList {
             for (index in 0 until records.length()) {
                 val record = records.getJSONObject(index)
+                // Only remove examples explicitly marked by older vault versions.
+                if (record.optBoolean("sample")) {
+                    onMigration()
+                    continue
+                }
                 val kind = SecretKind.valueOf(record.getString("kind"))
                 val entry = VaultSecret(
                     id = record.getString("id"), name = record.getString("name").ifBlank { kind.label },
                     kind = kind, fields = emptyList(), pinned = record.optBoolean("pinned"),
-                    groupId = record.optString("groupId"), deletedAt = record.optLong("deletedAt"),
-                    sample = record.optBoolean("sample")
+                    groupId = record.optString("groupId"), deletedAt = record.optLong("deletedAt")
                 )
                 if (record.has("orderedFields")) {
                     val ordered = record.getJSONArray("orderedFields")
@@ -135,10 +139,23 @@ internal object SecretVaultStore {
             }
         }
         val tabs = root?.optJSONArray("tabOrder") ?: JSONArray()
-        return VaultContents(pairs, List(groups.length()) { index ->
-            val g = groups.getJSONObject(index)
-            SecretGroup(g.getString("id"), g.getString("name"), g.optString("symbol"), g.optInt("color", NO_GROUP_COLOR), g.optBoolean("sample"))
-        }, List(tabs.length()) { tabs.getString(it) })
+        val removed = mutableSetOf<String>()
+        val retained = buildList {
+            for (index in 0 until groups.length()) {
+                val g = groups.getJSONObject(index)
+                val id = g.getString("id")
+                if (g.optBoolean("sample")) {
+                    onMigration()
+                    // Personal pairs, including those in the bin, keep their group.
+                    if (pairs.none { it.groupId == id }) {
+                        removed.add(id)
+                        continue
+                    }
+                }
+                add(SecretGroup(id, g.getString("name"), g.optString("symbol"), g.optInt("color", NO_GROUP_COLOR)))
+            }
+        }
+        return VaultContents(pairs, retained, List(tabs.length()) { tabs.getString(it) }.filterNot { it in removed })
     }
 
     @Synchronized
@@ -147,7 +164,7 @@ internal object SecretVaultStore {
         val groups = JSONArray()
         contents.groups.forEach { group ->
             groups.put(JSONObject().put("id", group.id).put("name", group.name)
-                .put("symbol", group.symbol).put("color", group.color).put("sample", group.sample))
+                .put("symbol", group.symbol).put("color", group.color))
         }
         contents.pairs.forEach { entry ->
             val fields = JSONArray()
@@ -157,7 +174,7 @@ internal object SecretVaultStore {
             }
             records.put(JSONObject().put("id", entry.id).put("name", entry.name)
                 .put("kind", entry.kind.name).put("orderedFields", fields)
-                .put("sample", entry.sample).put("pinned", entry.pinned)
+                .put("pinned", entry.pinned)
                 .put("groupId", entry.groupId).put("deletedAt", entry.deletedAt))
         }
         val bytes = JSONObject().put("pairs", records).put("groups", groups)

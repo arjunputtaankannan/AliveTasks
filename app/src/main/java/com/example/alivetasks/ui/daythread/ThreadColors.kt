@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -82,3 +84,19 @@ internal val ActionLabel: Color
 
 internal val DatePickerSelectionLabel: Color
     @Composable get() = if (LocalHomeGlass.current || LocalDarkAppearance.current) ActionLabel else Paper
+
+@Composable
+internal fun appSwitchColors(checked: SwitchColors = SwitchDefaults.colors()): SwitchColors {
+    val dark = LocalDarkAppearance.current
+    val track = if (dark) Color(0xff373737) else Color(0xffe5e5e5)
+    val thumb = if (dark) Color(0xffd4d4d4) else Color(0xff686868)
+    val border = if (dark) Color(0xff737373) else Color(0xff969696)
+    return checked.copy(
+        uncheckedThumbColor = thumb,
+        uncheckedTrackColor = track,
+        uncheckedBorderColor = border,
+        disabledUncheckedThumbColor = thumb.copy(alpha = .48f),
+        disabledUncheckedTrackColor = track.copy(alpha = .6f),
+        disabledUncheckedBorderColor = border.copy(alpha = .4f)
+    )
+}

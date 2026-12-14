@@ -262,16 +262,7 @@ internal fun VaultBrowser(
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
                         VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
                         VaultOption("Recycle bin · $deleted", icon = Icons.Outlined.DeleteOutline) { bin = true; select(group) }
-                        if (data.pairs.any { !it.sample && it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
-                        VaultSwitch("Sample data", data.pairs.any { it.sample } || data.groups.any { it.sample }, Icons.Outlined.Science) { enabled ->
-                            if (!busy) {
-                                menu = null
-                                persist(data.withSamplePairs(enabled)) {
-                                    select(defaultGroup)
-                                    options = ViewOptions()
-                                }
-                            }
-                        }
+                        if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
                         VaultOption("Unlock options ↗", icon = Icons.Outlined.LockOpen) { menu = null; unlockSettings() }
                         VaultOption("Lock now", icon = Icons.Outlined.Lock) { menu = null; lock() }
@@ -515,13 +506,13 @@ internal fun VaultOption(label: String, selected: Boolean = false, icon: ImageVe
 internal fun VaultSwitch(label: String, checked: Boolean, icon: ImageVector? = null, toggle: (Boolean) -> Unit) {
     if (icon != null) {
         VaultSettingRow(label, icon) {
-            Switch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
+            Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
         }
     } else {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily)
-            Switch(checked, toggle, modifier = Modifier.semantics { contentDescription = label })
+            Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
         }
     }
 }

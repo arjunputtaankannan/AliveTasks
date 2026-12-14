@@ -261,7 +261,6 @@ internal fun ColumnScope.PairEditor(
     }.verticalScroll(scroll).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Heading(if (exists) "Edit pair" else "New pair")
-        if (pair.sample) BodyCaption("Sample pair · Removed when sample data is turned off.")
         VaultInput(pair.name, { change(pair.copy(name = it)) }, "Title *", singleLine = true, enabled = !busy,
             error = "Enter a title.".takeIf { attempted && pair.name.isBlank() })
         Caption("ICON · ${pair.kind.label.uppercase()}")

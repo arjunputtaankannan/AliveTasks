@@ -394,16 +394,13 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun settingsSwitchColors(): SwitchColors = if (LocalDarkAppearance.current) {
+private fun settingsSwitchColors(): SwitchColors = appSwitchColors(if (LocalDarkAppearance.current) {
     SwitchDefaults.colors(
         checkedThumbColor = Color.White,
         checkedTrackColor = ActionNavy,
-        checkedBorderColor = ActionNavy,
-        uncheckedThumbColor = Muted,
-        uncheckedTrackColor = Paper,
-        uncheckedBorderColor = FBorder
+        checkedBorderColor = ActionNavy
     )
-} else SwitchDefaults.colors()
+} else SwitchDefaults.colors())
 
 @Composable
 private fun SettingsToggle(
@@ -434,7 +431,7 @@ private fun SettingsToggle(
                         .padding(horizontal = 4.dp),
                     contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    Box(Modifier.size(20.dp).glassControlHighlight(enabled))
+                    Box(Modifier.size(20.dp).glassControlHighlight(enabled, neutral = !checked))
                 }
             }
         } else {
