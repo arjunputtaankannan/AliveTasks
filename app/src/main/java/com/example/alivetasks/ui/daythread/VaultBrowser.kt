@@ -4,6 +4,7 @@ import android.net.Uri
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -116,6 +117,7 @@ internal fun VaultBrowser(
 ) {
     val prefs = LocalContext.current.getSharedPreferences("vault_display", Context.MODE_PRIVATE)
     var library by remember { mutableStateOf(prefs.getBoolean("show_library", false)) }
+    var table by remember { mutableStateOf(prefs.getBoolean("table_view", false)) }
     var menu by remember { mutableStateOf<VaultMenu?>(null) }
     var options by remember { mutableStateOf(ViewOptions()) }
     var query by remember { mutableStateOf("") }
@@ -228,6 +230,12 @@ internal fun VaultBrowser(
                     VaultIconAction(Icons.Outlined.Settings, "Settings", enabled = !busy) { menu = VaultMenu.SETTINGS }
                     ThreadDropdownMenu(menu == VaultMenu.SETTINGS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
+                        VaultSwitch("Table view", table) { enabled ->
+                            table = enabled
+                            expanded = null
+                            swiped = null
+                            prefs.edit().putBoolean("table_view", enabled).apply()
+                        }
                         VaultSwitch("Show passwords", show, toggleVisibility)
                         VaultSwitch("Sample data", data.pairs.any { it.sample } || data.groups.any { it.sample }) { enabled ->
                             if (!busy) {
@@ -305,7 +313,19 @@ internal fun VaultBrowser(
                 }
             }
             if (bin && !searching) BodyCaption("Deleted pairs stay here for 30 days.")
-            key(group, options, bin, query) {
+            val inTable = table && !bin && shown.isNotEmpty()
+            val columns = remember(inTable, shown, group, options.group, data.groups) {
+                if (inTable) vaultColumns(shown, group == null && options.group != 1 && groups.isNotEmpty())
+                else emptyList()
+            }
+            key(group, options, bin, query, inTable) {
+                val horizontal = rememberScrollState()
+                if (inTable) {
+                    Text("Hold a cell to copy · Tap a link to open · Tap a title for details",
+                        Modifier.padding(vertical = 8.dp), color = Muted, fontFamily = ManropeFamily,
+                        fontSize = 12.sp, lineHeight = 16.sp)
+                    VaultTableHeader(columns, horizontal)
+                }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = 8.dp)) {
                     if (shown.isEmpty()) item {
@@ -334,7 +354,14 @@ internal fun VaultBrowser(
                         if (!collapsed) itemsIndexed(values, key = { _, pair -> pair.id }) { index, p ->
                             val first = !grouped || index == 0
                             val last = !grouped || index == values.lastIndex
-                            if (!grouped && index > 0) Spacer(Modifier.height(8.dp))
+                            if (inTable) {
+                                VaultTableRow(p, columns, horizontal, groups[p.groupId]?.name, show,
+                                    expanded == p.id, copy, openSite) {
+                                    swiped = null
+                                    expanded = if (expanded == p.id) null else p.id
+                                }
+                                if (expanded != p.id) return@itemsIndexed
+                            } else if (!grouped && index > 0) Spacer(Modifier.height(8.dp))
                             SecretCard(p, first, last, if (group == null && options.group != 1) groups[p.groupId] else null,
                                 expanded == p.id, swiped == p.id, show, busy, copy, openSite,
                                 expand = { expanded = if (expanded == p.id) null else p.id },
@@ -723,30 +750,17 @@ private fun FieldText(
     field: SecretField, label: String, show: Boolean, compact: Boolean,
     modifier: Modifier, openSite: (Uri) -> Unit
 ) {
-    val uri = remember(field.type, field.value) {
-        val input = field.value.trim()
-        when (field.type) {
-            FieldType.WEBSITE -> safeWebsite(input)
-            FieldType.EMAIL, FieldType.USERNAME -> if (android.util.Patterns.EMAIL_ADDRESS.matcher(input).matches())
-                Uri.fromParts("mailto", input, null) else null
-            FieldType.CONTACT -> Uri.fromParts("tel", input, null)
-            else -> null
-        }
-    }
+    val uri = remember(field.type, field.value) { field.linkUri() }
     Column(modifier.then(if (uri == null) Modifier else Modifier.heightIn(min = 48.dp)
         .clip(RoundedCornerShape(12.dp)).appHapticClickable { openSite(uri) }).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.Center) {
         if (!compact) Caption(label.uppercase())
-        val text = when {
-            field.type.sensitive && !show -> "••••••••"
-            uri != null -> "${field.displayName.ifBlank { field.value }} ↗"
-            else -> field.value
-        }
+        val text = field.displayText(show, uri)
         Text(text, color = if (uri != null) Accent else Ink, fontSize = if (compact) 13.sp else 14.sp,
             fontFamily = if (field.type == FieldType.NOTES) ManropeFamily else PlexMonoFamily,
             maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
             textDecoration = if (uri == null) null else androidx.compose.ui.text.style.TextDecoration.Underline)
-        if (!compact && field.displayName.isNotBlank()) {
+        if (!compact && field.displayName.isNotBlank() && (!field.type.sensitive || show)) {
             Text(field.value, color = Muted, fontSize = 12.sp, fontFamily = PlexMonoFamily)
         }
     }
