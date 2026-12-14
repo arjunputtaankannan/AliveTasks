@@ -14,13 +14,16 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
-import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.widget.TaskWidgetProvider
+import com.example.alivetasks.data.repository.AppRepository
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+@AndroidEntryPoint
 class TaskReminderReceiver : BroadcastReceiver() {
+    @Inject lateinit var repository: AppRepository
 
     companion object {
         const val TAG = "TaskReminderReceiver"
@@ -28,6 +31,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         const val CHANNEL_ALARMS = "alive_tasks_alarms_v4"
         const val CHANNEL_CALLS = "alive_tasks_calls_v4"
 
+        private const val ACTION_DISMISS = "com.example.alivetasks.ACTION_DISMISS"
         const val ACTION_MARK_DONE = "com.example.alivetasks.ACTION_MARK_DONE"
         const val ACTION_SNOOZE = "com.example.alivetasks.ACTION_SNOOZE"
         const val ACTION_SCHEDULE_REMINDER = "com.example.alivetasks.ACTION_SCHEDULE_REMINDER"
@@ -134,24 +138,17 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 Log.d(TAG, "Scheduled reminder for $entityId at $triggerTime ($reminderMode)")
                 return
             }
-            ACTION_MARK_DONE -> {
+            ACTION_DISMISS, ACTION_MARK_DONE -> {
                 notificationManager.cancel(entityId.hashCode())
-                if (type == "TASK") {
+                if (intent.action == ACTION_MARK_DONE && type == "TASK") {
+                    val result = goAsync()
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
-                            val db = AppDatabase.getDatabase(context.applicationContext)
-                            val completedAt = System.currentTimeMillis()
-                            db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
-                            try {
-                                val appWidgetManager = android.appwidget.AppWidgetManager.getInstance(context.applicationContext)
-                                val appWidgetIds = TaskWidgetProvider.widgetIds(context, appWidgetManager)
-                                appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
-                            } catch (we: Exception) {
-                                Log.w(TAG, "Widget update failed: ${we.message}")
-                            }
-                            Log.d(TAG, "Marked task $entityId as Done and refreshed widgets")
+                            repository.updateTaskStatus(entityId, "Done")
                         } catch (e: Exception) {
-                            Log.e(TAG, "Failed to mark done: ${e.message}")
+                            Log.e(TAG, "Failed to complete reminder task", e)
+                        } finally {
+                            result.finish()
                         }
                     }
                 }
@@ -273,6 +270,11 @@ class TaskReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val dismissPendingIntent = PendingIntent.getBroadcast(
+            context, entityId.hashCode(), Intent(doneIntent).setAction(ACTION_DISMISS),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
         // 4. Build Notification based on reminderMode
         val notifTitle = when (reminderMode) {
             ReminderManager.MODE_ALARM -> "⏰ Alarm: $title"
@@ -307,7 +309,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     .setOngoing(true)
                     .setContentIntent(fullScreenPendingIntent)
                     .setFullScreenIntent(fullScreenPendingIntent, true)
-                    .addAction(R.drawable.ic_launcher_foreground, "Dismiss ⏹", donePendingIntent)
+                    .addAction(R.drawable.ic_launcher_foreground, "Dismiss", dismissPendingIntent)
                     .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
                     .addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }

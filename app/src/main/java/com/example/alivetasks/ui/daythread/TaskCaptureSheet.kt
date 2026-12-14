@@ -18,6 +18,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Notifications
+import com.example.alivetasks.reminder.ReminderManager
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -81,6 +83,9 @@ internal fun TaskCaptureSheet(
     var recurrence by rememberSaveable { mutableStateOf(original?.recurrenceRule) }
     var priority by rememberSaveable { mutableStateOf(original?.priority ?: Task.NO_PRIORITY) }
     var projectId by rememberSaveable { mutableStateOf(original?.projectId ?: initialProjectId) }
+    var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
+    var mode by rememberSaveable { mutableStateOf(original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION) }
+    var pickingReminder by remember { mutableStateOf(false) }
     var priorityMenu by remember { mutableStateOf(false) }
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
     val linkedIds = remember(notes, id) {
@@ -116,6 +121,18 @@ internal fun TaskCaptureSheet(
                 Text("Description", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                 TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
             }
+            reminder?.let { at ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HapticTextButton(modifier = Modifier.weight(1f), enabled = !saving,
+                        onClick = { keyboard?.hide(); pickingReminder = true }) {
+                        Text(reminderName(mode) + " · " + taskDetailTimestamp(at, LocalUse24HourTime.current),
+                            color = Accent, fontSize = 13.sp)
+                    }
+                    HapticIconButton(enabled = !saving, onClick = { reminder = null }) {
+                        Icon(Icons.Outlined.Close, "Remove reminder", tint = Muted, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
             startDate?.let { date ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val range = listOfNotNull(date, endDate).distinct().joinToString(" → ", transform = ::shortDate)
@@ -124,6 +141,7 @@ internal fun TaskCaptureSheet(
                         recurrence?.takeUnless { it == RecurrenceHelper.NONE }?.let(RecurrenceHelper::getLabel))
                     Text(details.joinToString(" · "), Modifier.weight(1f), color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                         HapticIconButton(enabled = !saving, onClick = {
+                            reminder = null
                             startDate = null
                             endDate = null
                             startTime = null
@@ -158,11 +176,16 @@ internal fun TaskCaptureSheet(
                         Icon(Icons.Outlined.Schedule, "Task schedule", tint = if (startDate != null) Accent else Muted)
                     }
                 }) { from, until, start, end, repeat ->
+                    reminder = ReminderManager.shiftReminder(reminder, startDate, startTime, from.toString(), start?.toString())
                     startDate = from.toString()
                     endDate = until.toString()
                     startTime = start?.toString()
                     endTime = end?.toString()
                     recurrence = repeat
+                }
+                if (original?.status != "Done") HapticIconButton(enabled = !saving,
+                    onClick = { keyboard?.hide(); pickingReminder = true }) {
+                    Icon(Icons.Outlined.Notifications, "Task reminder", tint = if (reminder != null) Accent else Muted)
                 }
                 Box {
                     HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
@@ -191,6 +214,7 @@ internal fun TaskCaptureSheet(
                 if (original == null) {
                     viewModel.createTask(
                         name, details, startDate, endDate, projectId, priority,
+                        reminderTimeMillis = reminder, reminderMode = mode,
                         startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
                         linkedNoteId = linkedNoteId, emoji = emoji, onSaved = saved
                     )
@@ -198,7 +222,7 @@ internal fun TaskCaptureSheet(
                     val previousNote = linkedIds.singleOrNull()
                     viewModel.updateTask(
                         original.copy(emoji = emoji), name, details, startDate, endDate, projectId, priority,
-                        reminderTimeMillis = original.reminderTimeMillis.takeIf { startDate != null || original.dueStartDate == null },
+                        reminderTimeMillis = reminder, reminderMode = mode,
                         startTime = startTime, endTime = endTime, newRecurrenceRule = recurrence,
                         noteChange = if (noteChanged && !multipleNotes && previousNote != linkedNoteId)
                             TaskNoteChange(previousNote, linkedNoteId) else null,
@@ -210,6 +234,11 @@ internal fun TaskCaptureSheet(
                     fontFamily = ManropeFamily)
             }
         }
+    }
+    if (pickingReminder) TaskReminderDialog(draft, reminder, mode, dismiss = { pickingReminder = false }) { at, kind ->
+        reminder = at
+        mode = kind
+        pickingReminder = false
     }
     when (picker) {
         "project" -> CaptureLinkPicker(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId),

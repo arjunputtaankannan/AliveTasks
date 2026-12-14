@@ -2118,7 +2118,7 @@ private fun TaskScheduleRow(
     }
 }
 
-private fun taskDetailTimestamp(value: Long, use24HourTime: Boolean): String = runCatching {
+internal fun taskDetailTimestamp(value: Long, use24HourTime: Boolean): String = runCatching {
     val local = java.time.Instant.ofEpochMilli(value).atZone(java.time.ZoneId.systemDefault())
     val date = local.toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy"))
     "$date · ${local.toLocalTime().formatThreadTime(use24HourTime)}"

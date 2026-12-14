@@ -545,25 +545,7 @@ class AppRepository @Inject constructor(
                 taskDao.insertTask(task)
                 appendTaskLink(linkedNoteId, task.id)
             }
-            if (reminderTimeMillis != null) {
-                val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
-                    System.currentTimeMillis() + 2_000L
-                } else {
-                    reminderTimeMillis
-                }
-                val projectName = projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-                ReminderManager.scheduleReminder(
-                    context = context,
-                    taskId = task.id,
-                    taskTitle = task.taskName,
-                    priority = task.priority,
-                    projectName = projectName,
-                    description = description,
-                    type = "TASK",
-                    reminderMode = reminderMode,
-                    triggerTimeMillis = actualTrigger
-                )
-            }
+            syncTaskReminder(task)
             notifyWidgetsDataChanged()
         }
         return task
@@ -629,28 +611,7 @@ class AppRepository @Inject constructor(
         existing?.projectId?.let { syncProjectMilestones(it) }
         projectId?.let { syncProjectMilestones(it) }
 
-        if (status == "Done" || reminderTimeMillis == null) {
-            ReminderManager.cancelReminder(context, taskId)
-        } else {
-            val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
-                System.currentTimeMillis() + 2_000L
-            } else {
-                reminderTimeMillis
-            }
-            val projectName = projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-            ReminderManager.scheduleReminder(
-                context = context,
-                taskId = taskId,
-                taskTitle = name,
-                priority = updated.priority,
-                projectName = projectName,
-                description = description,
-                type = "TASK",
-                reminderMode = reminderMode,
-                triggerTimeMillis = actualTrigger
-            )
-        }
-
+        syncTaskReminder(updated)
         notifyWidgetsDataChanged()
     }
 
@@ -749,9 +710,8 @@ class AppRepository @Inject constructor(
         } else {
             val updatedAt = System.currentTimeMillis()
             taskDao.updateTaskStatus(taskId, status, updatedAt, updatedAt.takeIf { status == "Done" })
-            if (status == "Done") {
-                ReminderManager.cancelReminder(context, taskId)
-            }
+            if (status == "Done") ReminderManager.cancelReminder(context, taskId)
+            else if (existing?.status == "Done") syncTaskReminder(existing.copy(status = status))
             existing?.copy(status = status, lastEditedTime = updatedAt, completedAt = updatedAt.takeIf { status == "Done" })
         }
         existing?.projectId?.let { syncProjectMilestones(it) }
@@ -770,43 +730,45 @@ class AppRepository @Inject constructor(
         }
         if (!restored) return@withContext false
 
-        ReminderManager.cancelReminder(context, original.id)
-        original.reminderTimeMillis?.takeIf { it > System.currentTimeMillis() }?.let { trigger ->
-            val projectName = original.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-            ReminderManager.scheduleReminder(
-                context = context,
-                taskId = original.id,
-                taskTitle = original.taskName,
-                priority = original.priority,
-                projectName = projectName,
-                description = original.taskDescription,
-                type = "TASK",
-                reminderMode = original.reminderMode,
-                triggerTimeMillis = trigger
-            )
-        }
+        syncTaskReminder(original)
         original.projectId?.let { syncProjectMilestones(it) }
         notifyWidgetsDataChanged()
         true
     }
 
+    private suspend fun syncTaskReminder(task: Task) {
+        val trigger = task.reminderTimeMillis
+        if (task.deletedAt != null || task.status == "Done" || trigger == null || trigger <= System.currentTimeMillis()) {
+            ReminderManager.cancelReminder(context, task.id)
+            return
+        }
+        ReminderManager.scheduleReminder(
+            context, task.id, task.taskName, task.priority,
+            projectName = task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name },
+            description = task.taskDescription, reminderMode = task.reminderMode, triggerTimeMillis = trigger
+        )
+    }
+
     suspend fun setDayThreadSchedule(
         taskId: String, date: String?, start: String?, end: String?, endDate: String?, repeatRule: String?
     ) = withContext(Dispatchers.IO) {
-        database.withTransaction {
+        val updated = database.withTransaction {
             val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
             check(task.deletedAt == null && task.status != "Done")
-            taskDao.updateTask(task.copy(
+            val next = task.copy(
                 dueStartDate = date,
                 dueEndDate = if (date == null) null else endDate ?: task.dueEndDate?.takeIf { task.dueStartDate == date },
                 recurrenceRule = repeatRule ?: task.recurrenceRule,
                 startTime = start,
                 endTime = end,
-                reminderTimeMillis = if (date == null) null else task.reminderTimeMillis,
+                reminderTimeMillis = if (date == null) null else ReminderManager.shiftReminder(
+                    task.reminderTimeMillis, task.dueStartDate, task.startTime, date, start),
                 lastEditedTime = System.currentTimeMillis()
-            ))
+            )
+            taskDao.updateTask(next)
+            next
         }
-        if (date == null) ReminderManager.cancelReminder(context, taskId)
+        syncTaskReminder(updated)
         notifyWidgetsDataChanged()
     }
 
@@ -815,10 +777,13 @@ class AppRepository @Inject constructor(
         val updated = existing.copy(
             dueStartDate = newStartDate,
             dueEndDate = newEndDate,
+            reminderTimeMillis = ReminderManager.shiftReminder(existing.reminderTimeMillis,
+                existing.dueStartDate, existing.startTime, newStartDate, existing.startTime),
             rescheduleCount = existing.rescheduleCount + 1,
             lastEditedTime = System.currentTimeMillis()
         )
         taskDao.updateTask(updated)
+        syncTaskReminder(updated)
         notifyWidgetsDataChanged()
     }
 

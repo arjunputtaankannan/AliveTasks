@@ -40,7 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.alivetasks.data.AppDatabase
+import android.content.Intent
 import com.example.alivetasks.ui.daythread.CompletionTick
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import kotlinx.coroutines.*
@@ -117,15 +117,10 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             stopRinging()
                             dismissNotification()
                             if (type == "TASK" && entityId.isNotBlank()) {
-                                CoroutineScope(Dispatchers.IO).launch {
-                                    try {
-                                        val db = AppDatabase.getDatabase(applicationContext)
-                                        val completedAt = System.currentTimeMillis()
-                                        db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                    }
-                                }
+                                sendBroadcast(Intent(this@MockCallActivity, TaskReminderReceiver::class.java).apply {
+                                    action = TaskReminderReceiver.ACTION_MARK_DONE
+                                    putExtra(ReminderManager.EXTRA_ID, entityId)
+                                })
                             }
                             finish()
                         },
@@ -169,15 +164,10 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             stopRinging()
                             dismissNotification()
                             if (type == "TASK" && entityId.isNotBlank()) {
-                                CoroutineScope(Dispatchers.IO).launch {
-                                    try {
-                                        val db = AppDatabase.getDatabase(applicationContext)
-                                        val completedAt = System.currentTimeMillis()
-                                        db.taskDao().updateTaskStatus(entityId, "Done", completedAt, completedAt)
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                    }
-                                }
+                                sendBroadcast(Intent(this@MockCallActivity, TaskReminderReceiver::class.java).apply {
+                                    action = TaskReminderReceiver.ACTION_MARK_DONE
+                                    putExtra(ReminderManager.EXTRA_ID, entityId)
+                                })
                             }
                             finish()
                         },

@@ -2,6 +2,10 @@ package com.example.alivetasks.reminder
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.Instant
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -31,6 +35,23 @@ object ReminderManager {
     const val EXTRA_TASK_TITLE = EXTRA_TITLE
     const val EXTRA_TASK_PRIORITY = EXTRA_PRIORITY
     const val EXTRA_TASK_PROJECT = EXTRA_PROJECT
+
+    // Timed reminders follow the task start. For all-day tasks keep the chosen local clock time.
+    fun shiftReminder(at: Long?, oldDate: String?, oldTime: String?, date: String?, time: String?): Long? {
+        if (at == null || oldDate == null) return at
+        if (date == null) return null
+        if (date == oldDate && time == oldTime) return at
+        val zone = ZoneId.systemDefault()
+        val alert = Instant.ofEpochMilli(at).atZone(zone)
+        val oldDay = LocalDate.parse(oldDate)
+        val newDay = LocalDate.parse(date)
+        if (oldTime == null || time == null) {
+            return alert.plusDays(newDay.toEpochDay() - oldDay.toEpochDay()).toInstant().toEpochMilli()
+        }
+        val before = oldDay.atTime(LocalTime.parse(oldTime)).atZone(zone)
+        val after = newDay.atTime(LocalTime.parse(time)).atZone(zone)
+        return at + (after.toInstant().toEpochMilli() - before.toInstant().toEpochMilli())
+    }
 
     @SuppressLint("ScheduleExactAlarm")
     fun scheduleReminder(
