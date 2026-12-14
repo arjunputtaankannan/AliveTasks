@@ -194,7 +194,9 @@ internal fun VaultBrowser(
             pulse = null
         }
     }
-    val shown = remember(data, group, query, options, bin, pulse) {
+    val tableView = view == VaultView.TABLE && !bin
+    val tableSort = tableView && options.order in 1..2
+    val shown = remember(data, group, query, options, bin, pulse, tableView) {
         val q = query.trim()
         val previous = pulse
         val source = if (previous == null) data.pairs else data.pairs.map {
@@ -213,33 +215,35 @@ internal fun VaultBrowser(
                         }
                     })
         }
-        if (bin) pairs.sortedByDescending { it.deletedAt } else when (options.order) {
+        if (bin) return@remember pairs.sortedByDescending { it.deletedAt }
+        val sorted = when (options.order) {
             1, 2 -> {
                 val column = options.column
-                val direction = if (options.order == 1) String.CASE_INSENSITIVE_ORDER
-                    else String.CASE_INSENSITIVE_ORDER.reversed()
+                val ascending = if (tableSort) tableComparator() else String.CASE_INSENSITIVE_ORDER
+                val direction = if (options.order == 1) ascending else ascending.reversed()
                 pairs.map { pair ->
-                    val value = if (column == null) pair.name
+                    val value = if (column == null) pair.name.trim()
                         else column.sortValue(pair, groups[pair.groupId]?.name)
                     pair to value
                 }.sortedWith(compareBy(nullsLast(direction)) { it.second }).map { it.first }
             }
             3 -> pairs.asReversed()
             else -> pairs
-        }.sortedByDescending { it.pinned }
+        }
+        if (tableView) sorted else sorted.sortedByDescending { it.pinned }
     }
     val document = view == VaultView.NOTES && !bin
-    val buckets = remember(shown, options.group, bin) {
+    val buckets = remember(shown, options.group, bin, tableSort) {
         if (bin || options.group == 0) mapOf("" to shown) else shown.groupBy {
             when (options.group) {
                 1 -> it.groupId
                 2 -> it.kind.label
                 else -> it.name.substring(0, it.name.offsetByCodePoints(0, 1)).uppercase()
             }
-        }.let { if (options.group == 3) it.toSortedMap() else it }
+        }.let { if (options.group == 3 && !tableSort) it.toSortedMap() else it }
     }
     val editing = draft != null || groupDraft != null
-    val tableOpen = view == VaultView.TABLE && !bin && !editing
+    val tableOpen = tableView && !editing
     var manualOrientation by remember(view) { mutableStateOf<Int?>(null) }
     if (tableOpen) {
         val host = LocalContext.current.findVaultActivity()
@@ -260,14 +264,13 @@ internal fun VaultBrowser(
     Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
+            ThemedBackButton(if (editing) "← CANCEL" else if (bin) "← VAULT" else "← DAY THREAD", ::leave)
             if (wideTable) {
-                VaultIconAction(Icons.Outlined.ChevronLeft, "Back", enabled = !busy, onClick = ::leave)
+                TableLegend(Modifier.weight(1f).padding(horizontal = 8.dp))
                 VaultIconAction(Icons.Outlined.ScreenRotation, "Rotate to portrait") {
                     manualOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
-                TableLegend(Modifier.weight(1f).padding(horizontal = 8.dp))
             } else {
-                ThemedBackButton(if (editing) "← CANCEL" else if (bin) "← VAULT" else "← DAY THREAD", ::leave)
                 Spacer(Modifier.weight(1f))
             }
             if (!editing && !bin) {
@@ -383,12 +386,21 @@ internal fun VaultBrowser(
                 if (inTable) vaultColumns(shown, group == null && options.group != 1 && groups.isNotEmpty())
                 else emptyList()
             }
+            LaunchedEffect(tableOpen, columns, options.column) {
+                val active = options.column
+                if (tableOpen && active != null && shown.isNotEmpty()) {
+                    val current = columns.find { it.matchesColumn(active) }
+                    if (current != active) {
+                        options = options.copy(column = current, order = if (current == null) 0 else options.order)
+                    }
+                }
+            }
             val horizontal = rememberScrollState()
             key(group, options, bin, query, view) {
                 if (inTable) {
                     VaultTableHeader(columns, horizontal, options.order, options.column) { column ->
                         val next = when {
-                            column != options.column -> 1
+                            column != options.column && column?.matchesColumn(options.column) != true -> 1
                             options.order == 1 -> 2
                             options.order == 2 -> 0
                             else -> 1

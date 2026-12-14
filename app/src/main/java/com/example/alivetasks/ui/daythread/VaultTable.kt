@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import android.icu.text.Collator
+import android.icu.text.RuleBasedCollator
 import android.net.Uri
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.combinedClickable
@@ -53,6 +55,25 @@ internal fun SecretField.displayText(show: Boolean, uri: Uri?): String = when {
 
 internal data class VaultColumn(val label: String, val type: FieldType?, val index: Int, val width: Dp)
 
+private val favoriteColumn = VaultColumn("Favorite", null, 0, 104.dp)
+private val groupColumn = VaultColumn("Group", null, 0, 128.dp)
+
+private fun VaultColumn.metadata(pair: VaultSecret, groupName: String?): String = when (this) {
+    favoriteColumn -> if (pair.pinned) "Yes" else "No"
+    groupColumn -> groupName?.trim().orEmpty().ifBlank { "Ungrouped" }
+    else -> error("Expected a metadata column")
+}
+
+// Filtering can rename "Username 1" to "Username" without changing the field.
+internal fun VaultColumn.matchesColumn(other: VaultColumn?): Boolean =
+    if (type == null) this == other else other != null && type == other.type && index == other.index
+
+internal fun tableComparator(): Comparator<String> {
+    val collator = Collator.getInstance()
+    if (collator is RuleBasedCollator) collator.setNumericCollation(true)
+    return Comparator { a, b -> collator.compare(a, b) }
+}
+
 internal fun vaultColumns(pairs: List<VaultSecret>, includeGroup: Boolean): List<VaultColumn> {
     val counts = mutableMapOf<FieldType, Int>()
     pairs.forEach { pair ->
@@ -68,7 +89,8 @@ internal fun vaultColumns(pairs: List<VaultSecret>, includeGroup: Boolean): List
                 add(VaultColumn(title, type, index, if (type == FieldType.NOTES) 232.dp else 168.dp))
             }
         }
-        if (includeGroup) add(VaultColumn("Group", null, 0, 128.dp))
+        if (includeGroup) add(groupColumn)
+        add(favoriteColumn)
     }
 }
 
@@ -90,7 +112,7 @@ internal fun VaultTableHeader(
             TableLabel("Title", titleWidth, if (active == null) order else 0) { sort(null) }
             Row(Modifier.weight(1f).horizontalScroll(scroll)) {
                 columns.forEach { column ->
-                    TableLabel(column.label, column.width, if (active == column) order else 0) { sort(column) }
+                    TableLabel(column.label, column.width, if (column.matchesColumn(active)) order else 0) { sort(column) }
                 }
             }
         }
@@ -124,9 +146,10 @@ private fun TableLabel(text: String, width: Dp, order: Int, sort: () -> Unit) {
 }
 
 internal fun VaultColumn.sortValue(pair: VaultSecret, groupName: String?): String? {
-    if (type == null) return groupName ?: "Ungrouped"
+    if (type == null) return metadata(pair, groupName)
     val field = pair.fields.asSequence().filter { it.type == type }.elementAtOrNull(index) ?: return null
-    return field.displayName.ifBlank { field.value }.takeIf { it.isNotBlank() }
+    val text = if (field.displayName.isNotBlank() && field.linkUri() != null) field.displayName else field.value
+    return text.trim().ifEmpty { null }
 }
 
 @Composable
@@ -142,7 +165,7 @@ internal fun VaultTableRow(
             columns.forEach { column ->
                 val field = column.type?.let { fields[it]?.getOrNull(column.index) }
                 val uri = remember(field) { field?.linkUri() }
-                val raw = if (column.type == null) group ?: "Ungrouped" else field?.value.orEmpty()
+                val raw = if (column.type == null) column.metadata(pair, group) else field?.value.orEmpty()
                 val display = field?.displayText(show, uri) ?: raw
                 TableCell(column.width, display, raw, column.label, copy,
                     if (uri == null) toggle else ({ openSite(uri) }), link = uri != null)
