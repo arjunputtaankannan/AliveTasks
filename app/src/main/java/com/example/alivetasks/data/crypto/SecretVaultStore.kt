@@ -10,26 +10,53 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal enum class SecretKind(val label: String, val fields: List<String>) {
-    LOGIN("Login", listOf("")),
-    API_KEY("API key", listOf("API key")),
-    CUSTOM("Custom", listOf(""))
+internal enum class SecretKind(val label: String) {
+    LOGIN("Login"), API_KEY("API key"), CUSTOM("Custom"), EMAIL("Email"), CARD("Card"),
+    WEBSITE("Website"), WIFI("Wi-Fi"), DATABASE("Database"), SECURITY("Security")
 }
 
-internal data class SecretField(val label: String, val value: String = "", val website: String = "", val notes: String = "",
-    val legacyField: Boolean = false)
+internal data class SecretGroup(val id: String, val name: String, val symbol: String, val color: Int, val sample: Boolean = false)
+
+internal data class VaultContents(
+    val pairs: List<VaultSecret> = emptyList(),
+    val groups: List<SecretGroup> = emptyList()
+) {
+    fun purgeExpired(now: Long) = copy(pairs = pairs.filter {
+        it.deletedAt == 0L || now - it.deletedAt < SecretVaultStore.RetentionMillis
+    })
+}
+
+internal enum class FieldType(val label: String) {
+    USERNAME("Username"), PASSWORD("Password"), WEBSITE("Website"), NOTES("Notes"),
+    KEY("Key"), VALUE("Value"), EMAIL("Email"), CONTACT("Contact");
+
+    val sensitive get() = this == PASSWORD || this == VALUE
+    val identifier get() = this == USERNAME || this == KEY
+
+    companion object {
+        fun defaults() = listOf(USERNAME, PASSWORD, WEBSITE, NOTES).map { SecretField(it) }
+    }
+}
+
+internal data class SecretField(
+    val type: FieldType, val value: String = "", val displayName: String = "",
+    // Stable while editing, including when two identical fields trade places.
+    val editorId: String = java.util.UUID.randomUUID().toString()
+)
 
 internal data class VaultSecret(
     val id: String,
     val name: String,
     val kind: SecretKind,
     val fields: List<SecretField>,
-    val website: String = "",
-    val notes: String = "",
-    val pinned: Boolean = false
+    val pinned: Boolean = false,
+    val groupId: String = "",
+    val deletedAt: Long = 0L,
+    val sample: Boolean = false
 )
 
 internal object SecretVaultStore {
+    const val RetentionMillis = 30L * 86_400_000L
     const val SessionMillis = 90_000L
     private const val Provider = "AndroidKeyStore"
     private const val Alias = "AliveTasksSecretVaultV1"
@@ -40,50 +67,88 @@ internal object SecretVaultStore {
     fun hasLegacyVault(context: Context) = legacyFile(context).baseFile.exists()
 
     @Synchronized
-    fun read(context: Context, key: SecretKey): List<VaultSecret> =
-        parse(decrypt(key, vaultFile(context).readFully()))
+    fun read(context: Context, key: SecretKey): VaultContents {
+        val all = parse(decrypt(key, vaultFile(context).readFully()))
+        val current = all.purgeExpired(System.currentTimeMillis())
+        if (all.pairs.size != current.pairs.size) write(context, key, current)
+        return current
+    }
 
     @Synchronized
-    fun readLegacy(context: Context): List<VaultSecret> =
+    fun readLegacy(context: Context): VaultContents =
         parse(decrypt(getLegacyKey(), legacyFile(context).readFully()))
 
     fun removeLegacy(context: Context) = legacyFile(context).delete()
 
-    private fun parse(bytes: ByteArray): List<VaultSecret> {
-        val records = try { JSONArray(bytes.toString(Charsets.UTF_8)) } finally { bytes.fill(0) }
-        return List(records.length()) { index ->
-            val record = records.getJSONObject(index)
-            val fields = record.getJSONArray("fields")
-            require(fields.length() > 0)
-            VaultSecret(
-                id = record.getString("id"), name = record.getString("name"),
-                kind = SecretKind.valueOf(record.getString("kind")),
-                fields = List(fields.length()) { i ->
-                    val field = fields.getJSONObject(i)
-                    SecretField(field.getString("label"), field.getString("value"),
-                        field.optString("website"), field.optString("notes"),
-                        legacyField = !field.optBoolean("pair", false))
-                },
-                website = record.optString("website"), notes = record.optString("notes"),
-                pinned = record.optBoolean("pinned")
-            )
+    private fun parse(bytes: ByteArray): VaultContents {
+        val json = try { bytes.toString(Charsets.UTF_8) } finally { bytes.fill(0) }
+        // Earlier versions stored the records directly in an array.
+        val root = if (json.trimStart().startsWith("[")) null else JSONObject(json)
+        val records = root?.getJSONArray("pairs") ?: JSONArray(json)
+        val groups = root?.getJSONArray("groups") ?: JSONArray()
+        val pairs = buildList {
+            for (index in 0 until records.length()) {
+                val record = records.getJSONObject(index)
+                val kind = SecretKind.valueOf(record.getString("kind"))
+                val entry = VaultSecret(
+                    id = record.getString("id"), name = record.getString("name").ifBlank { kind.label },
+                    kind = kind, fields = emptyList(), pinned = record.optBoolean("pinned"),
+                    groupId = record.optString("groupId"), deletedAt = record.optLong("deletedAt"),
+                    sample = record.optBoolean("sample")
+                )
+                if (record.has("orderedFields")) {
+                    val ordered = record.getJSONArray("orderedFields")
+                    add(entry.copy(fields = List(ordered.length()) { i ->
+                        val f = ordered.getJSONObject(i)
+                        SecretField(FieldType.valueOf(f.getString("type")), f.getString("value"), f.optString("displayName"))
+                    }))
+                    continue
+                }
+                // Old arrays hold a set of pairs, not a sequence of fields in one pair.
+                val old = record.getJSONArray("fields")
+                require(old.length() > 0)
+                for (i in 0 until old.length()) {
+                    val f = old.getJSONObject(i)
+                    val login = f.optBoolean("pair") && kind in listOf(SecretKind.LOGIN, SecretKind.EMAIL, SecretKind.WEBSITE)
+                    val fields = listOf(
+                        SecretField(if (login) FieldType.USERNAME else FieldType.KEY, f.getString("label")),
+                        SecretField(if (login) FieldType.PASSWORD else FieldType.VALUE, f.getString("value")),
+                        SecretField(FieldType.WEBSITE, f.optString("website")),
+                        SecretField(FieldType.NOTES, f.optString("notes")),
+                        SecretField(FieldType.WEBSITE, record.optString("website")),
+                        SecretField(FieldType.NOTES, record.optString("notes"))
+                    ).filter { it.value.isNotEmpty() }
+                    add(entry.copy(id = if (i == 0) entry.id else "${entry.id}/$i", fields = fields,
+                        name = if (old.length() == 1) entry.name else "${entry.name} · ${i + 1}"))
+                }
+            }
         }
+        return VaultContents(pairs, List(groups.length()) { index ->
+            val g = groups.getJSONObject(index)
+            SecretGroup(g.getString("id"), g.getString("name"), g.optString("symbol"), g.optInt("color"), g.optBoolean("sample"))
+        })
     }
 
     @Synchronized
-    fun write(context: Context, key: SecretKey, entries: List<VaultSecret>) {
+    fun write(context: Context, key: SecretKey, contents: VaultContents) {
         val records = JSONArray()
-        entries.forEach { entry ->
+        val groups = JSONArray()
+        contents.groups.forEach { group ->
+            groups.put(JSONObject().put("id", group.id).put("name", group.name)
+                .put("symbol", group.symbol).put("color", group.color).put("sample", group.sample))
+        }
+        contents.pairs.forEach { entry ->
             val fields = JSONArray()
             entry.fields.forEach { field ->
-                fields.put(JSONObject().put("label", field.label).put("value", field.value)
-                    .put("pair", !field.legacyField).put("website", field.website).put("notes", field.notes))
+                fields.put(JSONObject().put("type", field.type.name).put("value", field.value)
+                    .put("displayName", field.displayName))
             }
             records.put(JSONObject().put("id", entry.id).put("name", entry.name)
-                .put("kind", entry.kind.name).put("fields", fields).put("website", entry.website)
-                .put("notes", entry.notes).put("pinned", entry.pinned))
+                .put("kind", entry.kind.name).put("orderedFields", fields)
+                .put("sample", entry.sample).put("pinned", entry.pinned)
+                .put("groupId", entry.groupId).put("deletedAt", entry.deletedAt))
         }
-        val bytes = records.toString().toByteArray(Charsets.UTF_8)
+        val bytes = JSONObject().put("pairs", records).put("groups", groups).toString().toByteArray(Charsets.UTF_8)
         val encoded = try { encrypt(key, bytes) } finally { bytes.fill(0) }
         val file = vaultFile(context)
         val stream = file.startWrite()

@@ -35,7 +35,7 @@ internal object SecretVaultAccess {
     fun androidEnabled(context: Context) = prefs(context).contains(AndroidWrap)
 
     @Synchronized
-    fun create(context: Context, pin: String, entries: List<VaultSecret>): SecretKey {
+    fun create(context: Context, pin: String, entries: VaultContents): SecretKey {
         require(pin.length in 6..16 && pin.all { it in '0'..'9' })
         check(!hasPin(context))
         val raw = ByteArray(32).also(random::nextBytes)

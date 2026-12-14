@@ -500,6 +500,8 @@ internal fun DayThreadScreen(
                 else -> taskFilters
             }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
+            val showCollectionTabs = isCollection && !collectionSelection.active
+            val tabsSpace = if (showCollectionTabs) 56.dp else 0.dp
             val pendingIds = remember(pending) { pending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
@@ -596,7 +598,7 @@ internal fun DayThreadScreen(
                         start = if (isCollection) 24.dp else 26.dp,
                         end = if (isCollection) 24.dp else 26.dp,
                         top = if (isCollection) 8.dp else 14.dp,
-                        bottom = when {
+                        bottom = tabsSpace + when {
                             collectionSelection.active -> if (feedbackHost.currentSnackbarData == null) 16.dp else 80.dp
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
                             !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
@@ -999,11 +1001,17 @@ internal fun DayThreadScreen(
                 if (kind == "Day thread") {
                     Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).homeBackdrop(backdrop))
                 }
+                if (showCollectionTabs) {
+                    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                        .padding(horizontal = 24.dp).padding(bottom = if (hasDock) 80.dp else 16.dp)) {
+                        CollectionTabs(kind, filters) { scroll.requestScrollToItem(0) }
+                    }
+                }
                 if (!hasDock && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && sheet.isEmpty() && !libraryPanelOpen && drag.active == null) {
                     ThreadGlassPanel(
                         16.dp,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 21.dp, bottom = if (feedbackHost.currentSnackbarData != null) 150.dp else 80.dp),
+                            .padding(end = 21.dp, bottom = tabsSpace + if (feedbackHost.currentSnackbarData != null) 150.dp else 80.dp),
                         horizontalEdgeHighlights = true
                     ) {
                         ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
@@ -1012,7 +1020,7 @@ internal fun DayThreadScreen(
                 if (!hasDock && bottomAction != null) {
                     SolidPlusButton(bottomAction,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
+                            .padding(end = 18.dp, bottom = tabsSpace + if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
                         when (kind) {
                             "All tasks" -> taskTray = "Create task"
                             "Projects" -> visit("Create project")
@@ -1045,7 +1053,7 @@ internal fun DayThreadScreen(
                 ThreadFeedbackHost(
                     state = feedbackHost,
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = if (showDock) 86.dp else 12.dp)
+                        .padding(horizontal = 12.dp, vertical = tabsSpace + if (showDock) 86.dp else 12.dp)
                 )
             }
         }

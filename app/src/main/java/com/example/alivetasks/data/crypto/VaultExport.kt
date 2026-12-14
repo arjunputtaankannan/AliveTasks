@@ -20,9 +20,9 @@ internal enum class VaultExportResult { VERIFIED, UNVERIFIED, FAILED }
 internal object VaultExport {
     fun fitsExcel(entries: List<VaultSecret>): Boolean {
         fun fits(text: String) = text.length <= 32767 && text.count { it == '\n' } <= 253
-        return entries.sumOf { it.fields.size.toLong() } < 1048576L && entries.all { entry ->
-            fits(entry.id) && fits(entry.name) && fits(entry.website) && fits(entry.notes) &&
-                entry.fields.all { fits(it.label) && fits(it.value) && fits(it.website) && fits(it.notes) }
+        return entries.sumOf { it.fields.size.coerceAtLeast(1).toLong() } < 1048576L && entries.all { entry ->
+            fits(entry.groupId) && fits(entry.id) && fits(entry.name) &&
+                entry.fields.all { fits(it.value) && fits(it.displayName) }
         }
     }
 
@@ -62,14 +62,12 @@ internal object VaultExport {
             writer.appendLine().appendLine("----- Entry ${index + 1} -----")
             writer.appendLine("Name: ${entry.name}")
             writer.appendLine("Type: ${entry.kind.label}")
+            writer.appendLine("Group: ${entry.groupId}")
             writer.appendLine("Pinned: ${entry.pinned}")
-            writer.appendLine("Website: ${entry.website}")
             entry.fields.forEach {
-                writer.appendLine("${it.label}: ${it.value}")
-                if (it.website.isNotEmpty()) writer.appendLine("  Field website: ${it.website}")
-                if (it.notes.isNotEmpty()) writer.appendLine("  Field notes: ${it.notes}")
+                writer.appendLine("${it.type.label}: ${it.value}")
+                if (it.displayName.isNotEmpty()) writer.appendLine("  Display name: ${it.displayName}")
             }
-            writer.appendLine("Notes: ${entry.notes}")
             writer.appendLine("ID: ${entry.id}")
         }
         writer.flush()
@@ -128,7 +126,7 @@ internal object VaultExport {
             }
             part("xl/worksheets/sheet1.xml") {
                 append("""<worksheet xmlns="$SHEET"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>""")
-                listOf(26, 14, 24, 42, 36, 48, 12, 38, 36, 48).forEachIndexed { i, width ->
+                listOf(26, 14, 24, 48, 12, 38, 26, 30).forEachIndexed { i, width ->
                     val col = i + 1
                     append("""<col min="$col" max="$col" width="$width" customWidth="1"/>""")
                 }
@@ -141,14 +139,14 @@ internal object VaultExport {
                     cells.forEach { cell(it) }
                     append("</row>")
                 }
-                row("Name", "Type", "Field", "Value", "Website", "Notes", "Pinned", "Entry ID", "Field website", "Field notes")
+                row("Name", "Type", "Field", "Value", "Pinned", "Entry ID", "Group", "Display name")
                 entries.forEach { entry ->
-                    entry.fields.forEach { field ->
-                        row(entry.name, entry.kind.label, field.label, field.value, entry.website,
-                            entry.notes, entry.pinned.toString(), entry.id, field.website, field.notes)
-                    }
+                    fun fieldRow(label: String, value: String, displayName: String = "") = row(entry.name, entry.kind.label, label, value,
+                        entry.pinned.toString(), entry.id, entry.groupId, displayName)
+                    if (entry.fields.isEmpty()) fieldRow("", "")
+                    entry.fields.forEach { field -> fieldRow(field.type.label, field.value, field.displayName) }
                 }
-                append("""</sheetData><autoFilter ref="A1:J$count"/></worksheet>""")
+                append("""</sheetData><autoFilter ref="A1:H$count"/></worksheet>""")
             }
         }
     }

@@ -251,6 +251,12 @@ internal fun LibraryQuickPanel(
             LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
             LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
             Spacer(Modifier.height(4.dp))
+            if (androidx.compose.ui.platform.LocalContext.current
+                    .getSharedPreferences("vault_display", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("show_library", false)) {
+                LibraryCollectionRow("Alive Secrets", null, "Unlock your saved pairs", Icons.Outlined.Key,
+                    compact = true) { open("Secret vault") }
+            }
             LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
         }
     }
@@ -758,10 +764,6 @@ private fun LazyListScope.libraryCollectionItems(
                 "ARCHIVED" to deletedNotes.size
             ))
         }
-        if (!selection.active) {
-            Spacer(Modifier.height(16.dp))
-            CollectionTabs(kind, filters)
-        }
     }
 
     if (selection.active) stickyHeader(key = "collection-selection") {
@@ -1002,7 +1004,7 @@ private fun CollectionSummary(title: String, total: Int, counts: List<Pair<Strin
 }
 
 @Composable
-private fun CollectionTabs(kind: String, filters: CollectionFilter) {
+internal fun CollectionTabs(kind: String, filters: CollectionFilter, onChanged: () -> Unit) {
     val tabs = when (kind) {
         "Projects" -> listOf("All", "Active", "Done")
         "Notes" -> listOf("All", "Favorites")
@@ -1018,7 +1020,12 @@ private fun CollectionTabs(kind: String, filters: CollectionFilter) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.weight(1f)) {
-                LibraryTabs(tabs, selected, grouped = true) { filters.selection = it }
+                LibraryTabs(tabs, selected, grouped = true) {
+                    if (filters.selection != it) {
+                        filters.selection = it
+                        onChanged()
+                    }
+                }
             }
             Box {
                 val active = selected in extraTabs
@@ -1047,7 +1054,10 @@ private fun CollectionTabs(kind: String, filters: CollectionFilter) {
                 ThreadDropdownMenu(expanded, { expanded = false }, containerColor = Paper, radius = 16.dp) {
                     extraTabs.forEach { tab ->
                         TaskViewMenuOption(tab, selected = tab == selected) {
-                            filters.selection = tab
+                            if (filters.selection != tab) {
+                                filters.selection = tab
+                                onChanged()
+                            }
                             expanded = false
                         }
                     }
