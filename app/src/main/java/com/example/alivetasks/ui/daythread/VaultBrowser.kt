@@ -1,6 +1,9 @@
 package com.example.alivetasks.ui.daythread
 
 import android.net.Uri
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -97,7 +100,9 @@ private enum class VaultMenu { SETTINGS, ADD, GROUPS, MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
 
-private data class ViewOptions(val order: Int = 0, val filter: Int = 0, val group: Int = 0, val collapsed: Boolean = false) {
+private data class ViewOptions(val order: Int = 0, val filter: Int = 0, val group: Int = 0, val collapsed: Boolean = false,
+    val column: VaultColumn? = null
+) {
     fun matches(p: VaultSecret): Boolean {
         val types = p.fields.map { it.type }
         return when (filter) {
@@ -157,6 +162,11 @@ internal fun VaultBrowser(
             else data.pairs + p
         persist(data.copy(pairs = pairs), done)
     }
+    fun newPair() {
+        menu = null
+        draft = VaultSecret(UUID.randomUUID().toString(), "", SecretKind.LOGIN,
+            FieldType.defaults(), groupId = group.orEmpty())
+    }
     fun newGroup() {
         menu = null
         groupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
@@ -204,8 +214,16 @@ internal fun VaultBrowser(
                     })
         }
         if (bin) pairs.sortedByDescending { it.deletedAt } else when (options.order) {
-            1 -> pairs.sortedBy { it.name.lowercase() }
-            2 -> pairs.sortedByDescending { it.name.lowercase() }
+            1, 2 -> {
+                val column = options.column
+                val direction = if (options.order == 1) String.CASE_INSENSITIVE_ORDER
+                    else String.CASE_INSENSITIVE_ORDER.reversed()
+                pairs.map { pair ->
+                    val value = if (column == null) pair.name
+                        else column.sortValue(pair, groups[pair.groupId]?.name)
+                    pair to value
+                }.sortedWith(compareBy(nullsLast(direction)) { it.second }).map { it.first }
+            }
             3 -> pairs.asReversed()
             else -> pairs
         }.sortedByDescending { it.pinned }
@@ -221,12 +239,37 @@ internal fun VaultBrowser(
         }.let { if (options.group == 3) it.toSortedMap() else it }
     }
     val editing = draft != null || groupDraft != null
+    val tableOpen = view == VaultView.TABLE && !bin && !editing
+    var manualOrientation by remember(view) { mutableStateOf<Int?>(null) }
+    if (tableOpen) {
+        val host = LocalContext.current.findVaultActivity()
+        // Keep the session in this activity. A real pause still locks the vault.
+        DisposableEffect(host) {
+            val previous = host?.requestedOrientation
+            onDispose {
+                if (host != null && previous != null) host.requestedOrientation = previous
+            }
+        }
+        LaunchedEffect(host, manualOrientation) {
+            host?.requestedOrientation = manualOrientation ?: ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        }
+    }
+    val wideTable = tableOpen && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     LaunchedEffect(editing) { onEditing(editing) }
     LaunchedEffect(menu, query, options) { activity() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ThemedBackButton(if (editing) "← CANCEL" else if (bin) "← VAULT" else "← DAY THREAD", ::leave)
-            Spacer(Modifier.weight(1f))
+    Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (wideTable) {
+                VaultIconAction(Icons.Outlined.ChevronLeft, "Back", enabled = !busy, onClick = ::leave)
+                VaultIconAction(Icons.Outlined.ScreenRotation, "Rotate to portrait") {
+                    manualOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                }
+                TableLegend(Modifier.weight(1f).padding(horizontal = 8.dp))
+            } else {
+                ThemedBackButton(if (editing) "← CANCEL" else if (bin) "← VAULT" else "← DAY THREAD", ::leave)
+                Spacer(Modifier.weight(1f))
+            }
             if (!editing && !bin) {
                 Box {
                     CollectionSortButton { menu = VaultMenu.SORT }
@@ -248,6 +291,9 @@ internal fun VaultBrowser(
                                     view = VaultView.entries.first { it.label == label }
                                     expanded = null
                                     swiped = null
+                                    if (view != VaultView.TABLE && options.column != null) {
+                                        options = options.copy(order = 0, column = null)
+                                    }
                                     prefs.edit().putString("vault_view", view.name).remove("table_view").apply()
                                 }
                             }
@@ -260,6 +306,7 @@ internal fun VaultBrowser(
                         }
                         if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.Outlined.AddToHomeScreen) { menu = null; shortcut() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
+                        if (wideTable) VaultOption("New pair", icon = Icons.Outlined.Add, action = ::newPair)
                         VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
                         VaultOption("Recycle bin · $deleted", icon = Icons.Outlined.DeleteOutline) { bin = true; select(group) }
                         if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
@@ -315,7 +362,7 @@ internal fun VaultBrowser(
                 }
             }
         } else {
-            if (!searching) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!searching && !wideTable) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets") }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(shown.size.toString(), fontFamily = ManropeFamily, color = Ink, fontSize = 26.sp)
@@ -323,18 +370,33 @@ internal fun VaultBrowser(
                 }
             }
             if (bin && !searching) BodyCaption("Deleted pairs stay here for 30 days.")
-            val inTable = view == VaultView.TABLE && !bin && shown.isNotEmpty()
+            if (tableOpen && !wideTable && !searching) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    TableLegend(Modifier.weight(1f))
+                    VaultIconAction(Icons.Outlined.ScreenRotation, "Rotate to landscape") {
+                        manualOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    }
+                }
+            }
+            val inTable = tableOpen && shown.isNotEmpty()
             val columns = remember(inTable, shown, group, options.group, data.groups) {
                 if (inTable) vaultColumns(shown, group == null && options.group != 1 && groups.isNotEmpty())
                 else emptyList()
             }
+            val horizontal = rememberScrollState()
             key(group, options, bin, query, view) {
-                val horizontal = rememberScrollState()
                 if (inTable) {
-                    Text("Hold a cell to copy · Tap a link to open · Tap a title for details",
-                        Modifier.padding(vertical = 8.dp), color = Muted, fontFamily = ManropeFamily,
-                        fontSize = 12.sp, lineHeight = 16.sp)
-                    VaultTableHeader(columns, horizontal)
+                    VaultTableHeader(columns, horizontal, options.order, options.column) { column ->
+                        val next = when {
+                            column != options.column -> 1
+                            options.order == 1 -> 2
+                            options.order == 2 -> 0
+                            else -> 1
+                        }
+                        options = options.copy(order = next, column = column.takeIf { next != 0 })
+                        expanded = null
+                        swiped = null
+                    }
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = 8.dp)) {
@@ -343,6 +405,7 @@ internal fun VaultBrowser(
                             query.isNotBlank() -> "No matches. Try a different name."
                             bin -> "Your recycle bin is empty."
                             options.filter != 0 -> "No matches. Try another filter."
+                            wideTable -> "Open Settings and choose New pair to get started."
                             else -> "Tap + to add your first pair."
                         })
                     }
@@ -408,7 +471,7 @@ internal fun VaultBrowser(
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!wideTable) Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (data.groups.isNotEmpty() && !bin && !searching && options.group != 1) {
                     GroupTabs(groupTabs, group, activity, ::select)
                 }
@@ -446,11 +509,7 @@ internal fun VaultBrowser(
                             Icon(Icons.Outlined.Add, "Add", Modifier.size(26.dp), if (LocalHomeGlass.current) Ink else ActionLabel)
                         }
                         ThreadDropdownMenu(menu == VaultMenu.ADD, { menu = null }, Paper, 16.dp) {
-                            VaultOption("New pair") {
-                                menu = null
-                                draft = VaultSecret(UUID.randomUUID().toString(), "", SecretKind.LOGIN,
-                                    FieldType.defaults(), groupId = group.orEmpty())
-                            }
+                            VaultOption("New pair", action = ::newPair)
                             VaultOption("New group", action = ::newGroup)
                         }
                     }
@@ -525,7 +584,7 @@ private fun SortPopup(options: ViewOptions, activity: () -> Unit, dismiss: () ->
     ThreadDropdownMenu(true, dismiss, Paper, 16.dp, modifier = Modifier.width(244.dp).vaultInteraction(activity)) {
         if (page == "View") {
             TasksMenuHeading("Sort")
-            TasksMenuLink(sorts[options.order]) { page = "Sort" }
+            TasksMenuLink(options.column?.let { it.label + if (options.order == 1) " ↑" else " ↓" } ?: sorts[options.order]) { page = "Sort" }
             TasksMenuHeading("Group by", divider = true)
             TasksMenuLink(groups[options.group]) { page = "Group by" }
             TasksMenuHeading("Filters", divider = true)
@@ -536,14 +595,14 @@ private fun SortPopup(options: ViewOptions, activity: () -> Unit, dismiss: () ->
         } else {
             CollectionMenuBack(page) { page = "View" }
             val (choices, selected) = when (page) {
-                "Sort" -> sorts to options.order
+                "Sort" -> sorts to (if (options.column == null) options.order else -1)
                 "Group by" -> groups to options.group
                 else -> filters to options.filter
             }
             choices.forEachIndexed { index, label ->
                 TaskViewMenuOption(label, selected = selected == index) {
                     apply(when (page) {
-                        "Sort" -> options.copy(order = index)
+                        "Sort" -> options.copy(order = index, column = null)
                         "Group by" -> options.copy(group = index)
                         else -> options.copy(filter = index)
                     })

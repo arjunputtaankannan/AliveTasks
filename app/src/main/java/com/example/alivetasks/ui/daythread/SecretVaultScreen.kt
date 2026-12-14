@@ -70,7 +70,7 @@ import kotlinx.coroutines.withContext
 import java.net.URI
 import javax.crypto.SecretKey
 
-private tailrec fun Context.findVaultActivity(): Activity? = when (this) {
+internal tailrec fun Context.findVaultActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findVaultActivity()
     else -> null

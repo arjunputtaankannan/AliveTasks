@@ -8,6 +8,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.UnfoldMore
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
@@ -69,21 +75,58 @@ internal fun vaultColumns(pairs: List<VaultSecret>, includeGroup: Boolean): List
 private val titleWidth = 120.dp
 
 @Composable
-internal fun VaultTableHeader(columns: List<VaultColumn>, scroll: ScrollState) {
+internal fun TableLegend(modifier: Modifier) {
+    Text("Hold a cell to copy · Tap a link to open · Tap a title for details",
+        modifier, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp)
+}
+
+@Composable
+internal fun VaultTableHeader(
+    columns: List<VaultColumn>, scroll: ScrollState, order: Int,
+    active: VaultColumn?, sort: (VaultColumn?) -> Unit
+) {
     ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            TableLabel("Title", titleWidth)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TableLabel("Title", titleWidth, if (active == null) order else 0) { sort(null) }
             Row(Modifier.weight(1f).horizontalScroll(scroll)) {
-                columns.forEach { TableLabel(it.label, it.width) }
+                columns.forEach { column ->
+                    TableLabel(column.label, column.width, if (active == column) order else 0) { sort(column) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TableLabel(text: String, width: Dp) {
-    Text(text, Modifier.width(width).padding(8.dp), color = Ink, fontFamily = ManropeFamily,
-        fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun TableLabel(text: String, width: Dp, order: Int, sort: () -> Unit) {
+    Row(
+        Modifier.width(width).heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .semantics {
+                stateDescription = when (order) {
+                    1 -> "Ascending"
+                    2 -> "Descending"
+                    else -> "Unsorted"
+                }
+            }
+            .appHapticClickable(role = Role.Button, onClick = sort)
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+            fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(when (order) {
+            1 -> Icons.Outlined.ArrowUpward
+            2 -> Icons.Outlined.ArrowDownward
+            else -> Icons.Outlined.UnfoldMore
+        }, null, Modifier.size(16.dp), tint = if (order in 1..2) Ink else Muted)
+    }
+}
+
+internal fun VaultColumn.sortValue(pair: VaultSecret, groupName: String?): String? {
+    if (type == null) return groupName ?: "Ungrouped"
+    val field = pair.fields.asSequence().filter { it.type == type }.elementAtOrNull(index) ?: return null
+    return field.displayName.ifBlank { field.value }.takeIf { it.isNotBlank() }
 }
 
 @Composable
