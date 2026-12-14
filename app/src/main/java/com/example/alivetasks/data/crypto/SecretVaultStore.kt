@@ -15,12 +15,23 @@ internal enum class SecretKind(val label: String) {
     WEBSITE("Website"), WIFI("Wi-Fi"), DATABASE("Database"), SECURITY("Security")
 }
 
+internal const val NO_GROUP_COLOR = -1
 internal data class SecretGroup(val id: String, val name: String, val symbol: String, val color: Int, val sample: Boolean = false)
 
 internal data class VaultContents(
     val pairs: List<VaultSecret> = emptyList(),
-    val groups: List<SecretGroup> = emptyList()
+    val groups: List<SecretGroup> = emptyList(),
+    val tabOrder: List<String> = emptyList()
 ) {
+    fun removeGroup(id: String): VaultContents {
+        require(id.isNotEmpty() && groups.any { it.id == id })
+        return copy(
+            pairs = pairs.map { if (it.groupId == id) it.copy(groupId = "") else it },
+            groups = groups.filterNot { it.id == id },
+            tabOrder = tabOrder - id
+        )
+    }
+
     fun purgeExpired(now: Long) = copy(pairs = pairs.filter {
         it.deletedAt == 0L || now - it.deletedAt < SecretVaultStore.RetentionMillis
     })
@@ -123,10 +134,11 @@ internal object SecretVaultStore {
                 }
             }
         }
+        val tabs = root?.optJSONArray("tabOrder") ?: JSONArray()
         return VaultContents(pairs, List(groups.length()) { index ->
             val g = groups.getJSONObject(index)
-            SecretGroup(g.getString("id"), g.getString("name"), g.optString("symbol"), g.optInt("color"), g.optBoolean("sample"))
-        })
+            SecretGroup(g.getString("id"), g.getString("name"), g.optString("symbol"), g.optInt("color", NO_GROUP_COLOR), g.optBoolean("sample"))
+        }, List(tabs.length()) { tabs.getString(it) })
     }
 
     @Synchronized
@@ -148,7 +160,8 @@ internal object SecretVaultStore {
                 .put("sample", entry.sample).put("pinned", entry.pinned)
                 .put("groupId", entry.groupId).put("deletedAt", entry.deletedAt))
         }
-        val bytes = JSONObject().put("pairs", records).put("groups", groups).toString().toByteArray(Charsets.UTF_8)
+        val bytes = JSONObject().put("pairs", records).put("groups", groups)
+            .put("tabOrder", JSONArray(contents.tabOrder)).toString().toByteArray(Charsets.UTF_8)
         val encoded = try { encrypt(key, bytes) } finally { bytes.fill(0) }
         val file = vaultFile(context)
         val stream = file.startWrite()

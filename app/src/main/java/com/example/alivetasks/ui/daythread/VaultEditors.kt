@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.InsertEmoticon
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -132,9 +133,35 @@ internal fun VaultSecret.fieldLabel(index: Int): String {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.GroupEditor(
-    original: SecretGroup, groups: List<SecretGroup>, busy: Boolean, save: (SecretGroup) -> Unit
+    original: SecretGroup, groups: List<SecretGroup>, busy: Boolean,
+    linkedCount: Int, deleteGroup: () -> Unit, save: (SecretGroup) -> Unit
 ) {
     var group by remember(original) { mutableStateOf(original) }
+    val existing = !original.isBuiltInView && groups.any { it.id == original.id }
+    var confirming by remember(original.id) { mutableStateOf(false) }
+    if (existing && confirming) {
+        val groupName = original.name
+        ThreadAlertDialog(
+            onDismissRequest = { confirming = false },
+            containerColor = Paper,
+            title = { Text("Delete “$groupName”?", color = Ink) },
+            text = {
+                val message = when (linkedCount) {
+                    0 -> "This group is empty."
+                    1 -> "1 pair will move to Ungrouped."
+                    else -> "$linkedCount pairs will move to Ungrouped."
+                }
+                Text("$message No pairs will be deleted. You can’t undo deleting the group.", color = Ink)
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    confirming = false
+                    deleteGroup()
+                }) { Text("Delete group", color = RailRed) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel", color = Ink) } }
+        )
+    }
     var attempted by remember { mutableStateOf(false) }
     val name = group.name.trim()
     val problem = when {
@@ -144,11 +171,20 @@ internal fun ColumnScope.GroupEditor(
     }
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Heading(if (groups.any { it.id == group.id }) "Edit group" else "New group")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Heading(if (existing) "Edit group" else "New group") }
+            if (existing) {
+                TextButton(enabled = !busy, onClick = { confirming = true },
+                    shape = RoundedCornerShape(HomeControlRadius)) {
+                    Text("Delete group", color = RailRed, fontFamily = ManropeFamily)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val tint = groupColors.getOrElse(group.color) { Ink }
+            val color = groupColors.getOrNull(group.color)
+            val tint = color ?: Muted
             Box(Modifier.width(80.dp).padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (tint.luminance() > .39f) Color(0xff192c41) else Color.White)
+                .background(if (color == null) Color.Transparent else if (tint.luminance() > .39f) Color(0xff192c41) else Color.White)
                 .border(1.dp, Muted.copy(alpha = .55f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.text.BasicTextField(
@@ -160,7 +196,7 @@ internal fun ColumnScope.GroupEditor(
                     decorationBox = { input ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             if (group.symbol.isEmpty()) Icon(Icons.Outlined.InsertEmoticon, null, tint = tint)
-                            Box(Modifier.fillMaxWidth().symbolTint(tint)) { input() }
+                            Box(Modifier.fillMaxWidth().symbolTint(color)) { input() }
                         }
                     })
             }
@@ -170,6 +206,12 @@ internal fun ColumnScope.GroupEditor(
         BodyCaption("Use one emoji or up to two characters.")
         Caption("GROUP COLOR")
         FlowRow {
+            val uncolored = group.color == NO_GROUP_COLOR
+            VaultPickerTile("No color", if (uncolored) ActionFill else Tile, uncolored, !busy,
+                onClick = { group = group.copy(color = NO_GROUP_COLOR) }) {
+                Icon(Icons.Outlined.FormatColorReset, null, Modifier.size(22.dp),
+                    tint = if (uncolored) ActionLabel else Ink)
+            }
             groupColors.forEachIndexed { i, color ->
                 val active = group.color == i
                 VaultPickerTile(groupColorNames[i], color, active, !busy,
@@ -415,7 +457,7 @@ internal fun VaultGroupOrder(
     val haptic = rememberAppHapticFeedback()
     VaultDragScroll(drag, scroll)
     if (groups.size > 1) {
-        Text("Hold and drag to reorder. The first three appear beside All.",
+        Text("Hold and drag to reorder. The first three appear on the bar.",
             Modifier.width(248.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
@@ -454,7 +496,8 @@ internal fun VaultGroupOrder(
                     )
                 }.graphicsLayer { translationY = drag.translation(index) }
                     .then(if (moving) Modifier.background(Tile, RoundedCornerShape(12.dp)) else Modifier)) {
-                    VaultGroupOption(group) { if (!busy && drag.active == null) edit(group) }
+                    if (group.isBuiltInView) BuiltInGroupRow(group)
+                    else VaultGroupOption(group) { if (!busy && drag.active == null) edit(group) }
                 }
             }
         }

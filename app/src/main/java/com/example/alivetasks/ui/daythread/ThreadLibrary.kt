@@ -226,7 +226,7 @@ internal fun LibraryQuickPanel(
 ) {
     val panelShape = RoundedCornerShape(22.dp)
     Surface(
-        modifier = modifier.widthIn(max = 380.dp).fillMaxWidth(0.78f).heightIn(max = 350.dp).wrapContentHeight()
+        modifier = modifier.widthIn(max = 380.dp).fillMaxWidth(0.78f).navigationBarsPadding().wrapContentHeight()
             .graphicsLayer {
                 val fraction = progress().coerceIn(0f, 1f)
                 shape = panelShape
@@ -1142,19 +1142,7 @@ private fun CollectionViewMenu(
         ?: noteOptions.firstOrNull { it.note.id == filters.taskNote }?.let(noteTitle)
         ?: "Linked note"
     Box {
-        Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(role = Role.Button) { page = "View" },
-            contentAlignment = Alignment.CenterStart) {
-            ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
-                Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.Tune, null, tint = Ink, modifier = Modifier.size(16.dp))
-                    Text("Sort & filter", color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
-                    Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
+        CollectionSortButton { page = "View" }
         ThreadDropdownMenu(
             expanded = page != null,
             onDismissRequest = { page = null },
@@ -1163,13 +1151,7 @@ private fun CollectionViewMenu(
             modifier = Modifier.width(244.dp)
         ) {
             if (page != null && page != "View") {
-                DropdownMenuItem(
-                    modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
-                    text = { Text(page.orEmpty(), color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Sort & filter", tint = Ink) },
-                    onClick = rememberAppHapticAction { page = "View" }
-                )
-                TasksDivider(Modifier.padding(horizontal = 16.dp))
+                CollectionMenuBack(page.orEmpty()) { page = "View" }
             }
             when (page) {
                 "Sort" -> if (isTasks) QueueSort.entries.forEach { sort ->
@@ -1192,21 +1174,9 @@ private fun CollectionViewMenu(
                         }
                     }
                     TasksDivider(Modifier.padding(horizontal = 16.dp))
-                    val toggleDefault = rememberAppHapticAction {
+                    CollectionCollapseOption(collapseTaskGroupsByDefault) {
                         filters.taskGroupExpansionOverrides = emptySet()
                         updateCollapseTaskGroupsByDefault(!collapseTaskGroupsByDefault)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(HomeControlRadius))
-                            .toggleable(collapseTaskGroupsByDefault, role = Role.Checkbox, onValueChange = { toggleDefault() })
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Collapse groups by default", Modifier.weight(1f), color = Ink,
-                            fontFamily = ManropeFamily, fontSize = 13.sp)
-                        TaskCheckboxMark(collapseTaskGroupsByDefault)
                     }
                 }
                 "Project" -> (listOf(null to "All projects") + (if (isTasks) listOf("" to "Personal") else emptyList()) + projectOptions).forEach { (id, name) ->
@@ -1283,12 +1253,57 @@ private fun CollectionViewMenu(
 }
 
 @Composable
-private fun TasksDivider(modifier: Modifier = Modifier, color: Color = compactListDividerColor()) {
+internal fun CollectionSortButton(open: () -> Unit) {
+    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        .appHapticClickable(role = Role.Button) { open() },
+        contentAlignment = Alignment.CenterStart) {
+        ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+            Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Tune, null, tint = Ink, modifier = Modifier.size(16.dp))
+                Text("Sort & filter", color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+                Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CollectionMenuBack(label: String, back: () -> Unit) {
+    DropdownMenuItem(
+        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
+        text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold) },
+        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to Sort & filter", tint = Ink) },
+        onClick = rememberAppHapticAction { back() }
+    )
+    TasksDivider(Modifier.padding(horizontal = 16.dp))
+}
+
+@Composable
+internal fun CollectionCollapseOption(checked: Boolean, toggle: () -> Unit) {
+    val toggleDefault = rememberAppHapticAction(toggle)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(HomeControlRadius))
+            .toggleable(checked, role = Role.Checkbox, onValueChange = { toggleDefault() })
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Collapse groups by default", Modifier.weight(1f), color = Ink,
+            fontFamily = ManropeFamily, fontSize = 13.sp)
+        TaskCheckboxMark(checked)
+    }
+}
+
+@Composable
+internal fun TasksDivider(modifier: Modifier = Modifier, color: Color = compactListDividerColor()) {
     HorizontalDivider(modifier, thickness = with(LocalDensity.current) { 1.toDp() }, color = color)
 }
 
 @Composable
-private fun TasksMenuHeading(label: String, divider: Boolean = false) {
+internal fun TasksMenuHeading(label: String, divider: Boolean = false) {
     if (divider) TasksDivider(Modifier.padding(horizontal = 16.dp))
     Text(
         label,
@@ -1301,7 +1316,7 @@ private fun TasksMenuHeading(label: String, divider: Boolean = false) {
 }
 
 @Composable
-private fun TasksMenuLink(label: String, value: String? = null, onClick: () -> Unit) {
+internal fun TasksMenuLink(label: String, value: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
         text = {
@@ -1329,7 +1344,7 @@ private fun TasksMenuLink(label: String, value: String? = null, onClick: () -> U
 }
 
 @Composable
-private fun TaskViewMenuOption(label: String, selected: Boolean = false, detail: String? = null, onClick: () -> Unit) {
+internal fun TaskViewMenuOption(label: String, selected: Boolean = false, detail: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
         text = {

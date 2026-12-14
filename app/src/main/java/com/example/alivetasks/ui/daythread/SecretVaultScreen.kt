@@ -15,6 +15,7 @@ import android.content.Intent
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
+import com.example.alivetasks.ui.theme.ActionNavy
 import android.os.CancellationSignal
 import android.net.Uri
 import android.os.PersistableBundle
@@ -33,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -95,6 +97,8 @@ internal fun Modifier.vaultInteraction(active: () -> Unit) =
             }
         }
     }
+
+private const val VaultTimeoutMessage = "Alive Secrets locked after 90 seconds of inactivity."
 
 @Suppress("DEPRECATION")
 @Composable
@@ -171,6 +175,13 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         val window = context.findVaultActivity()?.window
         val previouslySecure = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Compose reserves IME space. Android's automatic pan would lift the search row twice.
+        val oldMode = window?.attributes?.softInputMode
+        if (window != null && oldMode != null) {
+            val adjustment = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+                else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            window.setSoftInputMode((oldMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or adjustment)
+        }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE) lock()
         }
@@ -179,6 +190,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             lifecycle.removeObserver(observer)
             biometricCancellation?.cancel()
             pendingKey = null
+            if (oldMode != null) window?.setSoftInputMode(oldMode)
             if (!previouslySecure) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
@@ -348,7 +360,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             val remaining = SecretVaultStore.SessionMillis - (SystemClock.elapsedRealtime() - lastInput)
             when {
                 remaining <= 0 -> {
-                    lock("Alive Secrets locked after 90 seconds of inactivity.")
+                    lock(VaultTimeoutMessage)
                     break
                 }
                 remaining <= 15_000 -> {
@@ -390,7 +402,8 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     val vaultHome = contents != null && !unlockOptions
     Box(Modifier.fillMaxSize().background(if (LocalHomeGlass.current) Color.Transparent else Paper)
         .windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(bottom = 16.dp)
+        .padding(bottom = if (vaultHome && !editing &&
+            WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) 4.dp else 16.dp)
         .vaultInteraction(::active)) {
         if (contents != null && !unlockOptions) {
             VaultBrowser(contents, busy, showValues, error, ::persist, ::copy,
@@ -425,16 +438,22 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
                 ThemedBackButton(if (unlockOptions) "← VAULT" else "← DAY THREAD",
                     onClick = { if (!busy) returnFromPage() }, modifier = Modifier.padding(top = 8.dp))
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                Column(Modifier.weight(1f).fillMaxWidth()
+                    .wrapContentHeight(if (contents == null) Alignment.CenterVertically else Alignment.Top)
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (showProgress && contents != null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent, trackColor = Tile)
-                    error?.let { message ->
+                    error?.takeUnless { it == VaultTimeoutMessage }?.let { message ->
                         Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = RailRed)
                     }
                     when {
                         contents == null -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Caption("LOCKED")
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(Modifier.size(56.dp).background(Ink.copy(alpha = .08f), RoundedCornerShape(18.dp)),
+                                    contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.Lock, "Locked", tint = Ink, modifier = Modifier.size(26.dp))
+                                }
                                 DayThreadHeading("Alive Secrets")
                                 if (destination != null) {
                                     BodyCaption("Unlock again to confirm your export. No secrets have been written yet.")
@@ -443,16 +462,11 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                             }
                             ThreadGlassPanel(16.dp) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.Lock, null, tint = Accent, modifier = Modifier.size(19.dp))
-                                        Text(if (hasPin) "Unlock your vault" else "Create a vault PIN",
-                                            fontFamily = ManropeFamily, fontSize = 18.sp, color = Ink)
-                                    }
                                     if (needsMigration && !migrationApproved) {
                                         BodyCaption("Confirm your Android screen lock once to bring your existing secrets into the PIN-protected vault.")
                                         VaultAction("Verify existing vault", filled = true, enabled = !busy) { promptAndroid(VaultAuthAction.MIGRATE) }
                                     } else {
-                                        BodyCaption(if (hasPin) "Enter your separate vault PIN." else "Choose 6 to 16 digits. Keep your PIN safe. There’s no PIN reset.")
+                                        if (!hasPin) BodyCaption("Choose 6 to 16 digits. Keep your PIN safe. There’s no PIN reset.")
                                         VaultInput(pin, { pin = it.filter { digit -> digit in '0'..'9' }.take(16) },
                                             "Vault PIN", singleLine = true, secret = true, enabled = !busy, keyboard = KeyboardType.NumberPassword)
                                         if (!hasPin) VaultInput(confirmPin, { confirmPin = it.filter { digit -> digit in '0'..'9' }.take(16) },
@@ -490,6 +504,18 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                                 }
                             }
                         }
+                    }
+                }
+                if (error == VaultTimeoutMessage) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                        .background(Ink.copy(alpha = .08f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Outlined.Schedule, null, Modifier.size(20.dp), Ink)
+                        Text(VaultTimeoutMessage, color = Ink, fontFamily = ManropeFamily,
+                            fontSize = 14.sp, lineHeight = 20.sp)
                     }
                 }
                 if (contents == null && (!needsMigration || migrationApproved)) {
@@ -595,21 +621,26 @@ internal fun SecretVaultScreen(back: () -> Unit) {
 @Composable
 internal fun VaultAction(
     label: String, filled: Boolean = false, enabled: Boolean = true,
-    modifier: Modifier = Modifier, onClick: () -> Unit
+    modifier: Modifier = Modifier, pinAction: Boolean = false, onClick: () -> Unit
 ) {
+    val navy = pinAction && LocalHomeGlass.current && LocalGlassWallpaperSelected.current
     val background = when {
-        !filled || !enabled -> Tile
+        !filled || (!enabled && !pinAction) -> Tile
+        navy -> ActionNavy
         else -> ActionFill
     }
     val foreground = when {
-        !enabled -> Muted
+        !enabled && !pinAction -> Muted
+        navy -> Color.White
         filled -> ActionLabel
         else -> Ink
     }
     Box(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
-            .glassAwareButtonBackground(12.dp, background, emphasized = filled && enabled)
+            .glassAwareButtonBackground(12.dp,
+                if (pinAction && !enabled) background.copy(alpha = .68f) else background,
+                emphasized = filled && enabled)
             .appHapticClickable(
                 enabled = enabled,
                 role = androidx.compose.ui.semantics.Role.Button,
@@ -645,10 +676,10 @@ internal fun VaultIconAction(
 
 @Composable
 private fun VaultFooter(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Paper),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         HorizontalDivider(color = Muted.copy(alpha = 0.25f))
-        VaultAction(label, filled = true, enabled = enabled, modifier = Modifier.fillMaxWidth(), onClick = onClick)
+        VaultAction(label, filled = true, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+            pinAction = true, onClick = onClick)
     }
 }
 

@@ -11,7 +11,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.delay
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,7 +34,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -61,9 +68,20 @@ internal val groupColorNames = listOf("Forest", "Lavender", "Ochre", "Denim", "R
     "Red", "Orange", "Yellow", "Lime", "Green", "Teal", "Cyan", "Sky", "Blue", "Indigo",
     "Purple", "Magenta", "Pink", "Brown", "Navy", "Gray", "Black", "White")
 
-internal fun Modifier.symbolTint(tint: Color) = drawWithContent {
+// Map luminance to the group hue so emoji retain eyes, outlines and highlights.
+internal fun Modifier.symbolTint(tint: Color?) = drawWithContent {
     val canvas = drawContext.canvas
-    canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = ColorFilter.tint(tint) })
+    val matrix = ColorMatrix()
+    matrix.setToSaturation(0f)
+    if (tint != null) {
+        for (row in 0..2) {
+            val component = when (row) { 0 -> tint.red; 1 -> tint.green; else -> tint.blue }
+            for (col in 0..2) matrix[row, col] *= .38f + .75f * component
+        }
+    }
+    canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply {
+        colorFilter = ColorFilter.colorMatrix(matrix)
+    })
     drawContent()
     canvas.restore()
 }
@@ -99,7 +117,6 @@ internal fun VaultBrowser(
     val prefs = LocalContext.current.getSharedPreferences("vault_display", Context.MODE_PRIVATE)
     var library by remember { mutableStateOf(prefs.getBoolean("show_library", false)) }
     var menu by remember { mutableStateOf<VaultMenu?>(null) }
-    var group by remember { mutableStateOf<String?>(null) }
     var options by remember { mutableStateOf(ViewOptions()) }
     var query by remember { mutableStateOf("") }
     var bin by remember { mutableStateOf(false) }
@@ -108,11 +125,17 @@ internal fun VaultBrowser(
     var draft by remember { mutableStateOf<VaultSecret?>(null) }
     var groupDraft by remember { mutableStateOf<SecretGroup?>(null) }
     var purge by remember { mutableStateOf<VaultSecret?>(null) }
-    var folds by remember(group, options, query, bin) { mutableStateOf(emptySet<String>()) }
     val groups = remember(data.groups) { data.groups.associateBy { it.id } }
+    val groupTabs = remember(data.groups, data.tabOrder) {
+        val tabs = (listOf(allView) + data.groups + ungroupedView).associateBy { it.id }
+        (data.tabOrder + tabs.keys).distinct().mapNotNull { tabs[it] }
+    }
+    val defaultGroup = if (data.groups.isEmpty() || options.group == 1) null else groupTabs.first().selectionId
+    var group by remember(defaultGroup, options.group == 1) { mutableStateOf(defaultGroup) }
+    var folds by remember(group, options, query, bin) { mutableStateOf(emptySet<String>()) }
     val deleted = data.pairs.count { it.deletedAt != 0L }
     fun select(id: String?) {
-        group = id
+        group = if (options.group == 1) null else id
         query = ""
         expanded = null
         swiped = null
@@ -125,7 +148,7 @@ internal fun VaultBrowser(
     }
     fun newGroup() {
         menu = null
-        groupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", data.groups.size % groupColors.size)
+        groupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
     }
     fun leave() {
         if (busy) return
@@ -138,14 +161,36 @@ internal fun VaultBrowser(
         }
     }
     BackHandler { leave() }
-    val shown = remember(data, group, query, options, bin) {
+    val focusManager = LocalFocusManager.current
+    var searchFocused by remember { mutableStateOf(false) }
+    val searching = searchFocused && WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val haptic = rememberAppHapticFeedback()
+    // Save immediately, but hold the previous sort/filter position during the heart pulse.
+    var pulse by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    LaunchedEffect(pulse) {
+        if (pulse != null) {
+            delay(320)
+            pulse = null
+        }
+    }
+    val shown = remember(data, group, query, options, bin, pulse) {
         val q = query.trim()
-        val pairs = data.pairs.filter { p ->
+        val previous = pulse
+        val source = if (previous == null) data.pairs else data.pairs.map {
+            if (it.id == previous.first) it.copy(pinned = previous.second) else it
+        }
+        val pairs = source.filter { p ->
             (if (bin) p.deletedAt != 0L else p.deletedAt == 0L &&
                 (group == null || p.groupId == group) && options.matches(p)) &&
                 (p.name.contains(q, true) || groups[p.groupId]?.name.orEmpty().contains(q, true) ||
-                    p.fields.any { !it.type.sensitive && (it.displayName.contains(q, true) ||
-                        (it.type != FieldType.NOTES && it.value.contains(q, true))) })
+                    p.fields.any { field ->
+                        when (field.type) {
+                            FieldType.PASSWORD -> field.value.contains(q)
+                            FieldType.VALUE -> false
+                            else -> field.displayName.contains(q, true) ||
+                                (field.type != FieldType.NOTES && field.value.contains(q, true))
+                        }
+                    })
         }
         if (bin) pairs.sortedByDescending { it.deletedAt } else when (options.order) {
             1 -> pairs.sortedBy { it.name.lowercase() }
@@ -172,20 +217,11 @@ internal fun VaultBrowser(
             Spacer(Modifier.weight(1f))
             if (!editing && !bin) {
                 Box {
-                    val active = options != ViewOptions()
-                    Row(Modifier.height(40.dp).clip(RoundedCornerShape(12.dp))
-                        .glassAwareButtonBackground(12.dp, if (active) ActionFill else Tile, emphasized = active)
-                        .appHapticClickable { menu = VaultMenu.SORT }.padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val tint = if (active) ActionLabel else Ink
-                        Icon(Icons.Outlined.Tune, null, Modifier.size(16.dp), tint)
-                        Text("Sort & filter", color = tint, fontSize = 12.sp, fontFamily = ManropeFamily)
-                    }
+                    CollectionSortButton { menu = VaultMenu.SORT }
                     if (menu == VaultMenu.SORT) SortPopup(options, activity, { menu = null }) {
                         options = it
                         swiped = null
                         expanded = null
-                        menu = null
                     }
                 }
                 Box {
@@ -197,7 +233,7 @@ internal fun VaultBrowser(
                             if (!busy) {
                                 menu = null
                                 persist(data.withSamplePairs(enabled)) {
-                                    select(null)
+                                    select(defaultGroup)
                                     options = ViewOptions()
                                 }
                             }
@@ -215,9 +251,14 @@ internal fun VaultBrowser(
                     }
                     ThreadDropdownMenu(menu == VaultMenu.GROUPS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
-                        VaultGroupOrder(data.groups, busy,
+                        if (data.groups.isNotEmpty()) VaultGroupOrder(groupTabs, busy,
                             edit = { groupDraft = it; menu = null },
-                            reorder = { ordered -> persist(data.copy(groups = ordered)) {} })
+                            reorder = { ordered ->
+                                persist(data.copy(
+                                    groups = ordered.filterNot { it.isBuiltInView },
+                                    tabOrder = ordered.map { it.id }
+                                )) {}
+                            })
                         VaultOption("+ New group", action = ::newGroup)
                     }
                 }
@@ -227,7 +268,18 @@ internal fun VaultBrowser(
         val gd = groupDraft
         val pair = draft
         if (gd != null) {
-            GroupEditor(gd, data.groups, busy) { updated ->
+            GroupEditor(gd, data.groups, busy,
+                linkedCount = data.pairs.count { it.groupId == gd.id },
+                deleteGroup = {
+                    val updated = data.removeGroup(gd.id)
+                    persist(updated) {
+                        groupDraft = null
+                        if (pair?.groupId == gd.id) draft = pair.copy(groupId = "")
+                        if (updated.groups.isEmpty()) select(null)
+                        else if (group == gd.id) select("")
+                    }
+                }
+            ) { updated ->
                 persist(data.copy(groups = if (gd.id in groups) data.groups.map { if (it.id == gd.id) updated else it }
                     else data.groups + updated)) {
                     groupDraft = null
@@ -245,14 +297,14 @@ internal fun VaultBrowser(
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!searching) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets") }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(shown.size.toString(), fontFamily = ManropeFamily, color = Ink, fontSize = 26.sp)
                     Caption(if (shown.size == 1) "PAIR" else "PAIRS")
                 }
             }
-            if (bin) BodyCaption("Deleted pairs stay here for 30 days.")
+            if (bin && !searching) BodyCaption("Deleted pairs stay here for 30 days.")
             key(group, options, bin, query) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(bottom = 8.dp)) {
@@ -287,7 +339,15 @@ internal fun VaultBrowser(
                                 expanded == p.id, swiped == p.id, show, busy, copy, openSite,
                                 expand = { expanded = if (expanded == p.id) null else p.id },
                                 swipe = { swiped = if (it) p.id else null },
-                                favorite = { update(p.copy(pinned = !p.pinned)) },
+                                pulsing = pulse?.first == p.id,
+                                plain = groups[p.groupId]?.color == NO_GROUP_COLOR,
+                                favorite = {
+                                    if (pulse == null) {
+                                        haptic()
+                                        pulse = p.id to p.pinned
+                                        update(p.copy(pinned = !p.pinned))
+                                    }
+                                },
                                 edit = { swiped = null; draft = p },
                                 delete = {
                                     if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
@@ -300,11 +360,19 @@ internal fun VaultBrowser(
                 }
             }
             Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!bin) GroupTabs(data.groups, group, activity, ::select)
+                if (data.groups.isNotEmpty() && !bin && !searching && options.group != 1) {
+                    GroupTabs(groupTabs, group, activity, ::select)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThreadGlassPanel(16.dp, Modifier.weight(1f), horizontalEdgeHighlights = true) {
                         BasicTextField(query, { query = it; swiped = null }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth(), cursorBrush = SolidColor(Ink),
+                            modifier = Modifier.fillMaxWidth().onFocusChanged { searchFocused = it.isFocused },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                                autoCorrectEnabled = false, imeAction = ImeAction.Search
+                            ),
+                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                            cursorBrush = SolidColor(Ink),
                             textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
                             decorationBox = { input ->
                                 Row(Modifier.height(52.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -313,11 +381,16 @@ internal fun VaultBrowser(
                                         if (query.isEmpty()) BodyCaption(if (bin) "Search recycle bin" else "Search secrets")
                                         input()
                                     }
-                                    if (query.isNotEmpty()) VaultIconAction(Icons.Outlined.Close, "Clear", background = false) { query = "" }
+                                    if (searchFocused || query.isNotEmpty()) {
+                                        VaultIconAction(Icons.Outlined.Close, "Close search", background = false) {
+                                            query = ""
+                                            focusManager.clearFocus()
+                                        }
+                                    }
                                 }
                             })
                     }
-                    if (!bin) Box {
+                    if (!bin && !searching) Box {
                         Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
                             .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(16.dp, Paper) else Modifier.background(ActionFill))
                             .appHapticClickable(enabled = !busy) { menu = VaultMenu.ADD }, contentAlignment = Alignment.Center) {
@@ -364,79 +437,137 @@ internal fun VaultSwitch(label: String, checked: Boolean, toggle: (Boolean) -> U
 
 @Composable
 private fun SortPopup(options: ViewOptions, activity: () -> Unit, dismiss: () -> Unit, apply: (ViewOptions) -> Unit) {
-    var state by remember { mutableStateOf(options) }
-    ThreadDropdownMenu(true, dismiss, Paper, 16.dp, modifier = Modifier.width(284.dp).vaultInteraction(activity)) {
-        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            VaultChoice(activity, "Sort by", listOf("Default", "Title A–Z", "Title Z–A", "Newest first"), state.order) {
-                state = state.copy(order = it)
+    var page by remember { mutableStateOf("View") }
+    val sorts = listOf("Default", "Title A–Z", "Title Z–A", "Newest first")
+    val groups = listOf("None", "Group name", "Pair icon", "First letter of title")
+    ThreadDropdownMenu(true, dismiss, Paper, 16.dp, modifier = Modifier.width(244.dp).vaultInteraction(activity)) {
+        if (page == "View") {
+            TasksMenuHeading("Sort")
+            TasksMenuLink(sorts[options.order]) { page = "Sort" }
+            TasksMenuHeading("Group by", divider = true)
+            TasksMenuLink(groups[options.group]) { page = "Group by" }
+            TasksMenuHeading("Filters", divider = true)
+            TasksMenuLink("Show", filters[options.filter]) { page = "Show" }
+            if (options != ViewOptions()) {
+                TaskViewMenuOption("Reset view") { apply(ViewOptions()); dismiss() }
             }
-            BodyCaption("Favorites stay first in each list.")
-            VaultChoice(activity, "Show", filters, state.filter) { state = state.copy(filter = it) }
-            VaultChoice(activity, "Group by", listOf("None", "Group name", "Pair icon", "First letter of title"), state.group) {
-                state = state.copy(group = it, collapsed = it != 0 && state.collapsed)
+        } else {
+            CollectionMenuBack(page) { page = "View" }
+            val (choices, selected) = when (page) {
+                "Sort" -> sorts to options.order
+                "Group by" -> groups to options.group
+                else -> filters to options.filter
             }
-            if (state.group != 0) VaultSwitch("Collapse by default", state.collapsed) { state = state.copy(collapsed = it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VaultAction("Reset", modifier = Modifier.weight(1f)) { apply(ViewOptions()) }
-                VaultAction("Apply", filled = true, modifier = Modifier.weight(1f)) { apply(state) }
+            choices.forEachIndexed { index, label ->
+                TaskViewMenuOption(label, selected = selected == index) {
+                    apply(when (page) {
+                        "Sort" -> options.copy(order = index)
+                        "Group by" -> options.copy(group = index)
+                        else -> options.copy(filter = index)
+                    })
+                    dismiss()
+                }
+            }
+            if (page == "Group by") {
+                TasksDivider(Modifier.padding(horizontal = 16.dp))
+                CollectionCollapseOption(options.collapsed) {
+                    apply(options.copy(collapsed = !options.collapsed))
+                }
             }
         }
     }
 }
 
+private val allView = SecretGroup("view:all", "All", "", NO_GROUP_COLOR)
+private val ungroupedView = SecretGroup("", "Ungrouped", "", NO_GROUP_COLOR)
+
 @Composable
-private fun VaultChoice(activity: () -> Unit, label: String, choices: List<String>, index: Int, choose: (Int) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var width by remember { mutableIntStateOf(0) }
-    Box(Modifier.onSizeChanged { width = it.width }) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-            .appHapticClickable { open = true }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, color = Muted, fontSize = 13.sp)
-            Text(choices[index], Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End, fontSize = 14.sp)
-            Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), Ink)
-        }
-        val menuWidth = with(LocalDensity.current) { width.toDp() }
-        ThreadDropdownMenu(open, { open = false }, Paper, 16.dp, modifier = Modifier.width(menuWidth).vaultInteraction(activity)) {
-            choices.forEachIndexed { i, option -> VaultOption(option, i == index) { open = false; choose(i) } }
-        }
+internal fun BuiltInGroupRow(group: SecretGroup) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { GroupTabIcon(group, Muted) }
+        Text(group.name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+        Text("Built-in", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+    }
+}
+
+internal val SecretGroup.isBuiltInView get() = id == allView.id || id == ungroupedView.id
+private val SecretGroup.selectionId get() = id.takeUnless { it == allView.id }
+
+@Composable
+private fun GroupTabIcon(group: SecretGroup, tint: Color) {
+    when {
+        group.id == allView.id -> Icon(Icons.Outlined.GridView, null, Modifier.size(16.dp), tint)
+        group.id.isEmpty() -> Icon(Icons.Outlined.FolderOff, null, Modifier.size(16.dp), tint)
+        group.symbol.isBlank() -> Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp), tint)
+        else -> Text(group.symbol, Modifier.symbolTint(null).clearAndSetSemantics {},
+            color = tint, fontSize = 14.sp, maxLines = 1)
     }
 }
 
 @Composable
 private fun GroupTabs(groups: List<SecretGroup>, selected: String?, activity: () -> Unit, choose: (String?) -> Unit) {
     var more by remember { mutableStateOf(false) }
-    val extras = groups.drop(3) + SecretGroup("", "Ungrouped", "", 0)
-    val extra = extras.find { it.id == selected }
+    val visibleGroups = groups.take(3)
+    val extras = groups.drop(visibleGroups.size)
+    val extra = extras.find { it.selectionId == selected }
     ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            (listOf<SecretGroup?>(null) + groups.take(3)).forEach { g ->
-                val active = selected == g?.id
-                Box(Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-                    .appHapticClickable { choose(g?.id) }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.fillMaxWidth().height(40.dp).then(if (active)
-                        Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier),
-                        contentAlignment = Alignment.Center) {
-                        Text(g?.name ?: "All", color = if (active) ActionLabel else Ink, fontFamily = ManropeFamily,
-                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            visibleGroups.forEach { g ->
+                val active = selected == g.selectionId
+                val width = when {
+                    extra != null -> Modifier.width(48.dp)
+                    g.id == allView.id -> Modifier.width(60.dp)
+                    else -> Modifier.weight(1f)
+                }
+                Box(width.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                    .semantics {
+                        this.selected = active
+                        if (extra != null) contentDescription = g.name
+                    }
+                    .appHapticClickable(role = Role.RadioButton) { choose(g.selectionId) },
+                    contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth().height(40.dp).then(if (active)
+                        Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier)
+                        .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+                        val foreground = if (active) ActionLabel else Ink
+                        GroupTabIcon(g, foreground)
+                        if (extra == null) Text(g.name, Modifier.weight(1f, fill = false), color = foreground,
+                            fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            Box {
-                Row(Modifier.width(if (extra == null) 48.dp else 88.dp).height(48.dp)
+            if (extras.isNotEmpty()) Box(if (extra == null) Modifier.width(48.dp) else Modifier.weight(1f)) {
+                Row(Modifier.fillMaxWidth().height(48.dp)
                     .clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { more = true }
                     .padding(vertical = 4.dp).then(if (extra != null)
                         Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier)
-                    .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center) {
-                    if (extra != null) Text(extra.name, Modifier.weight(1f), color = ActionLabel, fontSize = 11.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                    if (extra != null) {
+                        GroupTabIcon(extra, ActionLabel)
+                        Text(extra.name, Modifier.weight(1f, fill = false), color = ActionLabel,
+                            fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Icon(Icons.Outlined.MoreHoriz, "More groups", Modifier.size(16.dp), if (extra == null) Ink else ActionLabel)
                 }
                 ThreadDropdownMenu(more, { more = false }, Paper, 16.dp, modifier = Modifier.vaultInteraction(activity)) {
-                    extras.forEach { g -> VaultGroupOption(g, selected == g.id) {
-                        more = false; choose(g.id)
-                    } }
+                    extras.forEach { g ->
+                        DropdownMenuItem(
+                            text = { Text(g.name, color = Ink, fontFamily = ManropeFamily) },
+                            leadingIcon = { GroupTabIcon(g, Ink) },
+                            trailingIcon = { if (selected == g.selectionId) CompletionTick(Ink) },
+                            onClick = rememberAppHapticAction { more = false; choose(g.selectionId) }
+                        )
+                    }
                 }
             }
         }
@@ -453,15 +584,16 @@ internal fun VaultGroupOption(g: SecretGroup, selected: Boolean = false, choose:
 
 @Composable
 internal fun GroupBadge(g: SecretGroup, iconOnly: Boolean = false) {
-    val tint = groupColors.getOrElse(g.color) { groupColors.first() }
+    val color = groupColors.getOrNull(g.color)
+    val tint = color ?: Muted
     val light = tint.luminance() > 0.39f
     val fill = androidx.compose.ui.graphics.lerp(if (light) Color(0xff162535) else Color.White, tint, 0.14f)
-    Row(Modifier.widthIn(max = 110.dp).background(fill, RoundedCornerShape(8.dp))
+    Row(Modifier.widthIn(max = 110.dp).background(if (color == null) Color.Transparent else fill, RoundedCornerShape(8.dp))
         .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (iconOnly || g.symbol.isNotEmpty()) Text(g.symbol.ifEmpty { "◇" }, Modifier.symbolTint(tint),
+        if (iconOnly || g.symbol.isNotEmpty()) Text(g.symbol.ifEmpty { "◇" }, Modifier.symbolTint(color),
             color = tint, fontSize = if (iconOnly) 15.sp else 12.sp, maxLines = 1)
-        if (!iconOnly) Text(g.name, color = if (light) Color.White else androidx.compose.ui.graphics.lerp(tint, Color.Black, .25f),
+        if (!iconOnly) Text(g.name, color = if (color == null) Muted else if (light) Color.White else androidx.compose.ui.graphics.lerp(tint, Color.Black, .25f),
             fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -470,7 +602,7 @@ internal fun GroupBadge(g: SecretGroup, iconOnly: Boolean = false) {
 private fun SecretCard(
     p: VaultSecret, first: Boolean, last: Boolean, group: SecretGroup?, expanded: Boolean, swiped: Boolean, show: Boolean, busy: Boolean,
     copy: (String, String) -> Unit, openSite: (Uri) -> Unit,
-    expand: () -> Unit, swipe: (Boolean) -> Unit, favorite: () -> Unit, edit: () -> Unit,
+    pulsing: Boolean, plain: Boolean, expand: () -> Unit, swipe: (Boolean) -> Unit, favorite: () -> Unit, edit: () -> Unit,
     delete: () -> Unit, restore: () -> Unit
 ) {
     val bin = p.deletedAt != 0L
@@ -516,7 +648,8 @@ private fun SecretCard(
         }
         // Translate the full face so expanding and wrapping never change during a swipe.
         Box(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(-offset.toInt(), 0) }
-            .clip(radius).dayHomeGlass(16.dp, Tile, shape = radius, horizontalEdgeHighlights = true)) {
+            .clip(radius).then(if (plain) Modifier else
+                Modifier.dayHomeGlass(16.dp, Tile, shape = radius, horizontalEdgeHighlights = true))) {
             Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
                 if (!first) HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.2f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -532,9 +665,18 @@ private fun SecretCard(
                     }
                     if (group != null) GroupBadge(group)
                     if (!bin) {
-                        IconButton(onClick = favorite, enabled = !busy) {
-                            Icon(if (p.pinned) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                                if (p.pinned) "Remove favorite" else "Favorite", Modifier.size(19.dp),
+                        val liked = p.pinned xor pulsing
+                        val scale = remember(p.id) { androidx.compose.animation.core.Animatable(1f) }
+                        LaunchedEffect(pulsing) {
+                            if (pulsing) {
+                                scale.animateTo(1.28f, androidx.compose.animation.core.tween(105))
+                                scale.animateTo(1f, androidx.compose.animation.core.tween(160))
+                            } else scale.snapTo(1f)
+                        }
+                        IconButton(onClick = favorite, enabled = !busy && !pulsing) {
+                            Icon(if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                if (liked) "Remove favorite" else "Favorite", Modifier.size(20.dp)
+                                    .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
                                 ActionFill)
                         }
                     }
