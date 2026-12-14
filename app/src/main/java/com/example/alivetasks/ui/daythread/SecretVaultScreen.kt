@@ -388,8 +388,10 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         clipboard.setPrimaryClip(clip)
-        snackbar.currentSnackbarData?.dismiss()
-        scope.launch { snackbar.showSnackbar("$label copied", duration = SnackbarDuration.Short) }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            snackbar.currentSnackbarData?.dismiss()
+            scope.launch { snackbar.showSnackbar("$label copied", duration = SnackbarDuration.Short) }
+        }
     }
 
     fun returnFromPage() {
@@ -406,7 +408,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) 4.dp else 16.dp)
         .vaultInteraction(::active)) {
         if (contents != null && !unlockOptions) {
-            VaultBrowser(contents, busy, showValues, error, ::persist, ::copy,
+            VaultBrowser(contents, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
                 back = ::returnFromPage, lock = { lock() }, activity = ::active,
                 onEditing = { editing = it; active() },
                 toggleVisibility = {
@@ -542,8 +544,6 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                 }
             }
         }
-        ThreadFeedbackHost(state = snackbar, modifier = Modifier.align(Alignment.BottomCenter)
-            .padding(horizontal = 12.dp, vertical = if (vaultHome) 120.dp else 12.dp))
     }
     if (vaultHome && !busy) {
         val values = remember(contents) {

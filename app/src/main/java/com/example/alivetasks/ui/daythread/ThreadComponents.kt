@@ -554,8 +554,19 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
                 Text(it, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
             } }
         }
-        Snackbar(
-            modifier = Modifier.threadGlassOverlay(14.dp, Tile).border(1.dp, FBorder, shape),
+        val surface = Modifier.threadGlassOverlay(14.dp, Tile).border(1.dp, FBorder, shape)
+        if (action == null) {
+            Surface(
+                modifier = Modifier.widthIn(max = 320.dp).then(surface),
+                shape = shape,
+                color = overlayContainerColor(Tile),
+                contentColor = Ink
+            ) {
+                Text(message.visuals.message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    fontFamily = ManropeFamily, fontSize = 14.sp)
+            }
+        } else Snackbar(
+            modifier = surface,
             shape = shape,
             containerColor = overlayContainerColor(Tile),
             contentColor = Ink,

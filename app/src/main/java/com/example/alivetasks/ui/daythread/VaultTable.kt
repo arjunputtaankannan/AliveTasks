@@ -76,7 +76,7 @@ private val titleWidth = 120.dp
 
 @Composable
 internal fun TableLegend(modifier: Modifier) {
-    Text("Hold a cell to copy · Tap a link to open · Tap a title for details",
+    Text("Hold to copy",
         modifier, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp)
 }
 

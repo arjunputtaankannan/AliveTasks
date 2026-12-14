@@ -121,7 +121,7 @@ private data class ViewOptions(val order: Int = 0, val filter: Int = 0, val grou
 internal fun VaultBrowser(
     data: VaultContents, busy: Boolean, show: Boolean, error: String?,
     persist: (VaultContents, () -> Unit) -> Unit, copy: (String, String) -> Unit,
-    activity: () -> Unit, onEditing: (Boolean) -> Unit,
+    feedbackHost: SnackbarHostState, activity: () -> Unit, onEditing: (Boolean) -> Unit,
     back: () -> Unit, lock: () -> Unit, toggleVisibility: (Boolean) -> Unit,
     unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, openSite: (Uri) -> Unit
 ) {
@@ -398,77 +398,80 @@ internal fun VaultBrowser(
                         swiped = null
                     }
                 }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(bottom = 8.dp)) {
-                    if (shown.isEmpty()) item {
-                        BodyCaption(when {
-                            query.isNotBlank() -> "No matches. Try a different name."
-                            bin -> "Your recycle bin is empty."
-                            options.filter != 0 -> "No matches. Try another filter."
-                            wideTable -> "Open Settings and choose New pair to get started."
-                            else -> "Tap + to add your first pair."
-                        })
-                    }
-                    buckets.entries.forEachIndexed { sectionIndex, (label, values) ->
-                        val grouped = !bin && options.group != 0
-                        val collapsed = grouped && ((options.collapsed && query.isBlank()) xor (label in folds))
-                        if (grouped) item(key = "header:$label") {
-                            val g = if (options.group == 1) groups[label] else null
-                            if (document && sectionIndex > 0) {
-                                Spacer(Modifier.height(16.dp))
-                                HorizontalDivider(thickness = 1.dp, color = Ink.copy(alpha = .32f))
-                            }
-                            Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                                .appHapticClickable { folds = if (label in folds) folds - label else folds + label },
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (g != null) GroupBadge(g, true)
-                                else if (document && options.group == 1 && label.isEmpty()) {
-                                    GroupTabIcon(ungroupedView, Ink)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 8.dp)) {
+                        if (shown.isEmpty()) item {
+                            BodyCaption(when {
+                                query.isNotBlank() -> "No matches. Try a different name."
+                                bin -> "Your recycle bin is empty."
+                                options.filter != 0 -> "No matches. Try another filter."
+                                wideTable -> "Open Settings and choose New pair to get started."
+                                else -> "Tap + to add your first pair."
+                            })
+                        }
+                        buckets.entries.forEachIndexed { sectionIndex, (label, values) ->
+                            val grouped = !bin && options.group != 0
+                            val collapsed = grouped && ((options.collapsed && query.isBlank()) xor (label in folds))
+                            if (grouped) item(key = "header:$label") {
+                                val g = if (options.group == 1) groups[label] else null
+                                if (document && sectionIndex > 0) {
+                                    Spacer(Modifier.height(16.dp))
+                                    HorizontalDivider(thickness = 1.dp, color = Ink.copy(alpha = .32f))
                                 }
-                                Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
-                                    color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
-                                    fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
-                                Caption(values.size.toString())
-                                Icon(if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, tint = Muted)
+                                Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                                    .appHapticClickable { folds = if (label in folds) folds - label else folds + label },
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (g != null) GroupBadge(g, true)
+                                    else if (document && options.group == 1 && label.isEmpty()) {
+                                        GroupTabIcon(ungroupedView, Ink)
+                                    }
+                                    Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
+                                        color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
+                                        fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                                    Caption(values.size.toString())
+                                    Icon(if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, tint = Muted)
+                                }
+                            }
+                            if (!collapsed) itemsIndexed(values, key = { _, pair -> pair.id }) { index, p ->
+                                val first = !grouped || index == 0
+                                val last = !grouped || index == values.lastIndex
+                                if (inTable) {
+                                    VaultTableRow(p, columns, horizontal, groups[p.groupId]?.name, show,
+                                        expanded == p.id, copy, openSite) {
+                                        swiped = null
+                                        expanded = if (expanded == p.id) null else p.id
+                                    }
+                                    if (expanded != p.id) return@itemsIndexed
+                                } else if (document && !grouped && index > 0) {
+                                    HorizontalDivider(Modifier.padding(vertical = 4.dp),
+                                        thickness = .5.dp, color = Muted.copy(alpha = .24f))
+                                } else if ((!grouped || document) && index > 0) Spacer(Modifier.height(8.dp))
+                                SecretCard(p, first, last, if (group == null && options.group != 1) groups[p.groupId] else null,
+                                    expanded == p.id, swiped == p.id, show, busy, copy, openSite,
+                                    expand = { expanded = if (expanded == p.id) null else p.id },
+                                    swipe = { swiped = if (it) p.id else null },
+                                    pulsing = pulse?.first == p.id,
+                                    document = document,
+                                    plain = document || groups[p.groupId]?.color == NO_GROUP_COLOR,
+                                    favorite = {
+                                        if (pulse == null) {
+                                            haptic()
+                                            pulse = p.id to p.pinned
+                                            update(p.copy(pinned = !p.pinned))
+                                        }
+                                    },
+                                    edit = { swiped = null; draft = p },
+                                    delete = {
+                                        if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
+                                            swiped = null; expanded = null
+                                        }
+                                    },
+                                    restore = { update(p.copy(deletedAt = 0L)) })
                             }
                         }
-                        if (!collapsed) itemsIndexed(values, key = { _, pair -> pair.id }) { index, p ->
-                            val first = !grouped || index == 0
-                            val last = !grouped || index == values.lastIndex
-                            if (inTable) {
-                                VaultTableRow(p, columns, horizontal, groups[p.groupId]?.name, show,
-                                    expanded == p.id, copy, openSite) {
-                                    swiped = null
-                                    expanded = if (expanded == p.id) null else p.id
-                                }
-                                if (expanded != p.id) return@itemsIndexed
-                            } else if (document && !grouped && index > 0) {
-                                HorizontalDivider(Modifier.padding(vertical = 4.dp),
-                                    thickness = .5.dp, color = Muted.copy(alpha = .24f))
-                            } else if ((!grouped || document) && index > 0) Spacer(Modifier.height(8.dp))
-                            SecretCard(p, first, last, if (group == null && options.group != 1) groups[p.groupId] else null,
-                                expanded == p.id, swiped == p.id, show, busy, copy, openSite,
-                                expand = { expanded = if (expanded == p.id) null else p.id },
-                                swipe = { swiped = if (it) p.id else null },
-                                pulsing = pulse?.first == p.id,
-                                document = document,
-                                plain = document || groups[p.groupId]?.color == NO_GROUP_COLOR,
-                                favorite = {
-                                    if (pulse == null) {
-                                        haptic()
-                                        pulse = p.id to p.pinned
-                                        update(p.copy(pinned = !p.pinned))
-                                    }
-                                },
-                                edit = { swiped = null; draft = p },
-                                delete = {
-                                    if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
-                                        swiped = null; expanded = null
-                                    }
-                                },
-                                restore = { update(p.copy(deletedAt = 0L)) })
-                        }
                     }
+                    ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter))
                 }
             }
             if (!wideTable) Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

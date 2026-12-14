@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -63,7 +64,9 @@ class SingularNoteInputActivity : Activity() {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = ClipData.newPlainText("Copied Note", textToCopy)
                 clipboard.setPrimaryClip(clip)
-                Toast.makeText(this, "Note copied to clipboard", Toast.LENGTH_SHORT).show()
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    Toast.makeText(this, "Note copied to clipboard", Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
