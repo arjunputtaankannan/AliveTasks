@@ -16,3 +16,6 @@ local.properties
 
 .kotlin/
 /Requirement&Design
+
+/app/release-key.jks
+/app/release-signing.properties
