@@ -80,6 +80,16 @@ internal fun AssistStructure.nativeFillTarget(ownPackage: String): FillTarget? {
                     variation == InputType.TYPE_TEXT_VARIATION_PASSWORD) ||
                     (inputClass == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
                 fun hinted(value: String) = hints.any { it.equals(value, true) }
+                val fieldText = listOfNotNull(
+                    node.hint?.toString(),
+                    node.contentDescription?.toString(),
+                    node.idEntry
+                ).joinToString(" ").trim()
+                val fieldTextLower = fieldText.lowercase()
+                val hasCredentialLabel = listOf(
+                    "user", "login", "account", "email", "password", "passcode", "secret", "token", "api key",
+                    "card number", "expiry", "expiration", "security code", "cvv", "phone", "website", "recovery code"
+                ).any(fieldTextLower::contains)
                 val role = when {
                     hinted("password") || (hints.isEmpty() && nativePassword) -> FillRole.PASSWORD
                     hinted("username") || hinted("emailAddress") || (hints.isEmpty() &&
@@ -90,9 +100,10 @@ internal fun AssistStructure.nativeFillTarget(ownPackage: String): FillTarget? {
                     hinted("creditCardExpirationMonth") -> FillRole.CARD_MONTH
                     hinted("creditCardExpirationYear") -> FillRole.CARD_YEAR
                     hinted("creditCardSecurityCode") -> FillRole.CARD_CODE
-                    else -> FillRole.CUSTOM
+                    hasCredentialLabel -> FillRole.CUSTOM
+                    else -> continue
                 }
-                val label = if (role == FillRole.CUSTOM) node.hint?.trim()?.take(60)?.takeIf { it.isNotEmpty() } ?: role.label else role.label
+                val label = if (role == FillRole.CUSTOM) fieldText.take(60).ifBlank { role.label } else role.label
                 val field = FillField(id, role, label)
                 fields.add(field)
                 if (node.isFocused) focused = field
