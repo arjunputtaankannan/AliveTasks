@@ -158,8 +158,7 @@ internal object SecretVaultStore {
         return VaultContents(pairs, retained, List(tabs.length()) { tabs.getString(it) }.filterNot { it in removed })
     }
 
-    @Synchronized
-    fun write(context: Context, key: SecretKey, contents: VaultContents) {
+    private fun serialize(contents: VaultContents): String {
         val records = JSONArray()
         val groups = JSONArray()
         contents.groups.forEach { group ->
@@ -177,8 +176,22 @@ internal object SecretVaultStore {
                 .put("pinned", entry.pinned)
                 .put("groupId", entry.groupId).put("deletedAt", entry.deletedAt))
         }
-        val bytes = JSONObject().put("pairs", records).put("groups", groups)
-            .put("tabOrder", JSONArray(contents.tabOrder)).toString().toByteArray(Charsets.UTF_8)
+        return JSONObject().put("format", "alive-secrets-v1").put("pairs", records).put("groups", groups)
+            .put("tabOrder", JSONArray(contents.tabOrder)).toString()
+    }
+
+    fun createBackup(contents: VaultContents, passphrase: String): ByteArray =
+        VaultCryptoManager.encryptVaultPayload(serialize(contents), passphrase)
+
+    fun readBackup(encrypted: ByteArray, passphrase: String): VaultContents {
+        val json = VaultCryptoManager.decryptVaultPayload(encrypted, passphrase)
+        require(JSONObject(json).optString("format") == "alive-secrets-v1")
+        return parse(json.toByteArray(Charsets.UTF_8))
+    }
+
+    @Synchronized
+    fun write(context: Context, key: SecretKey, contents: VaultContents) {
+        val bytes = serialize(contents).toByteArray(Charsets.UTF_8)
         val encoded = try { encrypt(key, bytes) } finally { bytes.fill(0) }
         val file = vaultFile(context)
         val stream = file.startWrite()

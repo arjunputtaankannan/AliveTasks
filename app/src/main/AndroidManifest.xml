@@ -11,6 +11,13 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".MyApplication"
         android:allowBackup="true"
@@ -21,6 +28,20 @@
         android:roundIcon="@mipmap/alive_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.AliveTasks">
+        <service
+            android:name=".autofill.AliveAutofillService"
+            android:exported="true"
+            android:label="Alive Secrets"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/alive_autofill_service" />
+        </service>
+
+        <activity android:name=".autofill.VaultAutofillActivity" android:exported="false"
+            android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

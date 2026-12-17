@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="secret_vault_access_v2.xml" />
+        <exclude domain="sharedpref" path="vault_autofill_apps.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="secret_vault_access_v2.xml" />
+        <exclude domain="sharedpref" path="vault_autofill_apps.xml" />
     </device-transfer>
 </data-extraction-rules>

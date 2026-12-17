@@ -1,13 +1,14 @@
 package com.example.alivetasks.ui.daythread
 
 import android.net.Uri
+import android.os.Build
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -100,7 +101,7 @@ private enum class VaultMenu { SETTINGS, ADD, GROUPS, MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
 
-private data class ViewOptions(val order: Int = 0, val filter: Int = 0, val group: Int = 0, val collapsed: Boolean = false,
+internal data class ViewOptions(val order: Int = 0, val filter: Int = 0, val group: Int = 0, val collapsed: Boolean = false,
     val column: VaultColumn? = null
 ) {
     fun matches(p: VaultSecret): Boolean {
@@ -117,15 +118,31 @@ private data class ViewOptions(val order: Int = 0, val filter: Int = 0, val grou
     }
 }
 
+internal class VaultBrowseState {
+    val options = mutableStateOf(ViewOptions())
+    val query = mutableStateOf("")
+    val expanded = mutableStateOf<String?>(null)
+    val bin = mutableStateOf(false)
+    val list = androidx.compose.foundation.lazy.LazyListState()
+    val binList = androidx.compose.foundation.lazy.LazyListState()
+    val horizontal = androidx.compose.foundation.ScrollState(0)
+    var group: androidx.compose.runtime.MutableState<String?>? = null
+}
+
 @Composable
 internal fun VaultBrowser(
-    data: VaultContents, busy: Boolean, show: Boolean, error: String?,
-    persist: (VaultContents, () -> Unit) -> Unit, copy: (String, String) -> Unit,
+    data: VaultContents, browse: VaultBrowseState, busy: Boolean, show: Boolean, error: String?,
+    persist: (VaultContents, () -> Unit) -> Unit, copy: (String, String, String?) -> Unit,
     feedbackHost: SnackbarHostState, activity: () -> Unit, onEditing: (Boolean) -> Unit,
     back: () -> Unit, lock: () -> Unit, toggleVisibility: (Boolean) -> Unit,
-    unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, openSite: (Uri) -> Unit
+    unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, backup: () -> Unit, restoreBackup: () -> Unit, openSite: (Uri) -> Unit
 ) {
+    val autofillContext = LocalContext.current
+    val scope = rememberCoroutineScope()
     val prefs = LocalContext.current.getSharedPreferences("vault_display", Context.MODE_PRIVATE)
+    var columnOrder by remember {
+        mutableStateOf(prefs.getString("vault_column_order", "").orEmpty().split('|').filter { it.isNotEmpty() })
+    }
     var library by remember { mutableStateOf(prefs.getBoolean("show_library", false)) }
     var view by remember {
         val saved = prefs.getString("vault_view", null)
@@ -133,10 +150,10 @@ internal fun VaultBrowser(
             ?: if (prefs.getBoolean("table_view", false)) VaultView.TABLE else VaultView.CARDS)
     }
     var menu by remember { mutableStateOf<VaultMenu?>(null) }
-    var options by remember { mutableStateOf(ViewOptions()) }
-    var query by remember { mutableStateOf("") }
-    var bin by remember { mutableStateOf(false) }
-    var expanded by remember { mutableStateOf<String?>(null) }
+    var options by browse.options
+    var query by browse.query
+    var bin by browse.bin
+    var expanded by browse.expanded
     var swiped by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf<VaultSecret?>(null) }
     var groupDraft by remember { mutableStateOf<SecretGroup?>(null) }
@@ -147,7 +164,7 @@ internal fun VaultBrowser(
         (data.tabOrder + tabs.keys).distinct().mapNotNull { tabs[it] }
     }
     val defaultGroup = if (data.groups.isEmpty() || options.group == 1) null else groupTabs.first().selectionId
-    var group by remember(defaultGroup, options.group == 1) { mutableStateOf(defaultGroup) }
+    var group by (browse.group ?: mutableStateOf(defaultGroup).also { browse.group = it })
     var folds by remember(group, options, query, bin) { mutableStateOf(emptySet<String>()) }
     val deleted = data.pairs.count { it.deletedAt != 0L }
     fun select(id: String?) {
@@ -210,6 +227,7 @@ internal fun VaultBrowser(
                         when (field.type) {
                             FieldType.PASSWORD -> field.value.contains(q)
                             FieldType.VALUE -> false
+                            FieldType.WEBSITE -> field.matchesWebsite(q)
                             else -> field.displayName.contains(q, true) ||
                                 (field.type != FieldType.NOTES && field.value.contains(q, true))
                         }
@@ -277,7 +295,11 @@ internal fun VaultBrowser(
                 Box {
                     CollectionSortButton { menu = VaultMenu.SORT }
                     if (menu == VaultMenu.SORT) SortPopup(options, activity, { menu = null }) {
+                        val changedGroupScope = (options.group == 1) != (it.group == 1)
                         options = it
+                        if (changedGroupScope) {
+                            group = if (it.group == 1 || data.groups.isEmpty()) null else groupTabs.first().selectionId
+                        }
                         swiped = null
                         expanded = null
                     }
@@ -314,6 +336,27 @@ internal fun VaultBrowser(
                         VaultOption("Recycle bin · $deleted", icon = Icons.Outlined.DeleteOutline) { bin = true; select(group) }
                         if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
+                        VaultOption("Back up Alive Secrets", icon = Icons.Outlined.FileDownload) { menu = null; backup() }
+                        VaultOption("Restore from backup", icon = Icons.Outlined.FileDownload) { menu = null; restoreBackup() }
+                        if (Build.VERSION.SDK_INT >= 26) {
+                            VaultOption("Android autofill ↗", icon = Icons.Outlined.LockOpen) {
+                                menu = null
+                                val request = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                                    Uri.parse("package:${autofillContext.packageName}"))
+                                try {
+                                    autofillContext.startActivity(request)
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                    scope.launch { feedbackHost.showSnackbar("Autofill settings are unavailable on this device.") }
+                                }
+                            }
+                        }
+                        if (view == VaultView.TABLE && columnOrder.isNotEmpty()) {
+                            VaultOption("Reset column order", icon = Icons.Outlined.ViewQuilt) {
+                                columnOrder = emptyList()
+                                prefs.edit().remove("vault_column_order").apply()
+                                menu = null
+                            }
+                        }
                         VaultOption("Unlock options ↗", icon = Icons.Outlined.LockOpen) { menu = null; unlockSettings() }
                         VaultOption("Lock now", icon = Icons.Outlined.Lock) { menu = null; lock() }
                     }
@@ -382,8 +425,8 @@ internal fun VaultBrowser(
                 }
             }
             val inTable = tableOpen && shown.isNotEmpty()
-            val columns = remember(inTable, shown, group, options.group, data.groups) {
-                if (inTable) vaultColumns(shown, group == null && options.group != 1 && groups.isNotEmpty())
+            val columns = remember(inTable, shown, group, options.group, data.groups, columnOrder) {
+                if (inTable) vaultColumns(shown, group == null && options.group != 1 && groups.isNotEmpty(), columnOrder)
                 else emptyList()
             }
             LaunchedEffect(tableOpen, columns, options.column) {
@@ -395,10 +438,15 @@ internal fun VaultBrowser(
                     }
                 }
             }
-            val horizontal = rememberScrollState()
+            val horizontal = browse.horizontal
             key(group, options, bin, query, view) {
                 if (inTable) {
-                    VaultTableHeader(columns, horizontal, options.order, options.column) { column ->
+                    VaultTableHeader(columns, horizontal, options.order, options.column,
+                        reorder = { order ->
+                            activity()
+                            columnOrder = (order + columnOrder).distinct()
+                            prefs.edit().putString("vault_column_order", columnOrder.joinToString("|")).apply()
+                        }) { column ->
                         val next = when {
                             column != options.column && column?.matchesColumn(options.column) != true -> 1
                             options.order == 1 -> 2
@@ -411,11 +459,11 @@ internal fun VaultBrowser(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(Modifier.fillMaxSize(),
+                    LazyColumn(Modifier.fillMaxSize(), state = if (bin) browse.binList else browse.list,
                         contentPadding = PaddingValues(bottom = 8.dp)) {
                         if (shown.isEmpty()) item {
                             BodyCaption(when {
-                                query.isNotBlank() -> "No matches. Try a different name."
+                                query.isNotBlank() -> "No matches. Try a different name or website."
                                 bin -> "Your recycle bin is empty."
                                 options.filter != 0 -> "No matches. Try another filter."
                                 wideTable -> "Open Settings and choose New pair to get started."
@@ -474,12 +522,32 @@ internal fun VaultBrowser(
                                         }
                                     },
                                     edit = { swiped = null; draft = p },
+                                    duplicate = {
+                                        if (!busy) {
+                                            swiped = null
+                                            draft = p.copy(
+                                                id = java.util.UUID.randomUUID().toString(),
+                                                name = "${p.name} (copy)",
+                                                pinned = false,
+                                                fields = p.fields.map { it.copy(editorId = java.util.UUID.randomUUID().toString()) }
+                                            )
+                                        }
+                                    },
                                     delete = {
                                         if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
                                             swiped = null; expanded = null
                                         }
                                     },
-                                    restore = { update(p.copy(deletedAt = 0L)) })
+                                    restore = {
+                                        update(p.copy(deletedAt = 0L)) {
+                                            expanded = null
+                                            scope.launch {
+                                                feedbackHost.currentSnackbarData?.dismiss()
+                                                feedbackHost.showSnackbar("Entry restored to Alive Secrets",
+                                                    duration = androidx.compose.material3.SnackbarDuration.Short)
+                                            }
+                                        }
+                                    })
                             }
                         }
                     }
@@ -537,7 +605,7 @@ internal fun VaultBrowser(
             title = { Text("Delete permanently?", color = Ink) },
             text = { BodyCaption("You won’t be able to restore “${p.name}”.") },
             confirmButton = { TextButton(enabled = !busy, onClick = {
-                persist(data.copy(pairs = data.pairs.filterNot { it.id == p.id })) { purge = null }
+                persist(data.copy(pairs = data.pairs.filterNot { it.id == p.id })) { purge = null; expanded = null }
             }) { Text("Delete permanently", color = RailRed) } },
             dismissButton = { TextButton(onClick = { purge = null }) { Text("Cancel", color = Ink) } })
     }
@@ -781,16 +849,16 @@ private fun VaultHeart(pinned: Boolean, pulsing: Boolean, busy: Boolean, favorit
 @Composable
 private fun SecretCard(
     p: VaultSecret, first: Boolean, last: Boolean, group: SecretGroup?, expanded: Boolean, swiped: Boolean, show: Boolean, busy: Boolean,
-    copy: (String, String) -> Unit, openSite: (Uri) -> Unit,
+    copy: (String, String, String?) -> Unit, openSite: (Uri) -> Unit,
     pulsing: Boolean, plain: Boolean, document: Boolean, expand: () -> Unit, swipe: (Boolean) -> Unit, favorite: () -> Unit, edit: () -> Unit,
-    delete: () -> Unit, restore: () -> Unit
+    duplicate: () -> Unit, delete: () -> Unit, restore: () -> Unit
 ) {
     val bin = p.deletedAt != 0L
     val fields = p.fields
     val top = if (first) 16.dp else 0.dp
     val bottom = if (last) 16.dp else 0.dp
     val radius = RoundedCornerShape(top, top, bottom, bottom)
-    val distance = with(androidx.compose.ui.platform.LocalDensity.current) { 128.dp.toPx() }
+    val distance = with(androidx.compose.ui.platform.LocalDensity.current) { 208.dp.toPx() }
     var drag by remember { mutableStateOf<Float?>(null) }
     val target = drag ?: if (swiped) distance else 0f
     val offset by androidx.compose.animation.core.animateFloatAsState(target,
@@ -810,19 +878,24 @@ private fun SecretCard(
         }
     }.semantics {
         customActions = listOf(CustomAccessibilityAction("Edit") { edit(); true },
+            CustomAccessibilityAction("Duplicate") { duplicate(); true },
             CustomAccessibilityAction("Move to recycle bin") { delete(); true })
     }
     Box(Modifier.fillMaxWidth().clip(radius).then(gestures)) {
         if (offset > 0f) Row(Modifier.matchParentSize()
             .offset { androidx.compose.ui.unit.IntOffset((distance - offset).toInt(), 0) },
             horizontalArrangement = Arrangement.End) {
-            listOf(false, true).forEach { remove ->
-                val color = if (remove) RailRed else Ink
-                Column(Modifier.width(64.dp).fillMaxHeight().background(color.copy(alpha = 0.12f))
-                    .appHapticClickable(enabled = swiped && !busy, onClick = if (remove) delete else edit),
+            listOf(
+                Triple("Edit", Icons.Outlined.Edit, edit),
+                Triple("Duplicate", Icons.Outlined.ContentCopy, duplicate),
+                Triple("Delete", Icons.Outlined.Delete, delete)
+            ).forEach { (label, icon, action) ->
+                val color = if (label == "Delete") RailRed else Ink
+                Column(Modifier.width(if (label == "Duplicate") 80.dp else 64.dp).fillMaxHeight().background(color.copy(alpha = 0.12f))
+                    .appHapticClickable(enabled = swiped && !busy, onClick = action),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (remove) Icons.Outlined.Delete else Icons.Outlined.Edit, null, Modifier.size(18.dp), color)
-                    Text(if (remove) "Delete" else "Edit", color = color, fontSize = 12.sp)
+                    Icon(icon, null, Modifier.size(18.dp), color)
+                    Text(label, color = color, fontSize = 12.sp)
                 }
             }
         }
@@ -840,13 +913,19 @@ private fun SecretCard(
                         if (group != null) GroupBadge(group)
                         VaultHeart(p.pinned, pulsing, busy, favorite)
                     }
-                    fields.forEachIndexed { index, field ->
-                        if (field.value.isNotBlank()) {
-                            val label = p.fieldLabel(index)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                FieldText(field, label, show, false, Modifier.weight(1f), openSite)
-                                VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label", background = false) {
-                                    copy(field.value, label)
+                    val rows = remember(fields) { documentFieldRows(fields) }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        rows.forEach { indices ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                indices.forEach { index ->
+                                    val field = fields[index]
+                                    val label = p.fieldLabel(index)
+                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.Top) {
+                                        FieldText(field, label, show, false, Modifier.weight(1f), openSite)
+                                        VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label", background = false) {
+                                            copy(field.value, label, p.nextCopyValue(field))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -876,7 +955,7 @@ private fun SecretCard(
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             FieldText(field, label, show, false, Modifier.weight(1f), openSite)
                             if (!bin) VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label") {
-                                copy(field.value, label)
+                                copy(field.value, label, p.nextCopyValue(field))
                             }
                         }
                     }
@@ -890,7 +969,7 @@ private fun SecretCard(
                             val label = p.fieldLabel(index)
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 FieldText(field, label, show, true, Modifier.weight(1f), openSite)
-                                VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label") { copy(field.value, label) }
+                                VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label") { copy(field.value, label, p.nextCopyValue(field)) }
                             }
                         }
                     }
@@ -923,6 +1002,30 @@ private fun FieldText(
             textDecoration = if (uri == null) null else androidx.compose.ui.text.style.TextDecoration.Underline)
         if (!compact && field.displayName.isNotBlank() && (!field.type.sensitive || show)) {
             Text(field.value, color = Muted, fontSize = 12.sp, fontFamily = PlexMonoFamily)
+        }
+    }
+}
+
+private fun documentFieldRows(fields: List<SecretField>): List<List<Int>> {
+    val byType = fields.indices.groupBy { fields[it].type }
+    val partners = mutableMapOf<Int, Int>()
+    for (type in listOf(FieldType.KEY, FieldType.USERNAME)) {
+        val valueType = type.pairedValueType() ?: continue
+        byType[type].orEmpty().zip(byType[valueType].orEmpty()).forEach { (key, value) ->
+            if (fields[key].value.isNotBlank() && fields[value].value.isNotBlank()) {
+                partners[key] = value
+                partners[value] = key
+            }
+        }
+    }
+    return fields.indices.mapNotNull { index ->
+        val partner = partners[index]
+        when {
+            fields[index].value.isBlank() -> null
+            partner == null -> listOf(index)
+            partner < index -> null
+            fields[index].type.identifier -> listOf(index, partner)
+            else -> listOf(partner, index)
         }
     }
 }

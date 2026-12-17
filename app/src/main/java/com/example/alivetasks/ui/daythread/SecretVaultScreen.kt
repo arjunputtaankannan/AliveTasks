@@ -40,6 +40,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -110,12 +114,24 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val browse = remember { VaultBrowseState() }
+    var copyFeedback by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var passwordOnReturn by remember { mutableStateOf<String?>(null) }
+    var backupTarget by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
+    var restorePreview by remember { mutableStateOf<VaultContents?>(null) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        uri -> if (uri != null) backupTarget = uri to false
+    }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        uri -> if (uri != null) backupTarget = uri to true
+    }
     val canPinShortcut = remember(context) { HomeScreenShortcuts.canPinVault(context) }
     var entries by remember { mutableStateOf<VaultContents?>(null) }
     var chooseExport by remember { mutableStateOf(false) }
     var destination by remember { mutableStateOf<Pair<VaultExportFormat, Uri>?>(null) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
-    // Only the destination survives the picker pause. The existing lock clears all records and keys.
+    // The system picker can stay open while the vault inactivity timer runs.
     val textPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.TEXT.mime)) { uri ->
         destination = uri?.let { VaultExportFormat.TEXT to it }
     }
@@ -160,6 +176,11 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         secondsLeft = 0
         chooseExport = false
         exportMessage = null
+        backupTarget = null
+        restorePreview = null
+        backupMessage = null
+        copyFeedback?.cancel()
+        passwordOnReturn = null
         if (entries != null) destination = null
         entries = null
         sessionKey = null
@@ -175,15 +196,16 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         val window = context.findVaultActivity()?.window
         val previouslySecure = window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        // Compose reserves IME space. Android's automatic pan would lift the search row twice.
+        // Edge-to-edge resize delivers updated IME insets when the keyboard changes height.
         val oldMode = window?.attributes?.softInputMode
         if (window != null && oldMode != null) {
-            val adjustment = if (Build.VERSION.SDK_INT >= 30) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-                else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            window.setSoftInputMode((oldMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or adjustment)
+            window.setSoftInputMode((oldMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST.inv()) or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) lock()
+            if (event == Lifecycle.Event.ON_RESUME && entries != null && !editing &&
+                SystemClock.elapsedRealtime() - lastInput >= SecretVaultStore.SessionMillis
+            ) lock(VaultTimeoutMessage)
         }
         lifecycle.addObserver(observer)
         onDispose {
@@ -381,17 +403,56 @@ internal fun SecretVaultScreen(back: () -> Unit) {
         }
     }
 
-    fun copy(value: String, label: String) {
+    fun putOnClipboard(value: String) {
+        active()
         val clipboard = context.getSystemService(ClipboardManager::class.java)
         val clip = ClipData.newPlainText("Vault secret", value)
         clip.description.extras = PersistableBundle().apply {
             putBoolean("android.content.extra.IS_SENSITIVE", true)
         }
         clipboard.setPrimaryClip(clip)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            snackbar.currentSnackbarData?.dismiss()
-            scope.launch { snackbar.showSnackbar("$label copied", duration = SnackbarDuration.Short) }
+    }
+
+    fun showCopyFeedback(message: String, password: String?) {
+        copyFeedback?.cancel()
+        copyFeedback = scope.launch {
+            val result = snackbar.showSnackbar(
+                message,
+                actionLabel = password?.let { "Copy password" },
+                duration = SnackbarDuration.Short
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed && password != null) {
+                passwordOnReturn = null
+                putOnClipboard(password)
+            }
         }
+    }
+
+    fun copy(value: String, label: String, password: String?) {
+        putOnClipboard(value)
+        passwordOnReturn = password
+        copyFeedback?.cancel()
+        if (password != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            showCopyFeedback("$label copied", password)
+        }
+    }
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> copyFeedback?.cancel()
+                Lifecycle.Event.ON_RESUME -> {
+                    val password = passwordOnReturn
+                    passwordOnReturn = null
+                    if (password != null && entries != null &&
+                        SystemClock.elapsedRealtime() - lastInput < SecretVaultStore.SessionMillis
+                    ) showCopyFeedback("Password ready to copy", password)
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     fun returnFromPage() {
@@ -402,13 +463,27 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     BackHandler { if (!busy) returnFromPage() }
     val contents = entries
     val vaultHome = contents != null && !unlockOptions
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    var viewportBottom by remember { mutableIntStateOf(0) }
+    val windowBottom = if (Build.VERSION.SDK_INT >= 30)
+        context.findVaultActivity()?.windowManager?.currentWindowMetrics?.bounds?.bottom else null
+    val measuredIme = if (windowBottom != null && viewportBottom > 0 && imeBottom > 0)
+        (viewportBottom - (windowBottom - imeBottom)).coerceIn(0, imeBottom) else null
+    val safeInsets = WindowInsets.safeDrawing
+    val viewportInsets = if (measuredIme == null) safeInsets else
+        safeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+            .union(WindowInsets(left = 0, top = 0, right = 0, bottom = measuredIme))
     Box(Modifier.fillMaxSize().background(if (LocalHomeGlass.current) Color.Transparent else Paper)
-        .windowInsetsPadding(WindowInsets.safeDrawing)
-        .padding(bottom = if (vaultHome && !editing &&
-            WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0) 4.dp else 16.dp)
+        .onGloballyPositioned { coordinates ->
+            val bottom = coordinates.localToScreen(Offset(0f, coordinates.size.height.toFloat())).y
+            if (bottom.isFinite()) viewportBottom = bottom.roundToInt()
+        }
+        .windowInsetsPadding(viewportInsets)
+        .padding(bottom = if (vaultHome && !editing && imeBottom > 0) 4.dp else 16.dp)
         .vaultInteraction(::active)) {
         if (contents != null && !unlockOptions) {
-            VaultBrowser(contents, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
+            VaultBrowser(contents, browse, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
                 back = ::returnFromPage, lock = { lock() }, activity = ::active,
                 onEditing = { editing = it; active() },
                 toggleVisibility = {
@@ -422,6 +497,16 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                     }
                 }),
                 export = { chooseExport = true },
+                backup = {
+                    try {
+                        backupPicker.launch("Alive-Secrets-${System.currentTimeMillis()}.alivevault")
+                    } catch (_: ActivityNotFoundException) { backupMessage = "No document picker is available." }
+                },
+                restoreBackup = {
+                    try {
+                        restorePicker.launch(arrayOf("*/*"))
+                    } catch (_: ActivityNotFoundException) { backupMessage = "No document picker is available." }
+                },
                 openSite = { uri ->
                     val action = when (uri.scheme) {
                         "mailto" -> Intent.ACTION_SENDTO
@@ -568,6 +653,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                                 chooseExport = false
                                 val picker = if (format == VaultExportFormat.TEXT) textPicker else excelPicker
                                 try {
+                                    lock()
                                     picker.launch("Vault-${System.currentTimeMillis()}.${format.extension}")
                                 } catch (_: ActivityNotFoundException) {
                                     exportMessage = "No document picker is available. Your vault is unchanged."
@@ -610,12 +696,188 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                 }
             )
         }
+        backupTarget?.let { (uri, restoring) ->
+            androidx.compose.runtime.key(uri, restoring) {
+                VaultBackupDialog(restoring, activity = ::active, dismiss = { backupTarget = null }) { passphrase ->
+                    backupTarget = null
+                    runVault({
+                        try {
+                            Result.success(transferVaultBackup(appContext, uri, restoring, contents, passphrase))
+                        } catch (failure: Exception) {
+                            if (failure is CancellationException) throw failure
+                            Result.failure(failure)
+                        }
+                    }) { result ->
+                        val restored = result.getOrNull()
+                        backupMessage = when {
+                            result.isFailure && restoring -> "Could not restore the backup. Check the file and passphrase."
+                            result.isFailure -> "Could not save the backup. Choose another location."
+                            restored != null -> {
+                                restorePreview = restored
+                                null
+                            }
+                            else -> "Encrypted backup saved."
+                        }
+                    }
+                }
+            }
+        }
+        restorePreview?.let { incoming ->
+            VaultRestorePreview(contents, incoming, activity = ::active, dismiss = { restorePreview = null }) { pairIds, groupIds ->
+                val merged = mergeVaultBackup(contents, incoming, pairIds, groupIds)
+                val binCount = merged.pairs.count { restored -> restored.deletedAt != 0L && contents.pairs.none { it.id == restored.id } }
+                val restoredCount = merged.pairs.count { it.deletedAt == 0L } - contents.pairs.count { it.deletedAt == 0L }
+                restorePreview = null
+                persist(merged) {
+                    backupMessage = "Restored $restoredCount entries. Replaced ${pairIds.size} entries and ${groupIds.size} groups." +
+                        if (binCount > 0) " Added $binCount to the recycle bin." else ""
+                }
+            }
+        }
+        backupMessage?.let { message ->
+            ThreadAlertDialog(onDismissRequest = { backupMessage = null }, containerColor = Paper,
+                title = { Text("Vault backup", color = Ink) }, text = { BodyCaption(message) },
+                confirmButton = { TextButton(onClick = { backupMessage = null }) { Text("Close") } })
+        }
         exportMessage?.let { message ->
             ThreadAlertDialog(onDismissRequest = { exportMessage = null }, containerColor = Paper,
                 title = { Text("Vault export", color = Ink) }, text = { BodyCaption(message) },
                 confirmButton = { TextButton(onClick = { exportMessage = null }) { Text("Close") } })
         }
     }
+}
+
+private fun transferVaultBackup(
+    context: Context, uri: Uri, restoring: Boolean, contents: VaultContents,
+    passphrase: String
+): VaultContents? {
+    val resolver = context.contentResolver
+    if (!restoring) {
+        val encrypted = SecretVaultStore.createBackup(contents, passphrase)
+        checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
+        return null
+    }
+    val encrypted = checkNotNull(resolver.openInputStream(uri)).use { input ->
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= 32 * 1024 * 1024)
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    }
+    return SecretVaultStore.readBackup(encrypted, passphrase)
+}
+
+private fun mergeVaultBackup(
+    current: VaultContents, backup: VaultContents, replacePairs: Set<String>, replaceGroups: Set<String>
+): VaultContents {
+    val active = backup.pairs.filter { it.deletedAt == 0L }.associateBy { it.id }
+    val groups = backup.groups.associateBy { it.id }
+    val currentPairs = current.pairs.map { pair ->
+        val saved = active[pair.id]
+        when {
+            saved == null -> pair
+            pair.deletedAt != 0L || pair.id in replacePairs -> saved
+            else -> pair
+        }
+    }
+    return current.copy(
+        pairs = (currentPairs + backup.pairs.filter { it.deletedAt == 0L ||
+            System.currentTimeMillis() - it.deletedAt < SecretVaultStore.RetentionMillis }).distinctBy { it.id },
+        groups = (current.groups.map { if (it.id in replaceGroups) groups[it.id] ?: it else it } +
+            backup.groups).distinctBy { it.id },
+        tabOrder = (current.tabOrder + backup.tabOrder).distinct()
+    )
+}
+
+@Composable
+private fun VaultRestorePreview(
+    current: VaultContents, backup: VaultContents, activity: () -> Unit, dismiss: () -> Unit,
+    confirm: (Set<String>, Set<String>) -> Unit
+) {
+    val currentPairs = remember(current) { current.pairs.associateBy { it.id } }
+    val currentGroups = remember(current) { current.groups.associateBy { it.id } }
+    val activePairs = remember(backup) { backup.pairs.filter { it.deletedAt == 0L } }
+    val existingPairs = activePairs.filter { currentPairs[it.id]?.deletedAt == 0L }
+    val existingGroups = backup.groups.filter { it.id in currentGroups }
+    val newPairs = activePairs.count { it.id !in currentPairs }
+    val recovered = activePairs.size - existingPairs.size - newPairs
+    val newBin = backup.pairs.count { it.id !in currentPairs && it.deletedAt != 0L &&
+        System.currentTimeMillis() - it.deletedAt < SecretVaultStore.RetentionMillis }
+    var replacePairs by remember { mutableStateOf(emptySet<String>()) }
+    var replaceGroups by remember { mutableStateOf(emptySet<String>()) }
+    ThreadAlertDialog(
+        onDismissRequest = dismiss, containerColor = Paper,
+        title = { Text("Review backup restore", color = Ink) },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BodyCaption("$newPairs new entries · $recovered from recycle bin · ${backup.groups.size - existingGroups.size} new groups")
+                if (newBin > 0) BodyCaption("$newBin deleted entries will be added to the recycle bin.")
+                if (existingPairs.isNotEmpty() || existingGroups.isNotEmpty()) {
+                    BodyCaption("Choose what to replace. Unchecked items keep their current version.")
+                }
+                existingPairs.forEach { saved ->
+                    RestoreConflict("Entry", currentPairs.getValue(saved.id).name, saved.name, saved.id in replacePairs) {
+                        activity()
+                        replacePairs = if (it) replacePairs + saved.id else replacePairs - saved.id
+                    }
+                }
+                existingGroups.forEach { saved ->
+                    RestoreConflict("Group", currentGroups.getValue(saved.id).name, saved.name, saved.id in replaceGroups) {
+                        activity()
+                        replaceGroups = if (it) replaceGroups + saved.id else replaceGroups - saved.id
+                    }
+                }
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        confirmButton = {
+            TextButton(onClick = { confirm(replacePairs, replaceGroups) }) { Text("Restore") }
+        }
+    )
+}
+
+@Composable
+private fun RestoreConflict(kind: String, current: String, saved: String, selected: Boolean, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("$kind · $current", color = Ink)
+            if (saved != current) BodyCaption("In backup · $saved")
+        }
+        androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = change)
+    }
+}
+
+@Composable
+private fun VaultBackupDialog(restoring: Boolean, activity: () -> Unit, dismiss: () -> Unit, submit: (String) -> Unit) {
+    var passphrase by remember { mutableStateOf("") }
+    var confirmation by remember { mutableStateOf("") }
+    ThreadAlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Paper,
+        title = { Text(if (restoring) "Restore from backup" else "Back up Alive Secrets", color = Ink) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BodyCaption(if (restoring) "Adds missing entries and groups and recovers entries deleted since the backup. Existing entries keep their current values."
+                    else "Use a separate passphrase of at least 12 characters. You’ll need it to restore this file.")
+                VaultInput(passphrase, { passphrase = it; activity() }, "Backup passphrase", singleLine = true, secret = true)
+                if (!restoring) VaultInput(confirmation, { confirmation = it; activity() }, "Confirm passphrase",
+                    singleLine = true, secret = true)
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
+        confirmButton = {
+            TextButton(
+                enabled = if (restoring) passphrase.isNotBlank() else passphrase.length >= 12 &&
+                    passphrase.isNotBlank() && passphrase == confirmation,
+                onClick = { submit(passphrase) }
+            ) { Text(if (restoring) "Restore" else "Save backup") }
+        }
+    )
 }
 
 @Composable
