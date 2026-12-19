@@ -80,16 +80,7 @@ class VaultAutofillActivity : ComponentActivity() {
         }
         val knownApps = getSharedPreferences("vault_autofill_apps", MODE_PRIVATE)
         val previous = knownApps.getString(target.packageName, null)
-        if (previous != null && previous != identity) {
-            setContent {
-                AliveTasksTheme {
-                    AlertDialog(onDismissRequest = ::finish, title = { Text("App signature changed") },
-                        text = { Text("Alive Secrets blocked autofill for ${target.packageName}.") },
-                        confirmButton = { TextButton(onClick = ::finish) { Text("Close") } })
-                }
-            }
-            return
-        }
+        val signatureChanged = previous != null && previous != identity
         setContent {
             val theme by settings.themePreferenceFlow.collectAsState()
             AliveTasksTheme(themePreferenceString = theme) {
@@ -101,6 +92,8 @@ class VaultAutofillActivity : ComponentActivity() {
                 val image = rememberWallpaper(wallpaper.takeIf { glass })
                 val dark = if (glass) useDarkGlass(image, opacity, wallpaper != null || preset.dark)
                     else LocalDarkAppearance.current
+                val overlayFinish by settings.overlayGlassFinish.collectAsState()
+                val overlayOpacity by settings.overlayWallpaperOpacity.collectAsState()
                 val placement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
                 CompositionLocalProvider(
                     LocalHomeGlass provides glass, LocalGlassBackground provides preset,
@@ -108,6 +101,11 @@ class VaultAutofillActivity : ComponentActivity() {
                     LocalGlassWallpaper provides image, LocalWallpaperOpacity provides opacity,
                     LocalGlassWallpaperSelected provides (glass && wallpaper != null),
                     LocalWallpaperPlacement provides placement,
+                    LocalOverlayGlassFinish provides overlayFinish,
+                    LocalOverlayWallpaperOpacity provides overlayOpacity,
+                    LocalOverlayFrostedWallpaper provides rememberFrostedWallpaper(
+                        image.takeIf { overlayOpacity > 0f }, overlayFinish
+                    ),
                     LocalFrostedWallpaper provides rememberFrostedWallpaper(image, finishLevel)
                 ) {
                     ThreadTheme({}) {
@@ -115,7 +113,14 @@ class VaultAutofillActivity : ComponentActivity() {
                             HomeWallpaper(image, glass)
                             Column(Modifier.vaultViewportPadding(compactWithKeyboard = true).widthIn(max = 600.dp)
                                 .fillMaxSize().padding(horizontal = 20.dp).padding(top = 8.dp)) {
-                                AutofillPicker(target, ::finish) { values ->
+                                if (signatureChanged) {
+                                    ThreadAlertDialog(
+                                        onDismissRequest = ::finish,
+                                        title = { Text("App signature changed") },
+                                        text = { Text("Alive Secrets blocked autofill for ${target.packageName}.") },
+                                        confirmButton = { TextButton(onClick = ::finish) { Text("Close") } }
+                                    )
+                                } else AutofillPicker(target, ::finish) { values ->
                                     if (signingIdentity(target.packageName) != identity) {
                                         finish()
                                     } else {

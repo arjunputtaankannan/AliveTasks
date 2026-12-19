@@ -347,13 +347,14 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
             }
         } else advance(step)
     }
-    val glass = LocalHomeGlass.current
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = if (glass) Color.Transparent else Paper,
+    val trayShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ModalBottomSheet(onDismissRequest = dismiss, containerColor = overlayContainerColor(Paper),
+        shape = trayShape, contentColor = Ink,
         // Keep the expanded month tray anchored at one height while paging through months.
         modifier = Modifier.statusBarsPadding().then(if (monthly) Modifier.fillMaxHeight() else Modifier),
         dragHandle = null,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier).threadGlassOverlay(28.dp, Paper)) {
+        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier).threadGlassOverlay(28.dp, Paper, trayShape)) {
         Box(Modifier.fillMaxWidth().calendarSwipes(detailSwipe), contentAlignment = Alignment.Center) {
             BottomSheetDefaults.DragHandle()
         }
@@ -925,12 +926,11 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             rows.sumOf { focusedMinutes(it.task.id).coerceIn(0, estimates[it.task.id] ?: 0) }
         )
     }.filter { it.minutes > 0 }
-    val glass = LocalHomeGlass.current
-    val sheetColor = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Tile else Color(0xfff5f8fb)
+    val trayShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.statusBarsPadding(),
-        dragHandle = null, containerColor = if (glass) Color.Transparent else sheetColor) {
-        Column(Modifier.fillMaxWidth().threadGlassOverlay(28.dp, sheetColor).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
+        dragHandle = null, shape = trayShape, containerColor = overlayContainerColor(Tile), contentColor = Ink) {
+        Column(Modifier.fillMaxWidth().threadGlassOverlay(28.dp, Tile, trayShape).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(if (moving) "Choose a task to move" else "Time budget",
                     Modifier.weight(1f), color = Ink, fontSize = 25.sp)

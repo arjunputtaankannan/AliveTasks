@@ -24,10 +24,10 @@ internal fun ThreadAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     radius: Dp = 28.dp,
-    containerColor: Color = AlertDialogDefaults.containerColor,
-    titleContentColor: Color = AlertDialogDefaults.titleContentColor,
-    textContentColor: Color = AlertDialogDefaults.textContentColor,
-    tonalElevation: Dp = AlertDialogDefaults.TonalElevation
+    containerColor: Color = Tile,
+    titleContentColor: Color = Ink,
+    textContentColor: Color = Muted,
+    tonalElevation: Dp = 0.dp
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
@@ -41,8 +41,8 @@ internal fun ThreadAlertDialog(
 internal fun ThreadDropdownMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
-    containerColor: Color = MenuDefaults.containerColor,
-    radius: Dp = 4.dp,
+    containerColor: Color = Tile,
+    radius: Dp = HomeControlRadius,
     properties: PopupProperties = PopupProperties(focusable = true),
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset.Zero,
@@ -55,7 +55,7 @@ internal fun ThreadDropdownMenu(
         offset = offset,
         shape = RoundedCornerShape(radius), properties = properties,
         containerColor = overlayContainerColor(containerColor),
-        tonalElevation = if (glass) 0.dp else MenuDefaults.TonalElevation,
+        tonalElevation = 0.dp,
         shadowElevation = if (glass) 0.dp else MenuDefaults.ShadowElevation,
         content = content
     )
