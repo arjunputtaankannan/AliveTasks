@@ -26,7 +26,12 @@ import java.time.format.DateTimeFormatter
 import java.time.LocalTime
 import java.time.YearMonth
 
-private data class DatePickerRequest(val initialDate: LocalDate, val onPicked: (LocalDate) -> Unit, val markedDays: Set<LocalDate> = emptySet())
+private data class DatePickerRequest(
+    val initialDate: LocalDate,
+    val onPicked: (LocalDate) -> Unit,
+    val markedDays: Set<LocalDate> = emptySet(),
+    val jumpToToday: Boolean = false
+)
 
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
 
@@ -75,7 +80,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     }
     val openMarkedPicker = remember {
         { date: LocalDate, markedDays: Set<LocalDate>, onPicked: (LocalDate) -> Unit ->
-            request = DatePickerRequest(date, onPicked, markedDays)
+            request = DatePickerRequest(date, onPicked, markedDays, jumpToToday = true)
         }
     }
     CompositionLocalProvider(
@@ -222,9 +227,14 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
                                                 .glassAwareButtonBackground(16.dp, if (activeQuickChoice) ActionFill else Tile, emphasized = activeQuickChoice)
                                                 .appHapticClickable {
-                                                    selectedDate = date
-                                                    visibleMonth = java.time.YearMonth.from(date)
-                                                    dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
+                                                    if (active.jumpToToday && date == today) {
+                                                        request = null
+                                                        active.onPicked(today)
+                                                    } else {
+                                                        selectedDate = date
+                                                        visibleMonth = java.time.YearMonth.from(date)
+                                                        dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
+                                                    }
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {

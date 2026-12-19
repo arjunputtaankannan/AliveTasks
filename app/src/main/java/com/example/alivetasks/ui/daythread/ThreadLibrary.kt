@@ -263,7 +263,7 @@ internal fun LibraryQuickPanel(
 }
 
 @Composable
-private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
+private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
     var wallpaperError by remember { mutableStateOf(false) }
@@ -366,6 +366,15 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         SettingsGroup("App preferences", Icons.Outlined.Tune) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button, onClick = openQuotes),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Quotes", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                Icon(Icons.Outlined.ArrowOutward, contentDescription = null, tint = Muted)
+            }
             val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
             val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
             SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
@@ -394,7 +403,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 }
 
 @Composable
-private fun settingsSwitchColors(): SwitchColors = appSwitchColors(if (LocalDarkAppearance.current) {
+internal fun settingsSwitchColors(): SwitchColors = appSwitchColors(if (LocalDarkAppearance.current) {
     SwitchDefaults.colors(
         checkedThumbColor = Color.White,
         checkedTrackColor = ActionNavy,
@@ -1356,7 +1365,7 @@ internal fun TaskViewMenuOption(label: String, selected: Boolean = false, detail
     )
 }
 
-private fun Task.isScheduledOn(date: String): Boolean =
+internal fun Task.isScheduledOn(date: String): Boolean =
     dueStartDate?.takeIf(String::isNotBlank)?.let { it <= date && date <= (dueEndDate ?: it) } == true
 
 internal fun Task.isOverdueOn(date: String): Boolean =
@@ -1456,7 +1465,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     scheduleActions?.invoke()
                 }
                 if (!isDone && !archived) {
-                    TaskFocusButton(iconOnlyFocus, focus)
+                    TaskFocusButton(iconOnlyFocus, focus = focus)
                 }
                 if (archived) {
                     Box(
@@ -1504,7 +1513,7 @@ internal fun taskFocusLabelCrowdsActions(
 }
 
 @Composable
-internal fun TaskFocusButton(iconOnly: Boolean, focus: () -> Unit) {
+internal fun TaskFocusButton(iconOnly: Boolean, label: String = "Focus", focus: () -> Unit) {
     val radius = HomeControlRadius
     Box(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -1519,9 +1528,9 @@ internal fun TaskFocusButton(iconOnly: Boolean, focus: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 TaskFocusPlayIcon(
-                    modifier = if (iconOnly) Modifier.semantics { contentDescription = "Focus" } else Modifier
+                    modifier = if (iconOnly) Modifier.semantics { contentDescription = label } else Modifier
                 )
-                if (!iconOnly) Text("Focus", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                if (!iconOnly) Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
             }
         }
     }
@@ -1853,7 +1862,7 @@ private fun DetailOptionsMenu(
 
 @Composable
 internal fun TaskDetailPage(
-    entry: TaskWithRelatedNames?, tasks: List<TaskWithRelatedNames>, notes: NotesFeedState,
+    entry: TaskWithRelatedNames?, essentialId: String?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel,
     visit: (String) -> Unit, back: () -> Unit, complete: (TaskWithRelatedNames) -> Unit,
     scroll: LazyListState, feedbackHost: SnackbarHostState
@@ -1876,7 +1885,7 @@ internal fun TaskDetailPage(
         }
     }) {
         item {
-            if (entry != null) TaskDetailScreen(entry, tasks, notes, today, plan, vm, visit, linked)
+            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked)
             else BodyCaption("Task unavailable")
         }
     }
@@ -1936,19 +1945,10 @@ private fun TaskDetailHeader(
 
 @Composable
 private fun TaskDetailScreen(
-    item: TaskWithRelatedNames, tasks: List<TaskWithRelatedNames>, notes: NotesFeedState,
+    item: TaskWithRelatedNames, essentialId: String?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>
 ) {
     val task = item.task
-    val order = plan.order
-    val essentialId = remember(tasks, order, today) {
-        val date = today.toString()
-        tasks.asSequence().filter { candidate ->
-            candidate.task.status != "Done" && candidate.task.dueStartDate?.let { start ->
-                start <= date && date <= (candidate.task.dueEndDate ?: start)
-            } == true
-        }.minWithOrNull(dayTaskOrder(order))?.task?.id
-    }
     val isEssential = essentialId == task.id
     val use24HourTime = LocalUse24HourTime.current
     val statusLabel = if (task.deletedAt != null) "Archived · ${task.status}" else task.status
@@ -2397,7 +2397,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 }
             }
         }
-        "Settings" -> item { AppSettingsScreen(vm, back) }
+        "Settings" -> item { AppSettingsScreen(vm, back) { visit("Quotes") } }
         "Search" -> item { ThreadSearch(tasks, projects, notes, habits, dailyRitualsEnabled, visit) }
         "Habits" -> item {
             val backLabel = if (previousRoute == "Library") "← LIBRARY" else "← DAY THREAD"

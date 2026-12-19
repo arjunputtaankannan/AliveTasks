@@ -203,6 +203,7 @@ internal fun DoneTrailEntry(
     open: () -> Unit,
     project: () -> Unit,
     notes: () -> Unit,
+    essential: Boolean,
     toggle: () -> Unit
 ) {
     val task = entry.task
@@ -210,7 +211,7 @@ internal fun DoneTrailEntry(
         priority = { PriorityText(task.priority) },
         schedule = {
             Spacer(Modifier.weight(1f))
-            Caption(listOfNotNull(time, estimate?.let { "${it}m" }).joinToString(" · "))
+            Caption(listOfNotNull("ESSENTIAL".takeIf { essential }, time, estimate?.let { "${it}m" }).joinToString(" · "))
         },
         links = { TaskLinks(entry, hasNote, project, notes, showAddActions = false) }
     )
@@ -393,6 +394,7 @@ internal fun ThreadRow(
     railStartsAtDot: Boolean,
     focusElapsed: String?,
     focusPaused: Boolean,
+    essential: Boolean,
     scheduleAction: (@Composable () -> Unit)?
 ) {
     val task = item.task
@@ -405,6 +407,7 @@ internal fun ThreadRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (done) PriorityText(task.priority)
                 else HomePriorityDropdown(task.priority, onPriorityChange)
+                if (essential) Caption("TODAY\u2019S ESSENTIAL")
                 if (focusElapsed != null) {
                     Spacer(Modifier.weight(1f))
                     Caption(if (focusPaused) "PAUSED · $focusElapsed" else "IN PROGRESS · $focusElapsed")
@@ -432,7 +435,8 @@ internal fun ThreadRow(
                 if (focusElapsed != null) {
                     TaskQueueAction(if (focusPaused) "Resume" else "Pause", onClick = focus)
                 } else if (!done) {
-                    TaskFocusButton(iconOnly = iconOnlyFocus, focus = focus)
+                    TaskFocusButton(iconOnly = iconOnlyFocus && !essential, focus = focus,
+                        label = if (essential) "Start" else "Focus")
                 }
                 TaskCompletionCheckbox(task, onToggle = toggle)
             }
@@ -440,8 +444,6 @@ internal fun ThreadRow(
         }
     }
 }
-
-internal data class BudgetAllocation(val minutes: Int, val color: Color, val focusedMinutes: Int = 0)
 
 @Composable
 internal fun Meter(done: Int, total: Int, track: Color = Tile) {
@@ -456,41 +458,30 @@ internal fun Meter(done: Int, total: Int, track: Color = Tile) {
 internal fun CapacityStrip(
     plannedMinutes: Int,
     capacityMinutes: Int,
-    allocations: List<BudgetAllocation> = emptyList(),
+    completedMinutes: Int,
     allocationTray: Boolean = false
 ) {
-    val slots = ((maxOf(plannedMinutes, capacityMinutes) + 4) / 5).coerceIn(1, if (allocationTray) Int.MAX_VALUE else 72)
-    val hasFocusProgress = allocations.any { it.focusedMinutes > 0 }
-    val allocationEnds = allocations.runningFold(0) { total, allocation -> total + allocation.minutes }
-    val overCapacity = MaterialTheme.colorScheme.error
-    val accentColor = Accent
-    val tileColor = if (allocationTray && com.example.alivetasks.ui.theme.LocalDarkAppearance.current) FBorder else Tile
-    Canvas(Modifier.fillMaxWidth().height(if (allocationTray) 28.dp else 12.dp)) {
-        val gap = minOf(2.dp.toPx(), size.width / slots / 4)
+    val span = maxOf(plannedMinutes, capacityMinutes)
+    val minutesPerSlot = 5
+    val slots = ((span + minutesPerSlot - 1) / minutesPerSlot).coerceAtLeast(1)
+    val overCapacity = RailRed
+    val completedColor = focusEnergyColor("Light")
+    val plannedColor = Accent
+    val availableColor = Ink.copy(alpha = .18f)
+    Canvas(Modifier.fillMaxWidth().height(if (allocationTray) 28.dp else 6.dp)) {
+        val slotWidth = size.width / slots
+        val gap = minOf(2.dp.toPx(), maxOf(1f, slotWidth / 4), slotWidth / 2)
         val width = (size.width - gap * (slots - 1)) / slots
         repeat(slots) { index ->
-            val start = index * 5
+            val start = index * minutesPerSlot
             val color = when {
                 start >= capacityMinutes && start < plannedMinutes -> overCapacity
-                start < plannedMinutes && allocations.isNotEmpty() -> {
-                    val allocationIndex = allocationEnds.indexOfFirst { start < it }.coerceAtLeast(1) - 1
-                    allocations.getOrNull(allocationIndex)?.let { allocation ->
-                        val allocationStart = allocationEnds.getOrNull(allocationIndex) ?: 0
-                        if (!hasFocusProgress || start < allocationStart + allocation.focusedMinutes) allocation.color
-                        else allocation.color.copy(alpha = .34f)
-                    } ?: accentColor
-                }
-                start < plannedMinutes -> accentColor
-                else -> tileColor
+                start < completedMinutes -> completedColor
+                start < plannedMinutes -> plannedColor
+                else -> availableColor
             }
             val left = index * (width + gap)
             drawRect(color, androidx.compose.ui.geometry.Offset(left, 0f), androidx.compose.ui.geometry.Size(width, size.height))
-        }
-        if (capacityMinutes > 0 && capacityMinutes < maxOf(plannedMinutes, capacityMinutes)) {
-            val boundary = (capacityMinutes / 5).coerceIn(0, slots)
-            val x = boundary * (width + gap) - gap / 2
-            drawRect(overCapacity, androidx.compose.ui.geometry.Offset(x.coerceAtLeast(0f), 0f),
-                androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height))
         }
     }
 }

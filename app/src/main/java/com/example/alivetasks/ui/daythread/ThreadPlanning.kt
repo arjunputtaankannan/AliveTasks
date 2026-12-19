@@ -825,7 +825,7 @@ private fun focusTime(millis: Long): String = "%02d:%02d".format(millis / 60_000
 private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" -> 45; else -> 20 }
 
 @Composable
-private fun focusEnergyColor(energy: String): Color {
+internal fun focusEnergyColor(energy: String): Color {
     val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     return when (energy) {
         "Light" -> if (dark) Color(0xff80d3c1) else Color(0xff25816f)
@@ -893,131 +893,123 @@ private fun FocusDuration(minutes: Int, edit: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
+internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                           readOnly: Boolean, focusedMinutes: (String) -> Int,
-                          move: (TaskWithRelatedNames) -> Unit, dismiss: () -> Unit) {
-    val feedback = LocalThreadFeedback.current
-    var capacity by rememberSaveable(plan.date) { mutableIntStateOf(plan.capacity) }
-    var changes by rememberSaveable(plan.date) { mutableStateOf(hashMapOf<String, Int>()) }
-    val estimates = tasks.associate { row ->
-        row.task.id to (changes[row.task.id] ?: plan.estimateFor(row.task))
-    }
+                          move: (TaskWithRelatedNames, LocalDate) -> Unit) {
+    val chooseDate = LocalThemedDatePicker.current
+    val capacity = plan.capacity
+    val estimates = tasks.associate { row -> row.task.id to plan.estimateFor(row.task) }
     val planned = estimates.values.filterNotNull().sum()
     val over = planned > capacity
     val (doneTasks, openTasks) = tasks.partition { it.task.status == "Done" }
     val unestimated = openTasks.count { estimates[it.task.id] == null }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingMove by rememberSaveable { mutableStateOf(false) }
-    fun save() {
-        plan.limit(capacity)
-        openTasks.forEach { row ->
-            changes[row.task.id]?.let { plan.setEstimate(row.task, it) }
-        }
-    }
     val moving = !readOnly && choosingMove && over
-    val groups = tasks.groupBy { it.projectName ?: "Personal" }
-    val allocations = groups.values.map { rows ->
-        val tint = rows.first().projectColor?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: RailPlum
-        BudgetAllocation(
-            rows.sumOf { estimates[it.task.id] ?: 0 },
-            tint,
-            rows.sumOf { focusedMinutes(it.task.id).coerceIn(0, estimates[it.task.id] ?: 0) }
-        )
-    }.filter { it.minutes > 0 }
-    val trayShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = Modifier.statusBarsPadding(),
-        dragHandle = null, shape = trayShape, containerColor = overlayContainerColor(Tile), contentColor = Ink) {
-        Column(Modifier.fillMaxWidth().threadGlassOverlay(28.dp, Tile, trayShape).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (moving) "Choose a task to move" else "Time budget",
-                    Modifier.weight(1f), color = Ink, fontSize = 25.sp)
-                Text("×", Modifier.appHapticClickable(onClickLabel = "Close", onClick = dismiss).padding(8.dp), color = Muted, fontSize = 22.sp)
-            }
-            Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
-            Spacer(Modifier.height(16.dp))
-            Caption(if (over) "OVER CAPACITY" else "BUDGET NOT ALLOCATED")
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(abs(capacity - planned).toString(), color = if (over) RailRed else Accent, fontSize = 64.sp, lineHeight = 72.sp)
-                Text(" min", color = Muted, fontSize = 22.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            CapacityStrip(planned, capacity, allocations, allocationTray = true)
-            val focusWithinEstimates = allocations.sumOf { it.focusedMinutes }
-            if (focusWithinEstimates > 0) Caption("${focusWithinEstimates}m focused within estimates", Modifier.padding(top = 4.dp))
-            Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Caption("${planned}m estimated")
-                Spacer(Modifier.weight(1f))
-                if (readOnly) Caption("${capacity}m capacity")
-                else Text("${capacity}m capacity · Edit ↗", Modifier.clip(RoundedCornerShape(HomeControlRadius))
-                    .appHapticClickable(role = Role.Button) { editing = "capacity" }.padding(vertical = 8.dp),
-                    color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-            }
-            if (!moving && unestimated > 0) {
-                BodyCaption(
-                    "$unestimated open ${if (unestimated == 1) "task has" else "tasks have"} no estimate. Only estimated work counts toward the budget.",
-                    Modifier.padding(bottom = 8.dp)
-                )
-            }
-            if (!moving && openTasks.isNotEmpty()) {
-                Caption("OPEN · ${openTasks.size}" + if (readOnly) " · READ ONLY" else "", Modifier.padding(top = 8.dp))
-            }
-            openTasks.forEach { row ->
-                val rowAction = if (!readOnly) Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button) {
-                    if (moving) { save(); dismiss(); move(row) } else editing = row.task.id
-                } else Modifier
-                Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
-                    Spacer(Modifier.width(8.dp))
-                    val minutes = estimates[row.task.id]?.let { "${it}m" }
-                    val label = when {
-                        moving -> "Move ↗"
-                        readOnly -> minutes ?: "No estimate"
-                        else -> "${minutes ?: "Set estimate"} ⌄"
+    val completedMinutes = doneTasks.sumOf { estimates[it.task.id] ?: 0 }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        DayThreadHeading("Time budget")
+        ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
+                Spacer(Modifier.height(16.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Caption(if (over) "OVER CAPACITY" else "BUDGET NOT ALLOCATED")
+                        val balance = abs(capacity - planned).toString()
+                        Text("$balance min", color = if (over) RailRed else Accent,
+                            fontSize = if (balance.length > 3) 40.sp else 50.sp, lineHeight = 56.sp)
                     }
-                    Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        BudgetLegendItem("Done", focusEnergyColor("Light"))
+                        BudgetLegendItem("Planned", Accent)
+                        BudgetLegendItem("Available", Ink.copy(alpha = .18f))
+                        BudgetLegendItem("Over budget", RailRed)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                CapacityStrip(planned, capacity, completedMinutes, allocationTray = true)
+                val focusWithinEstimates = tasks.sumOf { row ->
+                    focusedMinutes(row.task.id).coerceIn(0, estimates[row.task.id] ?: 0)
+                }
+                if (focusWithinEstimates > 0) Caption("${focusWithinEstimates}m focused within estimates", Modifier.padding(top = 4.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Caption("${planned}m estimated")
+                    Spacer(Modifier.weight(1f))
+                    if (readOnly) Caption("${capacity}m capacity")
+                    else Text("${capacity}m capacity · Edit ↗", Modifier.clip(RoundedCornerShape(HomeControlRadius))
+                        .appHapticClickable(role = Role.Button) { editing = "capacity" }.padding(vertical = 8.dp),
+                        color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                }
+            }
+        }
+        if (!readOnly && over && openTasks.isNotEmpty()) {
+            if (moving) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Choose a task to move", Modifier.weight(1f), color = Ink,
+                        style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { choosingMove = false }) { Text("Cancel") }
+                }
+                BodyCaption("Pick a task, then choose its new date.")
+            } else {
+                FPrimaryButton("Move a task") { choosingMove = true }
+            }
+        }
+        if (!moving && unestimated > 0) {
+            BodyCaption(
+                "$unestimated open ${if (unestimated == 1) "task has" else "tasks have"} no estimate. Only estimated work counts toward the budget.",
+                Modifier.padding(bottom = 8.dp)
+            )
+        }
+        if (!moving && openTasks.isNotEmpty()) {
+            Caption("OPEN · ${openTasks.size}" + if (readOnly) " · READ ONLY" else "", Modifier.padding(top = 8.dp))
+        }
+        openTasks.forEach { row ->
+            val rowAction = if (!readOnly) Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button) {
+                if (moving) {
+                    chooseDate(plan.date) { date ->
+                        if (date != plan.date) move(row, date)
+                    }
+                } else editing = row.task.id
+            } else Modifier
+            Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                Spacer(Modifier.width(8.dp))
+                val minutes = estimates[row.task.id]?.let { "${it}m" }
+                val label = when {
+                    moving -> "Move ↗"
+                    readOnly -> minutes ?: "No estimate"
+                    else -> "${minutes ?: "Set estimate"} ⌄"
+                }
+                Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+            }
+            HorizontalDivider(color = compactListDividerColor())
+        }
+        if (!moving && doneTasks.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Caption("DONE · ${doneTasks.size} · READ ONLY")
+            BodyCaption("Estimates for completed tasks count toward your budget.", Modifier.padding(top = 4.dp))
+            doneTasks.forEach { row ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    CompletionTick(Muted)
+                    Text(row.task.taskName, Modifier.weight(1f), color = Muted, fontSize = 14.sp)
+                    Text(estimates[row.task.id]?.let { "${it}m" } ?: "No estimate",
+                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 }
                 HorizontalDivider(color = compactListDividerColor())
             }
-            if (!moving && doneTasks.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                Caption("DONE · ${doneTasks.size} · READ ONLY")
-                BodyCaption("Estimates for completed tasks count toward your budget.", Modifier.padding(top = 4.dp))
-                doneTasks.forEach { row ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CompletionTick(Muted)
-                        Text(row.task.taskName, Modifier.weight(1f), color = Muted, fontSize = 14.sp)
-                        Text(estimates[row.task.id]?.let { "${it}m" } ?: "No estimate",
-                            color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
-                    }
-                    HorizontalDivider(color = compactListDividerColor())
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            val breakdown = groups.mapNotNull { (name, rows) -> rows.sumOf { estimates[it.task.id] ?: 0 }.takeIf { it > 0 }?.let { "$name ${it}m" } }
-            Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it." +
-                    if (readOnly) "" else " Shorten estimates or move a task."
-                else "Each bar = 5 minutes." + if (breakdown.isEmpty()) "" else " " + breakdown.joinToString(" · ") + ".",
-                color = if (over) RailRed else Muted, fontSize = 11.sp, lineHeight = 15.sp)
-            Spacer(Modifier.height(16.dp))
-            val canMove = !readOnly && over && openTasks.isNotEmpty()
-            if (canMove) {
-                Command(if (moving) "Back to allocation" else "Choose a task to move") {
-                    choosingMove = !choosingMove
-                }
-                Spacer(Modifier.height(8.dp))
-            }
-            if (!readOnly && !moving) FPrimaryButton("Save allocation") {
-                save()
-                dismiss()
-                feedback("Allocation saved")
-            }
         }
+        Spacer(Modifier.height(16.dp))
+        Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it." +
+                if (readOnly) "" else " Shorten estimates or move a task."
+            else "Each bar = 5 minutes.",
+            color = if (over) RailRed else Muted, fontSize = 11.sp, lineHeight = 15.sp)
+        Spacer(Modifier.height(16.dp))
     }
     editing?.takeUnless { readOnly }?.let { key ->
         EstimateMinutesDialog(
@@ -1025,10 +1017,18 @@ internal fun PlanningSheet(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             title = if (key == "capacity") "Edit capacity" else "Task estimate",
             dismiss = { editing = null }
         ) { minutes ->
-            if (key == "capacity") capacity = minutes
-            else changes = HashMap(changes).apply { put(key, minutes) }
+            if (key == "capacity") plan.limit(minutes)
+            else openTasks.firstOrNull { it.task.id == key }?.let { plan.setEstimate(it.task, minutes) }
             editing = null
         }
+    }
+}
+
+@Composable
+private fun BudgetLegendItem(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(width = 5.dp, height = 14.dp).background(color))
+        BodyCaption(label)
     }
 }
 

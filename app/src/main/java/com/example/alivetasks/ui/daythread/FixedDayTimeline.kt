@@ -67,6 +67,7 @@ internal fun FixedDayTimeline(
     expanded: Boolean,
     day: LocalDate,
     canPlan: Boolean,
+    essentialId: String?,
     dayStartHour: Int,
     dayEndHour: Int,
     drag: DayTaskDrag,
@@ -210,6 +211,7 @@ internal fun FixedDayTimeline(
                         CalendarTaskBlock(
                             task, event.range, blockHeight,
                             open = { onOpen(task) },
+                            essential = task.id == essentialId,
                             focus = if (canPlan) ({ onFocus(task) }) else null,
                             complete = { onComplete(entry) }
                         )
@@ -266,7 +268,7 @@ internal fun FixedDayTimeline(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, essential: Boolean, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     val done = task.status == "Done"
     val compact = blockHeight < 40.dp
@@ -303,13 +305,14 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx
             if (!done && focus != null) {
                 Box(
                     Modifier.width(32.dp).fillMaxHeight().clip(RoundedCornerShape(HomeControlRadius))
-                        .semantics { contentDescription = "Focus on ${task.taskName}" }
+                        .semantics { contentDescription = if (essential) "Start ${task.taskName}" else "Focus on ${task.taskName}" }
                         .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = focus),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
                         contentAlignment = Alignment.Center) {
-                        TaskFocusPlayIcon()
+                        if (essential) Text("Start", color = Ink, fontSize = 10.sp)
+                        else TaskFocusPlayIcon()
                     }
                 }
             }
