@@ -33,6 +33,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
@@ -504,7 +505,7 @@ internal fun DayThreadScreen(
         }
         val showCaptureButton = kind == "Day thread"
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
-        val backdrop = if (kind == "Day thread" && (glassTheme || image != null)) rememberGraphicsLayer() else null
+        val backdrop = if ((kind == "Day thread" || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
         Box(Modifier.fillMaxSize()) {
         val recordBackdrop = if (backdrop == null) Modifier else Modifier.drawWithContent {
             backdrop.record { this@drawWithContent.drawContent() }
@@ -522,8 +523,12 @@ internal fun DayThreadScreen(
                 else -> taskFilters
             }
             val scroll = if (kind == "Day thread") dayState else rememberLazyListState()
-            val showCollectionTabs = isCollection && !collectionSelection.active
-            val tabsSpace = if (showCollectionTabs) 56.dp else 0.dp
+            val collectionControlsPinned by remember(scroll) {
+                derivedStateOf {
+                    scroll.layoutInfo.visibleItemsInfo.any { it.key == "collection-controls" && it.offset <= 0 }
+                }
+            }
+            val tabsSpace = 0.dp
             val pendingIds = remember(pending) { pending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: pending
@@ -610,7 +615,64 @@ internal fun DayThreadScreen(
                 LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
                     mainViewModel, visit, back, noteAccess, scroll, feedbackHost)
             } else if (kind == "Secret vault") SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
-                LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().clipToBounds()) {
+                            val homeDatePicker: @Composable () -> Unit = {
+                                    val headerRadius = HomeControlRadius
+                                    val headerChipShape = RoundedCornerShape(headerRadius)
+                                    Row(
+                                        Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
+                                            .appHapticClickable {
+                                                val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                                                    val task = entry.task
+                                                    if (task.status != "Done") return@mapNotNullTo null
+                                                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
+                                                        java.time.Instant.ofEpochMilli(it)
+                                                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                                    } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                                }
+                                                if (completed.isNotEmpty()) markedDays.add(selectedDay)
+                                                openMarkedDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        val dayLabel = when (selectedDay) {
+                                            today -> "Today"
+                                            today.minusDays(1) -> "Yesterday"
+                                            today.plusDays(1) -> "Tomorrow"
+                                            else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
+                                        }
+                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+                                        Text("$dayLabel, $dateLabel".uppercase(),
+                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
+                                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                                    }
+                            }
+                            val dateAndLibrary: @Composable () -> Unit = {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    homeDatePicker()
+                                    Spacer(Modifier.weight(1f))
+                                    LibraryTrigger(
+                                        onClick = null,
+                                        modifier = Modifier.onGloballyPositioned {
+                                            libraryTriggerTopPx = it.positionInRoot().y
+                                        }
+                                    )
+                                }
+                            }
+                    if (kind == "Day thread") {
+                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
+                            .padding(start = 26.dp, end = 26.dp, top = 14.dp)) { dateAndLibrary() }
+                    }
+                    if (isCollection && !collectionSelection.active) {
+                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
+                            .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
+                            CollectionTopControls(kind, filters, tasks, deletedTasks, projects + archived,
+                                notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel, hasDock, back)
+                        }
+                    }
+                                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .onGloballyPositioned { drag.viewport = it.boundsInRoot() }
                     .then(dateSwipe)
                     .then(if (kind.startsWith("Create")) Modifier.imePadding() else Modifier),
@@ -679,56 +741,6 @@ internal fun DayThreadScreen(
                                 else -> DayHeadingState.Fresh
                             }
                             val heading = rotatingDayHeading(headingState, selectedDay)
-                            val homeDatePicker: @Composable () -> Unit = {
-                                    val headerRadius = HomeControlRadius
-                                    val headerChipShape = RoundedCornerShape(headerRadius)
-                                    Row(
-                                        Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
-                                            .appHapticClickable {
-                                                val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
-                                                    val task = entry.task
-                                                    if (task.status != "Done") return@mapNotNullTo null
-                                                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
-                                                        java.time.Instant.ofEpochMilli(it)
-                                                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                                    } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                                                }
-                                                if (completed.isNotEmpty()) markedDays.add(selectedDay)
-                                                openMarkedDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        val dayLabel = when (selectedDay) {
-                                            today -> "Today"
-                                            today.minusDays(1) -> "Yesterday"
-                                            today.plusDays(1) -> "Tomorrow"
-                                            else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
-                                        }
-                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-                                        Text("$dayLabel, $dateLabel".uppercase(),
-                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
-                                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
-                                    }
-                            }
-                            val dateAndLibrary: @Composable () -> Unit = {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    homeDatePicker()
-                                    Spacer(Modifier.weight(1f))
-                                    LibraryTrigger(
-                                        onClick = null,
-                                        modifier = Modifier.onGloballyPositioned {
-                                            libraryTriggerTopPx = it.positionInRoot().y
-                                        }
-                                    )
-                                }
-                            }
-                            stickyHeader(key = "home-date-row") {
-                                Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
-                                    dateAndLibrary()
-                                }
-                            }
                             item {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
@@ -839,7 +851,6 @@ internal fun DayThreadScreen(
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
                                 Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
-                                    if (toolbarPinned) dateAndLibrary()
                                     val showPlan = !allComplete || isPast
                                     val toolbarPadding = if (showPlan || isPast) 8.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (toolbarPinned) 0.dp else toolbarPadding)) {
@@ -1067,17 +1078,13 @@ internal fun DayThreadScreen(
                             toggle, complete,
                             stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, hasFloatingNav = hasDock,
-                            collectionSelection = collectionSelection, applySelection = applySelection)
+                            collectionSelection = collectionSelection, applySelection = applySelection,
+                            onCollectionChanged = {
+                                if (collectionControlsPinned) scroll.requestScrollToItem(1)
+                            },
+                            pinnedBackground = { Modifier.homeBackdrop(backdrop) })
                     }
                 }
-                if (kind == "Day thread") {
-                    Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).homeBackdrop(backdrop))
-                }
-                if (showCollectionTabs) {
-                    Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(horizontal = 24.dp).padding(bottom = if (hasDock) 80.dp else 16.dp)) {
-                        CollectionTabs(kind, filters) { scroll.requestScrollToItem(0) }
-                    }
                 }
                 if (!hasDock && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && !libraryPanelOpen && drag.active == null) {
                     ThreadGlassPanel(

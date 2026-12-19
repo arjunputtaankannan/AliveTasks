@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -701,6 +702,21 @@ private fun sliderGlassHighlight(tint: Color) = androidx.compose.ui.graphics.Bru
     1f to Color.White.copy(alpha = .23f)
 )
 
+@Composable
+internal fun CollectionTopControls(
+    kind: String, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
+    deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
+    notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean,
+    vm: MainViewModel, floating: Boolean, back: () -> Unit
+) {
+    val sort: @Composable () -> Unit = {
+        CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today,
+            collapse, vm::updateCollapseTaskGroupsByDefault)
+    }
+    if (floating) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { sort() }
+    else LibraryBack("\u2190 DAY THREAD", back, trailing = sort)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 private fun LazyListScope.libraryCollectionItems(
     kind: String, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
@@ -713,6 +729,8 @@ private fun LazyListScope.libraryCollectionItems(
     today: LocalDate,
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel,
+    onChanged: () -> Unit,
+    pinnedBackground: @Composable () -> Modifier,
     schedule: (TaskWithRelatedNames, LocalDate) -> Unit
 ) {
     val taskMatches = if (kind == "All tasks") {
@@ -743,23 +761,7 @@ private fun LazyListScope.libraryCollectionItems(
             (filters.date.isEmpty() || it.note.editedDay().toString() == filters.date)
         }
     } else emptyList()
-    val hasMatches = taskMatches.isNotEmpty() || projectMatches.isNotEmpty() || noteMatches.isNotEmpty()
-
     item(key = "collection-header") {
-        if (!selection.active) {
-            val controls: @Composable () -> Unit = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (hasMatches) ThemedBackButton("Select", onClick = selection::start)
-                    CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today,
-                        collapseTaskGroupsByDefault, vm::updateCollapseTaskGroupsByDefault)
-                }
-            }
-            if (hasFloatingNav) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { controls() }
-            } else {
-                LibraryBack("← DAY THREAD", back, trailing = controls)
-            }
-        }
         Spacer(Modifier.height(8.dp))
         when (kind) {
             "All tasks" -> TasksSummary(tasks, today)
@@ -776,6 +778,15 @@ private fun LazyListScope.libraryCollectionItems(
         }
     }
 
+    if (!selection.active) stickyHeader(key = "collection-controls") {
+        Column(
+            Modifier.fillMaxWidth().then(pinnedBackground()).pointerInput(Unit) {}
+                .padding(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CollectionTabs(kind, filters, onChanged)
+        }
+    }
     if (selection.active) stickyHeader(key = "collection-selection") {
         val available = when (kind) {
             "All tasks" -> taskMatches.mapTo(mutableSetOf()) { it.task.id }
@@ -2375,7 +2386,8 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
     dailyRitualsEnabled: Boolean,
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, hasFloatingNav: Boolean,
-    collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit) {
+    collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
+    onCollectionChanged: () -> Unit, pinnedBackground: @Composable () -> Modifier) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (kind) {
         "Library" -> {
@@ -2410,7 +2422,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
         "All tasks", "Projects", "Notes" -> {
             libraryCollectionItems(
                 kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back,
-                complete, collectionSelection, applySelection, hasFloatingNav, LocalDate.now(), collapseTaskGroupsByDefault, vm
+                complete, collectionSelection, applySelection, hasFloatingNav, LocalDate.now(), collapseTaskGroupsByDefault, vm, onCollectionChanged, pinnedBackground
             ) { entry, date ->
                 val task = entry.task
                 val duration = runCatching {

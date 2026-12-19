@@ -29,7 +29,7 @@ internal data class DayQuote(val id: String, val text: String, val source: Strin
 internal data class QuoteLine(val id: String, val text: String, val takeaway: Boolean = false)
 internal data class QuoteBook(val id: String, val title: String, val author: String, val lines: List<QuoteLine>) {
     fun display(line: QuoteLine) = DayQuote(line.id, line.text,
-        listOfNotNull(author.takeIf { it.isNotBlank() }, title, "Original takeaway".takeIf { line.takeaway }).joinToString(" · "))
+        if (line.takeaway) "Inspired by $title" else listOfNotNull(author.takeIf { it.isNotBlank() }, title).joinToString(" · "))
 }
 
 private fun book(id: String, title: String, author: String, vararg lines: Pair<String, String>) =
@@ -65,6 +65,60 @@ private val defaultQuoteBooks = listOf(
         "essentialism-takeaway-2" to "Remove a low-value obligation to make space for a meaningful one.",
         "essentialism-takeaway-3" to "Review what you are doing and ask which activity deserves your attention most.")
 )
+
+// Original practical reflections inspired by the books.
+private val additionalTakeaways = mapOf(
+    "atomic-habits" to listOf(
+        "Attach a new routine to something you already do each morning.",
+        "Prepare your surroundings so the desired action takes fewer steps.",
+        "Move distractions out of reach before starting a focused session.",
+        "Choose a two-minute version of a habit for unusually busy days.",
+        "Make the reward for showing up immediate and easy to notice.",
+        "Notice which routines support the person you want to become.",
+        "Change the cues around an unwanted habit to interrupt the pattern.",
+        "Review your habit tracker for patterns instead of chasing a perfect streak.",
+        "Increase the difficulty of a routine only after it feels dependable.",
+        "Plan when and where you will practice before the day begins."
+    ),
+    "eat-that-frog" to listOf(
+        "Write tomorrow's important tasks before finishing today.",
+        "Separate urgent requests from work that creates lasting value.",
+        "Rank your list so the most consequential action is easy to find.",
+        "Divide a large project into actions you can schedule.",
+        "Start with the part of the task you have been avoiding.",
+        "Reserve a distraction-free block for your highest priority.",
+        "Ask what result each task is meant to produce.",
+        "Group routine messages into a planned session.",
+        "Leave room in your calendar for unexpected requests.",
+        "Review completed work and choose tomorrow's first action."
+    ),
+    "gtd" to listOf(
+        "Keep a trusted inbox for thoughts that need a decision.",
+        "Clarify whether each captured item needs action.",
+        "Write next actions as specific physical steps.",
+        "Keep multi-step outcomes on a projects list.",
+        "Use the calendar for commitments tied to a specific time.",
+        "Maintain a waiting-for list for replies and delegated work.",
+        "Separate reference material from actionable reminders.",
+        "Review upcoming dates and open projects once a week.",
+        "Keep ideas without a commitment on a someday list.",
+        "Choose your next action using context, time, and energy."
+    ),
+    "essentialism" to listOf(
+        "Decide what matters most before accepting another commitment.",
+        "Set a clear criterion for choosing between competing options.",
+        "Leave unscheduled time for reflection and unexpected work.",
+        "Ask which activity would make the greatest contribution today.",
+        "Practice a polite refusal when a request conflicts with priorities.",
+        "Remove one unnecessary step from a recurring process.",
+        "Protect a regular period of rest so you can return with energy.",
+        "Review commitments that no longer serve their original purpose.",
+        "Make your most important intention visible where you work.",
+        "Build routines that make meaningful work easier to begin."
+    )
+)
+
+private const val TAKEAWAY_VERSION = 1
 
 private val starterNotes = listOf(
     DayQuote("little-progress", "A little progress, every day.", ""),
@@ -108,6 +162,18 @@ internal class DayQuotes(private val prefs: SharedPreferences) {
         b.copy(lines = b.lines.filterNot { it.id in removedQuotes })
     })
         private set
+    init {
+        if (prefs.getInt("daily_takeaway_version", 0) < TAKEAWAY_VERSION) {
+            val expanded = books.map { book ->
+                val additions = additionalTakeaways[book.id].orEmpty().mapIndexed { index, text ->
+                    QuoteLine("${book.id}-takeaway-extra-$index", text, takeaway = true)
+                }.filterNot { line -> book.lines.any { it.id == line.id } }
+                book.copy(lines = book.lines + additions)
+            }
+            saveBooks(expanded)
+            prefs.edit().putInt("daily_takeaway_version", TAKEAWAY_VERSION).apply()
+        }
+    }
     private var disabledBooks by mutableStateOf(prefs.getStringSet("daily_disabled_quote_books", emptySet()).orEmpty().toSet())
 
     fun bookEnabled(id: String) = id !in disabledBooks
@@ -172,7 +238,8 @@ internal fun DailyQuoteText(quote: DayQuote, modifier: Modifier = Modifier) {
 internal fun HomeQuote(quote: DayQuote) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "“" + quote.text.trim().removeSurrounding("“", "”") + "”",
+            if (quote.source.startsWith("Inspired by ")) quote.text
+            else "“" + quote.text.trim().removeSurrounding("“", "”") + "”",
             color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp, lineHeight = 24.sp,
             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
         )
