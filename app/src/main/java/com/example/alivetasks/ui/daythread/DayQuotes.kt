@@ -176,7 +176,12 @@ internal fun HomeQuote(quote: DayQuote) {
             color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp, lineHeight = 24.sp,
             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
         )
-        if (quote.source.isNotBlank()) BodyCaption("— " + quote.source)
+        val attribution = quote.source.removeSuffix(" · Original takeaway").trim()
+        if (attribution.isNotBlank()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                BodyCaption("— $attribution")
+            }
+        }
     }
 }
 

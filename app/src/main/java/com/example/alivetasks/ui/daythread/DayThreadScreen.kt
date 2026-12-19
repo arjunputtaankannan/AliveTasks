@@ -663,15 +663,16 @@ internal fun DayThreadScreen(
                             val total = pending.size + done
                             val allComplete = dayRows.isNotEmpty() && pending.isEmpty()
                             val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
-                            val heading = when {
-                                allComplete -> "You did enough."
-                                isPast -> if (selectedDay.dayOfWeek.value >= 6) "Recovery day" else "Day thread"
-                                active != null && timer.needsPickup -> "Pick up where you left off."
-                                dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / total >= .75f -> "Finish the day."
-                                active != null -> "In your flow."
-                                selectedDay.dayOfWeek.value >= 6 -> "Recovery day"
-                                else -> "Day thread"
+                            val headingState = when {
+                                allComplete -> DayHeadingState.Complete
+                                isPast -> if (selectedDay.dayOfWeek.value >= 6) DayHeadingState.Recovery else DayHeadingState.Past
+                                active != null && timer.needsPickup -> DayHeadingState.Pickup
+                                dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / total >= .75f -> DayHeadingState.Finishing
+                                active != null -> DayHeadingState.Flow
+                                selectedDay.dayOfWeek.value >= 6 -> DayHeadingState.Recovery
+                                else -> DayHeadingState.Fresh
                             }
+                            val heading = rotatingDayHeading(headingState, selectedDay)
                             item {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                                     val headerRadius = HomeControlRadius
@@ -759,10 +760,10 @@ internal fun DayThreadScreen(
                                         HomeQuote(quote)
                                     }
                                 }
+
                                 if (dailyRitualsEnabled && habits.isNotEmpty() && (isPast || !allComplete)) {
                                     Spacer(Modifier.height(4.dp))
-                                    if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
-                                    else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                    RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                 }
                             }
                             fun LazyListScope.completedSection() {
@@ -872,7 +873,6 @@ internal fun DayThreadScreen(
                                 }
                             }
                             stickyHeader(key = "day-toolbar") { toolbar() }
-
                             val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, first ->
                                 val task = entry.task
                                 val estimate = plan.estimateFor(task)
