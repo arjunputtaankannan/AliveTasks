@@ -142,6 +142,7 @@ internal fun DayThreadScreen(
     val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
+    val dailyRitualLayout by mainViewModel.dailyRitualLayout.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
     val habits = allHabits.filter { it.archivedAt == null }
     val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
@@ -778,7 +779,11 @@ internal fun DayThreadScreen(
 
                                 if (dailyRitualsEnabled && habits.isNotEmpty() && (isPast || !allComplete)) {
                                     Spacer(Modifier.height(4.dp))
-                                    RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                    if (dailyRitualLayout == "List") {
+                                        RitualList(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                    } else {
+                                        RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
+                                    }
                                 }
                             }
                             fun LazyListScope.completedSection() {

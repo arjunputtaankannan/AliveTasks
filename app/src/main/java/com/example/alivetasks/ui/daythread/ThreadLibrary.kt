@@ -378,6 +378,10 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
             val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
             val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
             SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
+            if (dailyRitualsEnabled) {
+                val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
+                SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
+            }
             SettingsToggle("Floating navigation", floatingNavEnabled, vm::updateFloatingNav)
             SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
             SettingsToggle(

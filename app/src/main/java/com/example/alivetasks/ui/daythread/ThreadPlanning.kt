@@ -192,6 +192,75 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
     }
 }
 
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun RitualList(
+    habits: List<Habit>, day: LocalDate, plan: DayPlan, history: () -> Unit,
+    update: (Habit) -> Unit, toggle: (Habit) -> Unit
+) {
+    var selectedId by rememberSaveable(day) { mutableStateOf<String?>(null) }
+    val feedback = rememberAppHapticFeedback()
+    habits.find { it.id == selectedId }?.let { habit ->
+        RitualDetailSheet(habit, day, plan, update, toggle) { selectedId = null }
+    }
+    val checkedCount = habits.count { day.toString() in plan.history(it) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+        RitualSectionTitle(history)
+        Spacer(Modifier.weight(1f))
+        Text("$checkedCount/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+    }
+    Spacer(Modifier.height(8.dp))
+    if (habits.isEmpty()) {
+        Command("Add your first ritual", action = history)
+        return
+    }
+    val editable = day <= LocalDate.now()
+    val monday = day.minusDays(day.dayOfWeek.value - 1L)
+    ThreadGlassPanel(12.dp, horizontalEdgeHighlights = habits.size <= 3) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            habits.forEachIndexed { index, habit ->
+                if (index > 0) HorizontalDivider(color = compactListDividerColor())
+                val dates = plan.history(habit)
+                val checked = day.toString() in dates
+                val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
+                val latestCheck = if (checked) day else day.minusDays(1)
+                val streak = generateSequence(latestCheck) { it.minusDays(1) }
+                    .takeWhile { it.toString() in dates }.count()
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                        .clip(RoundedCornerShape(HomeControlRadius))
+                        .appHapticClickable(role = Role.Button, onClickLabel = "Open ritual details") { selectedId = habit.id }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted, size = 20.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(habit.name, color = if (editable) Ink else Muted, fontFamily = ManropeFamily,
+                            fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        RitualStreak(streak)
+                    }
+                    Box(Modifier.width(74.dp)) { RitualWeekDots(week) }
+                    if (editable) {
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                                .appHapticClickable(role = Role.Button, onClickLabel = if (checked) "Undo check-in" else "Check in") {
+                                    feedback()
+                                    toggle(habit)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted, fontSize = 22.sp,
+                                modifier = Modifier.semantics { contentDescription = if (checked) "Checked in" else "Not checked in" })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 internal data class HabitIconOption(
     val label: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,

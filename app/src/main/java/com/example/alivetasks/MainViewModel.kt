@@ -372,6 +372,8 @@ class MainViewModel @Inject constructor(
     val homeWallpaper = settingsRepository.homeWallpaper
     fun updateHomeWallpaper(uri: String?) = settingsRepository.updateHomeWallpaper(uri)
 
+    val dailyRitualLayout = settingsRepository.dailyRitualLayout
+    fun updateDailyRitualLayout(layout: String) = settingsRepository.updateDailyRitualLayout(layout)
     val dailyRitualsEnabled = settingsRepository.dailyRitualsEnabled
     val collapseTaskGroupsByDefault = settingsRepository.collapseTaskGroupsByDefault
     fun updateCollapseTaskGroupsByDefault(enabled: Boolean) = settingsRepository.updateCollapseTaskGroupsByDefault(enabled)

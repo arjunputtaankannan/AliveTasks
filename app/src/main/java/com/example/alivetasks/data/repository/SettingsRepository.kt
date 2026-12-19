@@ -143,6 +143,9 @@ class SettingsRepository @Inject constructor(
         _homeWallpaper.value = uri
     }
 
+    private val _dailyRitualLayout = MutableStateFlow(if (prefs.getString("daily_ritual_layout", "Cards") == "List") "List" else "Cards")
+    val dailyRitualLayout = _dailyRitualLayout.asStateFlow()
+
     private val _dailyRitualsEnabled = MutableStateFlow(dailyRitualsEnabled(context))
     val dailyRitualsEnabled = _dailyRitualsEnabled.asStateFlow()
 
@@ -343,6 +346,12 @@ class SettingsRepository @Inject constructor(
     suspend fun updateThemePreference(themePreference: String) {
         prefs.edit().putString(KEY_APP_THEME, themePreference).apply()
         _themePreferenceFlow.value = themePreference
+    }
+
+    fun updateDailyRitualLayout(layout: String) {
+        val value = if (layout == "List") "List" else "Cards"
+        prefs.edit().putString("daily_ritual_layout", value).apply()
+        _dailyRitualLayout.value = value
     }
 
     fun updateDailyRituals(enabled: Boolean) {
