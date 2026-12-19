@@ -349,7 +349,12 @@ internal fun DayThreadScreen(
     }
     BackHandler((stack.size > 1 || collectionSelection.active), back)
     val dayState = rememberLazyListState()
-    val toggle: (Habit) -> Unit = { habit ->
+    val toolbarPinned by remember(dayState) {
+        derivedStateOf {
+            dayState.layoutInfo.visibleItemsInfo.any { it.key == "day-toolbar" && it.offset <= 0 }
+        }
+    }
+                        val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
             val checked = selectedDay.toString() in plan.history(habit)
             if (selectedDay < today) habitAwaitingHistoryConfirmation = habit
@@ -673,8 +678,7 @@ internal fun DayThreadScreen(
                                 else -> DayHeadingState.Fresh
                             }
                             val heading = rotatingDayHeading(headingState, selectedDay)
-                            item {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val homeDatePicker: @Composable () -> Unit = {
                                     val headerRadius = HomeControlRadius
                                     val headerChipShape = RoundedCornerShape(headerRadius)
                                     Row(
@@ -706,6 +710,10 @@ internal fun DayThreadScreen(
                                             color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
                                         Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
+                            }
+                            val dateAndLibrary: @Composable () -> Unit = {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    homeDatePicker()
                                     Spacer(Modifier.weight(1f))
                                     LibraryTrigger(
                                         onClick = null,
@@ -714,6 +722,13 @@ internal fun DayThreadScreen(
                                         }
                                     )
                                 }
+                            }
+                            stickyHeader(key = "home-date-row") {
+                                Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
+                                    dateAndLibrary()
+                                }
+                            }
+                            item {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
                                     Column(horizontalAlignment = Alignment.End) {
@@ -819,9 +834,10 @@ internal fun DayThreadScreen(
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
                                 Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
+                                    if (toolbarPinned) dateAndLibrary()
                                     val showPlan = !allComplete || isPast
                                     val toolbarPadding = if (showPlan || isPast) 8.dp else 6.dp
-                                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
+                                    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (toolbarPinned) 0.dp else toolbarPadding)) {
                                         val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
                                         val toolbarHeight = 38.dp
                                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1089,7 +1105,7 @@ internal fun DayThreadScreen(
                 if (kind == "Day thread") {
                     LibraryPanelOverlay(
                         isOpen = libraryPanelOpen,
-                        showTrigger = { scroll.firstVisibleItemIndex == 0 },
+                        showTrigger = { true },
                         taskCount = tasks.size,
                         habitCount = habits.size.takeIf { dailyRitualsEnabled },
                         projectCount = projects.size + archived.size,
