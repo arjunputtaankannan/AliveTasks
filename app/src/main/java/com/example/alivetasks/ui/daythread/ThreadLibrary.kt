@@ -1832,7 +1832,7 @@ private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (St
 }
 
 @Composable
-private fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
+internal fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
     Surface(
         modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .builtInGlassButtonFace(HomeControlRadius, emphasized = primary).appHapticClickable(onClick = action),

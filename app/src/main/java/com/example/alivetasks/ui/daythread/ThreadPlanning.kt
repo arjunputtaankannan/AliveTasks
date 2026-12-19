@@ -896,7 +896,8 @@ private fun FocusDuration(minutes: Int, edit: () -> Unit) {
 @Composable
 internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                           readOnly: Boolean, focusedMinutes: (String) -> Int,
-                          move: (TaskWithRelatedNames, LocalDate) -> Unit) {
+                          move: (TaskWithRelatedNames, LocalDate) -> Unit,
+                          moveToInbox: (TaskWithRelatedNames) -> Unit) {
     val chooseDate = LocalThemedDatePicker.current
     val capacity = plan.capacity
     val estimates = tasks.associate { row -> row.task.id to plan.estimateFor(row.task) }
@@ -906,7 +907,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
     val unestimated = openTasks.count { estimates[it.task.id] == null }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingMove by rememberSaveable { mutableStateOf(false) }
-    val moving = !readOnly && choosingMove && over
+    val moving = !readOnly && choosingMove
     val completedMinutes = doneTasks.sumOf { estimates[it.task.id] ?: 0 }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DayThreadHeading("Time budget")
@@ -931,6 +932,11 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 }
                 Spacer(Modifier.height(8.dp))
                 CapacityStrip(planned, capacity, completedMinutes, allocationTray = true)
+                BodyCaption("Each bar = 5 minutes", Modifier.padding(top = 4.dp))
+                if (over && !readOnly && openTasks.isNotEmpty()) {
+                    Text("Shorten an estimate or move a task to free up time.",
+                        Modifier.padding(top = 8.dp), color = RailRed, fontSize = 12.sp)
+                }
                 val focusWithinEstimates = tasks.sumOf { row ->
                     focusedMinutes(row.task.id).coerceIn(0, estimates[row.task.id] ?: 0)
                 }
@@ -945,14 +951,14 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 }
             }
         }
-        if (!readOnly && over && openTasks.isNotEmpty()) {
+        if (!readOnly && openTasks.isNotEmpty()) {
             if (moving) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Choose a task to move", Modifier.weight(1f), color = Ink,
                         style = MaterialTheme.typography.titleMedium)
                     TextButton(onClick = { choosingMove = false }) { Text("Cancel") }
                 }
-                BodyCaption("Pick a task, then choose its new date.")
+                BodyCaption("Reschedule a task or put it back in your Inbox.")
             } else {
                 FPrimaryButton("Move a task") { choosingMove = true }
             }
@@ -967,24 +973,33 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
             Caption("OPEN · ${openTasks.size}" + if (readOnly) " · READ ONLY" else "", Modifier.padding(top = 8.dp))
         }
         openTasks.forEach { row ->
-            val rowAction = if (!readOnly) Modifier.clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(role = Role.Button) {
-                if (moving) {
-                    chooseDate(plan.date) { date ->
-                        if (date != plan.date) move(row, date)
+            if (moving) {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text(row.task.taskName, color = Ink, fontSize = 14.sp)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        TaskActionLink("Choose a date") {
+                            chooseDate(plan.date) { date ->
+                                if (date != plan.date) move(row, date)
+                            }
+                        }
+                        TaskActionLink("Move to Inbox") { moveToInbox(row) }
+                        val today = LocalDate.now()
+                        if (plan.date != today) {
+                            TaskActionLink("Move to today", primary = true) { move(row, today) }
+                        }
                     }
-                } else editing = row.task.id
-            } else Modifier
-            Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
-                Spacer(Modifier.width(8.dp))
-                val minutes = estimates[row.task.id]?.let { "${it}m" }
-                val label = when {
-                    moving -> "Move ↗"
-                    readOnly -> minutes ?: "No estimate"
-                    else -> "${minutes ?: "Set estimate"} ⌄"
                 }
-                Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+            } else {
+                val rowAction = if (readOnly) Modifier else Modifier.clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button) { editing = row.task.id }
+                Row(Modifier.fillMaxWidth().then(rowAction).heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.task.taskName, Modifier.weight(1f), color = Ink, fontSize = 14.sp)
+                    Spacer(Modifier.width(8.dp))
+                    val minutes = estimates[row.task.id]?.let { "${it}m" }
+                    val label = if (readOnly) minutes ?: "No estimate" else "${minutes ?: "Set estimate"} ⌄"
+                    Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                }
             }
             HorizontalDivider(color = compactListDividerColor())
         }
@@ -1004,11 +1019,6 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 HorizontalDivider(color = compactListDividerColor())
             }
         }
-        Spacer(Modifier.height(16.dp))
-        Text(if (over) "Each bar = 5m. First ${capacity}m fit your capacity; the final ${planned-capacity}m exceed it." +
-                if (readOnly) "" else " Shorten estimates or move a task."
-            else "Each bar = 5 minutes.",
-            color = if (over) RailRed else Muted, fontSize = 11.sp, lineHeight = 15.sp)
         Spacer(Modifier.height(16.dp))
     }
     editing?.takeUnless { readOnly }?.let { key ->

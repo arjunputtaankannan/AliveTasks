@@ -756,10 +756,10 @@ internal fun DayThreadScreen(
                                 } else {
                                     quotes.forDate(selectedDay)?.let { quote ->
                                         Spacer(Modifier.height(8.dp))
-                                        DailyQuoteText(quote)
+                                        HomeQuote(quote)
                                     }
                                 }
-                                if (dailyRitualsEnabled && (isPast || !allComplete)) {
+                                if (dailyRitualsEnabled && habits.isNotEmpty() && (isPast || !allComplete)) {
                                     Spacer(Modifier.height(4.dp))
                                     if (isPast) PastRitualRows(habits, plan, { visit("Habits") }, toggle)
                                     else RitualCards(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
@@ -769,7 +769,7 @@ internal fun DayThreadScreen(
                                 if (completed.isEmpty()) return
                                 item(key = "completed-tasks-header") {
                                     Row(
-                                        Modifier.fillMaxWidth().padding(top = 16.dp)
+                                        Modifier.fillMaxWidth().padding(top = if (isPast && allComplete) 0.dp else 16.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .appHapticClickable { showCompletedTasks = !showCompletedTasks }
                                             .heightIn(min = 48.dp),
@@ -814,29 +814,29 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             }
-                            if (allComplete) completedSection()
+                            if (allComplete && !isPast) completedSection()
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
                                 Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
-                                    val showPlan = !allComplete
-                                    val toolbarPadding = if (showPlan || isPast) 14.dp else 6.dp
+                                    val showPlan = !allComplete || isPast
+                                    val toolbarPadding = if (showPlan || isPast) 8.dp else 6.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
                                         val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
                                         val toolbarHeight = 38.dp
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                                             if (selectedDay != today) {
                                                 Box(
                                                     Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                                         .clip(RoundedCornerShape(HomeControlRadius))
                                                         .appHapticClickable(
                                                             role = androidx.compose.ui.semantics.Role.Button,
-                                                            onClickLabel = "Jump to today"
+                                                            onClickLabel = "Move to today"
                                                         ) { selectedDayText = today.toString() },
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Box(Modifier.dayHomeGlass(HomeControlRadius, Tile, balanceReflection = true)
-                                                        .padding(horizontal = 8.dp, vertical = 8.dp)) {
-                                                        Caption("TODAY")
+                                                    Box(Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                                        Text("Move to today", color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp)
                                                     }
                                                 }
                                             }
@@ -868,11 +868,11 @@ internal fun DayThreadScreen(
                                             }
                                         }
                                     }
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(4.dp))
                                 }
                             }
                             stickyHeader(key = "day-toolbar") { toolbar() }
-                            if (!allComplete && done > 0 && pending.size == 1) item { Caption("ONE TASK LEFT") }
+
                             val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, first ->
                                 val task = entry.task
                                 val estimate = plan.estimateFor(task)
@@ -988,7 +988,7 @@ internal fun DayThreadScreen(
                                     Command("Inbox") { visit("All tasks/Inbox") }
                                 }
                             }
-                            if (!allComplete) completedSection()
+                            if (!allComplete || isPast) completedSection()
                         }
                         "Time budget" -> item {
                             PlanningPage(
@@ -1010,6 +1010,11 @@ internal fun DayThreadScreen(
                                         }
                                         showFeedback(if (saved) "Moved to ${date.format(DateTimeFormatter.ofPattern("d MMM"))}"
                                             else "Couldn’t move the task")
+                                    }
+                                },
+                                moveToInbox = { entry ->
+                                    mainViewModel.setDayThreadSchedule(entry.task.id, null, null, null) { saved ->
+                                        showFeedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
                                     }
                                 }
                             )
