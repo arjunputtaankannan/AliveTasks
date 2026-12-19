@@ -463,24 +463,8 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     BackHandler { if (!busy) returnFromPage() }
     val contents = entries
     val vaultHome = contents != null && !unlockOptions
-    val density = LocalDensity.current
-    val imeBottom = WindowInsets.ime.getBottom(density)
-    var viewportBottom by remember { mutableIntStateOf(0) }
-    val windowBottom = if (Build.VERSION.SDK_INT >= 30)
-        context.findVaultActivity()?.windowManager?.currentWindowMetrics?.bounds?.bottom else null
-    val measuredIme = if (windowBottom != null && viewportBottom > 0 && imeBottom > 0)
-        (viewportBottom - (windowBottom - imeBottom)).coerceIn(0, imeBottom) else null
-    val safeInsets = WindowInsets.safeDrawing
-    val viewportInsets = if (measuredIme == null) safeInsets else
-        safeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
-            .union(WindowInsets(left = 0, top = 0, right = 0, bottom = measuredIme))
     Box(Modifier.fillMaxSize().background(if (LocalHomeGlass.current) Color.Transparent else Paper)
-        .onGloballyPositioned { coordinates ->
-            val bottom = coordinates.localToScreen(Offset(0f, coordinates.size.height.toFloat())).y
-            if (bottom.isFinite()) viewportBottom = bottom.roundToInt()
-        }
-        .windowInsetsPadding(viewportInsets)
-        .padding(bottom = if (vaultHome && !editing && imeBottom > 0) 4.dp else 16.dp)
+        .vaultViewportPadding(compactWithKeyboard = vaultHome && !editing)
         .vaultInteraction(::active)) {
         if (contents != null && !unlockOptions) {
             VaultBrowser(contents, browse, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
@@ -963,3 +947,25 @@ internal fun VaultInput(
             errorLabelColor = RailRed, errorSupportingTextColor = RailRed))
 }
 
+@Composable
+internal fun Modifier.vaultViewportPadding(compactWithKeyboard: Boolean): Modifier {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    var viewportBottom by remember { mutableIntStateOf(0) }
+    val windowBottom = if (Build.VERSION.SDK_INT >= 30)
+        context.findVaultActivity()?.windowManager?.currentWindowMetrics?.bounds?.bottom else null
+    val measuredIme = if (windowBottom != null && viewportBottom > 0 && imeBottom > 0)
+        (viewportBottom - (windowBottom - imeBottom)).coerceIn(0, imeBottom) else null
+    val safeInsets = WindowInsets.safeDrawing
+    val viewportInsets = if (measuredIme == null) safeInsets else
+        safeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
+            .union(WindowInsets(left = 0, top = 0, right = 0, bottom = measuredIme))
+    return this
+        .onGloballyPositioned { coordinates ->
+            val bottom = coordinates.localToScreen(Offset(0f, coordinates.size.height.toFloat())).y
+            if (bottom.isFinite()) viewportBottom = bottom.roundToInt()
+        }
+        .windowInsetsPadding(viewportInsets)
+        .padding(bottom = if (compactWithKeyboard && imeBottom > 0) 12.dp else 16.dp)
+}

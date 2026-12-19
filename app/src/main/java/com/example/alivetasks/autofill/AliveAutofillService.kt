@@ -26,9 +26,11 @@ import java.util.UUID
 
 class AliveAutofillService : AutofillService() {
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
-        val target = request.fillContexts.lastOrNull()?.structure?.nativeFillTarget(packageName)
+        val context = request.fillContexts.lastOrNull()
+        val focus = if (Build.VERSION.SDK_INT >= 29) context?.focusedId else null
+        val target = context?.structure?.fillTarget(packageName, focus)
         val signature = target?.let { signingIdentity(it.packageName) }
-        if (target == null || signature == null || !SecretVaultAccess.hasPin(this) || cancellationSignal.isCanceled) {
+        if (target == null || signature == null || !target.accepts(signature) || !SecretVaultAccess.hasPin(this) || cancellationSignal.isCanceled) {
             callback.onSuccess(null)
             return
         }
@@ -36,6 +38,8 @@ class AliveAutofillService : AutofillService() {
             data = Uri.parse("alive-autofill://request/${UUID.randomUUID()}")
             putExtra("package", target.packageName)
             putExtra("signature", signature)
+            putExtra("host", target.host)
+            putExtra("focus", focus)
             putExtra("issued", SystemClock.elapsedRealtime())
         }
         val pending = PendingIntent.getActivity(this, 0, auth,
@@ -58,10 +62,70 @@ internal enum class FillRole(val label: String) {
 }
 
 internal data class FillField(val id: AutofillId, val role: FillRole, val label: String = role.label)
-internal data class FillTarget(val packageName: String, val fields: List<FillField>)
+internal data class FillTarget(val packageName: String, val fields: List<FillField>, val host: String? = null) {
+    fun accepts(signature: String) = host == null || (packageName == "com.android.chrome" &&
+        signature == "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83")
+}
 
-internal fun AssistStructure.nativeFillTarget(ownPackage: String): FillTarget? {
+private fun AssistStructure.ViewNode.webRole(): FillRole? {
+    val html = htmlInfo ?: return null
+    if (!html.tag.equals("input", true)) return null
+    val attrs = html.attributes.orEmpty().associate { it.first.lowercase() to it.second.lowercase() }
+    val type = attrs["type"] ?: "text"
+    if (type !in setOf("text", "password", "email", "tel", "number")) return null
+    val hints = autofillHints.orEmpty().map { it.lowercase() } + attrs["autocomplete"].orEmpty().split(" ")
+    val labels = listOf(attrs["name"], attrs["id"], attrs["label"], attrs["placeholder"], hint)
+        .joinToString(" ") { it.orEmpty().toString() }.lowercase()
+    return when {
+        "new-password" in hints || "one-time-code" in hints -> null
+        "cc-number" in hints || "creditcardnumber" in hints -> FillRole.CARD_NUMBER
+        "cc-exp" in hints -> FillRole.CARD_EXPIRY
+        "cc-exp-month" in hints -> FillRole.CARD_MONTH
+        "cc-exp-year" in hints -> FillRole.CARD_YEAR
+        "cc-csc" in hints -> FillRole.CARD_CODE
+        type == "password" || "current-password" in hints || "password" in hints -> FillRole.PASSWORD
+        type == "email" || "username" in hints || "email" in hints || "emailaddress" in hints ||
+            Regex("""\b(user[ _-]?(name|id)?|e-?mail|login|identifier)\b""").containsMatchIn(labels) -> FillRole.USERNAME
+        else -> null
+    }
+}
+
+private fun AssistStructure.chromeTarget(focus: AutofillId?): FillTarget? {
+    if (Build.VERSION.SDK_INT < 28) return null
+    data class Node(val view: AssistStructure.ViewNode, val host: String?, val form: AssistStructure.ViewNode?)
+    val stack = java.util.ArrayDeque<Node>()
+    val fields = mutableListOf<Pair<Node, FillField>>()
+    for (i in 0 until windowNodeCount) stack.add(Node(getWindowNodeAt(i).rootViewNode, null, null))
+    while (stack.isNotEmpty()) {
+        val (view, inherited, parentForm) = stack.removeLast()
+        val host = if (view.webDomain != null || view.webScheme != null) {
+            if (!view.webScheme.equals("https", true)) continue
+            view.webDomain?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9.-]+")) } ?: continue
+        } else inherited
+        val form = if (view.htmlInfo?.tag.equals("form", true)) view else parentForm
+        for (i in 0 until view.childCount) stack.add(Node(view.getChildAt(i), host, form))
+        if (host == null || !view.isEnabled || view.visibility != View.VISIBLE ||
+            view.autofillType != View.AUTOFILL_TYPE_TEXT) continue
+        val id = view.autofillId ?: continue
+        val role = view.webRole() ?: continue
+        fields.add(Node(view, host, form) to FillField(id, role))
+    }
+    val (source, selected) = fields.singleOrNull { (node, field) ->
+        if (focus != null) field.id == focus else node.view.isFocused
+    } ?: return null
+    fun login(role: FillRole) = role == FillRole.USERNAME || role == FillRole.PASSWORD
+    val related = fields.filter { (node, field) ->
+        source.form != null && node.form === source.form && node.host == source.host &&
+            login(field.role) == login(selected.role)
+    }.map { it.second }
+    val partition = if (related.isEmpty() || related.distinctBy { it.role }.size != related.size)
+        listOf(selected) else related.sortedBy { it.role.ordinal }
+    return FillTarget("com.android.chrome", partition, source.host)
+}
+
+internal fun AssistStructure.fillTarget(ownPackage: String, focus: AutofillId?): FillTarget? {
     val app = activityComponent?.packageName?.takeUnless { it == ownPackage } ?: return null
+    if (app == "com.android.chrome") return chromeTarget(focus)
     var target: FillTarget? = null
     for (window in 0 until windowNodeCount) {
         val fields = mutableListOf<FillField>()

@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -199,7 +200,7 @@ internal fun VaultBrowser(
         }
     }
     BackHandler { leave() }
-    val focusManager = LocalFocusManager.current
+
     var searchFocused by remember { mutableStateOf(false) }
     val searching = searchFocused && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val haptic = rememberAppHapticFeedback()
@@ -347,6 +348,33 @@ internal fun VaultBrowser(
                                     autofillContext.startActivity(request)
                                 } catch (_: android.content.ActivityNotFoundException) {
                                     scope.launch { feedbackHost.showSnackbar("Autofill settings are unavailable on this device.") }
+                                }
+                            }
+                            VaultOption("Browser autofill ↗", icon = Icons.Outlined.Language) {
+                                menu = null
+                                val preferences = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                                    .addCategory(Intent.CATEGORY_DEFAULT)
+                                    .addCategory(Intent.CATEGORY_APP_BROWSER)
+                                    .addCategory(Intent.CATEGORY_PREFERENCE)
+                                val browsers = autofillContext.packageManager
+                                    .queryIntentActivities(preferences, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                                    .filter { it.activityInfo.exported }
+                                    .map { it.activityInfo.packageName }.distinct()
+                                val destination = when (browsers.size) {
+                                    0 -> null
+                                    1 -> preferences.setPackage(browsers.single())
+                                    else -> Intent.createChooser(preferences, "Browser autofill settings")
+                                }
+                                val opened = try {
+                                    if (destination != null) autofillContext.startActivity(destination)
+                                    destination != null
+                                } catch (_: android.content.ActivityNotFoundException) {
+                                    false
+                                } catch (_: SecurityException) {
+                                    false
+                                }
+                                if (!opened) scope.launch {
+                                    feedbackHost.showSnackbar("In Chrome settings, open Autofill and passwords → Autofill settings → Autofill using another service.")
                                 }
                             }
                         }
@@ -554,37 +582,14 @@ internal fun VaultBrowser(
                     ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter))
                 }
             }
-            if (!wideTable) Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!wideTable) VaultBottomControls {
                 if (data.groups.isNotEmpty() && !bin && !searching && options.group != 1) {
                     GroupTabs(groupTabs, group, activity, ::select)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThreadGlassPanel(16.dp, Modifier.weight(1f), horizontalEdgeHighlights = true) {
-                        BasicTextField(query, { query = it; swiped = null }, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().onFocusChanged { searchFocused = it.isFocused },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
-                                autoCorrectEnabled = false, imeAction = ImeAction.Search
-                            ),
-                            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                            cursorBrush = SolidColor(Ink),
-                            textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
-                            decorationBox = { input ->
-                                Row(Modifier.height(52.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), Ink)
-                                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                        if (query.isEmpty()) BodyCaption(if (bin) "Search recycle bin" else "Search secrets")
-                                        input()
-                                    }
-                                    if (searchFocused || query.isNotEmpty()) {
-                                        VaultIconAction(Icons.Outlined.Close, "Close search", background = false) {
-                                            query = ""
-                                            focusManager.clearFocus()
-                                        }
-                                    }
-                                }
-                            })
-                    }
+                    VaultSearchBar(query, { query = it; swiped = null }, Modifier.weight(1f),
+                        placeholder = if (bin) "Search recycle bin" else "Search secrets",
+                        onFocusChange = { searchFocused = it })
                     if (!bin && !searching) Box {
                         Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
                             .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(16.dp, Paper) else Modifier.background(ActionFill))
@@ -1027,5 +1032,46 @@ private fun documentFieldRows(fields: List<SecretField>): List<List<Int>> {
             fields[index].type.identifier -> listOf(index, partner)
             else -> listOf(partner, index)
         }
+    }
+}
+
+@Composable
+internal fun VaultBottomControls(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+@Composable
+internal fun VaultSearchBar(
+    query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier,
+    placeholder: String = "Search secrets", onFocusChange: (Boolean) -> Unit = {}
+) {
+    val focusManager = LocalFocusManager.current
+    var searchFocused by remember { mutableStateOf(false) }
+    ThreadGlassPanel(16.dp, modifier, horizontalEdgeHighlights = true) {
+        BasicTextField(query, onQueryChange, singleLine = true,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { searchFocused = it.isFocused; onFocusChange(it.isFocused) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                autoCorrectEnabled = false, imeAction = ImeAction.Search
+            ),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            cursorBrush = SolidColor(Ink),
+            textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
+            decorationBox = { input ->
+                Row(Modifier.height(52.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), Ink)
+                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        if (query.isEmpty()) BodyCaption(placeholder)
+                        input()
+                    }
+                    if (searchFocused || query.isNotEmpty()) {
+                        VaultIconAction(Icons.Outlined.Close, "Close search", background = false) {
+                            onQueryChange("")
+                            focusManager.clearFocus()
+                        }
+                    }
+                }
+            })
     }
 }
