@@ -81,7 +81,7 @@ internal fun TaskCaptureSheet(
     var startTime by rememberSaveable { mutableStateOf(original?.startTime) }
     var endTime by rememberSaveable { mutableStateOf(original?.endTime) }
     var recurrence by rememberSaveable { mutableStateOf(original?.recurrenceRule) }
-    var priority by rememberSaveable { mutableStateOf(original?.priority ?: Task.NO_PRIORITY) }
+    var priority by rememberSaveable { mutableStateOf(taskPriorityText(original?.priority.orEmpty())) }
     var projectId by rememberSaveable { mutableStateOf(original?.projectId ?: initialProjectId) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
     var mode by rememberSaveable { mutableStateOf(original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION) }

@@ -5,8 +5,7 @@ enum class TaskPriority(val label: String, val lightColor: Int, val darkColor: I
     ShouldDo("Should Do", 0xFF895634.toInt(), 0xFFE6B182.toInt()),
     NiceToDo("Nice to Do", 0xFF375E85.toInt(), 0xFF9ABFE7.toInt()),
     Delegate("Delegate", 0xFF65645F.toInt(), 0xFFC1BFB3.toInt()),
-    Eliminate("Eliminate", 0xFF393935.toInt(), 0xFFA8A6A3.toInt()),
-    None(Task.NO_PRIORITY, 0xFF596B7D.toInt(), 0xFFA7B8C9.toInt());
+    Eliminate("Eliminate", 0xFF393935.toInt(), 0xFFA8A6A3.toInt());
 
     companion object {
         fun from(value: String?): TaskPriority = when (value?.trim()?.lowercase()) {
@@ -15,7 +14,7 @@ enum class TaskPriority(val label: String, val lightColor: Int, val darkColor: I
             "low", "nice to do" -> NiceToDo
             "delegate" -> Delegate
             "eliminate" -> Eliminate
-            else -> None
+            else -> NiceToDo
         }
     }
 }

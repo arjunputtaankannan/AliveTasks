@@ -21,11 +21,9 @@ internal enum class QueueSort(val label: String) {
     Oldest("Oldest first"), Newest("Newest first"), Priority("Priority"), Title("Title A–Z")
 }
 
-internal val unprioritizedLast = compareBy<TaskWithRelatedNames> { it.task.priority == Task.NO_PRIORITY }
-
 internal fun dayTaskOrder(order: List<String>): Comparator<TaskWithRelatedNames> {
     val ranks = order.withIndex().associate { it.value to it.index }
-    return unprioritizedLast.thenBy { ranks[it.task.id] ?: Int.MAX_VALUE }
+    return compareBy<TaskWithRelatedNames> { ranks[it.task.id] ?: Int.MAX_VALUE }
         .thenBy { it.task.startTime ?: "24:00" }
 }
 
@@ -33,10 +31,10 @@ internal fun queueComparator(
     sort: QueueSort,
     byAge: Comparator<TaskWithRelatedNames> = compareBy { it.task.createdTime }
 ): Comparator<TaskWithRelatedNames> = when (sort) {
-    QueueSort.Oldest -> unprioritizedLast.then(byAge)
-    QueueSort.Newest -> unprioritizedLast.then(byAge.reversed())
+    QueueSort.Oldest -> byAge
+    QueueSort.Newest -> byAge.reversed()
     QueueSort.Priority -> compareBy<TaskWithRelatedNames> { priorityGroupRank(it.task.priority) }.then(byAge)
-    QueueSort.Title -> unprioritizedLast.thenBy(String.CASE_INSENSITIVE_ORDER) { it.task.taskName }
+    QueueSort.Title -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.task.taskName }
 }
 
 internal fun inboxWaitingLabel(createdTime: Long, today: LocalDate): String {

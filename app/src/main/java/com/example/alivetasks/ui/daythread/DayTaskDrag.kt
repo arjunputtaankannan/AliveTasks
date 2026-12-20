@@ -84,12 +84,14 @@ internal fun DraggableDayTask(
     drop: (Task, Offset) -> Unit,
     move: (Task, Offset) -> Unit = { _, _ -> },
     keepSourceVisible: Boolean = false,
+    onHold: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     val currentDrop by rememberUpdatedState(drop)
     val currentMove by rememberUpdatedState(move)
     val currentTask by rememberUpdatedState(task)
     val currentContent by rememberUpdatedState(content)
+    val currentHold by rememberUpdatedState(onHold)
     val haptic = rememberAppHapticFeedback()
     var origin by remember { mutableStateOf(Offset.Zero) }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
@@ -109,32 +111,42 @@ internal fun DraggableDayTask(
                 drag.tasks[task.id] = it.boundsInRoot()
             }
             .pointerInput(drag, task.id) {
+                var pressPoint = Offset.Zero
+                var moved = false
                 detectDragGesturesAfterLongPress(
                     onDragStart = {
                         drag.grabOffset = it
                         drag.cardSize = measuredSize
                         drag.cardContent = currentContent
-                        drag.point = origin + it
+                        pressPoint = origin + it
+                        drag.point = pressPoint
+                        moved = false
                         drag.active = currentTask
                         haptic()
                     },
                     onDrag = { change, delta ->
                         change.consume()
                         drag.point += delta
+                        if ((drag.point - pressPoint).getDistance() >= viewConfiguration.touchSlop) moved = true
                         currentMove(currentTask, drag.point)
                     },
                     onDragEnd = {
-                        currentDrop(currentTask, drag.point)
+                        val hold = currentHold
+                        if (hold != null && !moved) hold()
+                        else currentDrop(currentTask, drag.point)
                         drag.finish()
                     },
-                    onDragCancel = { drag.finish() }
+                    onDragCancel = {
+                        if (!moved && drag.active?.id == currentTask.id) currentHold?.invoke()
+                        drag.finish()
+                    }
                 )
             }
     ) { content() }
 }
 
 @Composable
-internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, showCard: Boolean = true) {
+internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, showCard: Boolean = true, plainCard: Boolean = false) {
     if (drag.active == null) return
     val overInbox = drag.inbox.contains(drag.point)
     val targetColor by animateColorAsState(if (overInbox) ActionFill else Tile, label = "Inbox drop target")
@@ -158,15 +170,14 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, s
         val card = drag.cardContent
         if (showCard && card != null && drag.cardSize.width > 0) {
             val cardWidth = with(density) { drag.cardSize.width.toDp() }
-            val contentPadding = 8.dp
-            Surface(
-                modifier = Modifier.offset {
+            val contentPadding = if (plainCard) 0.dp else 8.dp
+            val preview = Modifier.offset {
                     val inset = contentPadding.toPx()
                     val point = drag.point - origin - drag.grabOffset - Offset(inset, inset)
                     IntOffset(point.x.roundToInt(), point.y.roundToInt())
-                }.width(cardWidth + contentPadding * 2).alpha(if (overInbox) 0.35f else 1f),
-                shape = RoundedCornerShape(12.dp), color = Tile, shadowElevation = 6.dp
-            ) {
+                }.width(cardWidth + contentPadding * 2).alpha(if (overInbox) 0.35f else 1f)
+            if (plainCard) Box(preview) { card() }
+            else Surface(preview, shape = RoundedCornerShape(12.dp), color = Tile, shadowElevation = 6.dp) {
                 Box(Modifier.padding(contentPadding)) { card() }
             }
         }

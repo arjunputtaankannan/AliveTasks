@@ -1979,7 +1979,11 @@ private fun TaskDetailScreen(
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                if (archived || task.status == "Done") PriorityText(task.priority)
+                if (archived || task.status == "Done") {
+                    val scheduledEnd = task.dueEndDate ?: task.dueStartDate
+                    val historical = task.status == "Done" && scheduledEnd?.let { it < today.toString() } == true
+                    PriorityText(task.priority, historical)
+                }
                 else HomePriorityDropdown(task.priority) { priority ->
                     vm.setTaskPriority(task.id, priority) { saved ->
                         if (!saved) feedback("Couldn’t update priority. Try again.")

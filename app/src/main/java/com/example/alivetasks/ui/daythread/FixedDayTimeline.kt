@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import java.time.ZonedDateTime
 import kotlinx.coroutines.delay
@@ -42,6 +43,8 @@ import kotlin.math.roundToInt
 internal const val CalendarStartHourKey = "calendar_start_hour"
 internal const val CalendarEndHourKey = "calendar_end_hour"
 private val CalendarBlockMinimum = 24.dp
+private const val CalendarSlotMinutes = 15
+private const val CalendarDraftMinutes = 30
 private val CalendarTouchMinimum = 48.dp
 private val CalendarHourLabelHeight = 22.dp
 private val CalendarHourMarker = CalendarHourLabelHeight / 2
@@ -78,6 +81,7 @@ internal fun FixedDayTimeline(
     estimate: (String) -> Int,
     onOpen: (Task) -> Unit,
     onDrop: (Task, Offset) -> Unit,
+    onReschedule: (Task, IntRange, (Boolean) -> Unit) -> Unit,
     onCreate: (String, IntRange, String?, String, (Boolean) -> Unit) -> Unit
 ) {
     var emoji by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf<String?>(null) }
@@ -134,14 +138,20 @@ internal fun FixedDayTimeline(
     val firstHour = if (expanded || firstTaskHour == null) minOf(dayStartHour, firstTaskHour ?: dayStartHour) else firstTaskHour
     val lastHour = if (expanded || lastTaskHour == null) maxOf(dayEndHour - 1, lastTaskHour ?: dayEndHour - 1) else lastTaskHour
     val firstMinute = firstHour * 60
-    val lastMinute = minOf(1439, (lastHour + 1) * 60)
-    var draft by remember(drag) { mutableStateOf<IntRange?>(null) }
+    val lastDraftMinute = minOf(1440 - CalendarSlotMinutes, (lastHour + 1) * 60)
+    var draft by remember(drag, day) { mutableStateOf<IntRange?>(null) }
+    var resizingTask by remember(drag, day) { mutableStateOf<Task?>(null) }
     var editing by remember(drag) { mutableStateOf(false) }
     var name by remember(drag) { mutableStateOf("") }
-    var priority by remember(drag) { mutableStateOf(Task.NO_PRIORITY) }
+    var priority by remember(drag) { mutableStateOf(TaskPriority.NiceToDo.label) }
     var saving by remember(drag) { mutableStateOf(false) }
     var saveFailed by remember(drag) { mutableStateOf(false) }
-    BackHandler(draft != null && !editing) { draft = null }
+    BackHandler(draft != null && !editing) {
+        if (!saving) {
+            draft = null
+            resizingTask = null
+        }
+    }
     if (allDay.isNotEmpty()) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             Caption("All day", Modifier.width(contentStart).padding(top = 10.dp))
@@ -150,7 +160,7 @@ internal fun FixedDayTimeline(
                     val task = entry.task
                     key(task.id) {
                         val content: @Composable () -> Unit = {
-                            AllDayCalendarTask(task, focusStatus(task), open = { onOpen(task) })
+                            AllDayCalendarTask(task, focusStatus(task), pastDate = !canPlan, open = { onOpen(task) })
                         }
                         if (canPlan && task.status != "Done") {
                             DraggableDayTask(task, drag, anytime = true, drop = onDrop,
@@ -162,12 +172,14 @@ internal fun FixedDayTimeline(
             }
         }
     }
-    val tapGrid = if (!canPlan) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight, contentStart) {
+    val tapGrid = if (!canPlan || saving) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight, contentStart) {
         detectTapGestures { point ->
             if (point.x >= contentStart.toPx()) {
-                val start = (firstMinute + ((point.y - CalendarHourMarker.toPx()) / hourHeight.toPx() * 4).toInt() * 15)
-                    .coerceIn(firstMinute, lastMinute - 30)
-                draft = start..(start + 30)
+                val slotHeight = hourHeight.toPx() * CalendarSlotMinutes / 60
+                val start = (firstMinute + ((point.y - CalendarHourMarker.toPx()) / slotHeight).toInt() * CalendarSlotMinutes)
+                    .coerceIn(firstMinute, lastDraftMinute - CalendarSlotMinutes)
+                draft = start..minOf(start + CalendarDraftMinutes, lastDraftMinute)
+                resizingTask = null
                 saveFailed = false
             }
         }
@@ -204,6 +216,7 @@ internal fun FixedDayTimeline(
         scheduled.forEach { event ->
             val entry = event.entry
             val task = entry.task
+            if (resizingTask?.id == task.id) return@forEach
             val laneCount = laneCounts.getValue(task.id)
             val laneWidth = usableWidth / laneCount
             val blockHeight = maxOf(CalendarBlockMinimum, hourHeight * ((event.range.last - event.range.first) / 60f))
@@ -214,12 +227,24 @@ internal fun FixedDayTimeline(
                     .padding(start = 2.dp, end = 2.dp).clip(taskBlockShape)) {
                     val content: @Composable () -> Unit = {
                         CalendarTaskBlock(
-                            task, event.range, blockHeight, focusStatus(task),
-                            open = { onOpen(task) }
+                            task, event.range, blockHeight, focusStatus(task), pastDate = !canPlan,
+                            open = {
+                                if (drag.active?.id != task.id && resizingTask?.id != task.id) onOpen(task)
+                            }
                         )
                     }
                     if (canPlan && task.status != "Done" && (task.dueEndDate == null || task.dueEndDate == task.dueStartDate)) {
-                        DraggableDayTask(task, drag, anytime = false, drop = onDrop, keepSourceVisible = true, content = content)
+                        DraggableDayTask(task, drag, anytime = false, drop = onDrop, keepSourceVisible = true,
+                            onHold = {
+                                if (!saving) {
+                                    val start = (event.range.first / CalendarSlotMinutes * CalendarSlotMinutes)
+                                        .coerceIn(firstMinute, lastDraftMinute - CalendarSlotMinutes)
+                                    val end = ((event.range.last + CalendarSlotMinutes - 1) / CalendarSlotMinutes * CalendarSlotMinutes)
+                                        .coerceIn(start + CalendarSlotMinutes, lastDraftMinute)
+                                    resizingTask = task
+                                    draft = start..end
+                                }
+                            }, content = content)
                     } else content()
                 }
             }
@@ -234,9 +259,21 @@ internal fun FixedDayTimeline(
                     title = moving.taskName)
             }
         } else draft?.let { range ->
-            CalendarSelection(range, firstMinute, hourHeight, contentStart, preview = false, onEdit = { editing = true },
-                resizeStart = { delta -> draft?.let { draft = (it.first + delta).coerceIn(firstMinute, it.last - MinTaskDuration)..it.last } },
-                resizeEnd = { delta -> draft?.let { draft = it.first..(it.last + delta).coerceIn(it.first + MinTaskDuration, lastMinute) } })
+            val task = resizingTask
+            CalendarSelection(range, firstMinute, hourHeight, contentStart, preview = false,
+                actionLabel = if (task == null) "+ Add" else if (saving) "Saving…" else "Save time",
+                onEdit = {
+                    if (task == null) editing = true
+                    else if (!saving) {
+                        saving = true
+                        onReschedule(task, range) { saved ->
+                            saving = false
+                            if (saved) { draft = null; resizingTask = null }
+                        }
+                    }
+                },
+                resizeStart = { delta -> if (!saving) draft?.let { draft = (it.first + delta).coerceIn(firstMinute, it.last - CalendarSlotMinutes)..it.last } },
+                resizeEnd = { delta -> if (!saving) draft?.let { draft = it.first..(it.last + delta).coerceIn(it.first + CalendarSlotMinutes, lastDraftMinute) } })
         }
     }
     if (editing) draft?.let { range ->
@@ -260,7 +297,7 @@ internal fun FixedDayTimeline(
                     onCreate(name.trim(), range, emoji, priority) { saved ->
                         saving = false
                         saveFailed = !saved
-                        if (saved) { editing = false; draft = null; name = ""; emoji = null; priority = Task.NO_PRIORITY }
+                        if (saved) { editing = false; draft = null; name = ""; emoji = null; priority = TaskPriority.NiceToDo.label }
                     }
                 }) { Text("Add task") }
             },
@@ -270,7 +307,7 @@ internal fun FixedDayTimeline(
 }
 
 @Composable
-private fun AllDayCalendarTask(task: Task, focusStatus: String?, open: () -> Unit) {
+private fun AllDayCalendarTask(task: Task, focusStatus: String?, pastDate: Boolean, open: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     Row(
         Modifier.fillMaxWidth().heightIn(min = CalendarTouchMinimum)
@@ -281,14 +318,14 @@ private fun AllDayCalendarTask(task: Task, focusStatus: String?, open: () -> Uni
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ItemIconTitle(task.emoji, Modifier.weight(1f)) {
-            CalendarTaskTitle(task, 13.sp, maxLines = 2)
+            CalendarTaskTitle(task, 13.sp, pastDate, maxLines = 2)
         }
         if (focusStatus != null) Text(focusStatus, color = Accent, fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focusStatus: String?, open: () -> Unit) {
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focusStatus: String?, pastDate: Boolean, open: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     val compact = blockHeight < 40.dp
     val label = rangeLabel(range)
@@ -305,13 +342,13 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focu
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (compact) {
-                Box(Modifier.weight(1f)) { CalendarTaskTitle(task, 12.sp) }
+                Box(Modifier.weight(1f)) { CalendarTaskTitle(task, 12.sp, pastDate) }
                 Text(focusStatus ?: rangeTime(range),
                     Modifier.weight(0.85f, fill = false), color = if (focusStatus == null) Muted else Accent,
                     fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                    CalendarTaskTitle(task, 13.sp)
+                    CalendarTaskTitle(task, 13.sp, pastDate)
                     Text(listOfNotNull(label, focusStatus).joinToString(" · "),
                         color = if (focusStatus == null) Muted else Accent, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -327,31 +364,35 @@ private fun Modifier.calendarTaskState(task: Task, focusStatus: String?): Modifi
 }
 
 @Composable
-private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, maxLines: Int = 1) {
+private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, pastDate: Boolean, maxLines: Int = 1) {
     val done = task.status == "Done"
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val strikeColor = Muted.copy(alpha = 0.45f)
-    Text(
-        task.taskName,
-        modifier = if (done) Modifier.drawWithContent {
-            drawContent()
-            layout?.let { result ->
-                repeat(result.lineCount) { line ->
-                    val y = result.getLineBaseline(line) - fontSize.toPx() * 0.26f
-                    drawLine(strikeColor, Offset(result.getLineLeft(line), y),
-                        Offset(result.getLineRight(line), y), strokeWidth = 1.dp.toPx())
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (TaskPriority.from(task.priority) == TaskPriority.Essential) EssentialTaskStar(pastDate)
+        Text(
+            task.taskName,
+            modifier = if (done) Modifier.drawWithContent {
+                drawContent()
+                layout?.let { result ->
+                    repeat(result.lineCount) { line ->
+                        val y = result.getLineBaseline(line) - fontSize.toPx() * 0.26f
+                        drawLine(strikeColor, Offset(result.getLineLeft(line), y),
+                            Offset(result.getLineRight(line), y), strokeWidth = 1.dp.toPx())
+                    }
                 }
-            }
-        } else Modifier,
-        color = Ink, fontWeight = FontWeight.Medium,
-        fontSize = fontSize, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
-        onTextLayout = { if (done) layout = it }
-    )
+            } else Modifier,
+            color = Ink, fontWeight = FontWeight.Medium,
+            fontSize = fontSize, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (done) layout = it }
+        )
+    }
 }
 
 @Composable
 private fun CalendarSelection(
     range: IntRange, firstMinute: Int, hourHeight: Dp, contentStart: Dp, preview: Boolean, title: String? = null,
+    actionLabel: String = "+ Add",
     onEdit: () -> Unit = {}, resizeStart: (Int) -> Unit = {}, resizeEnd: (Int) -> Unit = {}
 ) {
     val height = hourHeight * ((range.last - range.first) / 60f)
@@ -370,7 +411,7 @@ private fun CalendarSelection(
                     color = Ink, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            Text("+ Add · ${rangeLabel(range)}", Modifier.fillMaxHeight().align(Alignment.Center)
+            Text("$actionLabel · ${rangeLabel(range)}", Modifier.fillMaxHeight().align(Alignment.Center)
                 .clip(CalendarBlockShape).appHapticClickable(onClick = onEdit)
                 .padding(horizontal = 8.dp).wrapContentHeight(), color = Ink, fontSize = 11.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -389,8 +430,9 @@ private fun CalendarResizeHandle(label: String, modifier: Modifier, edge: Alignm
         detectVerticalDragGestures(onDragStart = { distance = 0f; steps = 0 }) { change, delta ->
             change.consume()
             distance += delta
-            val target = (distance / (hourHeight.toPx() / 4)).roundToInt()
-            if (target != steps) { latestResize((target - steps) * 15); steps = target }
+            val slotHeight = hourHeight.toPx() * CalendarSlotMinutes / 60
+            val target = (distance / slotHeight).roundToInt()
+            if (target != steps) { latestResize((target - steps) * CalendarSlotMinutes); steps = target }
         }
     }, contentAlignment = edge) {
         Box(Modifier.width(18.dp).height(5.dp).background(Accent, CircleShape))
