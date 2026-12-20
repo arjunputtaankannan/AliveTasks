@@ -384,25 +384,59 @@ internal fun DayThreadScreen(
             feedbackHost.currentSnackbarData?.let { if (it.visuals.actionLabel != null) it.dismiss() }
         }
     }
-    val complete: (TaskWithRelatedNames) -> Unit = { entry ->
+    var essentialCelebration by remember { mutableIntStateOf(0) }
+    var focusReview by remember { mutableStateOf<FocusTimeReview?>(null) }
+    fun finishFocus(after: () -> Unit = {}) {
+        val taskId = timer.taskId
+        if (taskId == null) {
+            after()
+            return
+        }
+        val endTime = System.currentTimeMillis()
+        val actual = timer.focusedMillis(taskId, endTime)
+        val entry = tasks.firstOrNull { it.task.id == taskId }
+        val estimate = entry?.task?.let { plan.forTask(it).estimateFor(it) }
+        val planned = (estimate?.toLong()?.times(60_000L) ?: timer.duration)
+        if ((planned > 0 && actual > planned) || timer.elapsed(endTime) > timer.duration) {
+            focusReview = FocusTimeReview(actual, planned, after = { confirmed ->
+                if (timer.taskId == taskId) {
+                    timer.end(confirmed)
+                    after()
+                }
+            })
+        } else {
+            timer.end(actual)
+            after()
+        }
+    }
+    val completeTask: (TaskWithRelatedNames) -> Unit = { entry ->
         val task = entry.task
         val markingDone = task.status != "Done"
-        if (timer.taskId == task.id) timer.end()
-        if (kind == "Day thread" || kind == "All tasks" || kind == "Task") {
+        val celebrate = markingDone && task.id == selectedEssential
+        if (celebrate || kind == "Day thread" || kind == "All tasks" || kind == "Task") {
             mainViewModel.changeTaskStatusWithUndo(task.id, markingDone) { receipt ->
                 plan.recordCompletion(task.id, markingDone)
+                val undo = {
+                    mainViewModel.undoTaskCompletion(receipt) { restored ->
+                        if (restored) plan.recordCompletion(task.id, !markingDone)
+                        else if (activeUndoContext === undoContext) showFeedback("Task changed. Couldn’t undo.")
+                    }
+                }
                 if (activeUndoContext === undoContext) feedbackScope.launch {
                     feedbackHost.currentSnackbarData?.dismiss()
+                    if (celebrate) essentialCelebration++
                     val result = feedbackHost.showSnackbar(
-                        message = if (markingDone) "Task completed" else "Task reopened",
+                        message = when {
+                            celebrate -> "Today’s Essential complete\n“Eat the ugliest one first.”"
+                            markingDone -> "Task completed"
+                            else -> "Task reopened"
+                        },
                         actionLabel = "Undo",
                         duration = SnackbarDuration.Short
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        mainViewModel.undoTaskCompletion(receipt) { restored ->
-                            if (restored) plan.recordCompletion(task.id, !markingDone)
-                            else if (activeUndoContext === undoContext) showFeedback("Task changed. Couldn’t undo.")
-                        }
+                        if (celebrate) essentialCelebration = 0
+                        undo()
                     }
                 }
             }
@@ -410,6 +444,10 @@ internal fun DayThreadScreen(
             plan.recordCompletion(task.id, markingDone)
             mainViewModel.updateTaskStatus(task.id, markingDone)
         }
+    }
+    val complete: (TaskWithRelatedNames) -> Unit = { entry ->
+        if (entry.task.status != "Done" && timer.taskId == entry.task.id) finishFocus { completeTask(entry) }
+        else completeTask(entry)
     }
     val applySelection: (CollectionBatchAction, Set<String>) -> Unit = apply@{ action, ids ->
         if (collectionSelection.busy || ids.isEmpty()) return@apply
@@ -505,6 +543,9 @@ internal fun DayThreadScreen(
             else -> null
         }
         val showCaptureButton = kind == "Day thread"
+        val feedback = feedbackHost.currentSnackbarData
+        val undoShowing = feedback?.visuals?.actionLabel == "Undo"
+        val feedbackAboveControls = feedback != null && !undoShowing
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
         val backdrop = if ((kind == "Day thread" || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
         Box(Modifier.fillMaxSize()) {
@@ -616,7 +657,7 @@ internal fun DayThreadScreen(
             if (kind == "Task") {
                 TaskDetailPage(
                     item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
-                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost
+                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost, endFocus = { finishFocus() }
                 )
             } else if (kind == "Project" || kind == "Note") {
                 LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
@@ -697,13 +738,13 @@ internal fun DayThreadScreen(
                             else -> 14.dp
                         },
                         bottom = tabsSpace + when {
-                            collectionSelection.active -> if (feedbackHost.currentSnackbarData == null) 16.dp else 80.dp
-                            hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
+                            collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
+                            hasDock && feedbackAboveControls -> 160.dp
                             !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
                             hasDock || bottomAction != null -> 96.dp
-                            showCaptureButton && feedbackHost.currentSnackbarData != null -> 172.dp
+                            showCaptureButton && feedbackAboveControls -> 172.dp
                             showCaptureButton -> 100.dp
-                            feedbackHost.currentSnackbarData != null -> 80.dp
+                            feedbackAboveControls -> 80.dp
                             else -> 14.dp
                         }),
                     verticalArrangement = Arrangement.spacedBy(when (kind) {
@@ -774,10 +815,12 @@ internal fun DayThreadScreen(
                                 }
                                 Spacer(Modifier.height(if (timelineMode || compactHome) 2.dp else 8.dp))
                                 if (timelineMode) {
-                                    val minutes = dayRows.sumOf { plan.estimateFor(it.task) ?: 0 }
                                     val completedMinutes = dayRows.sumOf {
-                                        if (it.task.status == "Done") plan.estimateFor(it.task) ?: 0 else 0
+                                        if (it.task.status == "Done") {
+                                            timer.focusedMinutes(it.task.id, now) ?: plan.estimateFor(it.task) ?: 0
+                                        } else 0
                                     }
+                                    val minutes = completedMinutes + pending.sumOf { plan.estimateFor(it.task) ?: 0 }
                                     val over = (minutes - plan.capacity).coerceAtLeast(0)
                                     Column(
                                         Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
@@ -789,7 +832,7 @@ internal fun DayThreadScreen(
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Caption("TIME BUDGET ↗")
                                             Caption(if (over > 0) "${over}m over · ${minutes}/${plan.capacity}m"
-                                                else "${minutes}/${plan.capacity}m planned")
+                                                else "${minutes}/${plan.capacity}m used or planned")
                                         }
                                         CapacityStrip(minutes, plan.capacity, completedMinutes)
                                     }
@@ -861,6 +904,8 @@ internal fun DayThreadScreen(
                                         }
                                         DoneTrailEntry(
                                             entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
+                                            focusedMinutes = timer.focusedMinutes(task.id, now),
+                                            first = task.id == completed.firstOrNull()?.task?.id,
                                             open = { visit("Task/${task.id}") },
                                             project = { openTaskProject(entry) },
                                             notes = { openTaskNotes(task.id) },
@@ -1054,7 +1099,7 @@ internal fun DayThreadScreen(
                         "Time budget" -> item {
                             PlanningPage(
                                 dayRows, plan, readOnly = isPast,
-                                focusedMinutes = { (timer.focusedMillis(it, now) / 60_000L).toInt() },
+                                focusedMinutes = { timer.focusedMinutes(it, now) ?: 0 },
                                 move = { entry, date ->
                                     val task = entry.task
                                     val start = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -1096,6 +1141,7 @@ internal fun DayThreadScreen(
                                     details = { visit("Task/$id") },
                                     openNotes = { openTaskNotes(id) },
                                     openProject = { openTaskProject(item) },
+                                    endFocus = { finishFocus() },
                                     back = back
                                 )
                             } else {
@@ -1119,7 +1165,7 @@ internal fun DayThreadScreen(
                     ThreadGlassPanel(
                         16.dp,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 21.dp, bottom = tabsSpace + if (feedbackHost.currentSnackbarData != null) 150.dp else 80.dp),
+                            .padding(end = 21.dp, bottom = tabsSpace + 80.dp),
                         horizontalEdgeHighlights = true
                     ) {
                         ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
@@ -1128,7 +1174,7 @@ internal fun DayThreadScreen(
                 if (!hasDock && bottomAction != null) {
                     SolidPlusButton(bottomAction,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 18.dp, bottom = tabsSpace + if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp)) {
+                            .padding(end = 18.dp, bottom = tabsSpace + 18.dp)) {
                         when (kind) {
                             "All tasks" -> taskTray = "Create task"
                             "Projects" -> visit("Create project")
@@ -1140,7 +1186,7 @@ internal fun DayThreadScreen(
                 if (!hasDock && showCaptureButton && !libraryPanelOpen && drag.active == null) {
                     HomeRadialAdd("Quick capture", chooseHomeAdd, showHabits = dailyRitualsEnabled,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 18.dp, bottom = if (feedbackHost.currentSnackbarData != null) 88.dp else 18.dp),
+                            .padding(end = 18.dp, bottom = 18.dp),
                         onClick = openQuickCapture)
                 }
                 if (kind == "Day thread") {
@@ -1164,11 +1210,6 @@ internal fun DayThreadScreen(
                 } == true
                 TaskDragOverlay(drag, Modifier.matchParentSize(),
                     showCard = !timelineMode || showAllDayDragCard, plainCard = showAllDayDragCard)
-                ThreadFeedbackHost(
-                    state = feedbackHost,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                        .padding(horizontal = 12.dp, vertical = tabsSpace + if (showDock) 86.dp else 12.dp)
-                )
             }
         }
         if (showDock) {
@@ -1197,6 +1238,22 @@ internal fun DayThreadScreen(
                 },
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
             )
+        }
+        if (kind !in setOf("Task", "Project", "Note", "Secret vault")) {
+            ThreadFeedbackHost(
+                state = feedbackHost,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = when {
+                        undoShowing -> 20.dp
+                        showDock -> 86.dp
+                        !hasDock && (bottomAction != null || showCaptureButton) -> 140.dp
+                        else -> 24.dp
+                    })
+            )
+        }
+        if (essentialCelebration > 0) key(essentialCelebration) {
+            EssentialCelebration(Modifier.matchParentSize()) { essentialCelebration = 0 }
         }
         }
         }
@@ -1327,6 +1384,12 @@ internal fun DayThreadScreen(
             }
         }
         val essentialReplacement by mainViewModel.essentialReplacement.collectAsStateWithLifecycle()
+        focusReview?.let { review ->
+            FocusTimeReviewDialog(review, dismiss = { focusReview = null }) { actual ->
+                focusReview = null
+                review.after(actual)
+            }
+        }
         if (essentialReplacement != null) {
             ThreadAlertDialog(
                 onDismissRequest = { mainViewModel.resolveEssentialReplacement(false) },

@@ -120,6 +120,8 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
     fun elapsed(now: Long) = elapsedBeforeRun + if (deadline > 0L) (now - runningSince).coerceAtLeast(0L) else 0L
     fun focusedMillis(task: String, now: Long): Long =
         prefs.getLong("focus.total/$task", 0L) + if (taskId == task) elapsed(now) else 0L
+    fun focusedMinutes(task: String, now: Long): Int? =
+        focusedMillis(task, now).takeIf { it > 0L }?.let(::roundedFocusMinutes)
     fun estimateRemaining(task: String, estimateMinutes: Int, now: Long): Long =
         (estimateMinutes * 60_000L - focusedMillis(task, now)).coerceAtLeast(0L)
     fun selectEnergy(value: String) {
@@ -152,10 +154,10 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         deadline = 0
         save()
     }
-    fun end() {
+    fun end(recordedTotal: Long? = null) {
         taskId?.let { id ->
-            val elapsed = elapsed(System.currentTimeMillis())
-            prefs.edit().putLong("focus.total/$id", prefs.getLong("focus.total/$id", 0L) + elapsed).apply()
+            val total = recordedTotal ?: focusedMillis(id, System.currentTimeMillis())
+            prefs.edit().putLong("focus.total/$id", total).apply()
         }
         taskId = null
         elapsedBeforeRun = 0L
@@ -171,4 +173,6 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
             .putLong("focus.runningSince", runningSince).apply()
     }
 }
+
+internal fun roundedFocusMinutes(millis: Long): Int = ((millis + 30_000L) / 60_000L).toInt().coerceAtLeast(1)
 

@@ -1884,7 +1884,7 @@ internal fun TaskDetailPage(
     entry: TaskWithRelatedNames?, essentialId: String?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel,
     visit: (String) -> Unit, back: () -> Unit, complete: (TaskWithRelatedNames) -> Unit,
-    scroll: LazyListState, feedbackHost: SnackbarHostState
+    scroll: LazyListState, feedbackHost: SnackbarHostState, endFocus: () -> Unit
 ) {
     val taskId = entry?.task?.id
     val linked = remember(notes.notes, taskId) {
@@ -1899,7 +1899,7 @@ internal fun TaskDetailPage(
         }, vm, visit, back)
     }, footer = {
         if (entry != null) {
-            TaskActions(entry.task, timer, vm, visit) { complete(entry) }
+            TaskActions(entry.task, timer, vm, visit, endFocus) { complete(entry) }
             if (entry.task.deletedAt == null) DetailEditAction("Edit task") { visit("Edit task/${entry.task.id}") }
         }
     }) {
@@ -1921,7 +1921,7 @@ private fun DetailPage(
             LazyColumn(Modifier.fillMaxSize(), state = scroll,
                 contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 14.dp),
                 content = content)
-            ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp))
+            ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp))
         }
         Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp), content = footer)
     }
@@ -2076,7 +2076,7 @@ private fun TaskDetailScreen(
 }
 
 @Composable
-private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, complete: () -> Unit) {
+private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, endFocus: () -> Unit, complete: () -> Unit) {
     val focusActive = timer.taskId == task.id
     Spacer(Modifier.height(16.dp))
     if (focusActive) {
@@ -2089,7 +2089,7 @@ private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (focusActive) {
                 FActionButton("Open focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
-                FActionButton("End session", Modifier.weight(1f), primary = false) { timer.end() }
+                FActionButton("End session", Modifier.weight(1f), primary = false, action = endFocus)
             } else if (task.status != "Done") FActionButton("Start focus", Modifier.weight(1f)) { visit("Energy/${task.id}") }
             FActionButton(if (task.status == "Done") "Reopen" else "Mark done", Modifier.weight(1f), primary = false, action = complete)
         }

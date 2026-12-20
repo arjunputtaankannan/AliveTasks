@@ -202,6 +202,8 @@ internal fun DoneTrailEntry(
     time: String?,
     estimate: Int?,
     hasNote: Boolean,
+    focusedMinutes: Int?,
+    first: Boolean,
     open: () -> Unit,
     project: () -> Unit,
     notes: () -> Unit,
@@ -209,11 +211,12 @@ internal fun DoneTrailEntry(
     toggle: () -> Unit
 ) {
     val task = entry.task
-    TrailTaskEntry(task, first = false, open, toggle, pastDate = pastDate,
+    TrailTaskEntry(task, first, open, toggle, pastDate = pastDate,
         priority = { PriorityText(task.priority, historical = pastDate) },
         schedule = {
             Spacer(Modifier.weight(1f))
-            Caption(listOfNotNull(time, estimate?.let { "${it}m" }).joinToString(" · "))
+            val duration = focusedMinutes?.let { "${it}m focused" } ?: estimate?.let { "${it}m" }
+            Caption(listOfNotNull(time, duration).joinToString(" · "))
         },
         actions = { if (!LocalCompactHome.current) TaskLinks(entry, hasNote, project, notes, showAddActions = false) }
     )
@@ -369,6 +372,7 @@ internal fun TaskActionLink(
 private fun TaskRail(tint: Color, first: Boolean, essential: Boolean, historical: Boolean) {
     val centerY = HomePriorityHeight / 2
     val diameter = 16.dp
+    val starSize = 20.dp
     Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
             val startY = if (first) centerY.toPx() else 0f
@@ -376,7 +380,6 @@ private fun TaskRail(tint: Color, first: Boolean, essential: Boolean, historical
                 androidx.compose.ui.geometry.Offset(center.x, size.height), 2.dp.toPx())
         }
         if (essential) {
-            val starSize = 20.dp
             Icon(Icons.Filled.Star, if (historical) "Essential" else "Today’s Essential", tint = tint,
                 modifier = Modifier.padding(top = centerY - starSize / 2).size(starSize))
         } else {

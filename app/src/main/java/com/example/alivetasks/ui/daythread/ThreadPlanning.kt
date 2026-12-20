@@ -542,7 +542,7 @@ internal fun FocusDeck(
     item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, estimate: Int?, layout: String,
     noteLabel: String, projectLabel: String, modifier: Modifier = Modifier,
     details: () -> Unit, openNotes: () -> Unit, openProject: () -> Unit,
-    back: () -> Unit
+    endFocus: () -> Unit, back: () -> Unit
 ) {
     val circle = layout == "D1_D2"
     val active = timer.taskId == item.task.id
@@ -679,7 +679,7 @@ internal fun FocusDeck(
                         FocusSecondary(
                             label = "End session",
                             modifier = Modifier.align(Alignment.CenterHorizontally),
-                            action = timer::end
+                            action = endFocus
                         )
                     }
                     timer.taskId == null -> {
@@ -694,12 +694,40 @@ internal fun FocusDeck(
                     }
                     else -> {
                         FocusText("Another task has the active session.", 13, Muted)
-                        FocusSecondary("End current session", action = timer::end)
+                        FocusSecondary("End current session", action = endFocus)
                     }
                 }
             }
         }
     }
+}
+
+internal data class FocusTimeReview(val measured: Long, val planned: Long, val after: (Long) -> Unit)
+
+@Composable
+internal fun FocusTimeReviewDialog(review: FocusTimeReview, dismiss: () -> Unit, save: (Long) -> Unit) {
+    val recordedMinutes = roundedFocusMinutes(review.measured)
+    var input by rememberSaveable(review.measured) { mutableStateOf(recordedMinutes.toString()) }
+    val minutes = input.toIntOrNull()?.takeIf { it in 1..maxOf(1440, recordedMinutes) }
+    ThreadAlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text("Confirm focus time") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val planned = review.planned.takeIf { it > 0L }?.let { "${roundedFocusMinutes(it)} min planned · " }.orEmpty()
+                BodyCaption("${planned}${focusTime(review.measured)} focused. Adjust the time if needed.")
+                OutlinedTextField(input, { input = it.filter(Char::isDigit).take(7) },
+                    label = { Text("Total minutes to record") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = minutes != null, onClick = rememberAppHapticAction {
+                minutes?.let { save(if (it == recordedMinutes) review.measured else it * 60_000L) }
+            }) { Text("Record time") }
+        },
+        dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } }
+    )
 }
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
@@ -970,14 +998,15 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
     val chooseDate = LocalThemedDatePicker.current
     val capacity = plan.capacity
     val estimates = tasks.associate { row -> row.task.id to plan.estimateFor(row.task) }
-    val planned = estimates.values.filterNotNull().sum()
-    val over = planned > capacity
     val (doneTasks, openTasks) = tasks.partition { it.task.status == "Done" }
+    val completedMinutes = doneTasks.sumOf { focusedMinutes(it.task.id).takeIf { minutes -> minutes > 0 } ?: estimates[it.task.id] ?: 0 }
+    val planned = openTasks.sumOf { estimates[it.task.id] ?: 0 }
+    val allocated = planned + completedMinutes
+    val over = allocated > capacity
     val unestimated = openTasks.count { estimates[it.task.id] == null }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var choosingMove by rememberSaveable { mutableStateOf(false) }
     val moving = !readOnly && choosingMove
-    val completedMinutes = doneTasks.sumOf { estimates[it.task.id] ?: 0 }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DayThreadHeading("Time budget")
         ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
@@ -988,7 +1017,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Caption(if (over) "OVER CAPACITY" else "BUDGET NOT ALLOCATED")
-                        val balance = abs(capacity - planned).toString()
+                        val balance = abs(capacity - allocated).toString()
                         Text("$balance min", color = if (over) RailRed else Accent,
                             fontSize = if (balance.length > 3) 40.sp else 50.sp, lineHeight = 56.sp)
                     }
@@ -1000,18 +1029,16 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                CapacityStrip(planned, capacity, completedMinutes, allocationTray = true)
+                CapacityStrip(allocated, capacity, completedMinutes, allocationTray = true)
                 BodyCaption("Each bar = 5 minutes", Modifier.padding(top = 4.dp))
                 if (over && !readOnly && openTasks.isNotEmpty()) {
                     Text("Shorten an estimate or move a task to free up time.",
                         Modifier.padding(top = 8.dp), color = RailRed, fontSize = 12.sp)
                 }
-                val focusWithinEstimates = tasks.sumOf { row ->
-                    focusedMinutes(row.task.id).coerceIn(0, estimates[row.task.id] ?: 0)
-                }
-                if (focusWithinEstimates > 0) Caption("${focusWithinEstimates}m focused within estimates", Modifier.padding(top = 4.dp))
+                val focusTotal = tasks.sumOf { focusedMinutes(it.task.id) }
+                if (focusTotal > 0) Caption("${focusTotal}m focused", Modifier.padding(top = 4.dp))
                 Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Caption("${planned}m estimated")
+                    Caption("${completedMinutes}m done · ${planned}m planned")
                     Spacer(Modifier.weight(1f))
                     if (readOnly) Caption("${capacity}m capacity")
                     else Text("${capacity}m capacity · Edit ↗", Modifier.clip(RoundedCornerShape(HomeControlRadius))
@@ -1075,14 +1102,16 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
         if (!moving && doneTasks.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             Caption("DONE · ${doneTasks.size} · READ ONLY")
-            BodyCaption("Estimates for completed tasks count toward your budget.", Modifier.padding(top = 4.dp))
+            BodyCaption("Recorded focus time counts toward your budget. Tasks without a recording use their estimate.", Modifier.padding(top = 4.dp))
             doneTasks.forEach { row ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     CompletionTick(Muted)
                     Text(row.task.taskName, Modifier.weight(1f), color = Muted, fontSize = 14.sp)
-                    Text(estimates[row.task.id]?.let { "${it}m" } ?: "No estimate",
+                    val duration = focusedMinutes(row.task.id).takeIf { it > 0 }?.let { "${it}m focused" }
+                        ?: estimates[row.task.id]?.let { "${it}m estimated" } ?: "No estimate"
+                    Text(duration,
                         color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                 }
                 HorizontalDivider(color = compactListDividerColor())
