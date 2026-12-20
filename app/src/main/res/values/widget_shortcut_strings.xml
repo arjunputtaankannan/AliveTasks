@@ -2,8 +2,6 @@
 <resources>
     <string name="widget_quick_add">Quick Add</string>
     <string name="widget_pin_item">Item Shortcut</string>
-    <item name="ic_quick_add" type="mipmap">@drawable/ic_quick_add_glass</item>
-    <item name="ic_pin_item" type="mipmap">@drawable/ic_pin_item_glass</item>
     <string name="widget_tasks_list">Tasks List</string>
     <string name="widget_tasks_glass">Tasks List (Glass)</string>
     <string name="widget_pinned_item_glass">Item Details (Glass)</string>
@@ -16,10 +14,6 @@
     <string name="shortcut_new_project">New project</string>
     <string name="shortcut_new_habit">New habit</string>
     <string name="shortcut_secret_vault">Secret Vault</string>
-    <item name="ic_capture_task" type="mipmap">@drawable/ic_capture_task_glass</item>
-    <item name="ic_capture_note" type="mipmap">@drawable/ic_capture_note_glass</item>
-    <item name="ic_capture_project" type="mipmap">@drawable/ic_capture_project_glass</item>
-    <item name="ic_capture_habit" type="mipmap">@drawable/ic_capture_habit_glass</item>
     <string name="widget_glass_quick_add">Quick Add (Glass)</string>
     <string name="widget_glass_pin_item">Item Shortcut (Glass)</string>
 </resources>
