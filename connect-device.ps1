@@ -1,198 +1,264 @@
-﻿<#
+<#
 .SYNOPSIS
-    Connect to Android device via Wireless ADB (Pair + Connect or Connect only).
-    Supports Android 11+ wireless debugging.
+    Build and install AliveTasks over wireless ADB, or manage the connection.
+.EXAMPLE
+    .\connect-device.ps1
+.EXAMPLE
+    .\connect-device.ps1 -Mode Release
+.EXAMPLE
+    .\connect-device.ps1 -Mode Connect -Serial '192.168.1.42:38961'
+.EXAMPLE
+    .\connect-device.ps1 -Mode Pair -Serial '192.168.1.42:38961'
 #>
-
 [CmdletBinding()]
-param()
-
-$ErrorActionPreference = "Continue"
-
-# ─────────────────────────────────────────
-# 1. Locate ADB — prefer SDK, fallback to PATH
-# ─────────────────────────────────────────
-$adbCandidates = @(
-    "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe",
-    "C:\Users\$env:USERNAME\Downloads\platform-tools\adb.exe",
-    "adb.exe"
+param(
+    [Parameter(Position = 0)]
+    [ValidateSet('Debug', 'Release', 'Devices', 'Connect', 'Pair', 'Discover', '1', '2', '3', '4', '5', '6')]
+    [string]$Mode,
+    [string]$Serial,
+    [switch]$BuildOnly
 )
 
-$adbPath = $null
-foreach ($candidate in $adbCandidates) {
-    if (Test-Path $candidate -ErrorAction SilentlyContinue) {
-        $adbPath = $candidate
-        break
-    }
-    $cmd = Get-Command $candidate -ErrorAction SilentlyContinue
-    if ($cmd) {
-        $adbPath = $cmd.Source
-        break
-    }
+$ErrorActionPreference = 'Stop'
+
+$modes = [ordered]@{
+    '1' = 'Debug'
+    '2' = 'Release'
+    '3' = 'Devices'
+    '4' = 'Connect'
+    '5' = 'Pair'
+    '6' = 'Discover'
 }
 
-if (-not $adbPath) {
-    Write-Host ""
-    Write-Host " [ERROR] adb.exe not found!" -ForegroundColor Red
-    Write-Host "  → Install Android SDK platform-tools or add adb.exe to PATH." -ForegroundColor Yellow
-    Write-Host ""
-    exit 1
-}
-
-# ─────────────────────────────────────────
-# 2. Kill stale ADB server to avoid version conflicts
-# ─────────────────────────────────────────
-Write-Host ""
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "   AliveTasks  •  Wireless ADB Connector  " -ForegroundColor Cyan
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "  ADB : $adbPath" -ForegroundColor DarkGray
-Write-Host ""
-
-Write-Host "Restarting ADB server (clears stale connections)..." -ForegroundColor DarkGray
-& $adbPath kill-server 2>&1 | Out-Null
-Start-Sleep -Milliseconds 600
-& $adbPath start-server 2>&1 | Out-Null
-Start-Sleep -Milliseconds 400
-
-# ─────────────────────────────────────────
-# 3. Device IP
-# ─────────────────────────────────────────
-$ipPrefix = "192.168.1."
-Write-Host "  On your phone: Settings → Developer Options → Wireless Debugging" -ForegroundColor DarkGray
-Write-Host ""
-do {
-    $lastOctet = (Read-Host "  Last IP segment (${ipPrefix}___)").Trim()
-} until ($lastOctet -match '^[0-9]{1,3}$' -and [int]$lastOctet -le 255)
-$deviceIp = "$ipPrefix$([int]$lastOctet)"
-
-# ─────────────────────────────────────────
-# 4. Action menu
-# ─────────────────────────────────────────
-Write-Host ""
-Write-Host "  What would you like to do?" -ForegroundColor Yellow
-Write-Host "    [1]  Pair + Connect   (first time, needs pairing code + 2 ports)"
-Write-Host "    [2]  Connect only     (already paired, just enter the main port)"
-Write-Host "    [3]  Show connected devices"
-Write-Host ""
-$choice = Read-Host "  Choose [1/2/3]  (default: 2)"
-if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "2" }
-
-# ─────────────────────────────────────────
-# Helper: pretty result line
-# ─────────────────────────────────────────
-function Show-Result($label, $output) {
-    Write-Host ""
-    Write-Host "  → $label" -ForegroundColor Cyan
-    $output | ForEach-Object { Write-Host "    $_" }
-}
-
-# ─────────────────────────────────────────
-# OPTION 1: Pair then Connect
-# ─────────────────────────────────────────
-if ($choice -eq "1") {
-    Write-Host ""
-    Write-Host "──────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host "  STEP 1 of 2 — PAIRING" -ForegroundColor Green
-    Write-Host "──────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host "  On phone: tap 'Pair device with pairing code'" -ForegroundColor DarkGray
-    Write-Host "  You will see a 6-digit code AND a pairing port (e.g. 39655)." -ForegroundColor DarkGray
-    Write-Host ""
-
-    # Pairing port
-    $pairPort = ""
-    while ([string]::IsNullOrWhiteSpace($pairPort)) {
-        $pairPort = (Read-Host "  Pairing port (e.g. 39655)").Trim()
+if (!$PSBoundParameters.ContainsKey('Mode')) {
+    $choices = if ($BuildOnly) { @('1', '2') } else { $modes.Keys }
+    foreach ($number in $choices) {
+        Write-Host "  [$number] $($modes[$number])"
     }
+    do {
+        $choice = (Read-Host 'Choose a mode').Trim()
+        if ($choice -notin $choices) { Write-Host 'Enter one of the listed numbers.' }
+    } until ($choice -in $choices)
+    $Mode = $choice
+}
+if ($modes.Contains($Mode)) { $Mode = $modes[$Mode] }
 
-    # Pairing code
-    $pairCode = ""
-    while ([string]::IsNullOrWhiteSpace($pairCode) -or $pairCode.Length -ne 6) {
-        $raw = (Read-Host "  6-digit pairing code (e.g. 436302)").Trim()
-        # Strip any accidental spaces
-        $pairCode = $raw -replace '\s', ''
-        if ($pairCode.Length -ne 6) {
-            Write-Host "  [!] Code must be exactly 6 digits. Try again." -ForegroundColor Yellow
-            $pairCode = ""
+function Find-Adb {
+    foreach ($sdk in @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk")) {
+        if ($sdk) {
+            $candidate = Join-Path $sdk 'platform-tools\adb.exe'
+            if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
         }
     }
+    return (Get-Command adb.exe -CommandType Application -ErrorAction Stop).Source
+}
 
-    Write-Host ""
-    Write-Host "  Pairing $deviceIp`:$pairPort ..." -ForegroundColor Cyan
+function Invoke-Adb {
+    & $adb @args
+    if ($LASTEXITCODE -ne 0) { throw "ADB $($args[0]) failed (exit $LASTEXITCODE)." }
+}
 
-    # Run adb pair — code as separate arg (ADB 1.0.41 accepts it on CLI)
-    $pairResult = & $adbPath pair "${deviceIp}:${pairPort}" $pairCode 2>&1
-    Show-Result "Pair result" $pairResult
-
-    # Check for success
-    $pairSuccess = ($pairResult | Where-Object { $_ -match "Successfully paired" }) -ne $null
-    if (-not $pairSuccess) {
-        Write-Host ""
-        Write-Host "  [WARN] Pairing may not have succeeded. Possible reasons:" -ForegroundColor Yellow
-        Write-Host "    • Wrong pairing port (use the port under 'Pair device with pairing code'," -ForegroundColor Yellow
-        Write-Host "      NOT the port on the main Wireless Debugging screen)" -ForegroundColor Yellow
-        Write-Host "    • Code expired — codes refresh every ~60 s, try again quickly" -ForegroundColor Yellow
-        Write-Host "    • Phone screen turned off mid-pairing" -ForegroundColor Yellow
-        Write-Host ""
-        $retry = Read-Host "  Retry pairing? [y/N]"
-        if ($retry -match "^[Yy]") {
-            Write-Host "  → Re-run this script and try option 1 again." -ForegroundColor Cyan
-            exit 0
+function Get-WirelessDevices {
+    $devices = @(Invoke-Adb devices -l)
+    foreach ($line in $devices) {
+        if ($line -match '^(?<serial>\S*(?::\d+|\._adb-tls-connect\._tcp\.?))\s+device(?:\s|$)') {
+            $Matches.serial
         }
     }
-
-    Write-Host ""
-    Write-Host "──────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host "  STEP 2 of 2 — CONNECTING" -ForegroundColor Green
-    Write-Host "──────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host "  On phone: look at the MAIN Wireless Debugging screen." -ForegroundColor DarkGray
-    Write-Host "  Use the port shown next to 'IP address & Port' (e.g. 37893)." -ForegroundColor DarkGray
-    Write-Host ""
-
-    $mainPort = ""
-    while ([string]::IsNullOrWhiteSpace($mainPort)) {
-        $mainPort = (Read-Host "  Main port (e.g. 37893)").Trim()
-    }
-
-    Write-Host ""
-    Write-Host "  Connecting $deviceIp`:$mainPort ..." -ForegroundColor Cyan
-    $connResult = & $adbPath connect "${deviceIp}:${mainPort}" 2>&1
-    Show-Result "Connect result" $connResult
 }
 
-# ─────────────────────────────────────────
-# OPTION 2: Connect only
-# ─────────────────────────────────────────
-elseif ($choice -eq "2") {
-    Write-Host ""
-    Write-Host "──────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host "  CONNECTING" -ForegroundColor Green
-    Write-Host "──────────────────────────────────────────" -ForegroundColor DarkGray
-    Write-Host "  Use the port shown on 'IP address & Port' on the Wireless Debugging screen." -ForegroundColor DarkGray
-    Write-Host ""
-
-    $mainPort = ""
-    while ([string]::IsNullOrWhiteSpace($mainPort)) {
-        $mainPort = (Read-Host "  Main port (e.g. 37893)").Trim()
+function Connect-WirelessDevice([string]$Address, [switch]$Pair) {
+    if (!$Address) { $Address = (Read-Host 'Main Wireless debugging address (example: 42:38961 or 192.168.1.42:38961)').Trim() }
+    if ($Address -match '^(?<octet>\d{1,3}):(?<port>\d{1,5})$' -and [int]$Matches.octet -le 255) {
+        $Address = "192.168.1.$([int]$Matches.octet):$($Matches.port)"
     }
-
-    Write-Host ""
-    Write-Host "  Connecting $deviceIp`:$mainPort ..." -ForegroundColor Cyan
-    $connResult = & $adbPath connect "${deviceIp}:${mainPort}" 2>&1
-    Show-Result "Connect result" $connResult
+    if ($Address -notmatch '^(?:[\w.-]+|\[[\da-fA-F:]+\]):\d+$') {
+        throw 'Enter the device address in host:port format.'
+    }
+    if ($Pair) {
+        $pairAddress = (Read-Host 'Pairing screen port (example: 39655), or full address').Trim()
+        if ($pairAddress -match '^\d{1,5}$') {
+            $deviceHost = $Address -replace ':\d+$', ''
+            $pairAddress = "${deviceHost}:$pairAddress"
+        }
+        if ($pairAddress -notmatch '^(?:[\w.-]+|\[[\da-fA-F:]+\]):\d+$') {
+            throw 'Enter the pairing address in host:port format.'
+        }
+        $secureCode = Read-Host 'Six-digit pairing code' -AsSecureString
+        try {
+            $code = ([System.Net.NetworkCredential]::new('', $secureCode)).Password
+            if ($code -notmatch '^[0-9]{6}$') { throw 'The pairing code must be exactly six digits.' }
+            $pairResult = @($code | & $adb pair $pairAddress)
+            $pairExit = $LASTEXITCODE
+        } finally {
+            $code = $null
+            $secureCode.Dispose()
+        }
+        $pairResult | ForEach-Object { Write-Host ($_ -replace '^Enter pairing code:\s*', '') }
+        if ($pairExit -ne 0 -or ($pairResult -join "`n") -notmatch 'Successfully paired') {
+            throw 'ADB pairing failed. Open the pairing screen again and use its current address and code.'
+        }
+    }
+    Invoke-Adb connect $Address | ForEach-Object { Write-Host $_ }
+    return $Address
 }
 
-# ─────────────────────────────────────────
-# OPTION 3: Devices list only
-# ─────────────────────────────────────────
-# (falls through to the final devices listing below)
+function Get-WirelessAdvertisements {
+    Invoke-Adb mdns services | ForEach-Object {
+        if ($_ -match '^\s*(?<name>\S+)\s+_adb-tls-connect\._tcp\.?\s+(?<address>\S+:\d+)\s*$') {
+            [pscustomobject]@{ Name = $Matches.name; Address = $Matches.address }
+        }
+    }
+}
 
-# ─────────────────────────────────────────
-# 5. Always show device list at the end
-# ─────────────────────────────────────────
-Write-Host ""
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "  Connected Devices:" -ForegroundColor Cyan
-Write-Host "==========================================" -ForegroundColor Cyan
-& $adbPath devices -l
-Write-Host ""
+function Select-WirelessDevice([string[]]$Devices) {
+    if ($Devices.Count -gt 1) {
+        try {
+            foreach ($record in Get-WirelessAdvertisements) {
+                if ($record.Address -in $Devices) {
+                    $alias = "$($record.Name)._adb-tls-connect._tcp"
+                    $Devices = @($Devices | Where-Object { $_.TrimEnd('.') -ne $alias })
+                }
+            }
+        } catch {
+            Write-Warning 'Could not match discovery names to IP addresses.'
+        }
+    }
+    if ($Devices.Count -eq 1) { return $Devices[0] }
+    for ($i = 0; $i -lt $Devices.Count; $i++) {
+        Write-Host "  [$($i + 1)] $($Devices[$i])"
+    }
+    do {
+        $index = 0
+        $choice = Read-Host 'Choose a connected device, or 0 to cancel'
+    } until ([int]::TryParse($choice, [ref]$index) -and $index -ge 0 -and $index -le $Devices.Count)
+    if ($index -gt 0) { return $Devices[$index - 1] }
+}
+
+function Find-WirelessAddress {
+    $addresses = @(Get-WirelessAdvertisements | ForEach-Object Address | Sort-Object -Unique)
+    if ($addresses.Count -eq 0) {
+        Write-Warning 'ADB discovery found no phone. Turn on Wireless debugging, or enter the address manually.'
+        return
+    }
+    if ($addresses.Count -eq 1) { return $addresses[0] }
+    for ($i = 0; $i -lt $addresses.Count; $i++) {
+        Write-Host "  [$($i + 1)] $($addresses[$i])"
+    }
+    do {
+        $index = 0
+        $choice = Read-Host 'Choose a discovered address, or 0 to cancel'
+    } until ([int]::TryParse($choice, [ref]$index) -and $index -ge 0 -and $index -le $addresses.Count)
+    if ($index -gt 0) { return $addresses[$index - 1] }
+}
+
+function Wait-WirelessDevice([string]$Address) {
+    for ($attempt = 0; $attempt -lt 8; $attempt++) {
+        if ($Address -in @(Get-WirelessDevices)) { return $true }
+        Start-Sleep -Milliseconds 500
+    }
+    return $false
+}
+
+function Read-WirelessConnection([string]$Address, [switch]$DiscoverFirst) {
+    Write-Host 'No authorized wireless device is connected.'
+    while ($true) {
+        if ($DiscoverFirst) {
+            $choice = '4'
+            $DiscoverFirst = $false
+        } else {
+            $choice = (Read-Host '[1] Connect  [2] Pair and connect  [3] Cancel  [4] Discover').Trim()
+        }
+        if ($choice -eq '3') { return }
+        if ($choice -notin '1', '2', '4') { continue }
+        if ($choice -eq '4') {
+            $Address = Find-WirelessAddress
+            if (!$Address) { continue }
+        }
+        try {
+            $connected = Connect-WirelessDevice -Address $Address -Pair:($choice -eq '2')
+            if (Wait-WirelessDevice $connected) { return $connected }
+            Write-Warning "Wireless device '$connected' did not come online. Check the address on the phone or pair again."
+        } catch {
+            Write-Warning $_.Exception.Message
+        }
+        $Address = $null
+    }
+}
+
+function Install-WirelessApk([string]$Address, [string]$ApkPath) {
+    # Capture ADB's diagnostic output to distinguish a lost connection from an APK rejection.
+    $ErrorActionPreference = 'Continue'
+    $result = & $adb -s $Address install -r --no-streaming $ApkPath 2>&1
+    $installExit = $LASTEXITCODE
+    $result | ForEach-Object { Write-Host "$_" }
+    if ($installExit -eq 0) { return $true }
+    if (($result -join "`n") -match 'device offline|device .*not found|no devices|Error: closed|connection reset|transport.*closed') { return $false }
+    throw "ADB could not install the APK on '$Address' (exit $installExit)."
+}
+
+if ($Mode -in 'Devices', 'Connect', 'Pair', 'Discover') {
+    if ($BuildOnly) { throw '-BuildOnly applies to Debug and Release.' }
+    $adb = Find-Adb
+    if ($Mode -eq 'Discover') {
+        $Serial = Read-WirelessConnection -DiscoverFirst
+        if (!$Serial) { return }
+    } elseif ($Mode -ne 'Devices') {
+        $Serial = Connect-WirelessDevice -Address $Serial -Pair:($Mode -eq 'Pair')
+        if (!(Wait-WirelessDevice $Serial)) {
+            throw "Wireless device '$Serial' did not come online. Check Wireless debugging or use Pair."
+        }
+    }
+    Invoke-Adb devices -l
+    return
+}
+
+if ($Mode -eq 'Release' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'app/release-signing.properties') -PathType Leaf)) {
+    throw 'A signed release APK requires app/release-signing.properties.'
+}
+
+if (!$BuildOnly) {
+    $adb = Find-Adb
+    $devices = @(Get-WirelessDevices)
+    if ($devices.Count -eq 0) {
+        $Serial = Read-WirelessConnection $Serial
+        if (!$Serial) { return }
+        $devices = @($Serial)
+    }
+    if ($Serial) {
+        if ($Serial -notin $devices) { throw "Wireless device '$Serial' is not connected and authorized." }
+    } else {
+        $Serial = Select-WirelessDevice $devices
+        if (!$Serial) { return }
+    }
+}
+
+$variant = $Mode.ToLowerInvariant()
+$task = ':app:assemble' + [char]::ToUpperInvariant($variant[0]) + $variant.Substring(1)
+$apk = Join-Path $PSScriptRoot "app\build\outputs\apk\$variant\app-$variant.apk"
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    Write-Host "Building $variant APK..." -ForegroundColor Cyan
+    & '.\gradlew.bat' $task --console=plain
+    if ($LASTEXITCODE -ne 0) { throw "Gradle failed (exit $LASTEXITCODE)." }
+    if (!(Test-Path -LiteralPath $apk -PathType Leaf)) {
+        throw "Expected APK not found: $apk. Release installs require the local release signing configuration."
+    }
+    if (!$BuildOnly) {
+        Write-Host "Installing on $Serial..." -ForegroundColor Cyan
+        if (!(Install-WirelessApk $Serial $apk)) {
+            Write-Warning 'Wireless ADB dropped. Waiting for the device to reconnect.'
+            if (!(Wait-WirelessDevice $Serial)) {
+                $Serial = Read-WirelessConnection
+                if (!$Serial) { Write-Host "APK built: $apk"; return }
+            }
+            Write-Host "Retrying installation on $Serial without rebuilding..." -ForegroundColor Cyan
+            if (!(Install-WirelessApk $Serial $apk)) {
+                throw "Wireless ADB dropped again. The APK is available at '$apk'."
+            }
+        }
+    }
+    Write-Host "APK: $apk" -ForegroundColor Green
+} finally {
+    Pop-Location
+}
