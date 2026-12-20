@@ -177,11 +177,6 @@ internal fun FixedDayTimeline(
             }
             scheduled.forEachIndexed { index, event ->
                 dot(event.range.first, colors[index])
-                if (event.entry.task.status == "Done") {
-                    val point = marker(event.range.first)
-                    drawLine(colors[index], point + Offset(-3.dp.toPx(), 0f), point + Offset(-1.dp.toPx(), 2.dp.toPx()), 1.5.dp.toPx())
-                    drawLine(colors[index], point + Offset(-1.dp.toPx(), 2.dp.toPx()), point + Offset(4.dp.toPx(), -3.dp.toPx()), 1.5.dp.toPx())
-                }
             }
         }
         val markerInset = with(androidx.compose.ui.platform.LocalDensity.current) { CalendarHourMarker.toPx() }
@@ -271,6 +266,7 @@ internal fun FixedDayTimeline(
 private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, essential: Boolean, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     val done = task.status == "Done"
+    val titleColor = if (done) Muted else Ink
     val compact = blockHeight < 40.dp
     val actionWidth = if (done || focus == null) 32.dp else 64.dp
     val label = rangeLabel(range)
@@ -286,7 +282,7 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, esse
         ) {
             if (compact) {
                 Text(task.taskName, Modifier.weight(1f),
-                    color = Ink, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    color = titleColor, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
                 Text(rangeTime(range),
                     Modifier.weight(0.85f, fill = false), color = Muted, fontSize = 10.sp,
@@ -294,7 +290,7 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, esse
             } else {
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
                     Text(task.taskName, Modifier.fillMaxWidth(),
-                        color = Ink, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        color = titleColor, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(label, Modifier, color = Muted, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

@@ -379,7 +379,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
                 Icon(Icons.Outlined.ArrowOutward, contentDescription = null, tint = Muted)
             }
             val compactHome by vm.compactHome.collectAsStateWithLifecycle()
-            SettingsToggle("Compact mode", compactHome, vm::updateCompactHome)
+            SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
             val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
             val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
             SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)

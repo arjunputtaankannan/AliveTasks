@@ -652,7 +652,10 @@ internal fun DayThreadScreen(
                                     }
                             }
                             val dateAndLibrary: @Composable () -> Unit = {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = if (compactHome) 40.dp else 32.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     homeDatePicker()
                                     Spacer(Modifier.weight(1f))
                                     LibraryTrigger(
@@ -683,7 +686,11 @@ internal fun DayThreadScreen(
                     contentPadding = PaddingValues(
                         start = if (isCollection) 24.dp else 26.dp,
                         end = if (isCollection) 24.dp else 26.dp,
-                        top = if (kind == "Day thread" && compactHome) 6.dp else if (isCollection) 8.dp else 14.dp,
+                        top = when {
+                            kind == "Day thread" -> 3.dp
+                            isCollection -> 8.dp
+                            else -> 14.dp
+                        },
                         bottom = tabsSpace + when {
                             collectionSelection.active -> if (feedbackHost.currentSnackbarData == null) 16.dp else 80.dp
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
@@ -744,13 +751,18 @@ internal fun DayThreadScreen(
                             }
                             val heading = rotatingDayHeading(headingState, selectedDay)
                             item {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(if (compactHome) 12.dp else 0.dp)
+                                ) {
                                     Box(Modifier.weight(1f)) {
                                         if (compactHome) Text(heading, color = Ink, fontFamily = ManropeFamily,
-                                            fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 32.sp)
+                                            fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp)
                                         else DayThreadHeading(heading)
                                     }
-                                    Column(horizontalAlignment = Alignment.End) {
+                                    if (compactHome) {
+                                        Caption("$done/$total DONE")
+                                    } else Column(horizontalAlignment = Alignment.End) {
                                         Heading("$done/$total")
                                         Caption("DONE")
                                     }
