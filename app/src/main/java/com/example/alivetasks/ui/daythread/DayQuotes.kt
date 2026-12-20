@@ -236,16 +236,17 @@ internal fun DailyQuoteText(quote: DayQuote, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun HomeQuote(quote: DayQuote) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (LocalCompactHome.current) 2.dp else 8.dp)) {
+    val compact = LocalCompactHome.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             if (quote.source.startsWith("Inspired by ")) quote.text
             else "“" + quote.text.trim().removeSurrounding("“", "”") + "”",
-            color = Ink, fontFamily = ManropeFamily, fontSize = if (LocalCompactHome.current) 14.sp else 16.sp,
-            lineHeight = if (LocalCompactHome.current) 19.sp else 24.sp,
+            color = Ink, fontFamily = ManropeFamily, fontSize = if (compact) 14.sp else 16.sp,
+            lineHeight = if (compact) 19.sp else 24.sp,
             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
         )
         val attribution = quote.source.removeSuffix(" · Original takeaway").trim()
-        if (attribution.isNotBlank()) {
+        if (!compact && attribution.isNotBlank()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 BodyCaption("— $attribution")
             }

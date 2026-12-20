@@ -158,7 +158,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val editable = today <= LocalDate.now()
             val glass = LocalHomeGlass.current
             val compact = LocalCompactHome.current
-            val cardSize = if (compact) Modifier.width(94.dp).height(82.dp)
+            val cardSize = if (compact) Modifier.width(94.dp).heightIn(min = 82.dp)
                 else if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
             val cardRadius = if (glass) 17.dp else 9.dp
             Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)

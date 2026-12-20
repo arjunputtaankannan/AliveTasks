@@ -34,6 +34,7 @@ internal fun ListScheduleButton(
     onSave: (LocalDate, LocalDate, LocalTime?, LocalTime?, String) -> Unit
 ) {
     val use24HourTime = LocalUse24HourTime.current
+    val compact = LocalCompactHome.current
     var editing by remember(task.id) { mutableStateOf(false) }
     var date by remember(task.id) { mutableStateOf(selectedDay) }
     var endDate by remember(task.id) { mutableStateOf(selectedDay) }
@@ -70,8 +71,11 @@ internal fun ListScheduleButton(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(Icons.Outlined.Schedule, null, tint = Accent, modifier = Modifier.size(17.dp))
-                Text(emptyLabel ?: taskScheduleLabel(task, estimate), color = Ink, fontSize = 11.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val label = emptyLabel ?: if (compact) {
+                    task.scheduleDateTimeLabel(use24HourTime) ?: shortDate(selectedDay.toString())
+                } else taskScheduleLabel(task, estimate)
+                Text(label, color = Ink, fontSize = 11.sp,
+                    maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
