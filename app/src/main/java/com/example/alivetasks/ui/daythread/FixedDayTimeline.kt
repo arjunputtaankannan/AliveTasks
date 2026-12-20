@@ -2,7 +2,6 @@ package com.example.alivetasks.ui.daythread
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -16,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.positionInRoot
@@ -24,9 +24,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
@@ -42,8 +45,8 @@ private val CalendarBlockMinimum = 24.dp
 private val CalendarTouchMinimum = 48.dp
 private val CalendarHourLabelHeight = 22.dp
 private val CalendarHourMarker = CalendarHourLabelHeight / 2
-private val CalendarGutter = 52.dp
-private val CalendarRail = 20.dp
+private val CalendarGutter = 40.dp
+private val CalendarRail = 12.dp
 private val CalendarBlockShape = RoundedCornerShape(HomeControlRadius)
 private val GlassCalendarBlockRadius = 14.dp
 private val GlassCalendarBlockShape = RoundedCornerShape(GlassCalendarBlockRadius)
@@ -67,25 +70,28 @@ internal fun FixedDayTimeline(
     expanded: Boolean,
     day: LocalDate,
     canPlan: Boolean,
-    essentialId: String?,
+    focusedTaskId: String?,
+    focusPaused: Boolean,
     dayStartHour: Int,
     dayEndHour: Int,
     drag: DayTaskDrag,
     estimate: (String) -> Int,
     onOpen: (Task) -> Unit,
-    onFocus: (Task) -> Unit,
-    onComplete: (TaskWithRelatedNames) -> Unit,
     onDrop: (Task, Offset) -> Unit,
-    onCreate: (String, IntRange, String?, (Boolean) -> Unit) -> Unit,
-    anytimeRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit
+    onCreate: (String, IntRange, String?, String, (Boolean) -> Unit) -> Unit
 ) {
     var emoji by androidx.compose.runtime.saveable.rememberSaveable(day) { mutableStateOf<String?>(null) }
     val taskBlockShape = if (LocalHomeGlass.current) GlassCalendarBlockShape else CalendarBlockShape
-    val gutter = if (LocalUse24HourTime.current) CalendarGutter else 62.dp
-    val contentStart = gutter + CalendarRail + 16.dp
+    val gutter = if (LocalUse24HourTime.current) CalendarGutter else 52.dp
+    val contentStart = gutter + CalendarRail + 4.dp
     val hourHeight = if (expanded) 108.dp else 54.dp
     val minimumVisualMinutes = kotlin.math.ceil(CalendarTouchMinimum / hourHeight * 60).toInt()
-    val anytime = tasks.filter { parseThreadTime(it.task.startTime) == null }
+    val allDay = tasks.filter { parseThreadTime(it.task.startTime) == null }
+        .sortedBy { it.task.status == "Done" }
+    fun focusStatus(task: Task): String? =
+        if (task.id == focusedTaskId && task.status != "Done") {
+            if (focusPaused) "Focus paused" else "Focusing"
+        } else null
     val laneEnds = mutableListOf<Int>()
     val scheduled = tasks.mapNotNull { entry ->
         val task = entry.task
@@ -132,12 +138,29 @@ internal fun FixedDayTimeline(
     var draft by remember(drag) { mutableStateOf<IntRange?>(null) }
     var editing by remember(drag) { mutableStateOf(false) }
     var name by remember(drag) { mutableStateOf("") }
+    var priority by remember(drag) { mutableStateOf(Task.NO_PRIORITY) }
     var saving by remember(drag) { mutableStateOf(false) }
     var saveFailed by remember(drag) { mutableStateOf(false) }
     BackHandler(draft != null && !editing) { draft = null }
-    if (anytime.isNotEmpty()) Row {
-        Caption("Anytime", Modifier.width(gutter))
-        Column(Modifier.weight(1f)) { anytime.forEachIndexed { i, entry -> anytimeRow(entry, i == 0) } }
+    if (allDay.isNotEmpty()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Caption("All day", Modifier.width(contentStart).padding(top = 10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                allDay.forEach { entry ->
+                    val task = entry.task
+                    key(task.id) {
+                        val content: @Composable () -> Unit = {
+                            AllDayCalendarTask(task, focusStatus(task), open = { onOpen(task) })
+                        }
+                        if (canPlan && task.status != "Done") {
+                            DraggableDayTask(task, drag, anytime = true, drop = onDrop,
+                                keepSourceVisible = true, content = content)
+                        }
+                        else content()
+                    }
+                }
+            }
+        }
     }
     val tapGrid = if (!canPlan) Modifier else Modifier.pointerInput(firstHour, lastHour, hourHeight, contentStart) {
         detectTapGestures { point ->
@@ -153,30 +176,17 @@ internal fun FixedDayTimeline(
         val usableWidth = (maxWidth - contentStart).coerceAtLeast(1.dp)
         val rail = IdleRail
         val paper = Paper
-        val colors = scheduled.map { taskPriorityColor(it.entry.task.priority) }
         Canvas(Modifier.offset(x = gutter).width(CalendarRail).fillMaxHeight()) {
             val x = center.x
             val dotOffset = CalendarHourMarker.toPx()
             fun marker(minute: Int) = Offset(x, ((minute - firstMinute) * hourHeight.toPx() / 60 + dotOffset)
                 .coerceAtMost(size.height))
-            fun dot(minute: Int, color: androidx.compose.ui.graphics.Color) {
-                drawCircle(color, 5.5.dp.toPx(), marker(minute))
-                drawCircle(paper, 2.5.dp.toPx(), marker(minute))
-            }
-            drawLine(rail, Offset(x, if (anytime.isEmpty()) dotOffset else 0f),
-                Offset(x, marker((lastHour + 1) * 60).y), 2.dp.toPx())
-            scheduled.forEachIndexed { index, event ->
-                drawLine(colors[index], marker(event.range.first), marker(event.range.last), 2.dp.toPx())
-            }
+            drawLine(rail, Offset(x, dotOffset),
+                Offset(x, marker((lastHour + 1) * 60).y), 1.dp.toPx())
             for (hour in firstHour..lastHour) {
-                val minute = hour * 60
-                if (scheduled.none { it.range.first == minute }) {
-                    val active = scheduled.indexOfFirst { minute >= it.range.first && minute < it.range.last }
-                    dot(minute, colors.getOrElse(active) { rail })
-                }
-            }
-            scheduled.forEachIndexed { index, event ->
-                dot(event.range.first, colors[index])
+                val center = marker(hour * 60)
+                drawCircle(rail, 3.5.dp.toPx(), center)
+                drawCircle(paper, 2.dp.toPx(), center)
             }
         }
         val markerInset = with(androidx.compose.ui.platform.LocalDensity.current) { CalendarHourMarker.toPx() }
@@ -201,14 +211,11 @@ internal fun FixedDayTimeline(
                 Box(Modifier.offset(x = contentStart + laneWidth * event.lane,
                     y = CalendarHourMarker + hourHeight * ((event.range.first - firstMinute) / 60f))
                     .width(laneWidth).height(maxOf(CalendarTouchMinimum, blockHeight))
-                    .padding(horizontal = 4.dp).clip(taskBlockShape)) {
+                    .padding(start = 2.dp, end = 2.dp).clip(taskBlockShape)) {
                     val content: @Composable () -> Unit = {
                         CalendarTaskBlock(
-                            task, event.range, blockHeight,
-                            open = { onOpen(task) },
-                            essential = task.id == essentialId,
-                            focus = if (canPlan) ({ onFocus(task) }) else null,
-                            complete = { onComplete(entry) }
+                            task, event.range, blockHeight, focusStatus(task),
+                            open = { onOpen(task) }
                         )
                     }
                     if (canPlan && task.status != "Done" && (task.dueEndDate == null || task.dueEndDate == task.dueStartDate)) {
@@ -243,16 +250,17 @@ internal fun FixedDayTimeline(
                         OutlinedTextField(name, { name = it }, label = { Text("Task name") }, singleLine = true,
                             enabled = !saving, isError = saveFailed)
                     }
+                    HomePriorityDropdown(priority) { priority = it }
                     if (saveFailed) Text("Couldn’t save. Try again.", color = RailRed)
                 }
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank() && !saving, onClick = {
                     saving = true
-                    onCreate(name.trim(), range, emoji) { saved ->
+                    onCreate(name.trim(), range, emoji, priority) { saved ->
                         saving = false
                         saveFailed = !saved
-                        if (saved) { editing = false; draft = null; name = ""; emoji = null }
+                        if (saved) { editing = false; draft = null; name = ""; emoji = null; priority = Task.NO_PRIORITY }
                     }
                 }) { Text("Add task") }
             },
@@ -261,64 +269,84 @@ internal fun FixedDayTimeline(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, essential: Boolean, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
+private fun AllDayCalendarTask(task: Task, focusStatus: String?, open: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
-    val done = task.status == "Done"
-    val titleColor = if (done) Muted else Ink
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = CalendarTouchMinimum)
+            .clip(CalendarBlockShape).dayHomeGlass(HomeControlRadius, tint.copy(alpha = 0.12f))
+            .calendarTaskState(task, focusStatus).appHapticClickable(onClick = open)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ItemIconTitle(task.emoji, Modifier.weight(1f)) {
+            CalendarTaskTitle(task, 13.sp, maxLines = 2)
+        }
+        if (focusStatus != null) Text(focusStatus, color = Accent, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focusStatus: String?, open: () -> Unit) {
+    val tint = taskPriorityColor(task.priority)
     val compact = blockHeight < 40.dp
-    val actionWidth = if (done || focus == null) 32.dp else 64.dp
     val label = rangeLabel(range)
     Box(Modifier.fillMaxSize()
         .semantics { contentDescription = label }
+        .calendarTaskState(task, focusStatus)
         .appHapticClickable(onClick = open)) {
         Row(
             Modifier.fillMaxWidth().height(blockHeight)
                 .dayHomeGlass(GlassCalendarBlockRadius, tint.copy(alpha = 0.12f),
                     shape = if (LocalHomeGlass.current) GlassCalendarBlockShape else CalendarBlockShape)
-                .padding(start = 8.dp, end = actionWidth),
-            verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top
+                .padding(horizontal = 8.dp),
+            verticalAlignment = if (compact) Alignment.CenterVertically else Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (compact) {
-                Text(task.taskName, Modifier.weight(1f),
-                    color = titleColor, fontWeight = FontWeight.Medium, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.width(8.dp))
-                Text(rangeTime(range),
-                    Modifier.weight(0.85f, fill = false), color = Muted, fontSize = 10.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.weight(1f)) { CalendarTaskTitle(task, 12.sp) }
+                Text(focusStatus ?: rangeTime(range),
+                    Modifier.weight(0.85f, fill = false), color = if (focusStatus == null) Muted else Accent,
+                    fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                    Text(task.taskName, Modifier.fillMaxWidth(),
-                        color = titleColor, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(label, Modifier, color = Muted, fontSize = 10.sp,
+                    CalendarTaskTitle(task, 13.sp)
+                    Text(listOfNotNull(label, focusStatus).joinToString(" · "),
+                        color = if (focusStatus == null) Muted else Accent, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-
             }
-        }
-        Row(Modifier.align(Alignment.TopEnd).height(CalendarTouchMinimum)) {
-            if (!done && focus != null) {
-                Box(
-                    Modifier.width(32.dp).fillMaxHeight().clip(RoundedCornerShape(HomeControlRadius))
-                        .semantics { contentDescription = if (essential) "Start ${task.taskName}" else "Focus on ${task.taskName}" }
-                        .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = focus),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    Box(Modifier.height(minOf(blockHeight, CalendarTouchMinimum)),
-                        contentAlignment = Alignment.Center) {
-                        if (essential) Text("Start", color = Ink, fontSize = 10.sp)
-                        else TaskFocusPlayIcon()
-                    }
-                }
-            }
-            TaskCompletionCheckbox(
-                task, Modifier.width(32.dp).fillMaxHeight(),
-                markHeight = minOf(blockHeight, CalendarTouchMinimum),
-                onToggle = complete
-            )
         }
     }
+}
+
+private fun Modifier.calendarTaskState(task: Task, focusStatus: String?): Modifier = semantics {
+    if (task.status == "Done") stateDescription = "Completed"
+    else if (focusStatus != null) stateDescription = focusStatus
+}
+
+@Composable
+private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, maxLines: Int = 1) {
+    val done = task.status == "Done"
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val strikeColor = Muted.copy(alpha = 0.45f)
+    Text(
+        task.taskName,
+        modifier = if (done) Modifier.drawWithContent {
+            drawContent()
+            layout?.let { result ->
+                repeat(result.lineCount) { line ->
+                    val y = result.getLineBaseline(line) - fontSize.toPx() * 0.26f
+                    drawLine(strikeColor, Offset(result.getLineLeft(line), y),
+                        Offset(result.getLineRight(line), y), strokeWidth = 1.dp.toPx())
+                }
+            }
+        } else Modifier,
+        color = Ink, fontWeight = FontWeight.Medium,
+        fontSize = fontSize, maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (done) layout = it }
+    )
 }
 
 @Composable

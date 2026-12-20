@@ -85,7 +85,9 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         title = intent.getStringExtra(ReminderManager.EXTRA_TITLE) ?: "Task Reminder"
         description = intent.getStringExtra(ReminderManager.EXTRA_DESCRIPTION)
         type = intent.getStringExtra(ReminderManager.EXTRA_TYPE) ?: "TASK"
-        priority = intent.getStringExtra(ReminderManager.EXTRA_PRIORITY) ?: "Medium"
+        val incomingPriority = intent.getStringExtra(ReminderManager.EXTRA_PRIORITY)
+        priority = if (incomingPriority == "Note") incomingPriority
+            else com.example.alivetasks.data.model.TaskPriority.from(incomingPriority).label
         projectName = intent.getStringExtra(ReminderManager.EXTRA_PROJECT)
         reminderMode = intent.getStringExtra(ReminderManager.EXTRA_REMINDER_MODE)
             ?: if (intent.getBooleanExtra(ReminderManager.EXTRA_IS_MOCK_CALL, true)) ReminderManager.MODE_CALL else ReminderManager.MODE_ALARM
@@ -809,22 +811,15 @@ fun AlarmScreen(
                                 }
                             }
 
+                            val priorityColor = Color(com.example.alivetasks.data.model.TaskPriority.from(priority).darkColor)
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
-                                color = when (priority) {
-                                    "High" -> Color(0xFFEF4444).copy(alpha = 0.2f)
-                                    "Low" -> Color(0xFF10B981).copy(alpha = 0.2f)
-                                    else -> Color(0xFFF59E0B).copy(alpha = 0.2f)
-                                }
+                                color = priorityColor.copy(alpha = 0.2f)
                             ) {
                                 Text(
-                                    text = "$priority Priority",
+                                    text = priority,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = when (priority) {
-                                            "High" -> Color(0xFFFCA5A5)
-                                            "Low" -> Color(0xFF6EE7B7)
-                                            else -> Color(0xFFFDE68A)
-                                        },
+                                        color = priorityColor,
                                         fontWeight = FontWeight.Bold
                                     ),
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

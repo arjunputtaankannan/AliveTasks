@@ -24,6 +24,11 @@ import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
+import com.example.alivetasks.data.dao.normalizeIncomingPriority
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.util.RecurrenceHelper
@@ -130,7 +135,7 @@ class AppRepository @Inject constructor(
                 Task(id = taskReading, taskName = "Read the next chapter", taskDescription = "Continue the book before the weekend.", priority = "Medium", dueStartDate = nextWeek, dueEndDate = nextWeek, projectId = learningProjectId, createdTime = now, lastEditedTime = now, startTime = "19:00", endTime = "19:30"),
                 Task(id = taskUnscheduled, taskName = "Look into a small entryway shoe rack", taskDescription = "Save a few options that fit the space.", priority = "Low", projectId = homeProjectId, createdTime = now, lastEditedTime = now)
             )
-            taskDao.insertTasks(tasks)
+            tasks.forEach { taskDao.insertTask(taskDao.normalizeIncomingPriority(it)) }
 
             noteDao.insertNote(
                 Note(
@@ -208,7 +213,7 @@ class AppRepository @Inject constructor(
             val existingTasks = taskDao.getExistingIds(SampleWorkspaceData.taskIds).toSet()
             val tasksToAdd = SampleWorkspaceData.tasks(today, now).filterNot { it.id in existingTasks }
             if (tasksToAdd.isNotEmpty()) {
-                taskDao.insertTasks(tasksToAdd)
+                tasksToAdd.forEach { taskDao.insertTask(taskDao.normalizeIncomingPriority(it)) }
                 addedRecords = true
             }
 
@@ -523,7 +528,7 @@ class AppRepository @Inject constructor(
             taskDescription = description,
             emoji = emoji,
             status = status,
-            priority = priority,
+            priority = TaskPriority.from(priority).label,
             dueStartDate = startDate,
             dueEndDate = endDate,
             projectId = projectId,
@@ -539,11 +544,10 @@ class AppRepository @Inject constructor(
             recurrenceRule = recurrenceRule
         )
         withContext(Dispatchers.IO) {
-            if (linkedNoteId == null) {
+            database.withTransaction {
+                requireAvailableEssential(task)
                 taskDao.insertTask(task)
-            } else database.withTransaction {
-                taskDao.insertTask(task)
-                appendTaskLink(linkedNoteId, task.id)
+                linkedNoteId?.let { appendTaskLink(it, task.id) }
             }
             syncTaskReminder(task)
             notifyWidgetsDataChanged()
@@ -575,7 +579,7 @@ class AppRepository @Inject constructor(
             taskName = name,
             taskDescription = description,
             status = status,
-            priority = priority ?: existing.priority,
+            priority = TaskPriority.from(priority ?: existing.priority).label,
             dueStartDate = startDate,
             dueEndDate = endDate,
             projectId = projectId,
@@ -594,6 +598,7 @@ class AppRepository @Inject constructor(
             emoji = emoji
         )
         database.withTransaction {
+            requireAvailableEssential(updated)
             taskDao.updateTask(updated)
             if (noteChange != null) {
                 noteChange.previousId?.let { id ->
@@ -644,8 +649,32 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun setTaskPriority(taskId: String, priority: String) = withContext(Dispatchers.IO) {
-        check(taskDao.updatePriority(taskId, priority) == 1) { "Task no longer available" }
+        database.withTransaction {
+            val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
+            val updated = task.copy(priority = TaskPriority.from(priority).label)
+            requireAvailableEssential(updated)
+            check(taskDao.updatePriority(taskId, updated.priority) == 1) { "Task no longer available" }
+        }
         notifyWidgetsDataChanged()
+    }
+
+    private suspend fun requireAvailableEssential(task: Task) {
+        val start = task.dueStartDate?.takeIf(String::isNotBlank) ?: return
+        if (task.deletedAt == null && TaskPriority.from(task.priority) == TaskPriority.Essential) {
+            val end = task.dueEndDate?.takeIf(String::isNotBlank) ?: start
+            val conflicts = taskDao.essentialsInRange(task.id, start, end)
+            if (conflicts.isEmpty()) return
+            if (!coroutineContext[EssentialReplacement]?.taskIds.orEmpty().containsAll(conflicts)) {
+                throw EssentialAlreadyAssigned(conflicts)
+            }
+            taskDao.updatePriorities(conflicts, TaskPriority.ShouldDo.label, System.currentTimeMillis())
+        }
+    }
+
+    class EssentialAlreadyAssigned(val taskIds: List<String>) : IllegalStateException()
+
+    class EssentialReplacement(val taskIds: List<String>) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<EssentialReplacement>
     }
 
     suspend fun setTaskProject(taskId: String, projectId: String?) = withContext(Dispatchers.IO) {
@@ -687,7 +716,7 @@ class AppRepository @Inject constructor(
             )
             val resetSubtasks = RecurrenceHelper.resetSubtasks(existing.subtasksJson)
 
-            val updatedRecurringTask = existing.copy(
+            val nextOccurrence = existing.copy(
                 status = "Not started",
                 dueStartDate = nextStart,
                 dueEndDate = nextEnd,
@@ -695,7 +724,9 @@ class AppRepository @Inject constructor(
                 subtasksJson = resetSubtasks,
                 lastEditedTime = System.currentTimeMillis()
             )
-            taskDao.updateTask(updatedRecurringTask)
+            val updatedRecurringTask = database.withTransaction {
+                taskDao.normalizeIncomingPriority(nextOccurrence).also { taskDao.updateTask(it) }
+            }
 
             if (nextReminder != null) {
                 val projectName = existing.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
@@ -703,7 +734,7 @@ class AppRepository @Inject constructor(
                     context = context,
                     taskId = existing.id,
                     taskTitle = existing.taskName,
-                    priority = existing.priority,
+                    priority = updatedRecurringTask.priority,
                     projectName = projectName,
                     description = existing.taskDescription,
                     type = "TASK",
@@ -732,7 +763,7 @@ class AppRepository @Inject constructor(
         val original = receipt.before
         val restored = database.withTransaction {
             if (taskDao.getTaskByIdDirect(original.id) != receipt.after) return@withTransaction false
-            taskDao.updateTask(original.copy(lastEditedTime = System.currentTimeMillis()))
+            taskDao.updateTask(taskDao.normalizeIncomingPriority(original).copy(lastEditedTime = System.currentTimeMillis()))
             true
         }
         if (!restored) return@withContext false
@@ -772,6 +803,7 @@ class AppRepository @Inject constructor(
                     task.reminderTimeMillis, task.dueStartDate, task.startTime, date, start),
                 lastEditedTime = System.currentTimeMillis()
             )
+            requireAvailableEssential(next)
             taskDao.updateTask(next)
             next
         }
@@ -789,7 +821,10 @@ class AppRepository @Inject constructor(
             rescheduleCount = existing.rescheduleCount + 1,
             lastEditedTime = System.currentTimeMillis()
         )
-        taskDao.updateTask(updated)
+        database.withTransaction {
+            requireAvailableEssential(updated)
+            taskDao.updateTask(updated)
+        }
         syncTaskReminder(updated)
         notifyWidgetsDataChanged()
     }
@@ -803,8 +838,13 @@ class AppRepository @Inject constructor(
     fun observeDeletedTasks(): Flow<List<TaskWithRelatedNames>> = taskDao.getDeletedTasksWithRelatedNames()
 
     suspend fun restoreTask(taskId: String) = withContext(Dispatchers.IO) {
-        taskDao.restoreTask(taskId)
-        val task = taskDao.getTaskByIdDirect(taskId)
+        val task = database.withTransaction {
+            val archived = taskDao.getTaskByIdDirect(taskId) ?: return@withTransaction null
+            taskDao.restoreTask(taskId)
+            val restored = taskDao.normalizeIncomingPriority(archived.copy(deletedAt = null))
+            if (restored.priority != archived.priority) taskDao.updatePriority(taskId, restored.priority)
+            taskDao.getTaskByIdDirect(taskId)
+        }
         if (task != null && task.reminderTimeMillis != null && task.reminderTimeMillis > System.currentTimeMillis() && task.status != "Done") {
             val projectName = task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
             ReminderManager.scheduleReminder(

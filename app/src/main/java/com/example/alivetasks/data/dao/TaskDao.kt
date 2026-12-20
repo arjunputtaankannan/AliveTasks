@@ -7,8 +7,18 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import kotlinx.coroutines.flow.Flow
+
+internal suspend fun TaskDao.normalizeIncomingPriority(task: Task): Task {
+    val priority = TaskPriority.from(task.priority)
+    val start = task.dueStartDate.orEmpty()
+    val end = task.dueEndDate.orEmpty().ifBlank { start }
+    val conflicts = priority == TaskPriority.Essential && task.deletedAt == null && start.isNotBlank() &&
+        essentialsInRange(task.id, start, end).isNotEmpty()
+    return task.copy(priority = (if (conflicts) TaskPriority.ShouldDo else priority).label)
+}
 
 @Dao
 interface TaskDao {
@@ -30,6 +40,18 @@ interface TaskDao {
 
     @Query("SELECT * FROM tasks WHERE id = :taskId")
     suspend fun getTaskByIdDirect(taskId: String): Task?
+
+    @Query("""
+        SELECT id FROM tasks
+            WHERE id != :taskId AND deletedAt IS NULL
+              AND lower(trim(priority)) IN ('high', 'must do', 'today’s essential', 'today''s essential')
+              AND dueStartDate != '' AND dueStartDate <= :endDate
+              AND COALESCE(NULLIF(dueEndDate, ''), dueStartDate) >= :startDate
+    """)
+    suspend fun essentialsInRange(taskId: String, startDate: String, endDate: String): List<String>
+
+    @Query("UPDATE tasks SET priority = :priority, lastEditedTime = :editedTime WHERE id IN (:ids)")
+    suspend fun updatePriorities(ids: List<String>, priority: String, editedTime: Long)
 
     @Query("SELECT * FROM tasks WHERE projectId = :projectId AND deletedAt IS NULL ORDER BY dueStartDate ASC")
     fun getTasksByProjectId(projectId: String): Flow<List<Task>>

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.theme.ActionNavy
 import com.example.alivetasks.ui.theme.DarkOnPrimaryContainer
@@ -50,24 +51,16 @@ internal val ManropeFamily = FontFamily(
 )
 internal val PlexMonoFamily = FontFamily(androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular))
 
-internal val TaskPriorityOptions = listOf("High", "Medium", "Low", Task.NO_PRIORITY)
+internal val TaskPriorityOptions = TaskPriority.entries.map { it.label }
 
-internal fun priorityGroupRank(priority: String) = when (priority.lowercase()) {
-    "high" -> 0
-    "medium" -> 1
-    "low" -> 2
-    else -> 3
-}
+internal fun priorityGroupRank(priority: String) = TaskPriority.from(priority).ordinal
 
-internal fun taskPriorityText(priority: String): String =
-    if (priority == Task.NO_PRIORITY || priority.isBlank()) Task.NO_PRIORITY else "$priority priority"
+internal fun taskPriorityText(priority: String): String = TaskPriority.from(priority).label
 
 @Composable
-internal fun taskPriorityColor(priority: String): Color = when (priority.lowercase()) {
-    "high" -> RailRed
-    "medium" -> if (LocalDarkAppearance.current) Color(0xffe7ba78) else Color(0xff98621e)
-    "low" -> RailPlum
-    else -> Muted
+internal fun taskPriorityColor(priority: String): Color {
+    val value = TaskPriority.from(priority)
+    return Color(if (LocalDarkAppearance.current) value.darkColor else value.lightColor)
 }
 
 @Composable
@@ -76,7 +69,7 @@ internal fun PriorityOptions(selected: String, choose: (String) -> Unit) {
         DropdownMenuItem(
             modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
             text = { Text(taskPriorityText(priority), color = taskPriorityColor(priority), fontFamily = ManropeFamily) },
-            trailingIcon = if (selected.equals(priority, true)) ({ CompletionTick(Ink) }) else null,
+            trailingIcon = if (taskPriorityText(selected) == priority) ({ CompletionTick(Ink) }) else null,
             onClick = rememberAppHapticAction { choose(priority) }
         )
     }

@@ -155,21 +155,17 @@ class TaskRemoteViewsFactory(
         rv.setTextViewText(R.id.task_title, titleText)
 
         if (detailed) {
-            val priority = task.priority.trim().lowercase()
-            val priorityLabel = priority.takeIf(String::isNotBlank)?.replaceFirstChar(Char::uppercaseChar)
+            val priority = com.example.alivetasks.data.model.TaskPriority.from(task.priority)
+            val priorityLabel = priority.label
             val metadata = listOfNotNull(
                 priorityLabel,
                 row.noteTitle?.let { "Note: $it" },
                 item.projectName?.takeIf(String::isNotBlank)
             ).joinToString(" · ")
             val light = Color.luminance(appearance.title) < 0.5f
-            val priorityColor = when (priority) {
-                "high" -> if (light) 0xff942a23.toInt() else 0xFFFF9790.toInt()
-                "medium" -> if (light) 0xff744300.toInt() else 0xFFFFCC7D.toInt()
-                else -> if (light) 0xff245581.toInt() else 0xFFABCBFF.toInt()
-            }
+            val priorityColor = if (light) priority.lightColor else priority.darkColor
             val details = SpannableString(metadata)
-            if (!isDone && priorityLabel != null) {
+            if (!isDone) {
                 details.setSpan(ForegroundColorSpan(priorityColor), 0, priorityLabel.length,
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }

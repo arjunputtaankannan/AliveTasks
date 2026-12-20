@@ -161,23 +161,14 @@ internal fun DayThreadScreen(
         }.sortedWith(dayTaskOrder(plan.order))
     }
     val pending = dayRows.filter { it.task.status != "Done" }
-    val todayPlan = remember(plan, today) { plan.forDate(today) }
-    val todayOrder = todayPlan.order
-    val essentialKey = "todayEssential/$today"
-    var essentialId by remember(essentialKey) { mutableStateOf(prefs.getString(essentialKey, null)) }
-    val candidate = remember(tasks, today, todayOrder) {
+    val selectedEssential = remember(tasks, today) {
         val date = today.toString()
-        tasks.asSequence()
-            .filter { it.task.deletedAt == null && it.task.status != "Done" && it.task.isScheduledOn(date) }
-            .minWithOrNull(dayTaskOrder(todayOrder))?.task?.id
+        tasks.firstOrNull {
+            it.task.deletedAt == null && it.task.isScheduledOn(date) &&
+                com.example.alivetasks.data.model.TaskPriority.from(it.task.priority) ==
+                com.example.alivetasks.data.model.TaskPriority.Essential
+        }?.task?.id
     }
-    LaunchedEffect(essentialKey, candidate, essentialId) {
-        if (essentialId == null && candidate != null) {
-            prefs.edit().putString(essentialKey, candidate).apply()
-            essentialId = candidate
-        }
-    }
-    val selectedEssential = essentialId ?: candidate
     val overdue = remember(tasks, today) { tasks.filter { it.task.isOverdueOn(today.toString()) } }
     val waiting = backlog.filter { it.task.status != "Done" }
     val completed = remember(tasks, dayRows, selectedDay) {
@@ -684,8 +675,8 @@ internal fun DayThreadScreen(
                     state = scroll,
                     userScrollEnabled = kind != "Focus" && kind != "Energy",
                     contentPadding = PaddingValues(
-                        start = if (isCollection) 24.dp else 26.dp,
-                        end = if (isCollection) 24.dp else 26.dp,
+                        start = if (kind == "Day thread" && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
+                        end = if (kind == "Day thread" && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
                         top = when {
                             kind == "Day thread" -> 3.dp
                             isCollection -> 8.dp
@@ -865,7 +856,7 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             }
-                            if (allComplete && !isPast) completedSection()
+                            if (!timelineMode && allComplete && !isPast) completedSection()
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
                                 Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
@@ -989,19 +980,18 @@ internal fun DayThreadScreen(
                                     expanded = timelineExpanded,
                                     day = selectedDay,
                                     canPlan = !isPast,
-                                    essentialId = selectedEssential.takeIf { selectedDay == today },
+                                    focusedTaskId = timer.taskId.takeIf { selectedDay == today },
+                                    focusPaused = timer.deadline == 0L,
                                     dayStartHour = prefs.getInt(CalendarStartHourKey, 0),
                                     dayEndHour = prefs.getInt(CalendarEndHourKey, 24),
                                     drag = drag,
                                     estimate = { plan.estimate(it) },
                                     onOpen = { visit("Task/${it.id}") },
-                                    onFocus = { visit("Energy/${it.id}") },
-                                    onComplete = complete,
                                     onDrop = ::dropTask,
-                                    onCreate = { name, range, emoji, result ->
+                                    onCreate = { name, range, emoji, priority, result ->
                                         mainViewModel.createTask(
                                             name = name, description = null, startDate = selectedDay.toString(),
-                                            endDate = null, projectId = null, priority = null,
+                                            endDate = null, projectId = null, priority = priority,
                                             startTime = formatCalendarMinute(range.first, true), endTime = formatCalendarMinute(range.last, true),
                                             emoji = emoji
                                         ) { saved ->
@@ -1009,15 +999,7 @@ internal fun DayThreadScreen(
                                             result(saved)
                                         }
                                     }
-                                ) { entry, first ->
-                                    val task = entry.task
-                                    if (isPast || task.status == "Done") taskRow(entry, first)
-                                    else key(task.id) {
-                                        DraggableDayTask(task, drag, anytime = true, drop = ::dropTask) {
-                                            taskRow(entry, first)
-                                        }
-                                    }
-                                }
+                                )
                             } else if (pending.isNotEmpty()) {
                                 itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { _, entry ->
                                     Box(Modifier.animateItem()) {
@@ -1038,7 +1020,7 @@ internal fun DayThreadScreen(
                                     Command("Inbox") { visit("All tasks/Inbox") }
                                 }
                             }
-                            if (!allComplete || isPast) completedSection()
+                            if (!timelineMode && (!allComplete || isPast)) completedSection()
                         }
                         "Time budget" -> item {
                             PlanningPage(
@@ -1146,7 +1128,12 @@ internal fun DayThreadScreen(
                         navigate = visit
                     )
                 }
-                TaskDragOverlay(drag, Modifier.matchParentSize(), showCard = !timelineMode)
+                val showAllDayDragCard = timelineMode && drag.active?.let { task ->
+                    task.id in drag.anytime && drag.timelineMinute(
+                        drag.point, taskDuration(task, plan.estimate(task.id)).coerceAtLeast(MinTaskDuration)
+                    ) == null
+                } == true
+                TaskDragOverlay(drag, Modifier.matchParentSize(), showCard = !timelineMode || showAllDayDragCard)
                 ThreadFeedbackHost(
                     state = feedbackHost,
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
@@ -1308,6 +1295,20 @@ internal fun DayThreadScreen(
                     dismiss = { taskTray = null }
                 )
             }
+        }
+        val essentialReplacement by mainViewModel.essentialReplacement.collectAsStateWithLifecycle()
+        if (essentialReplacement != null) {
+            ThreadAlertDialog(
+                onDismissRequest = { mainViewModel.resolveEssentialReplacement(false) },
+                title = { Text("Replace Today’s Essential?") },
+                text = { Text("An Essential task is already assigned for this date. Replacing it moves the previous task to Should Do.") },
+                confirmButton = {
+                    HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(true) }) { Text("Replace") }
+                },
+                dismissButton = {
+                    HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(false) }) { Text("Cancel") }
+                }
+            )
         }
         habitAwaitingHistoryConfirmation?.takeUnless { !dailyRitualsEnabled || kind == "Secret vault" }?.let { habit ->
             val checked = selectedDay.toString() in plan.history(habit)

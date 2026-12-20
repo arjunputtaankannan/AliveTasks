@@ -847,10 +847,10 @@ private fun LazyListScope.libraryCollectionItems(
                     .map { (project, entries) ->
                         TaskSection(project.first.orEmpty(), project.second ?: if (project.first == null) "Personal" else "Project", entries)
                     }
-                TaskGroup.Priority -> matches.groupBy { it.task.priority.lowercase() }
+                TaskGroup.Priority -> matches.groupBy { taskPriorityText(it.task.priority) }
                     .entries.sortedBy { priorityGroupRank(it.key) }
                     .map { (priority, entries) ->
-                        TaskSection(priority, priority.replaceFirstChar { it.titlecase() }.ifBlank { "No priority" }, entries)
+                        TaskSection(priority, priority, entries)
                     }
                 TaskGroup.Status -> matches.groupBy { it.task.status }
                     .entries.sortedBy { (status, _) -> status == "Done" }
@@ -1210,8 +1210,8 @@ private fun CollectionViewMenu(
                         page = null
                     }
                 }
-                "Priority" -> (listOf(null to "All priorities") + TaskPriorityOptions
-                    .filter { isTasks || it != Task.NO_PRIORITY }.map { it to it })
+                "Priority" -> (listOf(null to "All priorities") +
+                    (if (isTasks) TaskPriorityOptions else listOf("High", "Medium", "Low")).map { it to it })
                     .forEach { (priority, label) ->
                         TaskViewMenuOption(label, selected = priority == filters.taskPriority) {
                             filters.taskPriority = priority
@@ -1399,7 +1399,7 @@ private fun overdueAgeLabel(entry: TaskWithRelatedNames, today: LocalDate): Stri
 private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter, today: String): Boolean {
     val task = item.task
     if (filters.taskProject != null && task.projectId.orEmpty() != filters.taskProject) return false
-    if (filters.taskPriority != null && !task.priority.equals(filters.taskPriority, ignoreCase = true)) return false
+    if (filters.taskPriority != null && taskPriorityText(task.priority) != taskPriorityText(filters.taskPriority.orEmpty())) return false
     when (filters.selection) {
         "Today" -> return task.isScheduledOn(today)
         "Inbox" -> return task.status != "Done" && task.dueStartDate.isNullOrBlank()

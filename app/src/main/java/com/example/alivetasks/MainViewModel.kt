@@ -748,13 +748,33 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private fun saveTask(onSaved: ((Boolean) -> Unit)?, action: suspend () -> Unit) {
+    private val _essentialReplacement = MutableStateFlow<((Boolean) -> Unit)?>(null)
+    val essentialReplacement = _essentialReplacement.asStateFlow()
+
+    fun resolveEssentialReplacement(confirmed: Boolean) {
+        val resolve = _essentialReplacement.value ?: return
+        _essentialReplacement.value = null
+        resolve(confirmed)
+    }
+
+    private fun saveTask(
+        onSaved: ((Boolean) -> Unit)?,
+        replacement: AppRepository.EssentialReplacement? = null,
+        action: suspend () -> Unit
+    ) {
         viewModelScope.launch {
             val saved = try {
-                action()
+                if (replacement == null) action() else kotlinx.coroutines.withContext(replacement) { action() }
                 true
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
+            } catch (conflict: AppRepository.EssentialAlreadyAssigned) {
+                _essentialReplacement.value?.invoke(false)
+                _essentialReplacement.value = { confirmed ->
+                    if (confirmed) saveTask(onSaved, AppRepository.EssentialReplacement(conflict.taskIds), action)
+                    else onSaved?.invoke(false)
+                }
+                return@launch
             } catch (error: Exception) {
                 Log.e("MainViewModel", "Could not save task", error)
                 false

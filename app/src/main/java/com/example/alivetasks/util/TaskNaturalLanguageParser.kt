@@ -1,6 +1,7 @@
 package com.example.alivetasks.util
 
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.TaskPriority
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -72,16 +73,16 @@ object TaskNaturalLanguageParser {
         val priorityLowRegex = Regex("""\b(p3|priority 3|!low|low)\b""", RegexOption.IGNORE_CASE)
 
         if (priorityHighRegex.containsMatchIn(workingText)) {
-            detectedPriority = "High"
-            priorityBadge = "High"
+            detectedPriority = TaskPriority.Essential.label
+            priorityBadge = detectedPriority
             workingText = workingText.replace(priorityHighRegex, "").trim()
         } else if (priorityMedRegex.containsMatchIn(workingText)) {
-            detectedPriority = "Medium"
-            priorityBadge = "Medium"
+            detectedPriority = TaskPriority.ShouldDo.label
+            priorityBadge = detectedPriority
             workingText = workingText.replace(priorityMedRegex, "").trim()
         } else if (priorityLowRegex.containsMatchIn(workingText)) {
-            detectedPriority = "Low"
-            priorityBadge = "Low"
+            detectedPriority = TaskPriority.NiceToDo.label
+            priorityBadge = detectedPriority
             workingText = workingText.replace(priorityLowRegex, "").trim()
         }
 

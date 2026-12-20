@@ -21,7 +21,7 @@ import com.example.alivetasks.data.model.Task
 
 @Database(
     entities = [Project::class, Task::class, Note::class, Habit::class, ProjectMilestone::class, ProjectAttachment::class],
-    version = 24,
+    version = 25,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -195,6 +195,32 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_24_25 = object : Migration(24, 25) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val priorities = mutableListOf<Pair<String, String>>()
+                var lastEssentialEnd = ""
+                db.query("""
+                    SELECT id, priority, dueStartDate, dueEndDate, deletedAt FROM tasks
+                    ORDER BY dueStartDate, createdTime, id
+                """.trimIndent()).use { rows ->
+                    while (rows.moveToNext()) {
+                        val original = com.example.alivetasks.data.model.TaskPriority.from(rows.getString(1))
+                        val start = rows.getString(2).orEmpty()
+                        var priority = original
+                        if (original == com.example.alivetasks.data.model.TaskPriority.Essential &&
+                            start.isNotBlank() && rows.isNull(4)) {
+                            if (start <= lastEssentialEnd) priority = com.example.alivetasks.data.model.TaskPriority.ShouldDo
+                            else lastEssentialEnd = rows.getString(3).orEmpty().ifBlank { start }
+                        }
+                        if (rows.getString(1) != priority.label) priorities += rows.getString(0) to priority.label
+                    }
+                }
+                priorities.forEach { (id, label) ->
+                    db.execSQL("UPDATE tasks SET priority = ? WHERE id = ?", arrayOf(label, id))
+                }
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -221,7 +247,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_20_21,
                         MIGRATION_21_22,
                         MIGRATION_22_23,
-                        MIGRATION_23_24
+                        MIGRATION_23_24,
+                        MIGRATION_24_25
                     )
                     .fallbackToDestructiveMigration(false)
                     .build()

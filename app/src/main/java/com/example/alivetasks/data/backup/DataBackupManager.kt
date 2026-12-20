@@ -13,6 +13,8 @@ import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.dao.normalizeIncomingPriority
+import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -293,7 +295,10 @@ class DataBackupManager @Inject constructor(
             projects.forEach { appDatabase.projectDao().insertProject(it) }
             milestones.forEach { appDatabase.projectMilestoneDao().insert(it) }
             attachments.forEach { appDatabase.projectAttachmentDao().insert(it) }
-            tasks.forEach { appDatabase.taskDao().insertTask(it) }
+            appDatabase.withTransaction {
+                val taskDao = appDatabase.taskDao()
+                tasks.forEach { taskDao.insertTask(taskDao.normalizeIncomingPriority(it)) }
+            }
             notes.forEach { appDatabase.noteDao().insertNote(it) }
             habits.forEach { appDatabase.habitDao().insertHabit(it) }
 
