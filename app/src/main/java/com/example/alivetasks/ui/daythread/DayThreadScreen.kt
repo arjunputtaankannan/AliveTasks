@@ -142,6 +142,7 @@ internal fun DayThreadScreen(
     val taskFeed by mainViewModel.dayTaskFeed.collectAsStateWithLifecycle()
     val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
+    val compactHome by mainViewModel.compactHome.collectAsStateWithLifecycle()
     val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
     val dailyRitualLayout by mainViewModel.dailyRitualLayout.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
@@ -475,6 +476,7 @@ internal fun DayThreadScreen(
     val state = rememberSaveableStateHolder()
     val wallpaperPlacement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
     CompositionLocalProvider(
+        LocalCompactHome provides (compactHome && kind == "Day thread"),
         LocalHomeGlass provides glassTheme,
         LocalGlassWallpaper provides image,
         LocalGlassWallpaperSelected provides (wallpaper != null),
@@ -663,7 +665,7 @@ internal fun DayThreadScreen(
                             }
                     if (kind == "Day thread") {
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
-                            .padding(start = 26.dp, end = 26.dp, top = 14.dp)) { dateAndLibrary() }
+                            .padding(start = 26.dp, end = 26.dp, top = if (compactHome) 6.dp else 14.dp)) { dateAndLibrary() }
                     }
                     if (isCollection && !collectionSelection.active) {
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
@@ -681,7 +683,7 @@ internal fun DayThreadScreen(
                     contentPadding = PaddingValues(
                         start = if (isCollection) 24.dp else 26.dp,
                         end = if (isCollection) 24.dp else 26.dp,
-                        top = if (isCollection) 8.dp else 14.dp,
+                        top = if (kind == "Day thread" && compactHome) 6.dp else if (isCollection) 8.dp else 14.dp,
                         bottom = tabsSpace + when {
                             collectionSelection.active -> if (feedbackHost.currentSnackbarData == null) 16.dp else 80.dp
                             hasDock && feedbackHost.currentSnackbarData != null -> 160.dp
@@ -743,13 +745,17 @@ internal fun DayThreadScreen(
                             val heading = rotatingDayHeading(headingState, selectedDay)
                             item {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.weight(1f)) { DayThreadHeading(heading) }
+                                    Box(Modifier.weight(1f)) {
+                                        if (compactHome) Text(heading, color = Ink, fontFamily = ManropeFamily,
+                                            fontWeight = FontWeight.Medium, fontSize = 28.sp, lineHeight = 32.sp)
+                                        else DayThreadHeading(heading)
+                                    }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Heading("$done/$total")
                                         Caption("DONE")
                                     }
                                 }
-                                Spacer(Modifier.height(if (timelineMode) 2.dp else 8.dp))
+                                Spacer(Modifier.height(if (timelineMode || compactHome) 2.dp else 8.dp))
                                 if (timelineMode) {
                                     val minutes = dayRows.sumOf { plan.estimateFor(it.task) ?: 0 }
                                     val completedMinutes = dayRows.sumOf {
@@ -784,13 +790,13 @@ internal fun DayThreadScreen(
                                         color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
                                 } else {
                                     quotes.forDate(selectedDay)?.let { quote ->
-                                        Spacer(Modifier.height(8.dp))
+                                        Spacer(Modifier.height(if (compactHome) 4.dp else 8.dp))
                                         HomeQuote(quote)
                                     }
                                 }
 
                                 if (dailyRitualsEnabled && habits.isNotEmpty() && (isPast || !allComplete)) {
-                                    Spacer(Modifier.height(4.dp))
+                                    Spacer(Modifier.height(if (compactHome) 2.dp else 4.dp))
                                     if (dailyRitualLayout == "List") {
                                         RitualList(habits, selectedDay, plan, { visit("Habits") }, mainViewModel::updateHabit, toggle)
                                     } else {
@@ -802,7 +808,7 @@ internal fun DayThreadScreen(
                                 if (completed.isEmpty()) return
                                 item(key = "completed-tasks-header") {
                                     Row(
-                                        Modifier.fillMaxWidth().padding(top = if (isPast && allComplete) 0.dp else 16.dp)
+                                        Modifier.fillMaxWidth().padding(top = if (isPast && allComplete) 0.dp else if (compactHome) 4.dp else 16.dp)
                                             .clip(RoundedCornerShape(12.dp))
                                             .appHapticClickable { showCompletedTasks = !showCompletedTasks }
                                             .heightIn(min = 48.dp),

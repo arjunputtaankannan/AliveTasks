@@ -146,6 +146,14 @@ class SettingsRepository @Inject constructor(
     private val _dailyRitualLayout = MutableStateFlow(if (prefs.getString("daily_ritual_layout", "Cards") == "List") "List" else "Cards")
     val dailyRitualLayout = _dailyRitualLayout.asStateFlow()
 
+    private val _compactHome = MutableStateFlow(prefs.getBoolean("compact_home", false))
+    val compactHome = _compactHome.asStateFlow()
+
+    fun updateCompactHome(enabled: Boolean) {
+        prefs.edit().putBoolean("compact_home", enabled).apply()
+        _compactHome.value = enabled
+    }
+
     private val _dailyRitualsEnabled = MutableStateFlow(dailyRitualsEnabled(context))
     val dailyRitualsEnabled = _dailyRitualsEnabled.asStateFlow()
 

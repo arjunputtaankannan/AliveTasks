@@ -149,7 +149,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily
         )
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(if (LocalCompactHome.current) 4.dp else 8.dp))
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(ritualScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         habits.forEach { habit ->
@@ -157,12 +157,14 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val checked = today.toString() in dates
             val editable = today <= LocalDate.now()
             val glass = LocalHomeGlass.current
-            val cardSize = if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
+            val compact = LocalCompactHome.current
+            val cardSize = if (compact) Modifier.width(94.dp).height(82.dp)
+                else if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
             val cardRadius = if (glass) 17.dp else 9.dp
             Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
                 .clip(RoundedCornerShape(cardRadius))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
-                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(8.dp),
+                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(if (compact) 6.dp else 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted,
@@ -178,7 +180,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                             })
                     }
                 }
-                Column(Modifier.padding(top = 8.dp)) {
+                Column(Modifier.padding(top = if (compact) 2.dp else 8.dp)) {
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
                     val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
                     RitualWeekDots(week)
@@ -228,10 +230,10 @@ internal fun RitualList(
                 val streak = generateSequence(latestCheck) { it.minusDays(1) }
                     .takeWhile { it.toString() in dates }.count()
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    Modifier.fillMaxWidth().heightIn(min = if (LocalCompactHome.current) 52.dp else 64.dp)
                         .clip(RoundedCornerShape(HomeControlRadius))
                         .appHapticClickable(role = Role.Button, onClickLabel = "Open ritual details") { selectedId = habit.id }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = if (LocalCompactHome.current) 2.dp else 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

@@ -37,6 +37,8 @@ import com.example.alivetasks.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal val LocalCompactHome = compositionLocalOf { false }
+
 internal val ManropeFamily = FontFamily(
     androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W200),
     androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W300),
@@ -258,9 +260,10 @@ private fun TrailTaskEntry(
     schedule: @Composable RowScope.() -> Unit,
     links: @Composable () -> Unit
 ) {
+    val compact = LocalCompactHome.current
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         TaskRail(taskPriorityColor(task.priority), first)
-        Column(Modifier.weight(1f).padding(start = 12.dp, bottom = 8.dp).threadItemGlass()) {
+        Column(Modifier.weight(1f).padding(start = 12.dp, bottom = if (compact) 4.dp else 8.dp).threadItemGlass()) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 priority()
@@ -271,7 +274,7 @@ private fun TrailTaskEntry(
                     .clip(RoundedCornerShape(HomeControlRadius))
                     .appHapticClickable(role = Role.Button, onClick = open)) {
                     Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
-                        fontSize = 22.sp, lineHeight = 28.sp)
+                        fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
                 }
                 TaskCompletionCheckbox(task, onToggle = toggle)
             }
@@ -311,7 +314,7 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) 
     }
     val color = Accent
     Row(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        Modifier.heightIn(min = if (LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = "Open project", onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -336,7 +339,7 @@ internal fun TaskActionLink(
         else -> ActionNavy
     }
     Box(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        Modifier.heightIn(min = if (LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -362,9 +365,8 @@ internal fun RailCompletionMark(dotCenterY: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun TaskRail(tint: Color, first: Boolean, checked: Boolean = false) {
+private fun TaskRail(tint: Color, first: Boolean, checked: Boolean = false, centerY: androidx.compose.ui.unit.Dp = HomePriorityHeight / 2) {
     val diameter = 16.dp
-    val centerY = HomePriorityHeight / 2
     Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
             val startY = if (first) centerY.toPx() else 0f
@@ -397,6 +399,11 @@ internal fun ThreadRow(
     essential: Boolean,
     scheduleAction: (@Composable () -> Unit)?
 ) {
+    if (LocalCompactHome.current) {
+        CompactThreadRow(item, estimate, hasNote, onPriorityChange, notes, open, project, focus, toggle,
+            railStartsAtDot, focusElapsed, focusPaused, essential, scheduleAction)
+        return
+    }
     val task = item.task
     val done = task.status == "Done"
     val glass = LocalHomeGlass.current
@@ -441,6 +448,50 @@ internal fun ThreadRow(
                 TaskCompletionCheckbox(task, onToggle = toggle)
             }
             TaskLinks(item, hasNote, project, notes, showAddActions = !done)
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CompactThreadRow(
+    item: TaskWithRelatedNames, estimate: Int?, hasNote: Boolean,
+    onPriorityChange: (String) -> Unit, notes: () -> Unit, open: () -> Unit,
+    project: () -> Unit, focus: () -> Unit, toggle: () -> Unit,
+    first: Boolean, focusElapsed: String?, focusPaused: Boolean, essential: Boolean,
+    scheduleAction: (@Composable () -> Unit)?
+) {
+    val task = item.task
+    val done = task.status == "Done"
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        TaskRail(taskPriorityColor(task.priority), first, checked = done, centerY = 24.dp)
+        Column(Modifier.weight(1f).padding(start = 8.dp, bottom = 3.dp).threadItemGlass()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ItemIconTitle(task.emoji, Modifier.weight(1f)
+                    .clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button, onClick = open).padding(vertical = 2.dp)) {
+                    Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
+                        fontWeight = FontWeight.Medium, fontSize = 19.sp, lineHeight = 24.sp)
+                }
+                TaskCompletionCheckbox(task, onToggle = toggle)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    if (done) PriorityText(task.priority) else HomePriorityDropdown(task.priority, onPriorityChange)
+                }
+                if (essential) Caption("ESSENTIAL")
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1f)) {
+                    if (scheduleAction != null) scheduleAction() else BodyCaption(taskScheduleLabel(task, estimate))
+                }
+                if (!done) {
+                    if (focusElapsed != null) TaskQueueAction(if (focusPaused) "Resume" else "Pause", onClick = focus)
+                    else TaskFocusButton(iconOnly = true, focus = focus, label = if (essential) "Start" else "Focus")
+                }
+            }
+            TaskLinks(item, hasNote, project, notes, showAddActions = false)
         }
     }
 }
