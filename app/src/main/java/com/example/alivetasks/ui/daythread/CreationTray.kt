@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import com.example.alivetasks.data.model.Project
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
@@ -124,7 +124,7 @@ internal fun ProjectCaptureSheet(
                         if (showDetails && description.isBlank()) showDetails = false
                         else { showDetails = true; requestDetails = true }
                     }) {
-                        Icon(Icons.Outlined.Notes, "Project description", tint = if (showDetails || description.isNotBlank()) Accent else Muted)
+                        Icon(Icons.AutoMirrored.Outlined.Notes, "Project description", tint = if (showDetails || description.isNotBlank()) Accent else Muted)
                     }
                     HapticIconButton(enabled = !saving, onClick = {
                         keyboard?.hide()

@@ -170,7 +170,7 @@ fun buildAppColorScheme(isDark: Boolean): ColorScheme {
     }
 }
 
-internal val LocalDarkAppearance = androidx.compose.runtime.staticCompositionLocalOf { false }
+internal val LocalDarkAppearance = staticCompositionLocalOf { false }
 
 enum class ThemePreference(val value: String) {
     SYSTEM("System"),

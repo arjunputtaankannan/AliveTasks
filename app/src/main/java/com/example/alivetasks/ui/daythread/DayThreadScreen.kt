@@ -69,9 +69,9 @@ internal fun Modifier.calendarSwipes(navigate: (vertical: Boolean, step: Long) -
     val feedback = rememberAppHapticFeedback()
     return pointerInput(feedback) {
         val threshold = 48.dp.toPx()
-        var drag = androidx.compose.ui.geometry.Offset.Zero
+        var drag = Offset.Zero
         detectDragGestures(
-            onDragStart = { drag = androidx.compose.ui.geometry.Offset.Zero },
+            onDragStart = { drag = Offset.Zero },
             onDrag = { change, delta -> change.consume(); drag += delta },
             onDragEnd = {
                 val vertical = kotlin.math.abs(drag.y) >= kotlin.math.abs(drag.x)
@@ -101,7 +101,7 @@ private fun Modifier.dayThreadSwipes(onStep: (Long) -> Unit): Modifier {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun DayThreadScreen(
     mainViewModel: MainViewModel,
@@ -1430,7 +1430,7 @@ private fun DayToolbarAction(
                     .clearAndSetSemantics {},
                 color = countColor,
                 fontSize = 9.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
         }

@@ -251,8 +251,8 @@ class NoteWidgetItemFactory(
 
     private fun dateLabel(date: String): String =
         runCatching {
-            java.time.LocalDate.parse(date).format(
-                java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+            LocalDate.parse(date).format(
+                DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
             )
         }.getOrDefault(date)
 

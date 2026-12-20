@@ -1,21 +1,22 @@
+# Gradle and Android build output
+.gradle/
+.kotlin/
+build/
+.cxx/
+.externalNativeBuild/
+/app/release/
+/captures/
+
+# Local IDE and SDK configuration
+/.idea/
 *.iml
-.gradle
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
 local.properties
 
-.kotlin/
-/Requirement&Design
+# Local signing credentials
+release-signing.properties
+*.jks
+*.keystore
 
-/app/release-key.jks
-/app/release-signing.properties
+# OS metadata
+.DS_Store
+Thumbs.db

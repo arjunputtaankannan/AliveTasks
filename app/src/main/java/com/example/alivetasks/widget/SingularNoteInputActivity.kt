@@ -61,7 +61,7 @@ class SingularNoteInputActivity : Activity() {
         copyNoteButton.setOnClickListener {
             val textToCopy = noteEditText.text.toString()
             if (textToCopy.isNotEmpty()) {
-                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 val clip = ClipData.newPlainText("Copied Note", textToCopy)
                 clipboard.setPrimaryClip(clip)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -109,7 +109,7 @@ class SingularNoteInputActivity : Activity() {
     }
 
     private fun loadNote() {
-        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, MODE_PRIVATE)
         val noteText = prefs.getString(NoteWidgetItemFactory.PREF_PREFIX_KEY + appWidgetId, "")
         noteEditText.setText(noteText)
         noteEditText.setSelection(noteEditText.text.length)
@@ -119,7 +119,7 @@ class SingularNoteInputActivity : Activity() {
         if (!::noteEditText.isInitialized) return
 
         val newText = noteEditText.text.toString()
-        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE).edit()
+        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, MODE_PRIVATE).edit()
         prefs.putString(NoteWidgetItemFactory.PREF_PREFIX_KEY + appWidgetId, newText)
         prefs.commit()
 
@@ -133,14 +133,14 @@ class SingularNoteInputActivity : Activity() {
     private fun showKeyboard() {
         if (::noteEditText.isInitialized) {
             noteEditText.requestFocus()
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.showSoftInput(noteEditText, InputMethodManager.SHOW_IMPLICIT)
         }
     }
 
     private fun hideKeyboard() {
         if (::noteEditText.isInitialized) {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
             imm.hideSoftInputFromWindow(noteEditText.windowToken, 0)
         }
     }

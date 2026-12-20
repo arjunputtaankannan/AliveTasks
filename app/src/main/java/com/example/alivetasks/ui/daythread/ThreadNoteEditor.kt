@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -270,7 +271,7 @@ internal fun NoteDraftScreen(
             NoteFormatAction(Icons.Outlined.FormatUnderlined, "Underline", !saving) { body = toggleDelimitedStyle(body, "<u>", "</u>", "underline") }
             NoteFormatAction(Icons.Outlined.StrikethroughS, "Strike", !saving) { body = toggleDelimitedStyle(body, "~~", "~~", "strikethrough") }
             NoteFormatAction(Icons.Outlined.Title, "Heading", !saving) { body = toggleNotePrefix(body, "# ") }
-            NoteFormatAction(Icons.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
+            NoteFormatAction(Icons.AutoMirrored.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
             NoteFormatAction(Icons.Outlined.FormatListNumbered, "Numbered", !saving) { body = toggleNotePrefix(body, "1. ") }
             NoteFormatAction(Icons.Outlined.Checklist, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
             NoteFormatAction(Icons.Outlined.FormatQuote, "Quote", !saving) { body = toggleNotePrefix(body, "> ") }

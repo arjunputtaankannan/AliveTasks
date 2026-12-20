@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
+import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.ui.text.input.ImeAction
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.outlined.*
@@ -127,7 +129,7 @@ internal class VaultBrowseState {
     val list = androidx.compose.foundation.lazy.LazyListState()
     val binList = androidx.compose.foundation.lazy.LazyListState()
     val horizontal = androidx.compose.foundation.ScrollState(0)
-    var group: androidx.compose.runtime.MutableState<String?>? = null
+    var group: MutableState<String?>? = null
 }
 
 @Composable
@@ -311,7 +313,8 @@ internal fun VaultBrowser(
                         modifier = Modifier.vaultInteraction(activity)) {
                         Column(Modifier.width(264.dp).padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            VaultSettingRow("View", Icons.Outlined.ViewQuilt, compact = true)
+                            VaultSettingRow("View",
+                                Icons.AutoMirrored.Outlined.ViewQuilt, compact = true)
                             Box(Modifier.padding(horizontal = 12.dp)) {
                                 LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
                                     view = VaultView.entries.first { it.label == label }
@@ -330,7 +333,7 @@ internal fun VaultBrowser(
                             library = it
                             prefs.edit().putBoolean("show_library", it).apply()
                         }
-                        if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.Outlined.AddToHomeScreen) { menu = null; shortcut() }
+                        if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.AutoMirrored.Outlined.AddToHomeScreen) { menu = null; shortcut() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
                         if (wideTable) VaultOption("New pair", icon = Icons.Outlined.Add, action = ::newPair)
                         VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
@@ -342,7 +345,7 @@ internal fun VaultBrowser(
                         if (Build.VERSION.SDK_INT >= 26) {
                             VaultOption("Android autofill ↗", icon = Icons.Outlined.LockOpen) {
                                 menu = null
-                                val request = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                                val request = Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
                                     Uri.parse("package:${autofillContext.packageName}"))
                                 try {
                                     autofillContext.startActivity(request)
@@ -379,7 +382,7 @@ internal fun VaultBrowser(
                             }
                         }
                         if (view == VaultView.TABLE && columnOrder.isNotEmpty()) {
-                            VaultOption("Reset column order", icon = Icons.Outlined.ViewQuilt) {
+                            VaultOption("Reset column order", icon = Icons.AutoMirrored.Outlined.ViewQuilt) {
                                 columnOrder = emptyList()
                                 prefs.edit().remove("vault_column_order").apply()
                                 menu = null
@@ -554,10 +557,10 @@ internal fun VaultBrowser(
                                         if (!busy) {
                                             swiped = null
                                             draft = p.copy(
-                                                id = java.util.UUID.randomUUID().toString(),
+                                                id = UUID.randomUUID().toString(),
                                                 name = "${p.name} (copy)",
                                                 pinned = false,
-                                                fields = p.fields.map { it.copy(editorId = java.util.UUID.randomUUID().toString()) }
+                                                fields = p.fields.map { it.copy(editorId = UUID.randomUUID().toString()) }
                                             )
                                         }
                                     },
@@ -572,7 +575,7 @@ internal fun VaultBrowser(
                                             scope.launch {
                                                 feedbackHost.currentSnackbarData?.dismiss()
                                                 feedbackHost.showSnackbar("Entry restored to Alive Secrets",
-                                                    duration = androidx.compose.material3.SnackbarDuration.Short)
+                                                    duration = SnackbarDuration.Short)
                                             }
                                         }
                                     })
@@ -863,7 +866,7 @@ private fun SecretCard(
     val top = if (first) 16.dp else 0.dp
     val bottom = if (last) 16.dp else 0.dp
     val radius = RoundedCornerShape(top, top, bottom, bottom)
-    val distance = with(androidx.compose.ui.platform.LocalDensity.current) { 208.dp.toPx() }
+    val distance = with(LocalDensity.current) { 208.dp.toPx() }
     var drag by remember { mutableStateOf<Float?>(null) }
     val target = drag ?: if (swiped) distance else 0f
     val offset by androidx.compose.animation.core.animateFloatAsState(target,

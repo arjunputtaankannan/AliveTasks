@@ -79,7 +79,7 @@ internal fun VaultColumn.matchesColumn(other: VaultColumn?): Boolean =
 
 internal fun tableComparator(): Comparator<String> {
     val collator = Collator.getInstance()
-    if (collator is RuleBasedCollator) collator.setNumericCollation(true)
+    if (collator is RuleBasedCollator) collator.numericCollation = true
     return Comparator { a, b -> collator.compare(a, b) }
 }
 
@@ -94,7 +94,7 @@ internal val VaultColumn.blockId: String
         FieldType.PASSWORD -> "USERNAME:$index"
         FieldType.VALUE -> "KEY:$index"
         null -> label
-        else -> "${type?.name}:$index"
+        else -> "${type.name}:$index"
     }
 
 internal fun vaultColumns(

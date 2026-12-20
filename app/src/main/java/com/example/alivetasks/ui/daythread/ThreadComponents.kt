@@ -153,7 +153,7 @@ internal fun ThemedBackButton(
     Box(
         modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(shape)
-            .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+            .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Box(background.heightIn(min = 32.dp).padding(horizontal = 8.dp),
@@ -357,7 +357,7 @@ internal fun TaskActionLink(
 }
 
 @Composable
-internal fun RailCompletionMark(dotCenterY: androidx.compose.ui.unit.Dp) {
+internal fun RailCompletionMark(dotCenterY: Dp) {
     val ink = Ink
     Canvas(Modifier.fillMaxWidth().height(20.dp).offset(y = dotCenterY - 10.dp)) {
         val mark = androidx.compose.ui.graphics.Path().apply {
@@ -373,7 +373,7 @@ internal fun RailCompletionMark(dotCenterY: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun TaskRail(tint: Color, first: Boolean, checked: Boolean = false, centerY: androidx.compose.ui.unit.Dp = HomePriorityHeight / 2) {
+private fun TaskRail(tint: Color, first: Boolean, checked: Boolean = false, centerY: Dp = HomePriorityHeight / 2) {
     val diameter = 16.dp
     Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
@@ -651,7 +651,7 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
         labelMedium = defaults.labelMedium.copy(fontFamily = ManropeFamily),
         labelSmall = defaults.labelSmall.copy(fontFamily = ManropeFamily)
     )
-    val scheme = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) darkColorScheme(primary = Accent, onPrimary = Paper, surface = Paper, background = Paper, onBackground = Ink, onSurface = Ink, surfaceVariant = Tile, onSurfaceVariant = Muted, outline = Muted, error = RailRed) else lightColorScheme(primary = Accent, onSurface = Ink,
+    val scheme = if (LocalDarkAppearance.current) darkColorScheme(primary = Accent, onPrimary = Paper, surface = Paper, background = Paper, onBackground = Ink, onSurface = Ink, surfaceVariant = Tile, onSurfaceVariant = Muted, outline = Muted, error = RailRed) else lightColorScheme(primary = Accent, onSurface = Ink,
         surface = Paper, background = Paper, onBackground = Ink, outline = Muted)
     val controls = if (LocalHomeGlass.current) scheme.copy(
         primary = Ink, onPrimary = OnFilled, secondary = Ink, onSecondary = OnFilled,
@@ -734,5 +734,5 @@ internal fun CompletionTick(tint: Color, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun compactListDividerColor(): Color =
-    if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Color.White.copy(alpha = .18f)
+    if (LocalDarkAppearance.current) Color.White.copy(alpha = .18f)
     else Color.Black.copy(alpha = .12f)

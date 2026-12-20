@@ -268,7 +268,7 @@ internal fun FixedDayTimeline(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: androidx.compose.ui.unit.Dp, essential: Boolean, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, essential: Boolean, open: () -> Unit, focus: (() -> Unit)?, complete: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     val done = task.status == "Done"
     val compact = blockHeight < 40.dp
@@ -357,7 +357,7 @@ private fun CalendarSelection(
 }
 
 @Composable
-private fun CalendarResizeHandle(label: String, modifier: Modifier, edge: Alignment, hourHeight: androidx.compose.ui.unit.Dp, resize: (Int) -> Unit) {
+private fun CalendarResizeHandle(label: String, modifier: Modifier, edge: Alignment, hourHeight: Dp, resize: (Int) -> Unit) {
     val latestResize by rememberUpdatedState(resize)
     Box(modifier.size(48.dp).semantics { contentDescription = label }.pointerInput(hourHeight) {
         var distance = 0f

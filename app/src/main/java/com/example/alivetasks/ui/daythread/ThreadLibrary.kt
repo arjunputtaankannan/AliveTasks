@@ -47,6 +47,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -242,7 +244,7 @@ internal fun LibraryQuickPanel(
         shape = panelShape
     ) {
         Column(
-            Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())
+            Modifier.verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 16.dp, top = 52.dp, bottom = 8.dp)
         ) {
             LibrarySearchPrompt { open("Search") }
@@ -531,7 +533,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     ) {
         Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         Icon(
-            if (dropdown) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+            if (dropdown) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp)
         )
     }
@@ -568,7 +570,7 @@ private fun SettingsChoices(
             ) {
                 values.forEachIndexed { index, value ->
                     val section = group?.invoke(value)
-                    if (section != null && (index == 0 || section != group?.invoke(values[index - 1]))) {
+                    if (section != null && (index == 0 || section != group.invoke(values[index - 1]))) {
                         Text(section, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                             .semantics { heading() }, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
@@ -2314,13 +2316,13 @@ private fun HabitHistoryScreen(
     }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
+        HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
         Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
             Modifier.weight(1f).appHapticClickable { openDatePicker(monday) { picked ->
                 weekOffset = java.time.temporal.ChronoUnit.WEEKS.between(today.minusDays(today.dayOfWeek.value - 1L), picked.minusDays(picked.dayOfWeek.value - 1L)).toInt()
             } }, color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
         HapticIconButton(onClick = { if (weekOffset < 0) weekOffset++ }) {
-            Icon(Icons.Outlined.KeyboardArrowRight, "Next week", tint = if (weekOffset < 0) Muted else Tile)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next week", tint = if (weekOffset < 0) Muted else Tile)
         }
     }
     Spacer(Modifier.height(8.dp))
@@ -2580,7 +2582,7 @@ internal fun NoteBlocks(
                     fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
                 NoteBodyKind.CODE -> ThreadGlassPanel(5.dp) {
                     Text(block.text, Modifier.fillMaxWidth().padding(8.dp), color = Ink,
-                        fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                        fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                 }
                 NoteBodyKind.IMAGE -> NoteAttachment(
                     block.text, block.url,
@@ -2636,7 +2638,7 @@ internal fun NoteBlocks(
                         openLink(issue.offlineAddress, block)
                     }) { Text("Try again") }
                     repair -> TextButton(enabled = normalized != null, onClick = {
-                        if (block != null && normalized != null) replaceTarget?.invoke(block, normalized)
+                        if (block != null && normalized != null) replaceTarget.invoke(block, normalized)
                         linkProblem = null
                     }) { Text("Update link") }
                     issue.invalid && onEdit != null -> TextButton(onClick = { linkProblem = null; onEdit() }) { Text("Edit note") }

@@ -13,10 +13,8 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Bedtime
@@ -52,6 +50,8 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.*
@@ -93,7 +93,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
                 Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(habit.name, Modifier.weight(1f).padding(end = 8.dp), color = Ink,
                         fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        overflow = TextOverflow.Ellipsis)
                     if (logged) {
                         Row(
                             Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
@@ -172,7 +172,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
                         fontSize = if (glass) 13.sp else TextUnit.Unspecified,
                         lineHeight = if (glass) 17.sp else TextUnit.Unspecified,
-                        minLines = 2, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (editable) {
                         Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted,
                             modifier = Modifier.semantics {
@@ -271,8 +271,8 @@ internal data class HabitIconOption(
 
 internal val habitIconOptions = listOf(
     HabitIconOption("Water", Icons.Outlined.WaterDrop, "💧"),
-    HabitIconOption("Reading", Icons.Outlined.MenuBook, "📚"),
-    HabitIconOption("Walking", Icons.Outlined.DirectionsWalk, "🚶"),
+    HabitIconOption("Reading", Icons.AutoMirrored.Outlined.MenuBook, "📚"),
+    HabitIconOption("Walking", Icons.AutoMirrored.Outlined.DirectionsWalk, "🚶"),
     HabitIconOption("Meditation", Icons.Outlined.SelfImprovement, "🧘"),
     HabitIconOption("Exercise", Icons.Outlined.FitnessCenter, "🏋️"),
     HabitIconOption("Sleep", Icons.Outlined.Bedtime, "🌙"),
@@ -304,8 +304,8 @@ private fun habitIcon(name: String, selection: String?): androidx.compose.ui.gra
     val title = name.lowercase()
     return when {
         "water" in title || "hydrat" in title -> Icons.Outlined.WaterDrop
-        "read" in title || "book" in title -> Icons.Outlined.MenuBook
-        "walk" in title || "step" in title -> Icons.Outlined.DirectionsWalk
+        "read" in title || "book" in title -> Icons.AutoMirrored.Outlined.MenuBook
+        "walk" in title || "step" in title -> Icons.AutoMirrored.Outlined.DirectionsWalk
         "meditat" in title || "breath" in title || "yoga" in title -> Icons.Outlined.SelfImprovement
         "sleep" in title || "bed" in title -> Icons.Outlined.Bedtime
         "workout" in title || "exercise" in title || "strength" in title -> Icons.Outlined.FitnessCenter
@@ -395,19 +395,17 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
         return true
     }
     val detailSwipe: (Boolean, Long) -> Boolean = { vertical, step ->
-        if (vertical) {
-            if (step > 0) {
-                val changed = !monthly
-                monthly = true
-                changed
-            } else if (monthly) {
-                monthly = false
-                true
-            } else {
-                dismiss()
-                true
-            }
-        } else false
+        vertical && if (step > 0) {
+            val changed = !monthly
+            monthly = true
+            changed
+        } else if (monthly) {
+            monthly = false
+            true
+        } else {
+            dismiss()
+            true
+        }
     }
     val calendarSwipe: (Boolean, Long) -> Boolean = { vertical, step ->
         if (vertical) {
@@ -436,7 +434,7 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
             Column(Modifier.fillMaxWidth().calendarSwipes(detailSwipe),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Caption("DAILY RITUAL")
-                Heading(habit.name, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Heading(habit.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
                         "Check-ins" to dates.size.toString()).forEach { (label, value) ->
@@ -661,7 +659,7 @@ internal fun FocusDeck(
                     val spent = timer.focusedMillis(item.task.id, now)
                     if (spent > 0) {
                         val difference = target * 60_000L - spent
-                        val delta = (kotlin.math.abs(difference) + 59_999L) / 60_000L
+                        val delta = (abs(difference) + 59_999L) / 60_000L
                         val summary = if (difference < 0) "$delta min over estimate" else "$delta min remaining"
                         FocusText("$target min estimate · $summary", 12, Muted)
                     }
@@ -771,7 +769,7 @@ private fun FocusDial(
 ) {
     val accent = Accent
     val faint = Muted.copy(alpha = .30f)
-    val spent = if (com.example.alivetasks.ui.theme.LocalDarkAppearance.current) Color(0xff84909d) else Color(0xff8b97a3)
+    val spent = if (LocalDarkAppearance.current) Color(0xff84909d) else Color(0xff8b97a3)
     val marker = Ink
     val markerOutline = Paper
     val light = focusEnergyColor("Light")
@@ -897,7 +895,7 @@ private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" 
 
 @Composable
 internal fun focusEnergyColor(energy: String): Color {
-    val dark = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
+    val dark = LocalDarkAppearance.current
     return when (energy) {
         "Light" -> if (dark) Color(0xff80d3c1) else Color(0xff25816f)
         "Deep" -> if (dark) Color(0xffffa479) else Color(0xffb94216)

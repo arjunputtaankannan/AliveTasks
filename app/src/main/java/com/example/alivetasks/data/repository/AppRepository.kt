@@ -608,7 +608,7 @@ class AppRepository @Inject constructor(
                 noteChange.newId?.let { appendTaskLink(it, taskId) }
             }
         }
-        existing?.projectId?.let { syncProjectMilestones(it) }
+        existing.projectId?.let { syncProjectMilestones(it) }
         projectId?.let { syncProjectMilestones(it) }
 
         syncTaskReminder(updated)
@@ -673,21 +673,21 @@ class AppRepository @Inject constructor(
 
     private suspend fun changeTaskStatus(taskId: String, status: String): TaskCompletionUndo? = withContext(Dispatchers.IO) {
         val existing = taskDao.getTaskByIdDirect(taskId)
-        val updated = if (status == "Done" && !existing?.recurrenceRule.isNullOrBlank() && existing?.recurrenceRule != RecurrenceHelper.NONE) {
+        val updated = if (status == "Done" && !existing?.recurrenceRule.isNullOrBlank() && existing.recurrenceRule != RecurrenceHelper.NONE) {
             // Automatic advancement for recurring task!
             val (nextStart, nextEnd) = RecurrenceHelper.computeNextDates(
-                currentStartDate = existing?.dueStartDate,
-                currentEndDate = existing?.dueEndDate,
-                rule = existing?.recurrenceRule
+                currentStartDate = existing.dueStartDate,
+                currentEndDate = existing.dueEndDate,
+                rule = existing.recurrenceRule
             )
             val nextReminder = RecurrenceHelper.computeNextReminder(
-                currentReminderMillis = existing?.reminderTimeMillis,
-                oldStartDate = existing?.dueStartDate,
+                currentReminderMillis = existing.reminderTimeMillis,
+                oldStartDate = existing.dueStartDate,
                 newStartDate = nextStart
             )
-            val resetSubtasks = RecurrenceHelper.resetSubtasks(existing?.subtasksJson)
+            val resetSubtasks = RecurrenceHelper.resetSubtasks(existing.subtasksJson)
 
-            val updatedRecurringTask = existing!!.copy(
+            val updatedRecurringTask = existing.copy(
                 status = "Not started",
                 dueStartDate = nextStart,
                 dueEndDate = nextEnd,

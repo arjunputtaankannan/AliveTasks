@@ -6,6 +6,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -91,7 +93,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
     request?.let { active ->
         key(active.initialDate) {
             var selectedDate by remember(active.initialDate) { mutableStateOf(active.initialDate) }
-            var visibleMonth by remember(active.initialDate) { mutableStateOf(java.time.YearMonth.from(active.initialDate)) }
+            var visibleMonth by remember(active.initialDate) { mutableStateOf(YearMonth.from(active.initialDate)) }
             var dateEntry by remember(active.initialDate) {
                 mutableStateOf(active.initialDate.format(DateTimeFormatter.ofPattern("ddMMuuuu")))
             }
@@ -176,7 +178,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     dateEntry = digits
                                     parseDateEntry(formatDateDigits(digits))?.let { enteredDate ->
                                         selectedDate = enteredDate
-                                        visibleMonth = java.time.YearMonth.from(enteredDate)
+                                        visibleMonth = YearMonth.from(enteredDate)
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
@@ -208,7 +210,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     year == 0 -> "Enter a year between 0001 and 9999."
                                     month !in 1..12 -> "Enter a month from 01 to 12."
                                     day == 0 -> "Enter a day starting at 01."
-                                    else -> java.time.YearMonth.of(year, month).let {
+                                    else -> YearMonth.of(year, month).let {
                                         "${it.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} $year has ${it.lengthOfMonth()} days."
                                     }
                                 }
@@ -232,7 +234,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                                         active.onPicked(today)
                                                     } else {
                                                         selectedDate = date
-                                                        visibleMonth = java.time.YearMonth.from(date)
+                                                        visibleMonth = YearMonth.from(date)
                                                         dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
                                                     }
                                                 },
@@ -273,7 +275,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
 @Composable
 internal fun CalendarMonthGrid(
     month: YearMonth,
-    weekSpacing: androidx.compose.ui.unit.Dp = 0.dp,
+    weekSpacing: Dp = 0.dp,
     fixedWeeks: Int? = null,
     dayContent: @Composable RowScope.(LocalDate?) -> Unit
 ) {
@@ -349,11 +351,11 @@ internal fun ScheduleRangeCalendar(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = { changeMonth(-1) }) {
-            Icon(Icons.Outlined.KeyboardArrowLeft, "Previous month", tint = Ink)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month", tint = Ink)
         }
         Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), color = Ink)
         IconButton(onClick = { changeMonth(1) }) {
-            Icon(Icons.Outlined.KeyboardArrowRight, "Next month", tint = Ink)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month", tint = Ink)
         }
     }
     Text(
@@ -383,8 +385,8 @@ internal fun ScheduleRangeCalendar(
                     Box(Modifier.fillMaxWidth().height(26.dp).background(Accent.copy(alpha = 0.16f)))
                 }
                 Box(Modifier.size(28.dp).background(
-                    if (endpoint) ActionFill else androidx.compose.ui.graphics.Color.Transparent,
-                    androidx.compose.foundation.shape.CircleShape
+                    if (endpoint) ActionFill else Color.Transparent,
+                    CircleShape
                 ), contentAlignment = Alignment.Center) {
                     Text(day.dayOfMonth.toString(), color = if (endpoint) ActionLabel else Ink, fontSize = 12.sp)
                 }

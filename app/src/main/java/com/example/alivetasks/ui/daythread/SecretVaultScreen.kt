@@ -212,8 +212,8 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             lifecycle.removeObserver(observer)
             biometricCancellation?.cancel()
             pendingKey = null
-            if (oldMode != null) window?.setSoftInputMode(oldMode)
-            if (!previouslySecure) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (oldMode != null) window.setSoftInputMode(oldMode)
+            if (!previouslySecure) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 
@@ -421,7 +421,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                 actionLabel = password?.let { "Copy password" },
                 duration = SnackbarDuration.Short
             )
-            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed && password != null) {
+            if (result == SnackbarResult.ActionPerformed && password != null) {
                 passwordOnReturn = null
                 putOnClipboard(password)
             }
@@ -681,7 +681,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             )
         }
         backupTarget?.let { (uri, restoring) ->
-            androidx.compose.runtime.key(uri, restoring) {
+            key(uri, restoring) {
                 VaultBackupDialog(restoring, activity = ::active, dismiss = { backupTarget = null }) { passphrase ->
                     backupTarget = null
                     runVault({
@@ -832,7 +832,7 @@ private fun RestoreConflict(kind: String, current: String, saved: String, select
             Text("$kind · $current", color = Ink)
             if (saved != current) BodyCaption("In backup · $saved")
         }
-        androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = change)
+        Checkbox(checked = selected, onCheckedChange = change)
     }
 }
 

@@ -114,8 +114,7 @@ class MainViewModel @Inject constructor(
         tasks.filter { item ->
             val start = item.task.dueStartDate
             val end = item.task.dueEndDate
-            if (start.isNullOrBlank()) false
-            else if (!end.isNullOrBlank()) end < today
+            !start.isNullOrBlank() && if (!end.isNullOrBlank()) end < today
             else start < today
         }.sortedBy { it.task.dueStartDate }
     }.flowOn(Dispatchers.Default)

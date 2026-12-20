@@ -14,9 +14,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Notifications
 import com.example.alivetasks.reminder.ReminderManager
@@ -170,7 +170,7 @@ internal fun TaskCaptureSheet(
                 HapticIconButton(enabled = !saving, onClick = {
                     if (showDescription && description.isBlank()) showDescription = false
                     else { showDescription = true; focusDetails = true }
-                }) { Icon(Icons.Outlined.Notes, "Task description", tint = if (showDescription) Accent else Muted) }
+                }) { Icon(Icons.AutoMirrored.Outlined.Notes, "Task description", tint = if (showDescription) Accent else Muted) }
                 ListScheduleButton(draft, selectedDay, estimate, enabled = !saving, trigger = { open ->
                     HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); open() }) {
                         Icon(Icons.Outlined.Schedule, "Task schedule", tint = if (startDate != null) Accent else Muted)

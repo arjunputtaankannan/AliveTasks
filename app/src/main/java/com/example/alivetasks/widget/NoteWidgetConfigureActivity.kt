@@ -138,7 +138,7 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
         outState.putFloat(STATE_GLASS_POSITION, glassPosition)
     }
 
-    internal override fun selectItem(type: Capture, item: Entry, bitmap: Bitmap?, emoji: String?) {
+    override fun selectItem(type: Capture, item: Entry, bitmap: Bitmap?, emoji: String?) {
         saveWidget(type, item.id)
     }
 
@@ -146,7 +146,7 @@ class NoteWidgetConfigureActivity : PinnedItemPickerActivity() {
     private fun saveWidget(type: Capture? = null, itemId: String? = null) {
         if (saving) return
         saving = true
-        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, MODE_PRIVATE)
         val alreadyConfigured = prefs.contains(PinnedWidgetAppearance.PREF_KEY + appWidgetId) ||
             prefs.contains(NoteWidgetItemFactory.PREF_SELECTED_NOTE_ID + appWidgetId)
         prefs.edit().apply {

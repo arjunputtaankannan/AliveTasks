@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Snooze
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import com.example.alivetasks.ui.daythread.CompletionTick
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import kotlinx.coroutines.*
@@ -227,11 +227,11 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
         try {
             vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                val vm = getSystemService(VIBRATOR_MANAGER_SERVICE) as VibratorManager
                 vm.defaultVibrator
             } else {
                 @Suppress("DEPRECATION")
-                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                getSystemService(VIBRATOR_SERVICE) as Vibrator
             }
 
             val pattern = if (reminderMode == ReminderManager.MODE_ALARM) {
@@ -429,7 +429,7 @@ fun MockCallScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isConnected) Icons.Default.VolumeUp else Icons.Default.Call,
+                        imageVector = if (isConnected) Icons.AutoMirrored.Filled.VolumeUp else Icons.Default.Call,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(52.dp)
@@ -664,7 +664,7 @@ fun AlarmScreen(
     onSnooze: () -> Unit
 ) {
     val currentTime = remember {
-        java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+        java.text.SimpleDateFormat("hh:mm a", Locale.getDefault()).format(java.util.Date())
     }
 
     // Pulsing Animation
