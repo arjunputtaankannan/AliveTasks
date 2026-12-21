@@ -126,6 +126,7 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         savedSessionVersion
         return prefs.getLong("focus.total/$task", 0L)
     }
+    fun lastSessionDuration(task: String): Long = prefs.getLong("focus.lastDuration/$task", 0L)
     fun history(task: String): List<FocusSession> {
         savedSessionVersion
         val rows = JSONArray(prefs.getString("focus.history/$task", null) ?: "[]")
@@ -179,6 +180,7 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
                 val rows = JSONArray(prefs.getString("focus.history/$id", null) ?: "[]")
                 rows.put(JSONArray().put(endedAt).put(actual))
                 edit.putLong("focus.total/$id", recordedMillis(id) + actual)
+                    .putLong("focus.lastDuration/$id", duration)
                     .putString("focus.history/$id", rows.toString())
             }
         }

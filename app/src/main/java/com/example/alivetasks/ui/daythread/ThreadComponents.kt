@@ -400,7 +400,7 @@ private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, ess
         if (completionStart != null) completion.animateTo(completedProgress, tween(500))
     }
     Box(Modifier.width(20.dp).fillMaxHeight().then(if (focusProgress == null) Modifier else Modifier.semantics {
-        contentDescription = if (focusPaused) "Focus paused" else "Focus in progress"
+        contentDescription = if (focusPaused) "Recorded Focus progress" else "Focus in progress"
         progressBarRangeInfo = ProgressBarRangeInfo(focusProgress, 0f..1f)
     }), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
@@ -458,6 +458,7 @@ internal fun ThreadRow(
     toggle: () -> Unit,
     connectsNext: Boolean,
     focusElapsed: String?,
+    focusSummary: String?,
     focusProgress: Float?,
     focusPaused: Boolean,
     essential: Boolean,
@@ -487,6 +488,7 @@ internal fun ThreadRow(
             }
         },
         actions = {
+            if (focusSummary != null) Caption(focusSummary)
             if (!LocalCompactHome.current) TaskLinks(item, hasNote, project, notes, showAddActions = !done)
         }
     )

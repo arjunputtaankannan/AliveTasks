@@ -597,9 +597,23 @@ internal fun DayThreadScreen(
             val tabsSpace = 0.dp
             val pinnedEssential = selectedEssential.takeIf { selectedDay == today }
             val focusedTaskId = timer.taskId.takeIf { selectedDay == today }
-            val orderedPending = remember(pending, pinnedEssential, focusedTaskId) {
-                pending.sortedWith(compareBy<TaskWithRelatedNames> { it.task.id != focusedTaskId }
-                    .thenBy { it.task.id != pinnedEssential })
+            val previouslyFocusedIds by remember(pending, selectedDay, today) {
+                derivedStateOf<Set<String>> {
+                    if (selectedDay == today) {
+                        pending.mapNotNullTo(mutableSetOf<String>()) { entry ->
+                            entry.task.id.takeIf { timer.recordedMillis(it) > 0L }
+                        }
+                    } else emptySet()
+                }
+            }
+            fun openTaskRank(id: String): Int = when {
+                id == focusedTaskId -> 0
+                id == pinnedEssential -> 1
+                id in previouslyFocusedIds -> 2
+                else -> 3
+            }
+            val orderedPending = remember(pending, pinnedEssential, focusedTaskId, previouslyFocusedIds) {
+                pending.sortedBy { openTaskRank(it.task.id) }
             }
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
@@ -626,7 +640,7 @@ internal fun DayThreadScreen(
                 val target = drag.tasks.entries.firstOrNull { (id, bounds) ->
                     id != task.id && bounds.contains(point) && bounds.height > 0f
                 } ?: return
-                if (target.key == pinnedEssential || target.key == focusedTaskId) return
+                if (openTaskRank(target.key) != openTaskRank(task.id)) return
                 val to = ids.indexOf(target.key)
                 if (to < 0 || (to > from && point.y < target.value.center.y) ||
                     (to < from && point.y > target.value.center.y)) return
@@ -1002,6 +1016,26 @@ internal fun DayThreadScreen(
                                 } else {
                                     val focused = !isPast && timer.taskId == task.id
                                     val elapsed = timer.elapsed(now)
+                                    val savedFocus = timer.recordedMillis(task.id).takeIf { selectedDay == today && it > 0L }
+                                    val railProgress = if (focused && timer.duration > 0L) runningRailProgress(task, now)
+                                        else savedFocus?.let { recorded ->
+                                            recordedRailProgress(task, now) ?: timer.lastSessionDuration(task.id)
+                                                .takeIf { it > 0L }?.let { (recorded.toFloat() / it).coerceIn(0f, 1f) }
+                                                ?: 1f
+                                        }
+                                    val focusSummary = if (focused || savedFocus != null) {
+                                        val total = timer.focusedMillis(task.id, now)
+                                        val remaining = when {
+                                            estimate != null && estimate > 0 -> estimate * 60_000L - total
+                                            focused -> timer.duration - elapsed
+                                            else -> timer.lastSessionDuration(task.id).takeIf { it > 0L }
+                                                ?.let { it - (timer.history(task.id).lastOrNull()?.elapsedMillis ?: total) }
+                                        }
+                                        listOfNotNull(
+                                            "${total / 60_000L}m focused",
+                                            remaining?.let { "${(it.coerceAtLeast(0L) + 59_999L) / 60_000L}m left" }
+                                        ).joinToString(" · ")
+                                    } else null
                                     val scheduleLabel = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
                                         ?: shortDate(selectedDay.toString())
                                     ListScheduleButton(task, selectedDay, estimate, trigger = { editSchedule ->
@@ -1011,11 +1045,10 @@ internal fun DayThreadScreen(
                                             open, { openTaskProject(entry) },
                                             { visit("Energy/${task.id}") }, toggleTask,
                                             focusElapsed = if (focused) "%02d:%02d".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
-                                            focusProgress = if (focused && timer.duration > 0L) {
-                                                runningRailProgress(task, now)
-                                            } else null,
-                                            focusPaused = focused && timer.deadline == 0L,
-                                            connectsNext = focused && hasNext,
+                                            focusSummary = focusSummary,
+                                            focusProgress = railProgress,
+                                            focusPaused = !focused || timer.deadline == 0L,
+                                            connectsNext = railProgress != null && hasNext,
                                             essential = selectedDay == today && task.id == selectedEssential,
                                             editSchedule = editSchedule
                                         )
