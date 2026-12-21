@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.FocusSurfaces
 import com.example.alivetasks.DayThreadIncomingShare
 import com.example.alivetasks.data.model.*
 import kotlinx.coroutines.delay
@@ -107,6 +108,8 @@ private fun Modifier.dayThreadSwipes(onStep: (Long) -> Unit): Modifier {
 @Composable
 internal fun DayThreadScreen(
     mainViewModel: MainViewModel,
+    timer: ThreadTimer,
+    collapseFocus: (() -> Unit)? = null,
     externalAction: String? = null,
     onExternalActionHandled: () -> Unit = {},
     incomingShare: DayThreadIncomingShare? = null,
@@ -120,7 +123,7 @@ internal fun DayThreadScreen(
     var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
     val isPast = selectedDay < today
-    val timer = remember { ThreadTimer(prefs) }
+    val focusSurfaces = remember(context) { FocusSurfaces.get(context) }
     val launchFocusId = rememberSaveable { timer.taskId.takeIf { timer.deadline > 0L }.orEmpty() }
     var launchScrollHandled by rememberSaveable { mutableStateOf(false) }
     val noteAccess = remember { NoteAccess() }
@@ -309,9 +312,14 @@ internal fun DayThreadScreen(
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_START_FOCUS ->
                 tasks.firstOrNull { it.task.status != "Done" }?.let { visit("Focus/${it.task.id}") }
             else -> {
+                val focusPrefix = "${FocusSurfaces.OpenFocus}/"
                 val notePrefix = "${com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE}/"
                 val itemPrefix = "${com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_ITEM}/"
                 when {
+                    externalAction?.startsWith(focusPrefix) == true -> {
+                        val taskId = externalAction.removePrefix(focusPrefix)
+                        if (taskId == timer.taskId) visit("Focus/$taskId")
+                    }
                     externalAction?.startsWith(notePrefix) == true -> visit("Note/${externalAction.removePrefix(notePrefix)}")
                     externalAction?.startsWith(itemPrefix) == true -> {
                         val target = externalAction.removePrefix(itemPrefix)
@@ -1175,6 +1183,7 @@ internal fun DayThreadScreen(
                         "Focus", "Energy" -> item {
                             if (item != null) {
                                 val task = item.task
+                                SideEffect { focusSurfaces.setTaskTitle(task.id, task.taskName) }
                                 val linked = taskNotes[task.id].orEmpty()
                                 val noteLabel = when (linked.size) {
                                     0 -> "Add a note"
@@ -1188,6 +1197,7 @@ internal fun DayThreadScreen(
                                     openNotes = { openTaskNotes(id) },
                                     openProject = { openTaskProject(item) },
                                     endFocus = { finishFocus() },
+                                    collapseFocus = collapseFocus,
                                     back = back
                                 )
                             } else {

@@ -97,9 +97,12 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
 
 internal data class FocusSession(val endedAt: Long, val elapsedMillis: Long)
 
-internal class ThreadTimer(private val prefs: SharedPreferences) {
+internal class ThreadTimer(private val prefs: SharedPreferences, private val onChanged: () -> Unit = {}) {
     private var savedSessionVersion by mutableIntStateOf(0)
     var taskId by mutableStateOf(prefs.getString("focus.task", null))
+        private set
+    var sessionToken: String? = prefs.getString("focus.token", null)
+        ?: taskId?.let { "existing-$it" }
         private set
     var deadline by mutableLongStateOf(prefs.getLong("focus.end", 0))
         private set
@@ -147,6 +150,7 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
     }
     fun start(id: String, minutes: Int, energyChoice: String? = null) {
         taskId = id
+        sessionToken = java.util.UUID.randomUUID().toString()
         needsPickup = false
         elapsedBeforeRun = 0L
         energyChoice?.let(::selectEnergy)
@@ -185,6 +189,7 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
             }
         }
         taskId = null
+        sessionToken = null
         elapsedBeforeRun = 0L
         runningSince = 0L
         remaining = 0
@@ -193,10 +198,11 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         savedSessionVersion++
     }
     private fun save(edit: SharedPreferences.Editor = prefs.edit()) {
-        edit.putString("focus.task", taskId).putLong("focus.end", deadline)
+        edit.putString("focus.task", taskId).putString("focus.token", sessionToken).putLong("focus.end", deadline)
             .putLong("focus.left", remaining).putLong("focus.duration", duration)
             .putString("focus.energy", energy).putLong("focus.elapsed", elapsedBeforeRun)
             .putLong("focus.runningSince", runningSince).apply()
+        onChanged()
     }
 }
 

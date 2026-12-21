@@ -1,7 +1,12 @@
 package com.example.alivetasks
 
+import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +15,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.alivetasks.reminder.TaskReminderReceiver
@@ -20,6 +40,7 @@ import com.example.alivetasks.widget.HomeScreenShortcuts
 import com.example.alivetasks.widget.TaskWidgetProvider
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class DayThreadIncomingShare(val title: String?, val text: String)
@@ -29,10 +50,16 @@ class MainActivity : ComponentActivity() {
     private val mainViewModel: MainViewModel by viewModels()
     private var initialAction by mutableStateOf<String?>(null)
     private var incomingShare by mutableStateOf<DayThreadIncomingShare?>(null)
+    private val focusSurfaces by lazy { FocusSurfaces.get(this) }
+    private var inPip by mutableStateOf(false)
+    private var resumed = false
+    private val supportsFocusPip: Boolean
+        get() = Build.VERSION.SDK_INT >= 26 && packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        inPip = Build.VERSION.SDK_INT >= 26 && isInPictureInPictureMode
         handleIntent(intent)
         lifecycleScope.launch(Dispatchers.IO) {
             runCatching { TaskReminderReceiver.ensureChannels(applicationContext) }
@@ -47,12 +74,76 @@ class MainActivity : ComponentActivity() {
             AliveTasksTheme(themePreferenceString = themePreference) {
                 val use24HourTime by mainViewModel.use24HourTime.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalUse24HourTime provides use24HourTime) {
+                    Box(Modifier.fillMaxSize()) {
                     DayThreadScreen(
                         mainViewModel = mainViewModel,
+                        timer = focusSurfaces.timer,
+                        collapseFocus = if (supportsFocusPip) ::collapseFocus else null,
                         externalAction = initialAction,
                         onExternalActionHandled = { initialAction = null },
                         incomingShare = incomingShare,
                         onIncomingShareHandled = { incomingShare = null }
+                    )
+                        if (inPip) FocusPipTimer()
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        focusSurfaces.setVisible(true, inPip)
+    }
+
+    override fun onPause() {
+        resumed = false
+        focusSurfaces.setVisible(false, inPip)
+        super.onPause()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        focusSurfaces.setVisible(resumed, inPip)
+    }
+
+    private fun collapseFocus() {
+        if (Build.VERSION.SDK_INT < 26 || !supportsFocusPip || focusSurfaces.timer.taskId == null) return
+        val params = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= 31) params.setAutoEnterEnabled(false)
+        if (runCatching { enterPictureInPictureMode(params.build()) }.getOrDefault(false)) {
+            inPip = true
+            focusSurfaces.setVisible(resumed, true)
+        } else {
+            android.widget.Toast.makeText(this, "Picture-in-picture is unavailable", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun FocusPipTimer() {
+        val timer = focusSurfaces.timer
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(timer.deadline) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(250L)
+            }
+        }
+        val overtime = timer.deadline > 0L && now > timer.deadline
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(when {
+                        timer.taskId == null -> "Focus ended"
+                        timer.deadline == 0L -> "Focus paused"
+                        overtime -> "Focus overtime"
+                        else -> "Focus"
+                    }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        if (overtime) "+${focusClock(now - timer.deadline)}" else focusClock(timer.left(now)),
+                        fontSize = 30.sp, maxLines = 1
                     )
                 }
             }
@@ -73,6 +164,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         initialAction = when (intent.action) {
+            FocusSurfaces.OpenFocus -> intent.getStringExtra(FocusSurfaces.TaskId)?.let { "${FocusSurfaces.OpenFocus}/$it" }
             TaskWidgetProvider.ACTION_ADD_TASK, "com.example.alivetasks.ACTION_ADD_TASK" -> TaskWidgetProvider.ACTION_ADD_TASK
             HomeScreenShortcuts.ACTION_ADD_NOTE, "com.example.alivetasks.ACTION_ADD_NOTE" -> HomeScreenShortcuts.ACTION_ADD_NOTE
             HomeScreenShortcuts.ACTION_START_FOCUS, "com.example.alivetasks.ACTION_START_FOCUS" -> HomeScreenShortcuts.ACTION_START_FOCUS

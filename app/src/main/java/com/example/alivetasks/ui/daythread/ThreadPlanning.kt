@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.MusicNote
@@ -581,7 +582,7 @@ internal fun FocusDeck(
     item: TaskWithRelatedNames, timer: ThreadTimer, now: Long, estimate: Int?, layout: String,
     noteLabel: String, projectLabel: String, modifier: Modifier = Modifier,
     details: () -> Unit, openNotes: () -> Unit, openProject: () -> Unit,
-    endFocus: () -> Unit, back: () -> Unit
+    endFocus: () -> Unit, collapseFocus: (() -> Unit)?, back: () -> Unit
 ) {
     val circle = layout == "D1_D2"
     val active = timer.taskId == item.task.id
@@ -591,6 +592,7 @@ internal fun FocusDeck(
     val elapsed = if (active) timer.elapsed(now) else 0L
     val paused = active && timer.deadline == 0L
     val status = when {
+        item.task.status == "Done" -> "TASK COMPLETE"
         !active -> "SUGGESTED SESSION"
         elapsed > timer.duration -> "+${focusTime(elapsed - timer.duration)} OVERTIME"
         paused -> "${focusTime(elapsed)} ELAPSED · PAUSED"
@@ -639,7 +641,13 @@ internal fun FocusDeck(
             if (canFitPage) Modifier.fillMaxSize() else Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ThemedBackButton("← BACK", back)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                ThemedBackButton("← BACK", back)
+                if (active && collapseFocus != null) {
+                    ThreadIconCompact("Collapse Focus to picture-in-picture", Icons.Outlined.PictureInPictureAlt, collapseFocus)
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 FocusText(
                     if (active) "Stay with one thing." else "Find your focus.",
@@ -706,6 +714,7 @@ internal fun FocusDeck(
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
+                    item.task.status == "Done" -> FocusSecondary("Open completed task", action = details)
                     active -> {
                         FocusPrimary(if (paused) "▷  Resume session" else "Ⅱ  Pause session") {
                             if (paused) timer.resume() else timer.pause()
