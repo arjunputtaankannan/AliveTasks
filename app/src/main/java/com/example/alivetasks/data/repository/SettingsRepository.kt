@@ -154,8 +154,9 @@ class SettingsRepository @Inject constructor(
         _compactHome.value = enabled
     }
 
-    private val _dailyRitualsEnabled = MutableStateFlow(dailyRitualsEnabled(context))
-    val dailyRitualsEnabled = _dailyRitualsEnabled.asStateFlow()
+    private val _dailyRitualsEnabled: MutableStateFlow<Boolean> =
+        MutableStateFlow(SettingsRepository.dailyRitualsEnabled(context))
+    val dailyRitualsEnabled: StateFlow<Boolean> = _dailyRitualsEnabled.asStateFlow()
 
     private val _collapseTaskGroupsByDefault = MutableStateFlow(prefs.getBoolean("collapse_task_groups_by_default", false))
     val collapseTaskGroupsByDefault = _collapseTaskGroupsByDefault.asStateFlow()

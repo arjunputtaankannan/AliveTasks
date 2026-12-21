@@ -1183,7 +1183,8 @@ internal fun DayThreadScreen(
                         "Focus", "Energy" -> item {
                             if (item != null) {
                                 val task = item.task
-                                SideEffect { focusSurfaces.setTaskTitle(task.id, task.taskName) }
+                                val estimate = plan.forTask(task).estimateFor(task)
+                                SideEffect { focusSurfaces.setTaskDetails(task.id, task.taskName, estimate) }
                                 val linked = taskNotes[task.id].orEmpty()
                                 val noteLabel = when (linked.size) {
                                     0 -> "Add a note"
@@ -1191,7 +1192,7 @@ internal fun DayThreadScreen(
                                     else -> "${linked.size} linked notes"
                                 }
                                 FocusDeck(
-                                    item, timer, now, plan.forTask(item.task).estimateFor(item.task), mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
+                                    item, timer, now, estimate, mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
                                     noteLabel, item.projectName ?: "Add a project", Modifier.fillParentMaxHeight(),
                                     details = { visit("Task/$id") },
                                     openNotes = { openTaskNotes(id) },
