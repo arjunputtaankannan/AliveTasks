@@ -362,6 +362,7 @@ internal fun DayThreadScreen(
     var innerTaskListDismissed by remember { mutableStateOf(false) }
     var innerTaskListPositioned by remember { mutableStateOf(false) }
     var innerTaskListUserInteracted by remember { mutableStateOf(false) }
+    var dayListViewportBounds by remember { mutableStateOf(Rect.Zero) }
     val dayTaskListDragged by dayTaskListState.interactionSource.collectIsDraggedAsState()
     val toolbarPinned by remember(dayState) {
         derivedStateOf {
@@ -611,6 +612,16 @@ internal fun DayThreadScreen(
                 }
             }
             val tabsSpace = 0.dp
+            val pageBottomPadding = tabsSpace + when {
+                collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
+                hasDock && feedbackAboveControls -> 160.dp
+                !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
+                hasDock || bottomAction != null -> 96.dp
+                showCaptureButton && feedbackAboveControls -> 172.dp
+                showCaptureButton -> 100.dp
+                feedbackAboveControls -> 80.dp
+                else -> 14.dp
+            }
             val pinnedEssential = selectedEssential.takeIf { selectedDay == today }
             val focusedTaskId = timer.taskId.takeIf { selectedDay == today }
             val previouslyFocusedIds by remember(pending, selectedDay, today) {
@@ -641,11 +652,13 @@ internal fun DayThreadScreen(
             val taskListScroll = if (innerTaskListActive) dayTaskListState else scroll
             val innerTaskListBoundary = remember(innerTaskListActive) {
                 object : NestedScrollConnection {
-                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-                        if (innerTaskListActive) Offset(0f, available.y) else Offset.Zero
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                        return if (innerTaskListActive) Offset(0f, available.y) else Offset.Zero
+                    }
 
-                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity =
-                        if (innerTaskListActive) Velocity(0f, available.y) else Velocity.Zero
+                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                        return if (innerTaskListActive) Velocity(0f, available.y) else Velocity.Zero
+                    }
                 }
             }
             LaunchedEffect(kind, selectedDay, today, timelineMode, taskFeed is MainViewModel.DayTaskFeed.Ready) {
@@ -671,14 +684,14 @@ internal fun DayThreadScreen(
                 dayTaskListState.firstVisibleItemScrollOffset
             ) {
                 if (dayTaskListDragged) innerTaskListUserInteracted = true
+                val atTop = dayTaskListState.firstVisibleItemIndex == 0 && dayTaskListState.firstVisibleItemScrollOffset == 0
                 if (innerTaskListActive && innerTaskListPositioned && innerTaskListUserInteracted &&
                     !dayTaskListState.isScrollInProgress &&
-                    dayTaskListState.firstVisibleItemIndex == 0 && dayTaskListState.firstVisibleItemScrollOffset == 0
+                    atTop
                 ) {
                     delay(120)
-                    if (innerTaskListActive && !dayTaskListState.isScrollInProgress &&
-                        dayTaskListState.firstVisibleItemIndex == 0 && dayTaskListState.firstVisibleItemScrollOffset == 0
-                    ) {
+                    val stillAtTop = dayTaskListState.firstVisibleItemIndex == 0 && dayTaskListState.firstVisibleItemScrollOffset == 0
+                    if (innerTaskListActive && !dayTaskListState.isScrollInProgress && stillAtTop) {
                         innerTaskListDismissed = true
                     }
                 }
@@ -830,6 +843,7 @@ internal fun DayThreadScreen(
                     }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .onGloballyPositioned {
+                        dayListViewportBounds = it.boundsInRoot()
                         if (!innerTaskListActive) drag.viewport = it.boundsInRoot()
                     }
                     .then(dateSwipe)
@@ -844,16 +858,7 @@ internal fun DayThreadScreen(
                             isCollection -> 8.dp
                             else -> 14.dp
                         },
-                        bottom = tabsSpace + when {
-                            collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
-                            hasDock && feedbackAboveControls -> 160.dp
-                            !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
-                            hasDock || bottomAction != null -> 96.dp
-                            showCaptureButton && feedbackAboveControls -> 172.dp
-                            showCaptureButton -> 100.dp
-                            feedbackAboveControls -> 80.dp
-                            else -> 14.dp
-                        }),
+                        bottom = pageBottomPadding),
                     verticalArrangement = Arrangement.spacedBy(when (kind) {
                         "Day thread" -> 0.dp
                         "All tasks", "Projects", "Notes" -> 8.dp
@@ -1195,18 +1200,31 @@ internal fun DayThreadScreen(
                             } else if (todayTaskBlockVisible) {
                                 item(key = "day-task-list", contentType = "day-task-list") {
                                     if (innerTaskListActive) {
-                                        LazyColumn(
-                                            modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).clipToBounds()
-                                                .nestedScroll(innerTaskListBoundary)
-                                                .onGloballyPositioned { drag.viewport = it.boundsInRoot() },
-                                            state = dayTaskListState,
-                                            userScrollEnabled = true
+                                        var taskListTopPx by remember { mutableFloatStateOf(0f) }
+                                        val maxTaskListHeightPx = with(density) { 480.dp.toPx() }
+                                        val availableTaskHeightPx = if (dayListViewportBounds.height > 0f && taskListTopPx > 0f) {
+                                            (dayListViewportBounds.bottom - taskListTopPx).coerceAtLeast(1f)
+                                        } else maxTaskListHeightPx
+                                        val taskListHeight = with(density) {
+                                            minOf(maxTaskListHeightPx, availableTaskHeightPx).toDp().coerceAtLeast(1.dp)
+                                        }
+                                        Box(
+                                            Modifier.fillMaxWidth().onGloballyPositioned { taskListTopPx = it.boundsInRoot().top }
                                         ) {
-                                            itemsIndexed(
-                                                threadEntries,
-                                                key = { _, entry -> entry.task.id },
-                                                contentType = { _, _ -> "day-task" }
-                                            ) { index, entry -> renderThreadEntry(index, entry, Modifier.animateItem()) }
+                                            LazyColumn(
+                                                modifier = Modifier.fillMaxWidth().height(taskListHeight).clipToBounds()
+                                                    .nestedScroll(innerTaskListBoundary)
+                                                    .onGloballyPositioned { drag.viewport = it.boundsInRoot() },
+                                                state = dayTaskListState,
+                                                contentPadding = PaddingValues(bottom = pageBottomPadding),
+                                                userScrollEnabled = true
+                                            ) {
+                                                itemsIndexed(
+                                                    threadEntries,
+                                                    key = { _, entry -> entry.task.id },
+                                                    contentType = { _, _ -> "day-task" }
+                                                ) { index, entry -> renderThreadEntry(index, entry, Modifier.animateItem()) }
+                                            }
                                         }
                                     } else {
                                         Column(Modifier.fillMaxWidth()) {
