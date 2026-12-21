@@ -121,6 +121,8 @@ internal fun DayThreadScreen(
     val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
     val isPast = selectedDay < today
     val timer = remember { ThreadTimer(prefs) }
+    val launchFocusId = rememberSaveable { timer.taskId.takeIf { timer.deadline > 0L }.orEmpty() }
+    var launchScrollHandled by rememberSaveable { mutableStateOf(false) }
     val noteAccess = remember { NoteAccess() }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, timer) {
@@ -393,12 +395,13 @@ internal fun DayThreadScreen(
             return
         }
         val endTime = System.currentTimeMillis()
-        val actual = timer.focusedMillis(taskId, endTime)
+        val actual = timer.elapsed(endTime)
+        val previous = timer.recordedMillis(taskId)
         val entry = tasks.firstOrNull { it.task.id == taskId }
         val estimate = entry?.task?.let { plan.forTask(it).estimateFor(it) }
         val planned = (estimate?.toLong()?.times(60_000L) ?: timer.duration)
-        if ((planned > 0 && actual > planned) || timer.elapsed(endTime) > timer.duration) {
-            focusReview = FocusTimeReview(actual, planned, after = { confirmed ->
+        if ((planned > 0 && previous + actual > planned) || actual > timer.duration) {
+            focusReview = FocusTimeReview(actual, previous, planned, after = { confirmed ->
                 if (timer.taskId == taskId) {
                     timer.end(confirmed)
                     after()
@@ -409,12 +412,30 @@ internal fun DayThreadScreen(
             after()
         }
     }
-    val completeTask: (TaskWithRelatedNames) -> Unit = { entry ->
+    val railCompletions = remember { mutableStateMapOf<String, Float>() }
+    fun recordedRailProgress(task: Task, at: Long): Float? {
+        val estimate = plan.forTask(task).estimateFor(task)?.takeIf { it > 0 } ?: return null
+        val elapsed = timer.focusedMillis(task.id, at).takeIf { it > 0L } ?: return null
+        return (elapsed / (estimate * 60_000f)).coerceIn(0f, 1f)
+    }
+    fun runningRailProgress(task: Task, at: Long): Float {
+        return recordedRailProgress(task, at)
+            ?: (timer.elapsed(at).toFloat() / timer.duration.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    }
+    fun animateCompletion(id: String, initial: Float = 0f) {
+        railCompletions[id] = initial
+        feedbackScope.launch {
+            delay(750)
+            railCompletions.remove(id)
+        }
+    }
+    fun completeTask(entry: TaskWithRelatedNames, initialRailProgress: Float = 0f) {
         val task = entry.task
         val markingDone = task.status != "Done"
         val celebrate = markingDone && task.id == selectedEssential
         if (celebrate || kind == "Day thread" || kind == "All tasks" || kind == "Task") {
             mainViewModel.changeTaskStatusWithUndo(task.id, markingDone) { receipt ->
+                if (markingDone) animateCompletion(task.id, initialRailProgress)
                 plan.recordCompletion(task.id, markingDone)
                 val undo = {
                     mainViewModel.undoTaskCompletion(receipt) { restored ->
@@ -446,7 +467,10 @@ internal fun DayThreadScreen(
         }
     }
     val complete: (TaskWithRelatedNames) -> Unit = { entry ->
-        if (entry.task.status != "Done" && timer.taskId == entry.task.id) finishFocus { completeTask(entry) }
+        if (entry.task.status != "Done" && timer.taskId == entry.task.id) {
+            val initial = runningRailProgress(entry.task, System.currentTimeMillis())
+            finishFocus { completeTask(entry, initial) }
+        }
         else completeTask(entry)
     }
     val applySelection: (CollectionBatchAction, Set<String>) -> Unit = apply@{ action, ids ->
@@ -457,6 +481,7 @@ internal fun DayThreadScreen(
             val markingDone = action == CollectionBatchAction.CompleteTasks
             result.completionReceipts.forEach { receipt ->
                 plan.recordCompletion(receipt.after.id, markingDone)
+                if (markingDone) animateCompletion(receipt.after.id)
             }
             val updatesTimer = result.completionReceipts.isNotEmpty() || action == CollectionBatchAction.ArchiveTasks
             if (updatesTimer && timer.taskId in result.changedIds) timer.end()
@@ -558,7 +583,6 @@ internal fun DayThreadScreen(
         }
         state.SaveableStateProvider(screen) {
             val openMarkedDatePicker = LocalMarkedDatePicker.current
-            var showCompletedTasks by rememberSaveable(selectedDayText) { mutableStateOf(true) }
             val filters = when (kind) {
                 "Projects" -> projectFilters
                 "Notes" -> noteFilters
@@ -572,21 +596,37 @@ internal fun DayThreadScreen(
             }
             val tabsSpace = 0.dp
             val pinnedEssential = selectedEssential.takeIf { selectedDay == today }
-            val orderedPending = remember(pending, pinnedEssential) {
-                pending.sortedBy { it.task.id != pinnedEssential }
+            val focusedTaskId = timer.taskId.takeIf { selectedDay == today }
+            val orderedPending = remember(pending, pinnedEssential, focusedTaskId) {
+                pending.sortedWith(compareBy<TaskWithRelatedNames> { it.task.id != focusedTaskId }
+                    .thenBy { it.task.id != pinnedEssential })
             }
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
+            val threadEntries = completed + displayedPending
+            val toolbarHeight = with(LocalDensity.current) { 56.dp.roundToPx() }
+            val runningFocusId = focusedTaskId.takeIf { timer.deadline > 0L }
+            LaunchedEffect(kind, taskFeed is MainViewModel.DayTaskFeed.Ready) {
+                if (kind == "Day thread" && taskFeed is MainViewModel.DayTaskFeed.Ready && !launchScrollHandled) {
+                    launchScrollHandled = true
+                    if (timelineMode || selectedDay != today || runningFocusId == null || runningFocusId != launchFocusId) {
+                        return@LaunchedEffect
+                    }
+                    val index = threadEntries.indexOfFirst { it.task.id == launchFocusId && it.task.status != "Done" }
+                    // The Home summary and pinned toolbar precede the task rows.
+                    if (index >= 0) scroll.animateScrollToItem(index + 2, -toolbarHeight)
+                }
+            }
             fun previewTaskOrder(task: Task, point: Offset) {
-                if (timelineMode || drag.inbox.contains(point) || task.id == pinnedEssential) return
+                if (timelineMode || drag.inbox.contains(point) || task.id == pinnedEssential || task.id == focusedTaskId) return
                 val ids = drag.previewOrder ?: pendingIds
                 val from = ids.indexOf(task.id)
                 if (from < 0) return
                 val target = drag.tasks.entries.firstOrNull { (id, bounds) ->
                     id != task.id && bounds.contains(point) && bounds.height > 0f
                 } ?: return
-                if (target.key == pinnedEssential) return
+                if (target.key == pinnedEssential || target.key == focusedTaskId) return
                 val to = ids.indexOf(target.key)
                 if (to < 0 || (to > from && point.y < target.value.center.y) ||
                     (to < from && point.y > target.value.center.y)) return
@@ -864,58 +904,6 @@ internal fun DayThreadScreen(
                                     }
                                 }
                             }
-                            fun LazyListScope.completedSection() {
-                                if (completed.isEmpty()) return
-                                item(key = "completed-tasks-header") {
-                                    Row(
-                                        Modifier.fillMaxWidth().padding(top = if (isPast && allComplete) 0.dp else if (compactHome) 4.dp else 16.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .appHapticClickable { showCompletedTasks = !showCompletedTasks }
-                                            .heightIn(min = 48.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        CompletionTick(Ink, Modifier.clearAndSetSemantics { })
-                                        Text(
-                                            "Done Trail",
-                                            modifier = Modifier.weight(1f),
-                                            color = Ink, fontFamily = ManropeFamily,
-                                            fontWeight = FontWeight.Medium, fontSize = 19.sp
-                                        )
-                                        Caption("${completed.size} COMPLETED")
-                                        Icon(
-                                            if (showCompletedTasks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                            contentDescription = if (showCompletedTasks) "Hide completed tasks" else "Show completed tasks",
-                                            tint = Muted
-                                        )
-                                    }
-                                    HorizontalDivider(thickness = Dp.Hairline, color = compactListDividerColor())
-                                    if (showCompletedTasks) Spacer(Modifier.height(8.dp))
-                                }
-                                if (showCompletedTasks) {
-                                    items(completed, key = { "completed-task-${it.task.id}" }, contentType = { "completed-task" }) { entry ->
-                                        val task = entry.task
-                                        val use24HourTime = LocalUse24HourTime.current
-                                        val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { millis ->
-                                            val completion = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                            val time = completion.toLocalTime().formatThreadTime(use24HourTime)
-                                            if (completion.toLocalDate() == selectedDay) time
-                                            else "${completion.format(DateTimeFormatter.ofPattern("d MMM"))} · $time"
-                                        }
-                                        DoneTrailEntry(
-                                            entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
-                                            focusedMinutes = timer.focusedMinutes(task.id, now),
-                                            first = task.id == completed.firstOrNull()?.task?.id,
-                                            open = { visit("Task/${task.id}") },
-                                            project = { openTaskProject(entry) },
-                                            notes = { openTaskNotes(task.id) },
-                                            pastDate = isPast,
-                                            toggle = { complete(entry) }
-                                        )
-                                    }
-                                }
-                            }
-                            if (!timelineMode && allComplete && !isPast) completedSection()
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
                                 Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
@@ -977,7 +965,7 @@ internal fun DayThreadScreen(
                                 }
                             }
                             stickyHeader(key = "day-toolbar") { toolbar() }
-                            val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, first ->
+                            val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, hasNext ->
                                 val task = entry.task
                                 val estimate = plan.estimateFor(task)
                                 val open = { visit("Task/${task.id}") }
@@ -1002,7 +990,7 @@ internal fun DayThreadScreen(
                                         task, selectedDay, estimate,
                                         trigger = { editSchedule ->
                                             PastOpenTaskEntry(
-                                                task, scheduleLabel, first,
+                                                task, scheduleLabel,
                                                 onPriorityChange = { changePriority(task, it) },
                                                 open = open, toggle = toggleTask, editSchedule = editSchedule
                                             ) {
@@ -1023,8 +1011,11 @@ internal fun DayThreadScreen(
                                             open, { openTaskProject(entry) },
                                             { visit("Energy/${task.id}") }, toggleTask,
                                             focusElapsed = if (focused) "%02d:%02d".format(elapsed / 60_000L, (elapsed / 1_000L) % 60L) else null,
+                                            focusProgress = if (focused && timer.duration > 0L) {
+                                                runningRailProgress(task, now)
+                                            } else null,
                                             focusPaused = focused && timer.deadline == 0L,
-                                            railStartsAtDot = first,
+                                            connectsNext = focused && hasNext,
                                             essential = selectedDay == today && task.id == selectedEssential,
                                             editSchedule = editSchedule
                                         )
@@ -1082,19 +1073,41 @@ internal fun DayThreadScreen(
                                         }
                                     )
                                 }
-                            } else if (pending.isNotEmpty()) {
-                                itemsIndexed(displayedPending, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { _, entry ->
+                            } else if (!timelineMode) {
+                                itemsIndexed(threadEntries, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { index, entry ->
                                     Box(Modifier.animateItem().then(dayViewMotion)) {
-                                        val first = displayedPending.firstOrNull()?.task?.id == entry.task.id
-                                        if (isPast) taskRow(entry, first)
-                                        else DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
-                                            move = ::previewTaskOrder) {
-                                            taskRow(entry, first)
+                                        if (entry.task.status == "Done") {
+                                            val task = entry.task
+                                            val use24HourTime = LocalUse24HourTime.current
+                                            val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { millis ->
+                                                val completion = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+                                                val time = completion.toLocalTime().formatThreadTime(use24HourTime)
+                                                if (completion.toLocalDate() == selectedDay) time
+                                                else "${completion.format(DateTimeFormatter.ofPattern("d MMM"))} · $time"
+                                            }
+                                            DoneTrailEntry(
+                                                entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
+                                                focusedMinutes = timer.focusedMinutes(task.id, now),
+                                                connectsNext = index < threadEntries.lastIndex,
+                                                completedProgress = recordedRailProgress(task, now) ?: 1f,
+                                                completionStart = railCompletions[task.id],
+                                                open = { visit("Task/${task.id}") },
+                                                project = { openTaskProject(entry) },
+                                                notes = { openTaskNotes(task.id) },
+                                                pastDate = isPast,
+                                                toggle = { complete(entry) }
+                                            )
+                                        } else {
+                                            val hasNext = index < threadEntries.lastIndex
+                                            if (isPast) taskRow(entry, hasNext)
+                                            else DraggableDayTask(entry.task, drag, anytime = false, drop = ::dropTask,
+                                                move = ::previewTaskOrder) {
+                                                taskRow(entry, hasNext)
+                                            }
                                         }
                                     }
                                 }
                             }
-                            if (!timelineMode && (!allComplete || isPast)) completedSection()
                         }
                         "Time budget" -> item {
                             PlanningPage(

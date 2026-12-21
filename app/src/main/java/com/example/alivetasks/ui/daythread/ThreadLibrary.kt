@@ -1904,7 +1904,7 @@ internal fun TaskDetailPage(
         }
     }) {
         item {
-            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked)
+            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked, timer)
             else BodyCaption("Task unavailable")
         }
     }
@@ -1965,7 +1965,8 @@ private fun TaskDetailHeader(
 @Composable
 private fun TaskDetailScreen(
     item: TaskWithRelatedNames, essentialId: String?, notes: NotesFeedState,
-    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>
+    today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>,
+    timer: ThreadTimer
 ) {
     val task = item.task
     val isEssential = essentialId == task.id
@@ -2036,6 +2037,24 @@ private fun TaskDetailScreen(
             TasksDivider()
             DetailProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",
                 enabled = canEstimate) { editingEstimate = true }
+            val recorded = timer.recordedMillis(task.id)
+            val sessions = timer.history(task.id)
+            TasksDivider()
+            DetailProperty("Actual focus", recorded.takeIf { it > 0 }?.let(::focusDurationLabel) ?: "No sessions recorded",
+                enabled = false) {}
+            if (sessions.isNotEmpty()) {
+                var showSessions by rememberSaveable(task.id) { mutableStateOf(false) }
+                TasksDivider()
+                DetailProperty("Focus history", "${sessions.size} sessions") { showSessions = !showSessions }
+                if (showSessions) {
+                    sessions.asReversed().forEach { session ->
+                        BodyCaption("${taskDetailTimestamp(session.endedAt, use24HourTime)} · ${focusDurationLabel(session.elapsedMillis)}",
+                            Modifier.padding(vertical = 6.dp))
+                    }
+                    val earlier = recorded - sessions.sumOf { it.elapsedMillis }
+                    if (earlier > 0) BodyCaption("${focusDurationLabel(earlier)} recorded before session history")
+                }
+            }
             TasksDivider()
             DetailProperty("Project", item.projectName ?: if (archived) "None" else "Assign project",
                 enabled = !archived || item.projectName != null) {

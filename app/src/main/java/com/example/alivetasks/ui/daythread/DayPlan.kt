@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import java.time.LocalDate
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Task
+import org.json.JSONArray
 
 /** Only thread-specific preferences belong here. Room owns the underlying records. */
 internal class DayPlan(private val prefs: SharedPreferences, private val day: LocalDate) {
@@ -94,7 +95,10 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
     }
 }
 
+internal data class FocusSession(val endedAt: Long, val elapsedMillis: Long)
+
 internal class ThreadTimer(private val prefs: SharedPreferences) {
+    private var savedSessionVersion by mutableIntStateOf(0)
     var taskId by mutableStateOf(prefs.getString("focus.task", null))
         private set
     var deadline by mutableLongStateOf(prefs.getLong("focus.end", 0))
@@ -118,8 +122,20 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         private set
     fun left(now: Long) = if (deadline == 0L) remaining else (deadline - now).coerceAtLeast(0)
     fun elapsed(now: Long) = elapsedBeforeRun + if (deadline > 0L) (now - runningSince).coerceAtLeast(0L) else 0L
+    fun recordedMillis(task: String): Long {
+        savedSessionVersion
+        return prefs.getLong("focus.total/$task", 0L)
+    }
+    fun history(task: String): List<FocusSession> {
+        savedSessionVersion
+        val rows = JSONArray(prefs.getString("focus.history/$task", null) ?: "[]")
+        return List(rows.length()) { index ->
+            val row = rows.getJSONArray(index)
+            FocusSession(row.getLong(0), row.getLong(1))
+        }
+    }
     fun focusedMillis(task: String, now: Long): Long =
-        prefs.getLong("focus.total/$task", 0L) + if (taskId == task) elapsed(now) else 0L
+        recordedMillis(task) + if (taskId == task) elapsed(now) else 0L
     fun focusedMinutes(task: String, now: Long): Int? =
         focusedMillis(task, now).takeIf { it > 0L }?.let(::roundedFocusMinutes)
     fun estimateRemaining(task: String, estimateMinutes: Int, now: Long): Long =
@@ -154,20 +170,28 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
         deadline = 0
         save()
     }
-    fun end(recordedTotal: Long? = null) {
+    fun end(recordedSession: Long? = null) {
+        val edit = prefs.edit()
         taskId?.let { id ->
-            val total = recordedTotal ?: focusedMillis(id, System.currentTimeMillis())
-            prefs.edit().putLong("focus.total/$id", total).apply()
+            val endedAt = System.currentTimeMillis()
+            val actual = recordedSession ?: elapsed(endedAt)
+            if (actual > 0L) {
+                val rows = JSONArray(prefs.getString("focus.history/$id", null) ?: "[]")
+                rows.put(JSONArray().put(endedAt).put(actual))
+                edit.putLong("focus.total/$id", recordedMillis(id) + actual)
+                    .putString("focus.history/$id", rows.toString())
+            }
         }
         taskId = null
         elapsedBeforeRun = 0L
         runningSince = 0L
         remaining = 0
         deadline = 0
-        save()
+        save(edit)
+        savedSessionVersion++
     }
-    private fun save() {
-        prefs.edit().putString("focus.task", taskId).putLong("focus.end", deadline)
+    private fun save(edit: SharedPreferences.Editor = prefs.edit()) {
+        edit.putString("focus.task", taskId).putLong("focus.end", deadline)
             .putLong("focus.left", remaining).putLong("focus.duration", duration)
             .putString("focus.energy", energy).putLong("focus.elapsed", elapsedBeforeRun)
             .putLong("focus.runningSince", runningSince).apply()
@@ -175,4 +199,9 @@ internal class ThreadTimer(private val prefs: SharedPreferences) {
 }
 
 internal fun roundedFocusMinutes(millis: Long): Int = ((millis + 30_000L) / 60_000L).toInt().coerceAtLeast(1)
+
+internal fun focusDurationLabel(millis: Long): String {
+    val seconds = millis / 1000L
+    return if (seconds < 60) "${seconds}s" else "${seconds / 60}m ${seconds % 60}s"
+}
 

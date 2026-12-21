@@ -1,5 +1,17 @@
 package com.example.alivetasks.ui.daythread
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -203,7 +215,9 @@ internal fun DoneTrailEntry(
     estimate: Int?,
     hasNote: Boolean,
     focusedMinutes: Int?,
-    first: Boolean,
+    connectsNext: Boolean,
+    completedProgress: Float,
+    completionStart: Float?,
     open: () -> Unit,
     project: () -> Unit,
     notes: () -> Unit,
@@ -211,7 +225,8 @@ internal fun DoneTrailEntry(
     toggle: () -> Unit
 ) {
     val task = entry.task
-    TrailTaskEntry(task, first, open, toggle, pastDate = pastDate,
+    TrailTaskEntry(task, open, toggle, connectsNext = connectsNext, pastDate = pastDate,
+        completionStart = completionStart, completedProgress = completedProgress,
         priority = { PriorityText(task.priority, historical = pastDate) },
         schedule = {
             Spacer(Modifier.weight(1f))
@@ -226,14 +241,13 @@ internal fun DoneTrailEntry(
 internal fun PastOpenTaskEntry(
     task: Task,
     scheduleLabel: String,
-    first: Boolean,
     onPriorityChange: (String) -> Unit,
     open: () -> Unit,
     toggle: () -> Unit,
     editSchedule: () -> Unit,
     actions: @Composable () -> Unit
 ) {
-    TrailTaskEntry(task, first, open, toggle,
+    TrailTaskEntry(task, open, toggle, connectsNext = false,
         priority = { HomePriorityDropdown(task.priority, onPriorityChange) },
         schedule = {
             TrailScheduleLink(scheduleLabel, editSchedule)
@@ -265,13 +279,17 @@ internal fun Modifier.threadItemGlass(): Modifier =
 @Composable
 private fun TrailTaskEntry(
     task: Task,
-    first: Boolean,
     open: () -> Unit,
     toggle: () -> Unit,
     priority: @Composable () -> Unit,
     schedule: @Composable RowScope.() -> Unit,
     focusAction: @Composable () -> Unit = {},
+    connectsNext: Boolean,
     pastDate: Boolean = false,
+    focusProgress: Float? = null,
+    focusPaused: Boolean = false,
+    completionStart: Float? = null,
+    completedProgress: Float = 1f,
     actions: @Composable () -> Unit
 ) {
     val compact = LocalCompactHome.current
@@ -288,8 +306,10 @@ private fun TrailTaskEntry(
         }
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        TaskRail(taskPriorityColor(task.priority), first,
-            essential = TaskPriority.from(task.priority) == TaskPriority.Essential, historical = pastDate)
+        TaskRail(taskPriorityColor(task.priority), connectsNext, completed = task.status == "Done",
+            essential = TaskPriority.from(task.priority) == TaskPriority.Essential, historical = pastDate,
+            focusProgress = focusProgress, focusPaused = focusPaused, completionStart = completionStart,
+            completedProgress = completedProgress)
         Column(Modifier.weight(1f).padding(start = if (compact) 8.dp else 12.dp, bottom = if (compact) 4.dp else 8.dp)
             .threadItemGlass()) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight),
@@ -369,22 +389,55 @@ internal fun TaskActionLink(
 }
 
 @Composable
-private fun TaskRail(tint: Color, first: Boolean, essential: Boolean, historical: Boolean) {
+private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, essential: Boolean, historical: Boolean,
+                     focusProgress: Float?, focusPaused: Boolean, completionStart: Float?,
+                     completedProgress: Float) {
     val centerY = HomePriorityHeight / 2
     val diameter = 16.dp
     val starSize = 20.dp
-    Box(Modifier.width(20.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+    val completion = remember(completionStart, completedProgress) { Animatable(completionStart ?: completedProgress) }
+    LaunchedEffect(completionStart, completedProgress) {
+        if (completionStart != null) completion.animateTo(completedProgress, tween(500))
+    }
+    Box(Modifier.width(20.dp).fillMaxHeight().then(if (focusProgress == null) Modifier else Modifier.semantics {
+        contentDescription = if (focusPaused) "Focus paused" else "Focus in progress"
+        progressBarRangeInfo = ProgressBarRangeInfo(focusProgress, 0f..1f)
+    }), contentAlignment = Alignment.TopCenter) {
         Canvas(Modifier.fillMaxSize()) {
-            val startY = if (first) centerY.toPx() else 0f
-            drawLine(tint, androidx.compose.ui.geometry.Offset(center.x, startY),
-                androidx.compose.ui.geometry.Offset(center.x, size.height), 2.dp.toPx())
+            val marker = Offset(center.x, centerY.toPx())
+            if (connectsNext && focusProgress == null) {
+                // The next row uses the same marker inset. Draw through to its center.
+                val nextMarkerY = size.height + marker.y
+                val end = marker.y + size.height * completion.value
+                if (completedProgress < 1f) {
+                    drawLine(tint.copy(alpha = .22f), marker, Offset(center.x, nextMarkerY), 2.dp.toPx())
+                }
+                drawLine(tint, marker, Offset(center.x, end), 2.dp.toPx())
+            }
+        }
+        if (focusProgress != null) {
+            val progress by animateFloatAsState(focusProgress, tween(450), label = "Focus time")
+            val pulse = if (focusPaused) null else rememberInfiniteTransition(label = "Focus rail").animateFloat(
+                initialValue = .25f, targetValue = .75f,
+                animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "Focus pulse"
+            )
+            Canvas(Modifier.fillMaxSize()) {
+                val start = Offset(center.x, centerY.toPx())
+                val endY = if (connectsNext) size.height + start.y else size.height - 5.dp.toPx()
+                val tip = Offset(center.x, start.y + (endY - start.y) * progress)
+                drawLine(tint.copy(alpha = .22f), start, Offset(center.x, endY), 2.dp.toPx(), StrokeCap.Round)
+                drawLine(tint, start, tip, 3.dp.toPx(), StrokeCap.Round)
+                pulse?.let { drawCircle(tint.copy(alpha = it.value), 5.dp.toPx(), tip) }
+                drawCircle(tint, 2.dp.toPx(), tip)
+            }
         }
         if (essential) {
             Icon(Icons.Filled.Star, if (historical) "Essential" else "Today’s Essential", tint = tint,
                 modifier = Modifier.padding(top = centerY - starSize / 2).size(starSize))
         } else {
-            Spacer(Modifier.padding(top = centerY - diameter / 2).size(diameter)
-                .background(Paper, CircleShape).border(diameter / 4, tint, CircleShape))
+            val marker = Modifier.padding(top = centerY - diameter / 2).size(diameter)
+            Spacer(if (completed) marker.background(tint, CircleShape)
+                else marker.background(Paper, CircleShape).border(diameter / 4, tint, CircleShape))
         }
     }
 }
@@ -403,8 +456,9 @@ internal fun ThreadRow(
     project: () -> Unit,
     focus: () -> Unit,
     toggle: () -> Unit,
-    railStartsAtDot: Boolean,
+    connectsNext: Boolean,
     focusElapsed: String?,
+    focusProgress: Float?,
     focusPaused: Boolean,
     essential: Boolean,
     editSchedule: () -> Unit
@@ -412,7 +466,8 @@ internal fun ThreadRow(
     val task = item.task
     val done = task.status == "Done"
     TrailTaskEntry(
-        task, railStartsAtDot, open, toggle,
+        task, open, toggle, connectsNext = connectsNext,
+        focusProgress = focusProgress, focusPaused = focusPaused,
         priority = {
             if (done) PriorityText(task.priority)
             else HomePriorityDropdown(task.priority, onPriorityChange)

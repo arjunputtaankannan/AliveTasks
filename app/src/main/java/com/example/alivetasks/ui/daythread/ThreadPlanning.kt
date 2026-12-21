@@ -1,12 +1,14 @@
 package com.example.alivetasks.ui.daythread
 
 import androidx.compose.foundation.*
-import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.MusicNote
@@ -28,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
@@ -38,7 +41,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.runtime.snapshotFlow
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LightSurfaceVariant
@@ -125,34 +127,12 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
         RitualDetailSheet(habit, today, plan, update, toggle) { selectedId = null }
     }
     val ritualScroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    var swipingBackward by remember { mutableStateOf(false) }
-    LaunchedEffect(ritualScroll) {
-        snapshotFlow { ritualScroll.value to ritualScroll.maxValue }.collect { (value, maxValue) ->
-            if (maxValue == 0 || value == 0) swipingBackward = false
-            else if (value >= maxValue) swipingBackward = true
-        }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        RitualSectionTitle(history)
-        Spacer(Modifier.weight(1f))
-        Text(
-            if (swipingBackward) "← SWIPE" else "SWIPE →",
-            Modifier.clip(RoundedCornerShape(HomeControlRadius))
-                .appHapticClickable(enabled = ritualScroll.maxValue > 0) {
-                    scope.launch {
-                        val direction = if (swipingBackward) -1f else 1f
-                        ritualScroll.animateScrollBy(direction * with(density) { 122.dp.toPx() })
-                    }
-                }.padding(vertical = 8.dp),
-            color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily
-        )
-    }
+    val checkIns = remember(today) { RitualCheckIns() }
+    RitualProgress(habits, today, plan, history)
     Spacer(Modifier.height(if (LocalCompactHome.current) 4.dp else 8.dp))
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(ritualScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        habits.forEach { habit ->
+        checkIns.order(habits, today, plan).forEach { habit -> key(habit.id) {
             val dates = plan.history(habit)
             val checked = today.toString() in dates
             val editable = today <= LocalDate.now()
@@ -164,11 +144,10 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
                 .clip(RoundedCornerShape(cardRadius))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
-                    onClick = { if (editable) { feedback(); toggle(habit) } }).padding(if (compact) 6.dp else 8.dp),
+                    onClick = { if (editable) { feedback(); checkIns.toggle(habit, today, checked, toggle) } }).padding(if (compact) 6.dp else 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted,
-                        Modifier.padding(top = 2.dp), size = 15.dp)
+                    RitualCheckInGlyph(habit, checked, checkIns, Modifier.padding(top = 2.dp), size = 15.dp)
                     Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
                         fontSize = if (glass) 13.sp else TextUnit.Unspecified,
                         lineHeight = if (glass) 17.sp else TextUnit.Unspecified,
@@ -190,7 +169,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     RitualStreak(streak)
                 }
             }
-        }
+        } }
     }
 }
 
@@ -206,12 +185,8 @@ internal fun RitualList(
     habits.find { it.id == selectedId }?.let { habit ->
         RitualDetailSheet(habit, day, plan, update, toggle) { selectedId = null }
     }
-    val checkedCount = habits.count { day.toString() in plan.history(it) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
-        RitualSectionTitle(history)
-        Spacer(Modifier.weight(1f))
-        Text("$checkedCount/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
-    }
+    val checkIns = remember(day) { RitualCheckIns() }
+    RitualProgress(habits, day, plan, history)
     Spacer(Modifier.height(8.dp))
     if (habits.isEmpty()) {
         Command("Add your first ritual", action = history)
@@ -221,7 +196,7 @@ internal fun RitualList(
     val monday = day.minusDays(day.dayOfWeek.value - 1L)
     ThreadGlassPanel(12.dp, horizontalEdgeHighlights = habits.size <= 3) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            habits.forEachIndexed { index, habit ->
+            checkIns.order(habits, day, plan).forEachIndexed { index, habit -> key(habit.id) {
                 if (index > 0) HorizontalDivider(color = compactListDividerColor())
                 val dates = plan.history(habit)
                 val checked = day.toString() in dates
@@ -237,7 +212,7 @@ internal fun RitualList(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HabitGlyph(habit.name, habit.emoji, if (checked) Accent else Muted, size = 20.dp)
+                    RitualCheckInGlyph(habit, checked, checkIns, size = 20.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(habit.name, color = if (editable) Ink else Muted, fontFamily = ManropeFamily,
                             fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -249,7 +224,7 @@ internal fun RitualList(
                             Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
                                 .appHapticClickable(role = Role.Button, onClickLabel = if (checked) "Undo check-in" else "Check in") {
                                     feedback()
-                                    toggle(habit)
+                                    checkIns.toggle(habit, day, checked, toggle)
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -258,6 +233,70 @@ internal fun RitualList(
                         }
                     }
                 }
+            } }
+        }
+    }
+}
+
+private class RitualCheckIns {
+    private val celebrating = mutableStateMapOf<String, Boolean>()
+
+    fun order(habits: List<Habit>, day: LocalDate, plan: DayPlan) =
+        habits.sortedBy { it.id !in celebrating && day.toString() in plan.history(it) }
+
+    fun isCelebrating(id: String) = id in celebrating
+
+    fun toggle(habit: Habit, day: LocalDate, checked: Boolean, toggle: (Habit) -> Unit) {
+        if (habit.id in celebrating) return
+        if (!checked && day == LocalDate.now()) celebrating[habit.id] = true
+        toggle(habit)
+    }
+
+    fun finish(id: String) { celebrating.remove(id) }
+}
+
+@Composable
+private fun RitualProgress(habits: List<Habit>, day: LocalDate, plan: DayPlan, history: () -> Unit) {
+    val checked = habits.count { day.toString() in plan.history(it) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+        RitualSectionTitle(history)
+        Spacer(Modifier.weight(1f))
+        Text("$checked/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun RitualCheckInGlyph(habit: Habit, checked: Boolean, checkIns: RitualCheckIns,
+                               modifier: Modifier = Modifier, size: Dp) {
+    val celebrating = checkIns.isCelebrating(habit.id)
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(celebrating) {
+        if (celebrating) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(520))
+            checkIns.finish(habit.id)
+        }
+    }
+    val icon = savedHabitVector(habit.emoji.orEmpty()) ?: habitIcon(habit.name, habit.emoji)
+    val reading = icon == Icons.AutoMirrored.Outlined.MenuBook
+    val tint = if (checked) Accent else Muted
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        val motion = Modifier.graphicsLayer {
+            if (celebrating) {
+                val pulse = sin(progress.value * PI).toFloat()
+                scaleX = if (reading) 1f - pulse * .28f else 1f + pulse * .28f
+                scaleY = 1f + pulse * .18f
+                rotationZ = if (reading) 0f else sin(progress.value * 2 * PI).toFloat() * 14f
+            }
+        }
+        if (celebrating && reading && progress.value > .72f) {
+            Icon(Icons.Outlined.Book, null, motion.size(size), tint = tint)
+        } else {
+            HabitGlyph(habit.name, habit.emoji, tint, motion, size)
+            if (celebrating && reading) Canvas(Modifier.matchParentSize()) {
+                val turn = sin(progress.value * 3 * PI).toFloat()
+                drawLine(tint, Offset(this.size.width / 2, this.size.height * .75f),
+                    Offset(this.size.width * (.5f + turn * .28f), this.size.height * .23f), 1.dp.toPx())
             }
         }
     }
@@ -702,7 +741,7 @@ internal fun FocusDeck(
     }
 }
 
-internal data class FocusTimeReview(val measured: Long, val planned: Long, val after: (Long) -> Unit)
+internal data class FocusTimeReview(val measured: Long, val previous: Long, val planned: Long, val after: (Long) -> Unit)
 
 @Composable
 internal fun FocusTimeReviewDialog(review: FocusTimeReview, dismiss: () -> Unit, save: (Long) -> Unit) {
@@ -716,8 +755,9 @@ internal fun FocusTimeReviewDialog(review: FocusTimeReview, dismiss: () -> Unit,
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val planned = review.planned.takeIf { it > 0L }?.let { "${roundedFocusMinutes(it)} min planned · " }.orEmpty()
                 BodyCaption("${planned}${focusTime(review.measured)} focused. Adjust the time if needed.")
+                if (review.previous > 0) BodyCaption("${focusTime(review.previous)} already recorded from earlier sessions.")
                 OutlinedTextField(input, { input = it.filter(Char::isDigit).take(7) },
-                    label = { Text("Total minutes to record") }, singleLine = true,
+                    label = { Text("Minutes for this session") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         },
@@ -1094,7 +1134,11 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     Spacer(Modifier.width(8.dp))
                     val minutes = estimates[row.task.id]?.let { "${it}m" }
                     val label = if (readOnly) minutes ?: "No estimate" else "${minutes ?: "Set estimate"} ⌄"
-                    Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                        val actual = focusedMinutes(row.task.id)
+                        if (actual > 0) BodyCaption("${actual}m focused")
+                    }
                 }
             }
             HorizontalDivider(color = compactListDividerColor())
