@@ -1086,7 +1086,7 @@ internal fun DayThreadScreen(
                                             entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
                                             focusedMinutes = timer.focusedMinutes(task.id, now),
                                             connectsNext = index < threadEntries.lastIndex,
-                                            completedProgress = recordedRailProgress(task, now) ?: 1f,
+                                            completedProgress = 1f,
                                             completionStart = railCompletions[task.id],
                                             open = { visit("Task/${task.id}") },
                                             project = { openTaskProject(entry) },
