@@ -153,6 +153,7 @@ internal fun DayThreadScreen(
     val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val compactHome by mainViewModel.compactHome.collectAsStateWithLifecycle()
+    val autoScrollOpenTask by mainViewModel.autoScrollOpenTask.collectAsStateWithLifecycle()
     val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
     val dailyRitualLayout by mainViewModel.dailyRitualLayout.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
@@ -646,10 +647,12 @@ internal fun DayThreadScreen(
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
             val threadEntries = completed + displayedPending
-            val runningFocusId = focusedTaskId.takeIf { timer.deadline > 0L }
-            val innerTaskListActive = kind == "Day thread" && selectedDay == today && !timelineMode && !innerTaskListDismissed
+            val innerTaskListActive = kind == "Day thread" && selectedDay == today && !timelineMode &&
+                dailyRitualsEnabled && !innerTaskListDismissed
             val todayTaskBlockVisible = kind == "Day thread" && selectedDay == today && !timelineMode
             val taskListScroll = if (innerTaskListActive) dayTaskListState else scroll
+            val density = LocalDensity.current
+            val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
             val innerTaskListBoundary = remember(innerTaskListActive) {
                 object : NestedScrollConnection {
                     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -661,19 +664,23 @@ internal fun DayThreadScreen(
                     }
                 }
             }
-            LaunchedEffect(kind, selectedDay, today, timelineMode, taskFeed is MainViewModel.DayTaskFeed.Ready) {
-                if (!innerTaskListActive ||
+            LaunchedEffect(kind, selectedDay, today, timelineMode, dailyRitualsEnabled, autoScrollOpenTask,
+                taskFeed is MainViewModel.DayTaskFeed.Ready) {
+                if (kind != "Day thread" || selectedDay != today || timelineMode ||
                     taskFeed !is MainViewModel.DayTaskFeed.Ready || launchScrollHandled
                 ) return@LaunchedEffect
 
                 launchScrollHandled = true
-                val currentOpenTaskId = runningFocusId?.takeIf { id -> displayedPending.any { it.task.id == id } }
-                    ?: displayedPending.firstOrNull { it.task.status.replace('_', ' ').equals("In progress", ignoreCase = true) }?.task?.id
-                    ?: displayedPending.firstOrNull()?.task?.id
-                val index = currentOpenTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
-                if (index >= 0) dayTaskListState.scrollToItem(index)
-                else if (threadEntries.isNotEmpty()) dayTaskListState.scrollToItem(0)
-                innerTaskListPositioned = true
+                val shouldAutoScroll = autoScrollOpenTask && (dailyRitualsEnabled || completed.size >= 3)
+                if (shouldAutoScroll) {
+                    val currentOpenTaskId = displayedPending.firstOrNull()?.task?.id
+                    val index = currentOpenTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
+                    if (index >= 0) {
+                        if (dailyRitualsEnabled) dayTaskListState.scrollToItem(index)
+                        else scroll.scrollToItem(index + 2, scrollOffset = launchTaskScrollOffset)
+                    }
+                }
+                innerTaskListPositioned = dailyRitualsEnabled
             }
             LaunchedEffect(
                 innerTaskListActive,
@@ -713,7 +720,6 @@ internal fun DayThreadScreen(
                 drag.lastSwapY = point.y
                 drag.previewOrder = ids.toMutableList().apply { add(to, removeAt(from)) }
             }
-            val density = LocalDensity.current
             LaunchedEffect(drag.active?.id) {
                 while (drag.active != null) {
                     val y = drag.point.y
@@ -1197,6 +1203,12 @@ internal fun DayThreadScreen(
                                         }
                                     )
                                 }
+                            } else if (todayTaskBlockVisible && !dailyRitualsEnabled) {
+                                itemsIndexed(
+                                    threadEntries,
+                                    key = { _, entry -> entry.task.id },
+                                    contentType = { _, _ -> "day-task" }
+                                ) { index, entry -> renderThreadEntry(index, entry, Modifier.animateItem()) }
                             } else if (todayTaskBlockVisible) {
                                 item(key = "day-task-list", contentType = "day-task-list") {
                                     if (innerTaskListActive) {

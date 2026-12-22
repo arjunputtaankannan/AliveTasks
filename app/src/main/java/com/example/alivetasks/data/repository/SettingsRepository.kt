@@ -28,6 +28,7 @@ class SettingsRepository @Inject constructor(
     companion object {
         private const val KEY_APP_THEME = "app_theme"
         private const val KEY_DAILY_RITUALS = "daily_rituals_enabled"
+        private const val KEY_AUTO_SCROLL_OPEN_TASK = "auto_scroll_open_task"
 
         internal fun dailyRitualsEnabled(context: Context): Boolean =
             context.getSharedPreferences("alive_tasks_prefs", Context.MODE_PRIVATE).getBoolean(KEY_DAILY_RITUALS, true)
@@ -152,6 +153,14 @@ class SettingsRepository @Inject constructor(
     fun updateCompactHome(enabled: Boolean) {
         prefs.edit().putBoolean("compact_home", enabled).apply()
         _compactHome.value = enabled
+    }
+
+    private val _autoScrollOpenTask = MutableStateFlow(prefs.getBoolean(KEY_AUTO_SCROLL_OPEN_TASK, true))
+    val autoScrollOpenTask = _autoScrollOpenTask.asStateFlow()
+
+    fun updateAutoScrollOpenTask(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_SCROLL_OPEN_TASK, enabled).apply()
+        _autoScrollOpenTask.value = enabled
     }
 
     private val _dailyRitualsEnabled: MutableStateFlow<Boolean> =

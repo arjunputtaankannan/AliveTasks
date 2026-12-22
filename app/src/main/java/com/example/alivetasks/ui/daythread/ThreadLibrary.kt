@@ -380,6 +380,8 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
             }
             val compactHome by vm.compactHome.collectAsStateWithLifecycle()
             SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
+            val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
+            SettingsToggle("Auto-scroll to open task", autoScrollOpenTask, vm::updateAutoScrollOpenTask)
             val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
             val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
             SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)

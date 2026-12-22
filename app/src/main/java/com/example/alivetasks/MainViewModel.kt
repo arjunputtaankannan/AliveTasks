@@ -375,6 +375,8 @@ class MainViewModel @Inject constructor(
     fun updateDailyRitualLayout(layout: String) = settingsRepository.updateDailyRitualLayout(layout)
     val compactHome = settingsRepository.compactHome
     fun updateCompactHome(enabled: Boolean) = settingsRepository.updateCompactHome(enabled)
+    val autoScrollOpenTask = settingsRepository.autoScrollOpenTask
+    fun updateAutoScrollOpenTask(enabled: Boolean) = settingsRepository.updateAutoScrollOpenTask(enabled)
     val dailyRitualsEnabled = settingsRepository.dailyRitualsEnabled
     val collapseTaskGroupsByDefault = settingsRepository.collapseTaskGroupsByDefault
     fun updateCollapseTaskGroupsByDefault(enabled: Boolean) = settingsRepository.updateCollapseTaskGroupsByDefault(enabled)
