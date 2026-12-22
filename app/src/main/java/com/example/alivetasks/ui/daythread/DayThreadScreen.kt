@@ -737,8 +737,6 @@ internal fun DayThreadScreen(
                                 }
                                 delay(350)
                                 completedTasksHiddenForReorder = false
-                                withFrameNanos { }
-                                scroll.scrollToItem(0)
                             }
                         }
                     }
