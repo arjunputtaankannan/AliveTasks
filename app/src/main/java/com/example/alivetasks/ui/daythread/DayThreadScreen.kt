@@ -732,7 +732,10 @@ internal fun DayThreadScreen(
                                 if (feedbackHost.currentSnackbarData?.visuals?.actionLabel == null) {
                                     feedbackHost.currentSnackbarData?.dismiss()
                                 }
-                                feedbackHost.showSnackbar("Task order updated", duration = SnackbarDuration.Short)
+                                feedbackScope.launch {
+                                    feedbackHost.showSnackbar("Task order updated", duration = SnackbarDuration.Short)
+                                }
+                                delay(350)
                                 completedTasksHiddenForReorder = false
                             }
                         }
