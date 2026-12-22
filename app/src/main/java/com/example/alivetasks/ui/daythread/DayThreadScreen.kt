@@ -724,6 +724,14 @@ internal fun DayThreadScreen(
                     else -> {
                         val order = drag.previewOrder
                         if (order != null && order.toSet() == pendingIds.toSet() && order != pendingIds) {
+                            val visibleOpenAnchor = scroll.layoutInfo.visibleItemsInfo
+                                .firstOrNull { it.key == task.id }
+                            val anchorId = task.id.takeIf { visibleOpenAnchor != null }
+                            val anchorOffset = visibleOpenAnchor?.offset ?: 0
+                            val anchorBaseIndex = anchorId?.let { id ->
+                                (visibleOpenAnchor?.index ?: 0) - order.indexOf(id)
+                            }
+                            val completedCount = completed.size
                             manualOrderActive = true
                             plan.prioritize(order)
                             performHaptic()
@@ -737,6 +745,13 @@ internal fun DayThreadScreen(
                                 }
                                 delay(350)
                                 completedTasksHiddenForReorder = false
+                                withFrameNanos { }
+                                val anchorIndex = anchorId?.let { id ->
+                                    (anchorBaseIndex ?: 0) + completedCount + order.indexOf(id)
+                                } ?: -1
+                                if (anchorIndex >= 0) {
+                                    scroll.scrollToItem(anchorIndex, scrollOffset = -anchorOffset)
+                                }
                             }
                         }
                     }
