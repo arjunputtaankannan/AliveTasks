@@ -41,6 +41,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :taskId")
     suspend fun getTaskByIdDirect(taskId: String): Task?
 
+    @Query("SELECT * FROM tasks WHERE recurrenceRule IS NOT NULL AND recurrenceRule != 'NONE' AND recurrenceNextGenerated = 0 AND deletedAt IS NULL")
+    suspend fun getRecurringTasksNeedingOccurrence(): List<Task>
+
     @Query("""
         SELECT id FROM tasks
             WHERE id != :taskId AND deletedAt IS NULL

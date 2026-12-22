@@ -105,6 +105,32 @@ object RecurrenceHelper {
         return Pair(nextStartStr, nextEndStr)
     }
 
+    /** Advances one recurrence from the task's scheduled date, independent of today's date. */
+    fun nextDatesFromScheduledDate(
+        currentStartDate: String?,
+        currentEndDate: String?,
+        rule: String?
+    ): Pair<String, String?> {
+        val start = currentStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
+        val next = when (rule) {
+            DAILY -> start.plusDays(1)
+            WEEKDAYS -> {
+                var date = start.plusDays(1)
+                while (date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY) date = date.plusDays(1)
+                date
+            }
+            WEEKLY -> start.plusWeeks(1)
+            BIWEEKLY -> start.plusWeeks(2)
+            MONTHLY -> start.plusMonths(1)
+            YEARLY -> start.plusYears(1)
+            else -> start.plusDays(1)
+        }
+        val duration = if (currentStartDate != null && currentEndDate != null) {
+            runCatching { ChronoUnit.DAYS.between(LocalDate.parse(currentStartDate), LocalDate.parse(currentEndDate)) }.getOrNull()
+        } else null
+        return next.toString() to duration?.takeIf { it > 0 }?.let { next.plusDays(it).toString() }
+    }
+
     /**
      * Shifts reminder timestamp to align with the new start date.
      */

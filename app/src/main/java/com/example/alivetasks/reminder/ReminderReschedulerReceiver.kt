@@ -25,6 +25,7 @@ class ReminderReschedulerReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 ReminderManager.rescheduleSavedReminders(context.applicationContext)
+                RecurringTaskScheduler.reconcileAndSchedule(context.applicationContext)
             } catch (error: Exception) {
                 Log.e("ReminderRescheduler", "Could not restore saved reminders", error)
             } finally {

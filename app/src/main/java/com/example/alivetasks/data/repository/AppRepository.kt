@@ -593,6 +593,7 @@ class AppRepository @Inject constructor(
             endTime = endTime,
             rescheduleCount = existing.rescheduleCount,
             recurrenceRule = recurrenceRule ?: existing.recurrenceRule,
+            recurrenceNextGenerated = existing.recurrenceNextGenerated,
             completedAt = existing.completedAt.takeIf { status == "Done" },
             deletedAt = existing.deletedAt,
             emoji = emoji
@@ -702,61 +703,56 @@ class AppRepository @Inject constructor(
 
     private suspend fun changeTaskStatus(taskId: String, status: String): TaskCompletionUndo? = withContext(Dispatchers.IO) {
         val existing = taskDao.getTaskByIdDirect(taskId)
-        val updated = if (status == "Done" && !existing?.recurrenceRule.isNullOrBlank() && existing.recurrenceRule != RecurrenceHelper.NONE) {
-            // Automatic advancement for recurring task!
-            val (nextStart, nextEnd) = RecurrenceHelper.computeNextDates(
-                currentStartDate = existing.dueStartDate,
-                currentEndDate = existing.dueEndDate,
-                rule = existing.recurrenceRule
-            )
-            val nextReminder = RecurrenceHelper.computeNextReminder(
-                currentReminderMillis = existing.reminderTimeMillis,
-                oldStartDate = existing.dueStartDate,
-                newStartDate = nextStart
-            )
-            val resetSubtasks = RecurrenceHelper.resetSubtasks(existing.subtasksJson)
-
-            val nextOccurrence = existing.copy(
-                status = "Not started",
-                dueStartDate = nextStart,
-                dueEndDate = nextEnd,
-                reminderTimeMillis = nextReminder,
-                subtasksJson = resetSubtasks,
-                lastEditedTime = System.currentTimeMillis()
-            )
-            val updatedRecurringTask = database.withTransaction {
-                taskDao.normalizeIncomingPriority(nextOccurrence).also { taskDao.updateTask(it) }
-            }
-
-            if (nextReminder != null) {
-                val projectName = existing.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-                ReminderManager.scheduleReminder(
-                    context = context,
-                    taskId = existing.id,
-                    taskTitle = existing.taskName,
-                    priority = updatedRecurringTask.priority,
-                    projectName = projectName,
-                    description = existing.taskDescription,
-                    type = "TASK",
-                    reminderMode = existing.reminderMode,
-                    triggerTimeMillis = nextReminder
-                )
-            } else {
-                ReminderManager.cancelReminder(context, taskId)
-            }
-            updatedRecurringTask
-        } else {
-            val updatedAt = System.currentTimeMillis()
-            taskDao.updateTaskStatus(taskId, status, updatedAt, updatedAt.takeIf { status == "Done" })
-            if (status == "Done") ReminderManager.cancelReminder(context, taskId)
-            else if (existing?.status == "Done") syncTaskReminder(existing.copy(status = status))
-            existing?.copy(status = status, lastEditedTime = updatedAt, completedAt = updatedAt.takeIf { status == "Done" })
-        }
+        val updatedAt = System.currentTimeMillis()
+        taskDao.updateTaskStatus(taskId, status, updatedAt, updatedAt.takeIf { status == "Done" })
+        if (status == "Done") ReminderManager.cancelReminder(context, taskId)
+        else if (existing?.status == "Done") syncTaskReminder(existing.copy(status = status))
+        val updated = existing?.copy(status = status, lastEditedTime = updatedAt, completedAt = updatedAt.takeIf { status == "Done" })
         existing?.projectId?.let { syncProjectMilestones(it) }
         notifyWidgetsDataChanged()
         if (existing != null && existing.status != status && updated != null) {
             TaskCompletionUndo(existing, updated)
         } else null
+    }
+
+    /** Creates each due occurrence once, preserving every previous occurrence as its own task row. */
+    suspend fun generateDueRecurringOccurrences(today: LocalDate = LocalDate.now()): Int = withContext(Dispatchers.IO) {
+        var created = 0
+        database.withTransaction {
+            val recurring = taskDao.getRecurringTasksNeedingOccurrence()
+            recurring.forEach { original ->
+                var current = original
+                while (!current.recurrenceRule.isNullOrBlank() && current.recurrenceRule != RecurrenceHelper.NONE) {
+                    val (nextStart, nextEnd) = RecurrenceHelper.nextDatesFromScheduledDate(
+                        current.dueStartDate, current.dueEndDate, current.recurrenceRule
+                    )
+                    if (LocalDate.parse(nextStart).isAfter(today)) break
+                    val nextReminder = RecurrenceHelper.computeNextReminder(
+                        current.reminderTimeMillis, current.dueStartDate, nextStart
+                    )
+                    val occurrence = taskDao.normalizeIncomingPriority(current.copy(
+                        id = UUID.randomUUID().toString(),
+                        status = "Not started",
+                        dueStartDate = nextStart,
+                        dueEndDate = nextEnd,
+                        createdTime = System.currentTimeMillis(),
+                        lastEditedTime = System.currentTimeMillis(),
+                        subtasksJson = RecurrenceHelper.resetSubtasks(current.subtasksJson),
+                        reminderTimeMillis = nextReminder,
+                        completedAt = null,
+                        deletedAt = null,
+                        recurrenceNextGenerated = false
+                    ))
+                    taskDao.insertTask(occurrence)
+                    taskDao.updateTask(current.copy(recurrenceNextGenerated = true, lastEditedTime = System.currentTimeMillis()))
+                    current = occurrence
+                    created++
+                }
+            }
+        }
+        Log.i("RecurringTasks", "Generated $created occurrence(s) through $today")
+        if (created > 0) notifyWidgetsDataChanged()
+        created
     }
 
     internal suspend fun undoTaskCompletion(receipt: TaskCompletionUndo): Boolean = withContext(Dispatchers.IO) {
@@ -797,6 +793,7 @@ class AppRepository @Inject constructor(
                 dueStartDate = date,
                 dueEndDate = if (date == null) null else endDate ?: task.dueEndDate?.takeIf { task.dueStartDate == date },
                 recurrenceRule = repeatRule ?: task.recurrenceRule,
+                recurrenceNextGenerated = task.recurrenceNextGenerated,
                 startTime = start,
                 endTime = end,
                 reminderTimeMillis = if (date == null) null else ReminderManager.shiftReminder(

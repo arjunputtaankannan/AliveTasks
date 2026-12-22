@@ -3,6 +3,7 @@ package com.example.alivetasks
 import android.app.Application
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.reminder.ReminderManager
+import com.example.alivetasks.reminder.RecurringTaskScheduler
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +26,7 @@ class MyApplication : Application() {
                     }
                 })
                 ReminderManager.rescheduleSavedReminders(this@MyApplication)
+                RecurringTaskScheduler.reconcileAndSchedule(this@MyApplication)
             } catch (_: Exception) {}
         }
     }

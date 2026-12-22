@@ -41,6 +41,7 @@ data class Task(
     val endTime: String? = null,   // e.g. "11:15"
     val rescheduleCount: Int = 0,
     val recurrenceRule: String? = null, // e.g. "DAILY", "WEEKDAYS", "WEEKLY", "BIWEEKLY", "MONTHLY", "YEARLY"
+    val recurrenceNextGenerated: Boolean = false,
     val deletedAt: Long? = null,
     val completedAt: Long? = null,
     val emoji: String? = null

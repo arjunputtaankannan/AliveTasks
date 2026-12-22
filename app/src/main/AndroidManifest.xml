@@ -132,6 +132,10 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".reminder.RecurringTaskReceiver"
+            android:exported="false" />
+
         <receiver android:name=".widget.TaskWidgetProvider"
             android:label="@string/widget_tasks_list"
             android:exported="true">
