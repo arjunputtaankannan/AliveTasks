@@ -736,6 +736,7 @@ internal fun DayThreadScreen(
                                     feedbackHost.showSnackbar("Task order updated", duration = SnackbarDuration.Short)
                                 }
                                 delay(350)
+                                scroll.scrollToItem(0)
                                 completedTasksHiddenForReorder = false
                             }
                         }
