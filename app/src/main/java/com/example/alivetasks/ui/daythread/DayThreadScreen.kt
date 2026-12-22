@@ -615,6 +615,8 @@ internal fun DayThreadScreen(
             }
             val pinnedEssential = selectedEssential.takeIf { selectedDay == today }
             val focusedTaskId = timer.taskId.takeIf { selectedDay == today }
+            var manualOrderActive by remember { mutableStateOf(false) }
+            LaunchedEffect(focusedTaskId) { manualOrderActive = false }
             val previouslyFocusedIds by remember(pending, selectedDay, today) {
                 derivedStateOf<Set<String>> {
                     if (selectedDay == today) {
@@ -630,13 +632,13 @@ internal fun DayThreadScreen(
                 id in previouslyFocusedIds -> 2
                 else -> 3
             }
-            val orderedPending = remember(pending, pinnedEssential, focusedTaskId, previouslyFocusedIds) {
-                pending.sortedBy { openTaskRank(it.task.id) }
+            val orderedPending = remember(pending, pinnedEssential, focusedTaskId, previouslyFocusedIds, manualOrderActive) {
+                if (manualOrderActive) pending else pending.sortedBy { openTaskRank(it.task.id) }
             }
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
-            val threadEntries = completed + displayedPending
+            val threadEntries = if (drag.active != null && !timelineMode) displayedPending else completed + displayedPending
             val density = LocalDensity.current
             val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
             LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
@@ -655,14 +657,13 @@ internal fun DayThreadScreen(
                 }
             }
             fun previewTaskOrder(task: Task, point: Offset) {
-                if (timelineMode || drag.inbox.contains(point) || task.id == pinnedEssential || task.id == focusedTaskId) return
+                if (timelineMode || drag.inbox.contains(point)) return
                 val ids = drag.previewOrder ?: pendingIds
                 val from = ids.indexOf(task.id)
                 if (from < 0) return
                 val target = drag.tasks.entries.firstOrNull { (id, bounds) ->
                     id != task.id && bounds.contains(point) && bounds.height > 0f
                 } ?: return
-                if (openTaskRank(target.key) != openTaskRank(task.id)) return
                 val to = ids.indexOf(target.key)
                 if (to < 0 || (to > from && point.y < target.value.center.y) ||
                     (to < from && point.y > target.value.center.y)) return
@@ -720,6 +721,7 @@ internal fun DayThreadScreen(
                     else -> {
                         val order = drag.previewOrder
                         if (order != null && order.toSet() == pendingIds.toSet() && order != pendingIds) {
+                            manualOrderActive = true
                             plan.prioritize(order)
                             performHaptic()
                         }
