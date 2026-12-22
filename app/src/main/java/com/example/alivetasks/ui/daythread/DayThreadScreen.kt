@@ -372,6 +372,7 @@ internal fun DayThreadScreen(
     }
     val feedbackHost = remember { SnackbarHostState() }
     val feedbackScope = rememberCoroutineScope()
+    var completedTasksHiddenForReorder by remember { mutableStateOf(false) }
     val dayViewFade = remember { Animatable(1f) }
     val dayViewMotion = Modifier.graphicsLayer {
         compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -638,7 +639,9 @@ internal fun DayThreadScreen(
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
-            val threadEntries = if (drag.active != null && !timelineMode) displayedPending else completed + displayedPending
+            val threadEntries = if ((drag.active != null || completedTasksHiddenForReorder) && !timelineMode) {
+                displayedPending
+            } else completed + displayedPending
             val density = LocalDensity.current
             val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
             LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
@@ -724,6 +727,14 @@ internal fun DayThreadScreen(
                             manualOrderActive = true
                             plan.prioritize(order)
                             performHaptic()
+                            completedTasksHiddenForReorder = true
+                            feedbackScope.launch {
+                                if (feedbackHost.currentSnackbarData?.visuals?.actionLabel == null) {
+                                    feedbackHost.currentSnackbarData?.dismiss()
+                                }
+                                feedbackHost.showSnackbar("Task order updated", duration = SnackbarDuration.Short)
+                                completedTasksHiddenForReorder = false
+                            }
                         }
                     }
                 }
