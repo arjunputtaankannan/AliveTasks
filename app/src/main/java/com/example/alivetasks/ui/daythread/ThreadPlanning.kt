@@ -139,20 +139,17 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val editable = today <= LocalDate.now()
             val glass = LocalHomeGlass.current
             val compact = LocalCompactHome.current
-            val cardSize = if (compact) Modifier.width(94.dp).heightIn(min = 82.dp)
-                else if (glass) Modifier.size(104.dp) else Modifier.width(114.dp).heightIn(min = 98.dp)
+            val cardSize = if (compact) Modifier.width(106.dp).heightIn(min = 98.dp)
+                else Modifier.width(120.dp).heightIn(min = 116.dp)
             val cardRadius = if (glass) 17.dp else 9.dp
             Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
                 .clip(RoundedCornerShape(cardRadius))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); checkIns.toggle(habit, today, checked, toggle) } }).padding(if (compact) 6.dp else 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
                     RitualCheckInGlyph(habit, checked, checkIns, Modifier.padding(top = 2.dp), size = 15.dp)
-                    Text(habit.name, Modifier.weight(1f), color = if (editable) Ink else Muted,
-                        fontSize = if (glass) 13.sp else TextUnit.Unspecified,
-                        lineHeight = if (glass) 17.sp else TextUnit.Unspecified,
-                        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (editable) {
                         Text(if (checked) "✓" else "+", color = if (checked) Accent else Muted,
                             modifier = Modifier.semantics {
@@ -160,6 +157,9 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                             })
                     }
                 }
+                Text(habit.name, Modifier.fillMaxWidth().padding(top = 3.dp), color = if (editable) Ink else Muted,
+                    fontFamily = ManropeFamily, fontSize = if (compact) 13.sp else 14.sp,
+                    lineHeight = 17.sp, minLines = 2)
                 Column(Modifier.padding(top = if (compact) 2.dp else 8.dp)) {
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
                     val week = (0L..6L).map { monday.plusDays(it).toString() in dates }

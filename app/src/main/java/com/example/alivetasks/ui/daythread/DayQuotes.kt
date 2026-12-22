@@ -6,6 +6,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -281,7 +283,24 @@ private fun QuoteEditor(
     }
 }
 
-internal fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
+@Composable
+internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Composable () -> Unit) {
+    // A fresh list outside the drawer layer gives Quotes its own draw on entry.
+    val scroll = remember { LazyListState() }
+    Box(Modifier.fillMaxSize()) {
+        background()
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            state = scroll,
+            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            quoteLibrary(quotes, back)
+        }
+    }
+}
+
+private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
     item(key = "quotes-header") {
         ThemedBackButton("← SETTINGS", back)
         Spacer(Modifier.height(8.dp))

@@ -42,12 +42,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -202,7 +203,12 @@ internal fun DayThreadScreen(
     var libraryTapCount by remember { mutableIntStateOf(0) }
     var lastLibraryTap by remember { mutableLongStateOf(0L) }
     val screen = stack.last()
-    var navigationExpanded by remember(screen) { mutableStateOf(false) }
+    var navigationExpanded by rememberSaveable { mutableStateOf(false) }
+    var quickSearchQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    val quickSearchScroll = rememberLazyListState()
+    var searchReturnStack by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var searchReturnQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var fullSearchQuery by rememberSaveable { mutableStateOf("") }
     val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
     val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
     val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
@@ -244,6 +250,8 @@ internal fun DayThreadScreen(
     val collectionSelection = remember(screen) { CollectionSelection() }
     val visit: (String) -> Unit = { destination ->
         navigationExpanded = false
+        quickSearchQuery = null
+        if (destination == "Search" && screen != "Search") fullSearchQuery = ""
         libraryPanelOpen = false
         libraryTapCount = 0
         when {
@@ -267,6 +275,7 @@ internal fun DayThreadScreen(
     }
     val toggleLibrary: () -> Unit = {
         navigationExpanded = false
+        quickSearchQuery = null
         val tappedAt = android.os.SystemClock.elapsedRealtime()
         libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
         lastLibraryTap = tappedAt
@@ -275,7 +284,16 @@ internal fun DayThreadScreen(
     }
     val back: () -> Unit = {
         if (collectionSelection.active) collectionSelection.close()
-        else if (stack.size > 1) stack = ArrayList(stack.dropLast(1))
+        else if (stack.size > 1) {
+            val returningToSearch = stack == searchReturnStack
+            stack = ArrayList(stack.dropLast(1))
+            if (returningToSearch) {
+                quickSearchQuery = searchReturnQuery
+                navigationExpanded = true
+                searchReturnQuery = null
+                searchReturnStack = null
+            }
+        }
     }
     var addingHabit by rememberSaveable { mutableStateOf(false) }
     var shortcutQuickAdd by rememberSaveable { mutableStateOf(false) }
@@ -595,7 +613,16 @@ internal fun DayThreadScreen(
         val feedbackAboveControls = feedback != null && !undoShowing
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
         val backdrop = if ((kind == "Day thread" || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
-        LibraryDrawerLayout(
+        var backdropCoordinates by remember(backdrop) { mutableStateOf<LayoutCoordinates?>(null) }
+        if (kind == "Quotes") {
+            state.SaveableStateProvider(screen) {
+                QuotesScreen(quotes, back) {
+                    Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
+                        HomeWallpaper(image, glassTheme)
+                    }
+                }
+            }
+        } else LibraryDrawerLayout(
             open = isFloatingNavRoute(kind) && libraryPanelOpen,
             dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
             onCardTap = toggleLibrary,
@@ -606,9 +633,12 @@ internal fun DayThreadScreen(
                     projectCount = projects.size + archived.size,
                     noteCount = notes.notes.size,
                     close = close,
+                    toggle = toggleLibrary,
                     open = { destination ->
                         if (isFloatingNavRoute(destination)) {
                             close()
+                            searchReturnStack = null
+                            searchReturnQuery = null
                             stack = if (destination == "Day thread") arrayListOf("Day thread")
                                 else arrayListOf("Day thread", destination)
                         } else visit(destination)
@@ -620,7 +650,10 @@ internal fun DayThreadScreen(
             backdrop.record { this@drawWithContent.drawContent() }
             drawLayer(backdrop)
         }
-        Box(Modifier.matchParentSize().then(recordBackdrop).dayHomeBackground(wallpaperSelected = wallpaper != null)) {
+        Box(
+            Modifier.matchParentSize().onGloballyPositioned { backdropCoordinates = it }
+                .then(recordBackdrop).dayHomeBackground(wallpaperSelected = wallpaper != null)
+        ) {
             HomeWallpaper(image, glassTheme)
         }
         state.SaveableStateProvider(screen) {
@@ -841,17 +874,17 @@ internal fun DayThreadScreen(
                                     Modifier.fillMaxWidth().heightIn(min = if (compactHome) 40.dp else 32.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    homeDatePicker()
-                                    Spacer(Modifier.weight(1f))
                                     LibraryTrigger(onClick = toggleLibrary)
+                                    Spacer(Modifier.weight(1f))
+                                    homeDatePicker()
                                 }
                             }
                     if (kind == "Day thread") {
-                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
+                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
                             .padding(start = 26.dp, end = 26.dp, top = if (compactHome) 6.dp else 14.dp)) { dateAndLibrary() }
                     }
                     if (isCollection && !collectionSelection.active) {
-                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
+                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
                             CollectionTopControls(kind, filters, tasks, deletedTasks, projects + archived,
                                 notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel,
@@ -994,7 +1027,7 @@ internal fun DayThreadScreen(
                             }
                             val toolbar: @Composable () -> Unit = {
                                 // Block taps on rows hidden behind gaps between the pinned controls.
-                                Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}) {
+                                Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}) {
                                     val showPlan = if (isPast) dayRows.isNotEmpty() else !allComplete
                                     val toolbarPadding = if (selectedDay == today) 4.dp else 8.dp
                                     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (toolbarPinned) 0.dp else toolbarPadding)) {
@@ -1248,7 +1281,12 @@ internal fun DayThreadScreen(
                                 }
                             )
                         }
-                        "Quotes" -> quoteLibrary(quotes, back)
+                        "Search" -> item(key = "full-search") {
+                            ThreadSearch(
+                                fullSearchQuery, { fullSearchQuery = it }, tasks,
+                                projects + archived, notes, allHabits, dailyRitualsEnabled, visit
+                            )
+                        }
                         "Focus", "Energy" -> item {
                             if (item != null) {
                                 val task = item.task
@@ -1283,7 +1321,7 @@ internal fun DayThreadScreen(
                             onCollectionChanged = {
                                 if (collectionControlsPinned) scroll.requestScrollToItem(1)
                             },
-                            pinnedBackground = { Modifier.homeBackdrop(backdrop) })
+                            pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) })
                     }
                 }
                 }
@@ -1347,8 +1385,19 @@ internal fun DayThreadScreen(
                 searchMatches = { query ->
                     rememberThreadSearchMatches(query, tasks, projects + archived, notes, allHabits, dailyRitualsEnabled)
                 },
+                query = quickSearchQuery,
+                onQueryChange = { quickSearchQuery = it },
+                resultsScroll = quickSearchScroll,
                 notesLoaded = notes.loaded,
-                onSearchResult = visit,
+                onSearchResult = { destination ->
+                    val previousStack = stack
+                    val query = quickSearchQuery
+                    visit(destination)
+                    if (previousStack != stack) {
+                        searchReturnStack = ArrayList(stack)
+                        searchReturnQuery = query
+                    }
+                },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1545,7 +1594,8 @@ private fun LibraryDrawerLayout(
         label = "Library drawer"
     )
     BackHandler(open, onBack = dismiss)
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(Tile)) {
+    val drawerBackground = Accent.copy(alpha = 0.08f).compositeOver(Tile)
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
         val drawerWidth = maxWidth * 0.66f
         if (progress > 0f || open) {
             // The drawer and card take taps first. The exposed space around the card also dismisses it.
@@ -1594,10 +1644,16 @@ private fun LibraryDrawerLayout(
 }
 
 @Composable
-private fun Modifier.homeBackdrop(backdrop: GraphicsLayer?): Modifier {
+private fun Modifier.homeBackdrop(
+    backdrop: GraphicsLayer?,
+    backdropCoordinates: LayoutCoordinates?
+): Modifier {
     if (backdrop == null) return background(Paper)
     var origin by remember { mutableStateOf(Offset.Zero) }
-    return onGloballyPositioned { origin = it.positionInRoot() }.drawBehind {
+    return onGloballyPositioned { coordinates ->
+        origin = backdropCoordinates?.takeIf { it.isAttached }
+            ?.localPositionOf(coordinates, Offset.Zero) ?: Offset.Zero
+    }.drawBehind {
         clipRect {
             translate(-origin.x, -origin.y) { drawLayer(backdrop) }
         }

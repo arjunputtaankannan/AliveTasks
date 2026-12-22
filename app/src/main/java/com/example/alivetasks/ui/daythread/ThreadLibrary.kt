@@ -219,11 +219,12 @@ internal fun LibraryDrawerContent(
     projectCount: Int,
     noteCount: Int,
     close: () -> Unit,
+    toggle: () -> Unit,
     open: (String) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Tile
+        color = Color.Transparent
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
             Row(
@@ -232,7 +233,9 @@ internal fun LibraryDrawerContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 24.sp,
-                    modifier = Modifier.semantics { heading() }.weight(1f))
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .appHapticClickable(role = Role.Button, onClickLabel = "Close Library", onClick = toggle)
+                        .padding(top = 8.dp).semantics { heading() })
                 IconButton(onClick = close) {
                     Icon(Icons.Outlined.Close, contentDescription = "Close Library", tint = Ink)
                 }
@@ -283,11 +286,25 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
         if (enabled) AppHaptics.perform(context)
     }
 
-    Column(Modifier.fillMaxWidth()) {
-        LibraryBack("← DAY THREAD", back)
-        Spacer(Modifier.height(8.dp))
-        Heading("Settings")
-        Spacer(Modifier.height(16.dp))
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LibraryBack("← DAY THREAD", back)
+            DayThreadHeading("Settings")
+        }
+        ThreadGlassPanel(18.dp, horizontalEdgeHighlights = true) {
+            Row(
+                Modifier.settingsRowClick(openQuotes).padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.FormatQuote, null, tint = Accent)
+                Column(Modifier.weight(1f)) {
+                    Text("Quotes", color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
+                    BodyCaption("Manage books and quotes for Home")
+                }
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Muted)
+            }
+        }
         val appearance by vm.themePreference.collectAsStateWithLifecycle()
         val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
         SettingsGroup("Appearance", Icons.Outlined.Palette) {
@@ -334,13 +351,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
                     group = { if (presets[it]?.dark == true) "Dark" else "Light" }
                 ) { label -> presets[label]?.let(vm::updateGlassBackground) }
             }
-            HorizontalDivider(color = Ink.copy(alpha = .14f))
-            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
-            SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
-                vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
-            }
         }
-        Spacer(Modifier.height(12.dp))
         if (glass) {
             SettingsGroup("Trays and popups", Icons.Outlined.Layers) {
                 val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
@@ -351,7 +362,6 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
                 SettingsWallpaperOpacity(opacity, vm::updateOverlayWallpaperOpacity, vm::saveOverlayWallpaperOpacity,
                     minimum = 0f, label = opacityLabel, description = "Tray and popup ${opacityLabel.lowercase()}")
             }
-            Spacer(Modifier.height(12.dp))
         }
         SettingsGroup("Calendar", Icons.Outlined.CalendarToday) {
             val use24HourTime = LocalUse24HourTime.current
@@ -360,17 +370,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
             }
             CalendarHoursSetting()
         }
-        Spacer(Modifier.height(12.dp))
-        SettingsGroup("App preferences", Icons.Outlined.Tune) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
-                    .appHapticClickable(role = Role.Button, onClick = openQuotes),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("Quotes", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                Icon(Icons.Outlined.ArrowOutward, contentDescription = null, tint = Muted)
-            }
+        SettingsGroup("Home", ModernIcons.RoundedHome) {
             val compactHome by vm.compactHome.collectAsStateWithLifecycle()
             SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
             val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
@@ -383,7 +383,15 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
                 SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
             }
             SettingsToggle("Floating navigation", floatingNavEnabled, vm::updateFloatingNav)
+        }
+        SettingsGroup("Focus and feedback", Icons.Outlined.Tune) {
+            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
+            SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
+                vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
+            }
             SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
+        }
+        SettingsGroup("Workspace", ModernIcons.RoundedFolder) {
             SettingsToggle(
                 label = "Sample data",
                 checked = sampleWorkspaceAvailable == true,
@@ -460,19 +468,21 @@ private fun SettingsGroup(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
-        Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth().background(settingsValuePillFill())
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .semantics(mergeDescendants = true) { heading() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(icon, null, tint = Ink, modifier = Modifier.size(20.dp))
-                Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), content = content)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(18.dp))
+            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        }
+        ThreadGlassPanel(18.dp, horizontalEdgeHighlights = true) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                content = content
+            )
         }
     }
 }
@@ -713,10 +723,10 @@ internal fun CollectionTopControls(
             collapse, vm::updateCollapseTaskGroupsByDefault)
     }
     if (floating) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically) {
-            sort()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             LibraryTrigger(onClick = openLibrary)
+            Spacer(Modifier.weight(1f))
+            sort()
         }
     } else LibraryBack("\u2190 DAY THREAD", back, trailing = sort)
 }
@@ -782,6 +792,17 @@ private fun LazyListScope.libraryCollectionItems(
         }
     }
 
+    val collectionFilterLabels = if (kind == "Projects" || kind == "Notes") buildList {
+        if (filters.selection != "All") add(filters.selection)
+        if (kind == "Projects") filters.taskPriority?.let { add(it) }
+        if (kind == "Notes" && filters.project.isNotEmpty()) {
+            add(projects.firstOrNull { it.project.id == filters.project }?.project?.name ?: "Selected project")
+        }
+        if (filters.date.isNotEmpty()) {
+            add(runCatching { LocalDate.parse(filters.date).format(TaskGroupDateFormat) }.getOrDefault(filters.date))
+        }
+    } else emptyList()
+
     if (!selection.active) stickyHeader(key = "collection-controls") {
         Column(
             Modifier.fillMaxWidth().then(pinnedBackground()).pointerInput(Unit) {}
@@ -789,6 +810,20 @@ private fun LazyListScope.libraryCollectionItems(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             CollectionTabs(kind, filters, onChanged)
+            if (collectionFilterLabels.isNotEmpty()) {
+                val showing = if (kind == "Projects") projectMatches.size else noteMatches.size
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.FilterList, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
+                    Text(
+                        "$showing shown · ${collectionFilterLabels.joinToString(" · ")}",
+                        color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
+                    )
+                }
+            }
         }
     }
     if (selection.active) stickyHeader(key = "collection-selection") {
@@ -2441,7 +2476,6 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             }
         }
         "Settings" -> item { AppSettingsScreen(vm, back) { visit("Quotes") } }
-        "Search" -> item { ThreadSearch(tasks, projects, notes, habits, dailyRitualsEnabled, visit) }
         "Habits" -> item {
             val backLabel = if (previousRoute == "Library") "← LIBRARY" else "← DAY THREAD"
             HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, backLabel, back, id.ifEmpty { null })
@@ -2532,11 +2566,19 @@ internal fun rememberThreadSearchMatches(
 }
 
 @Composable
-private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: NotesFeedState, habits: List<Habit>, dailyRitualsEnabled: Boolean, visit: (String) -> Unit) {
-    var query by rememberSaveable { mutableStateOf("") }
+internal fun ThreadSearch(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    tasks: List<TaskWithRelatedNames>,
+    projects: List<ProjectWithStats>,
+    notes: NotesFeedState,
+    habits: List<Habit>,
+    dailyRitualsEnabled: Boolean,
+    visit: (String) -> Unit
+) {
     val term = query.trim()
     Heading("Search everything")
-    OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(),
+    OutlinedTextField(query, onQueryChange, modifier = Modifier.fillMaxWidth(),
         label = { Text(if (dailyRitualsEnabled) "Tasks, habits, projects, notes" else "Tasks, projects, notes") }, singleLine = true)
     val matches = rememberThreadSearchMatches(term, tasks, projects, notes, habits, dailyRitualsEnabled)
     when {
@@ -2549,7 +2591,7 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
             Spacer(Modifier.height(8.dp))
             Text("No matches for “$term”", color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
             BodyCaption("Try a shorter term or a project name.", Modifier.padding(vertical = 8.dp))
-            Command("Clear search") { query = "" }
+            Command("Clear search") { onQueryChange("") }
         }
         else -> matches.forEach { (title, kind, destination) -> Record(title, kind) { visit(destination) } }
     }

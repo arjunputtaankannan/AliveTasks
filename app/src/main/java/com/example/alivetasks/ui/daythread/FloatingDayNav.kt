@@ -8,11 +8,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
@@ -54,6 +55,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -64,6 +66,7 @@ import com.example.alivetasks.ui.icons.ModernIcons
 
 internal val HomePlusSize = 54.dp
 internal val HomePlusCornerRadius = 17.dp
+private val QuickSearchCornerRadius = 12.dp
 
 internal fun isFloatingNavRoute(route: String) = when (route) {
     "Day thread", "All tasks", "Projects", "Notes" -> true
@@ -78,29 +81,30 @@ internal fun FloatingQuickAdd(
     onHomeChoice: ((HomeAddChoice) -> Unit)?,
     showHabits: Boolean,
     searchMatches: @Composable (String) -> List<ThreadSearchMatch>,
+    query: String?,
+    onQueryChange: (String?) -> Unit,
+    resultsScroll: LazyListState,
     notesLoaded: Boolean,
     onSearchResult: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var searching by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    val searching = query != null
+    val term = query.orEmpty()
+    var focusSearchOnOpen by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
-    val clearSearch = {
+    val close = {
         if (searching) keyboard?.hide()
-        searching = false
-        query = ""
+        focusSearchOnOpen = false
+        onQueryChange(null)
+        onExpandedChange(false)
     }
-    val close = { clearSearch(); onExpandedChange(false) }
     BackHandler(expanded, onBack = close)
-    LaunchedEffect(expanded) {
-        if (!expanded && searching) clearSearch()
-    }
 
     val progress by animateFloatAsState(
         if (expanded) 1f else 0f, tween(if (expanded) 280 else 220), label = "Quick add menu"
     )
     val actions = remember(showHabits) { Capture.entries.filter { showHabits || it != Capture.HABIT } }
-    val matches = if (searching) searchMatches(query) else emptyList()
+    val matches = if (expanded && searching) searchMatches(term) else emptyList()
     Box(modifier) {
         if (expanded) {
             Box(Modifier.matchParentSize().clickable(
@@ -116,7 +120,7 @@ internal fun FloatingQuickAdd(
             val panelLimit = (maxHeight * 0.78f).coerceAtLeast(HomePlusSize)
             val rowSpace = when {
                 !searching -> actions.size * 48
-                query.isBlank() -> 0
+                term.isBlank() -> 0
                 else -> matches.size.coerceIn(1, 5) * 56
             }
             val desiredHeight = HomePlusSize + if (rowSpace == 0) 0.dp else (rowSpace + 16).dp
@@ -135,10 +139,14 @@ internal fun FloatingQuickAdd(
                 ) {
                     if (expanded && progress > 0.55f) {
                         Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
+                            Box(
+                                Modifier.weight(1f).fillMaxWidth()
+                                    .padding(start = 10.dp, end = 10.dp, top = if (searching) 8.dp else 0.dp)
+                                    .clipToBounds()
+                            ) {
                                 if (searching) {
-                                    QuickSearchResults(query, matches, notesLoaded) { destination ->
-                                        close()
+                                    QuickSearchResults(term, matches, notesLoaded, resultsScroll) { destination ->
+                                        keyboard?.hide()
                                         onSearchResult(destination)
                                     }
                                 } else {
@@ -162,7 +170,14 @@ internal fun FloatingQuickAdd(
                             Box(Modifier.fillMaxWidth().height(HomePlusSize)
                                 .padding(start = 10.dp, end = HomePlusSize + 8.dp),
                                 contentAlignment = Alignment.CenterStart) {
-                                QuickSearchField(searching, query, { query = it }, { searching = true })
+                                QuickSearchField(searching, term, focusSearchOnOpen, onQueryChange = {
+                                    resultsScroll.requestScrollToItem(0)
+                                    onQueryChange(it)
+                                }, activate = {
+                                    focusSearchOnOpen = true
+                                    resultsScroll.requestScrollToItem(0)
+                                    onQueryChange("")
+                                })
                             }
                         }
                     }
@@ -184,10 +199,11 @@ internal fun FloatingQuickAdd(
 private fun QuickSearchField(
     active: Boolean,
     query: String,
+    focusOnStart: Boolean,
     onQueryChange: (String) -> Unit,
     activate: () -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(QuickSearchCornerRadius)
     val field = Modifier.fillMaxWidth().height(44.dp).clip(shape).background(Tile)
     if (active) {
         val focusRequester = remember { FocusRequester() }
@@ -214,8 +230,11 @@ private fun QuickSearchField(
             }
         )
         LaunchedEffect(focusRequester) {
-            focusRequester.requestFocus()
-            keyboard?.show()
+            if (focusOnStart) {
+                focusRequester.requestFocus()
+                withFrameNanos { }
+                keyboard?.show()
+            }
         }
     } else {
         Row(
@@ -234,6 +253,7 @@ private fun BoxScope.QuickSearchResults(
     query: String,
     matches: List<ThreadSearchMatch>,
     notesLoaded: Boolean,
+    state: LazyListState,
     onResult: (String) -> Unit
 ) {
     if (query.isBlank()) return
@@ -246,10 +266,8 @@ private fun BoxScope.QuickSearchResults(
         return
     }
 
-    val state = rememberLazyListState()
-    LaunchedEffect(query) { state.scrollToItem(0) }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().clipToBounds(),
         state = state,
         reverseLayout = true,
         contentPadding = PaddingValues(vertical = 4.dp),
@@ -275,7 +293,7 @@ private fun QuickAddRow(
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(QuickSearchCornerRadius))
             .then(if (detail != null) Modifier.background(Tile) else Modifier)
             .appHapticClickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
