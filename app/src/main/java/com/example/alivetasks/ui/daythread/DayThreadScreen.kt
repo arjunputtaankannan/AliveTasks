@@ -21,11 +21,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
@@ -359,12 +355,6 @@ internal fun DayThreadScreen(
     }
     BackHandler((stack.size > 1 || collectionSelection.active), back)
     val dayState = rememberLazyListState()
-    val dayTaskListState = rememberLazyListState()
-    var innerTaskListDismissed by remember { mutableStateOf(false) }
-    var innerTaskListPositioned by remember { mutableStateOf(false) }
-    var innerTaskListUserInteracted by remember { mutableStateOf(false) }
-    var dayListViewportBounds by remember { mutableStateOf(Rect.Zero) }
-    val dayTaskListDragged by dayTaskListState.interactionSource.collectIsDraggedAsState()
     val toolbarPinned by remember(dayState) {
         derivedStateOf {
             dayState.layoutInfo.visibleItemsInfo.any { it.key == "day-toolbar" && it.offset <= 0 }
@@ -647,59 +637,20 @@ internal fun DayThreadScreen(
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
             val threadEntries = completed + displayedPending
-            val innerTaskListActive = kind == "Day thread" && selectedDay == today && !timelineMode &&
-                dailyRitualsEnabled && !innerTaskListDismissed
-            val todayTaskBlockVisible = kind == "Day thread" && selectedDay == today && !timelineMode
-            val taskListScroll = if (innerTaskListActive) dayTaskListState else scroll
             val density = LocalDensity.current
             val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
-            val innerTaskListBoundary = remember(innerTaskListActive) {
-                object : NestedScrollConnection {
-                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                        return if (innerTaskListActive) Offset(0f, available.y) else Offset.Zero
-                    }
-
-                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                        return if (innerTaskListActive) Velocity(0f, available.y) else Velocity.Zero
-                    }
-                }
-            }
-            LaunchedEffect(kind, selectedDay, today, timelineMode, dailyRitualsEnabled, autoScrollOpenTask,
+            LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
                 taskFeed is MainViewModel.DayTaskFeed.Ready) {
                 if (kind != "Day thread" || selectedDay != today || timelineMode ||
                     taskFeed !is MainViewModel.DayTaskFeed.Ready || launchScrollHandled
                 ) return@LaunchedEffect
 
                 launchScrollHandled = true
-                val shouldAutoScroll = autoScrollOpenTask && (dailyRitualsEnabled || completed.size >= 3)
-                if (shouldAutoScroll) {
+                if (autoScrollOpenTask) {
                     val currentOpenTaskId = displayedPending.firstOrNull()?.task?.id
                     val index = currentOpenTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
                     if (index >= 0) {
-                        if (dailyRitualsEnabled) dayTaskListState.scrollToItem(index)
-                        else scroll.scrollToItem(index + 2, scrollOffset = launchTaskScrollOffset)
-                    }
-                }
-                innerTaskListPositioned = dailyRitualsEnabled
-            }
-            LaunchedEffect(
-                innerTaskListActive,
-                innerTaskListPositioned,
-                dayTaskListDragged,
-                dayTaskListState.isScrollInProgress,
-                dayTaskListState.firstVisibleItemIndex,
-                dayTaskListState.firstVisibleItemScrollOffset
-            ) {
-                if (dayTaskListDragged) innerTaskListUserInteracted = true
-                val atTop = dayTaskListState.firstVisibleItemIndex == 0 && dayTaskListState.firstVisibleItemScrollOffset == 0
-                if (innerTaskListActive && innerTaskListPositioned && innerTaskListUserInteracted &&
-                    !dayTaskListState.isScrollInProgress &&
-                    atTop
-                ) {
-                    delay(120)
-                    val stillAtTop = dayTaskListState.firstVisibleItemIndex == 0 && dayTaskListState.firstVisibleItemScrollOffset == 0
-                    if (innerTaskListActive && !dayTaskListState.isScrollInProgress && stillAtTop) {
-                        innerTaskListDismissed = true
+                        scroll.scrollToItem(index + 2, scrollOffset = launchTaskScrollOffset)
                     }
                 }
             }
@@ -728,8 +679,8 @@ internal fun DayThreadScreen(
                         val edge = with(density) { 64.dp.toPx() }
                         val step = with(density) { 11.dp.toPx() }
                         when {
-                            y < viewport.top + edge -> taskListScroll.scrollBy(-step)
-                            y > viewport.bottom - edge -> taskListScroll.scrollBy(step)
+                            y < viewport.top + edge -> scroll.scrollBy(-step)
+                            y > viewport.bottom - edge -> scroll.scrollBy(step)
                         }
                     }
                     delay(16)
@@ -849,8 +800,7 @@ internal fun DayThreadScreen(
                     }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
                     .onGloballyPositioned {
-                        dayListViewportBounds = it.boundsInRoot()
-                        if (!innerTaskListActive) drag.viewport = it.boundsInRoot()
+                        drag.viewport = it.boundsInRoot()
                     }
                     .then(dateSwipe)
                     .then(if (kind.startsWith("Create")) Modifier.imePadding() else Modifier),
@@ -1202,49 +1152,6 @@ internal fun DayThreadScreen(
                                             }
                                         }
                                     )
-                                }
-                            } else if (todayTaskBlockVisible && !dailyRitualsEnabled) {
-                                itemsIndexed(
-                                    threadEntries,
-                                    key = { _, entry -> entry.task.id },
-                                    contentType = { _, _ -> "day-task" }
-                                ) { index, entry -> renderThreadEntry(index, entry, Modifier.animateItem()) }
-                            } else if (todayTaskBlockVisible) {
-                                item(key = "day-task-list", contentType = "day-task-list") {
-                                    if (innerTaskListActive) {
-                                        var taskListTopPx by remember { mutableFloatStateOf(0f) }
-                                        val maxTaskListHeightPx = with(density) { 480.dp.toPx() }
-                                        val availableTaskHeightPx = if (dayListViewportBounds.height > 0f && taskListTopPx > 0f) {
-                                            (dayListViewportBounds.bottom - taskListTopPx).coerceAtLeast(1f)
-                                        } else maxTaskListHeightPx
-                                        val taskListHeight = with(density) {
-                                            minOf(maxTaskListHeightPx, availableTaskHeightPx).toDp().coerceAtLeast(1.dp)
-                                        }
-                                        Box(
-                                            Modifier.fillMaxWidth().onGloballyPositioned { taskListTopPx = it.boundsInRoot().top }
-                                        ) {
-                                            LazyColumn(
-                                                modifier = Modifier.fillMaxWidth().height(taskListHeight).clipToBounds()
-                                                    .nestedScroll(innerTaskListBoundary)
-                                                    .onGloballyPositioned { drag.viewport = it.boundsInRoot() },
-                                                state = dayTaskListState,
-                                                contentPadding = PaddingValues(bottom = pageBottomPadding),
-                                                userScrollEnabled = true
-                                            ) {
-                                                itemsIndexed(
-                                                    threadEntries,
-                                                    key = { _, entry -> entry.task.id },
-                                                    contentType = { _, _ -> "day-task" }
-                                                ) { index, entry -> renderThreadEntry(index, entry, Modifier.animateItem()) }
-                                            }
-                                        }
-                                    } else {
-                                        Column(Modifier.fillMaxWidth()) {
-                                            threadEntries.forEachIndexed { index, entry ->
-                                                renderThreadEntry(index, entry, Modifier)
-                                            }
-                                        }
-                                    }
                                 }
                             } else if (!timelineMode) {
                                 itemsIndexed(threadEntries, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { index, entry ->
