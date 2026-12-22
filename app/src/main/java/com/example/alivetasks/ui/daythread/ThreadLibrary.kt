@@ -16,7 +16,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
@@ -167,15 +165,12 @@ private fun LibrarySearchPrompt(onClick: () -> Unit) {
 internal val LibraryButtonHeight = 31.dp
 
 @Composable
-internal fun LibraryTrigger(onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val radius = HomeControlRadius
     Row(
         modifier.heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight).clip(RoundedCornerShape(radius))
-            // The overlay draws the visible trigger. Its in-row placeholder only supplies position.
-            .then(if (LocalHomeGlass.current && onClick == null) Modifier
-                else Modifier.dayHomeGlass(radius, Tile, balanceReflection = true))
-            .then(if (onClick == null) Modifier.graphicsLayer { alpha = 0f }
-                .clearAndSetSemantics {} else Modifier.appHapticClickable(onClick = onClick))
+            .dayHomeGlass(radius, Tile, balanceReflection = true)
+            .appHapticClickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -218,49 +213,47 @@ private fun LibraryCollectionRow(
 }
 
 @Composable
-internal fun LibraryQuickPanel(
+internal fun LibraryDrawerContent(
     taskCount: Int,
     habitCount: Int?,
     projectCount: Int,
     noteCount: Int,
-    progress: () -> Float,
-    modifier: Modifier = Modifier,
+    close: () -> Unit,
     open: (String) -> Unit
 ) {
-    val panelShape = RoundedCornerShape(22.dp)
     Surface(
-        modifier = modifier.widthIn(max = 380.dp).fillMaxWidth(0.78f).navigationBarsPadding().wrapContentHeight()
-            .graphicsLayer {
-                val fraction = progress().coerceIn(0f, 1f)
-                shape = panelShape
-                clip = true
-                shadowElevation = 12.dp.toPx()
-                alpha = fraction
-                translationY = -8.dp.toPx() * (1f - fraction)
-            }
-            .clickable(interactionSource = null, indication = null) {}
-            .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(22.dp, Paper, overlay = true) else Modifier),
-        color = if (LocalHomeGlass.current) Color.Transparent else Paper,
-        shape = panelShape
+        modifier = Modifier.fillMaxSize(),
+        color = Tile
     ) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 16.dp, top = 52.dp, bottom = 8.dp)
-        ) {
-            LibrarySearchPrompt { open("Search") }
-            Spacer(Modifier.height(4.dp))
-            LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", ModernIcons.RoundedTasks, compact = true) { open("All tasks") }
-            if (habitCount != null) LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
-            LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
-            LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
-            Spacer(Modifier.height(4.dp))
-            if (androidx.compose.ui.platform.LocalContext.current
-                    .getSharedPreferences("vault_display", android.content.Context.MODE_PRIVATE)
-                    .getBoolean("show_library", false)) {
-                LibraryCollectionRow("Alive Secrets", null, "Unlock your saved pairs", Icons.Outlined.Key,
-                    compact = true) { open("Secret vault") }
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 24.sp,
+                    modifier = Modifier.semantics { heading() }.weight(1f))
+                IconButton(onClick = close) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Close Library", tint = Ink)
+                }
             }
-            LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+                LibrarySearchPrompt { open("Search") }
+                Spacer(Modifier.height(4.dp))
+                LibraryCollectionRow("Home", null, "Day thread", ModernIcons.RoundedHome, compact = true) { open("Day thread") }
+                LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", ModernIcons.RoundedTasks, compact = true) { open("All tasks") }
+                if (habitCount != null) LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
+                LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
+                LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
+                Spacer(Modifier.height(4.dp))
+                if (androidx.compose.ui.platform.LocalContext.current
+                        .getSharedPreferences("vault_display", android.content.Context.MODE_PRIVATE)
+                        .getBoolean("show_library", false)) {
+                    LibraryCollectionRow("Alive Secrets", null, "Unlock your saved pairs", Icons.Outlined.Key,
+                        compact = true) { open("Secret vault") }
+                }
+                LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
+            }
         }
     }
 }
@@ -713,14 +706,19 @@ internal fun CollectionTopControls(
     kind: String, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
     deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean,
-    vm: MainViewModel, floating: Boolean, back: () -> Unit
+    vm: MainViewModel, floating: Boolean, back: () -> Unit, openLibrary: () -> Unit
 ) {
     val sort: @Composable () -> Unit = {
         CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today,
             collapse, vm::updateCollapseTaskGroupsByDefault)
     }
-    if (floating) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { sort() }
-    else LibraryBack("\u2190 DAY THREAD", back, trailing = sort)
+    if (floating) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically) {
+            sort()
+            LibraryTrigger(onClick = openLibrary)
+        }
+    } else LibraryBack("\u2190 DAY THREAD", back, trailing = sort)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2497,6 +2495,42 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
     }
 }
 
+internal data class ThreadSearchMatch(val title: String, val kind: String, val destination: String)
+
+@Composable
+internal fun rememberThreadSearchMatches(
+    query: String,
+    tasks: List<TaskWithRelatedNames>,
+    projects: List<ProjectWithStats>,
+    notes: NotesFeedState,
+    habits: List<Habit>,
+    dailyRitualsEnabled: Boolean
+): List<ThreadSearchMatch> {
+    val term = query.trim()
+    return remember(term, tasks, projects, notes, habits, dailyRitualsEnabled) {
+        if (term.isEmpty()) return@remember emptyList()
+        buildList {
+            for ((task, projectName) in tasks) {
+                if (task.taskName.contains(term, true) ||
+                    task.taskDescription?.contains(term, true) == true ||
+                    projectName?.contains(term, true) == true
+                ) {
+                    add(ThreadSearchMatch(task.taskName, "Task", "Task/${task.id}"))
+                }
+            }
+            if (dailyRitualsEnabled) {
+                habits.filter { it.name.contains(term, true) }
+                    .forEach { add(ThreadSearchMatch(it.name, "Habit", "Habits")) }
+            }
+            projects.map { it.project }.filter { it.name.contains(term, true) }
+                .forEach { add(ThreadSearchMatch(it.name, "Project", "Project/${it.id}")) }
+            notes.notes.map { it.note }.filter {
+                !it.isEncrypted && (it.title.contains(term, true) || it.content.contains(term, true))
+            }.forEach { add(ThreadSearchMatch(it.title, "Note", "Note/${it.id}")) }
+        }
+    }
+}
+
 @Composable
 private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>, notes: NotesFeedState, habits: List<Habit>, dailyRitualsEnabled: Boolean, visit: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -2504,19 +2538,7 @@ private fun ThreadSearch(tasks: List<TaskWithRelatedNames>, projects: List<Proje
     Heading("Search everything")
     OutlinedTextField(query, { query = it }, modifier = Modifier.fillMaxWidth(),
         label = { Text(if (dailyRitualsEnabled) "Tasks, habits, projects, notes" else "Tasks, projects, notes") }, singleLine = true)
-    val matches = remember(term, tasks, habits, projects, notes, dailyRitualsEnabled) {
-        buildList<Triple<String, String, String>> {
-            if (term.isNotEmpty()) {
-                tasks.filter { entry ->
-                    listOfNotNull(entry.task.taskName, entry.task.taskDescription, entry.projectName).any { it.contains(term, true) }
-                }.forEach { add(Triple(it.task.taskName, "Task", "Task/${it.task.id}")) }
-                if (dailyRitualsEnabled) habits.filter { it.name.contains(term, true) }.forEach { add(Triple(it.name, "Habit", "Habits")) }
-                projects.filter { it.project.name.contains(term, true) }.forEach { add(Triple(it.project.name, "Project", "Project/${it.project.id}")) }
-                notes.notes.filter { !it.note.isEncrypted && (it.note.title.contains(term, true) || it.note.content.contains(term, true)) }
-                    .forEach { add(Triple(it.note.title, "Note", "Note/${it.note.id}")) }
-            }
-        }
-    }
+    val matches = rememberThreadSearchMatches(term, tasks, projects, notes, habits, dailyRitualsEnabled)
     when {
         term.isEmpty() -> BodyCaption("Search by name, project, or words from a note.", Modifier.padding(top = 8.dp))
         matches.isEmpty() && !notes.loaded -> {

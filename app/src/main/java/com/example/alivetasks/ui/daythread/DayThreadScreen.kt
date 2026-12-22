@@ -3,10 +3,6 @@ package com.example.alivetasks.ui.daythread
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import com.example.alivetasks.data.model.CollectionBatchAction
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
@@ -14,6 +10,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -44,6 +41,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +58,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.FocusSurfaces
 import com.example.alivetasks.DayThreadIncomingShare
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -202,8 +201,8 @@ internal fun DayThreadScreen(
     var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
     var libraryTapCount by remember { mutableIntStateOf(0) }
     var lastLibraryTap by remember { mutableLongStateOf(0L) }
-    var libraryTriggerTopPx by remember { mutableFloatStateOf(0f) }
     val screen = stack.last()
+    var navigationExpanded by remember(screen) { mutableStateOf(false) }
     val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
     val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
     val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
@@ -244,6 +243,7 @@ internal fun DayThreadScreen(
     val isCollection = kind in setOf("All tasks", "Projects", "Notes")
     val collectionSelection = remember(screen) { CollectionSelection() }
     val visit: (String) -> Unit = { destination ->
+        navigationExpanded = false
         libraryPanelOpen = false
         libraryTapCount = 0
         when {
@@ -266,6 +266,7 @@ internal fun DayThreadScreen(
         }
     }
     val toggleLibrary: () -> Unit = {
+        navigationExpanded = false
         val tappedAt = android.os.SystemClock.elapsedRealtime()
         libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
         lastLibraryTap = tappedAt
@@ -351,6 +352,14 @@ internal fun DayThreadScreen(
             HomeAddChoice.HABIT -> addingHabit = dailyRitualsEnabled
             HomeAddChoice.PROJECT -> visit("Create project")
             HomeAddChoice.NOTE -> visit("Create note")
+        }
+    }
+    val quickAdd: (Capture) -> Unit = { action ->
+        when (action) {
+            Capture.TASK -> openQuickCapture()
+            Capture.NOTE -> chooseHomeAdd(HomeAddChoice.NOTE)
+            Capture.PROJECT -> chooseHomeAdd(HomeAddChoice.PROJECT)
+            Capture.HABIT -> chooseHomeAdd(HomeAddChoice.HABIT)
         }
     }
     BackHandler((stack.size > 1 || collectionSelection.active), back)
@@ -567,8 +576,12 @@ internal fun DayThreadScreen(
         ThemedDatePickerHost {
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
         val floatingNavEnabled by mainViewModel.floatingNavEnabled.collectAsStateWithLifecycle()
-        val hasDock = floatingNavEnabled && isFloatingNavRoute(kind)
-        val showDock = hasDock && !collectionSelection.active && !libraryPanelOpen && drag.active == null && !quickCapture
+        val hasNavigationMenu = floatingNavEnabled && isFloatingNavRoute(kind)
+        val showNavigationMenu = hasNavigationMenu && !collectionSelection.active &&
+            drag.active == null && !quickCapture && creationTray == null && !addingHabit && !shortcutQuickAdd
+        LaunchedEffect(showNavigationMenu) {
+            if (!showNavigationMenu) navigationExpanded = false
+        }
         val bottomAction = if (collectionSelection.active) null else when (kind) {
             "All tasks" -> "Add task"
             "Projects" -> "Add project"
@@ -582,7 +595,27 @@ internal fun DayThreadScreen(
         val feedbackAboveControls = feedback != null && !undoShowing
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
         val backdrop = if ((kind == "Day thread" || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
-        Box(Modifier.fillMaxSize()) {
+        LibraryDrawerLayout(
+            open = isFloatingNavRoute(kind) && libraryPanelOpen,
+            dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
+            onCardTap = toggleLibrary,
+            drawer = { close ->
+                LibraryDrawerContent(
+                    taskCount = tasks.size,
+                    habitCount = habits.size.takeIf { dailyRitualsEnabled },
+                    projectCount = projects.size + archived.size,
+                    noteCount = notes.notes.size,
+                    close = close,
+                    open = { destination ->
+                        if (isFloatingNavRoute(destination)) {
+                            close()
+                            stack = if (destination == "Day thread") arrayListOf("Day thread")
+                                else arrayListOf("Day thread", destination)
+                        } else visit(destination)
+                    }
+                )
+            }
+        ) {
         val recordBackdrop = if (backdrop == null) Modifier else Modifier.drawWithContent {
             backdrop.record { this@drawWithContent.drawContent() }
             drawLayer(backdrop)
@@ -606,9 +639,9 @@ internal fun DayThreadScreen(
             val tabsSpace = 0.dp
             val pageBottomPadding = tabsSpace + when {
                 collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
-                hasDock && feedbackAboveControls -> 160.dp
-                !hasDock && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
-                hasDock || bottomAction != null -> 96.dp
+                hasNavigationMenu && feedbackAboveControls -> 160.dp
+                !hasNavigationMenu && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
+                hasNavigationMenu || bottomAction != null -> 96.dp
                 showCaptureButton && feedbackAboveControls -> 172.dp
                 showCaptureButton -> 100.dp
                 feedbackAboveControls -> 80.dp
@@ -810,12 +843,7 @@ internal fun DayThreadScreen(
                                 ) {
                                     homeDatePicker()
                                     Spacer(Modifier.weight(1f))
-                                    LibraryTrigger(
-                                        onClick = null,
-                                        modifier = Modifier.onGloballyPositioned {
-                                            libraryTriggerTopPx = it.positionInRoot().y
-                                        }
-                                    )
+                                    LibraryTrigger(onClick = toggleLibrary)
                                 }
                             }
                     if (kind == "Day thread") {
@@ -826,7 +854,8 @@ internal fun DayThreadScreen(
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop).pointerInput(Unit) {}
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
                             CollectionTopControls(kind, filters, tasks, deletedTasks, projects + archived,
-                                notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel, hasDock, back)
+                                notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel,
+                                hasNavigationMenu, back, openLibrary = toggleLibrary)
                         }
                     }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
@@ -1249,7 +1278,7 @@ internal fun DayThreadScreen(
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                             toggle, complete,
                             stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
-                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, hasFloatingNav = hasDock,
+                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, hasFloatingNav = hasNavigationMenu,
                             collectionSelection = collectionSelection, applySelection = applySelection,
                             onCollectionChanged = {
                                 if (collectionControlsPinned) scroll.requestScrollToItem(1)
@@ -1258,7 +1287,7 @@ internal fun DayThreadScreen(
                     }
                 }
                 }
-                if (!hasDock && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && !libraryPanelOpen && drag.active == null) {
+                if (!hasNavigationMenu && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && !libraryPanelOpen && drag.active == null) {
                     ThreadGlassPanel(
                         16.dp,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
@@ -1268,7 +1297,7 @@ internal fun DayThreadScreen(
                         ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
                     }
                 }
-                if (!hasDock && bottomAction != null) {
+                if (!hasNavigationMenu && bottomAction != null) {
                     SolidPlusButton(bottomAction,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = tabsSpace + 18.dp)) {
@@ -1280,25 +1309,11 @@ internal fun DayThreadScreen(
                         }
                     }
                 }
-                if (!hasDock && showCaptureButton && !libraryPanelOpen && drag.active == null) {
+                if (!hasNavigationMenu && showCaptureButton && !libraryPanelOpen && drag.active == null) {
                     HomeRadialAdd("Quick capture", chooseHomeAdd, showHabits = dailyRitualsEnabled,
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
                             .padding(end = 18.dp, bottom = 18.dp),
                         onClick = openQuickCapture)
-                }
-                if (kind == "Day thread") {
-                    LibraryPanelOverlay(
-                        isOpen = libraryPanelOpen,
-                        showTrigger = { true },
-                        taskCount = tasks.size,
-                        habitCount = habits.size.takeIf { dailyRitualsEnabled },
-                        projectCount = projects.size + archived.size,
-                        noteCount = notes.notes.size,
-                        triggerTopPx = { libraryTriggerTopPx },
-                        dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
-                        toggle = toggleLibrary,
-                        navigate = visit
-                    )
                 }
                 val showAllDayDragCard = timelineMode && drag.active?.let { task ->
                     task.id in drag.anytime && drag.timelineMinute(
@@ -1309,33 +1324,6 @@ internal fun DayThreadScreen(
                     showCard = !timelineMode || showAllDayDragCard, plainCard = showAllDayDragCard)
             }
         }
-        if (showDock) {
-            FloatingDayNav(
-                route = kind,
-                onSearch = { visit("Search") },
-                onSelect = { destination ->
-                    libraryPanelOpen = false
-                    stack = if (destination == "Day thread") arrayListOf("Day thread")
-                        else arrayListOf("Day thread", destination)
-                },
-                addLabel = when (kind) {
-                    "Projects" -> "New project"
-                    "Notes" -> "New note"
-                    "All tasks" -> "New task"
-                    else -> "Quick capture"
-                },
-                showHabits = dailyRitualsEnabled,
-                onHomeChoice = chooseHomeAdd.takeIf { kind == "Day thread" },
-                onAdd = {
-                    when (kind) {
-                        "Projects" -> visit("Create project")
-                        "Notes" -> visit("Create note")
-                        else -> openQuickCapture()
-                    }
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp)
-            )
-        }
         if (kind !in setOf("Task", "Project", "Note", "Secret vault")) {
             ThreadFeedbackHost(
                 state = feedbackHost,
@@ -1343,10 +1331,25 @@ internal fun DayThreadScreen(
                     .padding(horizontal = 20.dp)
                     .padding(bottom = when {
                         undoShowing -> 20.dp
-                        showDock -> 86.dp
-                        !hasDock && (bottomAction != null || showCaptureButton) -> 140.dp
+                        showNavigationMenu -> 86.dp
+                        !hasNavigationMenu && (bottomAction != null || showCaptureButton) -> 140.dp
                         else -> 24.dp
                     })
+            )
+        }
+        if (showNavigationMenu) {
+            FloatingQuickAdd(
+                expanded = navigationExpanded,
+                onExpandedChange = { navigationExpanded = it },
+                onQuickAdd = quickAdd,
+                onHomeChoice = chooseHomeAdd.takeIf { kind == "Day thread" },
+                showHabits = dailyRitualsEnabled,
+                searchMatches = { query ->
+                    rememberThreadSearchMatches(query, tasks, projects + archived, notes, allHabits, dailyRitualsEnabled)
+                },
+                notesLoaded = notes.loaded,
+                onSearchResult = visit,
+                modifier = Modifier.fillMaxSize()
             )
         }
         if (essentialCelebration > 0) key(essentialCelebration) {
@@ -1423,18 +1426,13 @@ internal fun DayThreadScreen(
             CreationTray(state, dismiss = { shortcutQuickAdd = false }) {
                 Heading("Quick Add")
                 Spacer(Modifier.height(8.dp))
-                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.entries.filter {
-                    dailyRitualsEnabled || it != com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT
+                Capture.entries.filter {
+                    dailyRitualsEnabled || it != Capture.HABIT
                 }.forEach { capture ->
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable {
                             shortcutQuickAdd = false
-                            when (capture) {
-                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.TASK -> taskTray = "Create task"
-                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.NOTE -> visit("Create note")
-                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.PROJECT -> visit("Create project")
-                                com.example.alivetasks.widget.HomeScreenShortcuts.Capture.HABIT -> addingHabit = dailyRitualsEnabled
-                            }
+                            quickAdd(capture)
                         },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1535,62 +1533,65 @@ internal fun DayThreadScreen(
 }
 
 @Composable
-private fun LibraryPanelOverlay(
-    isOpen: Boolean,
-    showTrigger: () -> Boolean,
-    taskCount: Int,
-    habitCount: Int?,
-    projectCount: Int,
-    noteCount: Int,
-    triggerTopPx: () -> Float,
+private fun LibraryDrawerLayout(
+    open: Boolean,
     dismiss: () -> Unit,
-    toggle: () -> Unit,
-    navigate: (String) -> Unit
+    onCardTap: () -> Unit,
+    drawer: @Composable (close: () -> Unit) -> Unit,
+    content: @Composable BoxScope.() -> Unit
 ) {
-    val showAnchor = showTrigger()
-    val triggerTop = if (showAnchor || isOpen) with(LocalDensity.current) { triggerTopPx().toDp() } else 0.dp
-    val visible = isOpen && triggerTop > 0.dp
-    BackHandler(visible, onBack = dismiss)
-    AnimatedVisibility(visible, enter = EnterTransition.None, exit = ExitTransition.None) {
-        val progress by transition.animateFloat(
-            transitionSpec = {
-                tween(
-                    durationMillis = if (targetState == EnterExitState.Visible) 190 else 150,
-                    easing = LinearOutSlowInEasing
-                )
-            },
-            label = "Library panel"
-        ) { if (it == EnterExitState.Visible) 1f else 0f }
-        Box(Modifier.fillMaxSize()) {
+    val progress by animateFloatAsState(
+        if (open) 1f else 0f, tween(if (open) 310 else 240, easing = LinearOutSlowInEasing),
+        label = "Library drawer"
+    )
+    BackHandler(open, onBack = dismiss)
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(Tile)) {
+        val drawerWidth = maxWidth * 0.66f
+        if (progress > 0f || open) {
+            // The drawer and card take taps first. The exposed space around the card also dismisses it.
+            Box(Modifier.matchParentSize().clickable(
+                interactionSource = null,
+                indication = null,
+                onClickLabel = "Close Library",
+                onClick = onCardTap
+            ).clearAndSetSemantics {})
             Box(
-                Modifier.matchParentSize()
-                    .drawBehind { drawRect(Color.Black, alpha = 0.24f * progress) }
-                    .clickable(interactionSource = null, indication = null, onClick = dismiss)
-            )
-            LibraryQuickPanel(
-                taskCount = taskCount,
-                habitCount = habitCount,
-                projectCount = projectCount,
-                noteCount = noteCount,
-                progress = { progress },
-                modifier = Modifier.align(Alignment.TopEnd)
-                    .padding(top = (triggerTop - 16.dp).coerceAtLeast(0.dp), end = 8.dp),
-                open = { if (visible) navigate(it) }
-            )
+                Modifier.width(drawerWidth).fillMaxHeight()
+                    .then(if (open) Modifier else Modifier.clearAndSetSemantics {})
+            ) {
+                drawer(dismiss)
+            }
         }
-    }
-    if ((showAnchor && triggerTop > 0.dp) || visible) {
-        Box(Modifier.fillMaxSize()) {
-            LibraryTrigger(
-                onClick = toggle,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = triggerTop, end = 26.dp)
-            )
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val fraction = progress
+                val scale = 1f - 0.18f * fraction
+                // Keep the left edge at the drawer seam and bring the right edge toward the camera.
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                translationX = drawerWidth.toPx() * fraction
+                scaleX = scale
+                scaleY = scale
+                rotationY = -16f * fraction
+                cameraDistance = (size.width * 2.4f).coerceAtLeast(1f)
+                shape = RoundedCornerShape(40.dp * fraction)
+                shadowElevation = 16.dp.toPx() * fraction
+                clip = fraction > 0f
+            }.background(Paper)
+        ) {
+            Box(Modifier.matchParentSize().then(
+                if (open) Modifier.clearAndSetSemantics {} else Modifier
+            ), content = content)
+            if (progress > 0f || open) {
+                Box(Modifier.matchParentSize().clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClickLabel = "Close Library",
+                    onClick = onCardTap
+                ))
+            }
         }
     }
 }
-
-
-
 
 @Composable
 private fun Modifier.homeBackdrop(backdrop: GraphicsLayer?): Modifier {

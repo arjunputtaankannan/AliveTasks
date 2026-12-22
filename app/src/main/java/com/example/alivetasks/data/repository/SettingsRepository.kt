@@ -175,7 +175,7 @@ class SettingsRepository @Inject constructor(
         _collapseTaskGroupsByDefault.value = enabled
     }
 
-    private val _floatingNavEnabled = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_NAV, false))
+    private val _floatingNavEnabled = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_NAV, true))
     val floatingNavEnabled = _floatingNavEnabled.asStateFlow()
 
     private val _use24HourTime = MutableStateFlow(prefs.getBoolean(KEY_USE_24_HOUR_TIME, true))

@@ -2,8 +2,25 @@ package com.example.alivetasks.ui.daythread
 
 import androidx.compose.ui.graphics.Color
 import com.example.alivetasks.ui.theme.ActionNavy
-import androidx.compose.animation.animateColorAsState
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,15 +30,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.ui.unit.lerp
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
@@ -42,121 +61,233 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.icons.ModernIcons
-import kotlin.math.abs
 
 internal val HomePlusSize = 54.dp
 internal val HomePlusCornerRadius = 17.dp
 
-private enum class DockTab(val label: String, val route: String) {
-    HOME("Home", "Day thread"),
-    TASKS("Tasks", "All tasks"),
-    PROJECTS("Projects", "Projects"),
-    NOTES("Notes", "Notes")
+internal fun isFloatingNavRoute(route: String) = when (route) {
+    "Day thread", "All tasks", "Projects", "Notes" -> true
+    else -> false
 }
 
-internal fun isFloatingNavRoute(route: String) = DockTab.entries.any { it.route == route }
-
 @Composable
-internal fun FloatingDayNav(
-    route: String,
-    onSelect: (String) -> Unit,
-    onSearch: () -> Unit,
-    addLabel: String,
-    onHomeChoice: ((HomeAddChoice) -> Unit)? = null,
-    showHabits: Boolean = true,
-    onAdd: () -> Unit,
+internal fun FloatingQuickAdd(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onQuickAdd: (Capture) -> Unit,
+    onHomeChoice: ((HomeAddChoice) -> Unit)?,
+    showHabits: Boolean,
+    searchMatches: @Composable (String) -> List<ThreadSearchMatch>,
+    notesLoaded: Boolean,
+    onSearchResult: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tabs = DockTab.entries
-    val active = tabs.indexOfFirst { it.route == route }
-    val haptic = rememberAppHapticFeedback()
-    val select by rememberUpdatedState(onSelect)
-    Row(
-        modifier.padding(horizontal = 16.dp).widthIn(max = 380.dp).fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Surface(
-            modifier = Modifier.weight(1f).height(HomePlusSize)
-                .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(22.dp, Paper) else Modifier)
-                .pointerInput(active) {
-                var distance = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { distance = 0f },
-                    onHorizontalDrag = { _, delta -> distance += delta },
-                    onDragEnd = {
-                        if (abs(distance) >= 35.dp.toPx()) {
-                            val next = (active + if (distance < 0f) 1 else -1).coerceIn(tabs.indices)
-                            if (next != active) {
-                                haptic()
-                                select(tabs[next].route)
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val clearSearch = {
+        if (searching) keyboard?.hide()
+        searching = false
+        query = ""
+    }
+    val close = { clearSearch(); onExpandedChange(false) }
+    BackHandler(expanded, onBack = close)
+    LaunchedEffect(expanded) {
+        if (!expanded && searching) clearSearch()
+    }
+
+    val progress by animateFloatAsState(
+        if (expanded) 1f else 0f, tween(if (expanded) 280 else 220), label = "Quick add menu"
+    )
+    val actions = remember(showHabits) { Capture.entries.filter { showHabits || it != Capture.HABIT } }
+    val matches = if (searching) searchMatches(query) else emptyList()
+    Box(modifier) {
+        if (expanded) {
+            Box(Modifier.matchParentSize().clickable(
+                interactionSource = null,
+                indication = null,
+                onClickLabel = "Close quick add menu",
+                onClick = close
+            ))
+        }
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+            .padding(horizontal = 18.dp, vertical = 18.dp)) {
+            val panelWidth = maxWidth.coerceAtMost(480.dp)
+            val panelLimit = (maxHeight * 0.78f).coerceAtLeast(HomePlusSize)
+            val rowSpace = when {
+                !searching -> actions.size * 48
+                query.isBlank() -> 0
+                else -> matches.size.coerceIn(1, 5) * 56
+            }
+            val desiredHeight = HomePlusSize + if (rowSpace == 0) 0.dp else (rowSpace + 16).dp
+            val panelHeight by animateDpAsState(desiredHeight, tween(180), label = "Quick add content height")
+            if (progress > 0f || expanded) {
+                val width = lerp(HomePlusSize, panelWidth, progress)
+                val height = lerp(HomePlusSize, panelHeight.coerceAtMost(panelLimit), progress)
+                val radius = lerp(HomePlusCornerRadius, 26.dp, progress)
+                val glass = LocalHomeGlass.current
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).size(width, height)
+                        .then(if (glass) Modifier.dayHomeGlass(radius, Paper, overlay = true) else Modifier),
+                    shape = RoundedCornerShape(radius),
+                    color = if (glass) Color.Transparent else Paper,
+                    shadowElevation = if (glass) 0.dp else 12.dp
+                ) {
+                    if (expanded && progress > 0.55f) {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 10.dp)) {
+                                if (searching) {
+                                    QuickSearchResults(query, matches, notesLoaded) { destination ->
+                                        close()
+                                        onSearchResult(destination)
+                                    }
+                                } else {
+                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                        .padding(top = 8.dp)) {
+                                        actions.forEach { action ->
+                                            val icon = when (action) {
+                                                Capture.TASK -> ModernIcons.RoundedTasks
+                                                Capture.NOTE -> ModernIcons.RoundedChat
+                                                Capture.PROJECT -> ModernIcons.RoundedFolder
+                                                Capture.HABIT -> ModernIcons.RoundedRepeat
+                                            }
+                                            QuickAddRow("Add ${action.type.lowercase()}", icon) {
+                                                close()
+                                                onQuickAdd(action)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(HomePlusSize)
+                                .padding(start = 10.dp, end = HomePlusSize + 8.dp),
+                                contentAlignment = Alignment.CenterStart) {
+                                QuickSearchField(searching, query, { query = it }, { searching = true })
                             }
                         }
                     }
-                )
-            },
-            shape = RoundedCornerShape(22.dp),
-            color = if (LocalHomeGlass.current) Color.Transparent else Paper,
-            shadowElevation = if (LocalHomeGlass.current) 0.dp else 16.dp
-        ) {
-            Row(
-                Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp).selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                val glass = LocalHomeGlass.current
-                val selectedFill = if (glass) ActionFill else ActionNavy
-                val selectedLabel = if (glass) ActionLabel else Color.White
-                tabs.forEachIndexed { index, tab ->
-                    val selected = index == active
-                    val foreground by animateColorAsState(if (selected) selectedLabel else Muted, tween(180), label = "Dock tab tint")
-                    val pillAlpha by animateFloatAsState(if (selected) 1f else 0f, tween(180), label = "Dock selection")
-                    val capsule = RoundedCornerShape(percent = 50)
-                    Box(
-                        Modifier.weight(1f).fillMaxHeight().clip(capsule)
-                            .selectable(selected, role = Role.Tab, onClick = {
-                                if (!selected) {
-                                    haptic()
-                                    onSelect(tab.route)
-                                }
-                            }),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(Modifier.matchParentSize().graphicsLayer {
-                            alpha = pillAlpha
-                            scaleX = 0.86f + pillAlpha * 0.14f
-                        }.glassAwareButtonBackground(HomePlusCornerRadius, selectedFill, capsule))
-                        val icon = when (tab) {
-                            DockTab.HOME -> ModernIcons.RoundedHome
-                            DockTab.TASKS -> ModernIcons.RoundedTasks
-                            DockTab.PROJECTS -> ModernIcons.RoundedFolder
-                            DockTab.NOTES -> ModernIcons.RoundedChat
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Icon(icon, null, tint = foreground, modifier = Modifier.size(18.dp))
-                            Text(tab.label, color = foreground, fontFamily = ManropeFamily, fontSize = 9.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
-                        }
-                    }
                 }
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(percent = 50))
-                        .appHapticClickable(role = Role.Button, onClick = onSearch),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
-                        Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 9.sp,
-                            fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+            val anchor = Modifier.align(Alignment.BottomEnd)
+            when {
+                expanded -> SolidPlusButton("Close quick add menu", anchor, icon = Icons.Outlined.Close, onClick = close)
+                onHomeChoice != null -> HomeRadialAdd(
+                    "Open quick add menu", onHomeChoice, anchor, showHabits = showHabits
+                ) { onExpandedChange(true) }
+                else -> SolidPlusButton("Open quick add menu", anchor) { onExpandedChange(true) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickSearchField(
+    active: Boolean,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    activate: () -> Unit
+) {
+    val shape = RoundedCornerShape(20.dp)
+    val field = Modifier.fillMaxWidth().height(44.dp).clip(shape).background(Tile)
+    if (active) {
+        val focusRequester = remember { FocusRequester() }
+        val keyboard = LocalSoftwareKeyboardController.current
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = field.focusRequester(focusRequester).semantics { contentDescription = "Search" },
+            singleLine = true,
+            textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
+            cursorBrush = SolidColor(Accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            decorationBox = { fieldContent ->
+                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
+                        fieldContent()
                     }
                 }
             }
+        )
+        LaunchedEffect(focusRequester) {
+            focusRequester.requestFocus()
+            keyboard?.show()
         }
-        if (onHomeChoice != null) HomeRadialAdd(addLabel, onHomeChoice, showHabits = showHabits, onClick = onAdd)
-        else SolidPlusButton(addLabel, onClick = onAdd)
+    } else {
+        Row(
+            field.appHapticClickable(role = Role.Button, onClick = activate).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.QuickSearchResults(
+    query: String,
+    matches: List<ThreadSearchMatch>,
+    notesLoaded: Boolean,
+    onResult: (String) -> Unit
+) {
+    if (query.isBlank()) return
+    if (matches.isEmpty()) {
+        Text(
+            if (notesLoaded) "No matches" else "Loading notes…",
+            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+            color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
+        )
+        return
+    }
+
+    val state = rememberLazyListState()
+    LaunchedEffect(query) { state.scrollToItem(0) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = state,
+        reverseLayout = true,
+        contentPadding = PaddingValues(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)
+    ) {
+        items(matches) { match ->
+            val icon = when (match.kind) {
+                "Task" -> ModernIcons.RoundedTasks
+                "Project" -> ModernIcons.RoundedFolder
+                "Note" -> ModernIcons.RoundedChat
+                else -> ModernIcons.RoundedRepeat
+            }
+            QuickAddRow(match.title, icon, detail = match.kind) { onResult(match.destination) }
+        }
+    }
+}
+
+@Composable
+private fun QuickAddRow(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    detail: String? = null,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+            .then(if (detail != null) Modifier.background(Tile) else Modifier)
+            .appHapticClickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp,
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+        }
     }
 }
 
