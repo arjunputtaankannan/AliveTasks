@@ -47,7 +47,7 @@ interface TaskDao {
     @Query("""
         SELECT id FROM tasks
             WHERE id != :taskId AND deletedAt IS NULL
-              AND lower(trim(priority)) IN ('high', 'must do', 'today’s essential', 'today''s essential')
+              AND lower(trim(priority)) IN ('essential', 'high', 'must do', 'today’s essential', 'today''s essential')
               AND dueStartDate != '' AND dueStartDate <= :endDate
               AND COALESCE(NULLIF(dueEndDate, ''), dueStartDate) >= :startDate
     """)

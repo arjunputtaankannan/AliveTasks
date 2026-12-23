@@ -1115,7 +1115,8 @@ internal fun DayThreadScreen(
                                                 onPriorityChange = { changePriority(task, it) },
                                                 open = open, toggle = toggleTask, editSchedule = editSchedule
                                             ) {
-                                                PastTaskMoveActions(task, today, plan, mainViewModel, showFeedback, editSchedule)
+                                                PastTaskMoveActions(task, today, plan, mainViewModel, showFeedback,
+                                                    editSchedule, showChooseDate = false)
                                             }
                                         },
                                         onSave = ::saveSchedule
@@ -1167,12 +1168,8 @@ internal fun DayThreadScreen(
                                     if (entry.task.status == "Done") {
                                         val task = entry.task
                                         val use24HourTime = LocalUse24HourTime.current
-                                        val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { millis ->
-                                            val completion = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
-                                            val time = completion.toLocalTime().formatThreadTime(use24HourTime)
-                                            if (completion.toLocalDate() == selectedDay) time
-                                            else "${completion.format(DateTimeFormatter.ofPattern("d MMM"))} · $time"
-                                        }
+                                        val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })
+                                            ?.let { taskTimestampLabel(it, use24HourTime) }
                                         DoneTrailEntry(
                                             entry, at, plan.estimateOrNull(task.id), hasNote = !taskNotes[task.id].isNullOrEmpty(),
                                             focusedMinutes = timer.focusedMinutes(task.id, now),
@@ -1182,7 +1179,7 @@ internal fun DayThreadScreen(
                                             open = { visit("Task/${task.id}") },
                                             project = { openTaskProject(entry) },
                                             notes = { openTaskNotes(task.id) },
-                                            pastDate = isPast,
+                                            todayEssential = selectedDay == today && task.id == selectedEssential,
                                             toggle = { complete(entry) }
                                         )
                                     } else {
@@ -1321,7 +1318,8 @@ internal fun DayThreadScreen(
                             onCollectionChanged = {
                                 if (collectionControlsPinned) scroll.requestScrollToItem(1)
                             },
-                            pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) })
+                            pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
+                            focusedMinutes = { timer.focusedMinutes(it, now) })
                     }
                 }
                 }
@@ -1537,7 +1535,7 @@ internal fun DayThreadScreen(
         if (essentialReplacement != null) {
             ThreadAlertDialog(
                 onDismissRequest = { mainViewModel.resolveEssentialReplacement(false) },
-                title = { Text("Replace Today’s Essential?") },
+                title = { Text("Replace Essential?") },
                 text = { Text("An Essential task is already assigned for this date. Replacing it moves the previous task to Should Do.") },
                 confirmButton = {
                     HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(true) }) { Text("Replace") }

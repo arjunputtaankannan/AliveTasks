@@ -8,6 +8,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -87,23 +90,45 @@ internal fun PriorityOptions(selected: String, choose: (String) -> Unit) {
 }
 
 @Composable
-internal fun PriorityText(priority: String, historical: Boolean = false) {
-    val label = if (historical && TaskPriority.from(priority) == TaskPriority.Essential) "Essential"
+internal fun PriorityText(priority: String, todayEssential: Boolean = false) {
+    val label = if (todayEssential && TaskPriority.from(priority) == TaskPriority.Essential) "Today’s Essential"
         else taskPriorityText(priority)
     Text(label.uppercase(), color = taskPriorityColor(priority),
         fontFamily = PlexMonoFamily, fontSize = 10.sp, lineHeight = 16.sp)
 }
 
 @Composable
-internal fun EssentialTaskStar(historical: Boolean = false) {
-    Icon(Icons.Outlined.Star, if (historical) "Essential" else "Today’s Essential",
-        tint = taskPriorityColor(TaskPriority.Essential.label), modifier = Modifier.size(14.dp))
+internal fun EssentialTaskStar(todayEssential: Boolean = false, completed: Boolean = false) {
+    EssentialStarGraphic(completed, taskPriorityColor(TaskPriority.Essential.label),
+        if (todayEssential) "Today’s Essential" else "Essential", 14.dp)
+}
+
+@Composable
+private fun EssentialStarGraphic(completed: Boolean, tint: Color, description: String, size: Dp) {
+    Canvas(Modifier.size(size).semantics { contentDescription = description }) {
+        val outer = minOf(this.size.width, this.size.height) * .46f
+        val inner = outer * .46f
+        val centerX = this.size.width / 2f
+        val centerY = this.size.height / 2f
+        val path = Path()
+        repeat(10) { index ->
+            val radius = if (index % 2 == 0) outer else inner
+            val angle = Math.toRadians(-90.0 + index * 36.0)
+            val point = Offset(centerX + radius * kotlin.math.cos(angle).toFloat(),
+                centerY + radius * kotlin.math.sin(angle).toFloat())
+            if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
+        }
+        path.close()
+        if (completed) drawPath(path, tint)
+        else drawPath(path, tint, style = Stroke(width = minOf(this.size.width, this.size.height) * .145f,
+            join = StrokeJoin.Round))
+    }
 }
 
 private val HomePriorityHeight = 32.dp
 
 @Composable
-internal fun HomePriorityDropdown(priority: String, onChange: (String) -> Unit) {
+internal fun HomePriorityDropdown(priority: String, todayEssential: Boolean = false, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -112,7 +137,7 @@ internal fun HomePriorityDropdown(priority: String, onChange: (String) -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            PriorityText(priority)
+            PriorityText(priority, todayEssential = todayEssential)
             Icon(Icons.Outlined.ExpandMore, null, tint = taskPriorityColor(priority), modifier = Modifier.size(14.dp))
         }
         if (expanded) {
@@ -221,13 +246,13 @@ internal fun DoneTrailEntry(
     open: () -> Unit,
     project: () -> Unit,
     notes: () -> Unit,
-    pastDate: Boolean,
+    todayEssential: Boolean = false,
     toggle: () -> Unit
 ) {
     val task = entry.task
-    TrailTaskEntry(task, open, toggle, connectsNext = connectsNext, pastDate = pastDate,
+    TrailTaskEntry(task, open, toggle, connectsNext = connectsNext, todayEssential = todayEssential,
         completionStart = completionStart, completedProgress = completedProgress,
-        priority = { PriorityText(task.priority, historical = pastDate) },
+        priority = { PriorityText(task.priority, todayEssential = todayEssential) },
         schedule = {
             Spacer(Modifier.weight(1f))
             val duration = focusedMinutes?.let { "${it}m focused" } ?: estimate?.let { "${it}m" }
@@ -248,7 +273,7 @@ internal fun PastOpenTaskEntry(
     actions: @Composable () -> Unit
 ) {
     TrailTaskEntry(task, open, toggle, connectsNext = false,
-        priority = { HomePriorityDropdown(task.priority, onPriorityChange) },
+        priority = { HomePriorityDropdown(task.priority, onChange = onPriorityChange) },
         schedule = {
             TrailScheduleLink(scheduleLabel, editSchedule)
         },
@@ -257,7 +282,7 @@ internal fun PastOpenTaskEntry(
 }
 
 @Composable
-private fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit) {
+internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit) {
     Box(
         Modifier.weight(1f).heightIn(min = HomePriorityHeight).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = editSchedule),
@@ -277,7 +302,7 @@ internal fun Modifier.threadItemGlass(): Modifier =
     if (LocalHomeGlass.current) dayHomeGlass(14.dp, Tile, horizontalEdgeHighlights = true).padding(horizontal = 8.dp) else this
 
 @Composable
-private fun TrailTaskEntry(
+internal fun TrailTaskEntry(
     task: Task,
     open: () -> Unit,
     toggle: () -> Unit,
@@ -285,11 +310,14 @@ private fun TrailTaskEntry(
     schedule: @Composable RowScope.() -> Unit,
     focusAction: @Composable () -> Unit = {},
     connectsNext: Boolean,
-    pastDate: Boolean = false,
     focusProgress: Float? = null,
     focusPaused: Boolean = false,
     completionStart: Float? = null,
     completedProgress: Float = 1f,
+    completionAction: @Composable () -> Unit = { TaskCompletionCheckbox(task, onToggle = toggle) },
+    todayEssential: Boolean = false,
+    titleTrailing: @Composable () -> Unit = {},
+    titleEnabled: Boolean = true,
     actions: @Composable () -> Unit
 ) {
     val compact = LocalCompactHome.current
@@ -297,17 +325,18 @@ private fun TrailTaskEntry(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(HomeControlRadius))
-                .appHapticClickable(role = Role.Button, onClick = open)) {
+                .then(if (titleEnabled) Modifier.appHapticClickable(role = Role.Button, onClick = open) else Modifier)) {
                 Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                     fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
             }
+            titleTrailing()
             focusAction()
-            TaskCompletionCheckbox(task, onToggle = toggle)
+            completionAction()
         }
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         TaskRail(taskPriorityColor(task.priority), connectsNext, completed = task.status == "Done",
-            essential = TaskPriority.from(task.priority) == TaskPriority.Essential, historical = pastDate,
+            essential = TaskPriority.from(task.priority) == TaskPriority.Essential, todayEssential = todayEssential,
             focusProgress = focusProgress, focusPaused = focusPaused, completionStart = completionStart,
             completedProgress = completedProgress)
         Column(Modifier.weight(1f).padding(start = if (compact) 8.dp else 12.dp, bottom = if (compact) 4.dp else 8.dp)
@@ -389,12 +418,12 @@ internal fun TaskActionLink(
 }
 
 @Composable
-private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, essential: Boolean, historical: Boolean,
+private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, essential: Boolean, todayEssential: Boolean,
                      focusProgress: Float?, focusPaused: Boolean, completionStart: Float?,
                      completedProgress: Float) {
     val centerY = HomePriorityHeight / 2
     val diameter = 16.dp
-    val starSize = 20.dp
+    val filledStarSize = 20.dp
     val completion = remember(completionStart, completedProgress) { Animatable(completionStart ?: completedProgress) }
     LaunchedEffect(completionStart, completedProgress) {
         if (completionStart != null) completion.animateTo(completedProgress, tween(500))
@@ -432,8 +461,11 @@ private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, ess
             }
         }
         if (essential) {
-            Icon(Icons.Filled.Star, if (historical) "Essential" else "Today’s Essential", tint = tint,
-                modifier = Modifier.padding(top = centerY - starSize / 2).size(starSize))
+            val starSize = if (completed) filledStarSize else diameter
+            Box(Modifier.padding(top = centerY - starSize / 2)) {
+                EssentialStarGraphic(completed, tint,
+                    if (todayEssential) "Today’s Essential" else "Essential", starSize)
+            }
         } else {
             val marker = Modifier.padding(top = centerY - diameter / 2).size(diameter)
             Spacer(if (completed) marker.background(tint, CircleShape)
@@ -470,8 +502,8 @@ internal fun ThreadRow(
         task, open, toggle, connectsNext = connectsNext,
         focusProgress = focusProgress, focusPaused = focusPaused,
         priority = {
-            if (done) PriorityText(task.priority)
-            else HomePriorityDropdown(task.priority, onPriorityChange)
+            if (done) PriorityText(task.priority, todayEssential = essential)
+            else HomePriorityDropdown(task.priority, todayEssential = essential, onChange = onPriorityChange)
         },
         schedule = {
             if (done) Caption(scheduleLabel, Modifier.weight(1f))
@@ -487,6 +519,7 @@ internal fun ThreadRow(
                 }
             }
         },
+        todayEssential = essential,
         actions = {
             if (focusSummary != null) Caption(focusSummary)
             if (!LocalCompactHome.current) TaskLinks(item, hasNote, project, notes, showAddActions = !done)

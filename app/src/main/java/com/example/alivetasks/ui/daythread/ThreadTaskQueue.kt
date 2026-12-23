@@ -43,6 +43,12 @@ internal fun inboxWaitingLabel(createdTime: Long, today: LocalDate): String {
     return if (days == 0L) "Added today" else "${days}d waiting"
 }
 
+internal fun taskTimestampLabel(value: Long, use24HourTime: Boolean): String {
+    val local = Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault())
+    val datePattern = if (local.year == LocalDate.now().year) "MMM d" else "MMM d yyyy"
+    return "${local.format(java.time.format.DateTimeFormatter.ofPattern(datePattern))} · ${local.toLocalTime().formatThreadTime(use24HourTime)}"
+}
+
 @Composable
 internal fun TaskRowScheduleEditor(
     task: Task,
@@ -58,27 +64,24 @@ internal fun TaskRowScheduleEditor(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun QueueScheduleActions(
     today: LocalDate,
     entry: TaskWithRelatedNames,
     visit: (String) -> Unit,
     schedule: (TaskWithRelatedNames, LocalDate) -> Unit,
-    vm: MainViewModel
+    waitingLabel: String? = null,
+    showMoveToday: Boolean = false
 ) {
     val task = entry.task
     val assign = { visit("Assign project/${task.id}") }
-    if (!task.dueStartDate.isNullOrBlank() || !task.dueEndDate.isNullOrBlank()) {
-        if (task.projectId == null) TaskQueueAction("Assign", onClick = assign)
-        return
-    }
-
-    TaskRowScheduleEditor(task, today, vm) { editSchedule ->
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TaskQueueAction("Today", primary = true) { schedule(entry, today) }
-            TaskQueueAction("Choose date", onClick = editSchedule)
-            if (task.projectId == null) TaskQueueAction("Assign", onClick = assign)
+    if (waitingLabel != null || task.projectId == null || showMoveToday) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (waitingLabel != null) Caption(waitingLabel, Modifier.weight(1f))
+            else Spacer(Modifier.weight(1f))
+            if (task.projectId == null) TaskActionLink("Assign project", onClick = assign)
+            if (showMoveToday) TaskActionLink("Move to today", primary = true) { schedule(entry, today) }
         }
     }
 }
@@ -91,19 +94,19 @@ internal fun PastTaskMoveActions(
     plan: DayPlan,
     vm: MainViewModel,
     feedback: (String) -> Unit,
-    chooseDate: () -> Unit
+    chooseDate: () -> Unit,
+    showChooseDate: Boolean = true,
+    leadingLabel: String? = null
 ) {
     val secondaryTint = if (LocalHomeGlass.current && com.example.alivetasks.ui.theme.LocalDarkAppearance.current) {
         Ink.copy(alpha = .74f)
     } else Muted
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TaskActionLink("Choose a date", tint = secondaryTint, onClick = chooseDate)
-        TaskActionLink("Move to Inbox", tint = secondaryTint) {
+    val moveToInbox = {
             vm.setDayThreadSchedule(task.id, null, null, null) { saved ->
                 feedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
             }
         }
-        TaskActionLink("Move to today", primary = true) {
+    val moveToToday = {
             val startDate = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val span = if (startDate != null && endDate != null) {
@@ -116,6 +119,17 @@ internal fun PastTaskMoveActions(
                 feedback(if (saved) "Moved to today" else "Couldn’t move task to today")
             }
         }
+    if (leadingLabel != null) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Caption(leadingLabel, Modifier.weight(1f))
+            TaskActionLink("Move to Inbox", onClick = moveToInbox)
+            TaskActionLink("Move to today", primary = true, onClick = moveToToday)
+        }
+    } else FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (showChooseDate) TaskActionLink("Choose a date", tint = secondaryTint, onClick = chooseDate)
+        TaskActionLink("Move to Inbox", tint = secondaryTint, onClick = moveToInbox)
+        TaskActionLink("Move to today", primary = true, onClick = moveToToday)
     }
 }
 

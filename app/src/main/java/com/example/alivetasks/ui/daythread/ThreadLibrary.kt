@@ -734,7 +734,7 @@ internal fun CollectionTopControls(
 @OptIn(ExperimentalFoundationApi::class)
 private fun LazyListScope.libraryCollectionItems(
     kind: String, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
-    projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, deletedNotes: List<NoteWithRelatedNames>,
+    projects: List<ProjectWithStats>, notes: List<NoteWithRelatedNames>, deletedNotes: List<NoteWithRelatedNames>, plan: DayPlan,
     filters: CollectionFilter, visit: (String) -> Unit, back: () -> Unit,
     complete: (TaskWithRelatedNames) -> Unit,
     selection: CollectionSelection,
@@ -745,7 +745,8 @@ private fun LazyListScope.libraryCollectionItems(
     vm: MainViewModel,
     onChanged: () -> Unit,
     pinnedBackground: @Composable () -> Modifier,
-    schedule: (TaskWithRelatedNames, LocalDate) -> Unit
+    schedule: (TaskWithRelatedNames, LocalDate) -> Unit,
+    focusedMinutes: (String) -> Int?
 ) {
     val taskMatches = if (kind == "All tasks") {
         val source = if (filters.selection == "Archived") deletedTasks else tasks
@@ -763,6 +764,10 @@ private fun LazyListScope.libraryCollectionItems(
                 (noteFilter == null || (entry.task.id in linkedIds) == (noteFilter != "without"))
         }.sortedWith(sort)
     } else emptyList()
+    val todayEssentialId = if (filters.selection == "Today") tasks.firstOrNull { entry ->
+        entry.task.isScheduledOn(today.toString()) &&
+            TaskPriority.from(entry.task.priority) == TaskPriority.Essential
+    }?.task?.id else null
     val projectMatches = if (kind == "Projects") projects.filter { entry ->
         (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
             (filters.date.isEmpty() || entry.project.endDate == filters.date) &&
@@ -891,11 +896,13 @@ private fun LazyListScope.libraryCollectionItems(
                     .entries.sortedBy { (status, _) -> status == "Done" }
                     .map { (status, entries) -> TaskSection(status, status, entries) }
                 TaskGroup.None -> {
-                    val (done, open) = matches.partition { it.task.status == "Done" }
-                    listOf(
-                        TaskSection("open", null, open),
-                        TaskSection("done", "Completed".takeIf { filters.selection in setOf("All", "Today") }, done)
-                    )
+                    if (filters.selection == "Today") listOf(TaskSection("today", null, matches)) else {
+                        val (done, open) = matches.partition { it.task.status == "Done" }
+                        listOf(
+                            TaskSection("open", null, open),
+                            TaskSection("done", "Completed".takeIf { filters.selection == "All" }, done)
+                        )
+                    }
                 }
             }
             groups.filter { it.entries.isNotEmpty() }.forEach { section ->
@@ -908,13 +915,19 @@ private fun LazyListScope.libraryCollectionItems(
                             else -> null
                         }
                         val isDone = entry.task.status == "Done"
-                        val showScheduleActions = !isDone && filters.selection in setOf("All", "Inbox", "Due")
+                        val showScheduleActions = !isDone && filters.selection in setOf("All", "Inbox")
                         LibraryTaskRow(entry, isDone = isDone, open = { visit("Task/${entry.task.id}") },
                             focus = { visit("Energy/${entry.task.id}") }, complete = { complete(entry) },
-                            today = today, vm = vm, selection = selection,
+                            today = today, plan = plan, vm = vm, selection = selection,
+                            todayEssential = entry.task.id == todayEssentialId,
+                            overdue = filters.selection == "Due",
+                            selectionName = filters.selection,
                             queueStatus = queueStatus,
+                            focusedMinutes = focusedMinutes(entry.task.id),
                             scheduleActions = if (showScheduleActions) {
-                                { QueueScheduleActions(today, entry, visit, schedule, vm) }
+                                { QueueScheduleActions(today, entry, visit, schedule,
+                                    waitingLabel = queueStatus.takeIf { filters.selection == "Inbox" },
+                                    showMoveToday = filters.selection == "Inbox") }
                             } else null
                         )
                     }
@@ -1428,7 +1441,7 @@ internal fun Task.isOverdueOn(date: String): Boolean =
 private fun overdueAgeLabel(entry: TaskWithRelatedNames, today: LocalDate): String {
     val task = entry.task
     val due = runCatching { LocalDate.parse(task.dueEndDate ?: task.dueStartDate) }.getOrNull()
-    return due?.let { "${java.time.temporal.ChronoUnit.DAYS.between(it, today)}d overdue" } ?: "Overdue"
+    return due?.let { "${java.time.temporal.ChronoUnit.DAYS.between(it, today)}d due" } ?: "Due"
 }
 
 private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter, today: String): Boolean {
@@ -1447,15 +1460,76 @@ private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter, t
 
 @Composable
 private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: () -> Unit, focus: () -> Unit, complete: () -> Unit,
-    today: LocalDate, vm: MainViewModel, selection: CollectionSelection,
-    queueStatus: String? = null, scheduleActions: (@Composable () -> Unit)? = null
+    today: LocalDate, plan: DayPlan, vm: MainViewModel, selection: CollectionSelection,
+    todayEssential: Boolean,
+    overdue: Boolean,
+    selectionName: String,
+    queueStatus: String? = null,
+    focusedMinutes: Int? = null,
+    scheduleActions: (@Composable () -> Unit)? = null
 ) {
     val task = item.task
     val archived = task.deletedAt != null
     val schedule = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
+    val completedAt = task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 }
     val hasDate = !task.dueStartDate.isNullOrBlank() || !task.dueEndDate.isNullOrBlank()
 
     val glass = LocalHomeGlass.current
+    val feedback = LocalThreadFeedback.current
+    if (!selection.active) {
+        TrailTaskEntry(
+            task = task,
+            open = { if (selectionName != "Done") open() },
+            toggle = complete,
+            connectsNext = false,
+            priority = { PriorityText(task.priority, todayEssential = todayEssential) },
+            schedule = {
+                if (archived && task.deletedAt != null) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        Caption("Archived ${collectionTimestamp(task.deletedAt)}")
+                    }
+                } else if (isDone && completedAt != null) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                        val details = listOf(collectionTimestamp(completedAt), focusedMinutes?.let { "$it m focused" })
+                            .filterNotNull().joinToString(" · ")
+                        Caption(details)
+                    }
+                } else if (schedule != null && !archived && !isDone) {
+                    TaskRowScheduleEditor(task, today, vm) { edit -> TrailScheduleLink(schedule, edit) }
+                } else if (!archived && !isDone && schedule == null && selectionName in setOf("All", "Inbox", "Open")) {
+                    TaskRowScheduleEditor(task, today, vm) { edit -> TrailScheduleLink("Choose a date", edit) }
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+            },
+            focusAction = {
+                if (!isDone && !archived) TaskFocusButton(iconOnly = true, focus = focus)
+            },
+            completionAction = {
+                if (archived) {
+                    Box(
+                        Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                            .appHapticClickable(role = Role.Button, onClick = open),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
+                    }
+                } else if (selectionName == "Done") TaskCheckboxMark(true)
+                else TaskCompletionCheckbox(task, onToggle = complete)
+            },
+            titleEnabled = selectionName != "Done",
+            actions = {
+                if (!archived && !isDone && overdue) {
+                    TaskRowScheduleEditor(task, today, vm) { edit ->
+                        PastTaskMoveActions(task, today, plan, vm, feedback, edit,
+                            showChooseDate = false, leadingLabel = queueStatus)
+                    }
+                } else if (scheduleActions != null) scheduleActions()
+                if (focusedMinutes != null) Caption("${focusedMinutes}m focused")
+            }
+        )
+        return
+    }
     Column(
         Modifier.fillMaxWidth().threadItemGlass()
             .then(if (selection.active) Modifier.collectionItemClick(task.id, selection, open = open) else Modifier)
@@ -1467,9 +1541,20 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                PriorityText(task.priority)
-                if (queueStatus != null) {
-                    Text(queueStatus, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    PriorityText(task.priority)
+                    if (TaskPriority.from(task.priority) == TaskPriority.Essential) {
+                        EssentialTaskStar(todayEssential = todayEssential, completed = isDone)
+                    }
+                }
+                val rowTimestamp = when {
+                    archived && task.deletedAt != null -> "Archived ${collectionTimestamp(task.deletedAt)}"
+                    isDone && completedAt != null -> listOf(collectionTimestamp(completedAt), focusedMinutes?.let { "$it m focused" })
+                        .filterNotNull().joinToString(" · ")
+                    else -> null
+                }
+                if (rowTimestamp != null) {
+                    Text(rowTimestamp, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -1480,6 +1565,8 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 }
                 if (selection.active) TaskCheckboxMark(task.id in selection.ids)
             }
+            if (selectionName == "Inbox" && queueStatus != null) Caption(queueStatus)
+            if (focusedMinutes != null) Caption("${focusedMinutes}m focused")
         }
         if (selection.active && schedule != null) BodyCaption(schedule, Modifier.padding(bottom = 8.dp))
         if (!selection.active) BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -2018,7 +2105,7 @@ private fun TaskDetailScreen(
                 if (archived || task.status == "Done") {
                     val scheduledEnd = task.dueEndDate ?: task.dueStartDate
                     val historical = task.status == "Done" && scheduledEnd?.let { it < today.toString() } == true
-                    PriorityText(task.priority, historical)
+                    PriorityText(task.priority)
                 }
                 else HomePriorityDropdown(task.priority) { priority ->
                     vm.setTaskPriority(task.id, priority) { saved ->
@@ -2033,7 +2120,7 @@ private fun TaskDetailScreen(
                     Text(description, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
-            if (isEssential) BodyCaption("Today’s essential")
+            if (isEssential) BodyCaption("Today’s Essential")
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -2338,6 +2425,14 @@ private fun shortTimestamp(value: Long): String = runCatching {
     java.time.Instant.ofEpochMilli(value).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d"))
 }.getOrDefault("")
 
+@Composable
+private fun collectionTimestamp(value: Long): String = runCatching {
+    val local = java.time.Instant.ofEpochMilli(value).atZone(java.time.ZoneId.systemDefault())
+    val now = LocalDate.now()
+    val datePattern = if (local.toLocalDate().year == now.year) "MMM d" else "MMM d yyyy"
+    "${local.format(DateTimeFormatter.ofPattern(datePattern))} · ${local.toLocalTime().formatThreadTime(LocalUse24HourTime.current)}"
+}.getOrDefault("")
+
 internal fun Note.links(): Set<String> = buildSet {
     taskId?.let(::add)
     runCatching { JSONArray(taskIdsJson ?: "[]") }.getOrNull()?.let { ids ->
@@ -2449,7 +2544,8 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, hasFloatingNav: Boolean,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
-    onCollectionChanged: () -> Unit, pinnedBackground: @Composable () -> Modifier) {
+    onCollectionChanged: () -> Unit, pinnedBackground: @Composable () -> Modifier,
+    focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (kind) {
         "Library" -> {
@@ -2482,15 +2578,18 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
         }
         "All tasks", "Projects", "Notes" -> {
             libraryCollectionItems(
-                kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, filters, visit, back,
-                complete, collectionSelection, applySelection, hasFloatingNav, LocalDate.now(), collapseTaskGroupsByDefault, vm, onCollectionChanged, pinnedBackground
-            ) { entry, date ->
+                kind, tasks, deletedTasks, projects, notes.notes, deletedNotes, plan, filters, visit, back,
+                complete, collectionSelection, applySelection, hasFloatingNav, LocalDate.now(), collapseTaskGroupsByDefault,
+                vm, onCollectionChanged, pinnedBackground,
+                schedule = { entry, date ->
                 val task = entry.task
                 val duration = runCatching {
                     java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate))
                 }.getOrNull()
                 vm.rescheduleTask(task.id, date.toString(), duration?.let { date.plusDays(it).toString() })
-            }
+                },
+                focusedMinutes = focusedMinutes
+            )
         }
         "Schedule" -> if (task != null) item {
             val openDatePicker = LocalThemedDatePicker.current

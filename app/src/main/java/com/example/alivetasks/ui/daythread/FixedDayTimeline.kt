@@ -160,7 +160,8 @@ internal fun FixedDayTimeline(
                     val task = entry.task
                     key(task.id) {
                         val content: @Composable () -> Unit = {
-                            AllDayCalendarTask(task, focusStatus(task), pastDate = !canPlan, open = { onOpen(task) })
+                            AllDayCalendarTask(task, focusStatus(task), pastDate = !canPlan,
+                                todayEssential = day == LocalDate.now(), open = { onOpen(task) })
                         }
                         if (canPlan && task.status != "Done") {
                             DraggableDayTask(task, drag, anytime = true, drop = onDrop,
@@ -228,6 +229,7 @@ internal fun FixedDayTimeline(
                     val content: @Composable () -> Unit = {
                         CalendarTaskBlock(
                             task, event.range, blockHeight, focusStatus(task), pastDate = !canPlan,
+                            todayEssential = day == LocalDate.now(),
                             open = {
                                 if (drag.active?.id != task.id && resizingTask?.id != task.id) onOpen(task)
                             }
@@ -307,7 +309,7 @@ internal fun FixedDayTimeline(
 }
 
 @Composable
-private fun AllDayCalendarTask(task: Task, focusStatus: String?, pastDate: Boolean, open: () -> Unit) {
+private fun AllDayCalendarTask(task: Task, focusStatus: String?, pastDate: Boolean, todayEssential: Boolean, open: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     Row(
         Modifier.fillMaxWidth().heightIn(min = CalendarTouchMinimum)
@@ -318,14 +320,15 @@ private fun AllDayCalendarTask(task: Task, focusStatus: String?, pastDate: Boole
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ItemIconTitle(task.emoji, Modifier.weight(1f)) {
-            CalendarTaskTitle(task, 13.sp, pastDate, maxLines = 2)
+            CalendarTaskTitle(task, 13.sp, pastDate, maxLines = 2, todayEssential = todayEssential)
         }
         if (focusStatus != null) Text(focusStatus, color = Accent, fontSize = 10.sp)
     }
 }
 
 @Composable
-private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focusStatus: String?, pastDate: Boolean, open: () -> Unit) {
+private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focusStatus: String?, pastDate: Boolean,
+    todayEssential: Boolean, open: () -> Unit) {
     val tint = taskPriorityColor(task.priority)
     val compact = blockHeight < 40.dp
     val label = rangeLabel(range)
@@ -342,13 +345,13 @@ private fun CalendarTaskBlock(task: Task, range: IntRange, blockHeight: Dp, focu
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (compact) {
-                Box(Modifier.weight(1f)) { CalendarTaskTitle(task, 12.sp, pastDate) }
+                Box(Modifier.weight(1f)) { CalendarTaskTitle(task, 12.sp, pastDate, todayEssential = todayEssential) }
                 Text(focusStatus ?: rangeTime(range),
                     Modifier.weight(0.85f, fill = false), color = if (focusStatus == null) Muted else Accent,
                     fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                    CalendarTaskTitle(task, 13.sp, pastDate)
+                    CalendarTaskTitle(task, 13.sp, pastDate, todayEssential = todayEssential)
                     Text(listOfNotNull(label, focusStatus).joinToString(" · "),
                         color = if (focusStatus == null) Muted else Accent, fontSize = 10.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -364,12 +367,15 @@ private fun Modifier.calendarTaskState(task: Task, focusStatus: String?): Modifi
 }
 
 @Composable
-private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, pastDate: Boolean, maxLines: Int = 1) {
+private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, pastDate: Boolean, maxLines: Int = 1,
+    todayEssential: Boolean = false) {
     val done = task.status == "Done"
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val strikeColor = Muted.copy(alpha = 0.45f)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (TaskPriority.from(task.priority) == TaskPriority.Essential) EssentialTaskStar(pastDate)
+        if (TaskPriority.from(task.priority) == TaskPriority.Essential) {
+            EssentialTaskStar(todayEssential = todayEssential, completed = task.status == "Done")
+        }
         Text(
             task.taskName,
             modifier = if (done) Modifier.drawWithContent {

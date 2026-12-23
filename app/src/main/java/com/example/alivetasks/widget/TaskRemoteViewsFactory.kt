@@ -145,25 +145,33 @@ class TaskRemoteViewsFactory(
         val item = row.item
         val task = item.task
         val isDone = task.status == "Done"
+        val priority = com.example.alivetasks.data.model.TaskPriority.from(task.priority)
+        val light = Color.luminance(appearance.title) < 0.5f
+        val priorityColor = if (light) priority.lightColor else priority.darkColor
 
-        val titleText = if (!detailed && item.projectName != null) {
+        val baseTitle = if (!detailed && item.projectName != null) {
             "${task.taskName}  •  ${item.projectName}"
         } else {
             task.taskName
         }
-
-        rv.setTextViewText(R.id.task_title, titleText)
+        rv.setTextViewText(R.id.task_title, baseTitle)
+        val essential = priority == com.example.alivetasks.data.model.TaskPriority.Essential
+        if (essential) {
+            rv.setImageViewResource(R.id.task_priority_star,
+                if (isDone) R.drawable.ic_task_star_filled else R.drawable.ic_task_star_outline)
+            rv.setInt(R.id.task_priority_star, "setColorFilter", priorityColor)
+            rv.setViewVisibility(R.id.task_priority_star, View.VISIBLE)
+        } else {
+            rv.setViewVisibility(R.id.task_priority_star, View.GONE)
+        }
 
         if (detailed) {
-            val priority = com.example.alivetasks.data.model.TaskPriority.from(task.priority)
             val priorityLabel = priority.label
             val metadata = listOfNotNull(
                 priorityLabel,
                 row.noteTitle?.let { "Note: $it" },
                 item.projectName?.takeIf(String::isNotBlank)
             ).joinToString(" · ")
-            val light = Color.luminance(appearance.title) < 0.5f
-            val priorityColor = if (light) priority.lightColor else priority.darkColor
             val details = SpannableString(metadata)
             if (!isDone) {
                 details.setSpan(ForegroundColorSpan(priorityColor), 0, priorityLabel.length,
