@@ -12,7 +12,9 @@ import com.example.alivetasks.ui.vault.*
 import com.example.alivetasks.ui.common.*
 import android.content.SharedPreferences
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyListScope
@@ -268,8 +270,19 @@ internal fun HomeQuote(quote: DayQuote) {
 
 @Composable
 private fun QuoteAction(label: String, action: () -> Unit) {
-    FActionButton(label, Modifier.widthIn(min = 88.dp), primary = false, action = action)
+    val destructive = label == "Remove" || label.startsWith("Delete")
+    TextButton(onClick = action, modifier = Modifier.heightIn(min = 40.dp)) {
+        Text(label, color = if (destructive) RailRed else Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
+    }
 }
+
+private data class QuoteEditorRequest(
+    val heading: String,
+    val initialText: String,
+    val initialAuthor: String? = null,
+    val standalone: Boolean = false,
+    val save: (String, String) -> Unit
+)
 
 @Composable
 private fun QuoteEditor(
@@ -281,14 +294,48 @@ private fun QuoteEditor(
 ) {
     var text by rememberSaveable(initialText) { mutableStateOf(initialText) }
     var author by rememberSaveable(initialAuthor) { mutableStateOf(initialAuthor.orEmpty()) }
-    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Caption(if (standalone) "YOUR QUOTE" else if (initialAuthor == null) "BOOK QUOTE" else "BOOK DETAILS")
         OutlinedTextField(text, { text = it }, label = { Text(if (initialAuthor == null || standalone) "Quote" else "Book title") },
-            modifier = Modifier.fillMaxWidth(), minLines = if (initialAuthor == null || standalone) 2 else 1)
+            modifier = Modifier.fillMaxWidth(), minLines = if (initialAuthor == null || standalone) 3 else 1,
+            shape = RoundedCornerShape(HomeControlRadius),
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink,
+                focusedBorderColor = Accent, unfocusedBorderColor = Muted.copy(alpha = .55f), cursorColor = Accent,
+                focusedLabelColor = Accent, unfocusedLabelColor = Muted))
         if (initialAuthor != null) OutlinedTextField(author, { author = it }, label = { Text(if (standalone) "Source (optional)" else "Author") },
-            modifier = Modifier.fillMaxWidth(), singleLine = true)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
-            TextButton(enabled = text.isNotBlank(), onClick = { onSave(text, author) }) { Text("Save") }
+            modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(HomeControlRadius),
+            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink,
+                focusedBorderColor = Accent, unfocusedBorderColor = Muted.copy(alpha = .55f), cursorColor = Accent,
+                focusedLabelColor = Accent, unfocusedLabelColor = Muted))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            FActionButton("Cancel", primary = false, action = onCancel)
+            FActionButton("Save", primary = true, action = { if (text.isNotBlank()) onSave(text, author) })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuoteEditorSheet(request: QuoteEditorRequest, dismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Paper,
+        contentColor = Ink,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Muted.copy(alpha = .55f)) }
+    ) {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DayThreadHeading(request.heading)
+            BodyCaption("Keep the words you want to return to.")
+            ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+                QuoteEditor(request.initialText, request.initialAuthor, dismiss,
+                    standalone = request.standalone) { text, author ->
+                    request.save(text, author)
+                    dismiss()
+                }
+            }
         }
     }
 }
@@ -297,6 +344,7 @@ private fun QuoteEditor(
 internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Composable () -> Unit) {
     // A fresh list outside the drawer layer gives Quotes its own draw on entry.
     val scroll = remember { LazyListState() }
+    var editor by remember { mutableStateOf<QuoteEditorRequest?>(null) }
     Box(Modifier.fillMaxSize()) {
         background()
         LazyColumn(
@@ -305,12 +353,13 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
             contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            quoteLibrary(quotes, back)
+            quoteLibrary(quotes, back) { editor = it }
         }
+        editor?.let { request -> QuoteEditorSheet(request) { editor = null } }
     }
 }
 
-private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
+private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit, edit: (QuoteEditorRequest) -> Unit) {
     item(key = "quotes-header") {
         ThemedBackButton("← SETTINGS", back)
         DayThreadHeading("Quotes")
@@ -319,9 +368,6 @@ private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
     item(key = "book-quotes-heading") { Caption("BOOKS") }
     items(quotes.books, key = { "book-${it.id}" }) { b ->
         var expanded by rememberSaveable { mutableStateOf(false) }
-        var editingBook by rememberSaveable { mutableStateOf(false) }
-        var addingLine by rememberSaveable { mutableStateOf(false) }
-        var editingLine by rememberSaveable { mutableStateOf<String?>(null) }
         var confirmDelete by rememberSaveable { mutableStateOf(false) }
         ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
             Column(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -340,11 +386,8 @@ private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
                 }
                 if (expanded) {
                     HorizontalDivider(color = Ink.copy(alpha = .12f))
-                    if (editingBook) QuoteEditor(b.title, b.author, { editingBook = false }) { title, author ->
-                        quotes.saveBook(b.id, title, author)
-                        editingBook = false
-                    } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuoteAction("Edit book") { editingBook = true }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                        QuoteAction("Edit book") { edit(QuoteEditorRequest("Edit book", b.title, b.author) { title, author -> quotes.saveBook(b.id, title, author) }) }
                         QuoteAction("Delete book") { confirmDelete = true }
                     }
                     if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
@@ -354,55 +397,33 @@ private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
                         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
                     b.lines.forEach { line ->
                         HorizontalDivider(color = Ink.copy(alpha = .12f))
-                        if (editingLine == line.id) QuoteEditor(line.text, onCancel = { editingLine = null }) { text, _ ->
-                            quotes.saveLine(b.id, line.id, text)
-                            editingLine = null
-                        } else {
-                            DailyQuoteText(b.display(line), Modifier.padding(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                QuoteAction("Edit") { editingLine = line.id }
-                                QuoteAction("Remove") { quotes.removeLine(b.id, line.id) }
-                            }
+                        DailyQuoteText(b.display(line), Modifier.padding(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                            QuoteAction("Edit") { edit(QuoteEditorRequest("Edit quote", line.text) { text, _ -> quotes.saveLine(b.id, line.id, text) }) }
+                            QuoteAction("Remove") { quotes.removeLine(b.id, line.id) }
                         }
                     }
-                    if (addingLine) QuoteEditor("", onCancel = { addingLine = false }) { text, _ ->
-                        quotes.saveLine(b.id, null, text)
-                        addingLine = false
-                    } else FPrimaryButton("Add quote") { addingLine = true }
+                    FPrimaryButton("Add quote") { edit(QuoteEditorRequest("Add quote", "") { text, _ -> quotes.saveLine(b.id, null, text) }) }
                 }
             }
         }
     }
     item(key = "add-book") {
-        var adding by rememberSaveable { mutableStateOf(false) }
-        if (adding) QuoteEditor("", "", { adding = false }) { title, author ->
-            quotes.saveBook(null, title, author)
-            adding = false
-        } else FPrimaryButton("Add book") { adding = true }
+        FPrimaryButton("Add book") { edit(QuoteEditorRequest("Add a book", "", "") { title, author -> quotes.saveBook(null, title, author) }) }
     }
     item(key = "custom-quotes-heading") { Caption("MY QUOTES", Modifier.padding(top = 8.dp)) }
     items(quotes.entries, key = { it.id }) { q ->
-        var editing by rememberSaveable { mutableStateOf(false) }
         ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
             Column(Modifier.fillMaxWidth().padding(8.dp)) {
-                if (editing) QuoteEditor(q.text, q.source, { editing = false }, standalone = true) { text, author ->
-                    quotes.editEntry(q.id, text, author)
-                    editing = false
-                } else {
-                    DailyQuoteText(q, Modifier.padding(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuoteAction("Edit") { editing = true }
-                        QuoteAction("Remove") { quotes.remove(q.id) }
-                    }
+                DailyQuoteText(q, Modifier.padding(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+                    QuoteAction("Edit") { edit(QuoteEditorRequest("Edit quote", q.text, q.source, standalone = true) { text, author -> quotes.editEntry(q.id, text, author) }) }
+                    QuoteAction("Remove") { quotes.remove(q.id) }
                 }
             }
         }
     }
     item(key = "add-custom-quote") {
-        var adding by rememberSaveable { mutableStateOf(false) }
-        if (adding) QuoteEditor("", "", { adding = false }, standalone = true) { text, author ->
-            quotes.add(text, author)
-            adding = false
-        } else FPrimaryButton("Add standalone quote") { adding = true }
+        FPrimaryButton("Add standalone quote") { edit(QuoteEditorRequest("Add a quote", "", "", standalone = true) { text, author -> quotes.add(text, author) }) }
     }
 }
