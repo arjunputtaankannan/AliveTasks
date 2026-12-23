@@ -27,6 +27,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -83,6 +84,8 @@ internal fun isFloatingNavRoute(route: String) = when (route) {
     else -> false
 }
 
+internal data class FloatingQuickAddAction(val id: String, val label: String, val icon: ImageVector)
+
 @Composable
 internal fun FloatingQuickAdd(
     expanded: Boolean,
@@ -96,7 +99,9 @@ internal fun FloatingQuickAdd(
     resultsScroll: LazyListState,
     notesLoaded: Boolean,
     onSearchResult: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    quickActions: List<FloatingQuickAddAction>? = null,
+    onQuickAction: (String) -> Unit = {}
 ) {
     val searching = query != null
     val term = query.orEmpty()
@@ -113,7 +118,10 @@ internal fun FloatingQuickAdd(
     val progress by animateFloatAsState(
         if (expanded) 1f else 0f, tween(if (expanded) 280 else 220), label = "Quick add menu"
     )
-    val actions = remember(showHabits) { Capture.entries.filter { showHabits || it != Capture.HABIT } }
+    val actions = remember(showHabits, quickActions) {
+        if (quickActions == null) Capture.entries.filter { showHabits || it != Capture.HABIT } else emptyList()
+    }
+    val actionCount = quickActions?.size ?: actions.size
     val matches = if (expanded && searching) searchMatches(term) else emptyList()
     Box(modifier) {
         if (expanded) {
@@ -129,7 +137,7 @@ internal fun FloatingQuickAdd(
             val panelWidth = maxWidth.coerceAtMost(480.dp)
             val panelLimit = (maxHeight * 0.78f).coerceAtLeast(HomePlusSize)
             val rowSpace = when {
-                !searching -> actions.size * 48
+                !searching -> actionCount * 48
                 term.isBlank() -> 0
                 else -> matches.size.coerceIn(1, 5) * 56
             }
@@ -162,7 +170,14 @@ internal fun FloatingQuickAdd(
                                 } else {
                                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                                         .padding(top = 8.dp)) {
-                                        actions.forEach { action ->
+                                        if (quickActions != null) {
+                                            quickActions.forEach { action ->
+                                                QuickAddRow(action.label, action.icon) {
+                                                    close()
+                                                    onQuickAction(action.id)
+                                                }
+                                            }
+                                        } else actions.forEach { action ->
                                             val icon = when (action) {
                                                 Capture.TASK -> ModernIcons.RoundedTasks
                                                 Capture.NOTE -> ModernIcons.RoundedChat

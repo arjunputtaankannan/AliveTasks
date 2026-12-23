@@ -48,7 +48,7 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
-internal fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: () -> Unit) {
+internal fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
     var wallpaperError by remember { mutableStateOf(false) }
@@ -76,20 +76,6 @@ internal fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LibraryBack("← DAY THREAD", back)
             DayThreadHeading("Settings")
-        }
-        ThreadGlassPanel(18.dp, horizontalEdgeHighlights = true) {
-            Row(
-                Modifier.settingsRowClick(openQuotes).padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.Outlined.FormatQuote, null, tint = Accent)
-                Column(Modifier.weight(1f)) {
-                    Text("Quotes", color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
-                    BodyCaption("Manage books and quotes for Home")
-                }
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Muted)
-            }
         }
         val appearance by vm.themePreference.collectAsStateWithLifecycle()
         val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value

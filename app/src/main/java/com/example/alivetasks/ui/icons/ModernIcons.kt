@@ -273,6 +273,71 @@ object ModernIcons {
         }.build()
     }
 
+    /** Rounded open book, drawn with the same quiet outlined weight as the app icons. */
+    val RoundedBook: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RoundedBook",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 6.8f)
+                curveTo(9.8f, 4.9f, 6.7f, 4.5f, 3.8f, 5.5f)
+                curveTo(3.3f, 5.7f, 3f, 6.2f, 3f, 6.7f)
+                lineTo(3f, 18.1f)
+                curveTo(3f, 18.9f, 3.8f, 19.5f, 4.6f, 19.2f)
+                curveTo(7.2f, 18.3f, 10f, 18.7f, 12f, 20.5f)
+                curveTo(14f, 18.7f, 16.8f, 18.3f, 19.4f, 19.2f)
+                curveTo(20.2f, 19.5f, 21f, 18.9f, 21f, 18.1f)
+                lineTo(21f, 6.7f)
+                curveTo(21f, 6.2f, 20.7f, 5.7f, 20.2f, 5.5f)
+                curveTo(17.3f, 4.5f, 14.2f, 4.9f, 12f, 6.8f)
+                close()
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 6.8f)
+                lineTo(12f, 20.5f)
+            }
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round) {
+                moveTo(6f, 9f); curveTo(7.7f, 8.7f, 9.2f, 9f, 10.3f, 9.7f)
+                moveTo(6f, 12f); curveTo(7.7f, 11.7f, 9.2f, 12f, 10.3f, 12.7f)
+                moveTo(14f, 9.7f); curveTo(15.3f, 9f, 16.7f, 8.7f, 18f, 9f)
+                moveTo(14f, 12.7f); curveTo(15.3f, 12f, 16.7f, 11.7f, 18f, 12f)
+            }
+        }.build()
+    }
+
+    /** Pair of expressive opening quotation marks, matched to the rounded task icons. */
+    val RoundedQuote: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "RoundedQuote",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(10f, 5f)
+                curveTo(6.3f, 6.6f, 4.5f, 9.2f, 4.5f, 13.2f)
+                lineTo(9.3f, 13.2f)
+                lineTo(9.3f, 9.3f)
+                lineTo(6.9f, 9.3f)
+                curveTo(7.4f, 7.7f, 8.4f, 6.4f, 10f, 5f)
+                moveTo(19.5f, 5f)
+                curveTo(15.8f, 6.6f, 14f, 9.2f, 14f, 13.2f)
+                lineTo(18.8f, 13.2f)
+                lineTo(18.8f, 9.3f)
+                lineTo(16.4f, 9.3f)
+                curveTo(16.9f, 7.7f, 17.9f, 6.4f, 19.5f, 5f)
+            }
+        }.build()
+    }
+
     /**
      * Modern 3 Horizontal Lines (Hamburger/More menu - matches icon #5 in reference photo!)
      */

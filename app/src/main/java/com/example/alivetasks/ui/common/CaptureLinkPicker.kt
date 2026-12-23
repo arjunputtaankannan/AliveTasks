@@ -32,6 +32,7 @@ import com.example.alivetasks.ui.icons.ModernIcons
 internal enum class CaptureLink(val label: String, val plural: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     TASK("task", "tasks", ModernIcons.RoundedTasks),
     PROJECT("project", "projects", ModernIcons.RoundedFolder),
+    BOOK("book", "books", ModernIcons.RoundedBook),
     NOTE("note", "notes", ModernIcons.RoundedChat)
 }
 

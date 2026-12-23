@@ -203,6 +203,7 @@ internal fun LibraryDrawerContent(
                 if (habitCount != null) LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
                 LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
                 LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
+                LibraryCollectionRow("Quotes", null, "Manage books and quotes", ModernIcons.RoundedQuote, compact = true) { open("Quotes") }
                 Spacer(Modifier.height(4.dp))
                 if (androidx.compose.ui.platform.LocalContext.current
                         .getSharedPreferences("vault_display", android.content.Context.MODE_PRIVATE)

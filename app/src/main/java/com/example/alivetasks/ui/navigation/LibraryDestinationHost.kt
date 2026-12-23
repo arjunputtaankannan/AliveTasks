@@ -62,7 +62,7 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 }
             }
         }
-        "Settings" -> item { AppSettingsScreen(vm, back) { visit("Quotes") } }
+        "Settings" -> item { AppSettingsScreen(vm, back) }
         "Habits" -> item {
             val backLabel = if (previousRoute == "Library") "← LIBRARY" else "← DAY THREAD"
             HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, backLabel, back, id.ifEmpty { null })
