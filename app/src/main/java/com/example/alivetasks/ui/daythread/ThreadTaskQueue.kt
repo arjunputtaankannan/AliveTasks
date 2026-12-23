@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.util.parseLocalDateOrNull
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.ArrowOutward
@@ -44,9 +46,7 @@ internal fun inboxWaitingLabel(createdTime: Long, today: LocalDate): String {
 }
 
 internal fun taskTimestampLabel(value: Long, use24HourTime: Boolean): String {
-    val local = Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault())
-    val datePattern = if (local.year == LocalDate.now().year) "MMM d" else "MMM d yyyy"
-    return "${local.format(java.time.format.DateTimeFormatter.ofPattern(datePattern))} · ${local.toLocalTime().formatThreadTime(use24HourTime)}"
+    return formatThreadTimestamp(value, use24HourTime, TimestampStyle.CONTEXTUAL_DATE_TIME)
 }
 
 @Composable
@@ -107,8 +107,8 @@ internal fun PastTaskMoveActions(
             }
         }
     val moveToToday = {
-            val startDate = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            val endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val startDate = task.dueStartDate.parseLocalDateOrNull()
+            val endDate = task.dueEndDate.parseLocalDateOrNull()
             val span = if (startDate != null && endDate != null) {
                 java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate).coerceAtLeast(0)
             } else 0

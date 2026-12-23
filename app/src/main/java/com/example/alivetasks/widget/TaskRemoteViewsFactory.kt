@@ -1,5 +1,7 @@
 package com.example.alivetasks.widget
 
+import com.example.alivetasks.util.parseLocalDateOrNull
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -109,7 +111,7 @@ class TaskRemoteViewsFactory(
     }
 
     private fun parseDate(value: String?): LocalDate? =
-        value?.takeIf(String::isNotBlank)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        value.parseLocalDateOrNull()
 
     private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
         today -> "Today"

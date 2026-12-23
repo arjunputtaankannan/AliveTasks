@@ -55,16 +55,9 @@ object RecurrenceHelper {
         rule: String?
     ): Pair<String, String?> {
         val today = LocalDate.now()
-        val baseDate = if (!currentStartDate.isNullOrBlank()) {
-            try {
-                val parsed = LocalDate.parse(currentStartDate)
-                if (parsed.isBefore(today)) today else parsed
-            } catch (_: Exception) {
-                today
-            }
-        } else {
-            today
-        }
+        val baseDate = currentStartDate.parseLocalDateOrNull()
+            ?.let { parsed -> if (parsed.isBefore(today)) today else parsed }
+            ?: today
 
         val nextStart = when (rule) {
             DAILY -> baseDate.plusDays(1)
@@ -85,22 +78,11 @@ object RecurrenceHelper {
         val nextStartStr = nextStart.format(DateTimeFormatter.ISO_LOCAL_DATE)
 
         // Calculate next end date preserving multi-day difference if end date exists
-        val nextEndStr = if (!currentStartDate.isNullOrBlank() && !currentEndDate.isNullOrBlank()) {
-            try {
-                val startParsed = LocalDate.parse(currentStartDate)
-                val endParsed = LocalDate.parse(currentEndDate)
-                val durationDays = ChronoUnit.DAYS.between(startParsed, endParsed)
-                if (durationDays > 0) {
-                    nextStart.plusDays(durationDays).format(DateTimeFormatter.ISO_LOCAL_DATE)
-                } else {
-                    null
-                }
-            } catch (_: Exception) {
-                null
-            }
-        } else {
-            null
-        }
+        val durationDays = currentStartDate.parseLocalDateOrNull()
+            ?.let { start -> currentEndDate.parseLocalDateOrNull()?.let { end -> ChronoUnit.DAYS.between(start, end) } }
+        val nextEndStr = durationDays
+            ?.takeIf { it > 0 }
+            ?.let { nextStart.plusDays(it).format(DateTimeFormatter.ISO_LOCAL_DATE) }
 
         return Pair(nextStartStr, nextEndStr)
     }
@@ -111,7 +93,7 @@ object RecurrenceHelper {
         currentEndDate: String?,
         rule: String?
     ): Pair<String, String?> {
-        val start = currentStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
+        val start = currentStartDate.parseLocalDateOrNull() ?: LocalDate.now()
         val next = when (rule) {
             DAILY -> start.plusDays(1)
             WEEKDAYS -> {
@@ -125,9 +107,8 @@ object RecurrenceHelper {
             YEARLY -> start.plusYears(1)
             else -> start.plusDays(1)
         }
-        val duration = if (currentStartDate != null && currentEndDate != null) {
-            runCatching { ChronoUnit.DAYS.between(LocalDate.parse(currentStartDate), LocalDate.parse(currentEndDate)) }.getOrNull()
-        } else null
+        val duration = currentStartDate.parseLocalDateOrNull()
+            ?.let { start -> currentEndDate.parseLocalDateOrNull()?.let { end -> ChronoUnit.DAYS.between(start, end) } }
         return next.toString() to duration?.takeIf { it > 0 }?.let { next.plusDays(it).toString() }
     }
 
@@ -139,17 +120,11 @@ object RecurrenceHelper {
         oldStartDate: String?,
         newStartDate: String?
     ): Long? {
-        if (currentReminderMillis == null || oldStartDate.isNullOrBlank() || newStartDate.isNullOrBlank()) {
-            return null
-        }
-        return try {
-            val oldDate = LocalDate.parse(oldStartDate)
-            val newDate = LocalDate.parse(newStartDate)
-            val dayDiff = ChronoUnit.DAYS.between(oldDate, newDate)
-            currentReminderMillis + (dayDiff * 24 * 60 * 60 * 1000L)
-        } catch (_: Exception) {
-            null
-        }
+        if (currentReminderMillis == null) return null
+        val oldDate = oldStartDate.parseLocalDateOrNull() ?: return null
+        val newDate = newStartDate.parseLocalDateOrNull() ?: return null
+        val dayDiff = ChronoUnit.DAYS.between(oldDate, newDate)
+        return currentReminderMillis + (dayDiff * 24 * 60 * 60 * 1000L)
     }
 
     /**

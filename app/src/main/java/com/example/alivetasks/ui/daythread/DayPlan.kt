@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.util.parseLocalDateOrNull
+
 import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import java.time.LocalDate
@@ -19,8 +21,8 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
     private val estimates = mutableStateMapOf<String, Int>()
     fun estimateOrNull(id: String): Int? = estimates[id] ?: if (prefs.contains(key("estimate/$id"))) prefs.getInt(key("estimate/$id"), 20) else null
     fun forTask(task: Task): DayPlan {
-        val start = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return this
-        val end = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: start
+        val start = task.dueStartDate.parseLocalDateOrNull() ?: return this
+        val end = task.dueEndDate.parseLocalDateOrNull() ?: start
         return if (day in start..end) this else forDate(start)
     }
 
@@ -67,14 +69,14 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
     private val recentHistory = mutableStateMapOf<String, Set<String>>()
     fun history(habit: Habit): Set<String> {
         val previous = recentHistory[habit.id] ?: prefs.getStringSet("ritual/${habit.id}", emptySet()).orEmpty()
-        val last = habit.lastCompletionDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val last = habit.lastCompletionDate.parseLocalDateOrNull()
         return if (last == null) previous else previous + (0 until habit.streak).map { last.minusDays(it.toLong()).toString() }
     }
     fun reviseHistory(habit: Habit, target: LocalDate): Habit {
         require(target <= LocalDate.now())
         val dates = history(habit).toMutableSet()
         if (!dates.remove(target.toString())) dates.add(target.toString())
-        val ordered = dates.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.sorted()
+        val ordered = dates.mapNotNull { it.parseLocalDateOrNull() }.sorted()
         var run = 0
         var best = 0
         ordered.forEachIndexed { index, date ->

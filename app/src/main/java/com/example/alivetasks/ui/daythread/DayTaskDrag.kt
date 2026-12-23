@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.util.parseLocalDateOrNull
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -188,8 +190,8 @@ internal fun parseThreadTime(value: String?): LocalTime? =
     value?.trim()?.padStart(5, '0')?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
 
 internal fun scheduledTaskMinutes(task: Task, day: java.time.LocalDate? = null): Int? {
-    val startDate = task.dueStartDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return null
-    val endDate = task.dueEndDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: startDate
+    val startDate = task.dueStartDate.parseLocalDateOrNull() ?: return null
+    val endDate = task.dueEndDate.parseLocalDateOrNull() ?: startDate
     val start = parseThreadTime(task.startTime) ?: return null
     val end = parseThreadTime(task.endTime) ?: return null
     val from = startDate.atTime(start)

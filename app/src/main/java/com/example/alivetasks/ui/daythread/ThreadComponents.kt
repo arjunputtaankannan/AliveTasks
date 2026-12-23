@@ -126,6 +126,7 @@ private fun EssentialStarGraphic(completed: Boolean, tint: Color, description: S
 }
 
 private val HomePriorityHeight = 32.dp
+internal val StandardTouchTarget = 48.dp
 
 @Composable
 internal fun HomePriorityDropdown(priority: String, todayEssential: Boolean = false, onChange: (String) -> Unit) {

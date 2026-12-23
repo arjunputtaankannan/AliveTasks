@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.util.parseLocalDateOrNull
+
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -47,8 +49,8 @@ internal fun ListScheduleButton(
     var month by remember(task.id) { mutableStateOf(YearMonth.from(selectedDay)) }
 
     val openSchedule: () -> Unit = {
-        date = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: selectedDay
-        endDate = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        date = task.dueStartDate.parseLocalDateOrNull() ?: selectedDay
+        endDate = task.dueEndDate.parseLocalDateOrNull()
             ?.coerceAtLeast(date) ?: date
         month = YearMonth.from(date)
         pickingEnd = false

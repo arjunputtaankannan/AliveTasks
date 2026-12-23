@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.daythread
 
+import com.example.alivetasks.util.parseLocalDateOrNull
+
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import com.example.alivetasks.data.model.CollectionBatchAction
@@ -192,27 +194,28 @@ internal fun DayThreadScreen(
     }
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
-    var stack by rememberSaveable {
+    var routes by rememberSaveable(stateSaver = ThreadRouteStack.Saver) {
         mutableStateOf(
             if (externalAction == com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT) {
-                arrayListOf("Day thread", "Secret vault")
-            } else arrayListOf("Day thread")
+                ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.SECRET_VAULT))
+            } else ThreadRouteStack.home()
         )
     }
     var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
     var libraryTapCount by remember { mutableIntStateOf(0) }
     var lastLibraryTap by remember { mutableLongStateOf(0L) }
-    val screen = stack.last()
+    val route = routes.current
+    val screen = routes.encoded
     var navigationExpanded by rememberSaveable { mutableStateOf(false) }
     var quickSearchQuery by rememberSaveable { mutableStateOf<String?>(null) }
     val quickSearchScroll = rememberLazyListState()
-    var searchReturnStack by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var searchReturnStack by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var searchReturnQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var fullSearchQuery by rememberSaveable { mutableStateOf("") }
     val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
     val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
     val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
-    val kind = screen.substringBefore("/")
+    val kind = route.routeName
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
     val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
     val glassFinish by mainViewModel.glassFinish.collectAsStateWithLifecycle()
@@ -233,7 +236,7 @@ internal fun DayThreadScreen(
             androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !glassUsesDarkAppearance
         }
     }
-    val id = screen.substringAfter("/", "")
+    val id = route.argument.orEmpty()
     LaunchedEffect(kind, id) {
         if (kind != "Note" || noteAccess.unlockedId != id) noteAccess.clear()
     }
@@ -249,28 +252,32 @@ internal fun DayThreadScreen(
     val isCollection = kind in setOf("All tasks", "Projects", "Notes")
     val collectionSelection = remember(screen) { CollectionSelection() }
     val visit: (String) -> Unit = { destination ->
+        val target = ThreadRoute.parse(destination)
         navigationExpanded = false
         quickSearchQuery = null
-        if (destination == "Search" && screen != "Search") fullSearchQuery = ""
+        if (target.destination == ThreadDestination.SEARCH && route.destination != ThreadDestination.SEARCH) fullSearchQuery = ""
         libraryPanelOpen = false
         libraryTapCount = 0
-        when {
-            destination == "All tasks/Inbox" || destination == "All tasks/Due" -> {
-                taskFilters.selection = destination.substringAfter("/")
-                stack = arrayListOf("Day thread", "All tasks")
+        when (target.destination) {
+            ThreadDestination.TASKS -> if (target.argument == "Inbox" || target.argument == "Due") {
+                taskFilters.selection = target.argument
+                routes = ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.TASKS))
+            } else if (target != route) routes = routes.push(target)
+            ThreadDestination.EDIT_TASK, ThreadDestination.CREATE_DATED_TASK,
+            ThreadDestination.CREATE_PROJECT_TASK, ThreadDestination.CREATE_TASK -> taskTray = destination
+            ThreadDestination.TASK_NOTES -> notePickerTaskId = target.argument
+            ThreadDestination.ASSIGN_PROJECT -> assignProjectTaskId = target.argument
+            ThreadDestination.TIMELINE -> {
+                target.argument?.let { selectedDayText = it }
+                routes = ThreadRouteStack.home()
             }
-            destination.startsWith("Edit task/") || destination.startsWith("Create dated task/") ||
-                destination.startsWith("Create project task/") || destination == "Create task" -> taskTray = destination
-            destination.startsWith("Task notes/") -> notePickerTaskId = destination.substringAfter("/")
-            destination.startsWith("Assign project/") -> assignProjectTaskId = destination.substringAfter("/")
-            destination.startsWith("Timeline/") -> {
-                selectedDayText = destination.substringAfter("Timeline/")
-                stack = arrayListOf("Day thread")
-            }
-            destination == "Create project" || destination == "Create note" ||
-                destination.substringBefore("/") in setOf("Create project note", "Create task note", "Create task project") -> creationTray = destination
-            destination.startsWith("Focus/") -> stack = ArrayList(stack + "Energy/${destination.substringAfter("Focus/")}")
-            destination != screen -> stack = ArrayList(stack + destination)
+            ThreadDestination.CREATE_PROJECT, ThreadDestination.CREATE_NOTE,
+            ThreadDestination.CREATE_PROJECT_NOTE, ThreadDestination.CREATE_TASK_NOTE,
+            ThreadDestination.CREATE_TASK_PROJECT -> creationTray = destination
+            ThreadDestination.FOCUS ->
+                routes = routes.push(ThreadRoute.of(ThreadDestination.ENERGY, target.argument))
+            null -> Unit
+            else -> if (target != route) routes = routes.push(target)
         }
     }
     val toggleLibrary: () -> Unit = {
@@ -284,9 +291,9 @@ internal fun DayThreadScreen(
     }
     val back: () -> Unit = {
         if (collectionSelection.active) collectionSelection.close()
-        else if (stack.size > 1) {
-            val returningToSearch = stack == searchReturnStack
-            stack = ArrayList(stack.dropLast(1))
+        else if (routes.size > 1) {
+            val returningToSearch = routes.entries.map { it.encoded } == searchReturnStack
+            routes = routes.pop()
             if (returningToSearch) {
                 quickSearchQuery = searchReturnQuery
                 navigationExpanded = true
@@ -302,7 +309,7 @@ internal fun DayThreadScreen(
         if (!dailyRitualsEnabled) {
             addingHabit = false
             habitAwaitingHistoryConfirmation = null
-            stack = ArrayList(stack.filterNot { it.substringBefore("/") == "Habits" })
+            routes = routes.removeHabits()
         }
     }
     var shareAwaitingConfirmation by remember { mutableStateOf<DayThreadIncomingShare?>(null) }
@@ -322,7 +329,7 @@ internal fun DayThreadScreen(
                 addingHabit = false
                 taskTray = null
                 shortcutQuickAdd = false
-                stack = arrayListOf("Day thread", "Secret vault")
+                routes = ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.SECRET_VAULT))
             }
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_QUICK_ADD -> {
                 libraryPanelOpen = false
@@ -380,7 +387,7 @@ internal fun DayThreadScreen(
             Capture.HABIT -> chooseHomeAdd(HomeAddChoice.HABIT)
         }
     }
-    BackHandler((stack.size > 1 || collectionSelection.active), back)
+    BackHandler((routes.size > 1 || collectionSelection.active), back)
     val dayState = rememberLazyListState()
     val toolbarPinned by remember(dayState) {
         derivedStateOf {
@@ -639,8 +646,8 @@ internal fun DayThreadScreen(
                             close()
                             searchReturnStack = null
                             searchReturnQuery = null
-                            stack = if (destination == "Day thread") arrayListOf("Day thread")
-                                else arrayListOf("Day thread", destination)
+                            routes = if (destination == "Day thread") ThreadRouteStack.home()
+                                else ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.parse(destination))
                         } else visit(destination)
                     }
                 )
@@ -848,7 +855,7 @@ internal fun DayThreadScreen(
                                                     (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
                                                         java.time.Instant.ofEpochMilli(it)
                                                             .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                                    } ?: task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                                    } ?: task.dueStartDate.parseLocalDateOrNull()
                                                 }
                                                 if (completed.isNotEmpty()) markedDays.add(selectedDay)
                                                 openMarkedDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
@@ -917,7 +924,7 @@ internal fun DayThreadScreen(
                     if (kind !in setOf("Day thread", "Library", "Settings", "Quotes", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Create note", "Create project note")) {
                         item {
                             ThemedBackButton(
-                                "←  ${stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/")}",
+                                "←  ${routes.entries.getOrNull(routes.size - 2)?.routeName}",
                                 back
                             )
                         }
@@ -1256,8 +1263,8 @@ internal fun DayThreadScreen(
                                 focusedMinutes = { timer.focusedMinutes(it, now) ?: 0 },
                                 move = { entry, date ->
                                     val task = entry.task
-                                    val start = task.dueStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                                    val end = task.dueEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                                    val start = task.dueStartDate.parseLocalDateOrNull()
+                                    val end = task.dueEndDate.parseLocalDateOrNull()
                                     val movedEnd = if (start != null && end != null)
                                         date.plusDays(java.time.temporal.ChronoUnit.DAYS.between(start, end)) else null
                                     val estimate = plan.estimateFor(task)
@@ -1313,7 +1320,7 @@ internal fun DayThreadScreen(
                         }
                         else -> threadLibrary(kind, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                             toggle, complete,
-                            stack.getOrNull(stack.lastIndex - 1)?.substringBefore("/"),
+                            routes.entries.getOrNull(routes.size - 2)?.routeName,
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back, hasFloatingNav = hasNavigationMenu,
                             collectionSelection = collectionSelection, applySelection = applySelection,
                             onCollectionChanged = {
@@ -1389,11 +1396,11 @@ internal fun DayThreadScreen(
                 resultsScroll = quickSearchScroll,
                 notesLoaded = notes.loaded,
                 onSearchResult = { destination ->
-                    val previousStack = stack
+                    val previousStack = routes
                     val query = quickSearchQuery
                     visit(destination)
-                    if (previousStack != stack) {
-                        searchReturnStack = ArrayList(stack)
+                    if (previousStack != routes) {
+                        searchReturnStack = routes.entries.map { it.encoded }
                         searchReturnQuery = query
                     }
                 },
@@ -1577,68 +1584,6 @@ internal fun DayThreadScreen(
             )
         }
     }
-    }
-}
-
-@Composable
-private fun LibraryDrawerLayout(
-    open: Boolean,
-    dismiss: () -> Unit,
-    onCardTap: () -> Unit,
-    drawer: @Composable (close: () -> Unit) -> Unit,
-    content: @Composable BoxScope.() -> Unit
-) {
-    val progress by animateFloatAsState(
-        if (open) 1f else 0f, tween(if (open) 310 else 240, easing = LinearOutSlowInEasing),
-        label = "Library drawer"
-    )
-    BackHandler(open, onBack = dismiss)
-    val drawerBackground = Accent.copy(alpha = 0.08f).compositeOver(Tile)
-    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
-        val drawerWidth = maxWidth * 0.66f
-        if (progress > 0f || open) {
-            // The drawer and card take taps first. The exposed space around the card also dismisses it.
-            Box(Modifier.matchParentSize().clickable(
-                interactionSource = null,
-                indication = null,
-                onClickLabel = "Close Library",
-                onClick = onCardTap
-            ).clearAndSetSemantics {})
-            Box(
-                Modifier.width(drawerWidth).fillMaxHeight()
-                    .then(if (open) Modifier else Modifier.clearAndSetSemantics {})
-            ) {
-                drawer(dismiss)
-            }
-        }
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val fraction = progress
-                val scale = 1f - 0.18f * fraction
-                // Keep the left edge at the drawer seam and bring the right edge toward the camera.
-                transformOrigin = TransformOrigin(0f, 0.5f)
-                translationX = drawerWidth.toPx() * fraction
-                scaleX = scale
-                scaleY = scale
-                rotationY = -16f * fraction
-                cameraDistance = (size.width * 2.4f).coerceAtLeast(1f)
-                shape = RoundedCornerShape(40.dp * fraction)
-                shadowElevation = 16.dp.toPx() * fraction
-                clip = fraction > 0f
-            }.background(Paper)
-        ) {
-            Box(Modifier.matchParentSize().then(
-                if (open) Modifier.clearAndSetSemantics {} else Modifier
-            ), content = content)
-            if (progress > 0f || open) {
-                Box(Modifier.matchParentSize().clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClickLabel = "Close Library",
-                    onClick = onCardTap
-                ))
-            }
-        }
     }
 }
 

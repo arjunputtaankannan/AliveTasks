@@ -33,3 +33,7 @@ object DateUtils {
         }.getOrNull()
     }
 }
+
+/** Parses persisted ISO calendar dates without propagating malformed legacy values. */
+internal fun String?.parseLocalDateOrNull(): LocalDate? =
+    this?.takeIf(String::isNotBlank)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
