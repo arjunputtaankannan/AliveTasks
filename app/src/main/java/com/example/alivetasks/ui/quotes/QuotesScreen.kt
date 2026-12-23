@@ -1,4 +1,5 @@
-package com.example.alivetasks.ui.home
+package com.example.alivetasks.ui.quotes
+import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.habits.*

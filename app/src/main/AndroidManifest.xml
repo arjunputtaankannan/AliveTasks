@@ -80,8 +80,8 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".FocusNotificationReceiver" android:exported="false" />
-        <service android:name=".FocusTimerService" android:exported="false"
+        <receiver android:name=".focus.FocusNotificationReceiver" android:exported="false" />
+        <service android:name=".focus.FocusTimerService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User initiated focus session timer with ongoing notification and controls" />

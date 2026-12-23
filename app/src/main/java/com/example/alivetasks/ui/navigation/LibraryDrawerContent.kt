@@ -112,7 +112,7 @@ internal fun LibrarySearchPrompt(onClick: () -> Unit) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Find a task, thought or project", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+            Text(AppLabels.SEARCH_PROMPT, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
         }
     }
 }

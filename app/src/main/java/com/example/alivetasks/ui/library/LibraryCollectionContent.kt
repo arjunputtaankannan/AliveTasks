@@ -60,7 +60,7 @@ internal fun CollectionTopControls(
             Spacer(Modifier.weight(1f))
             sort()
         }
-    } else LibraryBack("\u2190 DAY THREAD", back, trailing = sort)
+    } else LibraryBack(AppLabels.LIBRARY_BACK, back, trailing = sort)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -517,7 +517,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 }
             },
             schedule = {
-                if (archived && task.deletedAt != null) {
+                if (archived) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                         Caption("Archived ${collectionTimestamp(task.deletedAt)}")
                     }
@@ -584,7 +584,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     }
                 }
                 val rowTimestamp = when {
-                    archived && task.deletedAt != null -> "Archived ${collectionTimestamp(task.deletedAt)}"
+                    archived -> "Archived ${collectionTimestamp(task.deletedAt)}"
                     isDone && completedAt != null -> listOf(collectionTimestamp(completedAt), focusedMinutes?.let { "$it m focused" })
                         .filterNotNull().joinToString(" · ")
                     else -> null

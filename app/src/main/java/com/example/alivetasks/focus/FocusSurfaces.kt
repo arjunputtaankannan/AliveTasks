@@ -1,4 +1,7 @@
-package com.example.alivetasks
+package com.example.alivetasks.focus
+
+import com.example.alivetasks.MainActivity
+import com.example.alivetasks.R
 
 import android.Manifest
 import android.app.Notification

@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.home
+import com.example.alivetasks.ui.quotes.*
+import com.example.alivetasks.ui.quotes.*
 import com.example.alivetasks.ui.home.tasks.*
 import com.example.alivetasks.ui.home.popups.*
 import com.example.alivetasks.ui.home.animations.*
@@ -70,7 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.FocusSurfaces
+import com.example.alivetasks.focus.FocusSurfaces
 import com.example.alivetasks.DayThreadIncomingShare
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
