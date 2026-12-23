@@ -318,6 +318,7 @@ internal fun TrailTaskEntry(
     todayEssential: Boolean = false,
     titleTrailing: @Composable () -> Unit = {},
     titleEnabled: Boolean = true,
+    rowBottomPadding: Dp? = null,
     actions: @Composable () -> Unit
 ) {
     val compact = LocalCompactHome.current
@@ -339,7 +340,8 @@ internal fun TrailTaskEntry(
             essential = TaskPriority.from(task.priority) == TaskPriority.Essential, todayEssential = todayEssential,
             focusProgress = focusProgress, focusPaused = focusPaused, completionStart = completionStart,
             completedProgress = completedProgress)
-        Column(Modifier.weight(1f).padding(start = if (compact) 8.dp else 12.dp, bottom = if (compact) 4.dp else 8.dp)
+        Column(Modifier.weight(1f).padding(start = if (compact) 8.dp else 12.dp,
+            bottom = rowBottomPadding ?: if (compact) 4.dp else 8.dp)
             .threadItemGlass()) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -399,6 +401,7 @@ internal fun TaskActionLink(
     label: String,
     primary: Boolean = false,
     tint: Color = Color.Unspecified,
+    dense: Boolean = false,
     onClick: () -> Unit
 ) {
     val color = when {
@@ -408,7 +411,7 @@ internal fun TaskActionLink(
         else -> ActionNavy
     }
     Box(
-        Modifier.heightIn(min = if (LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        Modifier.heightIn(min = if (dense || LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

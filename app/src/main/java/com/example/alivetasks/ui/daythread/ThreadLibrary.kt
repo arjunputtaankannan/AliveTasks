@@ -1518,6 +1518,9 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 else TaskCompletionCheckbox(task, onToggle = complete)
             },
             titleEnabled = selectionName != "Done",
+            rowBottomPadding = if (selectionName in setOf("Due", "Inbox")) {
+                0.dp
+            } else null,
             actions = {
                 if (!archived && !isDone && overdue) {
                     TaskRowScheduleEditor(task, today, vm) { edit ->

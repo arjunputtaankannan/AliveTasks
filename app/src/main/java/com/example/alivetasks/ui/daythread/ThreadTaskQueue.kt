@@ -80,8 +80,8 @@ internal fun QueueScheduleActions(
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (waitingLabel != null) Caption(waitingLabel, Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
-            if (task.projectId == null) TaskActionLink("Assign project", onClick = assign)
-            if (showMoveToday) TaskActionLink("Move to today", primary = true) { schedule(entry, today) }
+            if (task.projectId == null) TaskActionLink("Assign project", dense = true, onClick = assign)
+            if (showMoveToday) TaskActionLink("Move to today", primary = true, dense = true) { schedule(entry, today) }
         }
     }
 }
@@ -123,8 +123,8 @@ internal fun PastTaskMoveActions(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Caption(leadingLabel, Modifier.weight(1f))
-            TaskActionLink("Move to Inbox", onClick = moveToInbox)
-            TaskActionLink("Move to today", primary = true, onClick = moveToToday)
+            TaskActionLink("Move to Inbox", dense = true, onClick = moveToInbox)
+            TaskActionLink("Move to today", primary = true, dense = true, onClick = moveToToday)
         }
     } else FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (showChooseDate) TaskActionLink("Choose a date", tint = secondaryTint, onClick = chooseDate)
