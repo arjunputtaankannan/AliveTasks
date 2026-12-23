@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -61,7 +62,6 @@ internal data class QuoteBook(val id: String, val title: String, val author: Str
     fun display(line: QuoteLine) = DayQuote(line.id, line.text,
         if (line.takeaway) "Inspired by $title" else listOfNotNull(author.takeIf { it.isNotBlank() }, title).joinToString(" · "))
 }
-
 private fun book(id: String, title: String, author: String, vararg lines: Pair<String, String>) =
     QuoteBook(id, title, author, lines.map { QuoteLine(it.first, it.second, it.first.contains("-takeaway-")) })
 
@@ -226,7 +226,16 @@ internal class DayQuotes(private val prefs: SharedPreferences) {
         if (id == null) saveBooks(books + QuoteBook(UUID.randomUUID().toString(), title.trim(), author.trim(), emptyList()))
         else saveBooks(books.map { if (it.id == id) it.copy(title = title.trim(), author = author.trim()) else it })
     }
-    fun removeBook(id: String) = saveBooks(books.filterNot { it.id == id })
+    fun removeBook(id: String, deleteQuotes: Boolean) {
+        val removed = books.firstOrNull { it.id == id } ?: return
+        if (!deleteQuotes) {
+            val preserved = removed.lines.map { line ->
+                removed.display(line).copy(id = UUID.randomUUID().toString())
+            }
+            save(entries + preserved)
+        }
+        saveBooks(books.filterNot { it.id == id })
+    }
     fun saveLine(bookId: String, lineId: String?, text: String) {
         if (text.isBlank()) return
         saveBooks(books.map { b ->
@@ -283,14 +292,6 @@ private fun QuoteTextContent(quote: DayQuote, modifier: Modifier, compact: Boole
                 BodyCaption("— $attribution")
             }
         }
-    }
-}
-
-@Composable
-private fun QuoteAction(label: String, action: () -> Unit) {
-    val destructive = label == "Remove" || label.startsWith("Delete")
-    TextButton(onClick = action, modifier = Modifier.heightIn(min = 40.dp)) {
-        Text(label, color = if (destructive) RailRed else Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
     }
 }
 
@@ -486,11 +487,44 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
             }
         )
         confirmDeleteBook?.let { book ->
-            AlertDialog(onDismissRequest = { confirmDeleteBook = null },
+            var deleteBookQuotes by rememberSaveable(book.id) { mutableStateOf(false) }
+            ThreadAlertDialog(
+                onDismissRequest = { confirmDeleteBook = null },
                 title = { Text("Delete ${book.title}?") },
-                text = { Text("This removes the book and its quotes.") },
-                confirmButton = { TextButton(onClick = { quotes.removeBook(book.id); confirmDeleteBook = null }) { Text("Delete", color = RailRed) } },
-                dismissButton = { TextButton(onClick = { confirmDeleteBook = null }) { Text("Cancel", color = Ink) } })
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BodyCaption("Choose whether to keep this book’s quotes.")
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .semantics {
+                                    toggleableState = androidx.compose.ui.state.ToggleableState(deleteBookQuotes)
+                                    contentDescription = "Also delete all ${book.lines.size} quotes"
+                                }
+                                .appHapticClickable(role = androidx.compose.ui.semantics.Role.Checkbox) {
+                                    deleteBookQuotes = !deleteBookQuotes
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            TaskCheckboxMark(deleteBookQuotes, size = 22.dp)
+                            Text("Also delete all ${book.lines.size} quotes", color = Ink, fontFamily = ManropeFamily)
+                        }
+                        if (!deleteBookQuotes && book.lines.isNotEmpty())
+                            BodyCaption("Unchecked quotes will stay in your quote list.")
+                    }
+                },
+                confirmButton = {
+                    HapticTextButton(onClick = {
+                        quotes.removeBook(book.id, deleteBookQuotes)
+                        confirmDeleteBook = null
+                    }) { Text("Delete book", color = RailRed) }
+                },
+                dismissButton = {
+                    HapticTextButton(onClick = { confirmDeleteBook = null }) { Text("Cancel", color = Ink) }
+                },
+                containerColor = Paper
+            )
         }
         editor?.let { request -> key(request) { QuoteEditorSheet(request) { editor = null } } }
     }
@@ -595,37 +629,6 @@ private fun QuoteSwipeRow(
         ThreadGlassPanel(16.dp, modifier = Modifier.fillMaxWidth()
             .offset { IntOffset(-offset.toInt(), 0) }.clip(radius), horizontalEdgeHighlights = true) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) { content() }
-        }
-    }
-}
-
-private fun LazyListScope.sourceItems(quotes: DayQuotes, edit: (QuoteEditorRequest) -> Unit) {
-    item(key = "sources-summary") {
-        Caption("QUOTE SOURCES")
-        BodyCaption("Turn sources on or off for the Home quote rotation.")
-    }
-    items(quotes.books, key = { "source-${it.id}" }) { book ->
-        var confirmDelete by rememberSaveable(book.id) { mutableStateOf(false) }
-        ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(book.title, color = Ink, fontFamily = ManropeFamily, fontSize = 19.sp, lineHeight = 24.sp)
-                        BodyCaption(listOfNotNull(book.author.takeIf { it.isNotBlank() }, "${book.lines.size} quotes").joinToString(" · "))
-                    }
-                    Switch(checked = quotes.bookEnabled(book.id), onCheckedChange = { quotes.setBookEnabled(book.id, it) },
-                        modifier = Modifier.semantics { contentDescription = "Include ${book.title}" }, colors = settingsSwitchColors())
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
-                    QuoteAction("Edit source") { edit(QuoteEditorRequest("Edit source", book.title, book.author) { title, author, _ -> quotes.saveBook(book.id, title, author) }) }
-                    QuoteAction("Delete source") { confirmDelete = true }
-                }
-                if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
-                    title = { Text("Delete ${book.title}?") },
-                    text = { Text("This removes the source and its quotes.") },
-                    confirmButton = { TextButton(onClick = { quotes.removeBook(book.id); confirmDelete = false }) { Text("Delete") } },
-                    dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
-            }
         }
     }
 }
