@@ -292,7 +292,7 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
         LazyColumn(
             modifier = Modifier.fillMaxSize().safeDrawingPadding(),
             state = scroll,
-            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             quoteLibrary(quotes, back)
@@ -303,7 +303,6 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
 private fun LazyListScope.quoteLibrary(quotes: DayQuotes, back: () -> Unit) {
     item(key = "quotes-header") {
         ThemedBackButton("← SETTINGS", back)
-        Spacer(Modifier.height(8.dp))
         DayThreadHeading("Quotes")
         BodyCaption("Manage books and their quotes for Home.")
     }

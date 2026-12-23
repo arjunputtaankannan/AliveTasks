@@ -904,7 +904,8 @@ internal fun DayThreadScreen(
                         end = if (kind == "Day thread" && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
                         top = when {
                             kind == "Day thread" -> 3.dp
-                            isCollection -> 8.dp
+                            isCollection -> 3.dp
+                            kind == "Habits" -> 3.dp
                             else -> 14.dp
                         },
                         bottom = pageBottomPadding),

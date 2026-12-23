@@ -287,7 +287,7 @@ private fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: (
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             LibraryBack("← DAY THREAD", back)
             DayThreadHeading("Settings")
         }
@@ -781,7 +781,6 @@ private fun LazyListScope.libraryCollectionItems(
         }
     } else emptyList()
     item(key = "collection-header") {
-        Spacer(Modifier.height(8.dp))
         when (kind) {
             "All tasks" -> TasksSummary(tasks, today)
             "Projects" -> CollectionSummary("Projects", projects.count { it.project.archivedAt == null }, listOf(
@@ -2475,7 +2474,6 @@ private fun HabitHistoryScreen(
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
 
     LibraryBack(backLabel, back)
-    Spacer(Modifier.height(8.dp))
     DayThreadHeading("Habits")
     LibraryTabs(listOf("Active", "Archived"), if (archivedView) "Archived" else "Active") {
         archivedView = it == "Archived"

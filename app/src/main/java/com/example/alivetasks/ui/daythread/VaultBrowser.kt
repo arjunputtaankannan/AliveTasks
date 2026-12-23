@@ -439,7 +439,7 @@ internal fun VaultBrowser(
                 }
             }
         } else {
-            if (!searching && !wideTable) Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!searching && !wideTable) Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets") }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(shown.size.toString(), fontFamily = ManropeFamily, color = Ink, fontSize = 26.sp)
