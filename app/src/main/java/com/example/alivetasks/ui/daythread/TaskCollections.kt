@@ -109,12 +109,12 @@ internal fun LazyListScope.libraryCollectionItems(
     item(key = "collection-header") {
         when (kind) {
             "All tasks" -> TasksSummary(tasks, today)
-            "Projects" -> CollectionSummary("Projects", projects.count { it.project.archivedAt == null }, listOf(
+            "Projects" -> CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
                 "ACTIVE" to projects.count { it.collectionStatus() == "Active" },
                 "DONE" to projects.count { it.collectionStatus() == "Done" },
                 "ARCHIVED" to projects.count { it.collectionStatus() == "Archived" }
             ))
-            "Notes" -> CollectionSummary("Notes", notes.size, listOf(
+            "Notes" -> CollectionOverview("Notes", notes.size, listOf(
                 "FAVORITES" to notes.count { it.note.isPinned },
                 "LOCKED" to notes.count { it.note.isEncrypted },
                 "ARCHIVED" to deletedNotes.size
@@ -140,20 +140,8 @@ internal fun LazyListScope.libraryCollectionItems(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             CollectionTabs(kind, filters, onChanged)
-            if (collectionFilterLabels.isNotEmpty()) {
-                val showing = if (kind == "Projects") projectMatches.size else noteMatches.size
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Outlined.FilterList, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
-                    Text(
-                        "$showing shown · ${collectionFilterLabels.joinToString(" · ")}",
-                        color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
-                    )
-                }
-            }
+            val showing = if (kind == "Projects") projectMatches.size else noteMatches.size
+            CollectionFilterSummary(showing, collectionFilterLabels)
         }
     }
     if (selection.active) stickyHeader(key = "collection-selection") {
@@ -365,40 +353,11 @@ private fun LazyListScope.collectionSectionExpanded(
 private fun TasksSummary(tasks: List<TaskWithRelatedNames>, today: LocalDate) {
     val open = tasks.filter { it.task.status != "Done" }
     val date = today.toString()
-    CollectionSummary("Tasks", tasks.size, listOf(
+    CollectionOverview("Tasks", tasks.size, listOf(
         "OPEN" to open.size,
         "DUE" to open.count { it.task.isOverdueOn(date) },
         "INBOX" to open.count { it.task.dueStartDate.isNullOrBlank() }
     ))
-}
-
-@Composable
-private fun CollectionSummary(title: String, total: Int, counts: List<Pair<String, Int>>) {
-    val countTopInset = with(LocalDensity.current) { 8.sp.toDp() }
-    Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.weight(1f)) { DayThreadHeading(title) }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Heading(total.toString())
-                Caption("TOTAL "+title.uppercase())
-            }
-            Column(
-                Modifier.width(IntrinsicSize.Max).fillMaxHeight().padding(top = countTopInset),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                counts.forEach { (label, count) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Caption(label, Modifier.weight(1f))
-                        Caption(count.toString())
-                    }
-                }
-            }
-        }
-    }
 }
 
 @Composable
