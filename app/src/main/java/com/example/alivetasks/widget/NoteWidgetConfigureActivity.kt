@@ -33,17 +33,17 @@ import com.example.alivetasks.data.repository.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import com.example.alivetasks.R
-import com.example.alivetasks.ui.daythread.Accent
-import com.example.alivetasks.ui.daythread.Caption
-import com.example.alivetasks.ui.daythread.FPrimaryButton
+import com.example.alivetasks.ui.common.Accent
+import com.example.alivetasks.ui.common.Caption
+import com.example.alivetasks.ui.navigation.FPrimaryButton
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.example.alivetasks.ui.daythread.Ink
-import com.example.alivetasks.ui.daythread.Paper
-import com.example.alivetasks.ui.daythread.Tile
-import com.example.alivetasks.ui.daythread.ThreadFullscreenOverlay
+import com.example.alivetasks.ui.common.Ink
+import com.example.alivetasks.ui.common.Paper
+import com.example.alivetasks.ui.common.Tile
+import com.example.alivetasks.ui.common.ThreadFullscreenOverlay
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 
 @AndroidEntryPoint

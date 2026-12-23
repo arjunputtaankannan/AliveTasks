@@ -17,7 +17,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.Log
 import com.example.alivetasks.di.RepositoryEntryPoint
-import com.example.alivetasks.ui.daythread.ThreadTimer
+import com.example.alivetasks.ui.home.ThreadTimer
 import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

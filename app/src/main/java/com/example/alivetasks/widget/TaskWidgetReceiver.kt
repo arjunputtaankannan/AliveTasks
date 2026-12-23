@@ -30,7 +30,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
                     val dao = com.example.alivetasks.data.AppDatabase.getDatabase(context).habitDao()
                     val habit = dao.getHabitByIdDirect(id)?.takeIf { it.archivedAt == null } ?: return@launch
                     val today = java.time.LocalDate.now()
-                    val plan = com.example.alivetasks.ui.daythread.DayPlan(
+                    val plan = com.example.alivetasks.ui.home.DayPlan(
                         context.getSharedPreferences("day_thread", Context.MODE_PRIVATE), today)
                     if ((today.toString() in plan.history(habit)) != checked) {
                         EntryPointAccessors.fromApplication(context, RepositoryEntryPoint::class.java)

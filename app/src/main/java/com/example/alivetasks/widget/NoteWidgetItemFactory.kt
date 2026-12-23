@@ -4,8 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import com.example.alivetasks.ui.daythread.DayPlan
-import com.example.alivetasks.ui.daythread.links
+import com.example.alivetasks.ui.home.DayPlan
+import com.example.alivetasks.ui.library.links
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import android.util.Log

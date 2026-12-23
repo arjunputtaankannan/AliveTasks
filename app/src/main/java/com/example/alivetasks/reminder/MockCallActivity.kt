@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.content.Intent
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import com.example.alivetasks.ui.daythread.CompletionTick
+import com.example.alivetasks.ui.common.CompletionTick
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import kotlinx.coroutines.*
 import java.util.Locale

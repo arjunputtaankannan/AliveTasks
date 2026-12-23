@@ -1,0 +1,498 @@
+package com.example.alivetasks.ui.settings
+import com.example.alivetasks.ui.navigation.*
+
+import com.example.alivetasks.ui.common.*
+import kotlin.math.roundToInt
+import com.example.alivetasks.ui.icons.ModernIcons
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.GlassBackground
+import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
+import com.example.alivetasks.ui.theme.DarkSurfaceVariant
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import com.example.alivetasks.*
+import com.example.alivetasks.data.model.*
+import com.example.alivetasks.data.model.CollectionBatchAction.*
+
+@Composable
+internal fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit, openQuotes: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
+    var wallpaperError by remember { mutableStateOf(false) }
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            wallpaperError = runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                vm.updateHomeWallpaper(uri.toString())
+            }.isFailure
+        }
+    }
+    val sampleWorkspaceAvailable by vm.sampleWorkspaceAvailable.collectAsStateWithLifecycle()
+    val sampleWorkspaceMessage by vm.sampleWorkspaceMessage.collectAsStateWithLifecycle()
+    val sampleWorkspaceBusy by vm.sampleWorkspaceBusy.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshSampleWorkspaceState() }
+    var hapticsEnabled by remember { mutableStateOf(AppHaptics.isEnabled(context)) }
+
+    fun updateHapticsEnabled(enabled: Boolean) {
+        hapticsEnabled = enabled
+        AppHaptics.setEnabled(context, enabled)
+        if (enabled) AppHaptics.perform(context)
+    }
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            LibraryBack("← DAY THREAD", back)
+            DayThreadHeading("Settings")
+        }
+        ThreadGlassPanel(18.dp, horizontalEdgeHighlights = true) {
+            Row(
+                Modifier.settingsRowClick(openQuotes).padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.FormatQuote, null, tint = Accent)
+                Column(Modifier.weight(1f)) {
+                    Text("Quotes", color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
+                    BodyCaption("Manage books and quotes for Home")
+                }
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = Muted)
+            }
+        }
+        val appearance by vm.themePreference.collectAsStateWithLifecycle()
+        val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
+        SettingsGroup("Appearance", Icons.Outlined.Palette) {
+            val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
+            SettingsChoices("Theme", themes.map { it.value }, appearance, choose = vm::updateThemePreference)
+            if (glass) {
+                val finish by vm.glassFinish.collectAsStateWithLifecycle()
+                SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
+            }
+            HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Wallpaper", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
+                    Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
+                        fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                }
+                if (wallpaper != null) {
+                    SettingsWallpaperButton(onClick = {
+                        vm.updateHomeWallpaper(null)
+                        wallpaperError = false
+                    }) {
+                        Icon(Icons.Outlined.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+            if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
+            if (wallpaper != null) {
+                val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
+                val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
+                SettingsWallpaperOpacity(
+                    opacity, vm::updateWallpaperOpacity, vm::saveWallpaperOpacity,
+                    minimum = MinimumWallpaperOpacity, label = "Opacity", description = "Wallpaper opacity"
+                )
+            }
+            if (glass && wallpaper == null) {
+                val background by vm.glassBackground.collectAsStateWithLifecycle()
+                val presets = remember { GlassBackground.entries.sortedBy { it.dark }.associateBy { it.label } }
+                SettingsChoices(
+                    "Built-in background",
+                    presets.keys.toList(),
+                    background.label,
+                    swatch = { presets[it]?.swatch },
+                    group = { if (presets[it]?.dark == true) "Dark" else "Light" }
+                ) { label -> presets[label]?.let(vm::updateGlassBackground) }
+            }
+        }
+        if (glass) {
+            SettingsGroup("Trays and popups", Icons.Outlined.Layers) {
+                val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
+                val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
+                SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
+                    label = "Tray and popup glass finish")
+                val opacityLabel = if (wallpaper == null) "Background opacity" else "Wallpaper opacity"
+                SettingsWallpaperOpacity(opacity, vm::updateOverlayWallpaperOpacity, vm::saveOverlayWallpaperOpacity,
+                    minimum = 0f, label = opacityLabel, description = "Tray and popup ${opacityLabel.lowercase()}")
+            }
+        }
+        SettingsGroup("Calendar", Icons.Outlined.CalendarToday) {
+            val use24HourTime = LocalUse24HourTime.current
+            SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
+                vm.updateTimeFormat(it == "24-hour")
+            }
+            CalendarHoursSetting()
+        }
+        SettingsGroup("Home", ModernIcons.RoundedHome) {
+            val compactHome by vm.compactHome.collectAsStateWithLifecycle()
+            SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
+            val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
+            SettingsToggle("Auto-scroll to open task", autoScrollOpenTask, vm::updateAutoScrollOpenTask)
+            val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
+            val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
+            SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
+            if (dailyRitualsEnabled) {
+                val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
+                SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
+            }
+            SettingsToggle("Floating navigation", floatingNavEnabled, vm::updateFloatingNav)
+        }
+        SettingsGroup("Focus and feedback", Icons.Outlined.Tune) {
+            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
+            SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
+                vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
+            }
+            SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
+        }
+        SettingsGroup("Workspace", ModernIcons.RoundedFolder) {
+            SettingsToggle(
+                label = "Sample data",
+                checked = sampleWorkspaceAvailable == true,
+                onChange = { enabled ->
+                    when {
+                        sampleWorkspaceAvailable == null -> vm.refreshSampleWorkspaceState()
+                        enabled -> vm.loadSampleWorkspace()
+                        else -> vm.clearSampleWorkspace()
+                    }
+                },
+                enabled = sampleWorkspaceBusy == null && (sampleWorkspaceAvailable != null || sampleWorkspaceMessage != null),
+                status = sampleWorkspaceBusy
+            )
+            sampleWorkspaceMessage?.takeIf { sampleWorkspaceAvailable == null || it.startsWith("Sample data could not") }
+                ?.let { message ->
+                    Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
+                        fontFamily = ManropeFamily, fontSize = 11.sp)
+                }
+        }
+    }
+}
+
+@Composable
+internal fun settingsSwitchColors(): SwitchColors = appSwitchColors(if (LocalDarkAppearance.current) {
+    SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = ActionNavy,
+        checkedBorderColor = ActionNavy
+    )
+} else SwitchDefaults.colors())
+
+@Composable
+private fun SettingsToggle(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    status: String? = null
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+        val semantics = Modifier.semantics {
+            contentDescription = label
+            status?.let { stateDescription = it }
+        }
+        if (LocalHomeGlass.current) {
+            Box(
+                semantics.sizeIn(minWidth = 52.dp, minHeight = StandardTouchTarget)
+                    .clip(RoundedCornerShape(HomeControlRadius))
+                    .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(52.dp, 28.dp)
+                        .dayHomeGlass(14.dp, Paper, horizontalEdgeHighlights = true)
+                        .background(Ink.copy(alpha = if (checked && enabled) .22f else .06f), CircleShape)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+                ) {
+                    Box(Modifier.size(20.dp).glassControlHighlight(enabled, neutral = !checked))
+                }
+            }
+        } else {
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
+                colors = settingsSwitchColors(), modifier = semantics)
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(18.dp))
+            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        }
+        ThreadGlassPanel(18.dp, horizontalEdgeHighlights = true) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                content = content
+            )
+        }
+    }
+}
+
+@Composable
+private fun settingsValuePillFill(): Color =
+    if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkSurfaceVariant else Accent.copy(alpha = .10f)
+
+@Composable
+private fun Modifier.settingsControlSurface(): Modifier =
+    if (LocalHomeGlass.current) {
+        glassButtonFace(SettingsControlRadius)
+    } else {
+        background(settingsValuePillFill(), RoundedCornerShape(SettingsControlRadius))
+    }
+
+private val SettingsControlRadius = 8.dp
+private val SettingsControlHeight = 32.dp
+
+
+@Composable
+internal fun Modifier.settingsRowClick(onClick: () -> Unit): Modifier =
+    fillMaxWidth().heightIn(min = StandardTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
+        .appHapticClickable(role = Role.Button, onClick = onClick)
+
+@Composable
+private fun SettingsWallpaperButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier.sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget)
+            .clip(RoundedCornerShape(SettingsControlRadius))
+            .appHapticClickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.sizeIn(minWidth = SettingsControlHeight, minHeight = SettingsControlHeight)
+                .settingsControlSurface()
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+            content = { content() }
+        )
+    }
+}
+
+@Composable
+internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
+    val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
+    val labelColor = if (dark) DarkOnSurfaceVariant else Accent
+    Row(
+        Modifier.heightIn(min = SettingsControlHeight).settingsControlSurface()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Icon(
+            if (dropdown) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp)
+        )
+    }
+}
+
+@Composable
+private fun SettingsChoices(
+    label: String,
+    values: List<String>,
+    selected: String,
+    swatch: ((String) -> Color?)? = null,
+    group: ((String) -> String)? = null,
+    choose: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.settingsRowClick { expanded = true },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+        val density = LocalDensity.current
+        val menuWidth = 192.dp
+        var anchorWidth by remember { mutableIntStateOf(0) }
+        Box(Modifier.onSizeChanged { anchorWidth = it.width }) {
+            SettingsRowValue(selected, dropdown = true)
+            ThreadDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                containerColor = Tile,
+                radius = 12.dp,
+                modifier = Modifier.width(menuWidth),
+                offset = DpOffset(with(density) { anchorWidth.toDp() } - menuWidth, 0.dp)
+            ) {
+                values.forEachIndexed { index, value ->
+                    val section = group?.invoke(value)
+                    if (section != null && (index == 0 || section != group.invoke(values[index - 1]))) {
+                        Text(section, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                            .semantics { heading() }, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    val isSelected = value == selected
+                    DropdownMenuItem(
+                        text = { Text(value, color = Ink, fontFamily = ManropeFamily) },
+                        leadingIcon = swatch?.invoke(value)?.let { color ->
+                            { Box(Modifier.size(16.dp).background(color, CircleShape).border(1.dp, Ink.copy(alpha = .24f), CircleShape)) }
+                        },
+                        trailingIcon = if (isSelected) {
+                            { CompletionTick(tint = Ink) }
+                        } else null,
+                        modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)).semantics { this.selected = isSelected },
+                        onClick = {
+                            expanded = false
+                            choose(value)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: () -> Unit, label: String = "Glass finish") {
+    val styles = GlassFinish.entries
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
+        SettingsSlider(
+            value = finish,
+            onValueChange = update,
+            onValueChangeFinished = save,
+            valueRange = 0f..styles.lastIndex.toFloat(),
+            modifier = Modifier.weight(1f).semantics {
+                contentDescription = label
+                stateDescription = styles[finish.roundToInt()].label
+            }
+        )
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        styles.forEach { style ->
+            val current = style.ordinal == finish.roundToInt()
+            Box(
+                Modifier.weight(1f).heightIn(min = StandardTouchTarget)
+                    .clip(RoundedCornerShape(SettingsControlRadius))
+                    .semantics { selected = current }
+                    .appHapticClickable {
+                        update(style.ordinal.toFloat())
+                        save()
+                    }
+                    .padding(vertical = 8.dp)
+                    .then(if (current) Modifier.settingsControlSurface() else Modifier),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
+                    fontFamily = ManropeFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+    }
+
+}
+
+@Composable
+private fun SettingsWallpaperOpacity(
+    opacity: Float,
+    update: (Float) -> Unit,
+    save: () -> Unit,
+    minimum: Float,
+    label: String,
+    description: String
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+        Text("${(opacity * 100).roundToInt()}%", color = Ink, fontSize = 12.sp, fontFamily = PlexMonoFamily)
+    }
+    SettingsSlider(value = opacity, onValueChange = update, valueRange = minimum..1f,
+        onValueChangeFinished = save, modifier = Modifier.semantics { contentDescription = description })
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val glass = LocalHomeGlass.current
+    val active = when {
+        !glass -> ActionNavy
+        LocalDarkAppearance.current -> Color(0xffe0e0e0)
+        else -> Ink.copy(alpha = .74f)
+    }
+    val inactive = when {
+        glass -> settingsValuePillFill()
+        LocalDarkAppearance.current -> FBorder
+        else -> Accent.copy(alpha = .15f)
+    }
+    val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
+        valueRange = valueRange,
+        modifier = modifier.fillMaxWidth(),
+        thumb = {
+            Box(Modifier.size(20.dp).then(if (glass) {
+                Modifier.glassControlHighlight()
+            } else {
+                Modifier.background(active, CircleShape).border(2.dp, Color.White, CircleShape)
+            }))
+        },
+        track = {
+            Box(Modifier.fillMaxWidth().height(if (glass) 8.dp else 6.dp).clip(CircleShape)
+                .then(if (glass) Modifier.dayHomeGlass(4.dp, Paper, horizontalEdgeHighlights = true)
+                    else Modifier.background(inactive))) {
+                Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().then(if (glass) {
+                    Modifier.background(sliderGlassHighlight(active), CircleShape)
+                } else Modifier.background(active, CircleShape)))
+            }
+        }
+    )
+}
+
+private fun sliderGlassHighlight(tint: Color) = androidx.compose.ui.graphics.Brush.verticalGradient(
+    0f to Color.White.copy(alpha = .42f),
+    .24f to tint.copy(alpha = .27f),
+    .70f to tint.copy(alpha = .17f),
+    1f to Color.White.copy(alpha = .23f)
+)

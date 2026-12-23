@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import com.example.alivetasks.ui.daythread.*
+import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.home.*
+import com.example.alivetasks.ui.vault.*
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import android.app.KeyguardManager
 import android.hardware.biometrics.BiometricManager

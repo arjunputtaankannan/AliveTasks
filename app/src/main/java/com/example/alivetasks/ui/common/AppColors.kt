@@ -1,0 +1,112 @@
+package com.example.alivetasks.ui.common
+
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
+import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.DarkActionSlate
+import com.example.alivetasks.ui.theme.DarkBackground
+import com.example.alivetasks.ui.theme.DarkSurface
+import com.example.alivetasks.ui.theme.DarkOnSurface
+import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
+import com.example.alivetasks.ui.theme.LightBackground
+import com.example.alivetasks.ui.theme.LightSurface
+
+internal val Paper: Color
+    @Composable get() = if (LocalDarkAppearance.current) {
+        if (LocalHomeGlass.current) Color(0xff111923) else DarkBackground
+    } else if (LocalHomeGlass.current) Color(0xffeaf0f5) else LightBackground
+
+internal val Ink: Color
+    @Composable get() = if (LocalDarkAppearance.current) {
+        if (LocalHomeGlass.current) Color(0xffe5edf6) else DarkOnSurface
+    } else ActionNavy
+
+internal val Accent: Color
+    @Composable get() = if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
+
+internal val DefaultProjectColor: Color
+    @Composable get() = if (LocalHomeGlass.current) Ink else if (LocalDarkAppearance.current) Color(0xffaab7d2) else Color(0xff425bc1)
+
+internal val Muted: Color
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalDarkAppearance.current -> Color(0xffedf3f8)
+        LocalHomeGlass.current -> Color(0xff40556a)
+        LocalDarkAppearance.current -> DarkOnSurfaceVariant
+        else -> Color(0xff596e84)
+    }
+
+internal val Tile: Color
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalDarkAppearance.current -> Color.Black.copy(alpha = .27f)
+        LocalHomeGlass.current -> Color.White.copy(alpha = .54f)
+        LocalDarkAppearance.current -> DarkSurface
+        else -> LightSurface
+    }
+
+internal val RailRed: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffffab99) else Color(0xffa64d3f)
+
+internal val RailPlum: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xffc7b5df) else Color(0xff70658b)
+
+internal val FBorder: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff405268) else Color(0xffcad5e0)
+
+internal val IdleRail: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff536476) else Color(0xffbdc9d5)
+
+internal val OnFilled: Color
+    @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffffffff)
+
+internal val ActionFill: Color
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xffe5edf6)
+        LocalHomeGlass.current -> {
+            val background = LocalGlassBackground.current
+            lerp(background.swatch, Color.White, if (background.dark) .10f else .16f)
+        }
+        LocalDarkAppearance.current -> DarkActionSlate
+        else -> Ink
+    }
+
+internal val ActionLabel: Color
+    @Composable get() = when {
+        LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xff111923)
+        LocalHomeGlass.current && LocalGlassBackground.current.dark -> Ink
+        LocalHomeGlass.current -> ActionNavy
+        LocalDarkAppearance.current -> DarkOnSurface
+        else -> OnFilled
+    }
+
+internal val DatePickerSelectionLabel: Color
+    @Composable get() = if (LocalHomeGlass.current || LocalDarkAppearance.current) ActionLabel else Paper
+
+@Composable
+internal fun focusEnergyColor(energy: String): Color {
+    val dark = LocalDarkAppearance.current
+    return when (energy) {
+        "Light" -> if (dark) Color(0xff80d3c1) else Color(0xff25816f)
+        "Deep" -> if (dark) Color(0xffffa479) else Color(0xffb94216)
+        else -> Accent
+    }
+}
+
+@Composable
+internal fun appSwitchColors(checked: SwitchColors = SwitchDefaults.colors()): SwitchColors {
+    val dark = LocalDarkAppearance.current
+    val track = if (dark) Color(0xff373737) else Color(0xffe5e5e5)
+    val thumb = if (dark) Color(0xffd4d4d4) else Color(0xff686868)
+    val border = if (dark) Color(0xff737373) else Color(0xff969696)
+    return checked.copy(
+        uncheckedThumbColor = thumb,
+        uncheckedTrackColor = track,
+        uncheckedBorderColor = border,
+        disabledUncheckedThumbColor = thumb.copy(alpha = .48f),
+        disabledUncheckedTrackColor = track.copy(alpha = .6f),
+        disabledUncheckedBorderColor = border.copy(alpha = .4f)
+    )
+}
