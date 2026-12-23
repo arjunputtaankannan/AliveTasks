@@ -10,6 +10,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+internal enum class LibraryCollectionKind(val routeName: String) {
+    Tasks("All tasks"), Projects("Projects"), Notes("Notes");
+
+    companion object {
+        fun fromRoute(routeName: String): LibraryCollectionKind =
+            entries.firstOrNull { it.routeName == routeName }
+                ?: error("Unsupported library collection route: $routeName")
+    }
+}
+
 internal enum class TaskGroup(val label: String) {
     None("None"), Date("Date"), Project("Project"), Priority("Priority"), Status("Status")
 }

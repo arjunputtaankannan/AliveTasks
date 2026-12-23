@@ -22,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
-import com.example.alivetasks.NotesFeedState
+import com.example.alivetasks.ui.notes.NotesFeedState
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.ui.icons.ModernIcons

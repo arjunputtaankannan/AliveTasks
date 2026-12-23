@@ -143,7 +143,7 @@ internal fun HomeScreen(
     LaunchedEffect(today) { mainViewModel.loadInitialData() }
     val plan = remember(selectedDay) { DayPlan(prefs, selectedDay) }
     val taskFeed by mainViewModel.dayTaskFeed.collectAsStateWithLifecycle()
-    val tasks = (taskFeed as? MainViewModel.DayTaskFeed.Ready)?.tasks.orEmpty()
+    val tasks = (taskFeed as? TaskFeedState.Ready)?.tasks.orEmpty()
     val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
     val compactHome by mainViewModel.compactHome.collectAsStateWithLifecycle()
     val autoScrollOpenTask by mainViewModel.autoScrollOpenTask.collectAsStateWithLifecycle()
@@ -713,9 +713,9 @@ internal fun HomeScreen(
             val density = LocalDensity.current
             val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
             LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
-                taskFeed is MainViewModel.DayTaskFeed.Ready) {
+                taskFeed is TaskFeedState.Ready) {
                 if (kind != "Day thread" || selectedDay != today || timelineMode ||
-                    taskFeed !is MainViewModel.DayTaskFeed.Ready || launchScrollHandled
+                    taskFeed !is TaskFeedState.Ready || launchScrollHandled
                 ) return@LaunchedEffect
 
                 launchScrollHandled = true
@@ -888,7 +888,7 @@ internal fun HomeScreen(
                     if (isCollection && !collectionSelection.active) {
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
-                            CollectionTopControls(kind, filters, tasks, deletedTasks, projects + archived,
+                            CollectionTopControls(LibraryCollectionKind.fromRoute(kind), filters, tasks, deletedTasks, projects + archived,
                                 notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel,
                                 hasNavigationMenu, back, openLibrary = toggleLibrary)
                         }
@@ -927,7 +927,7 @@ internal fun HomeScreen(
                     when (kind) {
                         "Day thread" -> {
                             when (taskFeed) {
-                                MainViewModel.DayTaskFeed.Loading -> {
+                                TaskFeedState.Loading -> {
                                     item {
                                         DayThreadHeading("Day thread")
                                         Spacer(Modifier.height(16.dp))
@@ -936,7 +936,7 @@ internal fun HomeScreen(
                                     }
                                     return@LazyColumn
                                 }
-                                MainViewModel.DayTaskFeed.Failed -> {
+                                TaskFeedState.Failed -> {
                                     item {
                                         DayThreadHeading("Couldn’t load tasks")
                                         BodyCaption("Try reading your saved tasks again.", Modifier.padding(vertical = 8.dp))
@@ -944,7 +944,7 @@ internal fun HomeScreen(
                                     }
                                     return@LazyColumn
                                 }
-                                is MainViewModel.DayTaskFeed.Ready -> Unit
+                                is TaskFeedState.Ready -> Unit
                             }
                             val done = completed.size
                             val total = pending.size + done
@@ -1503,7 +1503,7 @@ internal fun HomeScreen(
             val editing = mode == "Edit task"
             val original = if (editing) tasks.find { it.task.id == target }?.task else null
             if (editing && original == null) {
-                if (taskFeed is MainViewModel.DayTaskFeed.Ready) LaunchedEffect(route) {
+                if (taskFeed is TaskFeedState.Ready) LaunchedEffect(route) {
                     taskTray = null
                     showFeedback("This task is no longer available.")
                 }

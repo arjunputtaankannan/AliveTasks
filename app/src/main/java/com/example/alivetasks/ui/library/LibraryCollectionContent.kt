@@ -45,7 +45,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 internal fun CollectionTopControls(
-    kind: String, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
+    kind: LibraryCollectionKind, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
     deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean,
     vm: MainViewModel, floating: Boolean, back: () -> Unit, openLibrary: () -> Unit
@@ -65,7 +65,7 @@ internal fun CollectionTopControls(
 
 @OptIn(ExperimentalFoundationApi::class)
 internal fun LazyListScope.libraryCollectionItems(
-    kind: String,
+    kind: LibraryCollectionKind,
     state: LibraryCollectionState
 ) {
     val tasks = state.tasks
@@ -88,7 +88,7 @@ internal fun LazyListScope.libraryCollectionItems(
     val pinnedBackground = state.pinnedBackground
     val schedule = state.schedule
     val focusedMinutes = state.focusedMinutes
-    val taskMatches = if (kind == "All tasks") {
+    val taskMatches = if (kind == LibraryCollectionKind.Tasks) {
         val source = if (filters.selection == "Archived") deletedTasks else tasks
         val noteFilter = filters.taskNote
         val linkedIds = if (noteFilter == null) emptySet() else notes.asSequence()
@@ -108,12 +108,12 @@ internal fun LazyListScope.libraryCollectionItems(
         entry.task.isScheduledOn(today.toString()) &&
             TaskPriority.from(entry.task.priority) == TaskPriority.Essential
     }?.task?.id else null
-    val projectMatches = if (kind == "Projects") projects.filter { entry ->
+    val projectMatches = if (kind == LibraryCollectionKind.Projects) projects.filter { entry ->
         (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
             (filters.date.isEmpty() || entry.project.endDate == filters.date) &&
             (filters.taskPriority == null || entry.project.priority.equals(filters.taskPriority, ignoreCase = true))
     } else emptyList()
-    val noteMatches = if (kind == "Notes") {
+    val noteMatches = if (kind == LibraryCollectionKind.Notes) {
         val source = if (filters.selection == "Archived") deletedNotes else notes
         source.filter { (filters.selection != "Favorites" || it.note.isPinned) &&
             (filters.project.isEmpty() || it.note.projectId == filters.project) &&
@@ -122,13 +122,13 @@ internal fun LazyListScope.libraryCollectionItems(
     } else emptyList()
     item(key = "collection-header") {
         when (kind) {
-            "All tasks" -> TasksSummary(tasks, today)
-            "Projects" -> CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
+            LibraryCollectionKind.Tasks -> TasksSummary(tasks, today)
+            LibraryCollectionKind.Projects -> CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
                 "ACTIVE" to projects.count { it.collectionStatus() == "Active" },
                 "DONE" to projects.count { it.collectionStatus() == "Done" },
                 "ARCHIVED" to projects.count { it.collectionStatus() == "Archived" }
             ))
-            "Notes" -> CollectionOverview("Notes", notes.size, listOf(
+            LibraryCollectionKind.Notes -> CollectionOverview("Notes", notes.size, listOf(
                 "FAVORITES" to notes.count { it.note.isPinned },
                 "LOCKED" to notes.count { it.note.isEncrypted },
                 "ARCHIVED" to deletedNotes.size
@@ -136,10 +136,10 @@ internal fun LazyListScope.libraryCollectionItems(
         }
     }
 
-    val collectionFilterLabels = if (kind == "Projects" || kind == "Notes") buildList {
+    val collectionFilterLabels = if (kind == LibraryCollectionKind.Projects || kind == LibraryCollectionKind.Notes) buildList {
         if (filters.selection != "All") add(filters.selection)
-        if (kind == "Projects") filters.taskPriority?.let { add(it) }
-        if (kind == "Notes" && filters.project.isNotEmpty()) {
+        if (kind == LibraryCollectionKind.Projects) filters.taskPriority?.let { add(it) }
+        if (kind == LibraryCollectionKind.Notes && filters.project.isNotEmpty()) {
             add(projects.firstOrNull { it.project.id == filters.project }?.project?.name ?: "Selected project")
         }
         if (filters.date.isNotEmpty()) {
@@ -154,19 +154,19 @@ internal fun LazyListScope.libraryCollectionItems(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             CollectionTabs(kind, filters, onChanged)
-            val showing = if (kind == "Projects") projectMatches.size else noteMatches.size
+            val showing = if (kind == LibraryCollectionKind.Projects) projectMatches.size else noteMatches.size
             CollectionFilterSummary(showing, collectionFilterLabels)
         }
     }
     if (selection.active) stickyHeader(key = "collection-selection") {
         val available = when (kind) {
-            "All tasks" -> taskMatches.mapTo(mutableSetOf()) { it.task.id }
-            "Projects" -> projectMatches.mapTo(mutableSetOf()) { it.project.id }
+            LibraryCollectionKind.Tasks -> taskMatches.mapTo(mutableSetOf()) { it.task.id }
+            LibraryCollectionKind.Projects -> projectMatches.mapTo(mutableSetOf()) { it.project.id }
             else -> noteMatches.mapTo(mutableSetOf()) { it.note.id }
         }
         val selected = selection.ids
         val eligible = when (kind) {
-            "All tasks" -> {
+            LibraryCollectionKind.Tasks -> {
                 val entries = taskMatches.map { it.task }.filter { it.id in selected }
                 mapOf(
                     CompleteTasks to entries.filter { it.deletedAt == null && it.status != "Done" }.mapTo(mutableSetOf()) { it.id },
@@ -175,7 +175,7 @@ internal fun LazyListScope.libraryCollectionItems(
                     RestoreTasks to entries.filter { it.deletedAt != null }.mapTo(mutableSetOf()) { it.id }
                 )
             }
-            "Projects" -> {
+            LibraryCollectionKind.Projects -> {
                 val entries = projectMatches.map { it.project }.filter { it.id in selected }
                 mapOf(
                     ArchiveProjects to entries.filter { it.archivedAt == null }.mapTo(mutableSetOf()) { it.id },
@@ -196,7 +196,7 @@ internal fun LazyListScope.libraryCollectionItems(
     }
 
     when (kind) {
-        "All tasks" -> {
+        LibraryCollectionKind.Tasks -> {
             val matches = taskMatches
             val groups = when (filters.taskGroup) {
                 TaskGroup.Date -> matches.groupBy { it.task.dueStartDate.orEmpty() }
@@ -274,7 +274,7 @@ internal fun LazyListScope.libraryCollectionItems(
                 })
             }
         }
-        "Projects" -> {
+        LibraryCollectionKind.Projects -> {
             val matches = projectMatches
             val byName = compareBy<ProjectWithStats, String>(String.CASE_INSENSITIVE_ORDER) { it.project.name }
             val sorted = when (filters.collectionSort) {
@@ -305,7 +305,7 @@ internal fun LazyListScope.libraryCollectionItems(
             }
             if (matches.isEmpty()) item { BodyCaption("No projects match this view.") }
         }
-        "Notes" -> {
+        LibraryCollectionKind.Notes -> {
             val matches = noteMatches
             val sorted = when (filters.collectionSort) {
                 CollectionSort.Name -> matches.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.note.collectionTitle() })
@@ -375,13 +375,13 @@ private fun TasksSummary(tasks: List<TaskWithRelatedNames>, today: LocalDate) {
 }
 
 @Composable
-internal fun CollectionTabs(kind: String, filters: CollectionFilter, onChanged: () -> Unit) {
+internal fun CollectionTabs(kind: LibraryCollectionKind, filters: CollectionFilter, onChanged: () -> Unit) {
     val tabs = when (kind) {
-        "Projects" -> listOf("All", "Active", "Done")
-        "Notes" -> listOf("All", "Favorites")
+        LibraryCollectionKind.Projects -> listOf("All", "Active", "Done")
+        LibraryCollectionKind.Notes -> listOf("All", "Favorites")
         else -> listOf("Today", "All", "Due", "Inbox")
     }
-    val extraTabs = if (kind == "All tasks") listOf("Open", "Done", "Archived") else listOf("Archived")
+    val extraTabs = if (kind == LibraryCollectionKind.Tasks) listOf("Open", "Done", "Archived") else listOf("Archived")
     val selected = filters.selection
     var expanded by remember { mutableStateOf(false) }
     ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
@@ -418,7 +418,7 @@ internal fun CollectionTabs(kind: String, filters: CollectionFilter, onChanged: 
                             Text(selected, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp,
                                 modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Icon(Icons.Outlined.MoreHoriz, if (kind == "All tasks") "More task views" else "More ${kind.lowercase()} views", tint = if (active) ActionLabel else Ink,
+                        Icon(Icons.Outlined.MoreHoriz, if (kind == LibraryCollectionKind.Tasks) "More task views" else "More ${kind.routeName.lowercase()} views", tint = if (active) ActionLabel else Ink,
                             modifier = Modifier.size(16.dp))
                     }
                 }

@@ -811,7 +811,9 @@ fun AlarmScreen(
                                 }
                             }
 
-                            val priorityColor = Color(com.example.alivetasks.data.model.TaskPriority.from(priority).darkColor)
+                            val priorityColor = Color(com.example.alivetasks.ui.theme.TaskPriorityColors.argb(
+                                com.example.alivetasks.data.model.TaskPriority.from(priority), dark = true
+                            ))
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = priorityColor.copy(alpha = 0.2f)

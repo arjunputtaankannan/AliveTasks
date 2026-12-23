@@ -149,7 +149,7 @@ class TaskRemoteViewsFactory(
         val isDone = task.status == "Done"
         val priority = com.example.alivetasks.data.model.TaskPriority.from(task.priority)
         val light = Color.luminance(appearance.title) < 0.5f
-        val priorityColor = if (light) priority.lightColor else priority.darkColor
+        val priorityColor = com.example.alivetasks.ui.theme.TaskPriorityColors.argb(priority, dark = !light)
 
         val baseTitle = if (!detailed && item.projectName != null) {
             "${task.taskName}  •  ${item.projectName}"

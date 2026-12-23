@@ -8,7 +8,6 @@ import com.example.alivetasks.data.dao.ProjectDao
 import com.example.alivetasks.data.dao.ProjectAttachmentDao
 import com.example.alivetasks.data.dao.ProjectMilestoneDao
 import com.example.alivetasks.data.dao.TaskDao
-import com.example.alivetasks.data.repository.AppRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -56,18 +55,4 @@ object DatabaseModule {
         return appDatabase.habitDao()
     }
 
-    @Provides
-    @Singleton
-    fun provideAppRepository(
-        @ApplicationContext context: Context,
-        appDatabase: AppDatabase,
-        projectDao: ProjectDao,
-        projectMilestoneDao: ProjectMilestoneDao,
-        projectAttachmentDao: ProjectAttachmentDao,
-        taskDao: TaskDao,
-        noteDao: NoteDao,
-        habitDao: HabitDao
-    ): AppRepository {
-        return AppRepository(context, appDatabase, projectDao, projectMilestoneDao, projectAttachmentDao, taskDao, noteDao, habitDao)
-    }
 }

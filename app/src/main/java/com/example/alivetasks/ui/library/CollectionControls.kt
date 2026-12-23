@@ -37,7 +37,7 @@ import java.time.LocalDate
 
 @Composable
 internal fun CollectionViewMenu(
-    kind: String,
+    kind: LibraryCollectionKind,
     filters: CollectionFilter,
     tasks: List<TaskWithRelatedNames>,
     deletedTasks: List<TaskWithRelatedNames>,
@@ -49,8 +49,8 @@ internal fun CollectionViewMenu(
 ) {
     var page by remember { mutableStateOf<String?>(null) }
     val openDatePicker = LocalThemedDatePicker.current
-    val isTasks = kind == "All tasks"
-    val isNotes = kind == "Notes"
+    val isTasks = kind == LibraryCollectionKind.Tasks
+    val isNotes = kind == LibraryCollectionKind.Notes
     val sortOptions = if (isNotes) listOf(CollectionSort.Recent, CollectionSort.Oldest, CollectionSort.Name)
         else listOf(CollectionSort.Name, CollectionSort.Date, CollectionSort.Priority, CollectionSort.Recent)
     val selectedSort = filters.collectionSort ?: when {
@@ -59,8 +59,8 @@ internal fun CollectionViewMenu(
         else -> CollectionSort.Name
     }
     val groupOptions = when (kind) {
-        "Notes" -> listOf(TaskGroup.None, TaskGroup.Date, TaskGroup.Project, TaskGroup.Status)
-        "Projects" -> listOf(TaskGroup.None, TaskGroup.Date, TaskGroup.Priority, TaskGroup.Status)
+        LibraryCollectionKind.Notes -> listOf(TaskGroup.None, TaskGroup.Date, TaskGroup.Project, TaskGroup.Status)
+        LibraryCollectionKind.Projects -> listOf(TaskGroup.None, TaskGroup.Date, TaskGroup.Priority, TaskGroup.Status)
         else -> TaskGroup.entries
     }
     val projectOptions = remember(isTasks, tasks, deletedTasks, projects) {

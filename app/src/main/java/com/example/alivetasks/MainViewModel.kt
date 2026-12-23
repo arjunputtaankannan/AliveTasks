@@ -5,7 +5,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.alivetasks.data.backup.DataBackupManager
-import com.example.alivetasks.util.DateUtils
+import com.example.alivetasks.domain.task.GroupByOption
+import com.example.alivetasks.domain.task.TaskCollections
+import com.example.alivetasks.domain.task.TaskFilter
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.NoteWithRelatedNames
@@ -16,39 +18,33 @@ import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.repository.AppRepository
+import com.example.alivetasks.data.repository.SampleWorkspaceRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.data.repository.TaskCompletionUndo
+import com.example.alivetasks.ui.tasks.TaskFeedState
+import com.example.alivetasks.ui.tasks.TaskFeedStateHolder
+import com.example.alivetasks.ui.notes.NotesFeedState
+import com.example.alivetasks.ui.notes.NotesFeedStateHolder
+import com.example.alivetasks.ui.projects.ProjectFeedStateHolder
+import com.example.alivetasks.ui.habits.HabitFeedStateHolder
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import java.io.File
-import java.text.ParseException
-import java.text.SimpleDateFormat
 import java.time.LocalDate
-import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
 import javax.inject.Inject
-
-enum class GroupByOption {
-    NONE, DATE, PROJECT, STATUS, PRIORITY
-}
 
 enum class CalendarViewMode {
     AGENDA, FULL_WEEK, MONTH_GRID, TIMELINE
 }
 
-data class NotesFeedState(
-    val notes: List<NoteWithRelatedNames> = emptyList(),
-    val loaded: Boolean = false,
-    val previews: Map<String, String> = emptyMap()
-)
-
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val appRepository: AppRepository,
+    private val sampleWorkspaceRepository: SampleWorkspaceRepository,
     private val settingsRepository: SettingsRepository,
     private val dataBackupManager: DataBackupManager
 ) : ViewModel() {
@@ -81,82 +77,18 @@ class MainViewModel @Inject constructor(
     }
 
     private val currentDateFlow = MutableStateFlow(LocalDate.now().toString())
+    private val taskFeed = TaskFeedStateHolder(appRepository, viewModelScope, currentDateFlow)
 
-    // --- Tasks StateFlows (Optimized: single Room query with reactive in-memory derivation) ---
-    internal sealed interface DayTaskFeed {
-        data object Loading : DayTaskFeed
-        data object Failed : DayTaskFeed
-        data class Ready(val tasks: List<TaskWithRelatedNames>) : DayTaskFeed
-    }
-
-    private val taskReadAttempt = MutableStateFlow(0)
-
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    internal val dayTaskFeed: StateFlow<DayTaskFeed> = taskReadAttempt.flatMapLatest {
-        appRepository.observeAllTasks()
-            .map<List<TaskWithRelatedNames>, DayTaskFeed> { DayTaskFeed.Ready(it) }
-            .onStart { emit(DayTaskFeed.Loading) }
-            .catch { error ->
-                Log.e("MainViewModel", "Could not load tasks", error)
-                emit(DayTaskFeed.Failed)
-            }
-    }.flowOn(Dispatchers.IO)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DayTaskFeed.Loading)
-
-    internal fun retryTaskRead() { taskReadAttempt.update { it + 1 } }
-
-    val allTasks: StateFlow<List<TaskWithRelatedNames>> = dayTaskFeed
-        .filterIsInstance<DayTaskFeed.Ready>()
-        .map { it.tasks }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
-        tasks.filter { item ->
-            val start = item.task.dueStartDate
-            val end = item.task.dueEndDate
-            !start.isNullOrBlank() && if (!end.isNullOrBlank()) end < today
-            else start < today
-        }.sortedBy { it.task.dueStartDate }
-    }.flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
-        tasks.filter { item ->
-            val start = item.task.dueStartDate
-            val end = item.task.dueEndDate ?: start
-            !start.isNullOrBlank() && start <= today && (!end.isNullOrBlank() && today <= end)
-        }.sortedBy { it.task.dueStartDate }
-    }.flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, today ->
-        tasks.filter { item ->
-            val start = item.task.dueStartDate
-            !start.isNullOrBlank() && start > today
-        }.sortedBy { it.task.dueStartDate }
-    }.flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val tasksNoDueDate: StateFlow<List<TaskWithRelatedNames>> = allTasks.map { tasks ->
-        tasks.filter { it.task.dueStartDate.isNullOrBlank() }
-    }.flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val overdueTasks: StateFlow<List<TaskWithRelatedNames>> = combine(allTasks, currentDateFlow) { tasks, todayStr ->
-        tasks.filter {
-            it.task.status != "Done" &&
-                    !it.task.dueStartDate.isNullOrBlank() &&
-                    it.task.dueStartDate < todayStr
-        }
-    }.flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val overcrossedTasks: StateFlow<List<TaskWithRelatedNames>> = allTasks.map { tasks ->
-        tasks.filter {
-            it.task.status != "Done" && it.task.rescheduleCount >= 3
-        }.sortedByDescending { it.task.rescheduleCount }
-    }.flowOn(Dispatchers.Default)
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    // Task data and collection state are owned by the task feature state holder.
+    internal val dayTaskFeed: StateFlow<TaskFeedState> = taskFeed.feed
+    internal fun retryTaskRead() = taskFeed.retry()
+    val allTasks: StateFlow<List<TaskWithRelatedNames>> = taskFeed.allTasks
+    val tasksDue: StateFlow<List<TaskWithRelatedNames>> = taskFeed.dueBefore
+    val todayTasks: StateFlow<List<TaskWithRelatedNames>> = taskFeed.today
+    val upcomingTasks: StateFlow<List<TaskWithRelatedNames>> = taskFeed.upcoming
+    val tasksNoDueDate: StateFlow<List<TaskWithRelatedNames>> = taskFeed.withoutDate
+    val overdueTasks: StateFlow<List<TaskWithRelatedNames>> = taskFeed.overdue
+    val overcrossedTasks: StateFlow<List<TaskWithRelatedNames>> = taskFeed.overcrossed
 
     // --- Focus Mode (Pomodoro) Support ---
     private val _activeFocusTask = MutableStateFlow<TaskWithRelatedNames?>(null)
@@ -232,18 +164,11 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    // --- Projects StateFlows ---
-    val projectsWithStats: StateFlow<List<ProjectWithStats>> = appRepository.observeProjectsWithStats()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val archivedProjectsWithStats: StateFlow<List<ProjectWithStats>> = appRepository.observeArchivedProjectsWithStats()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val projectMilestones: StateFlow<List<ProjectMilestone>> = appRepository.observeAllProjectMilestones()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val projects: StateFlow<List<Project>> = appRepository.observeProjects()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    private val projectFeed = ProjectFeedStateHolder(appRepository, viewModelScope)
+    val projectsWithStats: StateFlow<List<ProjectWithStats>> = projectFeed.withStats
+    val archivedProjectsWithStats: StateFlow<List<ProjectWithStats>> = projectFeed.archived
+    val projectMilestones: StateFlow<List<ProjectMilestone>> = projectFeed.milestones
+    val projects: StateFlow<List<Project>> = projectFeed.projects
 
     // --- Notes StateFlows ---
     private val _globalSearchQuery = MutableStateFlow("")
@@ -290,45 +215,14 @@ class MainViewModel @Inject constructor(
     fun addRecentNoteSearch(query: String) = addRecentSearch(query)
     fun clearRecentNoteSearches() = clearRecentSearches()
 
-    // Keep the Notes collection stable while search is open. Previously this feed
-    // switched to a query-only Room flow for every keystroke, then briefly rendered
-    // those few matches as the Notes home grid when Back cleared the query. The full
-    // collection lets the search screen filter locally without replacing home data.
-    val notesFeed: StateFlow<NotesFeedState> = appRepository.observeAllNotes()
-        .map { rows ->
-            NotesFeedState(
-                notes = rows,
-                loaded = true,
-                previews = rows.associate { item -> item.note.id to noteListPreview(item.note.content) }
-            )
-        }
-        .flowOn(Dispatchers.IO)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), NotesFeedState())
+    // Keep the Notes collection stable while search is open; the feature holder owns previews.
+    private val noteFeed = NotesFeedStateHolder(appRepository, viewModelScope)
+    val notesFeed: StateFlow<NotesFeedState> = noteFeed.feed
+    val notes: StateFlow<List<NoteWithRelatedNames>> = noteFeed.notes
+    val notesLoaded: StateFlow<Boolean> = noteFeed.loaded
 
-    val notes: StateFlow<List<NoteWithRelatedNames>> = notesFeed
-        .map { it.notes }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
-
-    val notesLoaded: StateFlow<Boolean> = notesFeed
-        .map { it.loaded }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), false)
-
-    private fun noteListPreview(content: String): String {
-        content.lineSequence().forEach { raw ->
-            var line = raw.trimStart()
-            when {
-                line.startsWith('#') -> line = line.dropWhile { it == '#' }.trimStart()
-                line.startsWith("[x]", true) || line.startsWith("[ ]") -> line = line.drop(3).trimStart()
-                line.startsWith('-') || line.startsWith('*') -> line = line.drop(1).trimStart()
-            }
-            if (line.isNotBlank()) return line.trim().take(250)
-        }
-        return ""
-    }
-
-    // --- Habits StateFlow ---
-    val habits: StateFlow<List<Habit>> = appRepository.observeHabits()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    private val habitFeed = HabitFeedStateHolder(appRepository, viewModelScope)
+    val habits: StateFlow<List<Habit>> = habitFeed.habits
 
     // --- Recently Deleted / Trash StateFlows ---
     val deletedTasks: StateFlow<List<TaskWithRelatedNames>> = appRepository.observeDeletedTasks()
@@ -397,7 +291,7 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             if (_sampleWorkspaceAvailable.value == null) _sampleWorkspaceMessage.value = null
             try {
-                _sampleWorkspaceAvailable.value = appRepository.hasSampleWorkspace()
+                _sampleWorkspaceAvailable.value = sampleWorkspaceRepository.hasSampleWorkspace()
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -411,9 +305,9 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _sampleWorkspaceBusy.value = "Loading sample data…"
             _sampleWorkspaceMessage.value = null
-            runCatching { appRepository.loadSampleWorkspace() }
+            runCatching { sampleWorkspaceRepository.loadSampleWorkspace() }
                 .onSuccess { added ->
-                    _sampleWorkspaceAvailable.value = appRepository.hasSampleWorkspace()
+                    _sampleWorkspaceAvailable.value = sampleWorkspaceRepository.hasSampleWorkspace()
                     _sampleWorkspaceMessage.value = if (added) {
                         "Added 10 projects, 40 notes and 200 tasks, with past, today, upcoming, overdue, completed, timed and inbox examples."
                     } else {
@@ -431,9 +325,9 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch {
             _sampleWorkspaceBusy.value = "Removing sample data…"
             _sampleWorkspaceMessage.value = null
-            runCatching { appRepository.clearSampleWorkspace() }
+            runCatching { sampleWorkspaceRepository.clearSampleWorkspace() }
                 .onSuccess { removed ->
-                    _sampleWorkspaceAvailable.value = appRepository.hasSampleWorkspace()
+                    _sampleWorkspaceAvailable.value = sampleWorkspaceRepository.hasSampleWorkspace()
                     _sampleWorkspaceMessage.value = if (removed) {
                         "Sample workspace removed. Your other records are untouched."
                     } else {
@@ -565,54 +459,11 @@ class MainViewModel @Inject constructor(
         @Suppress("UNCHECKED_CAST")
         val groupBy = flows[6] as GroupByOption
 
-        val filtered = tasks.filter { taskWithNames ->
-            val task = taskWithNames.task
-            val taskStartDateMillis = DateUtils.parseUTCStringToMillis(task.dueStartDate)
-            val taskEndDateMillis = DateUtils.parseUTCStringToMillis(task.dueEndDate)
-
-            val matchesDate = when {
-                startDate != null && endDate != null ->
-                    (taskStartDateMillis != null && taskStartDateMillis >= startDate && taskStartDateMillis <= endDate) ||
-                            (taskEndDateMillis != null && taskEndDateMillis >= startDate && taskEndDateMillis <= endDate) ||
-                            (taskStartDateMillis != null && taskEndDateMillis != null && taskStartDateMillis < startDate && taskEndDateMillis > endDate)
-                startDate != null -> (taskStartDateMillis != null && taskStartDateMillis >= startDate) || (taskEndDateMillis != null && taskEndDateMillis >= startDate)
-                endDate != null -> (taskStartDateMillis != null && taskStartDateMillis <= endDate) || (taskEndDateMillis != null && taskEndDateMillis <= endDate)
-                else -> true
-            }
-            val matchesStatus = status == null || task.status == status
-            val matchesPriority = priority == null || task.priority == priority
-            val matchesProject = projectId == null || task.projectId == projectId
-            matchesDate && matchesStatus && matchesPriority && matchesProject
-        }
-
-        when (groupBy) {
-            GroupByOption.NONE -> mapOf("All Tasks" to filtered.sortedByDescending { it.task.createdTime })
-            GroupByOption.DATE -> filtered.groupBy { DateUtils.formatMillisToDisplayDate(DateUtils.parseUTCStringToMillis(it.task.dueStartDate)) }
-                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
-                .toSortedMap(compareByDescending { displayDateKey ->
-                    if (displayDateKey == "Not set") {
-                        Long.MIN_VALUE
-                    } else {
-                        val parser = SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).apply {
-                            timeZone = TimeZone.getDefault()
-                        }
-                        try {
-                            parser.parse(displayDateKey)?.time ?: Long.MIN_VALUE
-                        } catch (e: ParseException) {
-                            Long.MIN_VALUE
-                        }
-                    }
-                })
-            GroupByOption.PROJECT -> filtered.groupBy { it.projectName ?: "No Project" }
-                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
-                .toSortedMap()
-            GroupByOption.STATUS -> filtered.groupBy { it.task.status }
-                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
-                .toSortedMap()
-            GroupByOption.PRIORITY -> filtered.groupBy { it.task.priority }
-                .mapValues { entry -> entry.value.sortedByDescending { it.task.createdTime } }
-                .toSortedMap()
-        }
+        TaskCollections.filterAndGroup(
+            tasks,
+            TaskFilter(startDate, endDate, status, priority, projectId),
+            groupBy
+        )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyMap())
 
     fun loadInitialData() {

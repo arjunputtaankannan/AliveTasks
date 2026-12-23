@@ -76,7 +76,7 @@ internal fun taskPriorityText(priority: String): String = TaskPriority.from(prio
 @Composable
 internal fun taskPriorityColor(priority: String): Color {
     val value = TaskPriority.from(priority)
-    return Color(if (LocalDarkAppearance.current) value.darkColor else value.lightColor)
+    return Color(com.example.alivetasks.ui.theme.TaskPriorityColors.argb(value, LocalDarkAppearance.current))
 }
 
 @Composable
