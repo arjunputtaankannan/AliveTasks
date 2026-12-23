@@ -82,25 +82,6 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-@Composable
-private fun Modifier.dayThreadSwipes(onStep: (Long) -> Unit): Modifier {
-    val step by rememberUpdatedState(onStep)
-    val feedback by rememberUpdatedState(rememberAppHapticFeedback())
-    return pointerInput(Unit) {
-        var distance = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { distance = 0f },
-            onHorizontalDrag = { _, delta -> distance += delta },
-            onDragEnd = {
-                if (kotlin.math.abs(distance) >= 48.dp.toPx()) {
-                    step(if (distance < 0) 1L else -1L)
-                    feedback()
-                }
-            }
-        )
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun HomeScreen(
@@ -1497,37 +1478,26 @@ internal fun HomeScreen(
             mainViewModel.insertHabit(name, icon)
             addingHabit = false
         }
-        taskTray?.let { route ->
-            val mode = route.substringBefore("/")
-            val target = route.substringAfter("/", "")
-            val editing = mode == "Edit task"
-            val original = if (editing) tasks.find { it.task.id == target }?.task else null
-            if (editing && original == null) {
-                if (taskFeed is TaskFeedState.Ready) LaunchedEffect(route) {
-                    taskTray = null
-                    showFeedback("This task is no longer available.")
-                }
-            } else key(route) {
-                TaskCaptureSheet(
-                    selectedDay = selectedDay,
-                    original = original,
-                    initialDate = target.takeIf { mode == "Create dated task" },
-                    initialProjectId = target.takeIf { mode == "Create project task" },
-                    projects = projects + archived,
-                    notes = notes.notes,
-                    viewModel = mainViewModel,
-                    onSaved = { scheduled ->
-                        taskTray = null
-                        showFeedback(when {
-                            editing -> "Task updated"
-                            scheduled -> "Scheduled task saved"
-                            else -> "Task saved to Inbox"
-                        })
-                    },
-                    dismiss = { taskTray = null }
-                )
+        HomeTaskCaptureOverlay(
+            route = taskTray,
+            taskFeedReady = taskFeed is TaskFeedState.Ready,
+            tasks = tasks,
+            selectedDay = selectedDay,
+            projects = projects + archived,
+            notes = notes.notes,
+            viewModel = mainViewModel,
+            onDismiss = { taskTray = null },
+            onUnavailable = { showFeedback("This task is no longer available.") },
+            onSaved = { scheduled ->
+                val wasEditing = taskTray?.startsWith("Edit task") == true
+                taskTray = null
+                showFeedback(when {
+                    wasEditing -> "Task updated"
+                    scheduled -> "Scheduled task saved"
+                    else -> "Task saved to Inbox"
+                })
             }
-        }
+        )
         val essentialReplacement by mainViewModel.essentialReplacement.collectAsStateWithLifecycle()
         focusReview?.let { review ->
             FocusTimeReviewDialog(review, dismiss = { focusReview = null }) { actual ->
@@ -1579,59 +1549,5 @@ internal fun HomeScreen(
             )
         }
     }
-    }
-}
-
-@Composable
-private fun Modifier.homeBackdrop(
-    backdrop: GraphicsLayer?,
-    backdropCoordinates: LayoutCoordinates?
-): Modifier {
-    if (backdrop == null) return background(Paper)
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    return onGloballyPositioned { coordinates ->
-        origin = backdropCoordinates?.takeIf { it.isAttached }
-            ?.localPositionOf(coordinates, Offset.Zero) ?: Offset.Zero
-    }.drawBehind {
-        clipRect {
-            translate(-origin.x, -origin.y) { drawLayer(backdrop) }
-        }
-    }
-}
-
-@Composable
-private fun DayToolbarAction(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    width: Dp,
-    count: Int? = null,
-    countColor: Color = Accent,
-    pulse: Boolean = false,
-    onClick: () -> Unit
-) {
-    Box(
-        Modifier.width(width).fillMaxHeight().clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        val pulseModifier = if (pulse) {
-            val scale by rememberInfiniteTransition(label = "Overdue pulse")
-                .animateFloat(1f, 1.18f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "Overdue badge and icon")
-            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-        } else Modifier
-        Icon(icon, if (count == null) label else "$label, $count tasks",
-            tint = if (count == null) Ink else countColor, modifier = Modifier.size(19.dp).then(pulseModifier))
-        if (count != null && count > 0) {
-            Text(
-                if (count > 99) "99+" else count.toString(),
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 2.dp)
-                    .then(pulseModifier).background(Paper, CircleShape).padding(horizontal = 3.dp)
-                    .clearAndSetSemantics {},
-                color = countColor,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1
-            )
-        }
     }
 }

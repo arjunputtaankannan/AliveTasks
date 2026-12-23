@@ -19,6 +19,8 @@ import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.repository.AppRepository
 import com.example.alivetasks.data.repository.SampleWorkspaceRepository
+import com.example.alivetasks.data.repository.ProjectRepository
+import com.example.alivetasks.data.repository.NoteRepository
 import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.data.repository.TaskCompletionUndo
 import com.example.alivetasks.ui.tasks.TaskFeedState
@@ -45,6 +47,8 @@ enum class CalendarViewMode {
 class MainViewModel @Inject constructor(
     private val appRepository: AppRepository,
     private val sampleWorkspaceRepository: SampleWorkspaceRepository,
+    private val projectRepository: ProjectRepository,
+    private val noteRepository: NoteRepository,
     private val settingsRepository: SettingsRepository,
     private val dataBackupManager: DataBackupManager
 ) : ViewModel() {
@@ -164,7 +168,7 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    private val projectFeed = ProjectFeedStateHolder(appRepository, viewModelScope)
+    private val projectFeed = ProjectFeedStateHolder(projectRepository, viewModelScope)
     val projectsWithStats: StateFlow<List<ProjectWithStats>> = projectFeed.withStats
     val archivedProjectsWithStats: StateFlow<List<ProjectWithStats>> = projectFeed.archived
     val projectMilestones: StateFlow<List<ProjectMilestone>> = projectFeed.milestones
@@ -186,11 +190,11 @@ class MainViewModel @Inject constructor(
     val recentNoteSearches: StateFlow<List<String>> = recentSearches
 
     /** Small Home preview; keep the full Notes query scoped to screens that need every note. */
-    val recentNotes: StateFlow<List<NoteWithRelatedNames>> = appRepository.observeRecentNotes()
+    val recentNotes: StateFlow<List<NoteWithRelatedNames>> = noteRepository.observeRecentNotes()
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val activeNoteCount: StateFlow<Int> = appRepository.observeActiveNoteCount()
+    val activeNoteCount: StateFlow<Int> = noteRepository.observeActiveNoteCount()
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
 
@@ -216,7 +220,7 @@ class MainViewModel @Inject constructor(
     fun clearRecentNoteSearches() = clearRecentSearches()
 
     // Keep the Notes collection stable while search is open; the feature holder owns previews.
-    private val noteFeed = NotesFeedStateHolder(appRepository, viewModelScope)
+    private val noteFeed = NotesFeedStateHolder(noteRepository, viewModelScope)
     val notesFeed: StateFlow<NotesFeedState> = noteFeed.feed
     val notes: StateFlow<List<NoteWithRelatedNames>> = noteFeed.notes
     val notesLoaded: StateFlow<Boolean> = noteFeed.loaded
@@ -229,7 +233,7 @@ class MainViewModel @Inject constructor(
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
-    val deletedNotes: StateFlow<List<NoteWithRelatedNames>> = appRepository.observeDeletedNotes()
+    val deletedNotes: StateFlow<List<NoteWithRelatedNames>> = noteRepository.observeDeletedNotes()
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
@@ -680,7 +684,7 @@ class MainViewModel @Inject constructor(
 
     // --- Project Actions ---
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?) {
-        appRepository.createProject(name, description, endDate = endDate, linkedTaskIds = taskIds, emoji = emoji)
+        projectRepository.createProject(name, description, endDate = endDate, linkedTaskIds = taskIds, emoji = emoji)
     }
 
     fun createProject(
@@ -696,22 +700,22 @@ class MainViewModel @Inject constructor(
         status: String = "IN_PROGRESS"
     ) {
         viewModelScope.launch {
-            appRepository.createProject(name, description, colorHex, iconName, startDate, endDate, startTime, endTime, priority, status)
+            projectRepository.createProject(name, description, colorHex, iconName, startDate, endDate, startTime, endTime, priority, status)
         }
     }
 
     suspend fun saveProjectDetails(project: Project, initial: Set<String>, selected: Set<String>) =
-        appRepository.saveProjectDetails(project, selected - initial, initial - selected)
+        projectRepository.saveProjectDetails(project, selected - initial, initial - selected)
 
     fun updateProject(project: Project) {
         viewModelScope.launch {
-            appRepository.updateProject(project)
+            projectRepository.updateProject(project)
         }
     }
 
     fun saveProject(project: Project, isNew: Boolean) {
         viewModelScope.launch {
-            if (isNew) appRepository.insertProject(project) else appRepository.updateProject(project)
+            if (isNew) projectRepository.insertProject(project) else projectRepository.updateProject(project)
         }
     }
 
@@ -725,7 +729,7 @@ class MainViewModel @Inject constructor(
         onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
-            appRepository.saveProjectDraft(project, isNew, taskIds, noteIds, milestones, attachments)
+            projectRepository.saveProjectDraft(project, isNew, taskIds, noteIds, milestones, attachments)
             onSaved()
         }
     }
@@ -742,41 +746,41 @@ class MainViewModel @Inject constructor(
         saveTask(onSaved) { appRepository.setTaskProject(taskId, projectId) }
     }
 
-    fun observeProjectMilestones(projectId: String) = appRepository.observeProjectMilestones(projectId)
-    fun observeProjectAttachments(projectId: String) = appRepository.observeProjectAttachments(projectId)
+    fun observeProjectMilestones(projectId: String) = projectRepository.observeProjectMilestones(projectId)
+    fun observeProjectAttachments(projectId: String) = projectRepository.observeProjectAttachments(projectId)
 
     fun saveProjectMilestone(milestone: ProjectMilestone) {
-        viewModelScope.launch { appRepository.saveProjectMilestone(milestone) }
+        viewModelScope.launch { projectRepository.saveProjectMilestone(milestone) }
     }
 
     fun updateProjectMilestone(milestone: ProjectMilestone) {
-        viewModelScope.launch { appRepository.updateProjectMilestone(milestone) }
+        viewModelScope.launch { projectRepository.updateProjectMilestone(milestone) }
     }
 
     fun toggleProjectMilestone(milestoneId: String, completed: Boolean) {
-        viewModelScope.launch { appRepository.toggleProjectMilestone(milestoneId, completed) }
+        viewModelScope.launch { projectRepository.toggleProjectMilestone(milestoneId, completed) }
     }
 
     fun deleteProjectMilestone(milestoneId: String) {
-        viewModelScope.launch { appRepository.deleteProjectMilestone(milestoneId) }
+        viewModelScope.launch { projectRepository.deleteProjectMilestone(milestoneId) }
     }
 
     fun saveProjectAttachment(attachment: ProjectAttachment) {
-        viewModelScope.launch { appRepository.saveProjectAttachment(attachment) }
+        viewModelScope.launch { projectRepository.saveProjectAttachment(attachment) }
     }
 
     fun deleteProjectAttachment(attachmentId: String) {
-        viewModelScope.launch { appRepository.deleteProjectAttachment(attachmentId) }
+        viewModelScope.launch { projectRepository.deleteProjectAttachment(attachmentId) }
     }
 
     fun deleteProject(projectId: String) {
         viewModelScope.launch {
-            appRepository.deleteProject(projectId)
+            projectRepository.deleteProject(projectId)
         }
     }
 
     fun restoreProject(projectId: String) {
-        viewModelScope.launch { appRepository.restoreProject(projectId) }
+        viewModelScope.launch { projectRepository.restoreProject(projectId) }
     }
 
     // --- Note Actions ---
@@ -797,41 +801,41 @@ class MainViewModel @Inject constructor(
         isEncrypted: Boolean = false
     ) {
         viewModelScope.launch {
-            appRepository.createNote(title, content, projectId, taskId, colorHex, reminderTimeMillis, reminderMode, isEncrypted)
+            noteRepository.createNote(title, content, projectId, taskId, colorHex, reminderTimeMillis, reminderMode, isEncrypted)
         }
     }
 
     fun updateNote(note: Note) {
         viewModelScope.launch {
-            appRepository.updateNote(note)
+            noteRepository.updateNote(note)
         }
     }
 
     suspend fun saveThreadNote(note: Note, isNew: Boolean) {
-        if (isNew) appRepository.upsertNoteDraft(note) else appRepository.updateNote(note)
+        if (isNew) noteRepository.upsertNoteDraft(note) else noteRepository.updateNote(note)
     }
 
     fun upsertNoteDraft(note: Note) {
         viewModelScope.launch {
-            appRepository.upsertNoteDraft(note)
+            noteRepository.upsertNoteDraft(note)
         }
     }
 
     fun toggleNotePinned(noteId: String, isPinned: Boolean) {
         viewModelScope.launch {
-            appRepository.toggleNotePinned(noteId, isPinned)
+            noteRepository.toggleNotePinned(noteId, isPinned)
         }
     }
 
     fun toggleNoteEncrypted(noteId: String, isEncrypted: Boolean) {
         viewModelScope.launch {
-            appRepository.toggleNoteEncrypted(noteId, isEncrypted)
+            noteRepository.toggleNoteEncrypted(noteId, isEncrypted)
         }
     }
 
     fun deleteNote(noteId: String) {
         viewModelScope.launch {
-            appRepository.deleteNote(noteId)
+            noteRepository.deleteNote(noteId)
         }
     }
 
@@ -850,13 +854,13 @@ class MainViewModel @Inject constructor(
 
     fun restoreNote(noteId: String) {
         viewModelScope.launch {
-            appRepository.restoreNote(noteId)
+            noteRepository.restoreNote(noteId)
         }
     }
 
     fun permanentlyDeleteNote(noteId: String) {
         viewModelScope.launch {
-            appRepository.permanentlyDeleteNote(noteId)
+            noteRepository.permanentlyDeleteNote(noteId)
         }
     }
 
@@ -966,8 +970,8 @@ class MainViewModel @Inject constructor(
 
         viewModelScope.launch {
             // Projects — create and grab the returned id
-            val proj1 = appRepository.createProject("Mobile App Redesign", "Revamp the entire UI/UX", "#6366F1")
-            val proj2 = appRepository.createProject("Fitness Goals", "30-day transformation plan", "#10B981")
+            val proj1 = projectRepository.createProject("Mobile App Redesign", "Revamp the entire UI/UX", "#6366F1")
+            val proj2 = projectRepository.createProject("Fitness Goals", "30-day transformation plan", "#10B981")
             val p1 = proj1.id
             val p2 = proj2.id
 
@@ -990,9 +994,9 @@ class MainViewModel @Inject constructor(
             appRepository.insertHabit(Habit(name = "No sugar after 8pm",     streak = 7))
 
             // Notes
-            appRepository.createNote("App design ideas",  "Consider bottom sheets for quick actions. Blur effects on modals. Micro-animations on state changes.", p1, null, "#BAE6FD")
-            appRepository.createNote("Gym plan",          "Mon: chest + triceps\nWed: back + biceps\nFri: legs", p2, null, "#BBF7D0")
-            appRepository.createNote("Shopping list",     "Milk, eggs, protein powder, bananas, oats", null, null, null)
+            noteRepository.createNote("App design ideas",  "Consider bottom sheets for quick actions. Blur effects on modals. Micro-animations on state changes.", p1, null, "#BAE6FD")
+            noteRepository.createNote("Gym plan",          "Mon: chest + triceps\nWed: back + biceps\nFri: legs", p2, null, "#BBF7D0")
+            noteRepository.createNote("Shopping list",     "Milk, eggs, protein powder, bananas, oats", null, null, null)
         }
     }
 }

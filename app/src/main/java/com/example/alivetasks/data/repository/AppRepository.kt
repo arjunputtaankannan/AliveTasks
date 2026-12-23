@@ -9,17 +9,11 @@ import androidx.room.withTransaction
 import com.example.alivetasks.data.dao.HabitDao
 import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
-import com.example.alivetasks.data.dao.ProjectAttachmentDao
-import com.example.alivetasks.data.dao.ProjectMilestoneDao
 import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.NoteWithRelatedNames
-import com.example.alivetasks.data.model.Project
-import com.example.alivetasks.data.model.ProjectAttachment
-import com.example.alivetasks.data.model.ProjectMilestone
-import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.dao.normalizeIncomingPriority
@@ -57,166 +51,13 @@ class AppRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: AppDatabase,
     private val projectDao: ProjectDao,
-    private val projectMilestoneDao: ProjectMilestoneDao,
-    private val projectAttachmentDao: ProjectAttachmentDao,
     private val taskDao: TaskDao,
     private val noteDao: NoteDao,
     private val habitDao: HabitDao,
-    private val widgetDataNotifier: WidgetDataNotifier
-) : TaskFeedRepository, NotesFeedRepository, ProjectFeedRepository, HabitFeedRepository {
-
-    // --- Projects ---
-    override fun observeProjects(): Flow<List<Project>> = projectDao.getAllProjects()
-
-    override fun observeProjectsWithStats(): Flow<List<ProjectWithStats>> = projectDao.getAllProjectsWithStats()
-
-    override fun observeArchivedProjectsWithStats(): Flow<List<ProjectWithStats>> = projectDao.getArchivedProjectsWithStats()
-
-    fun observeProjectMilestones(projectId: String): Flow<List<ProjectMilestone>> =
-        projectMilestoneDao.observeForProject(projectId)
-
-    override fun observeAllProjectMilestones(): Flow<List<ProjectMilestone>> = projectMilestoneDao.observeAll()
-
-    fun observeProjectAttachments(projectId: String): Flow<List<ProjectAttachment>> =
-        projectAttachmentDao.observeForProject(projectId)
-
-    suspend fun insertProject(project: Project) = withContext(Dispatchers.IO) {
-        projectDao.insertProject(project)
-    }
-
-    suspend fun saveProjectDraft(
-        project: Project,
-        isNew: Boolean,
-        taskIds: Set<String>,
-        noteIds: Set<String>,
-        milestones: List<ProjectMilestone>,
-        attachments: List<ProjectAttachment>
-    ) = withContext(Dispatchers.IO) {
-        database.withTransaction {
-            if (isNew) projectDao.insertProject(project) else projectDao.updateProject(project)
-
-            taskDao.getAllTasksWithRelatedNamesDirect().forEach { related ->
-                val task = related.task
-                val shouldLink = task.id in taskIds
-                if ((shouldLink && task.projectId != project.id) || (!shouldLink && task.projectId == project.id)) {
-                    taskDao.updateTask(task.copy(projectId = if (shouldLink) project.id else null, lastEditedTime = System.currentTimeMillis()))
-                }
-            }
-
-            noteDao.getAllNotesWithRelatedNamesDirect().forEach { related ->
-                val note = related.note
-                val shouldLink = note.id in noteIds
-                if ((shouldLink && note.projectId != project.id) || (!shouldLink && note.projectId == project.id)) {
-                    noteDao.updateNote(note.copy(projectId = if (shouldLink) project.id else null, lastEditedTime = System.currentTimeMillis()))
-                }
-            }
-
-            val existingMilestones = projectMilestoneDao.getForProject(project.id)
-            val savedMilestoneIds = milestones.mapTo(mutableSetOf()) { it.id }
-            existingMilestones.filterNot { it.id in savedMilestoneIds }.forEach { projectMilestoneDao.delete(it.id) }
-            milestones.forEach { projectMilestoneDao.insert(it.copy(projectId = project.id)) }
-
-            val existingAttachments = projectAttachmentDao.getForProject(project.id)
-            val savedAttachmentIds = attachments.mapTo(mutableSetOf()) { it.id }
-            existingAttachments.filterNot { it.id in savedAttachmentIds }.forEach { projectAttachmentDao.delete(it.id) }
-            attachments.forEach { projectAttachmentDao.insert(it.copy(projectId = project.id)) }
-        }
-        syncProjectMilestones(project.id)
-    }
-
-    suspend fun saveProjectMilestone(milestone: ProjectMilestone) = withContext(Dispatchers.IO) {
-        projectMilestoneDao.insert(milestone)
-        syncProjectMilestones(milestone.projectId)
-    }
-
-    suspend fun updateProjectMilestone(milestone: ProjectMilestone) = withContext(Dispatchers.IO) {
-        projectMilestoneDao.update(milestone)
-    }
-
-    suspend fun toggleProjectMilestone(milestoneId: String, completed: Boolean) = withContext(Dispatchers.IO) {
-        val milestone = projectMilestoneDao.getById(milestoneId) ?: return@withContext
-        projectMilestoneDao.update(
-            milestone.copy(completedAt = if (completed) System.currentTimeMillis() else null, autoCompleted = false)
-        )
-    }
-
-    suspend fun deleteProjectMilestone(milestoneId: String) = withContext(Dispatchers.IO) {
-        projectMilestoneDao.delete(milestoneId)
-    }
-
-    suspend fun saveProjectAttachment(attachment: ProjectAttachment) = withContext(Dispatchers.IO) {
-        projectAttachmentDao.insert(attachment)
-    }
-
-    suspend fun deleteProjectAttachment(attachmentId: String) = withContext(Dispatchers.IO) {
-        projectAttachmentDao.delete(attachmentId)
-    }
-
-    private suspend fun syncProjectMilestones(projectId: String) {
-        val milestones = projectMilestoneDao.getForProject(projectId)
-        if (milestones.none { !it.linkedTaskIdsJson.isNullOrBlank() }) return
-        val tasksById = taskDao.getAllTasksWithRelatedNamesDirect().associateBy { it.task.id }
-        milestones.forEach { milestone ->
-            val linkedIds = runCatching {
-                JSONArray(milestone.linkedTaskIdsJson ?: "[]").let { array ->
-                    (0 until array.length()).map { array.getString(it) }
-                }
-            }.getOrDefault(emptyList())
-            if (linkedIds.isEmpty()) return@forEach
-            val allLinkedTasksDone = linkedIds.all { id -> tasksById[id]?.task?.status == "Done" }
-            when {
-                allLinkedTasksDone && milestone.completedAt == null -> projectMilestoneDao.update(
-                    milestone.copy(completedAt = System.currentTimeMillis(), autoCompleted = true)
-                )
-                !allLinkedTasksDone && milestone.autoCompleted -> projectMilestoneDao.update(
-                    milestone.copy(completedAt = null, autoCompleted = false)
-                )
-            }
-        }
-    }
-
-    suspend fun createProject(
-        name: String,
-        description: String? = null,
-        colorHex: String? = null,
-        iconName: String? = null,
-        startDate: String? = null,
-        endDate: String? = null,
-        startTime: String? = null,
-        endTime: String? = null,
-        priority: String? = "MEDIUM",
-        status: String = "IN_PROGRESS",
-        linkedTaskIds: Set<String> = emptySet(),
-        emoji: String? = null
-    ): Project {
-        val project = Project(
-            id = UUID.randomUUID().toString(),
-            name = name,
-            description = description,
-            colorHex = colorHex,
-            iconName = iconName,
-            emoji = emoji,
-            startDate = startDate,
-            endDate = endDate,
-            startTime = startTime,
-            endTime = endTime,
-            priority = priority ?: "MEDIUM",
-            status = status,
-            createdTime = System.currentTimeMillis(),
-            lastEditedTime = System.currentTimeMillis()
-        )
-        withContext(Dispatchers.IO) {
-            database.withTransaction {
-                projectDao.insertProject(project)
-                linkedTaskIds.forEach { id ->
-                    val task = checkNotNull(taskDao.getTaskByIdDirect(id))
-                    check(task.deletedAt == null && task.projectId == null)
-                    taskDao.updateTask(task.copy(projectId = project.id, lastEditedTime = System.currentTimeMillis()))
-                }
-            }
-        }
-        return project
-    }
+    private val widgetDataNotifier: WidgetDataNotifier,
+    private val projectRepository: ProjectRepository,
+    private val noteRepository: NoteRepository
+) : TaskFeedRepository, HabitFeedRepository {
 
     internal suspend fun applyCollectionBatchAction(
         action: CollectionBatchAction,
@@ -263,54 +104,19 @@ class AppRepository @Inject constructor(
                 val note = noteDao.getNoteByIdDirect(id) ?: return false
                 val archive = action == ArchiveNotes
                 if ((note.deletedAt != null) == archive) return false
-                if (archive) deleteNote(id) else restoreNote(id)
+                if (archive) noteRepository.deleteNote(id) else noteRepository.restoreNote(id)
                 true
             }
             FavoriteNotes, UnfavoriteNotes -> {
                 val note = noteDao.getNoteByIdDirect(id) ?: return false
                 val favorite = action == FavoriteNotes
                 if (note.deletedAt != null || note.isPinned == favorite) return false
-                toggleNotePinned(id, favorite)
+                noteRepository.toggleNotePinned(id, favorite)
                 true
             }
             ArchiveProjects, RestoreProjects -> {
-                val now = System.currentTimeMillis()
-                projectDao.setProjectArchiveState(id, now.takeIf { action == ArchiveProjects }, now) > 0
+                projectRepository.setArchiveState(id, archived = action == ArchiveProjects)
             }
-        }
-    }
-
-    suspend fun saveProjectDetails(project: Project, add: Set<String>, remove: Set<String>) = withContext(Dispatchers.IO) {
-        database.withTransaction {
-            val current = checkNotNull(projectDao.getProjectByIdDirect(project.id))
-            check(current.deletedAt == null)
-            val now = System.currentTimeMillis()
-            projectDao.updateProject(current.copy(name = project.name, description = project.description,
-                emoji = project.emoji, endDate = project.endDate, lastEditedTime = now))
-            // Only touch links the user changed. Never take a task from another project.
-            for (id in add + remove) {
-                val task = checkNotNull(taskDao.getTaskByIdDirect(id))
-                check(task.deletedAt == null && (task.projectId == null || task.projectId == project.id))
-                taskDao.updateTask(task.copy(projectId = if (id in add) project.id else null, lastEditedTime = now))
-            }
-            if (add.isNotEmpty() || remove.isNotEmpty()) syncProjectMilestones(project.id)
-        }
-        notifyWidgetsDataChanged()
-    }
-
-    suspend fun updateProject(project: Project) = withContext(Dispatchers.IO) {
-        projectDao.updateProject(project.copy(lastEditedTime = System.currentTimeMillis()))
-    }
-
-    suspend fun deleteProject(projectId: String) = withContext(Dispatchers.IO) {
-        projectDao.getProjectByIdOnce(projectId)?.let { project ->
-            projectDao.updateProject(project.copy(deletedAt = System.currentTimeMillis(), lastEditedTime = System.currentTimeMillis()))
-        }
-    }
-
-    suspend fun restoreProject(projectId: String) = withContext(Dispatchers.IO) {
-        projectDao.getProjectByIdOnce(projectId)?.let { project ->
-            projectDao.updateProject(project.copy(deletedAt = null, archivedAt = null, lastEditedTime = System.currentTimeMillis()))
         }
     }
 
@@ -441,8 +247,8 @@ class AppRepository @Inject constructor(
                 noteChange.newId?.let { appendTaskLink(it, taskId) }
             }
         }
-        existing.projectId?.let { syncProjectMilestones(it) }
-        projectId?.let { syncProjectMilestones(it) }
+        existing.projectId?.let { projectRepository.syncMilestones(it) }
+        projectId?.let { projectRepository.syncMilestones(it) }
 
         syncTaskReminder(updated)
         notifyWidgetsDataChanged()
@@ -509,8 +315,8 @@ class AppRepository @Inject constructor(
         val task = taskDao.getTaskByIdDirect(taskId) ?: return@withContext
         val previousProjectId = task.projectId
         taskDao.updateTask(task.copy(projectId = projectId, lastEditedTime = System.currentTimeMillis()))
-        previousProjectId?.let { syncProjectMilestones(it) }
-        projectId?.let { syncProjectMilestones(it) }
+        previousProjectId?.let { projectRepository.syncMilestones(it) }
+        projectId?.let { projectRepository.syncMilestones(it) }
         notifyWidgetsDataChanged()
     }
 
@@ -535,7 +341,7 @@ class AppRepository @Inject constructor(
         if (status == "Done") ReminderManager.cancelReminder(context, taskId)
         else if (existing?.status == "Done") syncTaskReminder(existing.copy(status = status))
         val updated = existing?.copy(status = status, lastEditedTime = updatedAt, completedAt = updatedAt.takeIf { status == "Done" })
-        existing?.projectId?.let { syncProjectMilestones(it) }
+        existing?.projectId?.let { projectRepository.syncMilestones(it) }
         notifyWidgetsDataChanged()
         if (existing != null && existing.status != status && updated != null) {
             TaskCompletionUndo(existing, updated)
@@ -592,7 +398,7 @@ class AppRepository @Inject constructor(
         if (!restored) return@withContext false
 
         syncTaskReminder(original)
-        original.projectId?.let { syncProjectMilestones(it) }
+        original.projectId?.let { projectRepository.syncMilestones(it) }
         notifyWidgetsDataChanged()
         true
     }
@@ -697,172 +503,11 @@ class AppRepository @Inject constructor(
         notifyWidgetsDataChanged()
     }
 
-    // --- Notes ---
-    override fun observeAllNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getAllNotesWithRelatedNames()
-
-    fun observeRecentNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getRecentNotesWithRelatedNames()
-
-    fun observeActiveNoteCount(): Flow<Int> = noteDao.observeActiveNoteCount()
-
-    fun observeNotesForProject(projectId: String): Flow<List<NoteWithRelatedNames>> =
-        noteDao.getNotesByProjectId(projectId)
-
-    fun observeNotesForTask(taskId: String): Flow<List<NoteWithRelatedNames>> =
-        noteDao.getNotesByTaskId(taskId)
-
-    fun searchNotes(query: String): Flow<List<NoteWithRelatedNames>> =
-        noteDao.searchNotes(query)
-
-    suspend fun createNote(
-        title: String,
-        content: String,
-        projectId: String? = null,
-        taskId: String? = null,
-        colorHex: String? = null,
-        reminderTimeMillis: Long? = null,
-        reminderMode: String = ReminderManager.MODE_NOTIFICATION,
-        isEncrypted: Boolean = false
-    ): Note {
-        val note = Note(
-            id = UUID.randomUUID().toString(),
-            title = title,
-            content = content,
-            projectId = projectId,
-            taskId = taskId,
-            colorHex = colorHex,
-            isPinned = false,
-            isEncrypted = isEncrypted,
-            createdTime = System.currentTimeMillis(),
-            lastEditedTime = System.currentTimeMillis(),
-            reminderTimeMillis = reminderTimeMillis,
-            isMockCall = (reminderMode == ReminderManager.MODE_CALL),
-            reminderMode = reminderMode
-        )
-        withContext(Dispatchers.IO) {
-            noteDao.insertNote(note)
-            if (reminderTimeMillis != null) {
-                val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
-                    System.currentTimeMillis() + 2_000L
-                } else {
-                    reminderTimeMillis
-                }
-                val projectName = projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-                ReminderManager.scheduleReminder(
-                    context = context,
-                    taskId = note.id,
-                    taskTitle = note.title,
-                    priority = "Note",
-                    projectName = projectName,
-                    description = note.content,
-                    type = "NOTE",
-                    reminderMode = reminderMode,
-                    triggerTimeMillis = actualTrigger
-                )
-            }
-            notifyNoteWidgetsChanged()
-        }
-        return note
-    }
-
-    suspend fun updateNote(note: Note) = withContext(Dispatchers.IO) {
-        noteDao.updateNote(note.copy(lastEditedTime = System.currentTimeMillis()))
-        if (note.reminderTimeMillis != null) {
-            val actualTrigger = if (note.reminderTimeMillis <= System.currentTimeMillis()) {
-                System.currentTimeMillis() + 2_000L
-            } else {
-                note.reminderTimeMillis
-            }
-            val projectName = note.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-            ReminderManager.scheduleReminder(
-                context = context,
-                taskId = note.id,
-                taskTitle = note.title,
-                priority = "Note",
-                projectName = projectName,
-                description = note.content,
-                type = "NOTE",
-                reminderMode = note.reminderMode,
-                triggerTimeMillis = actualTrigger
-            )
-        } else {
-            ReminderManager.cancelReminder(context, note.id)
-        }
-        notifyNoteWidgetsChanged()
-    }
-
-    suspend fun upsertNoteDraft(note: Note) = withContext(Dispatchers.IO) {
-        val saved = note.copy(lastEditedTime = System.currentTimeMillis())
-        if (noteDao.getNoteByIdDirect(saved.id) == null) noteDao.insertNote(saved) else noteDao.updateNote(saved)
-        if (saved.reminderTimeMillis != null) {
-            val projectName = saved.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-            ReminderManager.scheduleReminder(
-                context = context,
-                taskId = saved.id,
-                taskTitle = saved.title,
-                priority = "Note",
-                projectName = projectName,
-                description = saved.content,
-                type = "NOTE",
-                reminderMode = saved.reminderMode,
-                triggerTimeMillis = saved.reminderTimeMillis.coerceAtLeast(System.currentTimeMillis() + 2_000L)
-            )
-        } else ReminderManager.cancelReminder(context, saved.id)
-        notifyNoteWidgetsChanged()
-    }
-
-    suspend fun toggleNotePinned(noteId: String, isPinned: Boolean) = withContext(Dispatchers.IO) {
-        noteDao.updatePinStatus(noteId, isPinned, System.currentTimeMillis())
-    }
-
-    suspend fun toggleNoteEncrypted(noteId: String, isEncrypted: Boolean) = withContext(Dispatchers.IO) {
-        noteDao.updateEncryptionStatus(noteId, isEncrypted, System.currentTimeMillis())
-        notifyNoteWidgetsChanged()
-    }
-
-    suspend fun deleteNote(noteId: String) = withContext(Dispatchers.IO) {
-        ReminderManager.cancelReminder(context, noteId)
-        noteDao.softDeleteNote(noteId, System.currentTimeMillis())
-        notifyNoteWidgetsChanged()
-    }
-
-    fun observeDeletedNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getDeletedNotesWithRelatedNames()
-
-    suspend fun restoreNote(noteId: String) = withContext(Dispatchers.IO) {
-        noteDao.restoreNote(noteId)
-        val note = noteDao.getNoteByIdDirect(noteId)
-        if (note != null && note.reminderTimeMillis != null && note.reminderTimeMillis > System.currentTimeMillis()) {
-            val projectName = note.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-            ReminderManager.scheduleReminder(
-                context = context,
-                taskId = note.id,
-                taskTitle = note.title,
-                priority = "Note",
-                projectName = projectName,
-                description = note.content,
-                type = "NOTE",
-                reminderMode = note.reminderMode,
-                triggerTimeMillis = note.reminderTimeMillis
-            )
-        }
-        notifyNoteWidgetsChanged()
-    }
-
-    suspend fun permanentlyDeleteNote(noteId: String) = withContext(Dispatchers.IO) {
-        ReminderManager.cancelReminder(context, noteId)
-        noteDao.deleteNoteById(noteId)
-        notifyNoteWidgetsChanged()
-    }
-
-    suspend fun emptyTrashNotes() = withContext(Dispatchers.IO) {
-        noteDao.emptyTrashNotes()
-        notifyNoteWidgetsChanged()
-    }
-
     suspend fun emptyAllTrash() = withContext(Dispatchers.IO) {
         taskDao.emptyTrashTasks()
         noteDao.emptyTrashNotes()
         notifyWidgetsDataChanged()
-        notifyNoteWidgetsChanged()
+        widgetDataNotifier.refreshNotes()
     }
 
     // --- Habits ---

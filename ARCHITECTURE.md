@@ -19,6 +19,8 @@ Room is the local source of truth. Repositories expose `Flow` for observed state
 - Notes, projects, and habits now have their own feature feed state holders, and `MainViewModel` composes those public state flows instead of implementing each feature feed itself.
 - Task date classification, persisted-filter matching, and grouping now live in pure `domain.task.TaskCollections` functions. The feature state holder and `MainViewModel` use these shared rules.
 - Sample workspace creation and cleanup now live in the focused `SampleWorkspaceRepository`. `WidgetDataNotifier` centralizes task and note widget refresh side effects used by both repositories.
+- Project CRUD, milestone synchronization, attachments, and project feeds now live in `ProjectRepository`; task workflows call its milestone sync boundary when task completion or project assignment changes.
+- Note CRUD, reminders, encrypted/pinned state, and note widget refresh now live in `NoteRepository`; task note-link updates remain part of the task transaction path.
 - Library collection routing now uses `LibraryCollectionKind` instead of repeating route-name strings across list renderers and controls.
 - Priority labels and ordering remain domain data; light and dark priority colors now live in `ui.theme.TaskPriorityColors` so model code no longer owns presentation colors.
 - Added a root `.editorconfig` for consistent UTF-8, whitespace, line endings, and Kotlin/XML indentation.

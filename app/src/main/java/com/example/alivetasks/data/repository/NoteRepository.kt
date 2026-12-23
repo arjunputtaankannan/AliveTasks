@@ -1,0 +1,188 @@
+package com.example.alivetasks.data.repository
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.example.alivetasks.data.dao.NoteDao
+import com.example.alivetasks.data.dao.ProjectDao
+import com.example.alivetasks.data.model.Note
+import com.example.alivetasks.data.model.NoteWithRelatedNames
+import com.example.alivetasks.data.model.TaskNoteChange
+import com.example.alivetasks.reminder.ReminderManager
+import com.example.alivetasks.widget.WidgetDataNotifier
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class NoteRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val noteDao: NoteDao,
+    private val projectDao: ProjectDao,
+    private val widgetDataNotifier: WidgetDataNotifier
+) : NotesFeedRepository {
+    override fun observeAllNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getAllNotesWithRelatedNames()
+
+    fun observeRecentNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getRecentNotesWithRelatedNames()
+
+    fun observeActiveNoteCount(): Flow<Int> = noteDao.observeActiveNoteCount()
+
+    fun observeNotesForProject(projectId: String): Flow<List<NoteWithRelatedNames>> =
+        noteDao.getNotesByProjectId(projectId)
+
+    fun observeNotesForTask(taskId: String): Flow<List<NoteWithRelatedNames>> =
+        noteDao.getNotesByTaskId(taskId)
+
+    fun searchNotes(query: String): Flow<List<NoteWithRelatedNames>> =
+        noteDao.searchNotes(query)
+
+    suspend fun createNote(
+        title: String,
+        content: String,
+        projectId: String? = null,
+        taskId: String? = null,
+        colorHex: String? = null,
+        reminderTimeMillis: Long? = null,
+        reminderMode: String = ReminderManager.MODE_NOTIFICATION,
+        isEncrypted: Boolean = false
+    ): Note {
+        val note = Note(
+            id = UUID.randomUUID().toString(),
+            title = title,
+            content = content,
+            projectId = projectId,
+            taskId = taskId,
+            colorHex = colorHex,
+            isPinned = false,
+            isEncrypted = isEncrypted,
+            createdTime = System.currentTimeMillis(),
+            lastEditedTime = System.currentTimeMillis(),
+            reminderTimeMillis = reminderTimeMillis,
+            isMockCall = (reminderMode == ReminderManager.MODE_CALL),
+            reminderMode = reminderMode
+        )
+        withContext(Dispatchers.IO) {
+            noteDao.insertNote(note)
+            if (reminderTimeMillis != null) {
+                val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
+                    System.currentTimeMillis() + 2_000L
+                } else {
+                    reminderTimeMillis
+                }
+                val projectName = projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+                ReminderManager.scheduleReminder(
+                    context = context,
+                    taskId = note.id,
+                    taskTitle = note.title,
+                    priority = "Note",
+                    projectName = projectName,
+                    description = note.content,
+                    type = "NOTE",
+                    reminderMode = reminderMode,
+                    triggerTimeMillis = actualTrigger
+                )
+            }
+            notifyNoteWidgetsChanged()
+        }
+        return note
+    }
+
+    suspend fun updateNote(note: Note) = withContext(Dispatchers.IO) {
+        noteDao.updateNote(note.copy(lastEditedTime = System.currentTimeMillis()))
+        if (note.reminderTimeMillis != null) {
+            val actualTrigger = if (note.reminderTimeMillis <= System.currentTimeMillis()) {
+                System.currentTimeMillis() + 2_000L
+            } else {
+                note.reminderTimeMillis
+            }
+            val projectName = note.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = note.id,
+                taskTitle = note.title,
+                priority = "Note",
+                projectName = projectName,
+                description = note.content,
+                type = "NOTE",
+                reminderMode = note.reminderMode,
+                triggerTimeMillis = actualTrigger
+            )
+        } else {
+            ReminderManager.cancelReminder(context, note.id)
+        }
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun upsertNoteDraft(note: Note) = withContext(Dispatchers.IO) {
+        val saved = note.copy(lastEditedTime = System.currentTimeMillis())
+        if (noteDao.getNoteByIdDirect(saved.id) == null) noteDao.insertNote(saved) else noteDao.updateNote(saved)
+        if (saved.reminderTimeMillis != null) {
+            val projectName = saved.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = saved.id,
+                taskTitle = saved.title,
+                priority = "Note",
+                projectName = projectName,
+                description = saved.content,
+                type = "NOTE",
+                reminderMode = saved.reminderMode,
+                triggerTimeMillis = saved.reminderTimeMillis.coerceAtLeast(System.currentTimeMillis() + 2_000L)
+            )
+        } else ReminderManager.cancelReminder(context, saved.id)
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun toggleNotePinned(noteId: String, isPinned: Boolean) = withContext(Dispatchers.IO) {
+        noteDao.updatePinStatus(noteId, isPinned, System.currentTimeMillis())
+    }
+
+    suspend fun toggleNoteEncrypted(noteId: String, isEncrypted: Boolean) = withContext(Dispatchers.IO) {
+        noteDao.updateEncryptionStatus(noteId, isEncrypted, System.currentTimeMillis())
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun deleteNote(noteId: String) = withContext(Dispatchers.IO) {
+        ReminderManager.cancelReminder(context, noteId)
+        noteDao.softDeleteNote(noteId, System.currentTimeMillis())
+        notifyNoteWidgetsChanged()
+    }
+
+    fun observeDeletedNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getDeletedNotesWithRelatedNames()
+
+    suspend fun restoreNote(noteId: String) = withContext(Dispatchers.IO) {
+        noteDao.restoreNote(noteId)
+        val note = noteDao.getNoteByIdDirect(noteId)
+        if (note != null && note.reminderTimeMillis != null && note.reminderTimeMillis > System.currentTimeMillis()) {
+            val projectName = note.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+            ReminderManager.scheduleReminder(
+                context = context,
+                taskId = note.id,
+                taskTitle = note.title,
+                priority = "Note",
+                projectName = projectName,
+                description = note.content,
+                type = "NOTE",
+                reminderMode = note.reminderMode,
+                triggerTimeMillis = note.reminderTimeMillis
+            )
+        }
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun permanentlyDeleteNote(noteId: String) = withContext(Dispatchers.IO) {
+        ReminderManager.cancelReminder(context, noteId)
+        noteDao.deleteNoteById(noteId)
+        notifyNoteWidgetsChanged()
+    }
+
+    suspend fun emptyTrashNotes() = withContext(Dispatchers.IO) {
+        noteDao.emptyTrashNotes()
+        notifyNoteWidgetsChanged()
+    }
+
+    private fun notifyNoteWidgetsChanged() = widgetDataNotifier.refreshNotes()
+}
