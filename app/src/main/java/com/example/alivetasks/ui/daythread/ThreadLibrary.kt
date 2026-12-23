@@ -1482,7 +1482,17 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             open = { if (selectionName != "Done") open() },
             toggle = complete,
             connectsNext = false,
-            priority = { PriorityText(task.priority, todayEssential = todayEssential) },
+            priority = {
+                if (isDone || selectionName in setOf("Done", "Archived")) {
+                    PriorityText(task.priority, todayEssential = todayEssential)
+                } else {
+                    HomePriorityDropdown(task.priority, todayEssential = todayEssential) { priority ->
+                        vm.setTaskPriority(task.id, priority) { saved ->
+                            if (!saved) feedback("Couldn’t update priority. Try again.")
+                        }
+                    }
+                }
+            },
             schedule = {
                 if (archived && task.deletedAt != null) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
