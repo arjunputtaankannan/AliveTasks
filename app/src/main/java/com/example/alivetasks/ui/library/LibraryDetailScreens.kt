@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -133,7 +134,7 @@ private fun ProjectDetailScreen(
             }
             DetailEditAction("Edit project") { editing = true }
         }
-    }) {
+    }, clipScrollContentToSafeArea = true) {
         item {
             DetailCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -280,9 +281,13 @@ internal fun TaskDetailPage(
 @Composable
 private fun DetailPage(
     scroll: LazyListState, feedbackHost: SnackbarHostState, header: @Composable () -> Unit,
-    footer: @Composable ColumnScope.() -> Unit, content: LazyListScope.() -> Unit
+    footer: @Composable ColumnScope.() -> Unit,
+    clipScrollContentToSafeArea: Boolean = false,
+    content: LazyListScope.() -> Unit
 ) {
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    val pageModifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+        .then(if (clipScrollContentToSafeArea) Modifier.clipToBounds() else Modifier)
+    Column(pageModifier) {
         Box(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 14.dp)) { header() }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = scroll,
