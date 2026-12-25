@@ -149,10 +149,12 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
 
 @Composable
 private fun LibrarySearchPrompt(onClick: () -> Unit) {
+    val glass = LocalHomeGlass.current
     Surface(
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .builtInGlassButtonFace(HomeControlRadius, emphasized = false).appHapticClickable(onClick = onClick),
-        color = glassAwareButtonContainerColor(Tile), shape = RoundedCornerShape(HomeControlRadius)
+            .then(if (glass) Modifier.dayHomeGlass(HomeControlRadius, Tile, horizontalEdgeHighlights = true) else Modifier)
+            .appHapticClickable(onClick = onClick),
+        color = if (glass) Color.Transparent else Tile, shape = RoundedCornerShape(HomeControlRadius)
     ) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))

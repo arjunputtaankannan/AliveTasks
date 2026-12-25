@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.geometry.Offset
@@ -1593,22 +1594,39 @@ private fun LibraryDrawerLayout(
         label = "Library drawer"
     )
     BackHandler(open, onBack = dismiss)
-    val drawerBackground = Accent.copy(alpha = 0.08f).compositeOver(Tile)
+    val glass = LocalHomeGlass.current
+    val drawerBackground = if (glass) Color.Transparent else Accent.copy(alpha = 0.08f).compositeOver(Tile)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
         val drawerWidth = maxWidth * 0.66f
         if (progress > 0f || open) {
-            // The drawer and card take taps first. The exposed space around the card also dismisses it.
-            Box(Modifier.matchParentSize().clickable(
-                interactionSource = null,
-                indication = null,
-                onClickLabel = "Close Library",
-                onClick = onCardTap
-            ).clearAndSetSemantics {})
-            Box(
-                Modifier.width(drawerWidth).fillMaxHeight()
-                    .then(if (open) Modifier else Modifier.clearAndSetSemantics {})
-            ) {
-                drawer(dismiss)
+            val wallpaper = LocalGlassWallpaper.current
+            val drawerPlacement = remember(wallpaper) { mutableStateOf<WallpaperPlacement?>(null) }
+            CompositionLocalProvider(LocalWallpaperPlacement provides drawerPlacement) {
+                if (glass) {
+                    Box(
+                        Modifier.matchParentSize()
+                            .dayHomeBackground(wallpaperSelected = LocalGlassWallpaperSelected.current)
+                    ) {
+                        HomeWallpaper(wallpaper, glassHome = true)
+                        Box(
+                            Modifier.matchParentSize()
+                                .dayHomeGlass(0.dp, Paper, shape = RectangleShape)
+                        )
+                    }
+                }
+                // The drawer and card take taps first. The exposed space around the card also dismisses it.
+                Box(Modifier.matchParentSize().clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClickLabel = "Close Library",
+                    onClick = onCardTap
+                ).clearAndSetSemantics {})
+                Box(
+                    Modifier.width(drawerWidth).fillMaxHeight()
+                        .then(if (open) Modifier else Modifier.clearAndSetSemantics {})
+                ) {
+                    drawer(dismiss)
+                }
             }
         }
         Box(
