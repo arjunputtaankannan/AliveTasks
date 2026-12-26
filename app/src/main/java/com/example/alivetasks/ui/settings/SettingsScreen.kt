@@ -92,8 +92,8 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 if (glass) {
                     val finish by vm.glassFinish.collectAsStateWithLifecycle()
                     SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
+                    HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
                 }
-                HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Wallpaper", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
