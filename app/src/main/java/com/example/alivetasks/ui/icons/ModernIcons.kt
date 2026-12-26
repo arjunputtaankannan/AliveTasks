@@ -320,20 +320,26 @@ object ModernIcons {
             viewportWidth = 24f,
             viewportHeight = 24f
         ).apply {
-            path(stroke = SolidColor(Color.White), strokeLineWidth = 2f,
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.8f,
                 strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(10f, 5f)
-                curveTo(6.3f, 6.6f, 4.5f, 9.2f, 4.5f, 13.2f)
-                lineTo(9.3f, 13.2f)
-                lineTo(9.3f, 9.3f)
-                lineTo(6.9f, 9.3f)
-                curveTo(7.4f, 7.7f, 8.4f, 6.4f, 10f, 5f)
-                moveTo(19.5f, 5f)
-                curveTo(15.8f, 6.6f, 14f, 9.2f, 14f, 13.2f)
-                lineTo(18.8f, 13.2f)
-                lineTo(18.8f, 9.3f)
-                lineTo(16.4f, 9.3f)
-                curveTo(16.9f, 7.7f, 17.9f, 6.4f, 19.5f, 5f)
+                moveTo(9.5f, 7f)
+                curveTo(6.4f, 8.6f, 5f, 10.7f, 5f, 13.4f)
+                lineTo(5f, 15.5f)
+                curveTo(5f, 16.5f, 5.5f, 17f, 6.5f, 17f)
+                lineTo(8.5f, 17f)
+                curveTo(9.5f, 17f, 10f, 16.5f, 10f, 15.5f)
+                lineTo(10f, 13.5f)
+                curveTo(10f, 12.5f, 9.5f, 12f, 8.5f, 12f)
+                lineTo(5.2f, 12f)
+                moveTo(18.5f, 7f)
+                curveTo(15.4f, 8.6f, 14f, 10.7f, 14f, 13.4f)
+                lineTo(14f, 15.5f)
+                curveTo(14f, 16.5f, 14.5f, 17f, 15.5f, 17f)
+                lineTo(17.5f, 17f)
+                curveTo(18.5f, 17f, 19f, 16.5f, 19f, 15.5f)
+                lineTo(19f, 13.5f)
+                curveTo(19f, 12.5f, 18.5f, 12f, 17.5f, 12f)
+                lineTo(14.2f, 12f)
             }
         }.build()
     }

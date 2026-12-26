@@ -4,7 +4,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 
 internal enum class ThreadDestination(val routeName: String) {
-    HOME("Day thread"), LIBRARY("Library"), SETTINGS("Settings"), QUOTES("Quotes"),
+    HOME("Day thread"), LIBRARY("Library"), SETTINGS("Settings"), QUOTES("Quotes"), BOOKS("Books"),
     TASKS("All tasks"), PROJECTS("Projects"), NOTES("Notes"), HABITS("Habits"),
     SECRET_VAULT("Secret vault"), SEARCH("Search"), TASK("Task"), PROJECT("Project"),
     NOTE("Note"), FOCUS("Focus"), ENERGY("Energy"), TIMELINE("Timeline"),

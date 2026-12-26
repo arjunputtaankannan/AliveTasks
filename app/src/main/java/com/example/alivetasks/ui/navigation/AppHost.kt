@@ -551,9 +551,12 @@ internal fun AppHost(
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
         val backdrop = if ((destination == ThreadDestination.HOME || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
         var backdropCoordinates by remember(backdrop) { mutableStateOf<LayoutCoordinates?>(null) }
-        if (destination == ThreadDestination.QUOTES) {
+        if (destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS) {
             state.SaveableStateProvider(screen) {
-                QuotesScreen(quotes, back) {
+                QuotesScreen(
+                    quotes, showBooks = destination == ThreadDestination.BOOKS, back = back,
+                    openBooks = { visit(ThreadDestination.BOOKS.routeName) }
+                ) {
                     Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
                         HomeWallpaper(image, glassTheme)
                     }
@@ -1019,8 +1022,7 @@ internal fun AppHost(
                 }
                 if (!hasNavigationMenu && showCaptureButton && !libraryPanelOpen && drag.active == null) {
                     HomeRadialAdd("Quick capture", chooseHomeAdd, showHabits = dailyRitualsEnabled,
-                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 18.dp, bottom = 18.dp),
+                        modifier = Modifier.align(Alignment.BottomEnd).quickAddInsets(),
                         onClick = openQuickCapture)
                 }
                 val showAllDayDragCard = timelineMode && drag.active?.let { task ->

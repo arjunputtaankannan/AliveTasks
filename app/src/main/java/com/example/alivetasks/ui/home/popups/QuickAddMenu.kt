@@ -86,6 +86,8 @@ internal fun isFloatingNavRoute(route: String) = when (route) {
 
 internal data class FloatingQuickAddAction(val id: String, val label: String, val icon: ImageVector)
 
+internal fun Modifier.quickAddInsets(): Modifier = safeDrawingPadding().imePadding().padding(18.dp)
+
 @Composable
 internal fun FloatingQuickAdd(
     expanded: Boolean,
@@ -132,8 +134,7 @@ internal fun FloatingQuickAdd(
                 onClick = close
             ))
         }
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-            .padding(horizontal = 18.dp, vertical = 18.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().quickAddInsets()) {
             val panelWidth = maxWidth.coerceAtMost(480.dp)
             val panelLimit = (maxHeight * 0.78f).coerceAtLeast(HomePlusSize)
             val rowSpace = when {

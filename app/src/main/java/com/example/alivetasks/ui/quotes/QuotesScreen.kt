@@ -25,10 +25,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -267,7 +265,7 @@ internal class DayQuotes(private val prefs: SharedPreferences) {
 }
 @Composable
 internal fun DailyQuoteText(quote: DayQuote, modifier: Modifier = Modifier) {
-    QuoteTextContent(quote, modifier, compact = false, showAttribution = true)
+    QuoteTextContent(quote, modifier, compact = false, showAttribution = true, wrapInQuotes = false)
 }
 
 @Composable
@@ -277,10 +275,11 @@ internal fun HomeQuote(quote: DayQuote) {
 }
 
 @Composable
-private fun QuoteTextContent(quote: DayQuote, modifier: Modifier, compact: Boolean, showAttribution: Boolean) {
+private fun QuoteTextContent(quote: DayQuote, modifier: Modifier, compact: Boolean, showAttribution: Boolean, wrapInQuotes: Boolean = true) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
         Text(
-            if (quote.source.startsWith("Inspired by ")) quote.text
+            if (!wrapInQuotes) quote.text.trim().removeSurrounding("\"", "\"").removeSurrounding("“", "”")
+            else if (quote.source.startsWith("Inspired by ")) quote.text
             else "“" + quote.text.trim().removeSurrounding("“", "”") + "”",
             color = Ink, fontFamily = ManropeFamily, fontSize = if (compact) 14.sp else 16.sp,
             lineHeight = if (compact) 19.sp else 24.sp,
@@ -388,15 +387,18 @@ private fun QuoteEditorSheet(request: QuoteEditorRequest, dismiss: () -> Unit) {
 }
 
 @Composable
-internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Composable () -> Unit) {
+internal fun QuotesScreen(
+    quotes: DayQuotes, showBooks: Boolean, back: () -> Unit, openBooks: () -> Unit,
+    background: @Composable () -> Unit
+) {
     var editor by remember { mutableStateOf<QuoteEditorRequest?>(null) }
-    var swipedQuote by remember { mutableStateOf<String?>(null) }
+    var swipedRow by remember { mutableStateOf<String?>(null) }
     var quickAddExpanded by rememberSaveable { mutableStateOf(false) }
-    var quickAddBooks by rememberSaveable { mutableStateOf(false) }
     val quickSearch = rememberLazyListState()
-    var booksExpanded by remember { mutableStateOf(false) }
     var confirmDeleteBook by remember { mutableStateOf<QuoteBook?>(null) }
-    val scroll = remember { LazyListState() }
+    val scroll = rememberLazyListState()
+    val title = if (showBooks) "Books" else "Quotes"
+    val count = if (showBooks) quotes.books.size else quotes.books.sumOf { it.lines.size } + quotes.entries.size
     Box(Modifier.fillMaxSize()) {
         background()
         LazyColumn(
@@ -405,67 +407,24 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
             contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item(key = "quotes-header") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    ThemedBackButton("← SETTINGS", back)
-                    Spacer(Modifier.weight(1f))
-                }
-                DayThreadHeading("Quotes")
-                BodyCaption("A simple list of words worth keeping.")
-            }
-            quoteItems(quotes, swipedQuote, { swipedQuote = it }) { editor = it }
-        }
-        Box(Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(end = 26.dp, top = 3.dp)) {
-            IconButton(onClick = { booksExpanded = true }) {
-                Icon(ModernIcons.RoundedBook, contentDescription = "Manage books", tint = Ink)
-            }
-        }
-        if (booksExpanded) ThreadAlertDialog(
-            onDismissRequest = { booksExpanded = false },
-            title = { DayThreadHeading("Books") },
-            text = {
-                Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-                    quotes.books.forEach { book ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(HomeControlRadius))
-                                .appHapticClickable {
-                                    editor = QuoteEditorRequest("Edit book", book.title, book.author, books = quotes.books) { title, author, _ ->
-                                        quotes.saveBook(book.id, title, author)
-                                    }
-                                    booksExpanded = false
-                                }
-                                .padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                Text(book.title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                BodyCaption("${book.lines.size} quotes")
-                            }
-                            IconButton(onClick = {
-                                editor = QuoteEditorRequest("Edit book", book.title, book.author, books = quotes.books) { title, author, _ ->
-                                    quotes.saveBook(book.id, title, author)
-                                }
-                                booksExpanded = false
-                            }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit ${book.title}", tint = Ink)
-                            }
-                            IconButton(onClick = { confirmDeleteBook = book; booksExpanded = false }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete ${book.title}", tint = RailRed)
-                            }
+            item(key = "collection-header") {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ThemedBackButton(if (showBooks) "← QUOTES" else "← SETTINGS", back)
+                    if (!showBooks) {
+                        Spacer(Modifier.weight(1f))
+                        IconButton(onClick = openBooks) {
+                            Icon(ModernIcons.RoundedBook, contentDescription = "Open books", tint = Ink)
                         }
                     }
-                    TasksDivider()
-                    VaultOption("Add book", icon = Icons.Outlined.Add) {
-                        booksExpanded = false
-                        quickAddBooks = true
-                        quickAddExpanded = true
-                    }
                 }
-            },
-            confirmButton = {
-                HapticTextButton(onClick = { booksExpanded = false }) { Text("Done", color = Accent) }
-            },
-            radius = 20.dp,
-            containerColor = Paper
-        )
+                CollectionOverview(title, count, emptyList())
+            }
+            if (showBooks) {
+                bookItems(quotes, swipedRow, { swipedRow = it }, edit = { editor = it }, delete = { confirmDeleteBook = it })
+            } else {
+                quoteItems(quotes, swipedRow, { swipedRow = it }) { editor = it }
+            }
+        }
         FloatingQuickAdd(
             expanded = quickAddExpanded,
             onExpandedChange = { quickAddExpanded = it },
@@ -474,9 +433,9 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
             resultsScroll = quickSearch, notesLoaded = true, onSearchResult = {},
             modifier = Modifier.fillMaxSize(),
             quickActions = listOf(FloatingQuickAddAction(
-                id = if (quickAddBooks) "book" else "quote",
-                label = if (quickAddBooks) "Add book" else "Add quote",
-                icon = if (quickAddBooks) ModernIcons.RoundedBook else ModernIcons.RoundedQuote
+                id = if (showBooks) "book" else "quote",
+                label = if (showBooks) "Add book" else "Add quote",
+                icon = if (showBooks) ModernIcons.RoundedBook else ModernIcons.RoundedQuote
             )),
             onQuickAction = { action ->
                 editor = if (action == "book") QuoteEditorRequest("Add a book", "", "", books = quotes.books) { title, author, _ ->
@@ -530,16 +489,46 @@ internal fun QuotesScreen(quotes: DayQuotes, back: () -> Unit, background: @Comp
     }
 }
 
+private fun LazyListScope.bookItems(
+    quotes: DayQuotes, swiped: String?, onSwipe: (String?) -> Unit,
+    edit: (QuoteEditorRequest) -> Unit, delete: (QuoteBook) -> Unit
+) {
+    if (quotes.books.isEmpty()) item { BodyCaption("No books yet. Add one to get started.") }
+    items(quotes.books, key = { it.id }) { book ->
+        val editBook = {
+            onSwipe(null)
+            edit(QuoteEditorRequest("Edit book", book.title, book.author, books = quotes.books) { title, author, _ ->
+                quotes.saveBook(book.id, title, author)
+            })
+        }
+        CollectionSwipeRow(
+            itemType = "book",
+            swiped = swiped == book.id,
+            onSwipe = { revealed -> onSwipe(if (revealed) book.id else null) },
+            edit = editBook,
+            delete = {
+                onSwipe(null)
+                delete(book)
+            }
+        ) {
+            Column(Modifier.fillMaxWidth().appHapticClickable(onClickLabel = "Edit book", onClick = editBook)) {
+                Text(book.title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                BodyCaption("${book.lines.size} quotes")
+            }
+        }
+    }
+}
+
 private fun LazyListScope.quoteItems(
     quotes: DayQuotes, swiped: String?, onSwipe: (String?) -> Unit, edit: (QuoteEditorRequest) -> Unit
 ) {
     val all = quotes.books.flatMap { book -> book.lines.map { line ->
         ManagedQuote("book:${book.id}:${line.id}", book.display(line), book.id, line.id)
     } } + quotes.entries.map { ManagedQuote("custom:${it.id}", it) }
-    item(key = "quote-count") { Caption("${all.size} QUOTES") }
     if (all.isEmpty()) item { BodyCaption("No quotes yet. Add one to get started.") }
     items(all, key = { it.key }) { item ->
-        QuoteSwipeRow(item.quote, swiped == item.key,
+        CollectionSwipeRow("quote", swiped == item.key,
             onSwipe = { onSwipe(if (it) item.key else null) },
             edit = {
                 onSwipe(null)
@@ -574,8 +563,8 @@ private fun LazyListScope.quoteItems(
 }
 
 @Composable
-private fun QuoteSwipeRow(
-    quote: DayQuote,
+private fun CollectionSwipeRow(
+    itemType: String,
     swiped: Boolean,
     onSwipe: (Boolean) -> Unit,
     edit: () -> Unit,
@@ -589,7 +578,7 @@ private fun QuoteSwipeRow(
     val offset by animateFloatAsState(
         targetValue = target,
         animationSpec = if (drag == null) tween(150) else androidx.compose.animation.core.snap(),
-        label = "Quote actions"
+        label = "$itemType actions"
     )
     val gesture = Modifier.pointerInput(swiped) {
         detectHorizontalDragGestures(
@@ -605,8 +594,8 @@ private fun QuoteSwipeRow(
         }
     }.semantics {
         customActions = listOf(
-            CustomAccessibilityAction("Edit quote") { edit(); true },
-            CustomAccessibilityAction("Delete quote") { delete(); true }
+            CustomAccessibilityAction("Edit $itemType") { edit(); true },
+            CustomAccessibilityAction("Delete $itemType") { delete(); true }
         )
     }
     Box(Modifier.fillMaxWidth().clip(radius).then(gesture)) {
