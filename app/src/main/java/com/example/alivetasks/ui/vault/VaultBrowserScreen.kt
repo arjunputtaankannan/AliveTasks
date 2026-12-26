@@ -240,6 +240,10 @@ internal fun VaultBrowser(
         swiped = null
         menu = null
     }
+    fun clearView() {
+        options = ViewOptions()
+        select(null)
+    }
     fun update(p: VaultSecret, done: () -> Unit = {}) {
         val pairs = if (data.pairs.any { it.id == p.id }) data.pairs.map { if (it.id == p.id) p else it }
             else data.pairs + p
@@ -396,10 +400,7 @@ internal fun VaultBrowser(
                                     select(groupTabs.firstOrNull { it.id == saved.groupId }?.selectionId)
                                 }
                             },
-                            clear = {
-                                options = ViewOptions()
-                                select(if (data.groups.isEmpty()) null else groupTabs.first().selectionId)
-                            }
+                            clear = ::clearView
                         ) {
                             options = it
                             swiped = null
@@ -508,6 +509,17 @@ internal fun VaultBrowser(
                 }
             }
         }
+        if (!editing && !bin) {
+            val labels = buildList {
+                groupTabs.firstOrNull { it.id == group }?.name?.let(::add)
+                if (options.filter != 0) add(filters[options.filter])
+                val sortColumn = options.column
+                if (sortColumn != null) add(sortColumn.label)
+                else if (options.order != 0) add(vaultSorts[options.order])
+                if (options.group != 0) add("By ${vaultGroups[options.group].lowercase()}")
+            }
+            CollectionFilterSummary(shown.size, labels, ::clearView)
+        }
         error?.let { Text(it, color = RailRed) }
         val gd = groupDraft
         val pair = draft
@@ -595,11 +607,12 @@ internal fun VaultBrowser(
                     LazyColumn(Modifier.fillMaxSize().then(swipe), state = if (bin) browse.binList else browse.list,
                         contentPadding = PaddingValues(bottom = 88.dp)) {
                         if (shown.isEmpty()) item {
-                            BodyCaption(when {
-                                bin -> "Your recycle bin is empty."
-                                options.filter != 0 || group != null -> "No matches. Try another filter."
-                                else -> "Tap + to add your first pair."
-                            })
+                            val filtered = options != ViewOptions() || group != null
+                            when {
+                                bin -> CollectionEmptyState("Your recycle bin is empty.", viewportFraction = 1f)
+                                filtered -> CollectionEmptyState("No pairs match this view.", "Clear view", 1f, ::clearView)
+                                else -> CollectionEmptyState("No pairs yet.", "Add pair", 1f, ::newPair)
+                            }
                         }
                         buckets.entries.forEachIndexed { sectionIndex, (label, values) ->
                             val grouped = !bin && options.group != 0
@@ -813,23 +826,23 @@ private fun SortPopup(
             TasksMenuHeading("Sort")
             TasksMenuLink(
                 options.column?.let { it.label + if (options.order == 1) " ↑" else " ↓" } ?: vaultSorts[options.order],
-                icon = Icons.Outlined.Sort
+                icon = ModernIcons.Sort
             ) { page = "Sort" }
             TasksMenuHeading("Group by", divider = true)
-            TasksMenuLink(vaultGroups[options.group], icon = Icons.Outlined.Layers) { page = "Group by" }
+            TasksMenuLink(vaultGroups[options.group], icon = ModernIcons.Layers) { page = "Group by" }
             TasksMenuHeading("Filters", divider = true)
-            TasksMenuLink("Show", filters[options.filter], Icons.Outlined.FilterList) { page = "Show" }
+            TasksMenuLink("Show", filters[options.filter], ModernIcons.Filter) { page = "Show" }
             val groupLabel = if (selectedGroupId == null) "All groups"
                 else groupChoices.firstOrNull { it.id == selectedGroupId }?.name ?: "All groups"
-            TasksMenuLink("Group", groupLabel, Icons.Outlined.Folder) { page = "Group" }
+            TasksMenuLink("Group", groupLabel, ModernIcons.RoundedFolder) { page = "Group" }
             SavedViewMenuActions(slots, save, load, clear)
         } else if (page == "Group") {
             CollectionMenuBack("Group") { page = "View" }
-            TaskViewMenuOption("All groups", selected = selectedGroupId == null, icon = Icons.Outlined.FolderOpen) {
+            TaskViewMenuOption("All groups", selected = selectedGroupId == null, icon = ModernIcons.LoadView) {
                 selectGroup(null)
             }
             groupChoices.filter { it.id != allView.id }.forEach { group ->
-                TaskViewMenuOption(group.name, selected = selectedGroupId == group.id, icon = Icons.Outlined.Folder) {
+                TaskViewMenuOption(group.name, selected = selectedGroupId == group.id, icon = ModernIcons.RoundedFolder) {
                     selectGroup(group.id)
                 }
             }
@@ -843,23 +856,23 @@ private fun SortPopup(
             choices.forEachIndexed { index, label ->
                 val icon = when (page) {
                     "Sort" -> when (index) {
-                        1 -> Icons.Outlined.ArrowUpward
-                        2 -> Icons.Outlined.ArrowDownward
-                        3 -> Icons.Outlined.History
-                        else -> Icons.Outlined.Sort
+                        1 -> ModernIcons.ArrowUp
+                        2 -> ModernIcons.ArrowDown
+                        3 -> ModernIcons.Clock
+                        else -> ModernIcons.Sort
                     }
                     "Group by" -> when (index) {
-                        1 -> Icons.Outlined.Folder
-                        2 -> Icons.Outlined.TagFaces
-                        3 -> Icons.Outlined.SortByAlpha
-                        else -> Icons.Outlined.Clear
+                        1 -> ModernIcons.RoundedFolder
+                        2 -> ModernIcons.Smile
+                        3 -> ModernIcons.Alphabetical
+                        else -> ModernIcons.Close
                     }
                     else -> when (index) {
-                        0 -> Icons.Outlined.FilterList
-                        1 -> Icons.Outlined.FavoriteBorder
-                        2 -> Icons.Outlined.Language
-                        3 -> Icons.Outlined.Description
-                        else -> Icons.Outlined.VpnKey
+                        0 -> ModernIcons.Filter
+                        1 -> ModernIcons.Favorite
+                        2 -> ModernIcons.Globe
+                        3 -> ModernIcons.RoundedNote
+                        else -> ModernIcons.RoundedPair
                     }
                 }
                 TaskViewMenuOption(label, selected = selected == index, icon = icon) {

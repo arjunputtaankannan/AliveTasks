@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.navigation
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.quotes.*
 import com.example.alivetasks.ui.home.tasks.*
@@ -30,10 +32,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
@@ -80,7 +78,13 @@ internal fun AppHost(
     val quotes = remember(prefs) { DayQuotes(prefs) }
     var today by remember { mutableStateOf(LocalDate.now()) }
     var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var selectedDayEndText by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
+    val selectedDayEnd = remember(selectedDayEndText) { selectedDayEndText.parseLocalDateOrNull() }
+    fun selectHomeDates(start: LocalDate, end: LocalDate? = null) {
+        selectedDayText = start.toString()
+        selectedDayEndText = end?.takeUnless { it == start }?.toString()
+    }
     val isPast = selectedDay < today
     val focusSurfaces = remember(context) { FocusSurfaces.get(context) }
     var launchScrollHandled by rememberSaveable { mutableStateOf(false) }
@@ -239,7 +243,7 @@ internal fun AppHost(
             ThreadDestination.TASK_NOTES -> notePickerTaskId = target.argument
             ThreadDestination.ASSIGN_PROJECT -> assignProjectTaskId = target.argument
             ThreadDestination.TIMELINE -> {
-                target.argument?.let { selectedDayText = it }
+                target.argument.parseLocalDateOrNull()?.let { selectHomeDates(it) }
                 routes = ThreadRouteStack.home()
             }
             ThreadDestination.CREATE_PROJECT, ThreadDestination.CREATE_NOTE,
@@ -662,7 +666,7 @@ internal fun AppHost(
             HomeWallpaper(image, glassTheme)
         }
         state.SaveableStateProvider(screen) {
-            val openMarkedDatePicker = LocalMarkedDatePicker.current
+            val openHomeDatePicker = LocalDateRangePicker.current
             val filters = when (destination) {
                 ThreadDestination.PROJECTS -> projectFilters
                 ThreadDestination.NOTES -> noteFilters
@@ -715,8 +719,10 @@ internal fun AppHost(
                 displayedPending
             } else completed + displayedPending
             val filteredHome = if (destination == ThreadDestination.HOME) {
-                val view by remember(tasks, completed, orderedPending, homeFilters, today, plan) {
-                    derivedStateOf { homeTaskView(tasks, completed + orderedPending, homeFilters, today, plan) }
+                val view by remember(tasks, completed, orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan) {
+                    derivedStateOf {
+                        homeTaskView(tasks, completed + orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan)
+                    }
                 }
                 view
             } else null
@@ -838,8 +844,8 @@ internal fun AppHost(
             val viewTabs = when {
                 isCollection -> LibraryCollectionKind.fromRoute(kind).viewTabs()
                 destination == ThreadDestination.HABITS -> listOf(
-                    FloatingViewTab("active", "Active", Icons.Outlined.CheckCircleOutline, Icons.Filled.CheckCircle),
-                    FloatingViewTab("archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+                    FloatingViewTab("active", "Active", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
+                    FloatingViewTab("archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
                 )
                 else -> emptyList()
             }
@@ -849,7 +855,7 @@ internal fun AppHost(
             val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded
             val pageSwipe = when {
                 destination == ThreadDestination.HOME -> Modifier.dayThreadSwipes { step ->
-                    selectedDayText = selectedDay.plusDays(step).toString()
+                    selectHomeDates(selectedDay.plusDays(step), selectedDayEnd?.plusDays(step))
                 }
                 destination == ThreadDestination.HABITS && !navigationExpanded -> Modifier.dayThreadSwipes { step ->
                     val nextWeek = today.habitWeekStart().plusWeeks(habitWeekOffset + step)
@@ -880,11 +886,11 @@ internal fun AppHost(
                 )
             } else Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().clipToBounds()) {
-                            val homeDatePicker: @Composable () -> Unit = {
+                            val homeDatePicker: @Composable (Modifier) -> Unit = { modifier ->
                                     val headerRadius = HomeControlRadius
                                     val headerChipShape = RoundedCornerShape(headerRadius)
                                     Row(
-                                        Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
+                                        modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
                                             .appHapticClickable {
                                                 val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
                                                     val task = entry.task
@@ -895,7 +901,9 @@ internal fun AppHost(
                                                     } ?: task.dueStartDate.parseLocalDateOrNull()
                                                 }
                                                 if (completed.isNotEmpty()) markedDays.add(selectedDay)
-                                                openMarkedDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
+                                                openHomeDatePicker(selectedDay, selectedDayEnd, markedDays) { start, end ->
+                                                    selectHomeDates(start, end)
+                                                }
                                             }
                                             .padding(horizontal = 8.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -908,9 +916,13 @@ internal fun AppHost(
                                             else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
                                         }
                                         val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-                                        Text("$dayLabel, $dateLabel".uppercase(),
-                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
-                                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                                        val label = selectedDayEnd?.let {
+                                            "${shortDate(selectedDay.toString())} – ${shortDate(it.toString())}"
+                                        } ?: "$dayLabel, $dateLabel"
+                                        Text(label.uppercase(), Modifier.weight(1f, fill = false),
+                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                        Icon(ModernIcons.ChevronDown, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                             }
                             val dateAndLibrary: @Composable () -> Unit = {
@@ -919,13 +931,18 @@ internal fun AppHost(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     LibraryTrigger(onClick = toggleLibrary)
-                                    Spacer(Modifier.weight(1f))
-                                    CollectionViewMenu(
-                                        LibraryCollectionKind.Home, homeFilters, emptyList(), emptyList(),
-                                        emptyList(), emptyList(), selectedDay, collapseTaskGroupsByDefault, compact = true
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    homeDatePicker()
+                                    Row(
+                                        Modifier.weight(1f).padding(start = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        homeDatePicker(Modifier.weight(1f, fill = false))
+                                        CollectionViewMenu(
+                                            LibraryCollectionKind.Home, homeFilters, emptyList(), emptyList(),
+                                            emptyList(), emptyList(), collapseTaskGroupsByDefault, compact = true,
+                                            clearRange = { selectedDayEndText = null }
+                                        )
+                                    }
                                 }
                             }
                     if (destination == ThreadDestination.HOME) {
@@ -1003,6 +1020,10 @@ internal fun AppHost(
                             threadEntries = threadEntries,
                             filteredView = filteredHome,
                             filters = homeFilters,
+                            clearView = {
+                                homeFilters.applyView(CollectionFilter.defaultView(LibraryCollectionKind.Home))
+                                selectedDayEndText = null
+                            },
                             collapseTaskGroupsByDefault = collapseTaskGroupsByDefault,
                             timer = timer,
                             now = now,
@@ -1010,7 +1031,8 @@ internal fun AppHost(
                             selectedDay = selectedDay,
                             plan = plan,
                             compactHome = compactHome,
-                            timelineMode = timelineMode && filteredHome == null,
+                            selectedDayEnd = selectedDayEnd,
+                            timelineMode = timelineMode,
                             timelineExpanded = timelineExpanded,
                             dayViewMotion = dayViewMotion,
                             quotes = quotes,
@@ -1032,7 +1054,7 @@ internal fun AppHost(
                             dropTask = ::dropTask,
                             previewTaskOrder = ::previewTaskOrder,
                             schedule = ::schedule,
-                            moveToToday = { selectedDayText = today.toString() },
+                            moveToToday = { selectHomeDates(today) },
                             toggleTimelineExpansion = { timelineExpanded = !timelineExpanded },
                             toggleTimeline = {
                                 feedbackScope.launch {
@@ -1104,7 +1126,7 @@ internal fun AppHost(
                                 Caption("Task unavailable")
                             }
                         }
-                        else -> threadLibrary(destination, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
+                        else -> threadLibrary(destination, id, filters, today, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                             complete,
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back,
                             openLibrary = toggleLibrary,

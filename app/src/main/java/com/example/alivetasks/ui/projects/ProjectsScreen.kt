@@ -33,19 +33,22 @@ internal fun LazyListScope.ProjectsScreen(
             (filters.taskPriority == null || entry.project.priority.equals(filters.taskPriority, ignoreCase = true))
     }
 
-    item(key = "collection-header") {
-        CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
-            "ACTIVE" to projects.count { it.collectionStatus() == "Active" },
-            "DONE" to projects.count { it.collectionStatus() == "Done" },
-            "ARCHIVED" to projects.count { it.collectionStatus() == "Archived" }
-        ))
-    }
     val filterLabels = buildList {
         if (filters.selection != "All") add(filters.selection)
+        filters.collectionSort?.label?.let(::add)
+        if (filters.collectionSort == null && filters.targetSort) add(CollectionSort.Date.label)
+        if (filters.taskGroup != TaskGroup.None) add("By ${filters.taskGroup.label.lowercase()}")
         filters.taskPriority?.let { add(it) }
         filters.dateLabel()?.let(::add)
     }
     collectionPageControls(state, matches.size, filterLabels,
+        heading = {
+            CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
+                "ACTIVE" to projects.count { it.collectionStatus() == "Active" },
+                "DONE" to projects.count { it.collectionStatus() == "Done" },
+                "ARCHIVED" to projects.count { it.collectionStatus() == "Archived" }
+            ))
+        },
         available = { matches.mapTo(mutableSetOf()) { it.project.id } },
         eligible = { selected ->
             val entries = matches.map { it.project }.filter { it.id in selected }
@@ -83,7 +86,12 @@ internal fun LazyListScope.ProjectsScreen(
             }
         }
     }
-    if (matches.isEmpty()) item { BodyCaption("No projects match this view.") }
+    if (matches.isEmpty()) item {
+        CollectionEmptyState("No projects match this view.", if (filterLabels.isEmpty()) "Add project" else "Clear view") {
+            if (filterLabels.isEmpty()) visit("Create project")
+            else filters.applyView(CollectionFilter.defaultView(state.kind))
+        }
+    }
 }
 
 private fun ProjectWithStats.collectionStatus() = when {

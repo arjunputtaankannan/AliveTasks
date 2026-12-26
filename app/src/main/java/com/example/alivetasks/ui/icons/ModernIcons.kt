@@ -1,10 +1,12 @@
 package com.example.alivetasks.ui.icons
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -13,6 +15,62 @@ import androidx.compose.ui.unit.dp
  * (stroke width ~1.9dp - 2.2dp, smooth rounded caps & joins, friendly organic curves).
  */
 object ModernIcons {
+    private fun controlIcon(name: String, outline: String = "", silhouette: String = ""): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            if (silhouette.isNotEmpty()) addPath(
+                pathData = PathParser().parsePathString(silhouette).toNodes(),
+                pathFillType = PathFillType.EvenOdd, fill = SolidColor(Color.Black)
+            )
+            if (outline.isNotEmpty()) addPath(
+                pathData = PathParser().parsePathString(outline).toNodes(),
+                stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
+            )
+        }.build()
+
+    val Filter by lazy { controlIcon("Filter", "M4 6 H20 M7 12 H17 M10 18 H14") }
+    val Sort by lazy { controlIcon("Sort", "M7 4 V19 M4 16 L7 19 L10 16 M13 5 H20 M13 10 H18 M13 15 H16") }
+    val Alphabetical by lazy { controlIcon("Alphabetical", "M3 15 L7 5 L11 15 M5 11 H9 M13 9 H20 L13 19 H20") }
+    val Tune by lazy { controlIcon("Tune", "M4 6 H8 M12 6 H20 M4 12 H14 M18 12 H20 M4 18 H7 M11 18 H20 M10 4 V8 M16 10 V14 M9 16 V20") }
+    val Layers by lazy { controlIcon("Layers", "M3 10 L12 4 L21 10 L12 16 Z M4 15 L12 20 L20 15") }
+    val Flag by lazy { controlIcon("Flag", "M6 21 V4 C10 1 14 8 20 4 V13 C14 17 10 10 6 13") }
+    val ArrowUp by lazy { controlIcon("ArrowUp", "M12 20 V4 M6 10 L12 4 L18 10") }
+    val ArrowDown by lazy { controlIcon("ArrowDown", "M12 4 V20 M6 14 L12 20 L18 14") }
+    val ChevronDown by lazy { controlIcon("ChevronDown", "M6 9 L12 15 L18 9") }
+    val Collapse by lazy { controlIcon("Collapse", "M7 4 L12 9 L17 4 M7 20 L12 15 L17 20") }
+    val SaveView by lazy { controlIcon("SaveView", "M6 3 H17 Q19 3 19 5 V21 L12 17 L5 21 V5 Q5 3 6 3 Z M9 9 H15 M12 6 V12") }
+    val LoadView by lazy { controlIcon("LoadView", "M3 10 V6 Q3 4 5 4 H9 L12 7 H19 Q21 7 21 9 V17 Q21 20 18 20 H6 Q3 20 3 17 V14 M8 13 H15 M12 10 L15 13 L12 16") }
+    val More by lazy { controlIcon("More", silhouette = "M6 10.5 A1.5 1.5 0 1 0 6 13.5 A1.5 1.5 0 1 0 6 10.5 M12 10.5 A1.5 1.5 0 1 0 12 13.5 A1.5 1.5 0 1 0 12 10.5 M18 10.5 A1.5 1.5 0 1 0 18 13.5 A1.5 1.5 0 1 0 18 10.5") }
+    val OpenStatus by lazy { controlIcon("OpenStatus", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3") }
+    val OpenStatusFilled by lazy { controlIcon("OpenStatusFilled", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3",
+        "M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7") }
+    val DoneStatus by lazy { controlIcon("DoneStatus", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M8 12 L11 15 L16 9") }
+    val DoneStatusFilled by lazy { controlIcon("DoneStatusFilled", silhouette =
+        "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M7 12 L11 16 L17 9 L15.5 7.5 L11 13 L8.5 10.5 Z") }
+    val ActiveStatus by lazy { controlIcon("ActiveStatus", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M10 8 L16 12 L10 16 Z") }
+    val ActiveStatusFilled by lazy { controlIcon("ActiveStatusFilled", silhouette =
+        "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M9 7 V17 L17 12 Z") }
+    val Archive by lazy { controlIcon("Archive", "M4 9 V19 Q4 21 6 21 H18 Q20 21 20 19 V9 M9 13 H15 M3 5 Q3 4 4 4 H20 Q21 4 21 5 V8 Q21 9 20 9 H4 Q3 9 3 8 Z") }
+    val ArchiveFilled by lazy { controlIcon("ArchiveFilled", "M4 4 H20 Q21 4 21 5 V7 H3 V5 Q3 4 4 4 Z",
+        "M4 9 H20 V19 Q20 21 18 21 H6 Q4 21 4 19 Z M9 13 V15 H15 V13 Z") }
+    val Inbox by lazy { controlIcon("Inbox", "M3 13 L6 5 Q6.5 4 8 4 H16 Q17.5 4 18 5 L21 13 V18 Q21 20 19 20 H5 Q3 20 3 18 Z M3 13 H8 L10 16 H14 L16 13 H21") }
+    val InboxFilled by lazy { controlIcon("InboxFilled", silhouette =
+        "M3 13 L6 5 Q6.5 4 8 4 H16 Q17.5 4 18 5 L21 13 V18 Q21 20 19 20 H5 Q3 20 3 18 Z M6 12 H9 L11 15 H13 L15 12 H18 L16 6 H8 Z") }
+    private const val StarPath = "M12 3 L14.8 8.7 L21 9.6 L16.5 14 L17.6 20.5 L12 17.4 L6.4 20.5 L7.5 14 L3 9.6 L9.2 8.7 Z"
+    val Favorite by lazy { controlIcon("Favorite", StarPath) }
+    val FavoriteFilled by lazy { controlIcon("FavoriteFilled", silhouette = StarPath) }
+    val CalendarFilled by lazy { controlIcon("CalendarFilled", "M8 3 V6 M16 3 V6",
+        "M3 7 Q3 5 5 5 H19 Q21 5 21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 Z M6 10 V12 H18 V10 Z M7 15 V17 H10 V15 Z") }
+    val TasksFilled by lazy { controlIcon("TasksFilled", silhouette =
+        "M5 3 H19 Q21 3 21 5 V19 Q21 21 19 21 H5 Q3 21 3 19 V5 Q3 3 5 3 Z M6 10 L9 13 L14 8 L12.6 6.6 L9 10.2 L7.4 8.6 Z M6 16 V18 H17 V16 Z") }
+    val FolderFilled by lazy { controlIcon("FolderFilled", silhouette =
+        "M3 7 Q3 5 5 5 H9 L12 8 H19 Q21 8 21 10 V18 Q21 20 19 20 H5 Q3 20 3 18 Z") }
+    val NoteFilled by lazy { controlIcon("NoteFilled", silhouette =
+        "M5 3 H15 L20 8 V19 Q20 21 18 21 H5 Q3 21 3 19 V5 Q3 3 5 3 Z M14 5 V9 H18 Z M7 12 V14 H16 V12 Z M7 16 V18 H13 V16 Z") }
+    val ClockFilled by lazy { controlIcon("ClockFilled", silhouette =
+        "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M11 6 V13 L16 16 L17 14 L13 12 V6 Z") }
+    val Globe by lazy { controlIcon("Globe", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M3 12 H21 M12 3 C7 7 7 17 12 21 C17 17 17 7 12 3") }
+    val Smile by lazy { controlIcon("Smile", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M8 10 H8.1 M16 10 H16.1 M8 14 Q12 18 16 14") }
 
     /**
      * Modern Rounded Pentagon Home (exact match to icon #1 in reference photo!)

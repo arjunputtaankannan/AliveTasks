@@ -30,21 +30,23 @@ internal fun LazyListScope.NotesScreen(
         filters.matchesDate(it.note.editedDay().toString())
     }
 
-    item(key = "collection-header") {
-        CollectionOverview("Notes", notes.size, listOf(
-            "FAVORITES" to notes.count { it.note.isPinned },
-            "LOCKED" to notes.count { it.note.isEncrypted },
-            "ARCHIVED" to deletedNotes.size
-        ))
-    }
     val filterLabels = buildList {
         if (filters.selection != "All") add(filters.selection)
+        filters.collectionSort?.label?.let(::add)
+        if (filters.taskGroup != TaskGroup.None) add("By ${filters.taskGroup.label.lowercase()}")
         if (filters.project.isNotEmpty()) {
             add(projects.firstOrNull { it.project.id == filters.project }?.project?.name ?: "Selected project")
         }
         filters.dateLabel()?.let(::add)
     }
     collectionPageControls(state, matches.size, filterLabels,
+        heading = {
+            CollectionOverview("Notes", notes.size, listOf(
+                "FAVORITES" to notes.count { it.note.isPinned },
+                "LOCKED" to notes.count { it.note.isEncrypted },
+                "ARCHIVED" to deletedNotes.size
+            ))
+        },
         available = { matches.mapTo(mutableSetOf()) { it.note.id } },
         eligible = { selected ->
             val entries = matches.map { it.note }.filter { it.id in selected }
@@ -79,7 +81,12 @@ internal fun LazyListScope.NotesScreen(
             }
         }
     }
-    if (matches.isEmpty()) item { BodyCaption("No notes match this view.") }
+    if (matches.isEmpty()) item {
+        CollectionEmptyState("No notes match this view.", if (filterLabels.isEmpty()) "Add note" else "Clear view") {
+            if (filterLabels.isEmpty()) visit("Create note")
+            else filters.applyView(CollectionFilter.defaultView(state.kind))
+        }
+    }
 }
 
 private fun Note.editedDay(): LocalDate =

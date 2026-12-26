@@ -42,6 +42,7 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
         }
         ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> {
             val collectionState = LibraryCollectionState(
+                kind = LibraryCollectionKind.fromRoute(checkNotNull(destination).routeName),
                 filters = filters,
                 visit = visit,
                 selection = collectionSelection,
@@ -51,7 +52,7 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
             )
             when (destination) {
                 ThreadDestination.TASKS -> TasksScreen(
-                    collectionState, tasks, deletedTasks, notes.notes, plan, today, complete,
+                    collectionState, tasks, deletedTasks, notes.notes, plan.forDate(today), today, complete,
                     vm::setDayThreadSchedule, vm::setTaskPriority,
                     schedule = { entry, date ->
                         val task = entry.task

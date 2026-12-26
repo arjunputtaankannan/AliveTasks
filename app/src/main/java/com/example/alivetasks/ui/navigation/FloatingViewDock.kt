@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.navigation
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
@@ -10,8 +12,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -82,8 +82,9 @@ internal fun FloatingViewDock(
         val slots = ((width - 12.dp) / 48.dp).toInt().coerceAtLeast(2)
         val hasMore = tabs.size > slots
         val visibleCount = if (hasMore) slots - 1 else tabs.size
-        val first = (selectedIndex - (visibleCount - 1) / 2).coerceIn(0, tabs.size - visibleCount)
-        val visible = tabs.subList(first, first + visibleCount)
+        val visible = tabs.take(visibleCount)
+        val overflow = tabs.drop(visibleCount)
+        val overflowActive = hasMore && selectedIndex >= visibleCount
         val dockWidth by animateDpAsState(
             if (collapsed) HomePlusSize else width, tween(200), label = "View dock width"
         )
@@ -104,13 +105,35 @@ internal fun FloatingViewDock(
             color = if (glass) Color.Transparent else Paper,
             shadowElevation = if (glass) 0.dp else 8.dp
         ) {
+            @Composable
+            fun OverflowMenu() {
+                ThreadDropdownMenu(menuOpen, { menuOpen = false }, Paper, 16.dp) {
+                    overflow.forEach { tab ->
+                        DropdownMenuItem(
+                            text = { Text(tab.label, color = Ink, fontFamily = ManropeFamily) },
+                            leadingIcon = { tab.icon(Ink, tab.id == selectedId) },
+                            trailingIcon = if (tab.id == selectedId) ({ CompletionTick(Ink) }) else null,
+                            onClick = rememberAppHapticAction {
+                                menuOpen = false
+                                if (tab.id != selectedId) choose(tab.id)
+                            }
+                        )
+                    }
+                }
+            }
             if (collapsed) {
                 Box(
                     Modifier.fillMaxSize().semantics { contentDescription = activeTab.label }
-                        .appHapticClickable(role = Role.Tab) { repeatTap++ },
+                        .appHapticClickable(
+                            role = if (overflowActive) Role.Button else Role.Tab,
+                            onClickLabel = if (overflowActive) "More views" else null
+                        ) {
+                            if (overflowActive) menuOpen = true else repeatTap++
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Box(iconBounce) { activeTab.icon(Ink, true) }
+                    if (overflowActive) OverflowMenu()
                 }
             } else Row(
                 Modifier.selectableGroup().padding(horizontal = 6.dp, vertical = 2.dp),
@@ -134,33 +157,33 @@ internal fun FloatingViewDock(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Box(if (active) iconBounce else Modifier) { tab.icon(tint, active) }
-                            if (active) Text(tab.label, color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
+                            Text(tab.label, color = tint, fontFamily = ManropeFamily, fontSize = 10.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                lineHeight = 12.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
                 if (hasMore) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Box(
+                    Column(
                         Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-                            .appHapticClickable(onClickLabel = "More views", role = Role.Button) { menuOpen = true },
-                        contentAlignment = Alignment.Center
+                            .appHapticClickable(onClickLabel = "More views", role = Role.Button) { menuOpen = true }
+                            .padding(horizontal = 2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(Icons.Outlined.MoreHoriz, "More views", tint = Ink)
-                    }
-                    ThreadDropdownMenu(menuOpen, { menuOpen = false }, Paper, 16.dp) {
-                        tabs.forEach { tab ->
-                            DropdownMenuItem(
-                                text = { Text(tab.label, color = Ink, fontFamily = ManropeFamily) },
-                                leadingIcon = { tab.icon(Ink, tab.id == selectedId) },
-                                trailingIcon = if (tab.id == selectedId) ({ CompletionTick(Ink) }) else null,
-                                onClick = rememberAppHapticAction {
-                                    menuOpen = false
-                                    if (tab.id != selectedId) choose(tab.id)
-                                }
-                            )
+                        if (overflowActive) {
+                            Box(iconBounce) { activeTab.icon(Ink, true) }
+                            Text(activeTab.label, color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        } else {
+                            Icon(ModernIcons.More, "More views", tint = Ink, modifier = Modifier.size(20.dp))
+                            Text("More", color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
+                                lineHeight = 12.sp, maxLines = 1)
                         }
                     }
+                    OverflowMenu()
                 }
             }
         }

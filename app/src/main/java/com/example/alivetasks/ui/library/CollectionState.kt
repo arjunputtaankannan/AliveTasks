@@ -58,12 +58,14 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
         if (endDate.isEmpty()) shortDate(start) else "${shortDate(start)} – ${shortDate(endDate)}"
     }
 
-    fun encodeView(): String = JSONArray(fields()).toString()
+    fun encodeView(includeDates: Boolean = true): String = JSONArray(fields(includeDates)).toString()
 
-    fun applyView(view: CollectionFilter) {
+    fun applyView(view: CollectionFilter, includeDates: Boolean = true) {
         selection = view.selection
-        date = view.date
-        endDate = view.endDate
+        if (includeDates) {
+            date = view.date
+            endDate = view.endDate
+        }
         project = view.project
         targetSort = view.targetSort
         collectionSort = view.collectionSort
@@ -77,10 +79,10 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
         taskGroupExpansionOverrides = emptySet()
     }
 
-    private fun fields(): List<String> = listOf(
-        selection, date, project, targetSort.toString(), taskSort.name,
+    private fun fields(includeDates: Boolean = true): List<String> = listOf(
+        selection, if (includeDates) date else "", project, targetSort.toString(), taskSort.name,
         taskProject?.let { "project:$it" }.orEmpty(), taskPriority.orEmpty(), taskGroup.name,
-        taskNote.orEmpty(), collectionSort?.name.orEmpty(), endDate, collapseGroups?.toString().orEmpty(),
+        taskNote.orEmpty(), collectionSort?.name.orEmpty(), if (includeDates) endDate else "", collapseGroups?.toString().orEmpty(),
         homeSort?.name.orEmpty()
     )
 
@@ -97,7 +99,8 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
         }.getOrNull()
 
         fun savedView(context: Context, kind: LibraryCollectionKind): CollectionFilter =
-            viewSlots(context, kind).entries.values.firstNotNullOfOrNull { decodeView(it.value) } ?: defaultView(kind)
+            viewSlots(context, kind).entries.values.firstNotNullOfOrNull { decodeView(it.value) }
+                ?.also { it.setDates(null) } ?: defaultView(kind)
 
         val saver = androidx.compose.runtime.saveable.listSaver<CollectionFilter, String>(
             save = { it.fields() },

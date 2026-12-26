@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.library
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.navigation.*
@@ -6,16 +8,29 @@ import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun LazyItemScope.CollectionEmptyState(
+    message: String, actionLabel: String? = null, viewportFraction: Float = .65f, action: () -> Unit = {}
+) {
+    Column(
+        Modifier.fillParentMaxHeight(viewportFraction).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+    ) {
+        Text(message, color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, textAlign = TextAlign.Center)
+        if (actionLabel != null) Command(actionLabel, action = action)
+    }
+}
 
 /** Shared summary header used by the Tasks, Projects, and Notes collections. */
 @Composable
@@ -54,23 +69,21 @@ private fun CollectionOverviewMetric(label: String, count: Int) {
 
 /** Shows active filters and the matching row count directly under collection tabs. */
 @Composable
-internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clearDate: (() -> Unit)? = null) {
+internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clear: () -> Unit) {
     if (labels.isEmpty()) return
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Outlined.FilterList, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
+        Icon(ModernIcons.Filter, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
         Text(
             "$shown shown · ${labels.joinToString(" · ")}",
             modifier = Modifier.weight(1f, fill = false),
             color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
         )
-        if (clearDate != null) {
-            HapticIconButton(onClick = clearDate, modifier = Modifier.size(44.dp)) {
-                Icon(Icons.Outlined.Close, "Clear date filter", tint = Muted, modifier = Modifier.size(16.dp))
-            }
+        Box(Modifier.size(32.dp).appHapticClickable(onClick = clear), contentAlignment = Alignment.Center) {
+            Icon(ModernIcons.Close, "Clear view", tint = Muted, modifier = Modifier.size(16.dp))
         }
     }
 }

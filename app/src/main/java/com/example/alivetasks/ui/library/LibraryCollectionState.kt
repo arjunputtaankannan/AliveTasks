@@ -6,6 +6,7 @@ import com.example.alivetasks.data.model.CollectionBatchAction
 
 /** Data and actions shared by the Tasks, Projects, and Notes collection pages. */
 internal data class LibraryCollectionState(
+    val kind: LibraryCollectionKind,
     val filters: CollectionFilter,
     val visit: (String) -> Unit,
     val selection: CollectionSelection,

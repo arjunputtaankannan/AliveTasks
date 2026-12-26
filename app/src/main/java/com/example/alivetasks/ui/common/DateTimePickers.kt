@@ -1,14 +1,12 @@
 package com.example.alivetasks.ui.common
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -32,7 +30,6 @@ private data class DatePickerRequest(
     val initialDate: LocalDate,
     val onPicked: (LocalDate) -> Unit,
     val markedDays: Set<LocalDate> = emptySet(),
-    val jumpToToday: Boolean = false,
     val initialEndDate: LocalDate? = null,
     val onRangePicked: ((LocalDate, LocalDate) -> Unit)? = null
 )
@@ -40,10 +37,9 @@ private data class DatePickerRequest(
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
 
 internal val LocalDateRangePicker =
-    staticCompositionLocalOf<(LocalDate, LocalDate?, (LocalDate, LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
-
-internal val LocalMarkedDatePicker =
-    staticCompositionLocalOf<(LocalDate, Set<LocalDate>, (LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
+    staticCompositionLocalOf<(LocalDate, LocalDate?, Set<LocalDate>, (LocalDate, LocalDate) -> Unit) -> Unit> {
+        { _, _, _, _ -> }
+    }
 
 private val DateEntryFormatter = DateTimeFormatter.ofPattern("dd/MM/uuuu")
     .withResolverStyle(java.time.format.ResolverStyle.STRICT)
@@ -85,20 +81,14 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             request = DatePickerRequest(date, onPicked)
         }
     }
-    val openMarkedPicker = remember {
-        { date: LocalDate, markedDays: Set<LocalDate>, onPicked: (LocalDate) -> Unit ->
-            request = DatePickerRequest(date, onPicked, markedDays, jumpToToday = true)
-        }
-    }
     val openRangePicker = remember {
-        { initialStart: LocalDate, initialEnd: LocalDate?, onPicked: (LocalDate, LocalDate) -> Unit ->
-            request = DatePickerRequest(initialStart, {}, initialEndDate = initialEnd, onRangePicked = onPicked)
+        { initialStart: LocalDate, initialEnd: LocalDate?, markedDays: Set<LocalDate>, onPicked: (LocalDate, LocalDate) -> Unit ->
+            request = DatePickerRequest(initialStart, {}, markedDays, initialEndDate = initialEnd, onRangePicked = onPicked)
         }
     }
     CompositionLocalProvider(
         LocalThemedDatePicker provides openPicker,
         LocalDateRangePicker provides openRangePicker,
-        LocalMarkedDatePicker provides openMarkedPicker,
         content = content
     )
     request?.let { active ->
@@ -166,10 +156,10 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp
                                     )
                                     HapticIconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
-                                        Icon(Icons.Outlined.ChevronLeft, "Previous month", tint = Muted)
+                                        Icon(ModernIcons.ChevronLeft, "Previous month", tint = Muted)
                                     }
                                     HapticIconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
-                                        Icon(Icons.Outlined.ChevronRight, "Next month", tint = Muted)
+                                        Icon(ModernIcons.ChevronRight, "Next month", tint = Muted)
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
@@ -271,13 +261,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp))
                                                 .glassAwareButtonBackground(16.dp, if (activeQuickChoice) ActionFill else Tile, emphasized = activeQuickChoice)
                                                 .appHapticClickable {
-                                                    if (active.jumpToToday && date == today) {
-                                                        request = null
-                                                        active.onPicked(today)
-                                                    } else {
-                                                        pickDay(date)
-                                                        visibleMonth = YearMonth.from(date)
-                                                    }
+                                                    pickDay(date)
+                                                    visibleMonth = YearMonth.from(date)
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -393,11 +378,11 @@ internal fun ScheduleRangeCalendar(
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = { changeMonth(-1) }) {
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous month", tint = Ink)
+            Icon(ModernIcons.ChevronLeft, "Previous month", tint = Ink)
         }
         Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), color = Ink)
         IconButton(onClick = { changeMonth(1) }) {
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next month", tint = Ink)
+            Icon(ModernIcons.ChevronRight, "Next month", tint = Ink)
         }
     }
     Text(

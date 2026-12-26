@@ -12,6 +12,7 @@ import com.example.alivetasks.ui.library.CollectionFilter
 import com.example.alivetasks.ui.library.CollectionSection
 import com.example.alivetasks.ui.library.TaskGroup
 import com.example.alivetasks.ui.library.taskCollectionSections
+import com.example.alivetasks.ui.common.shortDate
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,22 +34,25 @@ internal data class HomeTaskView(
 
 internal fun homeTaskView(
     tasks: List<TaskWithRelatedNames>, dayEntries: List<TaskWithRelatedNames>,
-    filters: CollectionFilter, today: LocalDate, plan: DayPlan
+    filters: CollectionFilter, selectedDay: LocalDate, rangeEnd: LocalDate?, today: LocalDate, plan: DayPlan
 ): HomeTaskView? {
     val status = filters.selection
     val sort = filters.homeSort
     val group = filters.taskGroup
-    val dateLabel = filters.dateLabel()
+    val dateLabel = rangeEnd?.let { "${shortDate(selectedDay.toString())} – ${shortDate(it.toString())}" }
     if (status == "All" && sort == null && group == TaskGroup.None && dateLabel == null) return null
 
-    val entries = if (dateLabel == null) dayEntries else {
+    val entries = if (rangeEnd == null) dayEntries else {
         val zone = ZoneId.systemDefault()
+        val from = selectedDay.toString()
+        val through = rangeEnd.toString()
         tasks.filter { entry ->
             val task = entry.task
-            filters.matchesDate(task.dueStartDate, task.dueEndDate) ||
+            val start = task.dueStartDate
+            (!start.isNullOrBlank() && start <= through && (task.dueEndDate ?: start) >= from) ||
                 (task.status == "Done" &&
                     (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { completedAt ->
-                        filters.matchesDate(Instant.ofEpochMilli(completedAt).atZone(zone).toLocalDate().toString())
+                        Instant.ofEpochMilli(completedAt).atZone(zone).toLocalDate() in selectedDay..rangeEnd
                     } == true)
         }.sortedWith(compareBy<TaskWithRelatedNames> { it.task.dueStartDate ?: "9999" }
             .then(dayTaskOrder(plan.order)))

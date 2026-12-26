@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.library
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import com.example.alivetasks.util.parseLocalDateOrNull
 
 @Composable
 internal fun CollectionTopControls(
@@ -36,10 +38,28 @@ internal fun CollectionTopControls(
     deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean, openLibrary: () -> Unit
 ) {
+    val pickRange = LocalDateRangePicker.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LibraryTrigger(onClick = openLibrary)
-        Spacer(Modifier.weight(1f))
-        CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today, collapse)
+        Row(
+            Modifier.weight(1f).padding(start = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val label = filters.dateLabel() ?: when (kind) {
+                LibraryCollectionKind.Projects -> "Target date"
+                LibraryCollectionKind.Notes -> "Edited date"
+                else -> "Date"
+            }
+            if (kind != LibraryCollectionKind.Tasks || filters.selection !in setOf("Today", "Inbox")) {
+                CollectionSortButton(label, ModernIcons.RoundedCalendar, modifier = Modifier.weight(1f, fill = false)) {
+                    pickRange(filters.date.parseLocalDateOrNull() ?: today, filters.endDate.parseLocalDateOrNull(), emptySet()) {
+                        start, end -> filters.setDates(start, end)
+                    }
+                }
+            }
+            CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, collapse, compact = true)
+        }
     }
 }
 
@@ -48,20 +68,19 @@ internal fun LazyListScope.collectionPageControls(
     state: LibraryCollectionState,
     showing: Int,
     filterLabels: List<String>,
+    heading: @Composable () -> Unit,
     available: () -> Set<String>,
     eligible: (Set<String>) -> Map<CollectionBatchAction, Set<String>>
 ) {
-    if (!state.selection.active && filterLabels.isNotEmpty()) stickyHeader(key = "collection-controls") {
-        Column(
-            Modifier.fillMaxWidth().then(state.pinnedBackground()).pointerInput(Unit) {}
-                .padding(vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            val clearDate: (() -> Unit)? =
-                if (state.filters.date.isNotEmpty() && state.filters.selection != "Inbox") {
-                    { state.filters.setDates(null) }
-                } else null
-            CollectionFilterSummary(showing, filterLabels, clearDate)
+    item(key = "collection-header") {
+        Column(Modifier.fillMaxWidth()) {
+            heading()
+            if (!state.selection.active && filterLabels.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                CollectionFilterSummary(showing, filterLabels) {
+                    state.filters.applyView(CollectionFilter.defaultView(state.kind))
+                }
+            }
         }
     }
     if (state.selection.active) stickyHeader(key = "collection-selection") {
@@ -93,24 +112,24 @@ internal fun LazyListScope.collectionSectionExpanded(
 internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (this) {
     LibraryCollectionKind.Home -> emptyList()
     LibraryCollectionKind.Tasks -> listOf(
-        FloatingViewTab("Today", "Today", Icons.Outlined.Today, Icons.Filled.Today),
-        FloatingViewTab("All", "All", Icons.Outlined.Assignment, Icons.Filled.Assignment),
-        FloatingViewTab("Due", "Due", Icons.Outlined.Schedule, Icons.Filled.WatchLater),
-        FloatingViewTab("Inbox", "Inbox", Icons.Outlined.Inbox, Icons.Filled.Inbox),
-        FloatingViewTab("Open", "Open", Icons.Outlined.RadioButtonUnchecked, Icons.Filled.RadioButtonChecked),
-        FloatingViewTab("Done", "Done", Icons.Outlined.CheckCircleOutline, Icons.Filled.CheckCircle),
-        FloatingViewTab("Archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+        FloatingViewTab("Today", "Today", ModernIcons.RoundedCalendar, ModernIcons.CalendarFilled),
+        FloatingViewTab("All", "All", ModernIcons.RoundedTasks, ModernIcons.TasksFilled),
+        FloatingViewTab("Due", "Due", ModernIcons.Clock, ModernIcons.ClockFilled),
+        FloatingViewTab("Inbox", "Inbox", ModernIcons.Inbox, ModernIcons.InboxFilled),
+        FloatingViewTab("Open", "Open", ModernIcons.OpenStatus, ModernIcons.OpenStatusFilled),
+        FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
+        FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
     LibraryCollectionKind.Projects -> listOf(
-        FloatingViewTab("All", "All", Icons.Outlined.Folder, Icons.Filled.Folder),
-        FloatingViewTab("Active", "Active", Icons.Outlined.PlayCircleOutline, Icons.Filled.PlayCircleFilled),
-        FloatingViewTab("Done", "Done", Icons.Outlined.CheckCircleOutline, Icons.Filled.CheckCircle),
-        FloatingViewTab("Archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+        FloatingViewTab("All", "All", ModernIcons.RoundedFolder, ModernIcons.FolderFilled),
+        FloatingViewTab("Active", "Active", ModernIcons.ActiveStatus, ModernIcons.ActiveStatusFilled),
+        FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
+        FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
     LibraryCollectionKind.Notes -> listOf(
-        FloatingViewTab("All", "All", Icons.Outlined.Description, Icons.Filled.Description),
-        FloatingViewTab("Favorites", "Favorites", Icons.Outlined.StarBorder, Icons.Filled.Star),
-        FloatingViewTab("Archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+        FloatingViewTab("All", "All", ModernIcons.RoundedNote, ModernIcons.NoteFilled),
+        FloatingViewTab("Favorites", "Favorites", ModernIcons.Favorite, ModernIcons.FavoriteFilled),
+        FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
 }
 

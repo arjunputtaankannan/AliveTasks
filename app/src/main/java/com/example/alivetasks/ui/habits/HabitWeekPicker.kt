@@ -1,15 +1,13 @@
 package com.example.alivetasks.ui.habits
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,7 +44,7 @@ internal fun HabitWeekFilter(
     val selectedMonday = currentMonday.plusWeeks(weekOffset)
     val week = selectedMonday.get(WeekFields.ISO.weekOfWeekBasedYear())
     val year = selectedMonday.get(WeekFields.ISO.weekBasedYear())
-    CollectionSortButton("Week $week, $year", Icons.Outlined.CalendarToday) { open = true }
+    CollectionSortButton("Week $week, $year", ModernIcons.RoundedCalendar) { open = true }
     if (open) {
         val activeWeeks by remember(habits, archived, plan) {
             derivedStateOf {
@@ -96,10 +94,10 @@ private fun HabitWeekPicker(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(year.toString(), Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
                         HapticIconButton(onClick = { moveYear(-1) }, enabled = year > 1) {
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous year", tint = Muted)
+                            Icon(ModernIcons.ChevronLeft, "Previous year", tint = Muted)
                         }
                         HapticIconButton(onClick = { moveYear(1) }, enabled = year < 9999) {
-                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next year", tint = Muted)
+                            Icon(ModernIcons.ChevronRight, "Next year", tint = Muted)
                         }
                     }
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

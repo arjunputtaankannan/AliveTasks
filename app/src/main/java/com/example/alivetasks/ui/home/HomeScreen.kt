@@ -8,6 +8,7 @@ import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.CollectionFilter
 import com.example.alivetasks.ui.library.CollectionFilterSummary
+import com.example.alivetasks.ui.library.CollectionEmptyState
 import com.example.alivetasks.ui.library.collectionSectionExpanded
 import com.example.alivetasks.util.parseLocalDateOrNull
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -42,11 +43,13 @@ internal fun LazyListScope.HomeScreen(
     threadEntries: List<TaskWithRelatedNames>,
     filteredView: HomeTaskView?,
     filters: CollectionFilter,
+    clearView: () -> Unit,
     collapseTaskGroupsByDefault: Boolean,
     timer: ThreadTimer,
     now: Long,
     today: LocalDate,
     selectedDay: LocalDate,
+    selectedDayEnd: LocalDate?,
     plan: DayPlan,
     compactHome: Boolean,
     timelineMode: Boolean,
@@ -105,9 +108,10 @@ internal fun LazyListScope.HomeScreen(
         }
         is TaskFeedState.Ready -> Unit
     }
-    val done = completed.size
-    val total = pending.size + done
-    val allComplete = dayRows.isNotEmpty() && pending.isEmpty()
+    val visibleTasks = filteredView?.sections?.flatMap { it.entries }
+    val done = visibleTasks?.count { it.task.status == "Done" } ?: completed.size
+    val total = visibleTasks?.size ?: (pending.size + done)
+    val allComplete = total > 0 && done == total
     item {
         val activeTaskId = timer.taskId
         val hasActiveTask = activeTaskId != null &&
@@ -121,7 +125,7 @@ internal fun LazyListScope.HomeScreen(
             selectedDay.dayOfWeek.value >= 6 -> DayHeadingState.Recovery
             else -> DayHeadingState.Fresh
         }
-        val heading = rotatingDayHeading(headingState, selectedDay)
+        val heading = if (selectedDayEnd != null) "Tasks in this range" else rotatingDayHeading(headingState, selectedDay)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compactHome) 12.dp else 0.dp)
@@ -139,7 +143,7 @@ internal fun LazyListScope.HomeScreen(
             }
         }
         Spacer(Modifier.height(if (timelineMode || compactHome) 2.dp else 8.dp))
-        if (timelineMode) {
+        if (timelineMode && filteredView == null) {
             val completedMinutes = dayRows.sumOf {
                 if (it.task.status == "Done") {
                     timer.focusedMinutes(it.task.id, now) ?: plan.estimateFor(it.task) ?: 0
@@ -180,25 +184,32 @@ internal fun LazyListScope.HomeScreen(
             }
         }
 
-        if (dailyRitualsEnabled && habits.isNotEmpty() && (isPast || !allComplete)) {
+        val visibleHabits = when (filters.selection) {
+            "Open" -> habits.filter { selectedDay.toString() !in plan.history(it) }
+            "Closed" -> habits.filter { selectedDay.toString() in plan.history(it) }
+            else -> habits
+        }
+        if (dailyRitualsEnabled && visibleHabits.isNotEmpty() && (filters.selection != "All" || isPast || !allComplete)) {
             Spacer(Modifier.height(if (compactHome) 2.dp else 4.dp))
             if (dailyRitualLayout == "List") {
-                RitualList(habits, selectedDay, plan, { visit("Habits") }, updateHabit, toggle)
+                RitualList(visibleHabits, selectedDay, plan, { visit("Habits") }, updateHabit, toggle)
             } else {
-                RitualCards(habits, selectedDay, plan, { visit("Habits") }, updateHabit, toggle)
+                RitualCards(visibleHabits, selectedDay, plan, { visit("Habits") }, updateHabit, toggle)
             }
         }
     }
+    val showQuickOptions = (selectedDayEnd ?: selectedDay) >= today
+    val showViewSwitch = showQuickOptions || total > 0
+    val showMoveToToday = selectedDay != today
     val toolbar: @Composable () -> Unit = {
         // Block taps on rows hidden behind gaps between the pinned controls.
         Column(Modifier.fillMaxWidth().then(pinnedBackground()).pointerInput(Unit) {}) {
-            val showPlan = if (isPast) dayRows.isNotEmpty() else !allComplete
             val toolbarPadding = if (selectedDay == today) 4.dp else 8.dp
             BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
                 val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
                 val toolbarHeight = 38.dp
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (selectedDay != today) {
+                    if (showMoveToToday) {
                         Box(
                             Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(HomeControlRadius))
@@ -215,23 +226,23 @@ internal fun LazyListScope.HomeScreen(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Row(
+                    if (showViewSwitch) Row(
                         Modifier.height(toolbarHeight).clip(RoundedCornerShape(12.dp))
                             .dayHomeGlass(12.dp, Tile, balanceReflection = true).padding(horizontal = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (showPlan) {
+                        if (showQuickOptions) {
                             DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
                                 count = overdue.size, countColor = RailRed, pulse = overdue.isNotEmpty()) { visit("All tasks/Due") }
                             DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
                                 count = waiting.size) { visit("All tasks/Inbox") }
                         }
-                        if (timelineMode) DayToolbarAction(
+                        if (timelineMode && showQuickOptions) DayToolbarAction(
                             if (timelineExpanded) "Collapse timeline" else "Expand timeline",
                             if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
                             buttonSize
                         ) { toggleTimelineExpansion() }
-                        if (filteredView == null) DayToolbarAction(
+                        DayToolbarAction(
                             if (timelineMode) "Switch to list" else "Switch to calendar timeline",
                             if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
                             buttonSize
@@ -241,10 +252,9 @@ internal fun LazyListScope.HomeScreen(
                     }
                 }
             }
-            if (selectedDay != today) Spacer(Modifier.height(4.dp))
         }
     }
-    stickyHeader(key = "day-toolbar") { toolbar() }
+    if (showViewSwitch || showMoveToToday) stickyHeader(key = "day-toolbar") { toolbar() }
     val taskRow: @Composable (TaskWithRelatedNames, Task?) -> Unit = { entry, nextTask ->
         val task = entry.task
         val rowDay = if (filteredView?.dateLabel != null) task.dueStartDate.parseLocalDateOrNull() ?: selectedDay
@@ -355,69 +365,82 @@ internal fun LazyListScope.HomeScreen(
             }
         }
     }
-    if (filteredView == null && dayRows.isEmpty()) item {
-        Heading(when {
-            isPast -> "No tasks were planned"
-            selectedDay == today -> "No tasks planned today"
-            else -> "No tasks planned for this date"
-        })
-        if (!isPast) {
-            BodyCaption(
-                if (selectedDay == today) "Add a task for today or schedule one from the Inbox."
-                else "Plan a task for this date or schedule one from the Inbox.",
-                Modifier.padding(vertical = 8.dp)
-            )
-            CommandStrip {
-                Command(if (selectedDay == today) "Add a task" else "Plan a task", primary = true) {
-                    visit("Create dated task/$selectedDay")
-                }
-                Command("Inbox") { visit("All tasks/Inbox") }
-            }
+    if (filteredView == null && total == 0) item {
+        val message = when {
+            isPast -> "No tasks were planned."
+            selectedDay == today -> "No tasks planned today."
+            else -> "No tasks planned for this date."
+        }
+        CollectionEmptyState(message, if (isPast) "Move to today" else "Add task", viewportFraction = .4f) {
+            if (isPast) moveToToday() else visit("Create dated task/$selectedDay")
         }
     }
     if (filteredView != null) {
         val filteredCount = filteredView.sections.sumOf { it.entries.size }
         item(key = "home-view-summary") {
-            CollectionFilterSummary(
-                filteredCount, filteredView.labels,
-                if (filteredView.dateLabel != null) ({ filters.setDates(null) }) else null
-            )
+            CollectionFilterSummary(filteredCount, filteredView.labels, clearView)
         }
-        if (filteredCount == 0) item { BodyCaption("No tasks match this view.") }
-        filteredView.sections.filter { it.entries.isNotEmpty() }.forEach { section ->
+        if (filteredCount == 0) item {
+            CollectionEmptyState("No tasks match this view.", "Clear view", viewportFraction = .4f, action = clearView)
+        }
+        if (!timelineMode) filteredView.sections.filter { it.entries.isNotEmpty() }.forEach { section ->
             if (collectionSectionExpanded("home", section, filters, collapseTaskGroupsByDefault)) {
                 itemsIndexed(section.entries, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { index, entry ->
                     renderThreadEntry(entry, section.entries.getOrNull(index + 1)?.task, Modifier.animateItem())
                 }
             }
         }
-    } else if (timelineMode && (!isPast || dayRows.isNotEmpty())) item {
-        Column(dayViewMotion) {
-            FixedDayTimeline(
-                tasks = dayRows,
-                expanded = timelineExpanded,
-                day = selectedDay,
-                canPlan = !isPast,
-                focusedTaskId = timer.taskId.takeIf { selectedDay == today },
-                focusPaused = timer.deadline == 0L,
-                dayStartHour = dayStartHour,
-                dayEndHour = dayEndHour,
-                drag = drag,
-                estimate = { plan.estimate(it) },
-                onOpen = { visit("Task/${it.id}") },
-                onDrop = dropTask,
-                onReschedule = { task, range, onSaved ->
-                    schedule(task, range.first, range.last - range.first, onSaved)
-                },
-                onCreate = { name, range, emoji, priority, result ->
-                    createScheduledTask(name, range, emoji, priority) { saved ->
-                        if (saved) showFeedback("Scheduled task added")
-                        result(saved)
+    }
+    fun timeline(day: LocalDate, entries: List<TaskWithRelatedNames>, canPlan: Boolean, showDate: Boolean) {
+        item(key = "home-timeline-$day") {
+            val dayPlan = plan.forDate(day)
+            Column(dayViewMotion) {
+                if (showDate) Heading(shortDate(day.toString()))
+                FixedDayTimeline(
+                    tasks = entries,
+                    expanded = timelineExpanded,
+                    day = day,
+                    canPlan = canPlan,
+                    focusedTaskId = timer.taskId.takeIf { day == today },
+                    focusPaused = timer.deadline == 0L,
+                    dayStartHour = dayStartHour,
+                    dayEndHour = dayEndHour,
+                    drag = drag,
+                    estimate = { dayPlan.estimate(it) },
+                    onOpen = { visit("Task/${it.id}") },
+                    onDrop = dropTask,
+                    onReschedule = { task, range, onSaved ->
+                        schedule(task, range.first, range.last - range.first, onSaved)
+                    },
+                    onCreate = { name, range, emoji, priority, result ->
+                        createScheduledTask(name, range, emoji, priority) { saved ->
+                            if (saved) showFeedback("Scheduled task added")
+                            result(saved)
+                        }
                     }
-                }
-            )
+                )
+            }
         }
-    } else if (!timelineMode) {
+    }
+    if (timelineMode) {
+        if (selectedDayEnd != null && visibleTasks != null) {
+            val byDay = visibleTasks.groupBy { entry ->
+                val task = entry.task
+                val start = task.dueStartDate.parseLocalDateOrNull()
+                val end = task.dueEndDate.parseLocalDateOrNull() ?: start
+                if (start != null && end != null && start <= selectedDayEnd && end >= selectedDay) {
+                    maxOf(start, selectedDay)
+                } else {
+                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
+                        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    } ?: selectedDay
+                }
+            }
+            byDay.toSortedMap().forEach { (day, entries) -> timeline(day, entries, canPlan = false, showDate = true) }
+        } else if (visibleTasks?.isNotEmpty() == true || (visibleTasks == null && (!isPast || dayRows.isNotEmpty()))) {
+            timeline(selectedDay, visibleTasks ?: dayRows, canPlan = !isPast, showDate = false)
+        }
+    } else if (filteredView == null) {
         itemsIndexed(threadEntries, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { index, entry ->
             renderThreadEntry(entry, threadEntries.getOrNull(index + 1)?.task, Modifier.animateItem())
         }

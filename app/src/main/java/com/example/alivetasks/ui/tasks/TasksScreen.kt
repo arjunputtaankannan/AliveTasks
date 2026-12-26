@@ -65,11 +65,28 @@ internal fun LazyListScope.TasksScreen(
             TaskPriority.from(entry.task.priority) == TaskPriority.Essential
     }?.task?.id else null
 
-    item(key = "collection-header") {
-        TasksSummary(tasks, today)
+    val filterLabels = buildList {
+        if (filters.selection != "Today") add(filters.selection)
+        if (filters.taskSort != QueueSort.Oldest) add(filters.taskSort.label)
+        if (filters.taskGroup != TaskGroup.None) add("By ${filters.taskGroup.label.lowercase()}")
+        filters.taskProject?.let { id ->
+            add(if (id.isEmpty()) "Personal" else
+                source.firstOrNull { it.task.projectId == id }?.projectName ?: "Selected project")
+        }
+        filters.taskPriority?.let { add(it) }
+        filters.taskNote?.let { id ->
+            add(when (id) {
+                "with" -> "With notes"
+                "without" -> "Without notes"
+                else -> notes.firstOrNull { it.note.id == id }?.note?.title?.ifBlank { "Untitled note" } ?: "Linked note"
+            })
+        }
+        if (filters.selection !in setOf("Today", "Inbox")) filters.dateLabel()?.let(::add)
     }
-    collectionPageControls(state, matches.size,
-        if (filters.selection == "Inbox") emptyList() else listOfNotNull(filters.dateLabel()),
+    collectionPageControls(state, matches.size, filterLabels,
+        heading = {
+            TasksSummary(tasks, today)
+        },
         available = { matches.mapTo(mutableSetOf()) { it.task.id } },
         eligible = { selected ->
             val entries = matches.map { it.task }.filter { it.id in selected }
@@ -121,8 +138,8 @@ internal fun LazyListScope.TasksScreen(
     }
     if (matches.isEmpty()) item {
         val hasFilters = filters.taskProject != null || filters.taskPriority != null || filters.taskNote != null ||
-            (filters.date.isNotEmpty() && filters.selection != "Inbox")
-        BodyCaption(if (hasFilters) "No tasks match these filters." else when (filters.selection) {
+            (filters.date.isNotEmpty() && filters.selection !in setOf("Inbox", "Today"))
+        val message = if (hasFilters) "No tasks match these filters." else when (filters.selection) {
             "Today" -> "Nothing scheduled for today."
             "Due" -> "You’re caught up."
             "Inbox" -> "No unscheduled tasks."
@@ -130,7 +147,12 @@ internal fun LazyListScope.TasksScreen(
             "Done" -> "No completed tasks."
             "Archived" -> "No archived tasks."
             else -> "No tasks yet."
-        })
+        }
+        val canClear = filterLabels.isNotEmpty()
+        CollectionEmptyState(message, if (canClear) "Clear view" else "Add task") {
+            if (canClear) filters.applyView(CollectionFilter.defaultView(state.kind))
+            else visit("Create task")
+        }
     }
 }
 
@@ -156,7 +178,7 @@ private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter, t
     if (filters.taskProject != null && task.projectId.orEmpty() != filters.taskProject) return false
     if (filters.taskPriority != null && taskPriorityText(task.priority) != taskPriorityText(filters.taskPriority.orEmpty())) return false
     when (filters.selection) {
-        "Today" -> if (filters.date.isEmpty()) return task.isScheduledOn(today)
+        "Today" -> return task.isScheduledOn(today)
         "Inbox" -> return task.status != "Done" && task.dueStartDate.isNullOrBlank()
         "Due" -> if (!task.isOverdueOn(today)) return false
         "Open" -> if (task.status == "Done") return false
