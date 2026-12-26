@@ -106,7 +106,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                             vm.updateHomeWallpaper(null)
                             wallpaperError = false
                         }) {
-                            Icon(Icons.Outlined.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                            Icon(ModernIcons.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -134,7 +134,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         }
         if (glass) {
             item(key = "Trays and popups") {
-                SettingsGroup("Trays and popups", Icons.Outlined.Layers) {
+                SettingsGroup("Trays and popups", ModernIcons.Layers) {
                     val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
                     val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
                     SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
@@ -146,7 +146,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             }
         }
         item(key = "Calendar") {
-            SettingsGroup("Calendar", Icons.Outlined.CalendarToday) {
+            SettingsGroup("Calendar", ModernIcons.RoundedCalendar) {
                 val use24HourTime = LocalUse24HourTime.current
                 SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
                     vm.updateTimeFormat(it == "24-hour")
@@ -181,7 +181,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             }
         }
         item(key = "Focus and feedback") {
-            SettingsGroup("Focus and feedback", Icons.Outlined.Tune) {
+            SettingsGroup("Focus and feedback", ModernIcons.Tune) {
                 val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
                 SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
                     vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
@@ -338,7 +338,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     ) {
         Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         Icon(
-            if (dropdown) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            if (dropdown) ModernIcons.ChevronDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp)
         )
     }

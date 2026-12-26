@@ -38,15 +38,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.unit.lerp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -215,7 +210,7 @@ internal fun FloatingQuickAdd(
                 expanded -> SolidPlusButton(
                     "Close quick add menu",
                     anchor.padding(end = panelPadding * progress, bottom = panelPadding * progress),
-                    icon = Icons.Outlined.Close,
+                    icon = ModernIcons.Close,
                     onClick = close
                 )
                 else -> SolidPlusButton("Open quick add menu", anchor) { onExpandedChange(true) }
@@ -253,7 +248,7 @@ private fun QuickSearchField(
                 Row(Modifier.fillMaxSize().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
                         fieldContent()
@@ -274,7 +269,7 @@ private fun QuickSearchField(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
     }
@@ -348,7 +343,7 @@ private fun QuickAddRow(
             if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
         }
         if (copy != null) IconButton(onClick = copy) {
-            Icon(Icons.Outlined.ContentCopy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))
+            Icon(ModernIcons.Copy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -358,7 +353,7 @@ internal fun SolidPlusButton(
     label: String,
     modifier: Modifier = Modifier,
     size: androidx.compose.ui.unit.Dp = HomePlusSize,
-    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Outlined.Add,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = ModernIcons.RoundedPlus,
     onClick: () -> Unit
 ) {
     val glass = LocalHomeGlass.current

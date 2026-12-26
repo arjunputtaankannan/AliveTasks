@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.vault
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
@@ -11,11 +13,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.InsertEmoticon
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.ScrollState
@@ -299,7 +299,7 @@ internal fun ColumnScope.PairEditor(
                     if (current != null) GroupBadge(current, true)
                     Text(current?.name ?: "Ungrouped", Modifier.weight(1f, fill = false), color = Ink, fontSize = 14.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Icon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), Ink)
+                    Icon(ModernIcons.ChevronDown, null, Modifier.size(18.dp), Ink)
                 }
                 ThreadDropdownMenu(picking, { picking = false }, Paper, 16.dp,
                     modifier = Modifier.width(184.dp).heightIn(max = 240.dp)) {
@@ -309,7 +309,7 @@ internal fun ColumnScope.PairEditor(
                     }
                 }
             }
-            VaultIconAction(Icons.Outlined.Add, "New group", enabled = !busy, onClick = newGroup)
+            VaultIconAction(ModernIcons.RoundedPlus, "New group", enabled = !busy, onClick = newGroup)
         }
         BodyCaption("Long press a field and drag to reorder. The first two filled fields appear on the card.")
         val latest by rememberUpdatedState(pair)

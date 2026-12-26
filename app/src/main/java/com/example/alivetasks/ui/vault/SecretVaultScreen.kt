@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.vault
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
@@ -36,9 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -579,7 +578,7 @@ internal fun SecretVaultScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(56.dp).background(Ink.copy(alpha = .08f), RoundedCornerShape(18.dp)),
                                     contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Lock, "Locked", tint = Ink, modifier = Modifier.size(26.dp))
+                                    Icon(ModernIcons.Lock, "Locked", tint = Ink, modifier = Modifier.size(26.dp))
                                 }
                                 DayThreadHeading("Alive Secrets")
                                 if (destination != null) {
@@ -640,7 +639,7 @@ internal fun SecretVaultScreen(
                         .semantics { liveRegion = LiveRegionMode.Polite },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(Icons.Outlined.Schedule, null, Modifier.size(20.dp), Ink)
+                        Icon(ModernIcons.Clock, null, Modifier.size(20.dp), Ink)
                         Text(VaultTimeoutMessage, color = Ink, fontFamily = ManropeFamily,
                             fontSize = 14.sp, lineHeight = 20.sp)
                     }

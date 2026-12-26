@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.habits
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
@@ -10,20 +12,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.Bedtime
-import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,7 +46,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.*
@@ -75,7 +73,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
         Spacer(Modifier.weight(1f))
         Text("${checked.size}/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
         ThreadIconCompact(if (expanded) "Collapse daily rituals" else "Expand daily rituals",
-            if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown) { expanded = !expanded }
+            if (expanded) Icons.Outlined.KeyboardArrowUp else ModernIcons.ChevronDown) { expanded = !expanded }
     }
     Spacer(Modifier.height(8.dp))
     if (visible.isNotEmpty()) ThreadGlassPanel(12.dp, horizontalEdgeHighlights = visible.size <= 3) {
@@ -269,7 +267,7 @@ private fun RitualCheckInGlyph(habit: Habit, checked: Boolean, checkIns: RitualC
         }
     }
     val icon = savedHabitVector(habit.emoji.orEmpty()) ?: habitIcon(habit.name, habit.emoji)
-    val reading = icon == Icons.AutoMirrored.Outlined.MenuBook
+    val reading = icon == ModernIcons.RoundedBook
     val tint = if (checked) Accent else Muted
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         val motion = Modifier.graphicsLayer {
@@ -301,7 +299,7 @@ internal data class HabitIconOption(
 
 internal val habitIconOptions = listOf(
     HabitIconOption("Water", Icons.Outlined.WaterDrop, "💧"),
-    HabitIconOption("Reading", Icons.AutoMirrored.Outlined.MenuBook, "📚"),
+    HabitIconOption("Reading", ModernIcons.RoundedBook, "📚"),
     HabitIconOption("Walking", Icons.AutoMirrored.Outlined.DirectionsWalk, "🚶"),
     HabitIconOption("Meditation", Icons.Outlined.SelfImprovement, "🧘"),
     HabitIconOption("Exercise", Icons.Outlined.FitnessCenter, "🏋️"),
@@ -311,7 +309,7 @@ internal val habitIconOptions = listOf(
     HabitIconOption("Music", Icons.Outlined.MusicNote, "🎵"),
     HabitIconOption("Food", Icons.Outlined.Restaurant, "🥗"),
     HabitIconOption("Sun", Icons.Outlined.LightMode, "☀️"),
-    HabitIconOption("Star", Icons.Outlined.Star, "⭐")
+    HabitIconOption("Star", ModernIcons.FavoriteFilled, "⭐")
 )
 
 internal fun savedHabitVector(selection: String) = habitIconOptions
@@ -334,7 +332,7 @@ private fun habitIcon(name: String, selection: String?): androidx.compose.ui.gra
     val title = name.lowercase()
     return when {
         "water" in title || "hydrat" in title -> Icons.Outlined.WaterDrop
-        "read" in title || "book" in title -> Icons.AutoMirrored.Outlined.MenuBook
+        "read" in title || "book" in title -> ModernIcons.RoundedBook
         "walk" in title || "step" in title -> Icons.AutoMirrored.Outlined.DirectionsWalk
         "meditat" in title || "breath" in title || "yoga" in title -> Icons.Outlined.SelfImprovement
         "sleep" in title || "bed" in title -> Icons.Outlined.Bedtime
@@ -359,7 +357,7 @@ private fun RitualStreak(days: Int) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat((days / 21).coerceIn(1, 3)) {
-            Icon(Icons.Outlined.LocalFireDepartment, null, Modifier.size(13.dp), tint = color)
+            Icon(ModernIcons.RoundedFlame, null, Modifier.size(13.dp), tint = color)
         }
         if (days > 0) Text(days.toString(), color = color, fontFamily = PlexMonoFamily, fontSize = 10.sp)
     }

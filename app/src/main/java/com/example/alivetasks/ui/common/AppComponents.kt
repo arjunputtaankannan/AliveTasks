@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.common
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
@@ -151,7 +153,7 @@ internal fun HomePriorityDropdown(priority: String, todayEssential: Boolean = fa
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             PriorityText(priority, todayEssential = todayEssential)
-            Icon(Icons.Outlined.ExpandMore, null, tint = taskPriorityColor(priority), modifier = Modifier.size(14.dp))
+            Icon(ModernIcons.ChevronDown, null, tint = taskPriorityColor(priority), modifier = Modifier.size(14.dp))
         }
         if (expanded) {
             ThreadDropdownMenu(true, { expanded = false }, containerColor = Paper, radius = HomeControlRadius) {
@@ -402,7 +404,7 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(Icons.Outlined.Folder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text("$name\u00a0↗", Modifier.weight(1f, fill = false), color = color, fontFamily = ManropeFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }

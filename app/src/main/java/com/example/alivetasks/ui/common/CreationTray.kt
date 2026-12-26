@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.common
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.foundation.layout.*
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import kotlinx.coroutines.CancellationException
@@ -8,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -130,7 +131,7 @@ internal fun ProjectCaptureSheet(
                         keyboard?.hide()
                         pickDate(date?.let(LocalDate::parse) ?: LocalDate.now()) { date = it.toString() }
                     }) {
-                        Icon(Icons.Outlined.CalendarMonth, "Project target date", tint = if (date == null) Muted else Accent)
+                        Icon(ModernIcons.RoundedCalendar, "Project target date", tint = if (date == null) Muted else Accent)
                     }
                     if (original == null) {
                         CaptureLinkButton(CaptureLink.TASK, linkedIds.isNotEmpty(), !saving) { keyboard?.hide(); choosingTasks = true }

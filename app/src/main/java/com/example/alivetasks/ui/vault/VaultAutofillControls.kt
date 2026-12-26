@@ -1,12 +1,11 @@
 package com.example.alivetasks.ui.vault
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,13 +44,13 @@ internal fun VaultSearchBar(
             textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
             decorationBox = { input ->
                 Row(Modifier.height(52.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), Ink)
+                    Icon(ModernIcons.Search, null, Modifier.size(18.dp), Ink)
                     Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                         if (query.isEmpty()) BodyCaption(placeholder)
                         input()
                     }
                     if (searchFocused || query.isNotEmpty()) {
-                        VaultIconAction(Icons.Outlined.Close, "Close search", background = false) {
+                        VaultIconAction(ModernIcons.Close, "Close search", background = false) {
                             onQueryChange("")
                             focusManager.clearFocus()
                         }

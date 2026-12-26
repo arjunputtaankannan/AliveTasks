@@ -1,5 +1,7 @@
 package com.example.alivetasks.autofill
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import android.app.assist.AssistStructure
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -244,7 +246,7 @@ class VaultAutofillActivity : ComponentActivity() {
                 Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(vertical = 16.dp)
                     .dayHomeGlass(24.dp, Tile).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Icon(Icons.Outlined.Lock, null, Modifier.size(32.dp))
+                    Icon(ModernIcons.Lock, null, Modifier.size(32.dp))
                     Text("Alive Secrets", style = MaterialTheme.typography.headlineMedium)
                     VaultInput(pin, { pin = it; error = null }, "Vault PIN", singleLine = true,
                         secret = true, enabled = !busy, keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword,
@@ -274,7 +276,7 @@ private fun PickerHeader(title: String, target: FillTarget, back: () -> Unit, ne
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         IconButton(onClick = back, modifier = Modifier.size(48.dp).dayHomeGlass(16.dp, Tile)) {
             if (nested) Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back")
-            else Icon(Icons.Outlined.Close, "Cancel autofill")
+            else Icon(ModernIcons.Close, "Cancel autofill")
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -306,7 +308,7 @@ private fun PickRow(icon: ImageVector, title: String, subtitle: String, checked:
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             if (subtitle.isNotBlank()) Text(subtitle, color = Muted, style = MaterialTheme.typography.bodyMedium)
         }
-        if (checked) Icon(Icons.Outlined.Check, "Selected") else Icon(Icons.Outlined.ChevronRight, null)
+        if (checked) Icon(Icons.Outlined.Check, "Selected") else Icon(ModernIcons.ChevronRight, null)
     }
 }
 
@@ -391,7 +393,7 @@ private fun ColumnScope.FillMapping(
             if (activeRole == null) {
                 items(fields) { field ->
                     val assigned = assignments[field.role]
-                    PickRow(if (field.role == FillRole.PASSWORD) Icons.Outlined.Lock else Icons.Outlined.Edit,
+                    PickRow(if (field.role == FillRole.PASSWORD) ModernIcons.Lock else Icons.Outlined.Edit,
                         field.label, assigned?.let { fieldChoice(selected, it) } ?: "Choose a value") {
                         choosing = field.role
                     }
@@ -399,7 +401,7 @@ private fun ColumnScope.FillMapping(
             } else {
                 items(selected.fields.indices.filter { selected.fields[it].value.isNotBlank() }) { index ->
                     val field = selected.fields[index]
-                    PickRow(if (field.type.sensitive) Icons.Outlined.Lock else Icons.Outlined.Key,
+                    PickRow(if (field.type.sensitive) ModernIcons.Lock else Icons.Outlined.Key,
                         fieldChoice(selected, index), "", assignments[activeRole] == index) {
                         assignments = assignments + (activeRole to index)
                         if (activeRole == FillRole.PASSWORD && field.type == FieldType.PASSWORD &&

@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.home
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import com.example.alivetasks.ui.quotes.*
 import com.example.alivetasks.ui.home.tasks.*
 import com.example.alivetasks.ui.tasks.ListScheduleButton
@@ -232,19 +234,19 @@ internal fun LazyListScope.HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (showQuickOptions) {
-                            DayToolbarAction("Overdue", Icons.Outlined.Schedule, buttonSize,
+                            DayToolbarAction("Overdue", ModernIcons.Clock, buttonSize,
                                 count = overdue.size, countColor = RailRed, pulse = overdue.isNotEmpty()) { visit("All tasks/Due") }
-                            DayToolbarAction("Inbox", Icons.Outlined.Inbox, buttonSize,
+                            DayToolbarAction("Inbox", ModernIcons.Inbox, buttonSize,
                                 count = waiting.size) { visit("All tasks/Inbox") }
                         }
                         if (timelineMode && showQuickOptions) DayToolbarAction(
                             if (timelineExpanded) "Collapse timeline" else "Expand timeline",
-                            if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
+                            if (timelineExpanded) ModernIcons.Collapse else Icons.Outlined.UnfoldMore,
                             buttonSize
                         ) { toggleTimelineExpansion() }
                         DayToolbarAction(
                             if (timelineMode) "Switch to list" else "Switch to calendar timeline",
-                            if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
+                            if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else ModernIcons.RoundedCalendar,
                             buttonSize
                         ) {
                             toggleTimeline()

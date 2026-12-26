@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.home
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.habits.*
@@ -14,9 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Eco
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ArrowOutward
-import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Waves
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -438,7 +438,7 @@ private fun energyMinutes(value: String) = when (value) { "Light" -> 10; "Deep" 
 
 private fun focusEnergyIcon(energy: String) = when (energy) {
     "Light" -> Icons.Outlined.Eco
-    "Deep" -> Icons.Outlined.LocalFireDepartment
+    "Deep" -> ModernIcons.RoundedFlame
     else -> Icons.Outlined.Waves
 }
 
@@ -489,7 +489,7 @@ private fun FocusDuration(minutes: Int, edit: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FocusText("$minutes min", 13, Ink)
-                Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
+                Icon(ModernIcons.ChevronDown, contentDescription = null, tint = Ink, modifier = Modifier.size(16.dp))
             }
         }
     }

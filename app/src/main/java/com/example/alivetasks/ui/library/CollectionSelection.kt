@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.library
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.navigation.*
@@ -10,9 +12,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -115,7 +114,7 @@ internal fun CollectionSelectionBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         HapticIconButton(onClick = selection::close, enabled = !selection.busy) {
-            androidx.compose.material3.Icon(Icons.Outlined.Close, "Exit selection", tint = Ink)
+            androidx.compose.material3.Icon(ModernIcons.Close, "Exit selection", tint = Ink)
         }
         Column(Modifier.weight(1f)) {
             Text(if (selection.busy) "Updating…" else "$count selected", color = Ink,
@@ -133,7 +132,7 @@ internal fun CollectionSelectionBar(
                 onClick = { menu = true }
             ) {
                 Text("Actions", color = if (actions.isNotEmpty() && !selection.busy) Ink else Muted, fontSize = 11.sp)
-                androidx.compose.material3.Icon(Icons.Outlined.ExpandMore, null, tint = Muted, modifier = Modifier.size(16.dp))
+                androidx.compose.material3.Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(16.dp))
             }
             ThreadDropdownMenu(menu, { menu = false }, containerColor = Tile, radius = HomeControlRadius) {
                 actions.forEach { (action, ids) ->

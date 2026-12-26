@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.tasks
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import com.example.alivetasks.ui.notes.links
 
 import com.example.alivetasks.ui.home.tasks.*
@@ -16,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -251,7 +252,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                             .appHapticClickable(role = Role.Button, onClick = open),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
+                        Icon(ModernIcons.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
                     }
                 } else if (selectionName == "Done") TaskCheckboxMark(true)
                 else TaskCompletionCheckbox(task, onToggle = complete)
@@ -356,7 +357,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                             .appHapticClickable(role = Role.Button, onClick = open),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
+                        Icon(ModernIcons.ChevronRight, "Open archived task", tint = Ink, modifier = Modifier.size(18.dp))
                     }
                 } else {
                     TaskCompletionCheckbox(task, onToggle = complete)

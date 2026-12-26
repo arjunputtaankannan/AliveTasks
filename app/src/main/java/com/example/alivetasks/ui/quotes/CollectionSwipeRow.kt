@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.quotes
 
+import com.example.alivetasks.ui.icons.ModernIcons
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -7,7 +9,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -67,7 +68,7 @@ internal fun CollectionSwipeRow(
         ) {
             listOf(
                 Triple("Edit", Icons.Outlined.Edit, Ink) to edit,
-                Triple("Delete", Icons.Outlined.DeleteOutline, RailRed) to delete
+                Triple("Delete", ModernIcons.Trash, RailRed) to delete
             ).forEach { (action, callback) ->
                 Column(Modifier.width(64.dp).fillMaxHeight().background(action.third.copy(alpha = .12f))
                     .appHapticClickable(enabled = swiped, onClick = callback),

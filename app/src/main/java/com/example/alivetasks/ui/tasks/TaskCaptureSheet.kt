@@ -21,9 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Notes
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Notifications
 import com.example.alivetasks.reminder.ReminderManager
 import androidx.compose.material3.*
@@ -164,7 +162,7 @@ internal fun TaskCaptureSheet(
                             color = Accent, fontSize = 13.sp)
                     }
                     HapticIconButton(enabled = !saving, onClick = { reminder = null }) {
-                        Icon(Icons.Outlined.Close, "Remove reminder", tint = Muted, modifier = Modifier.size(18.dp))
+                        Icon(ModernIcons.Close, "Remove reminder", tint = Muted, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -182,7 +180,7 @@ internal fun TaskCaptureSheet(
                             startTime = null
                             endTime = null
                             recurrence = if (original == null) null else RecurrenceHelper.NONE
-                        }) { Icon(Icons.Outlined.Close, "Clear schedule", tint = Muted, modifier = Modifier.size(18.dp)) }
+                        }) { Icon(ModernIcons.Close, "Clear schedule", tint = Muted, modifier = Modifier.size(18.dp)) }
                     }
                 }
                 CaptureLinkedItems(
@@ -208,7 +206,7 @@ internal fun TaskCaptureSheet(
                 }) { Icon(Icons.AutoMirrored.Outlined.Notes, "Task description", tint = if (showDescription) Accent else Muted) }
                 ListScheduleButton(draft, selectedDay, estimate, enabled = !saving, trigger = { open ->
                     HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); open() }) {
-                        Icon(Icons.Outlined.Schedule, "Task schedule", tint = if (startDate != null) Accent else Muted)
+                        Icon(ModernIcons.Clock, "Task schedule", tint = if (startDate != null) Accent else Muted)
                     }
                 }) { from, until, start, end, repeat ->
                     reminder = ReminderManager.shiftReminder(reminder, startDate, startTime, from.toString(), start?.toString())

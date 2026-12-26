@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.vault
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
@@ -19,14 +21,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -250,8 +249,8 @@ private fun TableLabel(text: String, width: Dp, order: Int, sort: () -> Unit) {
         Text(text, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
             fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(when (order) {
-            1 -> Icons.Outlined.ArrowUpward
-            2 -> Icons.Outlined.ArrowDownward
+            1 -> ModernIcons.ArrowUp
+            2 -> ModernIcons.ArrowDown
             else -> Icons.Outlined.UnfoldMore
         }, null, Modifier.size(16.dp), tint = if (order in 1..2) Ink else Muted)
     }
@@ -304,7 +303,7 @@ private fun TableCell(
             fontFamily = if (expanded != null) ManropeFamily else PlexMonoFamily,
             fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             textDecoration = if (link) TextDecoration.Underline else null)
-        if (expanded != null) Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+        if (expanded != null) Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,
             if (expanded) "Collapse" else "Expand", Modifier.size(16.dp), Muted)
         Spacer(Modifier.width(8.dp))
     }

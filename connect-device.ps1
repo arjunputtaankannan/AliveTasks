@@ -265,7 +265,13 @@ $apk = Join-Path $PSScriptRoot "app\build\outputs\apk\$variant\app-$variant.apk"
 Push-Location -LiteralPath $PSScriptRoot
 try {
     Write-Host "Building $variant APK..." -ForegroundColor Cyan
-    & '.\gradlew.bat' $task --console=plain
+    $gradleArgs = @($task, '--console=plain')
+    if ($Mode -eq 'Release') {
+        # This script is the local device-install path. Keep full lint in regular
+        # assembleRelease builds, but don't block each device install on lintVital.
+        $gradleArgs += '-x', ':app:lintVitalRelease'
+    }
+    & '.\gradlew.bat' @gradleArgs
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed (exit $LASTEXITCODE)." }
     if (!(Test-Path -LiteralPath $apk -PathType Leaf)) {
         throw "Expected APK not found: $apk. Release installs require the local release signing configuration."

@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.tasks
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.tasks.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.notes.*
@@ -12,9 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -78,7 +77,7 @@ internal fun ListScheduleButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(Icons.Outlined.Schedule, null, tint = Accent, modifier = Modifier.size(17.dp))
+                Icon(ModernIcons.Clock, null, tint = Accent, modifier = Modifier.size(17.dp))
                 val label = emptyLabel ?: if (compact) {
                     task.scheduleDateTimeLabel(use24HourTime) ?: shortDate(selectedDay.toString())
                 } else taskScheduleLabel(task, estimate)
@@ -125,7 +124,7 @@ internal fun ListScheduleButton(
                     }
                     HorizontalDivider(color = Tile)
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Schedule, null, tint = Muted, modifier = Modifier.size(20.dp))
+                        Icon(ModernIcons.Clock, null, tint = Muted, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         if (from == null && until == null) {
                             Text("Set time", Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { timeField = "Start" }
@@ -150,7 +149,7 @@ internal fun ListScheduleButton(
                     Box {
                         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { repeatMenu = true },
                             verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Repeat, null, tint = Muted, modifier = Modifier.size(20.dp))
+                            Icon(ModernIcons.RoundedRepeat, null, tint = Muted, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(if (repeat == RecurrenceHelper.NONE) "Repeat" else "Repeat · ${RecurrenceHelper.getLabel(repeat)}",
                                 color = Ink)

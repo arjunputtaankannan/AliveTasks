@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.home.tasks
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
@@ -18,8 +20,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -175,7 +175,7 @@ internal fun TaskDragOverlay(drag: DayTaskDrag, modifier: Modifier = Modifier, s
             Row(Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val color = if (overInbox) ActionLabel else Ink
-                Icon(Icons.Outlined.Inbox, contentDescription = null, tint = color)
+                Icon(ModernIcons.Inbox, contentDescription = null, tint = color)
                 Text(if (overInbox) "Release to move to Inbox" else "Drop in Inbox", color = color)
             }
         }
@@ -320,7 +320,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
                 Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(if (showSchedule) Icons.Outlined.Schedule else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
+                Icon(if (showSchedule) ModernIcons.Clock else Icons.Outlined.UnfoldMore, null, tint = Accent, modifier = Modifier.size(13.dp))
                 Text(scheduleLabel ?: if (hasDuration || resizing) "$preview min" else "Set time", color = Ink, fontSize = 11.sp)
             }
         }

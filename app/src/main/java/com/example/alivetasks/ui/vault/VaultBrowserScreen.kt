@@ -27,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.ui.graphics.ColorMatrix
@@ -67,7 +65,7 @@ internal val SecretKind.symbol get() = when (this) {
     SecretKind.CARD -> Icons.Outlined.CreditCard
     SecretKind.DATABASE -> Icons.Outlined.Storage
     SecretKind.WIFI -> Icons.Outlined.Wifi
-    SecretKind.WEBSITE -> Icons.Outlined.Language
+    SecretKind.WEBSITE -> ModernIcons.Globe
     SecretKind.SECURITY -> Icons.Outlined.Shield
     SecretKind.CUSTOM -> Icons.Outlined.Tag
 }
@@ -409,7 +407,7 @@ internal fun VaultBrowser(
                     }
                 }
                 Box {
-                    VaultIconAction(Icons.Outlined.Settings, "Settings", enabled = !busy) { menu = VaultMenu.SETTINGS }
+                    VaultIconAction(ModernIcons.RoundedSettings, "Settings", enabled = !busy) { menu = VaultMenu.SETTINGS }
                     ThreadDropdownMenu(menu == VaultMenu.SETTINGS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
                         Column(Modifier.width(264.dp).padding(vertical = 8.dp),
@@ -430,23 +428,23 @@ internal fun VaultBrowser(
                         }
                         VaultSwitch("Show passwords", show, Icons.Outlined.Visibility, toggleVisibility)
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
-                        VaultSwitch("Show in Library", library, Icons.Outlined.Layers) {
+                        VaultSwitch("Show in Library", library, ModernIcons.Layers) {
                             prefs.edit().putBoolean(ShowVaultInLibrary, it).apply()
                         }
-                        VaultSwitch("Show in Home search", showInHomeSearch, Icons.Outlined.Search) {
+                        VaultSwitch("Show in Home search", showInHomeSearch, ModernIcons.Search) {
                             prefs.edit().putBoolean(ShowSecretsInHomeSearch, it).apply()
                         }
                         if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.AutoMirrored.Outlined.AddToHomeScreen) { menu = null; shortcut() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
                         if (wideTable) VaultOption("New pair", icon = ModernIcons.RoundedPair, action = ::newPair)
                         VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
-                        VaultOption("Recycle bin · $deleted", icon = Icons.Outlined.DeleteOutline) { bin = true; select(group) }
+                        VaultOption("Recycle bin · $deleted", icon = ModernIcons.Trash) { bin = true; select(group) }
                         if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
                         VaultOption("Back up Alive Secrets", icon = Icons.Outlined.FileDownload) { menu = null; backup() }
                         VaultOption("Restore from backup", icon = Icons.Outlined.FileDownload) { menu = null; restoreBackup() }
                         if (Build.VERSION.SDK_INT >= 26) {
-                            VaultOption("Android autofill ↗", icon = Icons.Outlined.LockOpen) {
+                            VaultOption("Android autofill ↗", icon = ModernIcons.LockOpen) {
                                 menu = null
                                 val request = Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
                                     Uri.parse("package:${autofillContext.packageName}"))
@@ -456,7 +454,7 @@ internal fun VaultBrowser(
                                     scope.launch { feedbackHost.showSnackbar("Autofill settings are unavailable on this device.") }
                                 }
                             }
-                            VaultOption("Browser autofill ↗", icon = Icons.Outlined.Language) {
+                            VaultOption("Browser autofill ↗", icon = ModernIcons.Globe) {
                                 menu = null
                                 val preferences = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
                                     .addCategory(Intent.CATEGORY_DEFAULT)
@@ -491,8 +489,8 @@ internal fun VaultBrowser(
                                 menu = null
                             }
                         }
-                        VaultOption("Unlock options ↗", icon = Icons.Outlined.LockOpen) { menu = null; unlockSettings() }
-                        VaultOption("Lock now", icon = Icons.Outlined.Lock) { menu = null; lock() }
+                        VaultOption("Unlock options ↗", icon = ModernIcons.LockOpen) { menu = null; unlockSettings() }
+                        VaultOption("Lock now", icon = ModernIcons.Lock) { menu = null; lock() }
                     }
                     ThreadDropdownMenu(menu == VaultMenu.GROUPS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
@@ -634,7 +632,7 @@ internal fun VaultBrowser(
                                         color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
                                         fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
                                     Caption(values.size.toString())
-                                    Icon(if (collapsed) Icons.Outlined.ExpandMore else Icons.Outlined.ExpandLess, null, tint = Muted)
+                                    Icon(if (collapsed) ModernIcons.ChevronDown else Icons.Outlined.ExpandLess, null, tint = Muted)
                                 }
                             }
                             if (!collapsed) itemsIndexed(values, key = { _, pair -> pair.id }) { index, p ->
@@ -920,7 +918,7 @@ private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = fa
     when {
         group.id == allView.id -> Icon(if (selected) ModernIcons.AllPairsFilled else ModernIcons.AllPairs, null, Modifier.size(size), tint)
         group.id.isEmpty() -> Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, Modifier.size(size), tint)
-        group.symbol.isBlank() -> Icon(if (selected) Icons.Filled.Folder else Icons.Outlined.Folder, null, Modifier.size(size), tint)
+        group.symbol.isBlank() -> Icon(if (selected) ModernIcons.FolderFilled else ModernIcons.RoundedFolder, null, Modifier.size(size), tint)
         else -> Text(group.symbol, Modifier.symbolTint(null).clearAndSetSemantics {},
             color = tint, fontSize = if (selected) 20.sp else 14.sp, maxLines = 1)
     }
@@ -967,7 +965,7 @@ private fun VaultHeart(pinned: Boolean, pulsing: Boolean, busy: Boolean, favorit
         } else scale.snapTo(1f)
     }
     IconButton(onClick = favorite, enabled = !busy && !pulsing) {
-        Icon(if (liked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+        Icon(if (liked) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
             if (liked) "Remove favorite" else "Favorite", Modifier.size(20.dp)
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value },
             ActionFill)
@@ -1015,8 +1013,8 @@ private fun SecretCard(
             horizontalArrangement = Arrangement.End) {
             listOf(
                 Triple("Edit", Icons.Outlined.Edit, edit),
-                Triple("Duplicate", Icons.Outlined.ContentCopy, duplicate),
-                Triple("Delete", Icons.Outlined.Delete, delete)
+                Triple("Duplicate", ModernIcons.Copy, duplicate),
+                Triple("Delete", ModernIcons.Trash, delete)
             ).forEach { (label, icon, action) ->
                 val color = if (label == "Delete") RailRed else Ink
                 Column(Modifier.width(if (label == "Duplicate") 80.dp else 64.dp).fillMaxHeight().background(color.copy(alpha = 0.12f))
@@ -1050,7 +1048,7 @@ private fun SecretCard(
                                     val label = p.fieldLabel(index)
                                     Row(Modifier.weight(1f), verticalAlignment = Alignment.Top) {
                                         FieldText(field, label, show, false, Modifier.weight(1f), openSite)
-                                        VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label", background = false) {
+                                        VaultIconAction(ModernIcons.Copy, "Copy $label", background = false) {
                                             copy(field.value, label, p.nextCopyValue(field))
                                         }
                                     }
@@ -1068,7 +1066,7 @@ private fun SecretCard(
                         PairIcon(p)
                         Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
                             fontSize = 16.sp, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-                        Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,
                             if (expanded) "Collapse" else "Expand", Modifier.size(16.dp), Ink)
                     }
                     if (group != null) GroupBadge(group)
@@ -1082,7 +1080,7 @@ private fun SecretCard(
                         HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.20f))
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             FieldText(field, label, show, false, Modifier.weight(1f), openSite)
-                            if (!bin) VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label") {
+                            if (!bin) VaultIconAction(ModernIcons.Copy, "Copy $label") {
                                 copy(field.value, label, p.nextCopyValue(field))
                             }
                         }
@@ -1097,7 +1095,7 @@ private fun SecretCard(
                             val label = p.fieldLabel(index)
                             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                 FieldText(field, label, show, true, Modifier.weight(1f), openSite)
-                                VaultIconAction(Icons.Outlined.ContentCopy, "Copy $label") { copy(field.value, label, p.nextCopyValue(field)) }
+                                VaultIconAction(ModernIcons.Copy, "Copy $label") { copy(field.value, label, p.nextCopyValue(field)) }
                             }
                         }
                     }

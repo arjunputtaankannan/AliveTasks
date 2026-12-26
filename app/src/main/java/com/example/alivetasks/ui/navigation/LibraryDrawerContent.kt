@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -51,7 +50,7 @@ internal fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable
 internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             BasicTextField(value, onValueChange, modifier = Modifier.weight(1f), singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp),
@@ -116,7 +115,7 @@ internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) 
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
-        Icon(Icons.Outlined.Layers, contentDescription = "Library", tint = Ink, modifier = Modifier.size(17.dp))
+        Icon(ModernIcons.Layers, contentDescription = "Library", tint = Ink, modifier = Modifier.size(17.dp))
     }
 }
 
@@ -143,7 +142,7 @@ internal fun LibraryCollectionRow(
                 Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 Spacer(Modifier.width(8.dp))
             }
-            Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
+            Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
         }
         if (showDivider) {
             HorizontalDivider(color = FBorder)
@@ -181,7 +180,7 @@ internal fun LibraryDrawerContent(
                         .appHapticClickable(enabled = interactive, role = Role.Button, onClickLabel = "Close Library", onClick = toggle)
                         .padding(top = 8.dp).semantics { heading() })
                 IconButton(onClick = close, enabled = interactive) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close Library", tint = Ink)
+                    Icon(ModernIcons.Close, contentDescription = "Close Library", tint = Ink)
                 }
             }
             Column(
@@ -197,7 +196,7 @@ internal fun LibraryDrawerContent(
                 if (showVault) {
                     LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair, enabled = interactive) { open("Secret vault") }
                 }
-                LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false, enabled = interactive) { open("Settings") }
+                LibraryCollectionRow("Settings", null, ModernIcons.RoundedSettings, showDivider = false, enabled = interactive) { open("Settings") }
             }
         }
     }

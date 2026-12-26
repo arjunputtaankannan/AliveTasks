@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.notes
+
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.navigation.*
@@ -278,7 +280,7 @@ internal fun NoteDraftScreen(
             NoteFormatAction(Icons.Outlined.Title, "Heading", !saving) { body = toggleNotePrefix(body, "# ") }
             NoteFormatAction(Icons.AutoMirrored.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
             NoteFormatAction(Icons.Outlined.FormatListNumbered, "Numbered", !saving) { body = toggleNotePrefix(body, "1. ") }
-            NoteFormatAction(Icons.Outlined.Checklist, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
+            NoteFormatAction(ModernIcons.RoundedTasks, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
             NoteFormatAction(Icons.Outlined.FormatQuote, "Quote", !saving) { body = toggleNotePrefix(body, "> ") }
             NoteFormatAction(Icons.Outlined.Code, "Code", !saving) { body = toggleDelimitedStyle(body, "`", "`", "code") }
             NoteFormatAction(Icons.Outlined.HorizontalRule, "Divider", !saving) { body = replaceNoteSelection(body, "\n\n---\n\n") }

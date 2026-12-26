@@ -3,8 +3,6 @@ package com.example.alivetasks.ui.navigation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,7 +38,7 @@ internal fun LibraryScreen(
             LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedChat) { open("Notes") }
             LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote) { open("Quotes") }
             if (showVault) LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair) { open("Secret vault") }
-            LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false) { open("Settings") }
+            LibraryCollectionRow("Settings", null, ModernIcons.RoundedSettings, showDivider = false) { open("Settings") }
         }
     }
 }
