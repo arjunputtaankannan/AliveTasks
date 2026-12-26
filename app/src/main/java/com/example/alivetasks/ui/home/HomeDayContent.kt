@@ -7,7 +7,14 @@ import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.model.isOverdueOn
 import com.example.alivetasks.data.model.isScheduledOn
 import com.example.alivetasks.ui.home.tasks.dayTaskOrder
+import com.example.alivetasks.ui.home.tasks.queueComparator
+import com.example.alivetasks.ui.library.CollectionFilter
+import com.example.alivetasks.ui.library.CollectionSection
+import com.example.alivetasks.ui.library.TaskGroup
+import com.example.alivetasks.ui.library.taskCollectionSections
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 internal data class HomeDayContent(
     val rows: List<TaskWithRelatedNames>,
@@ -17,6 +24,45 @@ internal data class HomeDayContent(
     val waiting: List<TaskWithRelatedNames>,
     val essentialId: String?
 )
+
+internal data class HomeTaskView(
+    val sections: List<CollectionSection<TaskWithRelatedNames>>,
+    val labels: List<String>,
+    val dateLabel: String?
+)
+
+internal fun homeTaskView(
+    tasks: List<TaskWithRelatedNames>, dayEntries: List<TaskWithRelatedNames>,
+    filters: CollectionFilter, today: LocalDate, plan: DayPlan
+): HomeTaskView? {
+    val status = filters.selection
+    val sort = filters.homeSort
+    val group = filters.taskGroup
+    val dateLabel = filters.dateLabel()
+    if (status == "All" && sort == null && group == TaskGroup.None && dateLabel == null) return null
+
+    val entries = if (dateLabel == null) dayEntries else {
+        val zone = ZoneId.systemDefault()
+        tasks.filter { entry ->
+            val task = entry.task
+            filters.matchesDate(task.dueStartDate, task.dueEndDate) ||
+                (task.status == "Done" &&
+                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let { completedAt ->
+                        filters.matchesDate(Instant.ofEpochMilli(completedAt).atZone(zone).toLocalDate().toString())
+                    } == true)
+        }.sortedWith(compareBy<TaskWithRelatedNames> { it.task.dueStartDate ?: "9999" }
+            .then(dayTaskOrder(plan.order)))
+    }
+    val matches = when (status) {
+        "Open" -> entries.filter { it.task.status != "Done" }
+        "Closed" -> entries.filter { it.task.status == "Done" }
+        else -> entries
+    }
+    val sorted = if (sort == null) matches else matches.sortedWith(queueComparator(sort))
+    val labels = listOfNotNull(status.takeUnless { it == "All" }, sort?.label,
+        group.label.takeUnless { group == TaskGroup.None }, dateLabel)
+    return HomeTaskView(taskCollectionSections(sorted, group, today), labels, dateLabel)
+}
 
 @Composable
 internal fun rememberHomeDayContent(

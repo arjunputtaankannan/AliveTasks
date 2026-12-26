@@ -145,6 +145,7 @@ internal class DayQuotes(private val prefs: SharedPreferences) {
         b.copy(lines = b.lines.filterNot { it.id in removedQuotes })
     })
         private set
+    val totalCount: Int get() = entries.size + books.sumOf { it.lines.size }
     init {
         if (prefs.getInt("daily_takeaway_version", 0) < TAKEAWAY_VERSION) {
             val expanded = books.map { book ->

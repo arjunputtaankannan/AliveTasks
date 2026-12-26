@@ -10,6 +10,7 @@ import com.example.alivetasks.ui.icons.ModernIcons
 
 internal const val ShowVaultInLibrary = "show_library"
 internal const val ShowSecretsInHomeSearch = "show_in_home_search"
+internal const val VaultPairCount = "active_pair_count"
 
 internal enum class VaultCreationAction(val routeArgument: String, val label: String, val icon: ImageVector) {
     PAIR("new-pair", "New pair", ModernIcons.RoundedPair),
@@ -23,18 +24,26 @@ internal enum class VaultCreationAction(val routeArgument: String, val label: St
 }
 
 @Composable
-internal fun rememberVaultDisplayPreference(preference: String): Boolean {
+internal fun rememberVaultDisplayPreference(preference: String): Boolean =
+    rememberVaultDisplayValue(preference) { getBoolean(it, false) }
+
+@Composable
+internal fun rememberVaultPairCount(): Int? =
+    rememberVaultDisplayValue(VaultPairCount) { getInt(it, -1).takeIf { count -> count >= 0 } }
+
+@Composable
+private fun <T> rememberVaultDisplayValue(preference: String, read: SharedPreferences.(String) -> T): T {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("vault_display", Context.MODE_PRIVATE) }
-    var enabled by remember(prefs, preference) { mutableStateOf(prefs.getBoolean(preference, false)) }
+    var value by remember(prefs, preference) { mutableStateOf(prefs.read(preference)) }
     DisposableEffect(prefs, preference) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == preference || key == null) {
-                enabled = prefs.getBoolean(preference, false)
+                value = prefs.read(preference)
             }
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    return enabled
+    return value
 }

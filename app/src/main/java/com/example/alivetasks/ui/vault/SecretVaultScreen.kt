@@ -262,10 +262,18 @@ internal fun SecretVaultScreen(
         }
     }
 
+    fun publishPairCount(records: VaultContents) {
+        val count = records.pairs.count { it.deletedAt == 0L }
+        if (display.getInt(VaultPairCount, -1) != count) {
+            display.edit().putInt(VaultPairCount, count).apply()
+        }
+    }
+
     fun openVault(key: SecretKey, records: VaultContents) {
         sessionKey = key
         active()
         entries = records
+        publishPairCount(records)
         pin = ""
         confirmPin = ""
     }
@@ -412,6 +420,7 @@ internal fun SecretVaultScreen(
         if (busy) return
         runVault({ SecretVaultStore.write(appContext, key, values) }) {
             entries = values
+            publishPairCount(values)
             saved()
         }
     }

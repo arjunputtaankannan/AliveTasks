@@ -207,6 +207,7 @@ internal fun VaultBrowser(
             ?: if (prefs.getBoolean("table_view", false)) VaultView.TABLE else VaultView.CARDS)
     }
     var menu by remember { mutableStateOf<VaultMenu?>(null) }
+    var pendingView by remember { mutableStateOf<String?>(null) }
     var options by browse.options
     var quickAddExpanded by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf<String?>(null) }
@@ -354,6 +355,13 @@ internal fun VaultBrowser(
     } else Modifier
     LaunchedEffect(editing) { onEditing(editing) }
     LaunchedEffect(menu, searchQuery, options) { activity() }
+    pendingView?.let { value ->
+        SavedViewNameDialog(dismiss = { pendingView = null }) { name ->
+            activity()
+            browse.savedViews.add(name, value)
+            pendingView = null
+        }
+    }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else 8.dp),
@@ -378,7 +386,10 @@ internal fun VaultBrowser(
                         SortPopup(
                             options, activity, { menu = null }, slots = browse.savedViews,
                             groupChoices = groupTabs, selectedGroupId = group, selectGroup = ::select,
-                            save = { name -> browse.savedViews.add(name, encodeVaultView(options, group ?: allView.id)) },
+                            save = {
+                                pendingView = encodeVaultView(options, group ?: allView.id)
+                                menu = null
+                            },
                             load = { value ->
                                 decodeVaultView(value)?.let { saved ->
                                     options = saved.options
@@ -794,7 +805,7 @@ internal fun VaultSwitch(label: String, checked: Boolean, icon: ImageVector? = n
 private fun SortPopup(
     options: ViewOptions, activity: () -> Unit, dismiss: () -> Unit, slots: SavedViewSlots,
     groupChoices: List<SecretGroup>, selectedGroupId: String?, selectGroup: (String?) -> Unit,
-    save: (String) -> Unit, load: (String) -> Unit, clear: () -> Unit, apply: (ViewOptions) -> Unit
+    save: () -> Unit, load: (String) -> Unit, clear: () -> Unit, apply: (ViewOptions) -> Unit
 ) {
     var page by remember { mutableStateOf("View") }
     ThreadDropdownMenu(true, dismiss, Paper, 16.dp, modifier = Modifier.width(244.dp).vaultInteraction(activity)) {

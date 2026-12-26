@@ -6,6 +6,10 @@ import com.example.alivetasks.ui.tasks.ListScheduleButton
 import com.example.alivetasks.ui.tasks.TaskFeedState
 import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.library.CollectionFilter
+import com.example.alivetasks.ui.library.CollectionFilterSummary
+import com.example.alivetasks.ui.library.collectionSectionExpanded
+import com.example.alivetasks.util.parseLocalDateOrNull
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -36,6 +40,9 @@ internal fun LazyListScope.HomeScreen(
     tasks: List<TaskWithRelatedNames>,
     dayContent: HomeDayContent,
     threadEntries: List<TaskWithRelatedNames>,
+    filteredView: HomeTaskView?,
+    filters: CollectionFilter,
+    collapseTaskGroupsByDefault: Boolean,
     timer: ThreadTimer,
     now: Long,
     today: LocalDate,
@@ -224,7 +231,7 @@ internal fun LazyListScope.HomeScreen(
                             if (timelineExpanded) Icons.Outlined.UnfoldLess else Icons.Outlined.UnfoldMore,
                             buttonSize
                         ) { toggleTimelineExpansion() }
-                        DayToolbarAction(
+                        if (filteredView == null) DayToolbarAction(
                             if (timelineMode) "Switch to list" else "Switch to calendar timeline",
                             if (timelineMode) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.CalendarMonth,
                             buttonSize
@@ -240,7 +247,12 @@ internal fun LazyListScope.HomeScreen(
     stickyHeader(key = "day-toolbar") { toolbar() }
     val taskRow: @Composable (TaskWithRelatedNames, Task?) -> Unit = { entry, nextTask ->
         val task = entry.task
-        val estimate = plan.estimateFor(task)
+        val rowDay = if (filteredView?.dateLabel != null) task.dueStartDate.parseLocalDateOrNull() ?: selectedDay
+            else selectedDay
+        val rowIsPast = if (filteredView?.dateLabel != null) {
+            (task.dueEndDate.parseLocalDateOrNull() ?: rowDay) < today
+        } else isPast
+        val estimate = plan.forDate(rowDay).estimateFor(task)
         val open = { visit("Task/${task.id}") }
         val toggleTask = { complete(entry) }
         fun saveSchedule(date: LocalDate, endDate: LocalDate, start: LocalTime?, end: LocalTime?, repeat: String) {
@@ -249,18 +261,18 @@ internal fun LazyListScope.HomeScreen(
                 if (saved) {
                     if (start != null && end != null && date == endDate) {
                         plan.forDate(date).allocate(task.id, java.time.Duration.between(start, end).toMinutes().toInt())
-                    } else if (estimate != null && date != selectedDay) {
+                    } else if (estimate != null && date != rowDay) {
                         plan.forDate(date).allocate(task.id, estimate)
                     }
                     showFeedback("Schedule updated")
                 } else showFeedback("Couldn’t update the task time")
             }
         }
-        if (isPast && task.status != "Done") {
+        if (rowIsPast && task.status != "Done") {
             val scheduleLabel = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
-                ?: shortDate(selectedDay.toString())
+                ?: shortDate(rowDay.toString())
             ListScheduleButton(
-                task, selectedDay, estimate,
+                task, rowDay, estimate,
                 trigger = { editSchedule ->
                     PastOpenTaskEntry(
                         task, scheduleLabel,
@@ -274,9 +286,9 @@ internal fun LazyListScope.HomeScreen(
                 onSave = ::saveSchedule
             )
         } else {
-            val focused = !isPast && timer.taskId == task.id
+            val focused = !rowIsPast && timer.taskId == task.id
             val elapsed = timer.elapsed(now)
-            val savedFocus = timer.recordedMillis(task.id).takeIf { selectedDay == today && it > 0L }
+            val savedFocus = timer.recordedMillis(task.id).takeIf { rowDay == today && it > 0L }
             val railProgress = if (focused && timer.duration > 0L) runningRailProgress(task, now)
                 else savedFocus?.let { recorded ->
                     recordedRailProgress(task, now) ?: timer.lastSessionDuration(task.id)
@@ -297,8 +309,8 @@ internal fun LazyListScope.HomeScreen(
                 ).joinToString(" · ")
             } else null
             val scheduleLabel = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
-                ?: shortDate(selectedDay.toString())
-            ListScheduleButton(task, selectedDay, estimate, trigger = { editSchedule ->
+                ?: shortDate(rowDay.toString())
+            ListScheduleButton(task, rowDay, estimate, trigger = { editSchedule ->
                 ThreadRow(entry, scheduleLabel, hasNote(task.id),
                     { changePriority(task, it) },
                     { openTaskNotes(task.id) },
@@ -309,14 +321,13 @@ internal fun LazyListScope.HomeScreen(
                     focusProgress = railProgress,
                     focusPaused = !focused || timer.deadline == 0L,
                     nextTask = nextTask.takeIf { railProgress != null },
-                    essential = selectedDay == today && task.id == selectedEssential,
+                    essential = rowDay == today && task.id == selectedEssential,
                     editSchedule = editSchedule
                 )
             }, onSave = ::saveSchedule)
         }
     }
-    val renderThreadEntry: @Composable (Int, TaskWithRelatedNames, Modifier) -> Unit = { index, entry, itemModifier ->
-        val nextTask = threadEntries.getOrNull(index + 1)?.task
+    val renderThreadEntry: @Composable (TaskWithRelatedNames, Task?, Modifier) -> Unit = { entry, nextTask, itemModifier ->
         Box(itemModifier.then(dayViewMotion)) {
             if (entry.task.status == "Done") {
                 val task = entry.task
@@ -336,7 +347,7 @@ internal fun LazyListScope.HomeScreen(
                     toggle = { complete(entry) }
                 )
             } else {
-                if (isPast) taskRow(entry, nextTask)
+                if (isPast || filteredView != null) taskRow(entry, nextTask)
                 else DraggableDayTask(entry.task, drag, anytime = false, drop = dropTask,
                     move = previewTaskOrder) {
                     taskRow(entry, nextTask)
@@ -344,7 +355,7 @@ internal fun LazyListScope.HomeScreen(
             }
         }
     }
-    if (dayRows.isEmpty()) item {
+    if (filteredView == null && dayRows.isEmpty()) item {
         Heading(when {
             isPast -> "No tasks were planned"
             selectedDay == today -> "No tasks planned today"
@@ -364,7 +375,23 @@ internal fun LazyListScope.HomeScreen(
             }
         }
     }
-    if (timelineMode && (!isPast || dayRows.isNotEmpty())) item {
+    if (filteredView != null) {
+        val filteredCount = filteredView.sections.sumOf { it.entries.size }
+        item(key = "home-view-summary") {
+            CollectionFilterSummary(
+                filteredCount, filteredView.labels,
+                if (filteredView.dateLabel != null) ({ filters.setDates(null) }) else null
+            )
+        }
+        if (filteredCount == 0) item { BodyCaption("No tasks match this view.") }
+        filteredView.sections.filter { it.entries.isNotEmpty() }.forEach { section ->
+            if (collectionSectionExpanded("home", section, filters, collapseTaskGroupsByDefault)) {
+                itemsIndexed(section.entries, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { index, entry ->
+                    renderThreadEntry(entry, section.entries.getOrNull(index + 1)?.task, Modifier.animateItem())
+                }
+            }
+        }
+    } else if (timelineMode && (!isPast || dayRows.isNotEmpty())) item {
         Column(dayViewMotion) {
             FixedDayTimeline(
                 tasks = dayRows,
@@ -392,7 +419,7 @@ internal fun LazyListScope.HomeScreen(
         }
     } else if (!timelineMode) {
         itemsIndexed(threadEntries, key = { _, entry -> entry.task.id }, contentType = { _, _ -> "day-task" }) { index, entry ->
-            renderThreadEntry(index, entry, Modifier.animateItem())
+            renderThreadEntry(entry, threadEntries.getOrNull(index + 1)?.task, Modifier.animateItem())
         }
     }
 }

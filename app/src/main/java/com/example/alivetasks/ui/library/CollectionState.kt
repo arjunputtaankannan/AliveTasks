@@ -14,7 +14,7 @@ import org.json.JSONArray
 import java.time.LocalDate
 
 internal enum class LibraryCollectionKind(val routeName: String) {
-    Tasks("All tasks"), Projects("Projects"), Notes("Notes");
+    Home("Day thread"), Tasks("All tasks"), Projects("Projects"), Notes("Notes");
 
     companion object {
         fun fromRoute(routeName: String): LibraryCollectionKind =
@@ -39,6 +39,7 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
     var targetSort by mutableStateOf(false)
     var collectionSort by mutableStateOf<CollectionSort?>(null)
     var taskSort by mutableStateOf(QueueSort.Oldest)
+    var homeSort by mutableStateOf<QueueSort?>(null)
     var taskGroup by mutableStateOf(TaskGroup.None)
     var collapseGroups by mutableStateOf<Boolean?>(null)
     var taskProject by mutableStateOf<String?>(null)
@@ -67,6 +68,7 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
         targetSort = view.targetSort
         collectionSort = view.collectionSort
         taskSort = view.taskSort
+        homeSort = view.homeSort
         taskGroup = view.taskGroup
         collapseGroups = view.collapseGroups
         taskProject = view.taskProject
@@ -78,7 +80,8 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
     private fun fields(): List<String> = listOf(
         selection, date, project, targetSort.toString(), taskSort.name,
         taskProject?.let { "project:$it" }.orEmpty(), taskPriority.orEmpty(), taskGroup.name,
-        taskNote.orEmpty(), collectionSort?.name.orEmpty(), endDate, collapseGroups?.toString().orEmpty()
+        taskNote.orEmpty(), collectionSort?.name.orEmpty(), endDate, collapseGroups?.toString().orEmpty(),
+        homeSort?.name.orEmpty()
     )
 
     companion object {
@@ -94,7 +97,7 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
         }.getOrNull()
 
         fun savedView(context: Context, kind: LibraryCollectionKind): CollectionFilter =
-            viewSlots(context, kind).entries.values.firstNotNullOfOrNull(::decodeView) ?: defaultView(kind)
+            viewSlots(context, kind).entries.values.firstNotNullOfOrNull { decodeView(it.value) } ?: defaultView(kind)
 
         val saver = androidx.compose.runtime.saveable.listSaver<CollectionFilter, String>(
             save = { it.fields() },
@@ -117,6 +120,7 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
                     it.collectionSort = CollectionSort.entries.firstOrNull { sort -> sort.name == saved.getOrNull(9) }
                     it.endDate = saved.getOrNull(10).orEmpty()
                     it.collapseGroups = saved.getOrNull(11)?.toBooleanStrictOrNull()
+                    it.homeSort = QueueSort.entries.firstOrNull { sort -> sort.name == saved.getOrNull(12) }
                 }
             }
         }

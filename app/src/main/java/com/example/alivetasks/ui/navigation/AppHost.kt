@@ -164,6 +164,7 @@ internal fun AppHost(
     var fullSearchQuery by rememberSaveable { mutableStateOf("") }
     val vaultHomeSearchEnabled = rememberVaultDisplayPreference(ShowSecretsInHomeSearch)
     val showVaultInLibrary = rememberVaultDisplayPreference(ShowVaultInLibrary)
+    val vaultPairCount = if (showVaultInLibrary) rememberVaultPairCount() else null
     var unlockingHomeSearch by remember { mutableStateOf(false) }
     val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
     val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
@@ -207,6 +208,9 @@ internal fun AppHost(
     var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
+    val homeFilters = rememberSaveable(saver = CollectionFilter.saver) {
+        CollectionFilter.savedView(context, LibraryCollectionKind.Home)
+    }
     val taskFilters = rememberSaveable(saver = CollectionFilter.saver) {
         CollectionFilter.savedView(context, LibraryCollectionKind.Tasks)
     }
@@ -586,6 +590,8 @@ internal fun AppHost(
                     habitCount = habits.size.takeIf { dailyRitualsEnabled },
                     projectCount = projects.size + archived.size,
                     noteCount = notes.notes.size,
+                    quoteCount = quotes.totalCount,
+                    vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     back = back,
                     open = visit
@@ -607,6 +613,8 @@ internal fun AppHost(
                     habitCount = habits.size.takeIf { dailyRitualsEnabled },
                     projectCount = projects.size + archived.size,
                     noteCount = notes.notes.size,
+                    quoteCount = quotes.totalCount,
+                    vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     interactive = libraryPanelOpen,
                     close = close,
@@ -706,6 +714,12 @@ internal fun AppHost(
             val threadEntries = if ((drag.active != null || completedTasksHiddenForReorder) && !timelineMode) {
                 displayedPending
             } else completed + displayedPending
+            val filteredHome = if (destination == ThreadDestination.HOME) {
+                val view by remember(tasks, completed, orderedPending, homeFilters, today, plan) {
+                    derivedStateOf { homeTaskView(tasks, completed + orderedPending, homeFilters, today, plan) }
+                }
+                view
+            } else null
             val density = LocalDensity.current
             val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
             LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
@@ -715,7 +729,7 @@ internal fun AppHost(
                 ) return@LaunchedEffect
 
                 launchScrollHandled = true
-                if (autoScrollOpenTask) {
+                if (autoScrollOpenTask && filteredHome == null) {
                     val currentOpenTaskId = displayedPending.firstOrNull()?.task?.id
                     val index = currentOpenTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
                     if (index >= 0) {
@@ -906,6 +920,11 @@ internal fun AppHost(
                                 ) {
                                     LibraryTrigger(onClick = toggleLibrary)
                                     Spacer(Modifier.weight(1f))
+                                    CollectionViewMenu(
+                                        LibraryCollectionKind.Home, homeFilters, emptyList(), emptyList(),
+                                        emptyList(), emptyList(), selectedDay, collapseTaskGroupsByDefault, compact = true
+                                    )
+                                    Spacer(Modifier.width(4.dp))
                                     homeDatePicker()
                                 }
                             }
@@ -982,13 +1001,16 @@ internal fun AppHost(
                             tasks = tasks,
                             dayContent = dayContent,
                             threadEntries = threadEntries,
+                            filteredView = filteredHome,
+                            filters = homeFilters,
+                            collapseTaskGroupsByDefault = collapseTaskGroupsByDefault,
                             timer = timer,
                             now = now,
                             today = today,
                             selectedDay = selectedDay,
                             plan = plan,
                             compactHome = compactHome,
-                            timelineMode = timelineMode,
+                            timelineMode = timelineMode && filteredHome == null,
                             timelineExpanded = timelineExpanded,
                             dayViewMotion = dayViewMotion,
                             quotes = quotes,

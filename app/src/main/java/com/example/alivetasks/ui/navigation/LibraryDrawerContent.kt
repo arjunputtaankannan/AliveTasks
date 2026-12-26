@@ -157,6 +157,8 @@ internal fun LibraryDrawerContent(
     habitCount: Int?,
     projectCount: Int,
     noteCount: Int,
+    quoteCount: Int,
+    vaultPairCount: Int?,
     showVault: Boolean,
     interactive: Boolean,
     close: () -> Unit,
@@ -191,9 +193,9 @@ internal fun LibraryDrawerContent(
                 if (habitCount != null) LibraryCollectionRow("Habits", habitCount, ModernIcons.RoundedRepeat, enabled = interactive) { open("Habits") }
                 LibraryCollectionRow("Projects", projectCount, ModernIcons.RoundedFolder, enabled = interactive) { open("Projects") }
                 LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedChat, enabled = interactive) { open("Notes") }
-                LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote, enabled = interactive) { open("Quotes") }
+                LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote, enabled = interactive) { open("Quotes") }
                 if (showVault) {
-                    LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair, enabled = interactive) { open("Secret vault") }
+                    LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair, enabled = interactive) { open("Secret vault") }
                 }
                 LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false, enabled = interactive) { open("Settings") }
             }

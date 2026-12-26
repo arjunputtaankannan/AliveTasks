@@ -17,6 +17,8 @@ internal fun LibraryScreen(
     habitCount: Int?,
     projectCount: Int,
     noteCount: Int,
+    quoteCount: Int,
+    vaultPairCount: Int?,
     showVault: Boolean,
     back: () -> Unit,
     open: (String) -> Unit,
@@ -36,8 +38,8 @@ internal fun LibraryScreen(
             if (habitCount != null) LibraryCollectionRow("Habits", habitCount, ModernIcons.RoundedRepeat) { open("Habits") }
             LibraryCollectionRow("Projects", projectCount, ModernIcons.RoundedFolder) { open("Projects") }
             LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedChat) { open("Notes") }
-            LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote) { open("Quotes") }
-            if (showVault) LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair) { open("Secret vault") }
+            LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote) { open("Quotes") }
+            if (showVault) LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair) { open("Secret vault") }
             LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false) { open("Settings") }
         }
     }

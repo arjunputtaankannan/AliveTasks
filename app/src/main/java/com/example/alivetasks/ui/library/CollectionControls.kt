@@ -7,12 +7,16 @@ import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
@@ -30,6 +34,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.*
@@ -47,13 +52,16 @@ internal fun CollectionViewMenu(
     projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>,
     today: LocalDate,
-    collapseTaskGroupsByDefault: Boolean
+    collapseTaskGroupsByDefault: Boolean,
+    compact: Boolean = false
 ) {
     var page by remember { mutableStateOf<String?>(null) }
+    var pendingView by remember { mutableStateOf<String?>(null) }
     val openDateRangePicker = LocalDateRangePicker.current
     val context = LocalContext.current
     val savedViews = remember(context, kind) { CollectionFilter.viewSlots(context, kind) }
     val isTasks = kind == LibraryCollectionKind.Tasks
+    val isHome = kind == LibraryCollectionKind.Home
     val isNotes = kind == LibraryCollectionKind.Notes
     val sortOptions = if (isNotes) listOf(CollectionSort.Recent, CollectionSort.Oldest, CollectionSort.Name)
         else listOf(CollectionSort.Name, CollectionSort.Date, CollectionSort.Priority, CollectionSort.Recent)
@@ -67,8 +75,9 @@ internal fun CollectionViewMenu(
         LibraryCollectionKind.Projects -> listOf(TaskGroup.None, TaskGroup.Date, TaskGroup.Priority, TaskGroup.Status)
         else -> TaskGroup.entries
     }
-    val projectOptions = remember(isTasks, tasks, deletedTasks, projects) {
-        if (!isTasks) projects.map { it.project.id to it.project.name }.sortedBy { it.second.lowercase() }
+    val projectOptions = remember(isTasks, isHome, tasks, deletedTasks, projects) {
+        if (isHome) emptyList()
+        else if (!isTasks) projects.map { it.project.id to it.project.name }.sortedBy { it.second.lowercase() }
         else (tasks + deletedTasks).filter { it.task.projectId != null }
             .associate { it.task.projectId to (it.projectName ?: "Project") }
             .toList().sortedBy { it.second.lowercase() }
@@ -89,7 +98,7 @@ internal fun CollectionViewMenu(
         ?: noteOptions.firstOrNull { it.note.id == filters.taskNote }?.let(noteTitle)
         ?: "Linked note"
     Box {
-        CollectionSortButton { page = "View" }
+        CollectionSortButton(compact = compact) { page = "View" }
         ThreadDropdownMenu(
             expanded = page != null,
             onDismissRequest = { page = null },
@@ -101,16 +110,23 @@ internal fun CollectionViewMenu(
                 CollectionMenuBack(page.orEmpty()) { page = "View" }
             }
             when (page) {
-                "Sort" -> if (isTasks) QueueSort.entries.forEach { sort ->
-                    val icon = when (sort) {
-                        QueueSort.Oldest -> Icons.Outlined.ArrowUpward
-                        QueueSort.Newest -> Icons.Outlined.ArrowDownward
-                        QueueSort.Priority -> Icons.Outlined.Flag
-                        QueueSort.Title -> Icons.Outlined.SortByAlpha
-                    }
-                    TaskViewMenuOption(sort.label, selected = sort == filters.taskSort, icon = icon) {
-                        filters.taskSort = sort
+                "Sort" -> if (isTasks || isHome) {
+                    if (isHome) TaskViewMenuOption("Day order", selected = filters.homeSort == null, icon = Icons.Outlined.Sort) {
+                        filters.homeSort = null
                         page = null
+                    }
+                    QueueSort.entries.forEach { sort ->
+                        val icon = when (sort) {
+                            QueueSort.Oldest -> Icons.Outlined.ArrowUpward
+                            QueueSort.Newest -> Icons.Outlined.ArrowDownward
+                            QueueSort.Priority -> Icons.Outlined.Flag
+                            QueueSort.Title -> Icons.Outlined.SortByAlpha
+                        }
+                        val activeSort = if (isHome) filters.homeSort else filters.taskSort
+                        TaskViewMenuOption(sort.label, selected = sort == activeSort, icon = icon) {
+                            if (isHome) filters.homeSort = sort else filters.taskSort = sort
+                            page = null
+                        }
                     }
                 } else sortOptions.forEach { sort ->
                     val icon = when (sort) {
@@ -181,19 +197,39 @@ internal fun CollectionViewMenu(
                         }
                     }
                 }
+                "Status" -> listOf(
+                    "All" to Icons.Outlined.Assignment,
+                    "Open" to Icons.Outlined.RadioButtonUnchecked,
+                    "Closed" to Icons.Outlined.CheckCircleOutline
+                ).forEach { (status, icon) ->
+                    TaskViewMenuOption(status, selected = status == filters.selection, icon = icon) {
+                        filters.selection = status
+                        page = null
+                    }
+                }
                 else -> {
                     TasksMenuHeading("Sort")
-                    TasksMenuLink(if (isTasks) filters.taskSort.label else selectedSort.label, icon = Icons.Outlined.Sort) { page = "Sort" }
+                    val sortLabel = when {
+                        isHome -> filters.homeSort?.label ?: "Day order"
+                        isTasks -> filters.taskSort.label
+                        else -> selectedSort.label
+                    }
+                    TasksMenuLink(sortLabel, icon = Icons.Outlined.Sort) { page = "Sort" }
                     TasksMenuHeading("Group by", divider = true)
                     TasksMenuLink(filters.taskGroup.label, icon = Icons.Outlined.Layers) { page = "Group by" }
                     TasksMenuHeading("Filters", divider = true)
                     if (isTasks || isNotes) TasksMenuLink("Project", projectLabel, Icons.Outlined.Folder) { page = "Project" }
-                    if (!isNotes) TasksMenuLink("Priority", filters.taskPriority ?: "All priorities", Icons.Outlined.Flag) { page = "Priority" }
+                    if (!isNotes && !isHome) TasksMenuLink("Priority", filters.taskPriority ?: "All priorities", Icons.Outlined.Flag) { page = "Priority" }
                     if (isTasks) TasksMenuLink("Notes", noteLabel, Icons.Outlined.Description) { page = "Notes" }
+                    if (isHome) TasksMenuLink("Status", filters.selection, Icons.Outlined.FilterList) { page = "Status" }
                     if (filters.selection != "Inbox") {
-                        val defaultDate = if (isTasks && filters.selection == "Today") "Today" else "All dates"
+                        val defaultDate = when {
+                            isHome -> "Selected day"
+                            isTasks && filters.selection == "Today" -> "Today"
+                            else -> "All dates"
+                        }
                         val dateLabel = filters.dateLabel() ?: defaultDate
-                        TasksMenuLink(if (isNotes) "Edited date" else if (isTasks) "Date" else "Target date",
+                        TasksMenuLink(if (isNotes) "Edited date" else if (isTasks || isHome) "Date" else "Target date",
                             dateLabel, Icons.Outlined.CalendarToday) {
                             page = null
                             val start = filters.date.parseLocalDateOrNull() ?: today
@@ -204,7 +240,10 @@ internal fun CollectionViewMenu(
                     }
                     SavedViewMenuActions(
                         slots = savedViews,
-                        save = { savedViews.add(filters.encodeView()) },
+                        save = {
+                            pendingView = filters.encodeView()
+                            page = null
+                        },
                         load = { value ->
                             CollectionFilter.decodeView(value)?.let(filters::applyView)
                             page = null
@@ -215,10 +254,17 @@ internal fun CollectionViewMenu(
             }
         }
     }
+    pendingView?.let { value ->
+        SavedViewNameDialog(dismiss = { pendingView = null }) { name ->
+            savedViews.add(name, value)
+            pendingView = null
+        }
+    }
 }
 
 @Composable
 internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load: (String) -> Unit, clear: () -> Unit) {
+    val canSave = slots.entries.size < SavedViewSlots.Limit
     TasksDivider(Modifier.padding(horizontal = 16.dp))
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
@@ -226,7 +272,6 @@ internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load:
     ) {
         Text("Saved view", Modifier.weight(1f).semantics { heading() },
             color = Muted, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-        val canSave = slots.entries.size < SavedViewSlots.Limit
         HapticIconButton(onClick = save, enabled = canSave) {
             Icon(Icons.Outlined.Save, "Save view",
                 tint = if (canSave) Ink else Muted.copy(alpha = .45f), modifier = Modifier.size(20.dp))
@@ -235,26 +280,57 @@ internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load:
             Icon(Icons.Outlined.Close, "Clear view", tint = Ink, modifier = Modifier.size(20.dp))
         }
     }
-    slots.entries.forEach { (number, value) ->
+    slots.entries.forEach { (number, entry) ->
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Saved view $number", Modifier.weight(1f),
+            Text(entry.name, Modifier.weight(1f),
                 color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
-            HapticIconButton(onClick = { load(value) }) {
-                Icon(Icons.Outlined.FileOpen, "Load saved view $number", tint = Ink, modifier = Modifier.size(20.dp))
+            HapticIconButton(onClick = { load(entry.value) }) {
+                Icon(Icons.Outlined.FileOpen, "Load ${entry.name}", tint = Ink, modifier = Modifier.size(20.dp))
             }
             HapticIconButton(onClick = { slots.remove(number) }) {
-                Icon(Icons.Outlined.DeleteOutline, "Delete saved view $number", tint = Muted, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.DeleteOutline, "Delete ${entry.name}", tint = Muted, modifier = Modifier.size(20.dp))
             }
         }
     }
 }
 
 @Composable
+internal fun SavedViewNameDialog(dismiss: () -> Unit, save: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    fun confirm() {
+        val label = name.trim()
+        if (label.isNotEmpty()) save(label)
+    }
+    ThreadAlertDialog(
+        onDismissRequest = dismiss,
+        title = { Text("Save view", fontFamily = ManropeFamily) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(SavedViewSlots.NameLimit) },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                label = { Text("View name") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { confirm() })
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
+        confirmButton = {
+            HapticTextButton(onClick = ::confirm, enabled = name.isNotBlank()) { Text("Save") }
+        }
+    )
+}
+
+@Composable
 internal fun CollectionSortButton(
-    label: String = "Sort & filter", icon: ImageVector = Icons.Outlined.Tune, open: () -> Unit
+    label: String = "Sort & filter", icon: ImageVector = Icons.Outlined.Tune,
+    compact: Boolean = false, open: () -> Unit
 ) {
     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(role = Role.Button) { open() },
@@ -263,9 +339,11 @@ internal fun CollectionSortButton(
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(icon, null, tint = Ink, modifier = Modifier.size(16.dp))
-                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
-                Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
+                Icon(icon, if (compact) label else null, tint = Ink, modifier = Modifier.size(if (compact) 20.dp else 16.dp))
+                if (!compact) {
+                    Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+                    Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
+                }
             }
         }
     }

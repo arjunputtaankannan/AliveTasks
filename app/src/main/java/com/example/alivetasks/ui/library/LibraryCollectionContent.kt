@@ -91,6 +91,7 @@ internal fun LazyListScope.collectionSectionExpanded(
 }
 
 internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (this) {
+    LibraryCollectionKind.Home -> emptyList()
     LibraryCollectionKind.Tasks -> listOf(
         FloatingViewTab("Today", "Today", Icons.Outlined.Today, Icons.Filled.Today),
         FloatingViewTab("All", "All", Icons.Outlined.Assignment, Icons.Filled.Assignment),
