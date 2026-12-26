@@ -918,7 +918,7 @@ private val SecretGroup.selectionId get() = id.takeUnless { it == allView.id }
 private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = false) {
     val size = if (selected) 24.dp else 16.dp
     when {
-        group.id == allView.id -> Icon(if (selected) Icons.Filled.GridView else Icons.Outlined.GridView, null, Modifier.size(size), tint)
+        group.id == allView.id -> Icon(if (selected) ModernIcons.AllPairsFilled else ModernIcons.AllPairs, null, Modifier.size(size), tint)
         group.id.isEmpty() -> Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, Modifier.size(size), tint)
         group.symbol.isBlank() -> Icon(if (selected) Icons.Filled.Folder else Icons.Outlined.Folder, null, Modifier.size(size), tint)
         else -> Text(group.symbol, Modifier.symbolTint(null).clearAndSetSemantics {},

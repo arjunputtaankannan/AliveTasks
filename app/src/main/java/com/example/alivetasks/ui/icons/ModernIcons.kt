@@ -29,6 +29,10 @@ object ModernIcons {
         }.build()
 
     val Filter by lazy { controlIcon("Filter", "M4 6 H20 M7 12 H17 M10 18 H14") }
+    val AllPairs by lazy { controlIcon("AllPairs",
+        "M7 4 H17 Q21 4 21 8 V15 M6 7 H15 Q18 7 18 10 V17 Q18 20 15 20 H6 Q3 20 3 17 V10 Q3 7 6 7 Z M7 12 H8 M11 12 H14 M7 16 H8 M11 16 H14") }
+    val AllPairsFilled by lazy { controlIcon("AllPairsFilled", "M7 4 H17 Q21 4 21 8 V15",
+        "M6 7 H15 Q18 7 18 10 V17 Q18 20 15 20 H6 Q3 20 3 17 V10 Q3 7 6 7 Z M6 11 V13 H8 V11 Z M10 11 V13 H15 V11 Z M6 15 V17 H8 V15 Z M10 15 V17 H15 V15 Z") }
     val Sort by lazy { controlIcon("Sort", "M7 4 V19 M4 16 L7 19 L10 16 M13 5 H20 M13 10 H18 M13 15 H16") }
     val Alphabetical by lazy { controlIcon("Alphabetical", "M3 15 L7 5 L11 15 M5 11 H9 M13 9 H20 L13 19 H20") }
     val Tune by lazy { controlIcon("Tune", "M4 6 H8 M12 6 H20 M4 12 H14 M18 12 H20 M4 18 H7 M11 18 H20 M10 4 V8 M16 10 V14 M9 16 V20") }

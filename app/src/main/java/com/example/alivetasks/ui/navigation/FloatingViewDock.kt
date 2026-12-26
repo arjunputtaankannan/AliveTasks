@@ -36,6 +36,7 @@ import com.example.alivetasks.ui.home.popups.HomePlusCornerRadius
 import com.example.alivetasks.ui.home.popups.HomePlusSize
 import com.example.alivetasks.ui.home.popups.quickAddInsets
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collect
 
 internal class FloatingViewTab(
     val id: String,
@@ -57,13 +58,20 @@ internal fun FloatingViewDock(
     choose: (String) -> Unit
 ) {
     if (tabs.size < 2) return
-    val collapsed by remember(scrollState) {
+    val scrolled by remember(scrollState) {
         derivedStateOf { scrollState.canScrollBackward }
     }
+    var expandedByTap by remember(scrollState, selectedId) { mutableStateOf(false) }
+    val collapsed = scrolled && !expandedByTap
     val selectedIndex = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val activeTab = tabs[selectedIndex]
     val feedback = rememberAppHapticFeedback()
     var menuOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(scrollState, selectedId) {
+        snapshotFlow { scrollState.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) expandedByTap = false
+        }
+    }
     var repeatTap by remember { mutableIntStateOf(0) }
     val iconMotion = remember { Animatable(0f) }
     LaunchedEffect(selectedId, repeatTap) {
@@ -122,18 +130,24 @@ internal fun FloatingViewDock(
                 }
             }
             if (collapsed) {
-                Box(
+                Column(
                     Modifier.fillMaxSize().semantics { contentDescription = activeTab.label }
                         .appHapticClickable(
-                            role = if (overflowActive) Role.Button else Role.Tab,
-                            onClickLabel = if (overflowActive) "More views" else null
+                            role = Role.Button,
+                            onClickLabel = "Expand tabs"
                         ) {
-                            if (overflowActive) menuOpen = true else repeatTap++
+                            expandedByTap = true
                         },
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Box(iconBounce) { activeTab.icon(Ink, true) }
-                    if (overflowActive) OverflowMenu()
+                    Text(
+                        activeTab.label, Modifier.padding(horizontal = 4.dp),
+                        color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             } else Row(
                 Modifier.selectableGroup().padding(horizontal = 6.dp, vertical = 2.dp),
