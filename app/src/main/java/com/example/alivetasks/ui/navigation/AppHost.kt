@@ -553,13 +553,15 @@ internal fun AppHost(
         var backdropCoordinates by remember(backdrop) { mutableStateOf<LayoutCoordinates?>(null) }
         if (destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS) {
             state.SaveableStateProvider(screen) {
-                QuotesScreen(
-                    quotes, showBooks = destination == ThreadDestination.BOOKS, back = back,
-                    openBooks = { visit(ThreadDestination.BOOKS.routeName) }
-                ) {
+                val background: @Composable () -> Unit = {
                     Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
                         HomeWallpaper(image, glassTheme)
                     }
+                }
+                if (destination == ThreadDestination.BOOKS) {
+                    BooksPage(quotes, back, background)
+                } else {
+                    QuotesPage(quotes, back, openBooks = { visit(ThreadDestination.BOOKS.routeName) }, background = background)
                 }
             }
         } else LibraryDrawerLayout(
@@ -1054,6 +1056,12 @@ internal fun AppHost(
                 onQuickAdd = quickAdd,
                 onHomeChoice = chooseHomeAdd.takeIf { destination == ThreadDestination.HOME },
                 showHabits = dailyRitualsEnabled,
+                captureOnly = when (destination) {
+                    ThreadDestination.TASKS -> Capture.TASK
+                    ThreadDestination.PROJECTS -> Capture.PROJECT
+                    ThreadDestination.NOTES -> Capture.NOTE
+                    else -> null
+                },
                 searchMatches = { query ->
                     rememberThreadSearchMatches(query, tasks, projects + archived, notes, allHabits, dailyRitualsEnabled)
                 },

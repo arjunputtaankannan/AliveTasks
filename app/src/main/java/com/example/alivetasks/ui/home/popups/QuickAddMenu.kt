@@ -103,7 +103,8 @@ internal fun FloatingQuickAdd(
     onSearchResult: (String) -> Unit,
     modifier: Modifier = Modifier,
     quickActions: List<FloatingQuickAddAction>? = null,
-    onQuickAction: (String) -> Unit = {}
+    onQuickAction: (String) -> Unit = {},
+    captureOnly: Capture? = null
 ) {
     val searching = query != null
     val term = query.orEmpty()
@@ -120,8 +121,12 @@ internal fun FloatingQuickAdd(
     val progress by animateFloatAsState(
         if (expanded) 1f else 0f, tween(if (expanded) 280 else 220), label = "Quick add menu"
     )
-    val actions = remember(showHabits, quickActions) {
-        if (quickActions == null) Capture.entries.filter { showHabits || it != Capture.HABIT } else emptyList()
+    val actions = remember(showHabits, quickActions, captureOnly) {
+        when {
+            quickActions != null -> emptyList()
+            captureOnly != null -> listOf(captureOnly)
+            else -> Capture.entries.filter { showHabits || it != Capture.HABIT }
+        }
     }
     val actionCount = quickActions?.size ?: actions.size
     val matches = if (expanded && searching) searchMatches(term) else emptyList()
@@ -142,12 +147,14 @@ internal fun FloatingQuickAdd(
                 term.isBlank() -> 0
                 else -> matches.size.coerceIn(1, 5) * 56
             }
-            val desiredHeight = HomePlusSize + if (rowSpace == 0) 0.dp else (rowSpace + 16).dp
+            val panelPadding = 8.dp
+            val desiredHeight = HomePlusSize + panelPadding * 2 +
+                if (rowSpace == 0) 0.dp else rowSpace.dp + panelPadding
             val panelHeight by animateDpAsState(desiredHeight, tween(180), label = "Quick add content height")
             if (progress > 0f || expanded) {
                 val width = lerp(HomePlusSize, panelWidth, progress)
                 val height = lerp(HomePlusSize, panelHeight.coerceAtMost(panelLimit), progress)
-                val radius = lerp(HomePlusCornerRadius, 26.dp, progress)
+                val radius = lerp(HomePlusCornerRadius, HomeControlRadius, progress)
                 val glass = LocalHomeGlass.current
                 Surface(
                     modifier = Modifier.align(Alignment.BottomEnd).size(width, height)
@@ -157,10 +164,10 @@ internal fun FloatingQuickAdd(
                     shadowElevation = if (glass) 0.dp else 12.dp
                 ) {
                     if (expanded && progress > 0.55f) {
-                        Column(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize().padding(panelPadding)) {
                             Box(
                                 Modifier.weight(1f).fillMaxWidth()
-                                    .padding(start = 10.dp, end = 10.dp, top = if (searching) 8.dp else 0.dp)
+                                    .padding(bottom = if (rowSpace > 0) panelPadding else 0.dp)
                                     .clipToBounds()
                             ) {
                                 if (searching) {
@@ -169,8 +176,7 @@ internal fun FloatingQuickAdd(
                                         onSearchResult(destination)
                                     }
                                 } else {
-                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                                        .padding(top = 8.dp)) {
+                                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                                         if (quickActions != null) {
                                             quickActions.forEach { action ->
                                                 QuickAddRow(action.label, action.icon) {
@@ -194,7 +200,7 @@ internal fun FloatingQuickAdd(
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(HomePlusSize)
-                                .padding(start = 10.dp, end = HomePlusSize + 8.dp),
+                                .padding(end = HomePlusSize + panelPadding),
                                 contentAlignment = Alignment.CenterStart) {
                                 QuickSearchField(searching, term, focusSearchOnOpen, onQueryChange = {
                                     resultsScroll.requestScrollToItem(0)
@@ -211,7 +217,12 @@ internal fun FloatingQuickAdd(
             }
             val anchor = Modifier.align(Alignment.BottomEnd)
             when {
-                expanded -> SolidPlusButton("Close quick add menu", anchor, icon = Icons.Outlined.Close, onClick = close)
+                expanded -> SolidPlusButton(
+                    "Close quick add menu",
+                    anchor.padding(end = panelPadding * progress, bottom = panelPadding * progress),
+                    icon = Icons.Outlined.Close,
+                    onClick = close
+                )
                 onHomeChoice != null -> HomeRadialAdd(
                     "Open quick add menu", onHomeChoice, anchor, showHabits = showHabits
                 ) { onExpandedChange(true) }
@@ -230,7 +241,7 @@ private fun QuickSearchField(
     activate: () -> Unit
 ) {
     val shape = RoundedCornerShape(QuickSearchCornerRadius)
-    val field = Modifier.fillMaxWidth().height(44.dp).clip(shape).background(Tile)
+    val field = Modifier.fillMaxWidth().height(HomePlusSize).clip(shape).background(Tile)
     if (active) {
         val focusRequester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
@@ -304,6 +315,8 @@ private fun BoxScope.QuickSearchResults(
                 "Task" -> ModernIcons.RoundedTasks
                 "Project" -> ModernIcons.RoundedFolder
                 "Note" -> ModernIcons.RoundedChat
+                "Quote" -> ModernIcons.RoundedQuote
+                "Book" -> ModernIcons.RoundedBook
                 else -> ModernIcons.RoundedRepeat
             }
             QuickAddRow(match.title, icon, detail = match.kind) { onResult(match.destination) }
