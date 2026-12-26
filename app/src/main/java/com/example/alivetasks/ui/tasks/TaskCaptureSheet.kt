@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -50,6 +49,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.Subtask
 import com.example.alivetasks.data.model.SubtaskHelper
 import com.example.alivetasks.ui.icons.ModernIcons
@@ -58,7 +58,7 @@ import com.example.alivetasks.util.RecurrenceHelper
 import java.time.LocalDate
 import java.util.UUID
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TaskCaptureSheet(
     selectedDay: LocalDate,
@@ -76,21 +76,25 @@ internal fun TaskCaptureSheet(
     val requestDetails = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val id = rememberSaveable { original?.id ?: UUID.randomUUID().toString() }
+    val defaultStartDate = original?.dueStartDate ?: initialDate
+        ?: if (original == null) LocalDate.now().toString() else null
+    val defaultEndDate = original?.dueEndDate ?: initialEndDate
+        ?: if (original == null) defaultStartDate else null
     val titleField = rememberTextFieldState(original?.taskName.orEmpty())
     val title = titleField.text.toString()
     var emoji by rememberSaveable { mutableStateOf(original?.emoji) }
     val descriptionField = rememberTextFieldState(original?.taskDescription.orEmpty())
     val description = descriptionField.text.toString()
-    var showDescription by rememberSaveable { mutableStateOf(description.isNotBlank()) }
     var showSubtasks by rememberSaveable { mutableStateOf(false) }
     var subtaskNames by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    var focusDetails by remember { mutableStateOf(false) }
-    var startDate by rememberSaveable { mutableStateOf(original?.dueStartDate ?: initialDate) }
-    var endDate by rememberSaveable { mutableStateOf(original?.dueEndDate ?: initialEndDate) }
+    var startDate by rememberSaveable { mutableStateOf(defaultStartDate) }
+    var endDate by rememberSaveable { mutableStateOf(defaultEndDate) }
     var startTime by rememberSaveable { mutableStateOf(original?.startTime) }
     var endTime by rememberSaveable { mutableStateOf(original?.endTime) }
     var recurrence by rememberSaveable { mutableStateOf(original?.recurrenceRule) }
-    var priority by rememberSaveable { mutableStateOf(taskPriorityText(original?.priority.orEmpty())) }
+    var priority by rememberSaveable {
+        mutableStateOf(original?.let { taskPriorityText(it.priority.orEmpty()) } ?: TaskPriority.Delegate.label)
+    }
     var projectId by rememberSaveable { mutableStateOf(original?.projectId ?: initialProjectId) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
     var mode by rememberSaveable { mutableStateOf(original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION) }
@@ -112,11 +116,11 @@ internal fun TaskCaptureSheet(
     val hasChanges = title != original?.taskName.orEmpty() ||
         description != original?.taskDescription.orEmpty() ||
         emoji != original?.emoji ||
-        startDate != (original?.dueStartDate ?: initialDate) ||
-        endDate != (original?.dueEndDate ?: initialEndDate) ||
+        startDate != defaultStartDate ||
+        endDate != defaultEndDate ||
         startTime != original?.startTime || endTime != original?.endTime ||
         recurrence != original?.recurrenceRule ||
-        priority != taskPriorityText(original?.priority.orEmpty()) ||
+        priority != (original?.let { taskPriorityText(it.priority.orEmpty()) } ?: TaskPriority.Delegate.label) ||
         projectId != (original?.projectId ?: initialProjectId) ||
         reminder != original?.reminderTimeMillis ||
         (reminder != null && mode != (original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION)) ||
@@ -146,14 +150,6 @@ internal fun TaskCaptureSheet(
     val estimate = scheduledTaskMinutes(draft)
 
     FocusCreationTitle(sheetState, requestTitle)
-    LaunchedEffect(focusDetails) {
-        if (focusDetails) {
-            requestDetails.requestFocus()
-            keyboard?.show()
-            focusDetails = false
-        }
-    }
-
     ListScheduleButton(draft, selectedDay, estimate, enabled = !saving, trigger = { openSchedule ->
         CreationTray(sheetState, dismiss = {
             if (!saving) {
@@ -164,20 +160,34 @@ internal fun TaskCaptureSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleLabel = if (original == null) "New task" else "Edit task"
                 TrayTitle(titleField, titleLabel, "Enter a task title", requestTitle, "Task icon", emoji, !saving) { emoji = it }
-                if (showDescription) {
-                    TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
+                TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
+                if (subtaskNames.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        subtaskNames.forEachIndexed { index, name ->
+                            QuickAddValue(
+                                name, ModernIcons.RoundedTasks, !saving,
+                                removeLabel = "Remove subtask $name",
+                                remove = { subtaskNames = ArrayList(subtaskNames).apply { removeAt(index) } }
+                            ) { keyboard?.hide(); showSubtasks = true }
+                        }
+                    }
                 }
                 val use24 = LocalUse24HourTime.current
                 val scheduleLabel = draft.scheduleDateTimeLabel(use24)
                 val repeatLabel = recurrence?.takeUnless { it == RecurrenceHelper.NONE }?.let(RecurrenceHelper::getLabel)
                 val noteIds = if (multipleNotes) linkedIds.toSet() else setOfNotNull(linkedNoteId)
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (scheduleLabel != null) QuickAddValue(
                         listOfNotNull(scheduleLabel, repeatLabel).joinToString(" · "), ModernIcons.Clock, !saving,
+                        tint = Accent,
                         removeLabel = "Clear schedule",
                         remove = {
                             reminder = null
@@ -191,24 +201,26 @@ internal fun TaskCaptureSheet(
                     reminder?.let { at ->
                         QuickAddValue(
                             reminderName(mode) + " · " + taskDetailTimestamp(at, use24), ModernIcons.Bell, !saving,
+                            tint = Accent,
                             removeLabel = "Remove reminder", remove = { reminder = null }
                         ) { keyboard?.hide(); pickingReminder = true }
-                    }
-                    projectChoices.firstOrNull { it.id == projectId }?.let { project ->
-                        QuickAddValue(project.label, ModernIcons.RoundedFolder, !saving) { keyboard?.hide(); picker = "project" }
-                    }
-                    noteChoices.filter { it.id in noteIds }.forEach { note ->
-                        QuickAddValue(note.label, ModernIcons.RoundedChat, !saving && !multipleNotes) {
-                            keyboard?.hide()
-                            picker = "note"
-                        }
                     }
                     if (priority != Task.NO_PRIORITY) {
                         QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) { priorityMenu = true }
                     }
-                    if (original == null) {
-                        val label = if (subtaskNames.isEmpty()) "Add subtasks" else "Subtasks (" + subtaskNames.size + ")"
-                        QuickAddValue(label, ModernIcons.RoundedTasks, !saving) { keyboard?.hide(); showSubtasks = true }
+                    projectChoices.firstOrNull { it.id == projectId }?.let { project ->
+                        QuickAddValue(project.label, ModernIcons.RoundedFolder, !saving,
+                            tint = Accent,
+                            removeLabel = "Remove project", remove = { projectId = null }) {
+                            keyboard?.hide()
+                            picker = "project"
+                        }
+                    }
+                    noteChoices.filter { it.id in noteIds }.forEach { note ->
+                        QuickAddValue(note.label, ModernIcons.RoundedChat, !saving && !multipleNotes, tint = Accent) {
+                            keyboard?.hide()
+                            picker = "note"
+                        }
                     }
                 }
             }
@@ -216,12 +228,14 @@ internal fun TaskCaptureSheet(
             HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    HapticIconButton(enabled = !saving, onClick = {
-                        if (showDescription && description.isBlank()) showDescription = false
-                        else { showDescription = true; focusDetails = true }
-                    }) { Icon(ModernIcons.Description, "Task description", tint = if (showDescription) Accent else Muted) }
                     HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); openSchedule() }) {
                         Icon(ModernIcons.Clock, "Task schedule", tint = if (startDate != null) Accent else Muted)
+                    }
+                    if (original == null) HapticIconButton(enabled = !saving, onClick = {
+                        keyboard?.hide()
+                        showSubtasks = true
+                    }) {
+                        Icon(ModernIcons.RoundedTasks, "Task subtasks", tint = if (subtaskNames.isNotEmpty()) Accent else Muted)
                     }
                     if (original?.status != "Done") HapticIconButton(enabled = !saving,
                         onClick = { keyboard?.hide(); pickingReminder = true }) {
@@ -241,7 +255,7 @@ internal fun TaskCaptureSheet(
                     CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving) { keyboard?.hide(); picker = "project" }
                     CaptureLinkButton(CaptureLink.NOTE, multipleNotes || linkedNoteId != null, !saving && !multipleNotes) { keyboard?.hide(); picker = "note" }
                 }
-                HapticTextButton(enabled = title.isNotBlank() && !saving, onClick = {
+                HapticIconButton(enabled = title.isNotBlank() && !saving, onClick = {
                     saving = true
                     saveFailed = false
                     val saved: (Boolean) -> Unit = { success ->
@@ -272,9 +286,10 @@ internal fun TaskCaptureSheet(
                             onSaved = saved
                         )
                     }
-                }) {
-                    Text(if (saving) "Saving…" else "Save", color = if (title.isNotBlank() && !saving) Accent else Muted,
-                        fontFamily = ManropeFamily)
+                }, modifier = Modifier.size(48.dp)) {
+                    Icon(ModernIcons.Save, if (saving) "Saving task" else "Save task",
+                        tint = if (title.isNotBlank() && !saving) Accent else Muted,
+                        modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -332,19 +347,18 @@ private fun QuickAddValue(
 ) {
     ThreadGlassPanel(HomeControlRadius) {
         Row(
-            Modifier.widthIn(max = 270.dp),
+            Modifier,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(
-                Modifier.weight(1f, fill = false).heightIn(min = 34.dp)
+                Modifier.heightIn(min = 32.dp)
                     .appHapticClickable(enabled = enabled, onClick = open)
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(icon, null, tint = if (tint == Color.Unspecified) Ink else tint, modifier = Modifier.size(15.dp))
-                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(icon, null, tint = if (tint == Color.Unspecified) Ink else tint, modifier = Modifier.size(14.dp))
+                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
             }
             if (remove != null) {
                 HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp)) {
@@ -368,25 +382,32 @@ private fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, s
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
+        radius = HomeControlRadius,
         title = { Text("Subtasks", fontFamily = ManropeFamily) },
         text = {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 names.forEachIndexed { index, name ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                        HapticIconButton(onClick = { names = ArrayList(names).apply { removeAt(index) } }) {
-                            Icon(ModernIcons.Close, "Remove subtask $name", tint = Muted)
+                    ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(start = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                            HapticIconButton(onClick = { names = ArrayList(names).apply { removeAt(index) } }) {
+                                Icon(ModernIcons.Close, "Remove subtask $name", tint = Muted)
+                            }
                         }
                     }
+                    Spacer(Modifier.height(6.dp))
                 }
-                if (names.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                if (names.isNotEmpty()) Spacer(Modifier.height(2.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(input, { input = it }, Modifier.weight(1f),
                         singleLine = true, label = { Text("Subtask name") },
+                        shape = RoundedCornerShape(HomeControlRadius),
+                        textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { add() }))
                     HapticIconButton(enabled = input.isNotBlank(), onClick = ::add) {
-                        Icon(ModernIcons.RoundedPlus, "Add subtask", tint = if (input.isBlank()) Muted else Ink)
+                        Icon(ModernIcons.SubtaskAdd, "Add subtask", tint = if (input.isBlank()) Muted else Accent)
                     }
                 }
             }
