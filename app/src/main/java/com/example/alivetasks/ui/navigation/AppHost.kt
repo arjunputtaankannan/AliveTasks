@@ -340,11 +340,6 @@ internal fun AppHost(
     }
     BackHandler((routes.size > 1 || collectionSelection.active), back)
     val dayState = rememberLazyListState()
-    val toolbarPinned by remember(dayState) {
-        derivedStateOf {
-            dayState.layoutInfo.visibleItemsInfo.any { it.key == "day-toolbar" && it.offset <= 0 }
-        }
-    }
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
             val checked = selectedDay.toString() in plan.history(habit)
@@ -659,9 +654,15 @@ internal fun AppHost(
                 ThreadDestination.NOTES -> noteFilters
                 else -> taskFilters
             }
-            val scroll = if (destination == ThreadDestination.HOME) dayState else rememberLazyListState()
             var archivedHabits by rememberSaveable {
                 mutableStateOf(allHabits.any { it.id == id && it.archivedAt != null })
+            }
+            val selectedView = if (isCollection) filters.selection else if (archivedHabits) "archived" else "active"
+            val scroll = when {
+                destination == ThreadDestination.HOME -> dayState
+                isCollection || destination == ThreadDestination.HABITS ->
+                    key(selectedView) { rememberLazyListState() }
+                else -> rememberLazyListState()
             }
             val pageBottomPadding = when {
                 collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
@@ -821,10 +822,8 @@ internal fun AppHost(
                 )
                 else -> emptyList()
             }
-            val selectedView = if (isCollection) filters.selection else if (archivedHabits) "archived" else "active"
             val selectView: (String) -> Unit = {
                 if (isCollection) filters.selection = it else archivedHabits = it == "archived"
-                scroll.requestScrollToItem(0)
             }
             val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded
             val pageSwipe = when {
@@ -961,7 +960,6 @@ internal fun AppHost(
                             compactHome = compactHome,
                             timelineMode = timelineMode,
                             timelineExpanded = timelineExpanded,
-                            toolbarPinned = toolbarPinned,
                             dayViewMotion = dayViewMotion,
                             quotes = quotes,
                             dailyRitualsEnabled = dailyRitualsEnabled,

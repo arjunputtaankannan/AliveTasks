@@ -44,7 +44,6 @@ internal fun LazyListScope.HomeScreen(
     compactHome: Boolean,
     timelineMode: Boolean,
     timelineExpanded: Boolean,
-    toolbarPinned: Boolean,
     dayViewMotion: Modifier,
     quotes: DayQuotes,
     dailyRitualsEnabled: Boolean,
@@ -102,18 +101,20 @@ internal fun LazyListScope.HomeScreen(
     val done = completed.size
     val total = pending.size + done
     val allComplete = dayRows.isNotEmpty() && pending.isEmpty()
-    val active = tasks.find { it.task.id == timer.taskId && it.task.status != "Done" }
-    val headingState = when {
-        allComplete -> DayHeadingState.Complete
-        isPast -> if (selectedDay.dayOfWeek.value >= 6) DayHeadingState.Recovery else DayHeadingState.Past
-        active != null && timer.needsPickup -> DayHeadingState.Pickup
-        dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / total >= .75f -> DayHeadingState.Finishing
-        active != null -> DayHeadingState.Flow
-        selectedDay.dayOfWeek.value >= 6 -> DayHeadingState.Recovery
-        else -> DayHeadingState.Fresh
-    }
-    val heading = rotatingDayHeading(headingState, selectedDay)
     item {
+        val activeTaskId = timer.taskId
+        val hasActiveTask = activeTaskId != null &&
+            tasks.any { it.task.id == activeTaskId && it.task.status != "Done" }
+        val headingState = when {
+            allComplete -> DayHeadingState.Complete
+            isPast -> if (selectedDay.dayOfWeek.value >= 6) DayHeadingState.Recovery else DayHeadingState.Past
+            hasActiveTask && timer.needsPickup -> DayHeadingState.Pickup
+            dayRows.isNotEmpty() && pending.isNotEmpty() && done.toFloat() / total >= .75f -> DayHeadingState.Finishing
+            hasActiveTask -> DayHeadingState.Flow
+            selectedDay.dayOfWeek.value >= 6 -> DayHeadingState.Recovery
+            else -> DayHeadingState.Fresh
+        }
+        val heading = rotatingDayHeading(headingState, selectedDay)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compactHome) 12.dp else 0.dp)
@@ -186,7 +187,7 @@ internal fun LazyListScope.HomeScreen(
         Column(Modifier.fillMaxWidth().then(pinnedBackground()).pointerInput(Unit) {}) {
             val showPlan = if (isPast) dayRows.isNotEmpty() else !allComplete
             val toolbarPadding = if (selectedDay == today) 4.dp else 8.dp
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = if (toolbarPinned) 0.dp else toolbarPadding)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = toolbarPadding)) {
                 val buttonSize = if (maxWidth < 320.dp) 34.dp else 42.dp
                 val toolbarHeight = 38.dp
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
