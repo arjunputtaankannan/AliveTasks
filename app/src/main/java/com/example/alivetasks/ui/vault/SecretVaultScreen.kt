@@ -478,7 +478,10 @@ internal fun SecretVaultScreen(
     val vaultHome = contents != null && !unlockOptions
     val viewport = if (searchContent != null && vaultHome) Modifier else Modifier
         .background(if (searchContent != null || !LocalHomeGlass.current) Paper else Color.Transparent)
-        .vaultViewportPadding(compactWithKeyboard = vaultHome && !editing)
+        .vaultViewportPadding(
+            compactWithKeyboard = vaultHome && !editing,
+            addBottomPadding = !vaultHome || editing
+        )
     Box(Modifier.fillMaxSize()
         .then(viewport)
         .then(if (searchContent != null && !vaultHome) {
@@ -992,7 +995,10 @@ internal fun VaultInput(
 }
 
 @Composable
-internal fun Modifier.vaultViewportPadding(compactWithKeyboard: Boolean): Modifier {
+internal fun Modifier.vaultViewportPadding(
+    compactWithKeyboard: Boolean,
+    addBottomPadding: Boolean = true
+): Modifier {
     val context = LocalContext.current
     val density = LocalDensity.current
     val imeBottom = WindowInsets.ime.getBottom(density)
@@ -1005,11 +1011,16 @@ internal fun Modifier.vaultViewportPadding(compactWithKeyboard: Boolean): Modifi
     val viewportInsets = if (measuredIme == null) safeInsets else
         safeInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
             .union(WindowInsets(left = 0, top = 0, right = 0, bottom = measuredIme))
+    val bottomPadding = when {
+        !addBottomPadding -> 0.dp
+        compactWithKeyboard && imeBottom > 0 -> 12.dp
+        else -> 16.dp
+    }
     return this
         .onGloballyPositioned { coordinates ->
             val bottom = coordinates.localToScreen(Offset(0f, coordinates.size.height.toFloat())).y
             if (bottom.isFinite()) viewportBottom = bottom.roundToInt()
         }
         .windowInsetsPadding(viewportInsets)
-        .padding(bottom = if (compactWithKeyboard && imeBottom > 0) 12.dp else 16.dp)
+        .padding(bottom = bottomPadding)
 }
