@@ -17,7 +17,7 @@ import android.widget.RemoteViewsService
 import com.example.alivetasks.R
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.model.TaskWithRelatedNames
-import com.example.alivetasks.ui.library.links
+import com.example.alivetasks.ui.notes.links
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId

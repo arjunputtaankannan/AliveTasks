@@ -1,0 +1,143 @@
+package com.example.alivetasks.ui.notes
+import com.example.alivetasks.ui.library.*
+import com.example.alivetasks.ui.home.*
+import com.example.alivetasks.ui.tasks.*
+import com.example.alivetasks.ui.navigation.*
+
+import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.widget.HomeScreenShortcuts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.material3.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import com.example.alivetasks.*
+import com.example.alivetasks.data.model.*
+import com.example.alivetasks.data.model.CollectionBatchAction.*
+import com.example.alivetasks.ui.text.replaceNoteBlockTarget
+
+@Composable
+private fun NoteDetailScreen(
+    entry: NoteWithRelatedNames, tasks: List<TaskWithRelatedNames>, vm: MainViewModel,
+    visit: (String) -> Unit, back: () -> Unit, body: String, changeLock: () -> Unit,
+    scroll: LazyListState, feedback: SnackbarHostState, editNote: () -> Unit
+) {
+    val note = entry.note
+    val archived = note.deletedAt != null
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val shortcutFeedback = LocalThreadFeedback.current
+    val linkedTasks = remember(tasks, note.taskId, note.taskIdsJson) {
+        val ids = note.links()
+        tasks.filter { it.task.id in ids }
+    }
+    var savingBody by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    fun updateBody(error: String, save: suspend () -> Boolean) {
+        if (!savingBody) {
+            savingBody = true
+            saveError = null
+            scope.launch {
+                if (!save()) saveError = error
+                savingBody = false
+            }
+        }
+    }
+    DetailPage(scroll, feedback, header = {
+        LibraryBack("← BACK", back) {
+            DetailOptionsMenu("Note options") { dismiss ->
+                if (archived) {
+                    TaskViewMenuOption("Restore note") { dismiss(); vm.restoreNote(note.id) }
+                } else {
+                    TaskViewMenuOption("Edit note") { dismiss(); editNote() }
+                    TaskViewMenuOption(if (note.isPinned) "Remove favorite" else "Add favorite") {
+                        dismiss()
+                        vm.toggleNotePinned(note.id, !note.isPinned)
+                    }
+                    TaskViewMenuOption(if (note.isEncrypted) "Remove note lock" else "Lock note") {
+                        dismiss()
+                        changeLock()
+                    }
+                    if (HomeScreenShortcuts.isSupported(context)) {
+                        TaskViewMenuOption("Add to home screen") {
+                            dismiss()
+                            if (!HomeScreenShortcuts.pin(context, note)) shortcutFeedback("Could not add shortcut")
+                        }
+                    }
+                    TasksDivider(Modifier.padding(horizontal = 16.dp))
+                    TaskViewMenuOption("Archive note") { dismiss(); vm.deleteNote(note.id); back() }
+                }
+            }
+        }
+    }, footer = {
+        if (archived) DetailEditAction("Restore note") { vm.restoreNote(note.id) }
+        else DetailEditAction("Edit note", editNote)
+    }) {
+        item {
+            DetailCard {
+                Caption(buildList {
+                    add("NOTE")
+                    if (note.isPinned) add("FAVORITE")
+                    if (note.isEncrypted) add("LOCKED")
+                    if (archived) add("ARCHIVED")
+                }.joinToString(" · "))
+                ItemIconTitle(note.emoji) { DayThreadHeading(note.title.ifBlank { "Untitled" }) }
+                if (archived) NoteBlocks(body, detailed = true)
+                else {
+                    NoteBlocks(
+                        body, detailed = true, onEdit = editNote,
+                        replaceTarget = { block, replacement ->
+                            updateBody("Could not update the attachment or link. Try editing the note.") {
+                                val updated = replaceNoteBlockTarget(body, block, replacement)
+                                updated != null && persistNoteBody(vm, note, updated)
+                            }
+                        },
+                        replaceImages = !note.isEncrypted
+                    ) { lineIndex ->
+                        updateBody("Could not update the checklist.") { persistNoteChecklist(vm, note, body, lineIndex) }
+                    }
+                    saveError?.let { Text(it, color = RailRed) }
+                }
+            }
+        }
+        item {
+            Spacer(Modifier.height(16.dp))
+            ThreadGlassPanel(16.dp) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    if (entry.projectName != null && note.projectId != null) {
+                        DetailProperty("Project", entry.projectName) { visit("Project/${note.projectId}") }
+                        TasksDivider()
+                    }
+                    linkedTasks.forEach { linked ->
+                        DetailProperty("Task", linked.task.taskName) { visit("Task/${linked.task.id}") }
+                        TasksDivider()
+                    }
+                    DetailDates(note.createdTime, note.lastEditedTime)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun NoteDetailPage(
+    note: NoteWithRelatedNames, tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
+    vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, access: NoteAccess,
+    scroll: LazyListState, feedback: SnackbarHostState
+) {
+    val id = note.note.id
+    var editing by remember(id) { mutableStateOf(false) }
+    // Keep unfinished edits in memory only when the vault locks.
+    val memory = remember(id, editing) { NoteDraftMemory() }
+    val locked = note.note.isEncrypted && access.unlockedId != id
+    Column(if (locked) Modifier.fillMaxSize().statusBarsPadding().padding(24.dp) else Modifier.fillMaxSize()) {
+        NoteVaultGate(note.note, access, vm, back, hasDraft = memory.draft?.dirty == true) { body, changeLock ->
+            NoteDetailScreen(note, tasks, vm, visit, back, body, changeLock, scroll, feedback) { editing = true }
+            if (editing) NoteDraftScreen(note.note, body, note.note.projectId, projects, tasks, vm,
+                back = { editing = false }, memory = memory)
+        }
+    }
+}

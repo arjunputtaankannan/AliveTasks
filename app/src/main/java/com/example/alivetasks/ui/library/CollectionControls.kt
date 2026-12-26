@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
@@ -360,11 +359,6 @@ internal fun CollectionCollapseOption(checked: Boolean, toggle: () -> Unit) {
             fontFamily = ManropeFamily, fontSize = 13.sp)
         TaskCheckboxMark(checked)
     }
-}
-
-@Composable
-internal fun TasksDivider(modifier: Modifier = Modifier, color: Color = compactListDividerColor()) {
-    HorizontalDivider(modifier, thickness = with(LocalDensity.current) { 1.toDp() }, color = color)
 }
 
 @Composable

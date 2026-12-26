@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import com.example.alivetasks.ui.home.DayPlan
-import com.example.alivetasks.ui.library.links
+import com.example.alivetasks.ui.notes.links
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import android.util.Log

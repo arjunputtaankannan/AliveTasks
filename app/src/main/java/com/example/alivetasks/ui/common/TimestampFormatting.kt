@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.common
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import com.example.alivetasks.data.model.Task
 import java.time.LocalTime
@@ -59,3 +60,14 @@ internal fun Task.scheduleDateTimeLabel(use24HourTime: Boolean): String? {
     }
     return listOfNotNull(date, time).joinToString(" · ").takeIf(String::isNotEmpty)
 }
+
+internal fun taskDetailTimestamp(value: Long, use24HourTime: Boolean): String =
+    formatThreadTimestamp(value, use24HourTime, TimestampStyle.FULL_DATE_TIME)
+
+internal fun shortTimestamp(value: Long): String =
+    formatThreadTimestamp(value, use24HourTime = true, TimestampStyle.DATE_ONLY)
+
+@Composable
+internal fun collectionTimestamp(value: Long): String = runCatching {
+    formatThreadTimestamp(value, LocalUse24HourTime.current, TimestampStyle.CONTEXTUAL_DATE_TIME)
+}.getOrDefault("")

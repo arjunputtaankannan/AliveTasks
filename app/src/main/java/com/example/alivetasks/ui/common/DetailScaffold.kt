@@ -1,0 +1,114 @@
+package com.example.alivetasks.ui.common
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
+    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+internal fun DetailDates(created: Long, modified: Long) {
+    val use24 = LocalUse24HourTime.current
+    DetailProperty("Created", taskDetailTimestamp(created, use24), enabled = false) {}
+    TasksDivider()
+    DetailProperty("Last modified", taskDetailTimestamp(modified, use24), enabled = false) {}
+}
+
+@Composable
+internal fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
+    Surface(
+        modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .builtInGlassButtonFace(HomeControlRadius, emphasized = primary).appHapticClickable(onClick = action),
+        color = glassAwareButtonContainerColor(if (primary) ActionFill else Tile),
+        shape = RoundedCornerShape(HomeControlRadius)
+    ) {
+        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
+    }
+}
+
+@Composable
+internal fun DetailOptionsMenu(
+    label: String, enabled: Boolean = true, options: @Composable (dismiss: () -> Unit) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(enabled = enabled, role = Role.Button, onClickLabel = label) { expanded = true },
+            contentAlignment = Alignment.Center) {
+            Text("•••", color = Muted, fontSize = 18.sp)
+        }
+        ThreadDropdownMenu(expanded, { expanded = false }, containerColor = Paper, radius = 16.dp) {
+            options { expanded = false }
+        }
+    }
+}
+
+@Composable
+internal fun DetailPage(
+    scroll: LazyListState, feedbackHost: SnackbarHostState, header: @Composable () -> Unit,
+    footer: @Composable ColumnScope.() -> Unit,
+    clipScrollContentToSafeArea: Boolean = false,
+    content: LazyListScope.() -> Unit
+) {
+    val pageModifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+        .then(if (clipScrollContentToSafeArea) Modifier.clipToBounds() else Modifier)
+    Column(pageModifier) {
+        Box(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 14.dp)) { header() }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            LazyColumn(Modifier.fillMaxSize(), state = scroll,
+                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 14.dp),
+                content = content)
+            ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp))
+        }
+        Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp), content = footer)
+    }
+}
+
+@Composable
+internal fun DetailProperty(
+    label: String, value: String, enabled: Boolean = true, preview: String? = null,
+    action: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        .then(if (enabled) Modifier.appHapticClickable(role = Role.Button, onClick = action) else Modifier)
+        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.width(88.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+        Column(Modifier.weight(1f)) {
+            Text(value, color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
+            if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
+        }
+        if (enabled) Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+internal fun DetailEditAction(label: String, edit: () -> Unit) {
+    Spacer(Modifier.height(16.dp))
+    FActionButton(label, Modifier.fillMaxWidth(), action = edit)
+}
+
+@Composable
+internal fun TasksDivider(modifier: Modifier = Modifier, color: Color = compactListDividerColor()) {
+    HorizontalDivider(modifier, thickness = with(LocalDensity.current) { 1.toDp() }, color = color)
+}
