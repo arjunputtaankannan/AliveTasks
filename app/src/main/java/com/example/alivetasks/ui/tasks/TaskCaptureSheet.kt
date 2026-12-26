@@ -373,6 +373,12 @@ private fun QuickAddValue(
 private fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, save: (ArrayList<String>) -> Unit) {
     var names by rememberSaveable { mutableStateOf(ArrayList(initial)) }
     var input by rememberSaveable { mutableStateOf("") }
+    val inputFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        inputFocus.requestFocus()
+        keyboard?.show()
+    }
     fun add() {
         val name = input.trim()
         if (name.isNotEmpty()) {
@@ -385,22 +391,26 @@ private fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, s
         radius = HomeControlRadius,
         title = { Text("Subtasks", fontFamily = ManropeFamily) },
         text = {
-            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                names.forEachIndexed { index, name ->
-                    ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(start = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                            HapticIconButton(onClick = { names = ArrayList(names).apply { removeAt(index) } }) {
-                                Icon(ModernIcons.Close, "Remove subtask $name", tint = Muted)
+            Column(Modifier.heightIn(max = 360.dp)) {
+                Column(
+                    Modifier.weight(1f, fill = false).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    names.forEachIndexed { index, name ->
+                        ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(start = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Text(name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                                HapticIconButton(onClick = { names = ArrayList(names).apply { removeAt(index) } }) {
+                                    Icon(ModernIcons.Close, "Remove subtask $name", tint = Muted)
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
                 }
-                if (names.isNotEmpty()) Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(input, { input = it }, Modifier.weight(1f),
+                    OutlinedTextField(input, { input = it }, Modifier.weight(1f).focusRequester(inputFocus),
                         singleLine = true, label = { Text("Subtask name") },
                         shape = RoundedCornerShape(HomeControlRadius),
                         textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily),
