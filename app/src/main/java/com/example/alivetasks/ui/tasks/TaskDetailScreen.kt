@@ -41,15 +41,14 @@ internal fun TaskDetailPage(
     }
     DetailPage(scroll, feedbackHost, header = {
         if (entry == null) ThemedBackButton("← BACK", back)
-        else TaskDetailHeader(entry.task, vm, visit, back)
+        else TaskDetailHeader(entry.task, linked, vm, visit, back) { noteId -> changeNote(entry.task.id, noteId) }
     }, footer = {
         if (entry != null) {
             TaskActions(entry.task, timer, vm, visit, endFocus)
         }
     }) {
         item {
-            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked, timer,
-                changeNote = { noteId -> changeNote(entry.task.id, noteId) }) { complete(entry) }
+            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked, timer) { complete(entry) }
             else BodyCaption("Task unavailable")
         }
     }
@@ -57,7 +56,8 @@ internal fun TaskDetailPage(
 
 @Composable
 private fun TaskDetailHeader(
-    task: Task, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit
+    task: Task, linked: List<NoteWithRelatedNames>, vm: MainViewModel,
+    visit: (String) -> Unit, back: () -> Unit, changeNote: (String) -> Unit
 ) {
     val archived = task.deletedAt != null
     val canSchedule = !archived && task.status != "Done"
@@ -68,6 +68,15 @@ private fun TaskDetailHeader(
             if (task.projectId != null) TaskViewMenuOption("Change project", icon = ModernIcons.RoundedFolder) {
                 dismiss()
                 visit("Assign project/${task.id}")
+            }
+            linked.forEach { entry ->
+                val note = entry.note
+                val detail = if (linked.size == 1) null else if (note.isEncrypted) "Locked note"
+                    else note.title.ifBlank { "Untitled note" }
+                TaskViewMenuOption("Change note", detail = detail, icon = ModernIcons.RoundedNote) {
+                    dismiss()
+                    changeNote(note.id)
+                }
             }
             if (canSchedule && task.dueStartDate != null) TaskViewMenuOption("Move to Inbox", icon = ModernIcons.Inbox) {
                 dismiss()
@@ -97,7 +106,7 @@ private fun TaskDetailHeader(
 private fun TaskDetailScreen(
     item: TaskWithRelatedNames, essentialId: String?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>,
-    timer: ThreadTimer, changeNote: (String) -> Unit, complete: () -> Unit
+    timer: ThreadTimer, complete: () -> Unit
 ) {
     val task = item.task
     val isEssential = essentialId == task.id
@@ -200,13 +209,8 @@ private fun TaskDetailScreen(
             linked.forEachIndexed { index, entry ->
                 val note = entry.note
                 if (index > 0) TasksDivider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        DetailProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
-                            preview = if (note.isEncrypted) null else notes.previews[note.id]) { visit("Note/${note.id}") }
-                    }
-                    if (!archived) HapticTextButton(onClick = { changeNote(note.id) }) { Text("Change") }
-                }
+                DetailProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
+                    preview = if (note.isEncrypted) null else notes.previews[note.id]) { visit("Note/${note.id}") }
             }
         }
     }
@@ -242,8 +246,9 @@ private fun TaskDetailScreen(
 
 @Composable
 private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
-    val archived = task.deletedAt != null
-    if (archived && task.subtasks.isEmpty()) return
+    val canEdit = task.deletedAt == null && task.status != "Done"
+    if (!canEdit && task.subtasks.isEmpty()) return
+    val use24 = LocalUse24HourTime.current
     var draft by remember(task.id) { mutableStateOf<String?>(null) }
     var editingId by remember(task.id) { mutableStateOf<String?>(null) }
     var saving by remember(task.id) { mutableStateOf(false) }
@@ -252,22 +257,25 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
     Caption("SUBTASKS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
     task.subtasks.forEach { subtask ->
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            HapticIconButton(enabled = !archived, onClick = { vm.toggleSubtaskCompletion(task.id, subtask.id) }) {
+            HapticIconButton(enabled = canEdit, onClick = { vm.toggleSubtaskCompletion(task.id, subtask.id) }) {
                 TaskCheckboxMark(subtask.isDone, Modifier.semantics {
                     contentDescription = if (subtask.isDone) "Reopen ${subtask.title}" else "Complete ${subtask.title}"
                 })
             }
-            Text(subtask.title, Modifier.weight(1f).appHapticClickable(enabled = !archived, onClickLabel = "Edit subtask") {
+            Column(Modifier.weight(1f).appHapticClickable(enabled = canEdit, onClickLabel = "Edit subtask") {
                 editingId = subtask.id
                 draft = subtask.title
-            }.padding(vertical = 12.dp), color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily)
+            }.padding(vertical = 12.dp)) {
+                Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily)
+                subtask.completedAt?.takeIf { subtask.isDone }?.let { BodyCaption(taskDetailTimestamp(it, use24)) }
+            }
         }
     }
-    if (!archived) {
+    if (canEdit) {
         Spacer(Modifier.height(8.dp))
         Command("Add subtask") { editingId = null; draft = "" }
     }
-    draft?.let { name ->
+    draft?.takeIf { canEdit }?.let { name ->
         ThreadAlertDialog(
             onDismissRequest = { if (!saving) draft = null },
             title = { Text(if (editingId == null) "Add subtask" else "Edit subtask") },
@@ -275,7 +283,20 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
                 OutlinedTextField(name, { draft = it }, Modifier.fillMaxWidth(),
                     enabled = !saving, singleLine = true, label = { Text("Subtask name") })
             },
-            dismissButton = { HapticTextButton(onClick = { draft = null }, enabled = !saving) { Text("Cancel") } },
+            dismissButton = {
+                Row {
+                    HapticTextButton(onClick = { draft = null }, enabled = !saving) { Text("Cancel") }
+                    editingId?.let { id ->
+                        HapticTextButton(enabled = !saving, onClick = {
+                            saving = true
+                            vm.deleteSubtask(task.id, id) { saved ->
+                                saving = false
+                                if (saved) draft = null else feedback("Couldn’t delete subtask")
+                            }
+                        }) { Text("Delete", color = RailRed) }
+                    }
+                }
+            },
             confirmButton = {
                 HapticTextButton(enabled = !saving && name.isNotBlank(), onClick = {
                     saving = true

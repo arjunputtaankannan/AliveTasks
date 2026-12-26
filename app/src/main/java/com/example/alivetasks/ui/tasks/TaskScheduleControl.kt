@@ -110,6 +110,8 @@ internal fun ListScheduleButton(
             onDismissRequest = { editing = false },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BodyCaption(if (pickingEnd) "Tap another date to set the end, or save for one day."
+                        else "Tap one date for a day, or two dates for a range.")
                     ScheduleRangeCalendar(month, date, endDate,
                         changeMonth = { month = month.plusMonths(it) }) { picked ->
                         if (!pickingEnd) {

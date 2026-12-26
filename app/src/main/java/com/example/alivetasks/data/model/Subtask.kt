@@ -7,7 +7,8 @@ import java.util.UUID
 data class Subtask(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
-    val isDone: Boolean = false
+    val isDone: Boolean = false,
+    val completedAt: Long? = null
 )
 
 object SubtaskHelper {
@@ -23,7 +24,8 @@ object SubtaskHelper {
                     Subtask(
                         id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
                         title = obj.getString("title"),
-                        isDone = obj.optBoolean("isDone", false)
+                        isDone = obj.optBoolean("isDone", false),
+                        completedAt = obj.optLong("completedAt").takeIf { it > 0 }
                     )
                 )
             }
@@ -41,6 +43,7 @@ object SubtaskHelper {
                 put("id", it.id)
                 put("title", it.title)
                 put("isDone", it.isDone)
+                it.completedAt?.let { timestamp -> put("completedAt", timestamp) }
             }
             array.put(obj)
         }

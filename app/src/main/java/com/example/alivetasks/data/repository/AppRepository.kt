@@ -243,7 +243,7 @@ class AppRepository @Inject constructor(
     suspend fun updateTaskSubtasks(taskId: String, change: (List<Subtask>) -> List<Subtask>) = withContext(Dispatchers.IO) {
         database.withTransaction {
             val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
-            check(task.deletedAt == null)
+            check(task.deletedAt == null && task.status != "Done")
             taskDao.updateTask(task.copy(
                 subtasksJson = SubtaskHelper.toJson(change(task.subtasks)),
                 lastEditedTime = System.currentTimeMillis()

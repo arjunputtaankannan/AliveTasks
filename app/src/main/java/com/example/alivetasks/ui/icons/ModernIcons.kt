@@ -29,6 +29,9 @@ object ModernIcons {
         }.build()
 
     val Filter by lazy { controlIcon("Filter", "M4 6 H20 M7 12 H17 M10 18 H14") }
+    val Description by lazy {
+        controlIcon("Description", "M4 5 H20 M4 10 H17 M4 15 H20 M4 20 H12")
+    }
     val AllPairs by lazy { controlIcon("AllPairs",
         "M7 4 H17 Q21 4 21 8 V15 M6 7 H15 Q18 7 18 10 V17 Q18 20 15 20 H6 Q3 20 3 17 V10 Q3 7 6 7 Z M7 12 H8 M11 12 H14 M7 16 H8 M11 16 H14") }
     val AllPairsFilled by lazy { controlIcon("AllPairsFilled", "M7 4 H17 Q21 4 21 8 V15",

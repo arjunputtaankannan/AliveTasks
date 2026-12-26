@@ -133,7 +133,7 @@ object RecurrenceHelper {
     fun resetSubtasks(subtasksJson: String?): String? {
         if (subtasksJson.isNullOrBlank()) return subtasksJson
         val subtasks = SubtaskHelper.parseJson(subtasksJson)
-        val resetList = subtasks.map { it.copy(isDone = false) }
+        val resetList = subtasks.map { it.copy(isDone = false, completedAt = null) }
         return SubtaskHelper.toJson(resetList)
     }
 }

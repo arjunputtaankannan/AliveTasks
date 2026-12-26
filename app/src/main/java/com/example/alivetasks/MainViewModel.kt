@@ -645,7 +645,12 @@ class MainViewModel @Inject constructor(
     fun toggleSubtaskCompletion(taskId: String, subtaskId: String) {
         saveTask(null) {
             appRepository.updateTaskSubtasks(taskId) { tasks ->
-                tasks.map { if (it.id == subtaskId) it.copy(isDone = !it.isDone) else it }
+                tasks.map {
+                    if (it.id == subtaskId) it.copy(
+                        isDone = !it.isDone,
+                        completedAt = if (it.isDone) null else System.currentTimeMillis()
+                    ) else it
+                }
             }
         }
     }
@@ -678,6 +683,12 @@ class MainViewModel @Inject constructor(
                 subtasksJson = SubtaskHelper.toJson(task.subtasks.map { Subtask(title = it.title) }),
                 emoji = task.emoji
             ).id
+        }
+    }
+
+    fun deleteSubtask(taskId: String, subtaskId: String, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) {
+            appRepository.updateTaskSubtasks(taskId) { tasks -> tasks.filterNot { it.id == subtaskId } }
         }
     }
 
