@@ -37,25 +37,6 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
     focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (destination) {
-        ThreadDestination.LIBRARY -> {
-            item {
-                val showVault = rememberVaultDisplayPreference(ShowVaultInLibrary)
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LibraryBack("← DAY THREAD", back)
-                    Spacer(Modifier.height(8.dp))
-                    Heading("Library")
-                    Spacer(Modifier.height(10.dp))
-                    LibraryCollectionRow("Tasks", tasks.size, ModernIcons.RoundedTasks) { visit("All tasks") }
-                    if (dailyRitualsEnabled) LibraryCollectionRow("Habits", habits.size, HomeAddChoice.HABIT.icon) { visit("Habits") }
-                    LibraryCollectionRow("Projects", projects.size, HomeAddChoice.PROJECT.icon) { visit("Projects") }
-                    LibraryCollectionRow("Notes", notes.notes.size, HomeAddChoice.NOTE.icon) { visit("Notes") }
-                    LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote) { visit("Quotes") }
-                    if (showVault) LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair) { visit("Secret vault") }
-                    LibraryCollectionRow("Settings", null, Icons.Outlined.Settings,
-                        showDivider = false) { visit("Settings") }
-                }
-            }
-        }
         ThreadDestination.SETTINGS -> item { AppSettingsScreen(vm, openLibrary) }
         ThreadDestination.HABITS -> item {
             HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, openLibrary, id.ifEmpty { null })

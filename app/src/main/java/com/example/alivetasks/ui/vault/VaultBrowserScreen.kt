@@ -609,7 +609,6 @@ internal fun VaultBrowser(
             expanded = quickAddExpanded,
             onExpandedChange = { quickAddExpanded = it },
             onQuickAdd = {},
-            onHomeChoice = null,
             showHabits = false,
             searchMatches = { query ->
                 val term = query.trim()

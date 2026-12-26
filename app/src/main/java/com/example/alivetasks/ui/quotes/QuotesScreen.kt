@@ -61,7 +61,7 @@ internal fun QuotesScreen(
         FloatingQuickAdd(
             expanded = quickAddExpanded,
             onExpandedChange = { quickAddExpanded = it },
-            onQuickAdd = {}, onHomeChoice = null, showHabits = false,
+            onQuickAdd = {}, showHabits = false,
             searchMatches = { searchMatches(it) },
             query = query,
             onQueryChange = { query = it },

@@ -143,18 +143,28 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit) {
             CalendarHoursSetting()
         }
         SettingsGroup("Home", ModernIcons.RoundedHome) {
+            val defaultLaunchPage by vm.defaultLaunchTab.collectAsStateWithLifecycle()
+            val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
+            val launchPages = LaunchPage.available(dailyRitualsEnabled)
+            val selectedLaunchPage = LaunchPage.fromPreference(defaultLaunchPage).let {
+                if (it in launchPages) it else LaunchPage.HOME
+            }
+            SettingsChoices(
+                "Default launch page",
+                launchPages.map { it.label },
+                selectedLaunchPage.label
+            ) { label ->
+                launchPages.firstOrNull { it.label == label }?.destination?.routeName?.let(vm::setDefaultLaunchTab)
+            }
             val compactHome by vm.compactHome.collectAsStateWithLifecycle()
             SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
             val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
             SettingsToggle("Auto-scroll to open task", autoScrollOpenTask, vm::updateAutoScrollOpenTask)
-            val floatingNavEnabled by vm.floatingNavEnabled.collectAsStateWithLifecycle()
-            val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
             SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
             if (dailyRitualsEnabled) {
                 val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
                 SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
             }
-            SettingsToggle("Floating navigation", floatingNavEnabled, vm::updateFloatingNav)
         }
         SettingsGroup("Focus and feedback", Icons.Outlined.Tune) {
             val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()

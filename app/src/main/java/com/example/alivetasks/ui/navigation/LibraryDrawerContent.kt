@@ -126,9 +126,11 @@ internal fun LibraryCollectionRow(
     count: Int?,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     showDivider: Boolean = true,
+    enabled: Boolean = true,
     open: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = open)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius))
+        .appHapticClickable(enabled = enabled, onClick = open)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -156,6 +158,7 @@ internal fun LibraryDrawerContent(
     projectCount: Int,
     noteCount: Int,
     showVault: Boolean,
+    interactive: Boolean,
     close: () -> Unit,
     toggle: () -> Unit,
     open: (String) -> Unit
@@ -173,26 +176,26 @@ internal fun LibraryDrawerContent(
                 Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 24.sp,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(HomeControlRadius))
-                        .appHapticClickable(role = Role.Button, onClickLabel = "Close Library", onClick = toggle)
+                        .appHapticClickable(enabled = interactive, role = Role.Button, onClickLabel = "Close Library", onClick = toggle)
                         .padding(top = 8.dp).semantics { heading() })
-                IconButton(onClick = close) {
+                IconButton(onClick = close, enabled = interactive) {
                     Icon(Icons.Outlined.Close, contentDescription = "Close Library", tint = Ink)
                 }
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 16.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = interactive).padding(top = 10.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                LibraryCollectionRow("Home", null, ModernIcons.RoundedHome) { open("Day thread") }
-                LibraryCollectionRow("Tasks", taskCount, ModernIcons.RoundedTasks) { open("All tasks") }
-                if (habitCount != null) LibraryCollectionRow("Habits", habitCount, HomeAddChoice.HABIT.icon) { open("Habits") }
-                LibraryCollectionRow("Projects", projectCount, HomeAddChoice.PROJECT.icon) { open("Projects") }
-                LibraryCollectionRow("Notes", noteCount, HomeAddChoice.NOTE.icon) { open("Notes") }
-                LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote) { open("Quotes") }
+                LibraryCollectionRow("Home", null, ModernIcons.RoundedHome, enabled = interactive) { open("Day thread") }
+                LibraryCollectionRow("Tasks", taskCount, ModernIcons.RoundedTasks, enabled = interactive) { open("All tasks") }
+                if (habitCount != null) LibraryCollectionRow("Habits", habitCount, ModernIcons.RoundedRepeat, enabled = interactive) { open("Habits") }
+                LibraryCollectionRow("Projects", projectCount, ModernIcons.RoundedFolder, enabled = interactive) { open("Projects") }
+                LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedChat, enabled = interactive) { open("Notes") }
+                LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote, enabled = interactive) { open("Quotes") }
                 if (showVault) {
-                    LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair) { open("Secret vault") }
+                    LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair, enabled = interactive) { open("Secret vault") }
                 }
-                LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false) { open("Settings") }
+                LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false, enabled = interactive) { open("Settings") }
             }
         }
     }

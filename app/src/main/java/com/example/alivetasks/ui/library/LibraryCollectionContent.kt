@@ -34,19 +34,13 @@ internal fun CollectionTopControls(
     kind: LibraryCollectionKind, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
     deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean,
-    updateCollapse: (Boolean) -> Unit, floating: Boolean, back: () -> Unit, openLibrary: () -> Unit
+    updateCollapse: (Boolean) -> Unit, openLibrary: () -> Unit
 ) {
-    val sort: @Composable () -> Unit = {
-        CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today,
-            collapse, updateCollapse)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        LibraryTrigger(onClick = openLibrary)
+        Spacer(Modifier.weight(1f))
+        CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today, collapse, updateCollapse)
     }
-    if (floating) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            LibraryTrigger(onClick = openLibrary)
-            Spacer(Modifier.weight(1f))
-            sort()
-        }
-    } else LibraryBack(AppLabels.LIBRARY_BACK, back, trailing = sort)
 }
 
 @OptIn(ExperimentalFoundationApi::class)

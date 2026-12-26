@@ -35,19 +35,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -65,14 +52,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,7 +85,6 @@ internal fun FloatingQuickAdd(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onQuickAdd: (Capture) -> Unit,
-    onHomeChoice: ((HomeAddChoice) -> Unit)?,
     showHabits: Boolean,
     searchMatches: @Composable (String) -> List<ThreadSearchMatch>,
     query: String?,
@@ -229,9 +217,6 @@ internal fun FloatingQuickAdd(
                     icon = Icons.Outlined.Close,
                     onClick = close
                 )
-                onHomeChoice != null -> HomeRadialAdd(
-                    "Open quick add menu", onHomeChoice, anchor, showHabits = showHabits
-                ) { onExpandedChange(true) }
                 else -> SolidPlusButton("Open quick add menu", anchor) { onExpandedChange(true) }
             }
         }
@@ -363,116 +348,6 @@ private fun QuickAddRow(
         }
         if (copy != null) IconButton(onClick = copy) {
             Icon(Icons.Outlined.ContentCopy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))
-        }
-    }
-}
-
-internal enum class HomeAddChoice(val label: String, val x: Float, val y: Float) {
-    HABIT("Habit", -1f, 0f),
-    PROJECT("Project", -0.7071f, -0.7071f),
-    NOTE("Note", 0f, -1f);
-
-    val icon: androidx.compose.ui.graphics.vector.ImageVector
-        get() = when (this) {
-            HABIT -> ModernIcons.RoundedRepeat
-            PROJECT -> ModernIcons.RoundedFolder
-            NOTE -> ModernIcons.RoundedChat
-        }
-}
-
-private val HomeAddRadius = 64.dp
-private val HomeAddTarget = 42.dp
-
-@Composable
-internal fun HomeRadialAdd(
-    label: String, onChoose: (HomeAddChoice) -> Unit,
-    modifier: Modifier = Modifier, showHabits: Boolean = true, onClick: () -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val choices = remember(showHabits) { HomeAddChoice.entries.filter { showHabits || it != HomeAddChoice.HABIT } }
-    var highlighted by remember { mutableStateOf<HomeAddChoice?>(null) }
-    val choose by rememberUpdatedState(onChoose)
-    val tap by rememberUpdatedState(onClick)
-    val haptic = rememberAppHapticFeedback()
-    val glass = LocalHomeGlass.current
-    Box(modifier.size(HomePlusSize)) {
-        Surface(
-            modifier = Modifier.fillMaxSize()
-                .then(if (glass) Modifier.dayHomeGlass(HomePlusCornerRadius, Paper) else Modifier)
-                .semantics {
-                    role = Role.Button
-                    onClick { haptic(); tap(); true }
-                    customActions = choices.map { choice ->
-                        CustomAccessibilityAction("Add ${choice.label.lowercase()}") { choose(choice); true }
-                    }
-                }
-                .pointerInput(choices) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        down.consume()
-                        var ended = false
-                        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                            waitForUpOrCancellation().also { ended = true }
-                        }
-                        if (ended) {
-                            if (up != null) {
-                                up.consume()
-                                haptic()
-                                tap()
-                            }
-                            return@awaitEachGesture
-                        }
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val radius = HomeAddRadius.toPx()
-                        expanded = true
-                        haptic()
-                        try {
-                            while (true) {
-                                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                if (change.isConsumed) break
-                                val target = choices.firstOrNull { choice ->
-                                    (change.position - center - Offset(choice.x * radius, choice.y * radius)).getDistance() <=
-                                        HomeAddTarget.toPx() / 2f
-                                }
-                                change.consume()
-                                if (!change.pressed) {
-                                    target?.let(choose)
-                                    break
-                                }
-                                if (highlighted != target) {
-                                    highlighted = target
-                                    if (target != null) haptic()
-                                }
-                            }
-                        } finally {
-                            expanded = false
-                            highlighted = null
-                        }
-                    }
-                },
-            color = if (glass) Color.Transparent else ActionNavy,
-            shape = RoundedCornerShape(HomePlusCornerRadius)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Add, label, tint = if (glass) Ink else Color.White, modifier = Modifier.size(26.dp))
-            }
-        }
-        if (expanded) choices.forEach { choice ->
-            val selected = choice == highlighted
-            Surface(
-                modifier = Modifier.align(Alignment.Center)
-                    .offset(HomeAddRadius * choice.x, HomeAddRadius * choice.y).size(HomeAddTarget)
-                    .then(if (glass && !selected) Modifier.threadGlassOverlay(13.dp, Paper)
-                        else if (selected) Modifier.builtInGlassButtonFace(13.dp) else Modifier),
-                shape = RoundedCornerShape(13.dp),
-                color = if (selected && glass) glassAwareButtonContainerColor(ActionFill) else overlayContainerColor(ActionFill),
-                shadowElevation = 4.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(choice.icon, "Add ${choice.label.lowercase()}", tint = if (glass && !selected) Ink else ActionLabel,
-                        modifier = Modifier.size(21.dp))
-                }
-            }
         }
     }
 }

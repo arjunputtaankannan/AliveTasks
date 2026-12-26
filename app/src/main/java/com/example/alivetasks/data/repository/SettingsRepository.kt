@@ -33,7 +33,6 @@ class SettingsRepository @Inject constructor(
         internal fun dailyRitualsEnabled(context: Context): Boolean =
             context.getSharedPreferences("alive_tasks_prefs", Context.MODE_PRIVATE).getBoolean(KEY_DAILY_RITUALS, true)
 
-        private const val KEY_FLOATING_NAV = "floating_bottom_navigation"
         private const val KEY_USE_24_HOUR_TIME = "use_24_hour_time"
         private const val KEY_FOCUS_LAYOUT = "focus_layout"
         private const val KEY_ACCENT_COLOR_HEX = "accent_color_hex"
@@ -174,9 +173,6 @@ class SettingsRepository @Inject constructor(
         prefs.edit().putBoolean("collapse_task_groups_by_default", enabled).apply()
         _collapseTaskGroupsByDefault.value = enabled
     }
-
-    private val _floatingNavEnabled = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_NAV, true))
-    val floatingNavEnabled = _floatingNavEnabled.asStateFlow()
 
     private val _use24HourTime = MutableStateFlow(prefs.getBoolean(KEY_USE_24_HOUR_TIME, true))
     val use24HourTime = _use24HourTime.asStateFlow()
@@ -378,11 +374,6 @@ class SettingsRepository @Inject constructor(
         val manager = AppWidgetManager.getInstance(context)
         val ids = com.example.alivetasks.widget.NoteWidgetProvider.widgetIds(context, manager)
         if (ids.isNotEmpty()) manager.notifyAppWidgetViewDataChanged(ids, com.example.alivetasks.R.id.widget_note_list_view)
-    }
-
-    fun updateFloatingNav(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_FLOATING_NAV, enabled).apply()
-        _floatingNavEnabled.value = enabled
     }
 
     fun updateTimeFormat(use24HourTime: Boolean) {

@@ -123,14 +123,33 @@ internal fun AppHost(
     val selectedEssential = dayContent.essentialId
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
-    var routes by rememberSaveable(stateSaver = ThreadRouteStack.Saver) {
-        mutableStateOf(
-            if (externalAction == com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT) {
-                ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.SECRET_VAULT))
-            } else ThreadRouteStack.home()
+    val launchPage = LaunchPage.fromPreference(mainViewModel.defaultLaunchTab.value)
+    val launchDestination = when {
+        externalAction == com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT ->
+            ThreadDestination.SECRET_VAULT
+        externalAction != null || incomingShare != null -> ThreadDestination.HOME
+        launchPage == LaunchPage.HABITS && !dailyRitualsEnabled -> ThreadDestination.HOME
+        else -> launchPage.destination
+    }
+    val launchStack = remember(launchDestination) {
+        if (launchDestination == ThreadDestination.HOME) ThreadRouteStack.home()
+        else ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(launchDestination))
+    }
+    val launchStackKey = remember { "${launchPage.name}:${launchDestination.routeName}" }
+    val launchStackSaver = remember(launchStackKey, launchStack) {
+        listSaver<ThreadRouteStack, String>(
+            save = { stack -> listOf(launchStackKey) + stack.entries.map { it.encoded } },
+            restore = { saved ->
+                if (saved.firstOrNull() != launchStackKey) launchStack
+                else saved.drop(1).map(ThreadRoute::parse).takeIf { it.isNotEmpty() }
+                    ?.let { ThreadRouteStack.of(*it.toTypedArray()) } ?: launchStack
+            }
         )
     }
-    var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
+    var routes by rememberSaveable(stateSaver = launchStackSaver) {
+        mutableStateOf(launchStack)
+    }
+    var libraryPanelOpen by remember { mutableStateOf(false) }
     var libraryTapCount by remember { mutableIntStateOf(0) }
     var lastLibraryTap by remember { mutableLongStateOf(0L) }
     val route = routes.current
@@ -309,22 +328,12 @@ internal fun AppHost(
             onIncomingShareHandled()
         }
     }
-    val openQuickCapture: () -> Unit = {
-        taskTray = "Create task"
-    }
-    val chooseHomeAdd: (HomeAddChoice) -> Unit = { choice ->
-        when (choice) {
-            HomeAddChoice.HABIT -> addingHabit = dailyRitualsEnabled
-            HomeAddChoice.PROJECT -> visit("Create project")
-            HomeAddChoice.NOTE -> visit("Create note")
-        }
-    }
     val quickAdd: (Capture) -> Unit = { action ->
         when (action) {
-            Capture.TASK -> openQuickCapture()
-            Capture.NOTE -> chooseHomeAdd(HomeAddChoice.NOTE)
-            Capture.PROJECT -> chooseHomeAdd(HomeAddChoice.PROJECT)
-            Capture.HABIT -> chooseHomeAdd(HomeAddChoice.HABIT)
+            Capture.TASK -> taskTray = "Create task"
+            Capture.NOTE -> visit("Create note")
+            Capture.PROJECT -> visit("Create project")
+            Capture.HABIT -> addingHabit = dailyRitualsEnabled
         }
     }
     BackHandler((routes.size > 1 || collectionSelection.active), back)
@@ -540,21 +549,12 @@ internal fun AppHost(
     ThreadTheme(feedback = showFeedback) {
         ThemedDatePickerHost {
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
-        val floatingNavEnabled by mainViewModel.floatingNavEnabled.collectAsStateWithLifecycle()
-        val hasNavigationMenu = floatingNavEnabled && isFloatingNavRoute(kind)
+        val hasNavigationMenu = isFloatingNavRoute(kind)
         val showNavigationMenu = hasNavigationMenu && !collectionSelection.active && !libraryPanelOpen &&
             drag.active == null && !quickCapture && creationTray == null && !addingHabit && !shortcutQuickAdd
         LaunchedEffect(showNavigationMenu) {
             if (!showNavigationMenu) navigationExpanded = false
         }
-        val bottomAction = if (collectionSelection.active) null else when (destination) {
-            ThreadDestination.TASKS -> "Add task"
-            ThreadDestination.PROJECTS -> "Add project"
-            ThreadDestination.NOTES -> "Add note"
-            ThreadDestination.HABITS -> "Add habit"
-            else -> null
-        }
-        val showCaptureButton = destination == ThreadDestination.HOME
         val feedback = feedbackHost.currentSnackbarData
         val undoShowing = feedback?.visuals?.actionLabel == "Undo"
         val feedbackAboveControls = feedback != null && !undoShowing
@@ -576,7 +576,23 @@ internal fun AppHost(
                 unlockVaultSearch = { unlockingHomeSearch = true }
             )
         }
-        LibraryDrawerLayout(
+        if (destination == ThreadDestination.LIBRARY) {
+            state.SaveableStateProvider(screen) {
+                LibraryScreen(
+                    taskCount = tasks.size,
+                    habitCount = habits.size.takeIf { dailyRitualsEnabled },
+                    projectCount = projects.size + archived.size,
+                    noteCount = notes.notes.size,
+                    showVault = showVaultInLibrary,
+                    back = back,
+                    open = visit
+                ) {
+                    Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
+                        HomeWallpaper(image, glassTheme)
+                    }
+                }
+            }
+        } else LibraryDrawerLayout(
             open = libraryPanelOpen && (isFloatingNavRoute(kind) ||
                 destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS ||
                 destination == ThreadDestination.QUOTES),
@@ -589,6 +605,7 @@ internal fun AppHost(
                     projectCount = projects.size + archived.size,
                     noteCount = notes.notes.size,
                     showVault = showVaultInLibrary,
+                    interactive = libraryPanelOpen,
                     close = close,
                     toggle = toggleLibrary,
                     open = { destination ->
@@ -650,14 +667,10 @@ internal fun AppHost(
                     scroll.layoutInfo.visibleItemsInfo.any { it.key == "collection-controls" && it.offset <= 0 }
                 }
             }
-            val tabsSpace = 0.dp
-            val pageBottomPadding = tabsSpace + when {
+            val pageBottomPadding = when {
                 collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
                 hasNavigationMenu && feedbackAboveControls -> 160.dp
-                !hasNavigationMenu && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
-                hasNavigationMenu || bottomAction != null -> 96.dp
-                showCaptureButton && feedbackAboveControls -> 172.dp
-                showCaptureButton -> 100.dp
+                hasNavigationMenu -> 96.dp
                 feedbackAboveControls -> 80.dp
                 else -> 14.dp
             }
@@ -874,7 +887,7 @@ internal fun AppHost(
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
                             CollectionTopControls(LibraryCollectionKind.fromRoute(kind), filters, tasks, deletedTasks, projects + archived,
                                 notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel::updateCollapseTaskGroupsByDefault,
-                                hasNavigationMenu, back, openLibrary = toggleLibrary)
+                                openLibrary = toggleLibrary)
                         }
                     }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
@@ -1040,36 +1053,6 @@ internal fun AppHost(
                     }
                 }
                 }
-                if (!hasNavigationMenu && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && !libraryPanelOpen && drag.active == null) {
-                    ThreadGlassPanel(
-                        16.dp,
-                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 21.dp, bottom = tabsSpace + 80.dp),
-                        horizontalEdgeHighlights = true
-                    ) {
-                        ThreadIconCompact("Search ${collectionSearchScope.label}", Icons.Outlined.Search) {
-                            visit("Search/${collectionSearchScope.name}")
-                        }
-                    }
-                }
-                if (!hasNavigationMenu && bottomAction != null) {
-                    SolidPlusButton(bottomAction,
-                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                            .padding(end = 18.dp, bottom = tabsSpace + 18.dp)) {
-                        when (destination) {
-                            ThreadDestination.TASKS -> taskTray = "Create task"
-                            ThreadDestination.PROJECTS -> visit("Create project")
-                            ThreadDestination.NOTES -> visit("Create note")
-                            ThreadDestination.HABITS -> addingHabit = dailyRitualsEnabled
-                            else -> Unit
-                        }
-                    }
-                }
-                if (!hasNavigationMenu && showCaptureButton && !libraryPanelOpen && drag.active == null) {
-                    HomeRadialAdd("Quick capture", chooseHomeAdd, showHabits = dailyRitualsEnabled,
-                        modifier = Modifier.align(Alignment.BottomEnd).quickAddInsets(),
-                        onClick = openQuickCapture)
-                }
                 val showAllDayDragCard = timelineMode && drag.active?.let { task ->
                     task.id in drag.anytime && drag.timelineMinute(
                         drag.point, taskDuration(task, plan.estimate(task.id)).coerceAtLeast(MinTaskDuration)
@@ -1087,7 +1070,6 @@ internal fun AppHost(
                     .padding(bottom = when {
                         undoShowing -> 20.dp
                         showNavigationMenu -> 86.dp
-                        !hasNavigationMenu && (bottomAction != null || showCaptureButton) -> 140.dp
                         else -> 24.dp
                     })
             )
@@ -1101,7 +1083,6 @@ internal fun AppHost(
                     if (!it) unlockingHomeSearch = false
                 },
                 onQuickAdd = quickAdd,
-                onHomeChoice = chooseHomeAdd.takeIf { destination == ThreadDestination.HOME },
                 showHabits = dailyRitualsEnabled,
                 captureOnly = when (destination) {
                     ThreadDestination.TASKS -> Capture.TASK

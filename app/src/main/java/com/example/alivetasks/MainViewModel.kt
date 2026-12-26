@@ -279,7 +279,6 @@ class MainViewModel @Inject constructor(
     val dailyRitualsEnabled = settingsRepository.dailyRitualsEnabled
     val collapseTaskGroupsByDefault = settingsRepository.collapseTaskGroupsByDefault
     fun updateCollapseTaskGroupsByDefault(enabled: Boolean) = settingsRepository.updateCollapseTaskGroupsByDefault(enabled)
-    val floatingNavEnabled = settingsRepository.floatingNavEnabled
     val use24HourTime = settingsRepository.use24HourTime
 
     val focusLayoutPreference: StateFlow<String> = settingsRepository.focusLayoutPreferenceFlow
@@ -937,7 +936,6 @@ class MainViewModel @Inject constructor(
     }
 
     fun updateDailyRituals(enabled: Boolean) = settingsRepository.updateDailyRituals(enabled)
-    fun updateFloatingNav(enabled: Boolean) = settingsRepository.updateFloatingNav(enabled)
 
     fun updateTimeFormat(use24HourTime: Boolean) = settingsRepository.updateTimeFormat(use24HourTime)
 

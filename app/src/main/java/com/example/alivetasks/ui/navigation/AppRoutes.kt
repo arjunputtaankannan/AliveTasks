@@ -16,6 +16,29 @@ internal enum class ThreadDestination(val routeName: String) {
     TIME_BUDGET("Time budget")
 }
 
+internal enum class LaunchPage(val label: String, val destination: ThreadDestination) {
+    HOME("Home", ThreadDestination.HOME),
+    LIBRARY("Library", ThreadDestination.LIBRARY),
+    TASKS("Tasks", ThreadDestination.TASKS),
+    PROJECTS("Projects", ThreadDestination.PROJECTS),
+    NOTES("Notes", ThreadDestination.NOTES),
+    HABITS("Habits", ThreadDestination.HABITS),
+    QUOTES("Quotes", ThreadDestination.QUOTES),
+    SECRETS("Alive Secrets", ThreadDestination.SECRET_VAULT);
+
+    companion object {
+        fun fromPreference(value: String): LaunchPage = when {
+            value.equals("todos", ignoreCase = true) -> TASKS
+            else -> entries.firstOrNull {
+                it.destination.routeName.equals(value, ignoreCase = true) || it.label.equals(value, ignoreCase = true)
+            } ?: HOME
+        }
+
+        fun available(dailyRitualsEnabled: Boolean): List<LaunchPage> =
+            entries.filter { dailyRitualsEnabled || it != HABITS }
+    }
+}
+
 internal data class ThreadRoute(
     val destination: ThreadDestination?,
     val argument: String? = null,
