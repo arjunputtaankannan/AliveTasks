@@ -18,7 +18,6 @@ import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.*
-import com.example.alivetasks.util.parseLocalDateOrNull
 
 internal fun LazyListScope.ProjectsScreen(
     state: LibraryCollectionState,
@@ -30,7 +29,7 @@ internal fun LazyListScope.ProjectsScreen(
     val collapseTaskGroupsByDefault = state.collapseTaskGroupsByDefault
     val matches = projects.filter { entry ->
         (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
-            (filters.date.isEmpty() || entry.project.endDate == filters.date) &&
+            filters.matchesDate(entry.project.endDate) &&
             (filters.taskPriority == null || entry.project.priority.equals(filters.taskPriority, ignoreCase = true))
     }
 
@@ -44,7 +43,7 @@ internal fun LazyListScope.ProjectsScreen(
     val filterLabels = buildList {
         if (filters.selection != "All") add(filters.selection)
         filters.taskPriority?.let { add(it) }
-        if (filters.date.isNotEmpty()) add(filters.date.parseLocalDateOrNull()?.format(CollectionGroupDateFormat) ?: filters.date)
+        filters.dateLabel()?.let(::add)
     }
     collectionPageControls(state, matches.size, filterLabels,
         available = { matches.mapTo(mutableSetOf()) { it.project.id } },

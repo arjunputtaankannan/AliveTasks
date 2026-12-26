@@ -11,52 +11,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.WeekFields
 
 @Composable
 internal fun HabitHistoryScreen(
-    habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit, openLibrary: () -> Unit,
-    initialHabitId: String?, archivedView: Boolean
+    habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
+    initialHabitId: String?, archivedView: Boolean, weekOffset: Long
 ) {
-    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
     var selectedHabitId by rememberSaveable(initialHabitId) { mutableStateOf(initialHabitId) }
     var selectedDate by rememberSaveable(initialHabitId) { mutableStateOf(today.toString()) }
-    val openDatePicker = LocalThemedDatePicker.current
-    val monday = today.minusDays(today.dayOfWeek.value - 1L).plusWeeks(weekOffset.toLong())
-    val sunday = monday.plusDays(6)
+    val monday = today.habitWeekStart().plusWeeks(weekOffset)
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
 
-    LibraryTrigger(onClick = openLibrary)
     DayThreadHeading("Habits")
+    val sunday = monday.plusDays(6)
+    val week = monday.get(WeekFields.ISO.weekOfWeekBasedYear())
+    val shortFormat = DateTimeFormatter.ofPattern("MMM d")
+    val fullFormat = DateTimeFormatter.ofPattern("MMM d, yyyy")
+    val start = monday.format(if (monday.year == sunday.year) shortFormat else fullFormat)
+    BodyCaption("Week $week · $start – ${sunday.format(fullFormat)}")
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }
-        Text("${monday.dayOfMonth}–${sunday.dayOfMonth} ${sunday.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${sunday.year}  ⌄",
-            Modifier.weight(1f).appHapticClickable { openDatePicker(monday) { picked ->
-                weekOffset = java.time.temporal.ChronoUnit.WEEKS.between(today.minusDays(today.dayOfWeek.value - 1L), picked.minusDays(picked.dayOfWeek.value - 1L)).toInt()
-            } }, color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
-        HapticIconButton(onClick = { if (weekOffset < 0) weekOffset++ }) {
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Next week", tint = if (weekOffset < 0) Muted else Tile)
-        }
-    }
-    Spacer(Modifier.height(8.dp))
+    val weekdayFormat = DateTimeFormatter.ofPattern("EEE")
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         (0L..6L).forEach { dayIndex ->
             val date = monday.plusDays(dayIndex)
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${date.dayOfWeek.name.take(1)} ${date.dayOfMonth}", color = if (date == today) Accent else Muted,
-                    fontFamily = PlexMonoFamily, fontSize = 8.sp, maxLines = 1)
+                val tint = if (date == today) Accent else Muted
+                Text(date.format(weekdayFormat), color = tint,
+                    fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+                Text(date.dayOfMonth.toString(), color = tint,
+                    fontFamily = PlexMonoFamily, fontSize = 12.sp, maxLines = 1)
             }
         }
     }

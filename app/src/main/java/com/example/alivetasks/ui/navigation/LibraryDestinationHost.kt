@@ -33,12 +33,12 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, openLibrary: () -> Unit,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
-    archivedHabits: Boolean, pinnedBackground: @Composable () -> Modifier,
+    archivedHabits: Boolean, habitWeekOffset: Long, pinnedBackground: @Composable () -> Modifier,
     focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (destination) {
         ThreadDestination.HABITS -> item {
-            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, openLibrary, id.ifEmpty { null }, archivedHabits)
+            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, id.ifEmpty { null }, archivedHabits, habitWeekOffset)
         }
         ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> {
             val collectionState = LibraryCollectionState(

@@ -207,9 +207,15 @@ internal fun AppHost(
     var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
-    val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
-    val projectFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
-    val noteFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+    val taskFilters = rememberSaveable(saver = CollectionFilter.saver) {
+        CollectionFilter.savedView(context, LibraryCollectionKind.Tasks)
+    }
+    val projectFilters = rememberSaveable(saver = CollectionFilter.saver) {
+        CollectionFilter.savedView(context, LibraryCollectionKind.Projects)
+    }
+    val noteFilters = rememberSaveable(saver = CollectionFilter.saver) {
+        CollectionFilter.savedView(context, LibraryCollectionKind.Notes)
+    }
     val isCollection = destination in setOf(ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES)
     val collectionSelection = remember(screen) { CollectionSelection() }
     val visit: (String) -> Unit = { destination ->
@@ -657,6 +663,7 @@ internal fun AppHost(
             var archivedHabits by rememberSaveable {
                 mutableStateOf(allHabits.any { it.id == id && it.archivedAt != null })
             }
+            var habitWeekOffset by rememberSaveable { mutableLongStateOf(0L) }
             val selectedView = if (isCollection) filters.selection else if (archivedHabits) "archived" else "active"
             val scroll = when {
                 destination == ThreadDestination.HOME -> dayState
@@ -830,6 +837,12 @@ internal fun AppHost(
                 destination == ThreadDestination.HOME -> Modifier.dayThreadSwipes { step ->
                     selectedDayText = selectedDay.plusDays(step).toString()
                 }
+                destination == ThreadDestination.HABITS && !navigationExpanded -> Modifier.dayThreadSwipes { step ->
+                    val nextWeek = today.habitWeekStart().plusWeeks(habitWeekOffset + step)
+                    if (nextWeek.get(java.time.temporal.WeekFields.ISO.weekBasedYear()) in 1..9999) {
+                        habitWeekOffset += step
+                    }
+                }
                 canSwitchView -> Modifier.viewTabSwipes(viewTabs, selectedView, selectView)
                 else -> Modifier
             }
@@ -904,8 +917,20 @@ internal fun AppHost(
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
                             CollectionTopControls(LibraryCollectionKind.fromRoute(kind), filters, tasks, deletedTasks, projects + archived,
-                                notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel::updateCollapseTaskGroupsByDefault,
+                                notes.notes, LocalDate.now(), collapseTaskGroupsByDefault,
                                 openLibrary = toggleLibrary)
+                        }
+                    }
+                    if (destination == ThreadDestination.HABITS) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            LibraryTrigger(onClick = toggleLibrary)
+                            HabitWeekFilter(today, habitWeekOffset, allHabits, archivedHabits, plan) {
+                                habitWeekOffset = it
+                            }
                         }
                     }
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
@@ -1063,6 +1088,7 @@ internal fun AppHost(
                             openLibrary = toggleLibrary,
                             collectionSelection = collectionSelection, applySelection = applySelection,
                             archivedHabits = archivedHabits,
+                            habitWeekOffset = habitWeekOffset,
                             pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
                             focusedMinutes = { timer.focusedMinutes(it, now) })
                     }

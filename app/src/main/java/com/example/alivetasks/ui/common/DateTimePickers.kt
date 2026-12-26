@@ -32,10 +32,15 @@ private data class DatePickerRequest(
     val initialDate: LocalDate,
     val onPicked: (LocalDate) -> Unit,
     val markedDays: Set<LocalDate> = emptySet(),
-    val jumpToToday: Boolean = false
+    val jumpToToday: Boolean = false,
+    val initialEndDate: LocalDate? = null,
+    val onRangePicked: ((LocalDate, LocalDate) -> Unit)? = null
 )
 
 internal val LocalThemedDatePicker = staticCompositionLocalOf<(LocalDate, (LocalDate) -> Unit) -> Unit> { { _, _ -> } }
+
+internal val LocalDateRangePicker =
+    staticCompositionLocalOf<(LocalDate, LocalDate?, (LocalDate, LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
 
 internal val LocalMarkedDatePicker =
     staticCompositionLocalOf<(LocalDate, Set<LocalDate>, (LocalDate) -> Unit) -> Unit> { { _, _, _ -> } }
@@ -85,17 +90,39 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
             request = DatePickerRequest(date, onPicked, markedDays, jumpToToday = true)
         }
     }
+    val openRangePicker = remember {
+        { initialStart: LocalDate, initialEnd: LocalDate?, onPicked: (LocalDate, LocalDate) -> Unit ->
+            request = DatePickerRequest(initialStart, {}, initialEndDate = initialEnd, onRangePicked = onPicked)
+        }
+    }
     CompositionLocalProvider(
         LocalThemedDatePicker provides openPicker,
+        LocalDateRangePicker provides openRangePicker,
         LocalMarkedDatePicker provides openMarkedPicker,
         content = content
     )
     request?.let { active ->
-        key(active.initialDate) {
+        key(active) {
             var selectedDate by remember(active.initialDate) { mutableStateOf(active.initialDate) }
+            var endDate by remember { mutableStateOf(active.initialEndDate) }
+            var awaitingEnd by remember { mutableStateOf(false) }
+            val rangeEnabled = active.onRangePicked != null
+            val rangeStart = minOf(selectedDate, endDate ?: selectedDate)
+            val rangeEnd = maxOf(selectedDate, endDate ?: selectedDate)
             var visibleMonth by remember(active.initialDate) { mutableStateOf(YearMonth.from(active.initialDate)) }
             var dateEntry by remember(active.initialDate) {
                 mutableStateOf(active.initialDate.format(DateTimeFormatter.ofPattern("ddMMuuuu")))
+            }
+            fun pickDay(date: LocalDate) {
+                if (rangeEnabled && awaitingEnd) {
+                    endDate = date
+                    awaitingEnd = false
+                } else {
+                    selectedDate = date
+                    endDate = null
+                    awaitingEnd = rangeEnabled
+                }
+                dateEntry = selectedDate.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
             }
             val formattedDateEntry = remember(dateEntry) { formatDateDigits(dateEntry) }
             val parsedEntry = remember(formattedDateEntry) { parseDateEntry(formattedDateEntry) }
@@ -111,12 +138,21 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                 ) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
-                            Text("SELECT DATE", color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                            Text(if (rangeEnabled) "SELECT DATE RANGE" else "SELECT DATE",
+                                color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                             Spacer(Modifier.height(8.dp))
                             Text(
-                                selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
+                                if (rangeStart != rangeEnd) "${shortDate(rangeStart.toString())} – ${shortDate(rangeEnd.toString())}"
+                                else selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
                                 color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, maxLines = 1
                             )
+                            if (rangeEnabled) {
+                                Text(
+                                    if (awaitingEnd) "Choose an end date or tap Done for one day."
+                                    else "Choose one day or tap two dates for a range.",
+                                    color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
                             Column(
                                 Modifier.fillMaxWidth().calendarSwipes { vertical, step ->
@@ -145,13 +181,17 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     }
                                 }
                                 CalendarMonthGrid(visibleMonth, weekSpacing = 4.dp) { date ->
-                                    val isSelected = date == selectedDate
+                                    val isSelected = date == rangeStart || date == rangeEnd
+                                    val inRange = date != null && date > rangeStart && date < rangeEnd
                                     Box(
                                         Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                            .background(if (isSelected) ActionFill else Color.Transparent)
+                                            .background(when {
+                                                isSelected -> ActionFill
+                                                inRange -> ActionFill.copy(alpha = .18f)
+                                                else -> Color.Transparent
+                                            })
                                             .then(if (date != null) Modifier.appHapticClickable {
-                                                selectedDate = date
-                                                dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
+                                                pickDay(date)
                                             } else Modifier),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -178,6 +218,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     dateEntry = digits
                                     parseDateEntry(formatDateDigits(digits))?.let { enteredDate ->
                                         selectedDate = enteredDate
+                                        endDate = null
+                                        awaitingEnd = rangeEnabled
                                         visibleMonth = YearMonth.from(enteredDate)
                                     }
                                 },
@@ -233,9 +275,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                                         request = null
                                                         active.onPicked(today)
                                                     } else {
-                                                        selectedDate = date
+                                                        pickDay(date)
                                                         visibleMonth = YearMonth.from(date)
-                                                        dateEntry = date.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
                                                     }
                                                 },
                                             contentAlignment = Alignment.Center
@@ -262,7 +303,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             }
                             HapticTextButton(enabled = canConfirm, onClick = {
                                 request = null
-                                active.onPicked(parsedEntry ?: selectedDate)
+                                if (active.onRangePicked != null) active.onRangePicked(rangeStart, rangeEnd)
+                                else active.onPicked(parsedEntry ?: selectedDate)
                             }) { Text("DONE", color = if (canConfirm) Accent else Muted.copy(alpha = .55f), fontFamily = PlexMonoFamily) }
                         }
                     }

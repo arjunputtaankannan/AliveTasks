@@ -124,7 +124,6 @@ internal fun SecretVaultScreen(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    val browse = remember { VaultBrowseState() }
     var pendingCreation by remember(initialCreation) { mutableStateOf(initialCreation) }
     var copyFeedback by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var passwordOnReturn by remember { mutableStateOf<String?>(null) }
@@ -153,6 +152,7 @@ internal fun SecretVaultScreen(
     var showProgress by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val display = remember { appContext.getSharedPreferences("vault_display", Context.MODE_PRIVATE) }
+    val browse = remember(display) { VaultBrowseState(display) }
     var showValues by remember { mutableStateOf(display.getBoolean("show_values", true)) }
     var editing by remember { mutableStateOf(false) }
     var secondsLeft by remember { mutableIntStateOf(0) }

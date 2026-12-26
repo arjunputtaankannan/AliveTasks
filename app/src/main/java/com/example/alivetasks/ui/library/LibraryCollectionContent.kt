@@ -34,13 +34,12 @@ import java.time.format.DateTimeFormatter
 internal fun CollectionTopControls(
     kind: LibraryCollectionKind, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
     deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
-    notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean,
-    updateCollapse: (Boolean) -> Unit, openLibrary: () -> Unit
+    notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean, openLibrary: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         LibraryTrigger(onClick = openLibrary)
         Spacer(Modifier.weight(1f))
-        CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today, collapse, updateCollapse)
+        CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, today, collapse)
     }
 }
 
@@ -58,7 +57,11 @@ internal fun LazyListScope.collectionPageControls(
                 .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            CollectionFilterSummary(showing, filterLabels)
+            val clearDate: (() -> Unit)? =
+                if (state.filters.date.isNotEmpty() && state.filters.selection != "Inbox") {
+                    { state.filters.setDates(null) }
+                } else null
+            CollectionFilterSummary(showing, filterLabels, clearDate)
         }
     }
     if (state.selection.active) stickyHeader(key = "collection-selection") {
@@ -77,7 +80,7 @@ internal fun LazyListScope.collectionSectionExpanded(
     val title = section.title ?: return true
     val key = filters.taskGroup to section.id
     val overridden = key in filters.taskGroupExpansionOverrides
-    val expanded = (filters.taskGroup == TaskGroup.None || !collapseByDefault) != overridden
+    val expanded = (filters.taskGroup == TaskGroup.None || !(filters.collapseGroups ?: collapseByDefault)) != overridden
     item(key = "library-$kind-section-${key.first}-${key.second}", contentType = "library-section") {
         TaskGroupHeader(title, section.entries.size, expanded) {
             filters.taskGroupExpansionOverrides = if (overridden) filters.taskGroupExpansionOverrides - key

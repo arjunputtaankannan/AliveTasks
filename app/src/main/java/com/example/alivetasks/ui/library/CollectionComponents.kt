@@ -8,6 +8,7 @@ import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +54,7 @@ private fun CollectionOverviewMetric(label: String, count: Int) {
 
 /** Shows active filters and the matching row count directly under collection tabs. */
 @Composable
-internal fun CollectionFilterSummary(shown: Int, labels: List<String>) {
+internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clearDate: (() -> Unit)? = null) {
     if (labels.isEmpty()) return
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
@@ -63,7 +64,13 @@ internal fun CollectionFilterSummary(shown: Int, labels: List<String>) {
         Icon(Icons.Outlined.FilterList, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
         Text(
             "$shown shown · ${labels.joinToString(" · ")}",
+            modifier = Modifier.weight(1f, fill = false),
             color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
         )
+        if (clearDate != null) {
+            HapticIconButton(onClick = clearDate, modifier = Modifier.size(44.dp)) {
+                Icon(Icons.Outlined.Close, "Clear date filter", tint = Muted, modifier = Modifier.size(16.dp))
+            }
+        }
     }
 }

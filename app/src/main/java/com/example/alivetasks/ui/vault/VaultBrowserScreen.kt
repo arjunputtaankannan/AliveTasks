@@ -15,6 +15,8 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.launch
@@ -107,6 +109,9 @@ private enum class VaultView(val label: String) {
 private enum class VaultMenu { SETTINGS, GROUPS, MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
+private val vaultSorts = listOf("Default", "Title A–Z", "Title Z–A", "Newest first")
+private val vaultGroups = listOf("None", "Group name", "Pair icon", "First letter of title")
+private const val SavedVaultView = "saved_sort_filter_view"
 
 internal data class ViewOptions(val order: Int = 0, val filter: Int = 0, val group: Int = 0, val collapsed: Boolean = false,
     val column: VaultColumn? = null
@@ -125,8 +130,51 @@ internal data class ViewOptions(val order: Int = 0, val filter: Int = 0, val gro
     }
 }
 
-internal class VaultBrowseState {
-    val options = mutableStateOf(ViewOptions())
+private data class SavedVaultBrowseView(val options: ViewOptions, val groupId: String)
+
+private fun encodeVaultView(options: ViewOptions, groupId: String): String {
+    val saved = JSONObject()
+        .put("order", options.order)
+        .put("filter", options.filter)
+        .put("group", options.group)
+        .put("collapsed", options.collapsed)
+        .put("tab", groupId)
+    options.column?.let { column ->
+        saved.put("column", JSONObject()
+            .put("label", column.label)
+            .put("type", column.type?.name.orEmpty())
+            .put("index", column.index)
+            .put("width", column.width.value.toDouble()))
+    }
+    return saved.toString()
+}
+
+private fun decodeVaultView(value: String): SavedVaultBrowseView? {
+    val savedView = runCatching { JSONObject(value) }.getOrNull() ?: return null
+    val savedColumn = savedView.optJSONObject("column")?.let { column ->
+        val label = column.optString("label")
+        val typeName = column.optString("type")
+        val type = FieldType.entries.firstOrNull { it.name == typeName }
+        if (label.isBlank() || (typeName.isNotEmpty() && type == null)) null
+        else VaultColumn(label, type, column.optInt("index"), column.optDouble("width", 0.0).toFloat().dp)
+    }
+    return SavedVaultBrowseView(
+        ViewOptions(
+            order = savedView.optInt("order").takeIf { it in vaultSorts.indices } ?: 0,
+            filter = savedView.optInt("filter").takeIf { it in filters.indices } ?: 0,
+            group = savedView.optInt("group").takeIf { it in vaultGroups.indices } ?: 0,
+            collapsed = savedView.optBoolean("collapsed"),
+            column = savedColumn
+        ),
+        savedView.optString("tab", allView.id)
+    )
+}
+
+internal class VaultBrowseState(prefs: SharedPreferences) {
+    val savedViews = SavedViewSlots(prefs, SavedVaultView)
+    private val savedView = savedViews.entries.values.firstNotNullOfOrNull { decodeVaultView(it.value) }
+    val options = mutableStateOf(savedView?.options ?: ViewOptions())
+    val savedGroupId = savedView?.groupId
     val expanded = mutableStateOf<String?>(null)
     val bin = mutableStateOf(false)
     val list = androidx.compose.foundation.lazy.LazyListState()
@@ -175,12 +223,16 @@ internal fun VaultBrowser(
         val tabs = (listOf(allView) + data.groups + ungroupedView).associateBy { it.id }
         (data.tabOrder + tabs.keys).distinct().mapNotNull { tabs[it] }
     }
-    val defaultGroup = if (data.groups.isEmpty() || options.group == 1) null else groupTabs.first().selectionId
+    val defaultGroup = when {
+        browse.savedGroupId != null -> groupTabs.firstOrNull { it.id == browse.savedGroupId }?.selectionId
+        options.group == 1 || data.groups.isEmpty() -> null
+        else -> groupTabs.first().selectionId
+    }
     var group by (browse.group ?: mutableStateOf(defaultGroup).also { browse.group = it })
     var folds by remember(group, options, bin) { mutableStateOf(emptySet<String>()) }
     val deleted = data.pairs.count { it.deletedAt != 0L }
     fun select(id: String?) {
-        group = if (options.group == 1) null else id
+        group = id
         searchQuery = null
         quickAddExpanded = false
         expanded = null
@@ -322,14 +374,26 @@ internal fun VaultBrowser(
             if (!editing && !bin) {
                 Box {
                     CollectionSortButton { menu = VaultMenu.SORT }
-                    if (menu == VaultMenu.SORT) SortPopup(options, activity, { menu = null }) {
-                        val changedGroupScope = (options.group == 1) != (it.group == 1)
-                        options = it
-                        if (changedGroupScope) {
-                            group = if (it.group == 1 || data.groups.isEmpty()) null else groupTabs.first().selectionId
+                    if (menu == VaultMenu.SORT) {
+                        SortPopup(
+                            options, activity, { menu = null }, slots = browse.savedViews,
+                            groupChoices = groupTabs, selectedGroupId = group, selectGroup = ::select,
+                            save = { name -> browse.savedViews.add(name, encodeVaultView(options, group ?: allView.id)) },
+                            load = { value ->
+                                decodeVaultView(value)?.let { saved ->
+                                    options = saved.options
+                                    select(groupTabs.firstOrNull { it.id == saved.groupId }?.selectionId)
+                                }
+                            },
+                            clear = {
+                                options = ViewOptions()
+                                select(if (data.groups.isEmpty()) null else groupTabs.first().selectionId)
+                            }
+                        ) {
+                            options = it
+                            swiped = null
+                            expanded = null
                         }
-                        swiped = null
-                        expanded = null
                     }
                 }
                 Box {
@@ -522,7 +586,7 @@ internal fun VaultBrowser(
                         if (shown.isEmpty()) item {
                             BodyCaption(when {
                                 bin -> "Your recycle bin is empty."
-                                options.filter != 0 -> "No matches. Try another filter."
+                                options.filter != 0 || group != null -> "No matches. Try another filter."
                                 else -> "Tap + to add your first pair."
                             })
                         }
@@ -727,30 +791,67 @@ internal fun VaultSwitch(label: String, checked: Boolean, icon: ImageVector? = n
 }
 
 @Composable
-private fun SortPopup(options: ViewOptions, activity: () -> Unit, dismiss: () -> Unit, apply: (ViewOptions) -> Unit) {
+private fun SortPopup(
+    options: ViewOptions, activity: () -> Unit, dismiss: () -> Unit, slots: SavedViewSlots,
+    groupChoices: List<SecretGroup>, selectedGroupId: String?, selectGroup: (String?) -> Unit,
+    save: (String) -> Unit, load: (String) -> Unit, clear: () -> Unit, apply: (ViewOptions) -> Unit
+) {
     var page by remember { mutableStateOf("View") }
-    val sorts = listOf("Default", "Title A–Z", "Title Z–A", "Newest first")
-    val groups = listOf("None", "Group name", "Pair icon", "First letter of title")
     ThreadDropdownMenu(true, dismiss, Paper, 16.dp, modifier = Modifier.width(244.dp).vaultInteraction(activity)) {
         if (page == "View") {
             TasksMenuHeading("Sort")
-            TasksMenuLink(options.column?.let { it.label + if (options.order == 1) " ↑" else " ↓" } ?: sorts[options.order]) { page = "Sort" }
+            TasksMenuLink(
+                options.column?.let { it.label + if (options.order == 1) " ↑" else " ↓" } ?: vaultSorts[options.order],
+                icon = Icons.Outlined.Sort
+            ) { page = "Sort" }
             TasksMenuHeading("Group by", divider = true)
-            TasksMenuLink(groups[options.group]) { page = "Group by" }
+            TasksMenuLink(vaultGroups[options.group], icon = Icons.Outlined.Layers) { page = "Group by" }
             TasksMenuHeading("Filters", divider = true)
-            TasksMenuLink("Show", filters[options.filter]) { page = "Show" }
-            if (options != ViewOptions()) {
-                TaskViewMenuOption("Reset view") { apply(ViewOptions()); dismiss() }
+            TasksMenuLink("Show", filters[options.filter], Icons.Outlined.FilterList) { page = "Show" }
+            val groupLabel = if (selectedGroupId == null) "All groups"
+                else groupChoices.firstOrNull { it.id == selectedGroupId }?.name ?: "All groups"
+            TasksMenuLink("Group", groupLabel, Icons.Outlined.Folder) { page = "Group" }
+            SavedViewMenuActions(slots, save, load, clear)
+        } else if (page == "Group") {
+            CollectionMenuBack("Group") { page = "View" }
+            TaskViewMenuOption("All groups", selected = selectedGroupId == null, icon = Icons.Outlined.FolderOpen) {
+                selectGroup(null)
+            }
+            groupChoices.filter { it.id != allView.id }.forEach { group ->
+                TaskViewMenuOption(group.name, selected = selectedGroupId == group.id, icon = Icons.Outlined.Folder) {
+                    selectGroup(group.id)
+                }
             }
         } else {
             CollectionMenuBack(page) { page = "View" }
             val (choices, selected) = when (page) {
-                "Sort" -> sorts to (if (options.column == null) options.order else -1)
-                "Group by" -> groups to options.group
+                "Sort" -> vaultSorts to (if (options.column == null) options.order else -1)
+                "Group by" -> vaultGroups to options.group
                 else -> filters to options.filter
             }
             choices.forEachIndexed { index, label ->
-                TaskViewMenuOption(label, selected = selected == index) {
+                val icon = when (page) {
+                    "Sort" -> when (index) {
+                        1 -> Icons.Outlined.ArrowUpward
+                        2 -> Icons.Outlined.ArrowDownward
+                        3 -> Icons.Outlined.History
+                        else -> Icons.Outlined.Sort
+                    }
+                    "Group by" -> when (index) {
+                        1 -> Icons.Outlined.Folder
+                        2 -> Icons.Outlined.TagFaces
+                        3 -> Icons.Outlined.SortByAlpha
+                        else -> Icons.Outlined.Clear
+                    }
+                    else -> when (index) {
+                        0 -> Icons.Outlined.FilterList
+                        1 -> Icons.Outlined.FavoriteBorder
+                        2 -> Icons.Outlined.Language
+                        3 -> Icons.Outlined.Description
+                        else -> Icons.Outlined.VpnKey
+                    }
+                }
+                TaskViewMenuOption(label, selected = selected == index, icon = icon) {
                     apply(when (page) {
                         "Sort" -> options.copy(order = index, column = null)
                         "Group by" -> options.copy(group = index)

@@ -12,7 +12,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -34,6 +36,7 @@ import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import java.time.LocalDate
+import com.example.alivetasks.util.parseLocalDateOrNull
 
 @Composable
 internal fun CollectionViewMenu(
@@ -44,11 +47,12 @@ internal fun CollectionViewMenu(
     projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>,
     today: LocalDate,
-    collapseTaskGroupsByDefault: Boolean,
-    updateCollapseTaskGroupsByDefault: (Boolean) -> Unit
+    collapseTaskGroupsByDefault: Boolean
 ) {
     var page by remember { mutableStateOf<String?>(null) }
-    val openDatePicker = LocalThemedDatePicker.current
+    val openDateRangePicker = LocalDateRangePicker.current
+    val context = LocalContext.current
+    val savedViews = remember(context, kind) { CollectionFilter.viewSlots(context, kind) }
     val isTasks = kind == LibraryCollectionKind.Tasks
     val isNotes = kind == LibraryCollectionKind.Notes
     val sortOptions = if (isNotes) listOf(CollectionSort.Recent, CollectionSort.Oldest, CollectionSort.Name)
@@ -98,32 +102,53 @@ internal fun CollectionViewMenu(
             }
             when (page) {
                 "Sort" -> if (isTasks) QueueSort.entries.forEach { sort ->
-                    TaskViewMenuOption(sort.label, selected = sort == filters.taskSort) {
+                    val icon = when (sort) {
+                        QueueSort.Oldest -> Icons.Outlined.ArrowUpward
+                        QueueSort.Newest -> Icons.Outlined.ArrowDownward
+                        QueueSort.Priority -> Icons.Outlined.Flag
+                        QueueSort.Title -> Icons.Outlined.SortByAlpha
+                    }
+                    TaskViewMenuOption(sort.label, selected = sort == filters.taskSort, icon = icon) {
                         filters.taskSort = sort
                         page = null
                     }
                 } else sortOptions.forEach { sort ->
-                    TaskViewMenuOption(sort.label, selected = sort == selectedSort) {
+                    val icon = when (sort) {
+                        CollectionSort.Name -> Icons.Outlined.SortByAlpha
+                        CollectionSort.Date -> Icons.Outlined.CalendarToday
+                        CollectionSort.Priority -> Icons.Outlined.Flag
+                        CollectionSort.Recent -> Icons.Outlined.ArrowDownward
+                        CollectionSort.Oldest -> Icons.Outlined.ArrowUpward
+                    }
+                    TaskViewMenuOption(sort.label, selected = sort == selectedSort, icon = icon) {
                         filters.collectionSort = sort
                         page = null
                     }
                 }
                 "Group by" -> {
                     groupOptions.forEach { group ->
-                        TaskViewMenuOption(group.label, selected = group == filters.taskGroup) {
+                        val icon = when (group) {
+                            TaskGroup.None -> Icons.Outlined.Clear
+                            TaskGroup.Date -> Icons.Outlined.CalendarToday
+                            TaskGroup.Project -> Icons.Outlined.Folder
+                            TaskGroup.Priority -> Icons.Outlined.Flag
+                            TaskGroup.Status -> Icons.Outlined.CheckCircleOutline
+                        }
+                        TaskViewMenuOption(group.label, selected = group == filters.taskGroup, icon = icon) {
                             if (filters.taskGroup != group) filters.taskGroupExpansionOverrides = emptySet()
                             filters.taskGroup = group
                             page = null
                         }
                     }
                     TasksDivider(Modifier.padding(horizontal = 16.dp))
-                    CollectionCollapseOption(collapseTaskGroupsByDefault) {
+                    val collapsed = filters.collapseGroups ?: collapseTaskGroupsByDefault
+                    CollectionCollapseOption(collapsed) {
                         filters.taskGroupExpansionOverrides = emptySet()
-                        updateCollapseTaskGroupsByDefault(!collapseTaskGroupsByDefault)
+                        filters.collapseGroups = !collapsed
                     }
                 }
                 "Project" -> (listOf(null to "All projects") + (if (isTasks) listOf("" to "Personal") else emptyList()) + projectOptions).forEach { (id, name) ->
-                    TaskViewMenuOption(name, selected = id == project) {
+                    TaskViewMenuOption(name, selected = id == project, icon = Icons.Outlined.Folder) {
                         if (isTasks) filters.taskProject = id else filters.project = id.orEmpty()
                         page = null
                     }
@@ -131,14 +156,14 @@ internal fun CollectionViewMenu(
                 "Priority" -> (listOf(null to "All priorities") +
                     (if (isTasks) TaskPriorityOptions else listOf("High", "Medium", "Low")).map { it to it })
                     .forEach { (priority, label) ->
-                        TaskViewMenuOption(label, selected = priority == filters.taskPriority) {
+                        TaskViewMenuOption(label, selected = priority == filters.taskPriority, icon = Icons.Outlined.Flag) {
                             filters.taskPriority = priority
                             page = null
                         }
                     }
                 "Notes" -> {
                     noteChoices.forEach { (id, label) ->
-                        TaskViewMenuOption(label, selected = id == filters.taskNote) {
+                        TaskViewMenuOption(label, selected = id == filters.taskNote, icon = Icons.Outlined.Description) {
                             filters.taskNote = id
                             page = null
                         }
@@ -148,7 +173,8 @@ internal fun CollectionViewMenu(
                         TaskViewMenuOption(
                             noteTitle(entry),
                             selected = entry.note.id == filters.taskNote,
-                            detail = listOfNotNull(entry.projectName, entry.taskName).joinToString(" · ").ifBlank { null }
+                            detail = listOfNotNull(entry.projectName, entry.taskName).joinToString(" · ").ifBlank { null },
+                            icon = Icons.Outlined.Description
                         ) {
                             filters.taskNote = entry.note.id
                             page = null
@@ -157,38 +183,34 @@ internal fun CollectionViewMenu(
                 }
                 else -> {
                     TasksMenuHeading("Sort")
-                    TasksMenuLink(if (isTasks) filters.taskSort.label else selectedSort.label) { page = "Sort" }
+                    TasksMenuLink(if (isTasks) filters.taskSort.label else selectedSort.label, icon = Icons.Outlined.Sort) { page = "Sort" }
                     TasksMenuHeading("Group by", divider = true)
-                    TasksMenuLink(filters.taskGroup.label) { page = "Group by" }
+                    TasksMenuLink(filters.taskGroup.label, icon = Icons.Outlined.Layers) { page = "Group by" }
                     TasksMenuHeading("Filters", divider = true)
-                    if (isTasks || isNotes) TasksMenuLink("Project", projectLabel) { page = "Project" }
-                    if (!isNotes) TasksMenuLink("Priority", filters.taskPriority ?: "All priorities") { page = "Priority" }
-                    if (isTasks) TasksMenuLink("Notes", noteLabel) { page = "Notes" }
-                    if (filters.selection !in setOf("Today", "Inbox")) {
-                        val dateLabel = filters.date.takeIf(String::isNotBlank)?.let(::shortDate) ?: "All dates"
-                        TasksMenuLink(if (isNotes) "Edited date" else if (isTasks) "Date" else "Target date", dateLabel) {
+                    if (isTasks || isNotes) TasksMenuLink("Project", projectLabel, Icons.Outlined.Folder) { page = "Project" }
+                    if (!isNotes) TasksMenuLink("Priority", filters.taskPriority ?: "All priorities", Icons.Outlined.Flag) { page = "Priority" }
+                    if (isTasks) TasksMenuLink("Notes", noteLabel, Icons.Outlined.Description) { page = "Notes" }
+                    if (filters.selection != "Inbox") {
+                        val defaultDate = if (isTasks && filters.selection == "Today") "Today" else "All dates"
+                        val dateLabel = filters.dateLabel() ?: defaultDate
+                        TasksMenuLink(if (isNotes) "Edited date" else if (isTasks) "Date" else "Target date",
+                            dateLabel, Icons.Outlined.CalendarToday) {
                             page = null
-                            openDatePicker(filters.date.takeIf(String::isNotBlank)?.let(LocalDate::parse) ?: today) {
-                                filters.date = it.toString()
-                            }
-                        }
-                        if (filters.date.isNotEmpty()) {
-                            TaskViewMenuOption("Clear date") {
-                                filters.date = ""
-                                page = null
+                            val start = filters.date.parseLocalDateOrNull() ?: today
+                            openDateRangePicker(start, filters.endDate.parseLocalDateOrNull()) { from, through ->
+                                filters.setDates(from, through)
                             }
                         }
                     }
-                    if (project != null || filters.taskPriority != null || filters.taskNote != null || filters.date.isNotEmpty()) {
-                        TaskViewMenuOption("Clear all filters") {
-                            filters.taskProject = null
-                            filters.project = ""
-                            filters.taskPriority = null
-                            filters.taskNote = null
-                            filters.date = ""
+                    SavedViewMenuActions(
+                        slots = savedViews,
+                        save = { savedViews.add(filters.encodeView()) },
+                        load = { value ->
+                            CollectionFilter.decodeView(value)?.let(filters::applyView)
                             page = null
-                        }
-                    }
+                        },
+                        clear = { filters.applyView(CollectionFilter.defaultView(kind)); page = null }
+                    )
                 }
             }
         }
@@ -196,7 +218,44 @@ internal fun CollectionViewMenu(
 }
 
 @Composable
-internal fun CollectionSortButton(open: () -> Unit) {
+internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load: (String) -> Unit, clear: () -> Unit) {
+    TasksDivider(Modifier.padding(horizontal = 16.dp))
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Saved view", Modifier.weight(1f).semantics { heading() },
+            color = Muted, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        val canSave = slots.entries.size < SavedViewSlots.Limit
+        HapticIconButton(onClick = save, enabled = canSave) {
+            Icon(Icons.Outlined.Save, "Save view",
+                tint = if (canSave) Ink else Muted.copy(alpha = .45f), modifier = Modifier.size(20.dp))
+        }
+        HapticIconButton(onClick = clear) {
+            Icon(Icons.Outlined.Close, "Clear view", tint = Ink, modifier = Modifier.size(20.dp))
+        }
+    }
+    slots.entries.forEach { (number, value) ->
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Saved view $number", Modifier.weight(1f),
+                color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
+            HapticIconButton(onClick = { load(value) }) {
+                Icon(Icons.Outlined.FileOpen, "Load saved view $number", tint = Ink, modifier = Modifier.size(20.dp))
+            }
+            HapticIconButton(onClick = { slots.remove(number) }) {
+                Icon(Icons.Outlined.DeleteOutline, "Delete saved view $number", tint = Muted, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CollectionSortButton(
+    label: String = "Sort & filter", icon: ImageVector = Icons.Outlined.Tune, open: () -> Unit
+) {
     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(role = Role.Button) { open() },
         contentAlignment = Alignment.CenterStart) {
@@ -204,8 +263,8 @@ internal fun CollectionSortButton(open: () -> Unit) {
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Tune, null, tint = Ink, modifier = Modifier.size(16.dp))
-                Text("Sort & filter", color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
+                Icon(icon, null, tint = Ink, modifier = Modifier.size(16.dp))
+                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp)
                 Icon(Icons.Outlined.KeyboardArrowDown, null, tint = Ink, modifier = Modifier.size(14.dp))
             }
         }
@@ -234,6 +293,7 @@ internal fun CollectionCollapseOption(checked: Boolean, toggle: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(Icons.Outlined.UnfoldLess, null, tint = Muted, modifier = Modifier.size(18.dp))
         Text("Collapse groups by default", Modifier.weight(1f), color = Ink,
             fontFamily = ManropeFamily, fontSize = 13.sp)
         TaskCheckboxMark(checked)
@@ -259,9 +319,10 @@ internal fun TasksMenuHeading(label: String, divider: Boolean = false) {
 }
 
 @Composable
-internal fun TasksMenuLink(label: String, value: String? = null, onClick: () -> Unit) {
+internal fun TasksMenuLink(label: String, value: String? = null, icon: ImageVector? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
+        leadingIcon = if (icon != null) ({ Icon(icon, null, tint = Muted, modifier = Modifier.size(18.dp)) }) else null,
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
@@ -287,9 +348,13 @@ internal fun TasksMenuLink(label: String, value: String? = null, onClick: () -> 
 }
 
 @Composable
-internal fun TaskViewMenuOption(label: String, selected: Boolean = false, detail: String? = null, onClick: () -> Unit) {
+internal fun TaskViewMenuOption(
+    label: String, selected: Boolean = false, detail: String? = null, icon: ImageVector? = null,
+    onClick: () -> Unit
+) {
     DropdownMenuItem(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
+        leadingIcon = if (icon != null) ({ Icon(icon, null, tint = Muted, modifier = Modifier.size(18.dp)) }) else null,
         text = {
             Column(Modifier.padding(vertical = if (detail == null) 0.dp else 6.dp)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily)

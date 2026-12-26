@@ -12,7 +12,6 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.*
-import com.example.alivetasks.util.parseLocalDateOrNull
 import java.time.LocalDate
 
 internal fun LazyListScope.NotesScreen(
@@ -28,7 +27,7 @@ internal fun LazyListScope.NotesScreen(
     val source = if (filters.selection == "Archived") deletedNotes else notes
     val matches = source.filter { (filters.selection != "Favorites" || it.note.isPinned) &&
         (filters.project.isEmpty() || it.note.projectId == filters.project) &&
-        (filters.date.isEmpty() || it.note.editedDay().toString() == filters.date)
+        filters.matchesDate(it.note.editedDay().toString())
     }
 
     item(key = "collection-header") {
@@ -43,7 +42,7 @@ internal fun LazyListScope.NotesScreen(
         if (filters.project.isNotEmpty()) {
             add(projects.firstOrNull { it.project.id == filters.project }?.project?.name ?: "Selected project")
         }
-        if (filters.date.isNotEmpty()) add(filters.date.parseLocalDateOrNull()?.format(CollectionGroupDateFormat) ?: filters.date)
+        filters.dateLabel()?.let(::add)
     }
     collectionPageControls(state, matches.size, filterLabels,
         available = { matches.mapTo(mutableSetOf()) { it.note.id } },

@@ -68,7 +68,8 @@ internal fun LazyListScope.TasksScreen(
     item(key = "collection-header") {
         TasksSummary(tasks, today)
     }
-    collectionPageControls(state, 0, emptyList(),
+    collectionPageControls(state, matches.size,
+        if (filters.selection == "Inbox") emptyList() else listOfNotNull(filters.dateLabel()),
         available = { matches.mapTo(mutableSetOf()) { it.task.id } },
         eligible = { selected ->
             val entries = matches.map { it.task }.filter { it.id in selected }
@@ -145,7 +146,7 @@ internal fun LazyListScope.TasksScreen(
     }
     if (matches.isEmpty()) item {
         val hasFilters = filters.taskProject != null || filters.taskPriority != null || filters.taskNote != null ||
-            (filters.date.isNotEmpty() && filters.selection !in setOf("Today", "Inbox"))
+            (filters.date.isNotEmpty() && filters.selection != "Inbox")
         BodyCaption(if (hasFilters) "No tasks match these filters." else when (filters.selection) {
             "Today" -> "Nothing scheduled for today."
             "Due" -> "You’re caught up."
@@ -180,13 +181,13 @@ private fun matchesTask(item: TaskWithRelatedNames, filters: CollectionFilter, t
     if (filters.taskProject != null && task.projectId.orEmpty() != filters.taskProject) return false
     if (filters.taskPriority != null && taskPriorityText(task.priority) != taskPriorityText(filters.taskPriority.orEmpty())) return false
     when (filters.selection) {
-        "Today" -> return task.isScheduledOn(today)
+        "Today" -> if (filters.date.isEmpty()) return task.isScheduledOn(today)
         "Inbox" -> return task.status != "Done" && task.dueStartDate.isNullOrBlank()
         "Due" -> if (!task.isOverdueOn(today)) return false
         "Open" -> if (task.status == "Done") return false
         "Done" -> if (task.status != "Done") return false
     }
-    return filters.date.isEmpty() || task.isScheduledOn(filters.date)
+    return filters.matchesDate(task.dueStartDate, task.dueEndDate)
 }
 
 @Composable
