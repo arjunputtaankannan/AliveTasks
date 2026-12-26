@@ -1,11 +1,121 @@
 package com.example.alivetasks.ui.projects
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
-import com.example.alivetasks.ui.library.LibraryCollectionState
-import com.example.alivetasks.ui.library.LibraryCollectionKind
-import com.example.alivetasks.ui.library.libraryCollectionItems
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.alivetasks.data.model.CollectionBatchAction.*
+import com.example.alivetasks.data.model.ProjectWithStats
+import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.library.*
+import com.example.alivetasks.util.parseLocalDateOrNull
 
-/** Projects page entry point; shared collection rendering lives in the library feature. */
-internal fun LazyListScope.ProjectsScreen(state: LibraryCollectionState) {
-    libraryCollectionItems(kind = LibraryCollectionKind.Projects, state = state)
+internal fun LazyListScope.ProjectsScreen(
+    state: LibraryCollectionState,
+    projects: List<ProjectWithStats>
+) {
+    val filters = state.filters
+    val selection = state.selection
+    val visit = state.visit
+    val collapseTaskGroupsByDefault = state.collapseTaskGroupsByDefault
+    val matches = projects.filter { entry ->
+        (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
+            (filters.date.isEmpty() || entry.project.endDate == filters.date) &&
+            (filters.taskPriority == null || entry.project.priority.equals(filters.taskPriority, ignoreCase = true))
+    }
+
+    item(key = "collection-header") {
+        CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
+            "ACTIVE" to projects.count { it.collectionStatus() == "Active" },
+            "DONE" to projects.count { it.collectionStatus() == "Done" },
+            "ARCHIVED" to projects.count { it.collectionStatus() == "Archived" }
+        ))
+    }
+    val filterLabels = buildList {
+        if (filters.selection != "All") add(filters.selection)
+        filters.taskPriority?.let { add(it) }
+        if (filters.date.isNotEmpty()) add(filters.date.parseLocalDateOrNull()?.format(CollectionGroupDateFormat) ?: filters.date)
+    }
+    collectionPageControls(LibraryCollectionKind.Projects, state, matches.size, filterLabels,
+        available = { matches.mapTo(mutableSetOf()) { it.project.id } },
+        eligible = { selected ->
+            val entries = matches.map { it.project }.filter { it.id in selected }
+            mapOf(
+                ArchiveProjects to entries.filter { it.archivedAt == null }.mapTo(mutableSetOf()) { it.id },
+                RestoreProjects to entries.filter { it.archivedAt != null }.mapTo(mutableSetOf()) { it.id }
+            )
+        }
+    )
+
+    val byName = compareBy<ProjectWithStats, String>(String.CASE_INSENSITIVE_ORDER) { it.project.name }
+    val sorted = when (filters.collectionSort) {
+        CollectionSort.Date -> matches.sortedWith(compareBy<ProjectWithStats> { it.project.endDate ?: "9999" }.then(byName))
+        CollectionSort.Recent -> matches.sortedByDescending { it.project.lastEditedTime }
+        CollectionSort.Priority -> matches.sortedWith(compareBy<ProjectWithStats> {
+            priorityGroupRank(it.project.priority.orEmpty())
+        }.then(byName))
+        else -> if (filters.targetSort && filters.collectionSort == null)
+            matches.sortedWith(compareBy<ProjectWithStats> { it.project.endDate ?: "9999" }.then(byName))
+        else matches.sortedWith(byName)
+    }
+    val groups = when (filters.taskGroup) {
+        TaskGroup.Date -> sorted.groupBy { it.project.endDate.orEmpty() }.toSortedMap(compareBy<String> { it.isBlank() }.thenBy { it })
+            .map { (date, entries) -> CollectionSection(date, date.takeIf(String::isNotBlank)?.let(::shortDate) ?: "No target date", entries) }
+        TaskGroup.Priority -> sorted.groupBy { it.project.priority.orEmpty().lowercase() }.entries.sortedBy { priorityGroupRank(it.key) }
+            .map { (priority, entries) -> CollectionSection(priority, priority.replaceFirstChar { it.titlecase() }.ifEmpty { "No priority" }, entries) }
+        TaskGroup.Status -> sorted.groupBy { it.collectionStatus() }.toSortedMap()
+            .map { (status, entries) -> CollectionSection(status, status, entries) }
+        else -> listOf(CollectionSection("all", null, sorted))
+    }
+    groups.forEach { section ->
+        if (collectionSectionExpanded("project", section, filters, collapseTaskGroupsByDefault)) {
+            items(section.entries, key = { "library-project-${it.project.id}" }, contentType = { "library-project" }) { entry ->
+                ProjectCollectionRow(entry, selection) { visit("Project/${entry.project.id}") }
+            }
+        }
+    }
+    if (matches.isEmpty()) item { BodyCaption("No projects match this view.") }
+}
+
+private fun ProjectWithStats.collectionStatus() = when {
+    project.archivedAt != null -> "Archived"
+    project.status.equals("DONE", true) || (totalTasks > 0 && completedTasks == totalTasks) -> "Done"
+    else -> "Active"
+}
+
+@Composable
+private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionSelection, open: () -> Unit) {
+    val project = entry.project
+    val tint = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
+    val context = listOfNotNull(
+        entry.collectionStatus(),
+        project.priority?.trim()?.takeIf(String::isNotEmpty)?.lowercase()
+            ?.replaceFirstChar { it.titlecase() }?.let { "$it priority" }
+    ).joinToString(" · ")
+    CollectionEntryRow(project.id, selection, context, project.name, project.emoji, "Open project", open) {
+        if (!project.description.isNullOrBlank()) {
+            Text(project.description, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        val due = project.endDate?.let { "Due ${shortDate(it)}" }
+        val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
+        BodyCaption(listOfNotNull(due, progressLabel).joinToString(" · "))
+        if (entry.totalTasks > 0) {
+            LinearProgressIndicator(
+                progress = { (entry.completedTasks.toFloat() / entry.totalTasks).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
+                color = tint, trackColor = compactListDividerColor()
+            )
+        }
+    }
 }

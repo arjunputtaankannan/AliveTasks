@@ -1,0 +1,1241 @@
+package com.example.alivetasks.ui.navigation
+
+import com.example.alivetasks.ui.home.*
+import com.example.alivetasks.ui.quotes.*
+import com.example.alivetasks.ui.home.tasks.*
+import com.example.alivetasks.ui.home.popups.*
+import com.example.alivetasks.ui.home.animations.*
+import com.example.alivetasks.ui.tasks.*
+import com.example.alivetasks.ui.notes.*
+import com.example.alivetasks.ui.habits.*
+import com.example.alivetasks.ui.settings.*
+import com.example.alivetasks.ui.library.*
+import com.example.alivetasks.ui.search.*
+import com.example.alivetasks.ui.vault.*
+
+import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.util.parseLocalDateOrNull
+
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import com.example.alivetasks.data.model.CollectionBatchAction
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.focus.FocusSurfaces
+import com.example.alivetasks.DayThreadIncomingShare
+import com.example.alivetasks.data.model.*
+import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@Composable
+internal fun AppHost(
+    mainViewModel: MainViewModel,
+    timer: ThreadTimer,
+    collapseFocus: (() -> Unit)? = null,
+    externalAction: String? = null,
+    onExternalActionHandled: () -> Unit = {},
+    incomingShare: DayThreadIncomingShare? = null,
+    onIncomingShareHandled: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val performHaptic = rememberAppHapticFeedback()
+    val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
+    val quotes = remember(prefs) { DayQuotes(prefs) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    var selectedDayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val selectedDay = remember(selectedDayText) { LocalDate.parse(selectedDayText) }
+    val isPast = selectedDay < today
+    val focusSurfaces = remember(context) { FocusSurfaces.get(context) }
+    var launchScrollHandled by rememberSaveable { mutableStateOf(false) }
+    val noteAccess = remember { NoteAccess() }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, timer) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) timer.markForPickup()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) noteAccess.clear()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(timer.deadline) {
+        while (true) {
+            now = System.currentTimeMillis()
+            today = LocalDate.now()
+            delay(if (timer.deadline > 0) 500L else 30000L)
+        }
+    }
+    LaunchedEffect(today) { mainViewModel.loadInitialData() }
+    val plan = remember(selectedDay) { DayPlan(prefs, selectedDay) }
+    val taskFeed by mainViewModel.dayTaskFeed.collectAsStateWithLifecycle()
+    val tasks = (taskFeed as? TaskFeedState.Ready)?.tasks.orEmpty()
+    val backlog by mainViewModel.tasksNoDueDate.collectAsStateWithLifecycle()
+    val compactHome by mainViewModel.compactHome.collectAsStateWithLifecycle()
+    val autoScrollOpenTask by mainViewModel.autoScrollOpenTask.collectAsStateWithLifecycle()
+    val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
+    val dailyRitualLayout by mainViewModel.dailyRitualLayout.collectAsStateWithLifecycle()
+    val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
+    val habits = allHabits.filter { it.archivedAt == null }
+    val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
+    val deletedNotes by mainViewModel.deletedNotes.collectAsStateWithLifecycle()
+    val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
+    val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
+    val dayContent = rememberHomeDayContent(tasks, backlog, selectedDay, today, plan)
+    val dayRows = dayContent.rows
+    val pending = dayContent.pending
+    val completed = dayContent.completed
+    val selectedEssential = dayContent.essentialId
+    var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
+    var timelineExpanded by rememberSaveable { mutableStateOf(true) }
+    var routes by rememberSaveable(stateSaver = ThreadRouteStack.Saver) {
+        mutableStateOf(
+            if (externalAction == com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT) {
+                ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.SECRET_VAULT))
+            } else ThreadRouteStack.home()
+        )
+    }
+    var libraryPanelOpen by rememberSaveable { mutableStateOf(false) }
+    var libraryTapCount by remember { mutableIntStateOf(0) }
+    var lastLibraryTap by remember { mutableLongStateOf(0L) }
+    val route = routes.current
+    val screen = routes.encoded
+    var navigationExpanded by rememberSaveable { mutableStateOf(false) }
+    var quickSearchQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    val quickSearchScroll = rememberLazyListState()
+    var searchReturnStack by rememberSaveable { mutableStateOf<List<String>?>(null) }
+    var searchReturnQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var fullSearchQuery by rememberSaveable { mutableStateOf("") }
+    val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
+    val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
+    val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
+    val destination = route.destination
+    val kind = route.routeName
+    val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
+    val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
+    val glassFinish by mainViewModel.glassFinish.collectAsStateWithLifecycle()
+    val overlayGlassFinish by mainViewModel.overlayGlassFinish.collectAsStateWithLifecycle()
+    val overlayWallpaperOpacity by mainViewModel.overlayWallpaperOpacity.collectAsStateWithLifecycle()
+    val opacity by mainViewModel.wallpaperOpacity.collectAsStateWithLifecycle()
+    val image = rememberWallpaper(wallpaper)
+    val glassUsesDarkAppearance = glassTheme && useDarkGlass(image, opacity, fallbackDark = wallpaper != null || glassBackground.dark)
+    val pageDarkAppearance = if (glassTheme) glassUsesDarkAppearance else systemDarkAppearance
+    if (glassTheme) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        val window = (context as android.app.Activity).window
+        DisposableEffect(window, view, systemDarkAppearance) {
+            val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
+            onDispose { bars.isAppearanceLightStatusBars = !systemDarkAppearance }
+        }
+        LaunchedEffect(window, view, glassUsesDarkAppearance) {
+            androidx.core.view.WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !glassUsesDarkAppearance
+        }
+    }
+    val id = route.argument.orEmpty()
+    LaunchedEffect(kind, id) {
+        if (destination != ThreadDestination.NOTE || noteAccess.unlockedId != id) noteAccess.clear()
+    }
+    var taskTray by rememberSaveable { mutableStateOf<String?>(null) }
+    val quickCapture = taskTray != null
+    var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
+    var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
+    var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
+    val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
+    val taskFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter(selection = "Today") }
+    val projectFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+    val noteFilters = rememberSaveable(saver = CollectionFilter.saver) { CollectionFilter() }
+    val isCollection = destination in setOf(ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES)
+    val collectionSelection = remember(screen) { CollectionSelection() }
+    val visit: (String) -> Unit = { destination ->
+        val target = ThreadRoute.parse(destination)
+        navigationExpanded = false
+        quickSearchQuery = null
+        if (target.destination == ThreadDestination.SEARCH && route.destination != ThreadDestination.SEARCH) fullSearchQuery = ""
+        libraryPanelOpen = false
+        libraryTapCount = 0
+        when (target.destination) {
+            ThreadDestination.TASKS -> if (target.argument == "Inbox" || target.argument == "Due") {
+                taskFilters.selection = target.argument
+                routes = ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.TASKS))
+            } else if (target != route) routes = routes.push(target)
+            ThreadDestination.EDIT_TASK, ThreadDestination.CREATE_DATED_TASK,
+            ThreadDestination.CREATE_PROJECT_TASK, ThreadDestination.CREATE_TASK -> taskTray = destination
+            ThreadDestination.TASK_NOTES -> notePickerTaskId = target.argument
+            ThreadDestination.ASSIGN_PROJECT -> assignProjectTaskId = target.argument
+            ThreadDestination.TIMELINE -> {
+                target.argument?.let { selectedDayText = it }
+                routes = ThreadRouteStack.home()
+            }
+            ThreadDestination.CREATE_PROJECT, ThreadDestination.CREATE_NOTE,
+            ThreadDestination.CREATE_PROJECT_NOTE, ThreadDestination.CREATE_TASK_NOTE,
+            ThreadDestination.CREATE_TASK_PROJECT -> creationTray = destination
+            ThreadDestination.FOCUS ->
+                routes = routes.push(ThreadRoute.of(ThreadDestination.ENERGY, target.argument))
+            null -> Unit
+            else -> if (target != route) routes = routes.push(target)
+        }
+    }
+    val toggleLibrary: () -> Unit = {
+        navigationExpanded = false
+        quickSearchQuery = null
+        val tappedAt = android.os.SystemClock.elapsedRealtime()
+        libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
+        lastLibraryTap = tappedAt
+        if (libraryTapCount >= 3) visit("Secret vault")
+        else libraryPanelOpen = !libraryPanelOpen
+    }
+    val back: () -> Unit = {
+        if (collectionSelection.active) collectionSelection.close()
+        else if (routes.size > 1) {
+            val returningToSearch = routes.entries.map { it.encoded } == searchReturnStack
+            routes = routes.pop()
+            if (returningToSearch) {
+                quickSearchQuery = searchReturnQuery
+                navigationExpanded = true
+                searchReturnQuery = null
+                searchReturnStack = null
+            }
+        }
+    }
+    var addingHabit by rememberSaveable { mutableStateOf(false) }
+    var shortcutQuickAdd by rememberSaveable { mutableStateOf(false) }
+    var habitAwaitingHistoryConfirmation by remember { mutableStateOf<Habit?>(null) }
+    LaunchedEffect(dailyRitualsEnabled) {
+        if (!dailyRitualsEnabled) {
+            addingHabit = false
+            habitAwaitingHistoryConfirmation = null
+            routes = routes.removeHabits()
+        }
+    }
+    var shareAwaitingConfirmation by remember { mutableStateOf<DayThreadIncomingShare?>(null) }
+    LaunchedEffect(externalAction, tasks) {
+        when (externalAction) {
+            com.example.alivetasks.widget.TaskWidgetProvider.ACTION_ADD_TASK,
+            "com.example.alivetasks.ACTION_ADD_TASK" -> taskTray = "Create task"
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_NOTE,
+            "com.example.alivetasks.ACTION_ADD_NOTE" -> visit("Create note")
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_PROJECT -> visit("Create project")
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_ADD_HABIT -> addingHabit = dailyRitualsEnabled
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE -> visit("Notes")
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT -> {
+                libraryPanelOpen = false
+                libraryTapCount = 0
+                creationTray = null
+                addingHabit = false
+                taskTray = null
+                shortcutQuickAdd = false
+                routes = ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(ThreadDestination.SECRET_VAULT))
+            }
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_QUICK_ADD -> {
+                libraryPanelOpen = false
+                shortcutQuickAdd = true
+            }
+            com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_START_FOCUS ->
+                tasks.firstOrNull { it.task.status != "Done" }?.let { visit("Focus/${it.task.id}") }
+            else -> {
+                val focusPrefix = "${FocusSurfaces.OpenFocus}/"
+                val notePrefix = "${com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE}/"
+                val itemPrefix = "${com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_ITEM}/"
+                when {
+                    externalAction?.startsWith(focusPrefix) == true -> {
+                        val taskId = externalAction.removePrefix(focusPrefix)
+                        if (taskId == timer.taskId) visit("Focus/$taskId")
+                    }
+                    externalAction?.startsWith(notePrefix) == true -> visit("Note/${externalAction.removePrefix(notePrefix)}")
+                    externalAction?.startsWith(itemPrefix) == true -> {
+                        val target = externalAction.removePrefix(itemPrefix)
+                        val id = target.substringAfter('/')
+                        val route = when (target.substringBefore('/')) {
+                            "TASK" -> "Task"
+                            "PROJECT" -> "Project"
+                            "HABIT" -> "Habits"
+                            else -> "Note"
+                        }
+                        if (route != "Habits" || dailyRitualsEnabled) visit("$route/$id")
+                    }
+                }
+            }
+        }
+        if (externalAction != null) onExternalActionHandled()
+    }
+    LaunchedEffect(incomingShare) {
+        if (incomingShare != null) {
+            shareAwaitingConfirmation = incomingShare
+            onIncomingShareHandled()
+        }
+    }
+    val openQuickCapture: () -> Unit = {
+        taskTray = "Create task"
+    }
+    val chooseHomeAdd: (HomeAddChoice) -> Unit = { choice ->
+        when (choice) {
+            HomeAddChoice.HABIT -> addingHabit = dailyRitualsEnabled
+            HomeAddChoice.PROJECT -> visit("Create project")
+            HomeAddChoice.NOTE -> visit("Create note")
+        }
+    }
+    val quickAdd: (Capture) -> Unit = { action ->
+        when (action) {
+            Capture.TASK -> openQuickCapture()
+            Capture.NOTE -> chooseHomeAdd(HomeAddChoice.NOTE)
+            Capture.PROJECT -> chooseHomeAdd(HomeAddChoice.PROJECT)
+            Capture.HABIT -> chooseHomeAdd(HomeAddChoice.HABIT)
+        }
+    }
+    BackHandler((routes.size > 1 || collectionSelection.active), back)
+    val dayState = rememberLazyListState()
+    val toolbarPinned by remember(dayState) {
+        derivedStateOf {
+            dayState.layoutInfo.visibleItemsInfo.any { it.key == "day-toolbar" && it.offset <= 0 }
+        }
+    }
+    val toggle: (Habit) -> Unit = { habit ->
+        if (selectedDay <= today) {
+            val checked = selectedDay.toString() in plan.history(habit)
+            if (selectedDay < today) habitAwaitingHistoryConfirmation = habit
+            else {
+                plan.record(habit, !checked)
+                mainViewModel.updateHabitCompletionStatus(habit.id, !checked)
+            }
+        }
+    }
+    val feedbackHost = remember { SnackbarHostState() }
+    val feedbackScope = rememberCoroutineScope()
+    var completedTasksHiddenForReorder by remember { mutableStateOf(false) }
+    val dayViewFade = remember { Animatable(1f) }
+    val dayViewMotion = Modifier.graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        alpha = dayViewFade.value
+        translationY = (1f - alpha) * 8.dp.toPx()
+    }
+    val showFeedback: (String) -> Unit = { message ->
+        feedbackScope.launch {
+            // Leave an actionable Undo visible while an informational message waits its turn.
+            if (feedbackHost.currentSnackbarData?.visuals?.actionLabel == null) {
+                feedbackHost.currentSnackbarData?.dismiss()
+            }
+            feedbackHost.showSnackbar(message)
+        }
+    }
+    val undoContext = remember(kind, selectedDay) { Any() }
+    val activeUndoContext by rememberUpdatedState(undoContext)
+    DisposableEffect(undoContext) {
+        onDispose {
+            feedbackHost.currentSnackbarData?.let { if (it.visuals.actionLabel != null) it.dismiss() }
+        }
+    }
+    var essentialCelebration by remember { mutableIntStateOf(0) }
+    var focusReview by remember { mutableStateOf<FocusTimeReview?>(null) }
+    fun finishFocus(after: () -> Unit = {}) {
+        val taskId = timer.taskId
+        if (taskId == null) {
+            after()
+            return
+        }
+        val endTime = System.currentTimeMillis()
+        val actual = timer.elapsed(endTime)
+        val previous = timer.recordedMillis(taskId)
+        val entry = tasks.firstOrNull { it.task.id == taskId }
+        val estimate = entry?.task?.let { plan.forTask(it).estimateFor(it) }
+        val planned = (estimate?.toLong()?.times(60_000L) ?: timer.duration)
+        if ((planned > 0 && previous + actual > planned) || actual > timer.duration) {
+            focusReview = FocusTimeReview(actual, previous, planned, after = { confirmed ->
+                if (timer.taskId == taskId) {
+                    timer.end(confirmed)
+                    after()
+                }
+            })
+        } else {
+            timer.end(actual)
+            after()
+        }
+    }
+    val railCompletions = remember { mutableStateMapOf<String, Float>() }
+    fun recordedRailProgress(task: Task, at: Long): Float? {
+        val estimate = plan.forTask(task).estimateFor(task)?.takeIf { it > 0 } ?: return null
+        val elapsed = timer.focusedMillis(task.id, at).takeIf { it > 0L } ?: return null
+        return (elapsed / (estimate * 60_000f)).coerceIn(0f, 1f)
+    }
+    fun runningRailProgress(task: Task, at: Long): Float {
+        return recordedRailProgress(task, at)
+            ?: (timer.elapsed(at).toFloat() / timer.duration.coerceAtLeast(1L)).coerceIn(0f, 1f)
+    }
+    fun animateCompletion(id: String, initial: Float = 0f) {
+        railCompletions[id] = initial
+        feedbackScope.launch {
+            delay(750)
+            railCompletions.remove(id)
+        }
+    }
+    fun completeTask(entry: TaskWithRelatedNames, initialRailProgress: Float = 0f) {
+        val task = entry.task
+        val markingDone = task.status != "Done"
+        val celebrate = markingDone && task.id == selectedEssential
+        if (celebrate || destination == ThreadDestination.HOME || destination == ThreadDestination.TASKS || destination == ThreadDestination.TASK) {
+            mainViewModel.changeTaskStatusWithUndo(task.id, markingDone) { receipt ->
+                if (markingDone) animateCompletion(task.id, initialRailProgress)
+                plan.recordCompletion(task.id, markingDone)
+                val undo = {
+                    mainViewModel.undoTaskCompletion(receipt) { restored ->
+                        if (restored) plan.recordCompletion(task.id, !markingDone)
+                        else if (activeUndoContext === undoContext) showFeedback("Task changed. Couldn’t undo.")
+                    }
+                }
+                if (activeUndoContext === undoContext) feedbackScope.launch {
+                    feedbackHost.currentSnackbarData?.dismiss()
+                    if (celebrate) essentialCelebration++
+                    val result = feedbackHost.showSnackbar(
+                        message = when {
+                            celebrate -> "Today’s Essential complete\n“Eat the ugliest one first.”"
+                            markingDone -> "Task completed"
+                            else -> "Task reopened"
+                        },
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        if (celebrate) essentialCelebration = 0
+                        undo()
+                    }
+                }
+            }
+        } else {
+            plan.recordCompletion(task.id, markingDone)
+            mainViewModel.updateTaskStatus(task.id, markingDone)
+        }
+    }
+    val complete: (TaskWithRelatedNames) -> Unit = { entry ->
+        if (entry.task.status != "Done" && timer.taskId == entry.task.id) {
+            val initial = runningRailProgress(entry.task, System.currentTimeMillis())
+            finishFocus { completeTask(entry, initial) }
+        }
+        else completeTask(entry)
+    }
+    val applySelection: (CollectionBatchAction, Set<String>) -> Unit = apply@{ action, ids ->
+        if (collectionSelection.busy || ids.isEmpty()) return@apply
+        collectionSelection.busy = true
+        mainViewModel.applyCollectionBatchAction(action, ids) { result ->
+            collectionSelection.busy = false
+            val markingDone = action == CollectionBatchAction.CompleteTasks
+            result.completionReceipts.forEach { receipt ->
+                plan.recordCompletion(receipt.after.id, markingDone)
+                if (markingDone) animateCompletion(receipt.after.id)
+            }
+            val updatesTimer = result.completionReceipts.isNotEmpty() || action == CollectionBatchAction.ArchiveTasks
+            if (updatesTimer && timer.taskId in result.changedIds) timer.end()
+            collectionSelection.close()
+            if (activeUndoContext === undoContext) {
+                val noun = when (destination) {
+                    ThreadDestination.PROJECTS -> "project"
+                    ThreadDestination.NOTES -> "note"
+                    else -> "task"
+                }
+                val count = result.changedIds.size
+                val message = when {
+                    count == 0 && result.failedCount > 0 -> "Couldn’t update selected ${noun}s"
+                    count == 0 -> "No ${noun}s needed updating"
+                    result.failedCount > 0 -> "${action.resultLabel} $count. Couldn’t update ${result.failedCount}."
+                    else -> "${action.resultLabel} $count $noun${if (count == 1) "" else "s"}"
+                }
+                if (result.completionReceipts.isEmpty()) showFeedback(message)
+                else feedbackScope.launch {
+                    feedbackHost.currentSnackbarData?.dismiss()
+                    val undo = feedbackHost.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
+                    if (undo == SnackbarResult.ActionPerformed) {
+                        mainViewModel.undoCollectionCompletion(result.completionReceipts) { restored ->
+                            restored.forEach { receipt -> plan.recordCompletion(receipt.before.id, receipt.before.status == "Done") }
+                            if (restored.size < result.completionReceipts.size && activeUndoContext === undoContext) {
+                                showFeedback(if (restored.isEmpty()) "Tasks changed. Couldn’t undo." else "Some tasks had changed and couldn’t be undone.")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val taskNotes = remember(notes.notes) {
+        notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
+            .groupBy({ it.first }, { it.second })
+    }
+    fun changePriority(task: Task, priority: String) {
+        mainViewModel.setTaskPriority(task.id, priority) { saved ->
+            if (!saved) showFeedback("Couldn’t update priority. Try again.")
+        }
+    }
+    fun openTaskNotes(taskId: String) {
+        val singleNote = taskNotes[taskId]?.singleOrNull()
+        if (singleNote != null) visit("Note/${singleNote.note.id}")
+        else notePickerTaskId = taskId
+    }
+    fun openTaskProject(entry: TaskWithRelatedNames) {
+        val projectId = entry.task.projectId
+        if (projectId != null && !entry.projectName.isNullOrBlank()) visit("Project/$projectId")
+        else visit("Assign project/${entry.task.id}")
+    }
+    val item = tasks.find { it.task.id == id }
+    val state = rememberSaveableStateHolder()
+    val wallpaperPlacement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
+    CompositionLocalProvider(
+        LocalCompactHome provides (compactHome && destination == ThreadDestination.HOME),
+        LocalHomeGlass provides glassTheme,
+        LocalGlassWallpaper provides image,
+        LocalGlassWallpaperSelected provides (wallpaper != null),
+        LocalWallpaperPlacement provides wallpaperPlacement,
+        LocalWallpaperOpacity provides opacity,
+        LocalGlassBackground provides glassBackground,
+        LocalGlassFinish provides glassFinish,
+        LocalOverlayGlassFinish provides overlayGlassFinish,
+        LocalOverlayWallpaperOpacity provides overlayWallpaperOpacity,
+        LocalOverlayFrostedWallpaper provides rememberFrostedWallpaper(
+            image.takeIf { glassTheme && overlayWallpaperOpacity > 0f }, overlayGlassFinish
+        ),
+        LocalFrostedWallpaper provides rememberFrostedWallpaper(if (glassTheme) image else null, glassFinish),
+        com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
+    ) {
+    ThreadTheme(feedback = showFeedback) {
+        ThemedDatePickerHost {
+        val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
+        val floatingNavEnabled by mainViewModel.floatingNavEnabled.collectAsStateWithLifecycle()
+        val hasNavigationMenu = floatingNavEnabled && isFloatingNavRoute(kind)
+        val showNavigationMenu = hasNavigationMenu && !collectionSelection.active &&
+            drag.active == null && !quickCapture && creationTray == null && !addingHabit && !shortcutQuickAdd
+        LaunchedEffect(showNavigationMenu) {
+            if (!showNavigationMenu) navigationExpanded = false
+        }
+        val bottomAction = if (collectionSelection.active) null else when (destination) {
+            ThreadDestination.TASKS -> "Add task"
+            ThreadDestination.PROJECTS -> "Add project"
+            ThreadDestination.NOTES -> "Add note"
+            ThreadDestination.HABITS -> "Add habit"
+            else -> null
+        }
+        val showCaptureButton = destination == ThreadDestination.HOME
+        val feedback = feedbackHost.currentSnackbarData
+        val undoShowing = feedback?.visuals?.actionLabel == "Undo"
+        val feedbackAboveControls = feedback != null && !undoShowing
+        // Replay just the backdrop under the pinned controls, with the same crop and opacity.
+        val backdrop = if ((destination == ThreadDestination.HOME || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
+        var backdropCoordinates by remember(backdrop) { mutableStateOf<LayoutCoordinates?>(null) }
+        if (destination == ThreadDestination.QUOTES) {
+            state.SaveableStateProvider(screen) {
+                QuotesScreen(quotes, back) {
+                    Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
+                        HomeWallpaper(image, glassTheme)
+                    }
+                }
+            }
+        } else LibraryDrawerLayout(
+            open = isFloatingNavRoute(kind) && libraryPanelOpen,
+            dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
+            onCardTap = toggleLibrary,
+            drawer = { close ->
+                LibraryDrawerContent(
+                    taskCount = tasks.size,
+                    habitCount = habits.size.takeIf { dailyRitualsEnabled },
+                    projectCount = projects.size + archived.size,
+                    noteCount = notes.notes.size,
+                    close = close,
+                    toggle = toggleLibrary,
+                    open = { destination ->
+                        if (isFloatingNavRoute(destination)) {
+                            close()
+                            searchReturnStack = null
+                            searchReturnQuery = null
+                            routes = if (destination == "Day thread") ThreadRouteStack.home()
+                                else ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.parse(destination))
+                        } else visit(destination)
+                    }
+                )
+            }
+        ) {
+        val recordBackdrop = if (backdrop == null) Modifier else Modifier.drawWithContent {
+            backdrop.record { this@drawWithContent.drawContent() }
+            drawLayer(backdrop)
+        }
+        Box(
+            Modifier.matchParentSize().onGloballyPositioned { backdropCoordinates = it }
+                .then(recordBackdrop).dayHomeBackground(wallpaperSelected = wallpaper != null)
+        ) {
+            HomeWallpaper(image, glassTheme)
+        }
+        state.SaveableStateProvider(screen) {
+            val openMarkedDatePicker = LocalMarkedDatePicker.current
+            val filters = when (destination) {
+                ThreadDestination.PROJECTS -> projectFilters
+                ThreadDestination.NOTES -> noteFilters
+                else -> taskFilters
+            }
+            val scroll = if (destination == ThreadDestination.HOME) dayState else rememberLazyListState()
+            val collectionControlsPinned by remember(scroll) {
+                derivedStateOf {
+                    scroll.layoutInfo.visibleItemsInfo.any { it.key == "collection-controls" && it.offset <= 0 }
+                }
+            }
+            val tabsSpace = 0.dp
+            val pageBottomPadding = tabsSpace + when {
+                collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
+                hasNavigationMenu && feedbackAboveControls -> 160.dp
+                !hasNavigationMenu && bottomAction != null && isFloatingNavRoute(kind) -> 144.dp
+                hasNavigationMenu || bottomAction != null -> 96.dp
+                showCaptureButton && feedbackAboveControls -> 172.dp
+                showCaptureButton -> 100.dp
+                feedbackAboveControls -> 80.dp
+                else -> 14.dp
+            }
+            val pinnedEssential = selectedEssential.takeIf { selectedDay == today }
+            val focusedTaskId = timer.taskId.takeIf { selectedDay == today }
+            var manualOrderActive by remember { mutableStateOf(false) }
+            LaunchedEffect(focusedTaskId) { manualOrderActive = false }
+            val previouslyFocusedIds by remember(pending, selectedDay, today) {
+                derivedStateOf<Set<String>> {
+                    if (selectedDay == today) {
+                        pending.mapNotNullTo(mutableSetOf<String>()) { entry ->
+                            entry.task.id.takeIf { timer.recordedMillis(it) > 0L }
+                        }
+                    } else emptySet()
+                }
+            }
+            fun openTaskRank(id: String): Int = when {
+                id == focusedTaskId -> 0
+                id == pinnedEssential -> 1
+                id in previouslyFocusedIds -> 2
+                else -> 3
+            }
+            val orderedPending = remember(pending, pinnedEssential, focusedTaskId, previouslyFocusedIds, manualOrderActive) {
+                if (manualOrderActive) pending else pending.sortedBy { openTaskRank(it.task.id) }
+            }
+            val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
+            val pendingById = remember(pending) { pending.associateBy { it.task.id } }
+            val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
+            val threadEntries = if ((drag.active != null || completedTasksHiddenForReorder) && !timelineMode) {
+                displayedPending
+            } else completed + displayedPending
+            val density = LocalDensity.current
+            val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
+            LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
+                taskFeed is TaskFeedState.Ready) {
+                if (destination != ThreadDestination.HOME || selectedDay != today || timelineMode ||
+                    taskFeed !is TaskFeedState.Ready || launchScrollHandled
+                ) return@LaunchedEffect
+
+                launchScrollHandled = true
+                if (autoScrollOpenTask) {
+                    val currentOpenTaskId = displayedPending.firstOrNull()?.task?.id
+                    val index = currentOpenTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
+                    if (index >= 0) {
+                        scroll.scrollToItem(index + 2, scrollOffset = launchTaskScrollOffset)
+                    }
+                }
+            }
+            fun previewTaskOrder(task: Task, point: Offset) {
+                if (timelineMode || drag.inbox.contains(point)) return
+                val ids = drag.previewOrder ?: pendingIds
+                val from = ids.indexOf(task.id)
+                if (from < 0) return
+                val target = drag.tasks.entries.firstOrNull { (id, bounds) ->
+                    id != task.id && bounds.contains(point) && bounds.height > 0f
+                } ?: return
+                val to = ids.indexOf(target.key)
+                if (to < 0 || (to > from && point.y < target.value.center.y) ||
+                    (to < from && point.y > target.value.center.y)) return
+                val previousSwap = drag.lastSwapY
+                if (previousSwap != null && kotlin.math.abs(point.y - previousSwap) < 12f) return
+                drag.lastSwapY = point.y
+                drag.previewOrder = ids.toMutableList().apply { add(to, removeAt(from)) }
+            }
+            LaunchedEffect(drag.active?.id) {
+                while (drag.active != null) {
+                    val y = drag.point.y
+                    val viewport = drag.viewport
+                    if (!drag.inbox.contains(drag.point) && viewport.height > 0f) {
+                        val edge = with(density) { 64.dp.toPx() }
+                        val step = with(density) { 11.dp.toPx() }
+                        when {
+                            y < viewport.top + edge -> scroll.scrollBy(-step)
+                            y > viewport.bottom - edge -> scroll.scrollBy(step)
+                        }
+                    }
+                    delay(16)
+                }
+            }
+            fun schedule(task: Task, minute: Int, duration: Int, onSaved: (Boolean) -> Unit = {}) {
+                val minutes = duration.coerceIn(MinTaskDuration, 1439)
+                val startMinute = minute.coerceIn(0, 1439 - minutes)
+                val start = LocalTime.ofSecondOfDay(startMinute * 60L)
+                val end = LocalTime.ofSecondOfDay((startMinute + minutes) * 60L)
+                mainViewModel.setDayThreadSchedule(task.id, selectedDay.toString(), start.toString(), end.toString()) { saved ->
+                    if (saved) {
+                        plan.allocate(task.id, minutes)
+                        showFeedback("Scheduled ${start}–${end}")
+                    } else showFeedback("Couldn’t update the task time")
+                    onSaved(saved)
+                }
+            }
+            fun dropTask(task: Task, point: Offset) {
+                when {
+                    drag.inbox.contains(point) -> {
+                        mainViewModel.setDayThreadSchedule(task.id, null, null, null) { saved ->
+                            showFeedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
+                        }
+                    }
+                    timelineMode -> {
+                        val duration = taskDuration(task, plan.estimate(task.id)).coerceAtLeast(MinTaskDuration)
+                        val minute = drag.timelineMinute(point, duration)
+                        if (minute != null) {
+                            schedule(task, minute, duration)
+                        } else if (drag.tasks.entries.any { it.key in drag.anytime && it.value.contains(point) }) {
+                            mainViewModel.setDayThreadSchedule(task.id, selectedDay.toString(), null, null) { saved ->
+                                showFeedback(if (saved) "Moved to Anytime" else "Couldn’t move task")
+                            }
+                        }
+                    }
+                    else -> {
+                        val order = drag.previewOrder
+                        if (order != null && order.toSet() == pendingIds.toSet() && order != pendingIds) {
+                            val visibleOpenAnchor = scroll.layoutInfo.visibleItemsInfo
+                                .firstOrNull { it.key == task.id }
+                            val anchorId = task.id.takeIf { visibleOpenAnchor != null }
+                            val anchorOffset = visibleOpenAnchor?.offset ?: 0
+                            val anchorBaseIndex = anchorId?.let { id ->
+                                (visibleOpenAnchor?.index ?: 0) - order.indexOf(id)
+                            }
+                            val completedCount = completed.size
+                            manualOrderActive = true
+                            plan.prioritize(order)
+                            performHaptic()
+                            completedTasksHiddenForReorder = true
+                            feedbackScope.launch {
+                                if (feedbackHost.currentSnackbarData?.visuals?.actionLabel == null) {
+                                    feedbackHost.currentSnackbarData?.dismiss()
+                                }
+                                feedbackScope.launch {
+                                    feedbackHost.showSnackbar("Task order updated", duration = SnackbarDuration.Short)
+                                }
+                                delay(350)
+                                completedTasksHiddenForReorder = false
+                                withFrameNanos { }
+                                val anchorIndex = anchorId?.let { id ->
+                                    (anchorBaseIndex ?: 0) + completedCount + order.indexOf(id)
+                                } ?: -1
+                                if (anchorIndex >= 0) {
+                                    scroll.scrollToItem(anchorIndex, scrollOffset = -anchorOffset)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val dateSwipe = if (destination == ThreadDestination.HOME) Modifier.dayThreadSwipes { step ->
+                selectedDayText = selectedDay.plusDays(step).toString()
+            } else Modifier
+            if (destination == ThreadDestination.TASK) {
+                TaskDetailPage(
+                    item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
+                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost, endFocus = { finishFocus() }
+                )
+            } else if (destination == ThreadDestination.PROJECT || destination == ThreadDestination.NOTE) {
+                LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
+                    mainViewModel, visit, back, noteAccess, scroll, feedbackHost)
+            } else if (destination == ThreadDestination.SECRET_VAULT) SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().clipToBounds()) {
+                            val homeDatePicker: @Composable () -> Unit = {
+                                    val headerRadius = HomeControlRadius
+                                    val headerChipShape = RoundedCornerShape(headerRadius)
+                                    Row(
+                                        Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
+                                            .appHapticClickable {
+                                                val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                                                    val task = entry.task
+                                                    if (task.status != "Done") return@mapNotNullTo null
+                                                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
+                                                        java.time.Instant.ofEpochMilli(it)
+                                                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                                    } ?: task.dueStartDate.parseLocalDateOrNull()
+                                                }
+                                                if (completed.isNotEmpty()) markedDays.add(selectedDay)
+                                                openMarkedDatePicker(selectedDay, markedDays) { selectedDayText = it.toString() }
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        val dayLabel = when (selectedDay) {
+                                            today -> "Today"
+                                            today.minusDays(1) -> "Yesterday"
+                                            today.plusDays(1) -> "Tomorrow"
+                                            else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
+                                        }
+                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+                                        Text("$dayLabel, $dateLabel".uppercase(),
+                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1)
+                                        Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
+                                    }
+                            }
+                            val dateAndLibrary: @Composable () -> Unit = {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = if (compactHome) 40.dp else 32.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    LibraryTrigger(onClick = toggleLibrary)
+                                    Spacer(Modifier.weight(1f))
+                                    homeDatePicker()
+                                }
+                            }
+                    if (destination == ThreadDestination.HOME) {
+                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
+                            .padding(start = 26.dp, end = 26.dp, top = if (compactHome) 6.dp else 14.dp)) { dateAndLibrary() }
+                    }
+                    if (isCollection && !collectionSelection.active) {
+                        Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
+                            .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
+                            CollectionTopControls(LibraryCollectionKind.fromRoute(kind), filters, tasks, deletedTasks, projects + archived,
+                                notes.notes, LocalDate.now(), collapseTaskGroupsByDefault, mainViewModel::updateCollapseTaskGroupsByDefault,
+                                hasNavigationMenu, back, openLibrary = toggleLibrary)
+                        }
+                    }
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()
+                    .onGloballyPositioned {
+                        drag.viewport = it.boundsInRoot()
+                    }
+                    .then(dateSwipe)
+                    .then(if (kind.startsWith("Create")) Modifier.imePadding() else Modifier),
+                    state = scroll,
+                    userScrollEnabled = destination != ThreadDestination.FOCUS && destination != ThreadDestination.ENERGY,
+                    contentPadding = PaddingValues(
+                        start = if (destination == ThreadDestination.HOME && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
+                        end = if (destination == ThreadDestination.HOME && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
+                        top = when {
+                            destination == ThreadDestination.HOME -> 3.dp
+                            isCollection -> 3.dp
+                            destination == ThreadDestination.HABITS -> 3.dp
+                            else -> 14.dp
+                        },
+                        bottom = pageBottomPadding),
+                    verticalArrangement = Arrangement.spacedBy(when (destination) {
+                        ThreadDestination.HOME -> 0.dp
+                        ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> 8.dp
+                        else -> 10.dp
+                    })) {
+                    if (kind !in setOf("Day thread", "Library", "Settings", "Quotes", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Create note", "Create project note")) {
+                        item {
+                            ThemedBackButton(
+                                "←  ${routes.entries.getOrNull(routes.size - 2)?.routeName}",
+                                back
+                            )
+                        }
+                    }
+                    when (destination) {
+                        ThreadDestination.HOME -> HomeScreen(
+                            retryTasks = mainViewModel::retryTaskRead,
+                            updateHabit = mainViewModel::updateHabit,
+                            saveTaskSchedule = mainViewModel::setDayThreadSchedule,
+                            createScheduledTask = { name, range, emoji, priority, onSaved ->
+                                mainViewModel.createTask(
+                                    name = name, description = null, startDate = selectedDay.toString(),
+                                    endDate = null, projectId = null, priority = priority,
+                                    startTime = formatCalendarMinute(range.first, true),
+                                    endTime = formatCalendarMinute(range.last, true),
+                                    emoji = emoji, onSaved = onSaved
+                                )
+                            },
+                            taskFeed = taskFeed,
+                            tasks = tasks,
+                            dayContent = dayContent,
+                            threadEntries = threadEntries,
+                            timer = timer,
+                            now = now,
+                            today = today,
+                            selectedDay = selectedDay,
+                            plan = plan,
+                            compactHome = compactHome,
+                            timelineMode = timelineMode,
+                            timelineExpanded = timelineExpanded,
+                            toolbarPinned = toolbarPinned,
+                            dayViewMotion = dayViewMotion,
+                            quotes = quotes,
+                            dailyRitualsEnabled = dailyRitualsEnabled,
+                            dailyRitualLayout = dailyRitualLayout,
+                            habits = habits,
+                            drag = drag,
+                            railCompletions = railCompletions,
+                            hasNote = { !taskNotes[it].isNullOrEmpty() },
+                            visit = visit,
+                            toggle = toggle,
+                            complete = complete,
+                            changePriority = ::changePriority,
+                            openTaskNotes = ::openTaskNotes,
+                            openTaskProject = ::openTaskProject,
+                            showFeedback = showFeedback,
+                            runningRailProgress = ::runningRailProgress,
+                            recordedRailProgress = ::recordedRailProgress,
+                            dropTask = ::dropTask,
+                            previewTaskOrder = ::previewTaskOrder,
+                            schedule = ::schedule,
+                            moveToToday = { selectedDayText = today.toString() },
+                            toggleTimelineExpansion = { timelineExpanded = !timelineExpanded },
+                            toggleTimeline = {
+                                feedbackScope.launch {
+                                    dayViewFade.snapTo(0.35f)
+                                    timelineMode = !timelineMode
+                                    prefs.edit().putBoolean("timelineMode", timelineMode).apply()
+                                    dayViewFade.animateTo(1f, tween(220, easing = LinearOutSlowInEasing))
+                                }
+                            },
+                            pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
+                            dayStartHour = prefs.getInt(CalendarStartHourKey, 0),
+                            dayEndHour = prefs.getInt(CalendarEndHourKey, 24)
+                        )
+                        ThreadDestination.TIME_BUDGET -> item {
+                            PlanningPage(
+                                dayRows, plan, readOnly = isPast,
+                                focusedMinutes = { timer.focusedMinutes(it, now) ?: 0 },
+                                move = { entry, date ->
+                                    val task = entry.task
+                                    val start = task.dueStartDate.parseLocalDateOrNull()
+                                    val end = task.dueEndDate.parseLocalDateOrNull()
+                                    val movedEnd = if (start != null && end != null)
+                                        date.plusDays(java.time.temporal.ChronoUnit.DAYS.between(start, end)) else null
+                                    val estimate = plan.estimateFor(task)
+                                    mainViewModel.setDayThreadSchedule(task.id, date.toString(),
+                                        task.startTime, task.endTime, movedEnd?.toString()) { saved ->
+                                        if (saved && estimate != null) {
+                                            plan.forDate(date).setEstimate(task.copy(
+                                                dueStartDate = date.toString(), dueEndDate = movedEnd?.toString()
+                                            ), estimate)
+                                        }
+                                        showFeedback(if (saved) "Moved to ${date.format(DateTimeFormatter.ofPattern("d MMM"))}"
+                                            else "Couldn’t move the task")
+                                    }
+                                },
+                                moveToInbox = { entry ->
+                                    mainViewModel.setDayThreadSchedule(entry.task.id, null, null, null) { saved ->
+                                        showFeedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
+                                    }
+                                }
+                            )
+                        }
+                        ThreadDestination.SEARCH -> item(key = "full-search") {
+                            ThreadSearch(
+                                fullSearchQuery, { fullSearchQuery = it }, tasks,
+                                projects + archived, notes, allHabits, dailyRitualsEnabled, visit
+                            )
+                        }
+                        ThreadDestination.FOCUS, ThreadDestination.ENERGY -> item {
+                            if (item != null) {
+                                val task = item.task
+                                val estimate = plan.forTask(task).estimateFor(task)
+                                SideEffect { focusSurfaces.setTaskDetails(task.id, task.taskName, estimate) }
+                                val linked = taskNotes[task.id].orEmpty()
+                                val noteLabel = when (linked.size) {
+                                    0 -> "Add a note"
+                                    1 -> linked.single().note.let { if (it.isEncrypted) "Locked note" else it.title.ifBlank { "Untitled note" } }
+                                    else -> "${linked.size} linked notes"
+                                }
+                                FocusDeck(
+                                    item, timer, now, estimate, mainViewModel.focusLayoutPreference.collectAsStateWithLifecycle().value,
+                                    noteLabel, item.projectName ?: "Add a project", Modifier.fillParentMaxHeight(),
+                                    details = { visit("Task/$id") },
+                                    openNotes = { openTaskNotes(id) },
+                                    openProject = { openTaskProject(item) },
+                                    endFocus = { finishFocus() },
+                                    collapseFocus = collapseFocus,
+                                    back = back
+                                )
+                            } else {
+                                ThemedBackButton("← BACK", back)
+                                Caption("Task unavailable")
+                            }
+                        }
+                        else -> threadLibrary(destination, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
+                            complete,
+                            routes.entries.getOrNull(routes.size - 2)?.destination,
+                            dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back,
+                            collectionSelection = collectionSelection, applySelection = applySelection,
+                            onCollectionChanged = {
+                                if (collectionControlsPinned) scroll.requestScrollToItem(1)
+                            },
+                            pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
+                            focusedMinutes = { timer.focusedMinutes(it, now) })
+                    }
+                }
+                }
+                if (!hasNavigationMenu && isFloatingNavRoute(kind) && (bottomAction != null || showCaptureButton) && !quickCapture && !libraryPanelOpen && drag.active == null) {
+                    ThreadGlassPanel(
+                        16.dp,
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                            .padding(end = 21.dp, bottom = tabsSpace + 80.dp),
+                        horizontalEdgeHighlights = true
+                    ) {
+                        ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
+                    }
+                }
+                if (!hasNavigationMenu && bottomAction != null) {
+                    SolidPlusButton(bottomAction,
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                            .padding(end = 18.dp, bottom = tabsSpace + 18.dp)) {
+                        when (destination) {
+                            ThreadDestination.TASKS -> taskTray = "Create task"
+                            ThreadDestination.PROJECTS -> visit("Create project")
+                            ThreadDestination.NOTES -> visit("Create note")
+                            ThreadDestination.HABITS -> addingHabit = dailyRitualsEnabled
+                            else -> Unit
+                        }
+                    }
+                }
+                if (!hasNavigationMenu && showCaptureButton && !libraryPanelOpen && drag.active == null) {
+                    HomeRadialAdd("Quick capture", chooseHomeAdd, showHabits = dailyRitualsEnabled,
+                        modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                            .padding(end = 18.dp, bottom = 18.dp),
+                        onClick = openQuickCapture)
+                }
+                val showAllDayDragCard = timelineMode && drag.active?.let { task ->
+                    task.id in drag.anytime && drag.timelineMinute(
+                        drag.point, taskDuration(task, plan.estimate(task.id)).coerceAtLeast(MinTaskDuration)
+                    ) == null
+                } == true
+                TaskDragOverlay(drag, Modifier.matchParentSize(),
+                    showCard = !timelineMode || showAllDayDragCard, plainCard = showAllDayDragCard)
+            }
+        }
+        if (kind !in setOf("Task", "Project", "Note", "Secret vault")) {
+            ThreadFeedbackHost(
+                state = feedbackHost,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = when {
+                        undoShowing -> 20.dp
+                        showNavigationMenu -> 86.dp
+                        !hasNavigationMenu && (bottomAction != null || showCaptureButton) -> 140.dp
+                        else -> 24.dp
+                    })
+            )
+        }
+        if (showNavigationMenu) {
+            FloatingQuickAdd(
+                expanded = navigationExpanded,
+                onExpandedChange = { navigationExpanded = it },
+                onQuickAdd = quickAdd,
+                onHomeChoice = chooseHomeAdd.takeIf { destination == ThreadDestination.HOME },
+                showHabits = dailyRitualsEnabled,
+                searchMatches = { query ->
+                    rememberThreadSearchMatches(query, tasks, projects + archived, notes, allHabits, dailyRitualsEnabled)
+                },
+                query = quickSearchQuery,
+                onQueryChange = { quickSearchQuery = it },
+                resultsScroll = quickSearchScroll,
+                notesLoaded = notes.loaded,
+                onSearchResult = { destination ->
+                    val previousStack = routes
+                    val query = quickSearchQuery
+                    visit(destination)
+                    if (previousStack != routes) {
+                        searchReturnStack = routes.entries.map { it.encoded }
+                        searchReturnQuery = query
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (essentialCelebration > 0) key(essentialCelebration) {
+            EssentialCelebration(Modifier.matchParentSize()) { essentialCelebration = 0 }
+        }
+        }
+        }
+        tasks.firstOrNull { it.task.id == assignProjectTaskId && it.task.deletedAt == null }?.task?.let { task ->
+            CaptureLinkPicker(
+                CaptureLink.PROJECT,
+                captureProjectChoices(projects, task.projectId),
+                setOfNotNull(task.projectId),
+                dismiss = { assignProjectTaskId = null },
+                clearLabel = "Personal",
+                hint = task.taskName,
+                title = "Assign project",
+                emptyMessage = "No projects yet.",
+                addAction = "Create a project" to {
+                    assignProjectTaskId = null
+                    visit("Create task project/${task.id}")
+                }
+            ) { ids ->
+                assignProjectTaskId = null
+                val projectId = ids.singleOrNull()
+                if (projectId != task.projectId) {
+                    mainViewModel.setTaskProject(task.id, projectId) { saved ->
+                        showFeedback(if (!saved) "Couldn’t update the project" else if (projectId == null) "Moved to Personal" else "Project assigned")
+                    }
+                }
+            }
+        }
+        notePickerTaskId?.let { taskId ->
+            val linkedNotes = taskNotes[taskId].orEmpty()
+            val addingNote = linkedNotes.isEmpty()
+            CaptureLinkPicker(
+                CaptureLink.NOTE,
+                captureNoteChoices(if (addingNote) notes.notes else linkedNotes),
+                emptySet(),
+                dismiss = { notePickerTaskId = null },
+                title = if (addingNote) "Add a note" else "Linked notes",
+                emptyMessage = "No notes yet.",
+                addAction = "Create a note" to {
+                    notePickerTaskId = null
+                    visit("Create task note/$taskId")
+                },
+                singleSelection = true,
+                choicesOpenScreen = !addingNote
+            ) { ids ->
+                notePickerTaskId = null
+                ids.singleOrNull()?.let { noteId ->
+                    if (addingNote) {
+                        mainViewModel.linkNoteToTask(noteId, taskId) { saved ->
+                            showFeedback(if (saved) "Note linked" else "Couldn’t link the note")
+                        }
+                    } else visit("Note/$noteId")
+                }
+            }
+        }
+        creationTray?.let { destination ->
+            val targetId = destination.substringAfter("/", "").ifBlank { null }
+            when (destination.substringBefore("/")) {
+                "Create project", "Create task project" ->
+                    ProjectCaptureSheet(mainViewModel, tasks, dismiss = { creationTray = null }, initialTaskId = targetId)
+                else -> {
+                    val initialTask = if (destination.startsWith("Create task note/")) tasks.find { it.task.id == targetId }?.task else null
+                    val initialProjectId = if (destination.startsWith("Create project note/")) targetId else initialTask?.projectId
+                    NoteDraftScreen(null, "", initialProjectId, projects, tasks, mainViewModel,
+                        back = { creationTray = null }, initialTaskId = initialTask?.id)
+                }
+            }
+        }
+        if (shortcutQuickAdd) {
+            val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            CreationTray(state, dismiss = { shortcutQuickAdd = false }) {
+                Heading("Quick Add")
+                Spacer(Modifier.height(8.dp))
+                Capture.entries.filter {
+                    dailyRitualsEnabled || it != Capture.HABIT
+                }.forEach { capture ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).appHapticClickable {
+                            shortcutQuickAdd = false
+                            quickAdd(capture)
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(androidx.compose.ui.res.painterResource(capture.itemIcon), null, tint = Accent)
+                        Text(androidx.compose.ui.res.stringResource(capture.label), color = Ink)
+                    }
+                }
+            }
+        }
+        if (dailyRitualsEnabled && addingHabit) AddHabitSheet(onDismiss = { addingHabit = false }) { name, icon ->
+            mainViewModel.insertHabit(name, icon)
+            addingHabit = false
+        }
+        HomeTaskCaptureOverlay(
+            route = taskTray,
+            taskFeedReady = taskFeed is TaskFeedState.Ready,
+            tasks = tasks,
+            selectedDay = selectedDay,
+            projects = projects + archived,
+            notes = notes.notes,
+            viewModel = mainViewModel,
+            onDismiss = { taskTray = null },
+            onUnavailable = { showFeedback("This task is no longer available.") },
+            onSaved = { scheduled ->
+                val wasEditing = taskTray?.startsWith("Edit task") == true
+                taskTray = null
+                showFeedback(when {
+                    wasEditing -> "Task updated"
+                    scheduled -> "Scheduled task saved"
+                    else -> "Task saved to Inbox"
+                })
+            }
+        )
+        val essentialReplacement by mainViewModel.essentialReplacement.collectAsStateWithLifecycle()
+        focusReview?.let { review ->
+            FocusTimeReviewDialog(review, dismiss = { focusReview = null }) { actual ->
+                focusReview = null
+                review.after(actual)
+            }
+        }
+        if (essentialReplacement != null) {
+            ThreadAlertDialog(
+                onDismissRequest = { mainViewModel.resolveEssentialReplacement(false) },
+                title = { Text("Replace Essential?") },
+                text = { Text("An Essential task is already assigned for this date. Replacing it moves the previous task to Should Do.") },
+                confirmButton = {
+                    HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(true) }) { Text("Replace") }
+                },
+                dismissButton = {
+                    HapticTextButton(onClick = { mainViewModel.resolveEssentialReplacement(false) }) { Text("Cancel") }
+                }
+            )
+        }
+        habitAwaitingHistoryConfirmation?.takeUnless { !dailyRitualsEnabled || destination == ThreadDestination.SECRET_VAULT }?.let { habit ->
+            val checked = selectedDay.toString() in plan.history(habit)
+            ThreadAlertDialog(
+                onDismissRequest = { habitAwaitingHistoryConfirmation = null },
+                title = { Text("Edit past check-in?") },
+                text = { Text("Change ${habit.name} for ${selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}?") },
+                confirmButton = {
+                    HapticTextButton(onClick = {
+                        val revised = plan.reviseHistory(habit, selectedDay)
+                        mainViewModel.updateHabit(revised)
+                        habitAwaitingHistoryConfirmation = null
+                    }) { Text(if (checked) "Undo check-in" else "Mark complete") }
+                },
+                dismissButton = { HapticTextButton(onClick = { habitAwaitingHistoryConfirmation = null }) { Text("Cancel") } }
+            )
+        }
+        shareAwaitingConfirmation?.takeUnless { destination == ThreadDestination.SECRET_VAULT }?.let { share ->
+            ThreadAlertDialog(
+                onDismissRequest = { shareAwaitingConfirmation = null },
+                title = { Text(share.title.orEmpty().ifBlank { "Save shared text?" }) },
+                text = { Text(share.text) },
+                confirmButton = {
+                    HapticTextButton(onClick = {
+                        mainViewModel.createNote(share.title.orEmpty().ifBlank { "Shared note" }, share.text)
+                        shareAwaitingConfirmation = null
+                    }) { Text("Save as note") }
+                },
+                dismissButton = { HapticTextButton(onClick = { shareAwaitingConfirmation = null }) { Text("Cancel") } }
+            )
+        }
+    }
+    }
+}

@@ -24,22 +24,21 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.ui.notes.NotesFeedState
 import com.example.alivetasks.data.model.*
-import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.LocalDate
-internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
+internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
     projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, visit: (String) -> Unit,
-    toggle: (Habit) -> Unit, complete: (TaskWithRelatedNames) -> Unit,
-    previousRoute: String?,
+    complete: (TaskWithRelatedNames) -> Unit,
+    previousDestination: ThreadDestination?,
     dailyRitualsEnabled: Boolean,
     collapseTaskGroupsByDefault: Boolean,
-    vm: MainViewModel, back: () -> Unit, hasFloatingNav: Boolean,
+    vm: MainViewModel, back: () -> Unit,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
     onCollectionChanged: () -> Unit, pinnedBackground: @Composable () -> Modifier,
     focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
-    when (kind) {
-        "Library" -> {
+    when (destination) {
+        ThreadDestination.LIBRARY -> {
             item {
                 Column(Modifier.fillMaxWidth()) {
                     LibraryBack("← DAY THREAD", back)
@@ -62,49 +61,42 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
                 }
             }
         }
-        "Settings" -> item { AppSettingsScreen(vm, back) }
-        "Habits" -> item {
-            val backLabel = if (previousRoute == "Library") "← LIBRARY" else "← DAY THREAD"
+        ThreadDestination.SETTINGS -> item { AppSettingsScreen(vm, back) }
+        ThreadDestination.HABITS -> item {
+            val backLabel = if (previousDestination == ThreadDestination.LIBRARY) "← LIBRARY" else "← DAY THREAD"
             HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, backLabel, back, id.ifEmpty { null })
         }
-        "All tasks", "Projects", "Notes" -> {
+        ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> {
             val collectionState = LibraryCollectionState(
-                tasks = tasks,
-                deletedTasks = deletedTasks,
-                projects = projects,
-                notes = notes.notes,
-                deletedNotes = deletedNotes,
-                plan = plan,
                 filters = filters,
                 visit = visit,
-                back = back,
-                complete = complete,
                 selection = collectionSelection,
                 applySelection = applySelection,
-                hasFloatingNav = hasFloatingNav,
-                today = today,
                 collapseTaskGroupsByDefault = collapseTaskGroupsByDefault,
-                viewModel = vm,
                 onChanged = onCollectionChanged,
-                pinnedBackground = pinnedBackground,
-                schedule = { entry, date ->
-                    val task = entry.task
-                    val duration = runCatching {
-                        java.time.temporal.ChronoUnit.DAYS.between(
-                            LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate)
-                        )
-                    }.getOrNull()
-                    vm.rescheduleTask(task.id, date.toString(), duration?.let { date.plusDays(it).toString() })
-                },
-                focusedMinutes = focusedMinutes
+                pinnedBackground = pinnedBackground
             )
-            when (kind) {
-                "All tasks" -> TasksScreen(collectionState)
-                "Projects" -> ProjectsScreen(collectionState)
-                "Notes" -> NotesScreen(collectionState)
+            when (destination) {
+                ThreadDestination.TASKS -> TasksScreen(
+                    collectionState, tasks, deletedTasks, notes.notes, plan, today, complete,
+                    vm::setDayThreadSchedule, vm::setTaskPriority,
+                    schedule = { entry, date ->
+                        val task = entry.task
+                        val duration = runCatching {
+                            java.time.temporal.ChronoUnit.DAYS.between(
+                                LocalDate.parse(task.dueStartDate), LocalDate.parse(task.dueEndDate)
+                            )
+                        }.getOrNull()
+                        vm.rescheduleTask(task.id, date.toString(), duration?.let { date.plusDays(it).toString() })
+                    },
+                    focusedMinutes = focusedMinutes
+                )
+                ThreadDestination.PROJECTS -> ProjectsScreen(collectionState, projects)
+                ThreadDestination.NOTES -> NotesScreen(collectionState, notes.notes, deletedNotes, projects)
+                else -> Unit
             }
         }
-        "Schedule" -> if (task != null) item {
+        ThreadDestination.SCHEDULE -> if (task != null) item {
             val openDatePicker = LocalThemedDatePicker.current
             val original = task.task
             var day by rememberSaveable { mutableStateOf(original.dueStartDate) }
@@ -138,5 +130,6 @@ internal fun LazyListScope.threadLibrary(kind: String, id: String, filters: Coll
             Command("Keep waiting") { back() }
             Command("Edit task details") { visit("Edit task/$id") }
         }
+        else -> Unit
     }
 }

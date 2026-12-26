@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.example.alivetasks.reminder.TaskReminderReceiver
-import com.example.alivetasks.ui.home.HomeScreen
+import com.example.alivetasks.ui.navigation.AppHost
 import com.example.alivetasks.ui.common.LocalUse24HourTime
 import com.example.alivetasks.ui.theme.AliveTasksTheme
 import com.example.alivetasks.widget.HomeScreenShortcuts
@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
                 val use24HourTime by mainViewModel.use24HourTime.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalUse24HourTime provides use24HourTime) {
                     Box(Modifier.fillMaxSize()) {
-                    HomeScreen(
+                    AppHost(
                         mainViewModel = mainViewModel,
                         timer = focusSurfaces.timer,
                         collapseFocus = if (supportsFocusPip) ::collapseFocus else null,

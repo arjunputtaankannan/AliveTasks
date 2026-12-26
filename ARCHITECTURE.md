@@ -14,7 +14,7 @@ Room is the local source of truth. Repositories expose `Flow` for observed state
 
 - `MainViewModel.kt` coordinates tasks, projects, notes, habits, settings, backup, and navigation. That makes unrelated features change together and makes screen state harder to reason about.
 - `AppRepository.kt` combines several entity areas and still owns reminder workflows. Its name and size hide which feature owns each operation.
-- Several Compose files exceed 40 KB. `HomeScreen.kt` is about 97 KB, and `LibraryCollectionContent.kt` is about 42 KB. These files mix orchestration, filtering, interaction, and rendering.
+- MainActivity enters AppHost, which owns the shared shell, route stack, and external entry points. The destination dispatch uses ThreadDestination. Existing route names are kept for the saved stack and legacy callers.
 - Task loading, retry/error state, and derived task feeds now live in `ui.tasks.TaskFeedStateHolder`; it depends on the narrow `TaskFeedRepository` read contract.
 - Notes, projects, and habits now have their own feature feed state holders, and `MainViewModel` composes those public state flows instead of implementing each feature feed itself.
 - Task date classification, persisted-filter matching, and grouping now live in pure `domain.task.TaskCollections` functions. The feature state holder and `MainViewModel` use these shared rules.
@@ -24,7 +24,8 @@ Room is the local source of truth. Repositories expose `Flow` for observed state
 - Library collection routing now uses `LibraryCollectionKind` instead of repeating route-name strings across list renderers and controls.
 - Priority labels and ordering remain domain data; light and dark priority colors now live in `ui.theme.TaskPriorityColors` so model code no longer owns presentation colors.
 - Added a root `.editorconfig` for consistent UTF-8, whitespace, line endings, and Kotlin/XML indentation.
-- The Tasks collection already delegates to the shared library collection renderer. Keep shared task row presentation in one feature-owned component; let Home provide its different planning-specific actions through parameters or small wrappers.
+- Home, Tasks, Projects, and Notes own their page rendering. Home derives its day content inside the Home feature. The three collection pages share list controls and selection UI, and each page supplies its own filtering, grouping, and available actions.
+- Habit persistence and completion updates live in HabitRepository. HabitFeedStateHolder owns habit screen actions. The app view model delegates to it for existing callers.
 - `ui/common` has accumulated broad components. New shared components should be added only when two or more features need the same behavior and visual contract. Feature-specific controls stay beside their feature.
 
 ## Rules for new code
@@ -70,8 +71,8 @@ This is a package-level target first. Gradle modules should be introduced only w
 
 1. Extract and consolidate pure task rules and task feed state (implemented in `TaskCollections` and `TaskFeedStateHolder`).
 2. Continue reducing `MainViewModel` by moving task actions, note, project, and settings state into feature state holders while preserving existing call behavior during transition.
-3. Split the remaining `AppRepository` operations by domain and move reminder workflows behind a focused collaborator. Widget updates are now behind `WidgetDataNotifier`.
-4. Break the largest Compose files into feature components and state models; consolidate shared task row visuals and tokens.
+3. Separate task reminder workflows from the remaining task and shared-trash operations in AppRepository when changing those workflows.
+4. Continue breaking down the app host and other large Compose files where cohesive responsibilities can move into a feature. Keep genuinely reusable controls in shared packages.
 5. Add package/module dependency checks and tests as each boundary becomes stable.
 
 ## Reference guidance

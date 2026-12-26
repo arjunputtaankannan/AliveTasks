@@ -17,6 +17,7 @@ import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.data.repository.HabitRepository
 import com.example.alivetasks.data.repository.AppRepository
 import com.example.alivetasks.data.repository.SampleWorkspaceRepository
 import com.example.alivetasks.data.repository.ProjectRepository
@@ -36,7 +37,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 import java.time.LocalDate
-import java.util.UUID
 import javax.inject.Inject
 
 enum class CalendarViewMode {
@@ -46,6 +46,7 @@ enum class CalendarViewMode {
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val appRepository: AppRepository,
+    private val habitRepository: HabitRepository,
     private val sampleWorkspaceRepository: SampleWorkspaceRepository,
     private val projectRepository: ProjectRepository,
     private val noteRepository: NoteRepository,
@@ -225,7 +226,7 @@ class MainViewModel @Inject constructor(
     val notes: StateFlow<List<NoteWithRelatedNames>> = noteFeed.notes
     val notesLoaded: StateFlow<Boolean> = noteFeed.loaded
 
-    private val habitFeed = HabitFeedStateHolder(appRepository, viewModelScope)
+    private val habitFeed = HabitFeedStateHolder(habitRepository, viewModelScope)
     val habits: StateFlow<List<Habit>> = habitFeed.habits
 
     // --- Recently Deleted / Trash StateFlows ---
@@ -871,30 +872,13 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Habit Actions ---
-    fun insertHabit(habitName: String, emoji: String? = null) {
-        if (habitName.isBlank()) return
-        viewModelScope.launch {
-            appRepository.insertHabit(Habit(id = UUID.randomUUID().toString(), name = habitName, emoji = emoji))
-        }
-    }
+    fun insertHabit(habitName: String, emoji: String? = null) = habitFeed.insertHabit(habitName, emoji)
 
-    fun updateHabit(habit: Habit) {
-        viewModelScope.launch {
-            appRepository.updateHabit(habit)
-        }
-    }
+    fun updateHabit(habit: Habit) = habitFeed.updateHabit(habit)
 
-    fun deleteHabit(habit: Habit) {
-        viewModelScope.launch {
-            appRepository.deleteHabit(habit)
-        }
-    }
+    fun deleteHabit(habit: Habit) = habitFeed.deleteHabit(habit)
 
-    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) {
-        viewModelScope.launch {
-            appRepository.updateHabitCompletionStatus(habitId, isDone)
-        }
-    }
+    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) = habitFeed.updateHabitCompletionStatus(habitId, isDone)
 
     // --- Filter & Group Options ---
     fun setFilterDateRange(startDateMillis: Long?, endDateMillis: Long?) {
@@ -988,10 +972,10 @@ class MainViewModel @Inject constructor(
             appRepository.createTask("Team sprint planning", "Q4 roadmap review", tomorrow, tomorrow, p1, "High")
 
             // Habits (2 done today, 2 pending)
-            appRepository.insertHabit(Habit(name = "Drink 2L water",       streak = 5,  lastCompletionDate = today))
-            appRepository.insertHabit(Habit(name = "Read 20 pages",         streak = 12, lastCompletionDate = today))
-            appRepository.insertHabit(Habit(name = "10-min meditation",      streak = 3))
-            appRepository.insertHabit(Habit(name = "No sugar after 8pm",     streak = 7))
+            habitRepository.insertHabit(Habit(name = "Drink 2L water",       streak = 5,  lastCompletionDate = today))
+            habitRepository.insertHabit(Habit(name = "Read 20 pages",         streak = 12, lastCompletionDate = today))
+            habitRepository.insertHabit(Habit(name = "10-min meditation",      streak = 3))
+            habitRepository.insertHabit(Habit(name = "No sugar after 8pm",     streak = 7))
 
             // Notes
             noteRepository.createNote("App design ideas",  "Consider bottom sheets for quick actions. Blur effects on modals. Micro-animations on state changes.", p1, null, "#BAE6FD")

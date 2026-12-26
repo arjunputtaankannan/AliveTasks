@@ -33,8 +33,7 @@ class TaskWidgetReceiver : BroadcastReceiver() {
                     val plan = com.example.alivetasks.ui.home.DayPlan(
                         context.getSharedPreferences("day_thread", Context.MODE_PRIVATE), today)
                     if ((today.toString() in plan.history(habit)) != checked) {
-                        EntryPointAccessors.fromApplication(context, RepositoryEntryPoint::class.java)
-                            .appRepository().updateHabit(plan.reviseHistory(habit, today))
+                        dao.updateHabit(plan.reviseHistory(habit, today))
                     }
                     val manager = android.appwidget.AppWidgetManager.getInstance(context)
                     val ids = NoteWidgetProvider.widgetIds(context, manager)

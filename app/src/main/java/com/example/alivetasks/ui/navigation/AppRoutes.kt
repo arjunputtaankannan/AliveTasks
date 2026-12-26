@@ -1,14 +1,5 @@
 package com.example.alivetasks.ui.navigation
-import com.example.alivetasks.ui.home.*
-import com.example.alivetasks.ui.tasks.*
-import com.example.alivetasks.ui.notes.*
-import com.example.alivetasks.ui.habits.*
-import com.example.alivetasks.ui.settings.*
-import com.example.alivetasks.ui.library.*
-import com.example.alivetasks.ui.search.*
-import com.example.alivetasks.ui.vault.*
 
-import com.example.alivetasks.ui.common.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 
@@ -40,8 +31,8 @@ internal data class ThreadRoute(
             val separator = path.indexOf('/')
             val name = if (separator < 0) path else path.substring(0, separator)
             val argument = if (separator < 0) null else path.substring(separator + 1)
-            return ThreadRoute(ThreadDestination.entries.firstOrNull { it.routeName == name }, argument,
-                name.takeIf { ThreadDestination.entries.none { destination -> destination.routeName == it } })
+            val destination = ThreadDestination.entries.firstOrNull { it.routeName == name }
+            return if (destination == null) ThreadRoute(null, argument, name) else of(destination, argument)
         }
     }
 }

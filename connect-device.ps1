@@ -21,6 +21,27 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Fresh Windows installations may have JDK 17 installed but JAVA_HOME is not
+# available in the PowerShell process that launches this script.
+if (!$env:JAVA_HOME -or !(Test-Path -LiteralPath (Join-Path $env:JAVA_HOME 'bin\java.exe') -PathType Leaf)) {
+    $jdkCandidates = @(
+        "$env:ProgramFiles\Eclipse Adoptium",
+        "$env:ProgramFiles\Java",
+        "$env:LOCALAPPDATA\Programs\Eclipse Adoptium"
+    )
+    $jdkMatches = foreach ($root in $jdkCandidates) {
+        if (Test-Path -LiteralPath $root -PathType Container) {
+            Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue |
+                Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'bin\java.exe') -PathType Leaf }
+        }
+    }
+    $jdk = $jdkMatches | Sort-Object FullName -Descending | Select-Object -First 1
+    if ($jdk) {
+        $env:JAVA_HOME = $jdk.FullName
+        $env:Path = "$(Join-Path $env:JAVA_HOME 'bin');$env:Path"
+    }
+}
+
 $modes = [ordered]@{
     '1' = 'Debug'
     '2' = 'Release'
@@ -44,7 +65,12 @@ if (!$PSBoundParameters.ContainsKey('Mode')) {
 if ($modes.Contains($Mode)) { $Mode = $modes[$Mode] }
 
 function Find-Adb {
-    foreach ($sdk in @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk")) {
+    foreach ($sdk in @(
+        $env:ANDROID_HOME,
+        $env:ANDROID_SDK_ROOT,
+        "$env:LOCALAPPDATA\Android\Sdk",
+        "$env:USERPROFILE\AppData\Local\Android\Sdk"
+    ) | Select-Object -Unique) {
         if ($sdk) {
             $candidate = Join-Path $sdk 'platform-tools\adb.exe'
             if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }

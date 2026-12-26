@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import java.time.Instant
@@ -59,16 +58,21 @@ internal fun taskTimestampLabel(value: Long, use24HourTime: Boolean): String {
     return formatThreadTimestamp(value, use24HourTime, TimestampStyle.CONTEXTUAL_DATE_TIME)
 }
 
+internal typealias SaveTaskSchedule = (
+    taskId: String, date: String?, start: String?, end: String?,
+    endDate: String?, repeatRule: String?, onSaved: (Boolean) -> Unit
+) -> Unit
+
 @Composable
 internal fun TaskRowScheduleEditor(
     task: Task,
     today: LocalDate,
-    vm: MainViewModel,
+    saveSchedule: SaveTaskSchedule,
     trigger: @Composable (() -> Unit) -> Unit
 ) {
     val feedback = LocalThreadFeedback.current
     ListScheduleButton(task, today, estimate = null, trigger = trigger) { from, until, start, end, repeat ->
-        vm.setDayThreadSchedule(task.id, from.toString(), start?.toString(), end?.toString(), until.toString(), repeat) { saved ->
+        saveSchedule(task.id, from.toString(), start?.toString(), end?.toString(), until.toString(), repeat) { saved ->
             feedback(if (saved) "Schedule updated" else "Couldn’t update the task time")
         }
     }
@@ -102,7 +106,7 @@ internal fun PastTaskMoveActions(
     task: Task,
     today: LocalDate,
     plan: DayPlan,
-    vm: MainViewModel,
+    saveSchedule: SaveTaskSchedule,
     feedback: (String) -> Unit,
     chooseDate: () -> Unit,
     showChooseDate: Boolean = true,
@@ -112,7 +116,7 @@ internal fun PastTaskMoveActions(
         Ink.copy(alpha = .74f)
     } else Muted
     val moveToInbox = {
-            vm.setDayThreadSchedule(task.id, null, null, null) { saved ->
+            saveSchedule(task.id, null, null, null, null, null) { saved ->
                 feedback(if (saved) "Moved to Inbox" else "Couldn’t move task to Inbox")
             }
         }
@@ -122,8 +126,8 @@ internal fun PastTaskMoveActions(
             val span = if (startDate != null && endDate != null) {
                 java.time.temporal.ChronoUnit.DAYS.between(startDate, endDate).coerceAtLeast(0)
             } else 0
-            vm.setDayThreadSchedule(
-                task.id, today.toString(), task.startTime, task.endTime, today.plusDays(span).toString()
+            saveSchedule(
+                task.id, today.toString(), task.startTime, task.endTime, today.plusDays(span).toString(), null
             ) { saved ->
                 if (saved) plan.estimateFor(task)?.let { plan.forDate(today).allocate(task.id, it) }
                 feedback(if (saved) "Moved to today" else "Couldn’t move task to today")

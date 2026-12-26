@@ -6,6 +6,7 @@ build/
 .externalNativeBuild/
 /app/release/
 /captures/
+.android-setup
 
 # Local IDE and SDK configuration
 /.idea/
