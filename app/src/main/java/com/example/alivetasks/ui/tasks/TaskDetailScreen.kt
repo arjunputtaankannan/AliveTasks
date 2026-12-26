@@ -263,7 +263,10 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
             }.padding(vertical = 12.dp), color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily)
         }
     }
-    if (!archived) Command("Add subtask") { editingId = null; draft = "" }
+    if (!archived) {
+        Spacer(Modifier.height(8.dp))
+        Command("Add subtask") { editingId = null; draft = "" }
+    }
     draft?.let { name ->
         ThreadAlertDialog(
             onDismissRequest = { if (!saving) draft = null },
@@ -345,10 +348,12 @@ private fun TaskScheduleRow(
         }
         Box {
             DetailProperty("Schedule", label, enabled) { menuOpen = true }
-            ThreadDropdownMenu(menuOpen, { menuOpen = false }) {
-                TaskViewMenuOption("Today", icon = ModernIcons.RoundedCalendar) { menuOpen = false; moveTo(today) }
-                TaskViewMenuOption("Tomorrow", icon = ModernIcons.RoundedCalendar) { menuOpen = false; moveTo(today.plusDays(1)) }
-                TaskViewMenuOption("Pick a date", icon = ModernIcons.RoundedCalendar) { menuOpen = false; open() }
+            Box(Modifier.align(Alignment.CenterEnd).size(1.dp)) {
+                ThreadDropdownMenu(menuOpen, { menuOpen = false }) {
+                    TaskViewMenuOption("Today", icon = ModernIcons.RoundedCalendar) { menuOpen = false; moveTo(today) }
+                    TaskViewMenuOption("Tomorrow", icon = ModernIcons.RoundedCalendar) { menuOpen = false; moveTo(today.plusDays(1)) }
+                    TaskViewMenuOption("Pick a date", icon = ModernIcons.RoundedCalendar) { menuOpen = false; open() }
+                }
             }
         }
     }) { from, until, first, last, repeat ->

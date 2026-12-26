@@ -52,6 +52,9 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.Subtask
+import com.example.alivetasks.data.model.SubtaskHelper
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.data.model.TaskNoteChange
 import com.example.alivetasks.util.RecurrenceHelper
 import java.time.LocalDate
@@ -81,6 +84,9 @@ internal fun TaskCaptureSheet(
     val descriptionField = rememberTextFieldState(original?.taskDescription.orEmpty())
     val description = descriptionField.text.toString()
     var showDescription by rememberSaveable { mutableStateOf(description.isNotBlank()) }
+    var showSubtasks by rememberSaveable { mutableStateOf(false) }
+    var subtaskDraft by rememberSaveable { mutableStateOf("") }
+    var subtaskNames by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var focusDetails by remember { mutableStateOf(false) }
     var startDate by rememberSaveable { mutableStateOf(original?.dueStartDate ?: initialDate) }
     var endDate by rememberSaveable { mutableStateOf(original?.dueEndDate) }
@@ -126,6 +132,29 @@ internal fun TaskCaptureSheet(
             if (showDescription) {
                 Text("Description", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
                 TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
+            }
+            if (original == null) {
+                HapticTextButton(enabled = !saving, onClick = { showSubtasks = !showSubtasks }) {
+                    Text(if (subtaskNames.isEmpty()) "Add subtasks" else "Subtasks (${subtaskNames.size})")
+                }
+                if (showSubtasks) {
+                    subtaskNames.forEachIndexed { index, name ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                            HapticIconButton(enabled = !saving, onClick = {
+                                subtaskNames = ArrayList(subtaskNames).apply { removeAt(index) }
+                            }) { Icon(ModernIcons.Close, "Remove subtask $name", tint = Muted) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(subtaskDraft, { subtaskDraft = it }, Modifier.weight(1f),
+                            enabled = !saving, singleLine = true, label = { Text("Subtask name") })
+                        HapticTextButton(enabled = !saving && subtaskDraft.isNotBlank(), onClick = {
+                            subtaskNames = ArrayList(subtaskNames).apply { add(subtaskDraft.trim()) }
+                            subtaskDraft = ""
+                        }) { Text("Add") }
+                    }
+                }
             }
             reminder?.let { at ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,8 +247,11 @@ internal fun TaskCaptureSheet(
                 val name = title.trim()
                 val details = description.trim().ifBlank { null }
                 if (original == null) {
+                    val subtasks = subtaskNames + listOfNotNull(subtaskDraft.trim().takeIf(String::isNotEmpty))
                     viewModel.createTask(
                         name, details, startDate, endDate, projectId, priority,
+                        subtasksJson = subtasks.takeIf { it.isNotEmpty() }
+                            ?.let { names -> SubtaskHelper.toJson(names.map { Subtask(title = it) }) },
                         reminderTimeMillis = reminder, reminderMode = mode,
                         startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
                         linkedNoteId = linkedNoteId, emoji = emoji, onSaved = saved
