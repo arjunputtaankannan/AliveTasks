@@ -37,7 +37,6 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
     focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (destination) {
-        ThreadDestination.SETTINGS -> item { AppSettingsScreen(vm, openLibrary) }
         ThreadDestination.HABITS -> item {
             HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, openLibrary, id.ifEmpty { null }, archivedHabits)
         }

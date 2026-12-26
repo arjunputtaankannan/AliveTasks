@@ -48,7 +48,7 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
-internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit) {
+internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
     var wallpaperError by remember { mutableStateOf(false) }
@@ -72,126 +72,144 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit) {
         if (enabled) AppHaptics.perform(context)
     }
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            LibraryTrigger(onClick = openLibrary)
-            DayThreadHeading("Settings")
-        }
-        val appearance by vm.themePreference.collectAsStateWithLifecycle()
-        val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
-        SettingsGroup("Appearance", Icons.Outlined.Palette) {
-            val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
-            SettingsChoices("Theme", themes.map { it.value }, appearance, choose = vm::updateThemePreference)
-            if (glass) {
-                val finish by vm.glassFinish.collectAsStateWithLifecycle()
-                SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
+    val appearance by vm.themePreference.collectAsStateWithLifecycle()
+    val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 10.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        item(key = "settings-heading") {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                LibraryTrigger(onClick = openLibrary)
+                DayThreadHeading("Settings")
             }
-            HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Wallpaper", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
-                    Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
-                        fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        }
+        item(key = "Appearance") {
+            SettingsGroup("Appearance", Icons.Outlined.Palette) {
+                val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
+                SettingsChoices("Theme", themes.map { it.value }, appearance, choose = vm::updateThemePreference)
+                if (glass) {
+                    val finish by vm.glassFinish.collectAsStateWithLifecycle()
+                    SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
                 }
-                if (wallpaper != null) {
-                    SettingsWallpaperButton(onClick = {
-                        vm.updateHomeWallpaper(null)
-                        wallpaperError = false
-                    }) {
-                        Icon(Icons.Outlined.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Wallpaper", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                    SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
+                        Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
+                            fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                    }
+                    if (wallpaper != null) {
+                        SettingsWallpaperButton(onClick = {
+                            vm.updateHomeWallpaper(null)
+                            wallpaperError = false
+                        }) {
+                            Icon(Icons.Outlined.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
-            }
-            if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
-            if (wallpaper != null) {
-                val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
-                val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
-                SettingsWallpaperOpacity(
-                    opacity, vm::updateWallpaperOpacity, vm::saveWallpaperOpacity,
-                    minimum = MinimumWallpaperOpacity, label = "Opacity", description = "Wallpaper opacity"
-                )
-            }
-            if (glass && wallpaper == null) {
-                val background by vm.glassBackground.collectAsStateWithLifecycle()
-                val presets = remember { GlassBackground.entries.sortedBy { it.dark }.associateBy { it.label } }
-                SettingsChoices(
-                    "Built-in background",
-                    presets.keys.toList(),
-                    background.label,
-                    swatch = { presets[it]?.swatch },
-                    group = { if (presets[it]?.dark == true) "Dark" else "Light" }
-                ) { label -> presets[label]?.let(vm::updateGlassBackground) }
+                if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
+                if (wallpaper != null) {
+                    val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
+                    val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
+                    SettingsWallpaperOpacity(
+                        opacity, vm::updateWallpaperOpacity, vm::saveWallpaperOpacity,
+                        minimum = MinimumWallpaperOpacity, label = "Opacity", description = "Wallpaper opacity"
+                    )
+                }
+                if (glass && wallpaper == null) {
+                    val background by vm.glassBackground.collectAsStateWithLifecycle()
+                    val presets = remember { GlassBackground.entries.sortedBy { it.dark }.associateBy { it.label } }
+                    SettingsChoices(
+                        "Built-in background",
+                        presets.keys.toList(),
+                        background.label,
+                        swatch = { presets[it]?.swatch },
+                        group = { if (presets[it]?.dark == true) "Dark" else "Light" }
+                    ) { label -> presets[label]?.let(vm::updateGlassBackground) }
+                }
             }
         }
         if (glass) {
-            SettingsGroup("Trays and popups", Icons.Outlined.Layers) {
-                val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
-                val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
-                SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
-                    label = "Tray and popup glass finish")
-                val opacityLabel = if (wallpaper == null) "Background opacity" else "Wallpaper opacity"
-                SettingsWallpaperOpacity(opacity, vm::updateOverlayWallpaperOpacity, vm::saveOverlayWallpaperOpacity,
-                    minimum = 0f, label = opacityLabel, description = "Tray and popup ${opacityLabel.lowercase()}")
-            }
-        }
-        SettingsGroup("Calendar", Icons.Outlined.CalendarToday) {
-            val use24HourTime = LocalUse24HourTime.current
-            SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
-                vm.updateTimeFormat(it == "24-hour")
-            }
-            CalendarHoursSetting()
-        }
-        SettingsGroup("Home", ModernIcons.RoundedHome) {
-            val defaultLaunchPage by vm.defaultLaunchTab.collectAsStateWithLifecycle()
-            val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
-            val launchPages = LaunchPage.available(dailyRitualsEnabled)
-            val selectedLaunchPage = LaunchPage.fromPreference(defaultLaunchPage).let {
-                if (it in launchPages) it else LaunchPage.HOME
-            }
-            SettingsChoices(
-                "Default launch page",
-                launchPages.map { it.label },
-                selectedLaunchPage.label
-            ) { label ->
-                launchPages.firstOrNull { it.label == label }?.destination?.routeName?.let(vm::setDefaultLaunchTab)
-            }
-            val compactHome by vm.compactHome.collectAsStateWithLifecycle()
-            SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
-            val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
-            SettingsToggle("Auto-scroll to open task", autoScrollOpenTask, vm::updateAutoScrollOpenTask)
-            SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
-            if (dailyRitualsEnabled) {
-                val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
-                SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
-            }
-        }
-        SettingsGroup("Focus and feedback", Icons.Outlined.Tune) {
-            val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
-            SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
-                vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
-            }
-            SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
-        }
-        SettingsGroup("Workspace", ModernIcons.RoundedFolder) {
-            SettingsToggle(
-                label = "Sample data",
-                checked = sampleWorkspaceAvailable == true,
-                onChange = { enabled ->
-                    when {
-                        sampleWorkspaceAvailable == null -> vm.refreshSampleWorkspaceState()
-                        enabled -> vm.loadSampleWorkspace()
-                        else -> vm.clearSampleWorkspace()
-                    }
-                },
-                enabled = sampleWorkspaceBusy == null && (sampleWorkspaceAvailable != null || sampleWorkspaceMessage != null),
-                status = sampleWorkspaceBusy
-            )
-            sampleWorkspaceMessage?.takeIf { sampleWorkspaceAvailable == null || it.startsWith("Sample data could not") }
-                ?.let { message ->
-                    Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
-                        fontFamily = ManropeFamily, fontSize = 11.sp)
+            item(key = "Trays and popups") {
+                SettingsGroup("Trays and popups", Icons.Outlined.Layers) {
+                    val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
+                    val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
+                    SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
+                        label = "Tray and popup glass finish")
+                    val opacityLabel = if (wallpaper == null) "Background opacity" else "Wallpaper opacity"
+                    SettingsWallpaperOpacity(opacity, vm::updateOverlayWallpaperOpacity, vm::saveOverlayWallpaperOpacity,
+                        minimum = 0f, label = opacityLabel, description = "Tray and popup ${opacityLabel.lowercase()}")
                 }
+            }
+        }
+        item(key = "Calendar") {
+            SettingsGroup("Calendar", Icons.Outlined.CalendarToday) {
+                val use24HourTime = LocalUse24HourTime.current
+                SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
+                    vm.updateTimeFormat(it == "24-hour")
+                }
+                CalendarHoursSetting()
+            }
+        }
+        item(key = "Home") {
+            SettingsGroup("Home", ModernIcons.RoundedHome) {
+                val defaultLaunchPage by vm.defaultLaunchTab.collectAsStateWithLifecycle()
+                val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
+                val launchPages = LaunchPage.available(dailyRitualsEnabled)
+                val selectedLaunchPage = LaunchPage.fromPreference(defaultLaunchPage).let {
+                    if (it in launchPages) it else LaunchPage.HOME
+                }
+                SettingsChoices(
+                    "Default launch page",
+                    launchPages.map { it.label },
+                    selectedLaunchPage.label
+                ) { label ->
+                    launchPages.firstOrNull { it.label == label }?.destination?.routeName?.let(vm::setDefaultLaunchTab)
+                }
+                val compactHome by vm.compactHome.collectAsStateWithLifecycle()
+                SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
+                val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
+                SettingsToggle("Auto-scroll to open task", autoScrollOpenTask, vm::updateAutoScrollOpenTask)
+                SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
+                if (dailyRitualsEnabled) {
+                    val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
+                    SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
+                }
+            }
+        }
+        item(key = "Focus and feedback") {
+            SettingsGroup("Focus and feedback", Icons.Outlined.Tune) {
+                val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
+                SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
+                    vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
+                }
+                SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
+            }
+        }
+        item(key = "Workspace") {
+            SettingsGroup("Workspace", ModernIcons.RoundedFolder) {
+                SettingsToggle(
+                    label = "Sample data",
+                    checked = sampleWorkspaceAvailable == true,
+                    onChange = { enabled ->
+                        when {
+                            sampleWorkspaceAvailable == null -> vm.refreshSampleWorkspaceState()
+                            enabled -> vm.loadSampleWorkspace()
+                            else -> vm.clearSampleWorkspace()
+                        }
+                    },
+                    enabled = sampleWorkspaceBusy == null && (sampleWorkspaceAvailable != null || sampleWorkspaceMessage != null),
+                    status = sampleWorkspaceBusy
+                )
+                sampleWorkspaceMessage?.takeIf { sampleWorkspaceAvailable == null || it.startsWith("Sample data could not") }
+                    ?.let { message ->
+                        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
+                            fontFamily = ManropeFamily, fontSize = 11.sp)
+                    }
+            }
         }
     }
 }

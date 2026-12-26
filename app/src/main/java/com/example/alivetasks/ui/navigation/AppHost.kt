@@ -833,7 +833,12 @@ internal fun AppHost(
                 canSwitchView -> Modifier.viewTabSwipes(viewTabs, selectedView, selectView)
                 else -> Modifier
             }
-            if (destination == ThreadDestination.TASK) {
+            if (destination == ThreadDestination.SETTINGS) {
+                AppSettingsScreen(
+                    mainViewModel, toggleLibrary,
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                )
+            } else if (destination == ThreadDestination.TASK) {
                 TaskDetailPage(
                     item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
                     timer, mainViewModel, visit, back, complete, scroll, feedbackHost, endFocus = { finishFocus() }
