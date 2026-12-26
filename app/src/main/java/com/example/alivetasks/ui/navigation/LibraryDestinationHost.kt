@@ -29,10 +29,9 @@ import java.time.LocalDate
 internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
     projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, visit: (String) -> Unit,
     complete: (TaskWithRelatedNames) -> Unit,
-    previousDestination: ThreadDestination?,
     dailyRitualsEnabled: Boolean,
     collapseTaskGroupsByDefault: Boolean,
-    vm: MainViewModel, back: () -> Unit,
+    vm: MainViewModel, back: () -> Unit, openLibrary: () -> Unit,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
     onCollectionChanged: () -> Unit, pinnedBackground: @Composable () -> Modifier,
     focusedMinutes: (String) -> Int? = { null }) {
@@ -40,31 +39,26 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
     when (destination) {
         ThreadDestination.LIBRARY -> {
             item {
-                Column(Modifier.fillMaxWidth()) {
+                val showVault = rememberVaultDisplayPreference(ShowVaultInLibrary)
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LibraryBack("← DAY THREAD", back)
                     Spacer(Modifier.height(8.dp))
                     Heading("Library")
-                    Spacer(Modifier.height(8.dp))
-                    Text("Everything you’ve kept.\nNot just what’s on today.", color = Muted,
-                        fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 18.sp)
-                    Spacer(Modifier.height(16.dp))
-                    LibrarySearchPrompt { visit("Search") }
-                    Spacer(Modifier.height(32.dp))
-                    LibraryCollectionRow("Tasks", tasks.size, "Open, completed and archived", ModernIcons.RoundedTasks) { visit("All tasks") }
-                    if (dailyRitualsEnabled) LibraryCollectionRow("Habits", habits.size, "Routines, streaks and check-in history", HomeAddChoice.HABIT.icon) { visit("Habits") }
-                    LibraryCollectionRow("Projects", projects.size, "Active goals and finished work", HomeAddChoice.PROJECT.icon) { visit("Projects") }
-                    LibraryCollectionRow("Notes", notes.notes.size, "Short thoughts and linked context", HomeAddChoice.NOTE.icon) { visit("Notes") }
-                    LibraryCollectionRow("Settings", null, "Interaction and app preferences", Icons.Outlined.Settings) { visit("Settings") }
-                    Spacer(Modifier.height(16.dp))
-                    Text("Each collection includes its own date and status filters.\nNothing disappears when the day ends.",
-                        color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp, lineHeight = 16.sp)
+                    Spacer(Modifier.height(10.dp))
+                    LibraryCollectionRow("Tasks", tasks.size, ModernIcons.RoundedTasks) { visit("All tasks") }
+                    if (dailyRitualsEnabled) LibraryCollectionRow("Habits", habits.size, HomeAddChoice.HABIT.icon) { visit("Habits") }
+                    LibraryCollectionRow("Projects", projects.size, HomeAddChoice.PROJECT.icon) { visit("Projects") }
+                    LibraryCollectionRow("Notes", notes.notes.size, HomeAddChoice.NOTE.icon) { visit("Notes") }
+                    LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote) { visit("Quotes") }
+                    if (showVault) LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair) { visit("Secret vault") }
+                    LibraryCollectionRow("Settings", null, Icons.Outlined.Settings,
+                        showDivider = false) { visit("Settings") }
                 }
             }
         }
-        ThreadDestination.SETTINGS -> item { AppSettingsScreen(vm, back) }
+        ThreadDestination.SETTINGS -> item { AppSettingsScreen(vm, openLibrary) }
         ThreadDestination.HABITS -> item {
-            val backLabel = if (previousDestination == ThreadDestination.LIBRARY) "← LIBRARY" else "← DAY THREAD"
-            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, backLabel, back, id.ifEmpty { null })
+            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, openLibrary, id.ifEmpty { null })
         }
         ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> {
             val collectionState = LibraryCollectionState(

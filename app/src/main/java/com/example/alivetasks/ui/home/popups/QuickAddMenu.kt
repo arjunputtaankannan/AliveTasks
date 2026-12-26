@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import androidx.compose.animation.core.tween
@@ -51,6 +52,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.unit.lerp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -80,7 +83,7 @@ internal val HomePlusCornerRadius = 17.dp
 private val QuickSearchCornerRadius = 12.dp
 
 internal fun isFloatingNavRoute(route: String) = when (route) {
-    "Day thread", "All tasks", "Projects", "Notes" -> true
+    "Day thread", "All tasks", "Projects", "Notes", "Habits" -> true
     else -> false
 }
 
@@ -104,7 +107,10 @@ internal fun FloatingQuickAdd(
     modifier: Modifier = Modifier,
     quickActions: List<FloatingQuickAddAction>? = null,
     onQuickAction: (String) -> Unit = {},
-    captureOnly: Capture? = null
+    captureOnly: Capture? = null,
+    privateSearch: Boolean = false,
+    onCopySearchResult: ((String) -> Unit)? = null,
+    extraActions: List<FloatingQuickAddAction> = emptyList()
 ) {
     val searching = query != null
     val term = query.orEmpty()
@@ -128,7 +134,8 @@ internal fun FloatingQuickAdd(
             else -> Capture.entries.filter { showHabits || it != Capture.HABIT }
         }
     }
-    val actionCount = quickActions?.size ?: actions.size
+    val customActions = quickActions.orEmpty() + extraActions
+    val actionCount = actions.size + customActions.size
     val matches = if (expanded && searching) searchMatches(term) else emptyList()
     Box(modifier) {
         if (expanded) {
@@ -171,20 +178,13 @@ internal fun FloatingQuickAdd(
                                     .clipToBounds()
                             ) {
                                 if (searching) {
-                                    QuickSearchResults(term, matches, notesLoaded, resultsScroll) { destination ->
+                                    QuickSearchResults(term, matches, notesLoaded, resultsScroll, onCopySearchResult) { destination ->
                                         keyboard?.hide()
                                         onSearchResult(destination)
                                     }
                                 } else {
                                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                        if (quickActions != null) {
-                                            quickActions.forEach { action ->
-                                                QuickAddRow(action.label, action.icon) {
-                                                    close()
-                                                    onQuickAction(action.id)
-                                                }
-                                            }
-                                        } else actions.forEach { action ->
+                                        actions.forEach { action ->
                                             val icon = when (action) {
                                                 Capture.TASK -> ModernIcons.RoundedTasks
                                                 Capture.NOTE -> ModernIcons.RoundedChat
@@ -196,13 +196,19 @@ internal fun FloatingQuickAdd(
                                                 onQuickAdd(action)
                                             }
                                         }
+                                        customActions.forEach { action ->
+                                            QuickAddRow(action.label, action.icon) {
+                                                close()
+                                                onQuickAction(action.id)
+                                            }
+                                        }
                                     }
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(HomePlusSize)
                                 .padding(end = HomePlusSize + panelPadding),
                                 contentAlignment = Alignment.CenterStart) {
-                                QuickSearchField(searching, term, focusSearchOnOpen, onQueryChange = {
+                                QuickSearchField(searching, term, focusSearchOnOpen, privateSearch, onQueryChange = {
                                     resultsScroll.requestScrollToItem(0)
                                     onQueryChange(it)
                                 }, activate = {
@@ -237,6 +243,7 @@ private fun QuickSearchField(
     active: Boolean,
     query: String,
     focusOnStart: Boolean,
+    privateSearch: Boolean,
     onQueryChange: (String) -> Unit,
     activate: () -> Unit
 ) {
@@ -252,7 +259,9 @@ private fun QuickSearchField(
             singleLine = true,
             textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
             cursorBrush = SolidColor(Accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardOptions = if (privateSearch) {
+                KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Search)
+            } else KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             decorationBox = { fieldContent ->
                 Row(Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -291,6 +300,7 @@ private fun BoxScope.QuickSearchResults(
     matches: List<ThreadSearchMatch>,
     notesLoaded: Boolean,
     state: LazyListState,
+    onCopy: ((String) -> Unit)?,
     onResult: (String) -> Unit
 ) {
     if (query.isBlank()) return
@@ -317,9 +327,14 @@ private fun BoxScope.QuickSearchResults(
                 "Note" -> ModernIcons.RoundedChat
                 "Quote" -> ModernIcons.RoundedQuote
                 "Book" -> ModernIcons.RoundedBook
+                "Pair", "Vault" -> ModernIcons.RoundedPair
                 else -> ModernIcons.RoundedRepeat
             }
-            QuickAddRow(match.title, icon, detail = match.kind) { onResult(match.destination) }
+            QuickAddRow(
+                match.title, icon, detail = match.kind,
+                copy = if (match.copyable && onCopy != null) ({ onCopy(match.destination) }) else null,
+                onClick = if (match.kind == "Vault" && onCopy != null) null else ({ onResult(match.destination) })
+            )
         }
     }
 }
@@ -329,12 +344,13 @@ private fun QuickAddRow(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     detail: String? = null,
-    onClick: () -> Unit
+    copy: (() -> Unit)? = null,
+    onClick: (() -> Unit)?
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(QuickSearchCornerRadius))
             .then(if (detail != null) Modifier.background(Tile) else Modifier)
-            .appHapticClickable(role = Role.Button, onClick = onClick)
+            .then(if (onClick != null) Modifier.appHapticClickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -344,6 +360,9 @@ private fun QuickAddRow(
             Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+        }
+        if (copy != null) IconButton(onClick = copy) {
+            Icon(Icons.Outlined.ContentCopy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))
         }
     }
 }

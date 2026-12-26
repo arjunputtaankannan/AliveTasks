@@ -11,6 +11,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import androidx.compose.foundation.clickable
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.ContextWrapper
@@ -64,6 +65,7 @@ import androidx.lifecycle.withResumed
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.alivetasks.data.crypto.VaultContents
 import com.example.alivetasks.data.crypto.SecretVaultAccess
+import com.example.alivetasks.ui.search.ThreadSearchMatch
 import com.example.alivetasks.data.crypto.SecretVaultStore
 import com.example.alivetasks.data.crypto.VaultExport
 import com.example.alivetasks.data.crypto.VaultExportFormat
@@ -109,7 +111,12 @@ private const val VaultTimeoutMessage = "Alive Secrets locked after 90 seconds o
 
 @Suppress("DEPRECATION")
 @Composable
-internal fun SecretVaultScreen(back: () -> Unit) {
+internal fun SecretVaultScreen(
+    back: () -> Unit,
+    searchContent: (@Composable (VaultHomeSearch) -> Unit)? = null,
+    initialCreation: VaultCreationAction? = null,
+    openLibrary: (() -> Unit)? = null
+) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val appContext = context.applicationContext
@@ -118,6 +125,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val browse = remember { VaultBrowseState() }
+    var pendingCreation by remember(initialCreation) { mutableStateOf(initialCreation) }
     var copyFeedback by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var passwordOnReturn by remember { mutableStateOf<String?>(null) }
     var backupTarget by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
@@ -215,6 +223,8 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             lifecycle.removeObserver(observer)
             biometricCancellation?.cancel()
             pendingKey = null
+            entries = null
+            sessionKey = null
             if (oldMode != null) window.setSoftInputMode(oldMode)
             if (!previouslySecure) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
@@ -466,12 +476,39 @@ internal fun SecretVaultScreen(back: () -> Unit) {
     BackHandler { if (!busy) returnFromPage() }
     val contents = entries
     val vaultHome = contents != null && !unlockOptions
-    Box(Modifier.fillMaxSize().background(if (LocalHomeGlass.current) Color.Transparent else Paper)
+    val viewport = if (searchContent != null && vaultHome) Modifier else Modifier
+        .background(if (searchContent != null || !LocalHomeGlass.current) Paper else Color.Transparent)
         .vaultViewportPadding(compactWithKeyboard = vaultHome && !editing)
+    Box(Modifier.fillMaxSize()
+        .then(viewport)
+        .then(if (searchContent != null && !vaultHome) {
+            Modifier.clickable(interactionSource = null, indication = null, onClick = {})
+        } else Modifier)
         .vaultInteraction(::active)) {
-        if (contents != null && !unlockOptions) {
+        if (contents != null && searchContent != null) {
+            searchContent(VaultHomeSearch(
+                matches = { query ->
+                    val term = query.trim()
+                    val current = entries
+                    val groups = current?.groups.orEmpty().associate { it.id to it.name }
+                    current?.pairs.orEmpty().filter {
+                        it.deletedAt == 0L &&
+                            (it.name.contains(term, ignoreCase = true) ||
+                                groups[it.groupId]?.contains(term, ignoreCase = true) == true)
+                    }.map {
+                        ThreadSearchMatch(it.name, "Vault", it.id, copyable = it.homeSearchCopyField() != null)
+                    }
+                },
+                copy = { id ->
+                    entries?.pairs?.firstOrNull { it.id == id && it.deletedAt == 0L }
+                        ?.homeSearchCopyField()?.let { copy(it.value, it.type.label, null) }
+                }
+            ))
+            ThreadFeedbackHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
+        } else if (contents != null && !unlockOptions) {
             VaultBrowser(contents, browse, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
                 back = ::returnFromPage, lock = { lock() }, activity = ::active,
+                initialCreation = pendingCreation, onCreationOpened = { pendingCreation = null }, openLibrary = openLibrary,
                 onEditing = { editing = it; active() },
                 toggleVisibility = {
                     showValues = it
@@ -510,8 +547,12 @@ internal fun SecretVaultScreen(back: () -> Unit) {
                 })
         } else {
             Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-                ThemedBackButton(if (unlockOptions) "← VAULT" else "← DAY THREAD",
-                    onClick = { if (!busy) returnFromPage() }, modifier = Modifier.padding(top = 8.dp))
+                if (!unlockOptions && openLibrary != null) {
+                    LibraryTrigger(onClick = { if (!busy) openLibrary() }, modifier = Modifier.padding(top = 8.dp))
+                } else {
+                    ThemedBackButton(if (unlockOptions) "← VAULT" else "← DAY THREAD",
+                        onClick = { if (!busy) returnFromPage() }, modifier = Modifier.padding(top = 8.dp))
+                }
                 Column(Modifier.weight(1f).fillMaxWidth()
                     .wrapContentHeight(if (contents == null) Alignment.CenterVertically else Alignment.Top)
                     .verticalScroll(rememberScrollState())
@@ -617,7 +658,7 @@ internal fun SecretVaultScreen(back: () -> Unit) {
             }
         }
     }
-    if (vaultHome && !busy) {
+    if (vaultHome && !busy && searchContent == null) {
         val values = remember(contents) {
             val names = contents.groups.associate { it.id to it.name }
             contents.pairs.filter { it.deletedAt == 0L }.map { it.copy(groupId = names[it.groupId].orEmpty()) }

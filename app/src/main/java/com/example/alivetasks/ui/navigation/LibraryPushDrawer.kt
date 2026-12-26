@@ -40,7 +40,6 @@ internal fun LibraryDrawerLayout(
         if (open) 1f else 0f, tween(if (open) 310 else 240, easing = LinearOutSlowInEasing),
         label = "Library drawer"
     )
-    BackHandler(open, onBack = dismiss)
     val glass = LocalHomeGlass.current
     val drawerBackground = if (glass) Color.Transparent else Accent.copy(alpha = 0.08f).compositeOver(Tile)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
@@ -105,4 +104,5 @@ internal fun LibraryDrawerLayout(
             }
         }
     }
+    BackHandler(open, onBack = dismiss)
 }

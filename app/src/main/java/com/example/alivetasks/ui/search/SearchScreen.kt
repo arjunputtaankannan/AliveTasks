@@ -5,6 +5,12 @@ import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.quotes.DayQuotes
+import com.example.alivetasks.ui.quotes.quoteSearchMatches
+import com.example.alivetasks.ui.quotes.bookSearchMatches
+import com.example.alivetasks.ui.vault.VaultHomeSearch
+import com.example.alivetasks.ui.vault.UnlockSecretsSearchResult
+import com.example.alivetasks.ui.vault.homeVaultMatches
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -17,7 +23,13 @@ import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
-internal data class ThreadSearchMatch(val title: String, val kind: String, val destination: String)
+internal data class ThreadSearchMatch(
+    val title: String, val kind: String, val destination: String, val copyable: Boolean = false
+)
+
+internal enum class ThreadSearchScope(val label: String) {
+    ALL("everything"), TASKS("tasks"), PROJECTS("projects"), NOTES("notes"), HABITS("habits")
+}
 
 @Composable
 internal fun rememberThreadSearchMatches(
@@ -26,13 +38,18 @@ internal fun rememberThreadSearchMatches(
     projects: List<ProjectWithStats>,
     notes: NotesFeedState,
     habits: List<Habit>,
-    dailyRitualsEnabled: Boolean
+    dailyRitualsEnabled: Boolean,
+    quotes: DayQuotes,
+    scope: ThreadSearchScope
 ): List<ThreadSearchMatch> {
     val term = query.trim()
-    return remember(term, tasks, projects, notes, habits, dailyRitualsEnabled) {
+    val quoteMatches = if (term.isNotEmpty() && scope == ThreadSearchScope.ALL) {
+        quotes.quoteSearchMatches(term) + quotes.bookSearchMatches(term)
+    } else emptyList()
+    return remember(term, tasks, projects, notes, habits, dailyRitualsEnabled, scope, quoteMatches) {
         if (term.isEmpty()) return@remember emptyList()
         buildList {
-            for ((task, projectName) in tasks) {
+            if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.TASKS) for ((task, projectName) in tasks) {
                 if (task.taskName.contains(term, true) ||
                     task.taskDescription?.contains(term, true) == true ||
                     projectName?.contains(term, true) == true
@@ -40,15 +57,16 @@ internal fun rememberThreadSearchMatches(
                     add(ThreadSearchMatch(task.taskName, "Task", "Task/${task.id}"))
                 }
             }
-            if (dailyRitualsEnabled) {
+            if (dailyRitualsEnabled && (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.HABITS)) {
                 habits.filter { it.name.contains(term, true) }
-                    .forEach { add(ThreadSearchMatch(it.name, "Habit", "Habits")) }
+                    .forEach { add(ThreadSearchMatch(it.name, "Habit", "Habits/${it.id}")) }
             }
-            projects.map { it.project }.filter { it.name.contains(term, true) }
+            if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.PROJECTS) projects.map { it.project }.filter { it.name.contains(term, true) }
                 .forEach { add(ThreadSearchMatch(it.name, "Project", "Project/${it.id}")) }
-            notes.notes.map { it.note }.filter {
+            if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.NOTES) notes.notes.map { it.note }.filter {
                 !it.isEncrypted && (it.title.contains(term, true) || it.content.contains(term, true))
             }.forEach { add(ThreadSearchMatch(it.title, "Note", "Note/${it.id}")) }
+            addAll(quoteMatches)
         }
     }
 }
@@ -62,25 +80,43 @@ internal fun ThreadSearch(
     notes: NotesFeedState,
     habits: List<Habit>,
     dailyRitualsEnabled: Boolean,
-    visit: (String) -> Unit
+    quotes: DayQuotes,
+    scope: ThreadSearchScope,
+    visit: (String) -> Unit,
+    showVaultSearch: Boolean = false,
+    vaultSearch: VaultHomeSearch? = null,
+    unlockVaultSearch: () -> Unit = {}
 ) {
     val term = query.trim()
-    Heading("Search everything")
+    val waitsForNotes = scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.NOTES
+    Heading("Search ${scope.label}")
     OutlinedTextField(query, onQueryChange, modifier = Modifier.fillMaxWidth(),
-        label = { Text(if (dailyRitualsEnabled) "Tasks, habits, projects, notes" else "Tasks, projects, notes") }, singleLine = true)
-    val matches = rememberThreadSearchMatches(term, tasks, projects, notes, habits, dailyRitualsEnabled)
+        label = { Text("Search ${scope.label}") }, singleLine = true)
+    val matches = rememberThreadSearchMatches(term, tasks, projects, notes, habits, dailyRitualsEnabled, quotes, scope) +
+        if (showVaultSearch && scope == ThreadSearchScope.ALL) homeVaultMatches(term, vaultSearch) else emptyList()
     when {
-        term.isEmpty() -> BodyCaption("Search by name, project, or words from a note.", Modifier.padding(top = 8.dp))
-        matches.isEmpty() && !notes.loaded -> {
+        term.isEmpty() -> BodyCaption("Search by name or content.", Modifier.padding(top = 8.dp))
+        matches.isEmpty() && waitsForNotes && !notes.loaded -> {
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
             BodyCaption("Loading your notes…", Modifier.padding(top = 8.dp))
         }
         matches.isEmpty() -> {
             Spacer(Modifier.height(8.dp))
             Text("No matches for “$term”", color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
-            BodyCaption("Try a shorter term or a project name.", Modifier.padding(vertical = 8.dp))
+            BodyCaption("Try a shorter search term.", Modifier.padding(vertical = 8.dp))
             Command("Clear search") { onQueryChange("") }
         }
-        else -> matches.forEach { (title, kind, destination) -> Record(title, kind) { visit(destination) } }
+        else -> matches.forEach { match ->
+            when {
+                match.kind != "Vault" -> Record(match.title, match.kind) { visit(match.destination) }
+                match.destination == UnlockSecretsSearchResult -> Record(match.title, "Vault") { unlockVaultSearch() }
+                else -> Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(match.title, modifier = Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                    if (match.copyable) HapticTextButton(onClick = { vaultSearch?.copy?.invoke(match.destination) }) {
+                        Text("Copy", color = Ink)
+                    }
+                }
+            }
+        }
     }
 }

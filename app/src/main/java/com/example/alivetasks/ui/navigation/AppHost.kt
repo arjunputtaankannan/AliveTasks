@@ -141,11 +141,21 @@ internal fun AppHost(
     var searchReturnStack by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var searchReturnQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var fullSearchQuery by rememberSaveable { mutableStateOf("") }
+    val vaultHomeSearchEnabled = rememberVaultDisplayPreference(ShowSecretsInHomeSearch)
+    val showVaultInLibrary = rememberVaultDisplayPreference(ShowVaultInLibrary)
+    var unlockingHomeSearch by remember { mutableStateOf(false) }
     val wallpaper by mainViewModel.homeWallpaper.collectAsStateWithLifecycle()
     val glassBackground by mainViewModel.glassBackground.collectAsStateWithLifecycle()
     val systemDarkAppearance = com.example.alivetasks.ui.theme.LocalDarkAppearance.current
     val destination = route.destination
     val kind = route.routeName
+    val collectionSearchScope = when (destination) {
+        ThreadDestination.TASKS -> ThreadSearchScope.TASKS
+        ThreadDestination.PROJECTS -> ThreadSearchScope.PROJECTS
+        ThreadDestination.NOTES -> ThreadSearchScope.NOTES
+        ThreadDestination.HABITS -> ThreadSearchScope.HABITS
+        else -> ThreadSearchScope.ALL
+    }
     val themePreference by mainViewModel.themePreference.collectAsStateWithLifecycle()
     val glassTheme = themePreference == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
     val glassFinish by mainViewModel.glassFinish.collectAsStateWithLifecycle()
@@ -216,7 +226,7 @@ internal fun AppHost(
         val tappedAt = android.os.SystemClock.elapsedRealtime()
         libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
         lastLibraryTap = tappedAt
-        if (libraryTapCount >= 3) visit("Secret vault")
+        if (libraryTapCount >= 3 && destination != ThreadDestination.SECRET_VAULT) visit("Secret vault")
         else libraryPanelOpen = !libraryPanelOpen
     }
     val back: () -> Unit = {
@@ -532,7 +542,7 @@ internal fun AppHost(
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
         val floatingNavEnabled by mainViewModel.floatingNavEnabled.collectAsStateWithLifecycle()
         val hasNavigationMenu = floatingNavEnabled && isFloatingNavRoute(kind)
-        val showNavigationMenu = hasNavigationMenu && !collectionSelection.active &&
+        val showNavigationMenu = hasNavigationMenu && !collectionSelection.active && !libraryPanelOpen &&
             drag.active == null && !quickCapture && creationTray == null && !addingHabit && !shortcutQuickAdd
         LaunchedEffect(showNavigationMenu) {
             if (!showNavigationMenu) navigationExpanded = false
@@ -551,6 +561,21 @@ internal fun AppHost(
         // Replay just the backdrop under the pinned controls, with the same crop and opacity.
         val backdrop = if ((destination == ThreadDestination.HOME || isCollection) && (glassTheme || image != null)) rememberGraphicsLayer() else null
         var backdropCoordinates by remember(backdrop) { mutableStateOf<LayoutCoordinates?>(null) }
+        @Composable
+        fun FullSearch(vaultSearch: VaultHomeSearch? = null) {
+            val scope = ThreadSearchScope.entries.firstOrNull { it.name == id } ?: ThreadSearchScope.ALL
+            ThreadSearch(
+                fullSearchQuery, { fullSearchQuery = it }, tasks, projects + archived, notes,
+                allHabits, dailyRitualsEnabled, quotes, scope,
+                visit = {
+                    unlockingHomeSearch = false
+                    visit(it)
+                },
+                showVaultSearch = vaultHomeSearchEnabled && id == ThreadSearchScope.ALL.name,
+                vaultSearch = vaultSearch,
+                unlockVaultSearch = { unlockingHomeSearch = true }
+            )
+        }
         if (destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS) {
             state.SaveableStateProvider(screen) {
                 val background: @Composable () -> Unit = {
@@ -558,14 +583,23 @@ internal fun AppHost(
                         HomeWallpaper(image, glassTheme)
                     }
                 }
+                val backLabel = when (routes.entries.getOrNull(routes.size - 2)?.destination) {
+                    ThreadDestination.HOME -> "← DAY THREAD"
+                    ThreadDestination.SEARCH -> "← SEARCH"
+                    ThreadDestination.SETTINGS -> "← SETTINGS"
+                    ThreadDestination.QUOTES -> "← QUOTES"
+                    else -> "← BACK"
+                }
                 if (destination == ThreadDestination.BOOKS) {
-                    BooksPage(quotes, back, background)
+                    BooksPage(quotes, back, background, initialItemKey = route.argument, backLabel = backLabel)
                 } else {
-                    QuotesPage(quotes, back, openBooks = { visit(ThreadDestination.BOOKS.routeName) }, background = background)
+                    QuotesPage(quotes, back, openBooks = { visit(ThreadDestination.BOOKS.routeName) }, background = background,
+                        initialItemKey = route.argument, backLabel = backLabel)
                 }
             }
         } else LibraryDrawerLayout(
-            open = isFloatingNavRoute(kind) && libraryPanelOpen,
+            open = libraryPanelOpen && (isFloatingNavRoute(kind) ||
+                destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS),
             dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
             onCardTap = toggleLibrary,
             drawer = { close ->
@@ -574,6 +608,7 @@ internal fun AppHost(
                     habitCount = habits.size.takeIf { dailyRitualsEnabled },
                     projectCount = projects.size + archived.size,
                     noteCount = notes.notes.size,
+                    showVault = showVaultInLibrary,
                     close = close,
                     toggle = toggleLibrary,
                     open = { destination ->
@@ -776,7 +811,12 @@ internal fun AppHost(
             } else if (destination == ThreadDestination.PROJECT || destination == ThreadDestination.NOTE) {
                 LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
                     mainViewModel, visit, back, noteAccess, scroll, feedbackHost)
-            } else if (destination == ThreadDestination.SECRET_VAULT) SecretVaultScreen(back) else Box(Modifier.fillMaxSize()) {
+            } else if (destination == ThreadDestination.SECRET_VAULT) {
+                SecretVaultScreen(
+                    back, initialCreation = VaultCreationAction.fromRoute(route.argument),
+                    openLibrary = toggleLibrary
+                )
+            } else Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().clipToBounds()) {
                             val homeDatePicker: @Composable () -> Unit = {
                                     val headerRadius = HomeControlRadius
@@ -955,10 +995,7 @@ internal fun AppHost(
                             )
                         }
                         ThreadDestination.SEARCH -> item(key = "full-search") {
-                            ThreadSearch(
-                                fullSearchQuery, { fullSearchQuery = it }, tasks,
-                                projects + archived, notes, allHabits, dailyRitualsEnabled, visit
-                            )
+                            if (!unlockingHomeSearch) FullSearch()
                         }
                         ThreadDestination.FOCUS, ThreadDestination.ENERGY -> item {
                             if (item != null) {
@@ -988,8 +1025,8 @@ internal fun AppHost(
                         }
                         else -> threadLibrary(destination, id, filters, selectedDay, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
                             complete,
-                            routes.entries.getOrNull(routes.size - 2)?.destination,
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back,
+                            openLibrary = toggleLibrary,
                             collectionSelection = collectionSelection, applySelection = applySelection,
                             onCollectionChanged = {
                                 if (collectionControlsPinned) scroll.requestScrollToItem(1)
@@ -1006,7 +1043,9 @@ internal fun AppHost(
                             .padding(end = 21.dp, bottom = tabsSpace + 80.dp),
                         horizontalEdgeHighlights = true
                     ) {
-                        ThreadIconCompact("Search everything", Icons.Outlined.Search) { visit("Search") }
+                        ThreadIconCompact("Search ${collectionSearchScope.label}", Icons.Outlined.Search) {
+                            visit("Search/${collectionSearchScope.name}")
+                        }
                     }
                 }
                 if (!hasNavigationMenu && bottomAction != null) {
@@ -1049,10 +1088,14 @@ internal fun AppHost(
                     })
             )
         }
-        if (showNavigationMenu) {
+        @Composable
+        fun QuickMenu(vaultSearch: VaultHomeSearch? = null) {
             FloatingQuickAdd(
                 expanded = navigationExpanded,
-                onExpandedChange = { navigationExpanded = it },
+                onExpandedChange = {
+                    navigationExpanded = it
+                    if (!it) unlockingHomeSearch = false
+                },
                 onQuickAdd = quickAdd,
                 onHomeChoice = chooseHomeAdd.takeIf { destination == ThreadDestination.HOME },
                 showHabits = dailyRitualsEnabled,
@@ -1060,16 +1103,26 @@ internal fun AppHost(
                     ThreadDestination.TASKS -> Capture.TASK
                     ThreadDestination.PROJECTS -> Capture.PROJECT
                     ThreadDestination.NOTES -> Capture.NOTE
+                    ThreadDestination.HABITS -> Capture.HABIT
                     else -> null
                 },
                 searchMatches = { query ->
-                    rememberThreadSearchMatches(query, tasks, projects + archived, notes, allHabits, dailyRitualsEnabled)
+                    val secrets = if (destination == ThreadDestination.HOME && vaultHomeSearchEnabled) {
+                        homeVaultMatches(query, vaultSearch)
+                    } else emptyList()
+                    secrets + rememberThreadSearchMatches(query, tasks, projects + archived, notes, allHabits,
+                        dailyRitualsEnabled, quotes, collectionSearchScope)
                 },
                 query = quickSearchQuery,
                 onQueryChange = { quickSearchQuery = it },
                 resultsScroll = quickSearchScroll,
-                notesLoaded = notes.loaded,
-                onSearchResult = { destination ->
+                notesLoaded = collectionSearchScope !in setOf(ThreadSearchScope.ALL, ThreadSearchScope.NOTES) || notes.loaded,
+                onSearchResult = result@{ destination ->
+                    if (destination == UnlockSecretsSearchResult) {
+                        unlockingHomeSearch = true
+                        return@result
+                    }
+                    unlockingHomeSearch = false
                     val previousStack = routes
                     val query = quickSearchQuery
                     visit(destination)
@@ -1078,8 +1131,41 @@ internal fun AppHost(
                         searchReturnQuery = query
                     }
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                onCopySearchResult = vaultSearch?.copy,
+                extraActions = if (destination == ThreadDestination.HOME && showVaultInLibrary) {
+                    VaultCreationAction.entries.map { it.quickAction }
+                } else emptyList(),
+                onQuickAction = { action ->
+                    visit("${ThreadDestination.SECRET_VAULT.routeName}/$action")
+                }
             )
+        }
+
+        val homeQuickSearch = showNavigationMenu && destination == ThreadDestination.HOME && navigationExpanded
+        val fullHomeSearch = destination == ThreadDestination.SEARCH && id == ThreadSearchScope.ALL.name
+        if (vaultHomeSearchEnabled && unlockingHomeSearch && (homeQuickSearch || fullHomeSearch)) {
+            SecretVaultScreen(
+                back = { unlockingHomeSearch = false },
+                searchContent = { vaultSearch ->
+                    if (homeQuickSearch) QuickMenu(vaultSearch)
+                    else LazyColumn(
+                        Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding(),
+                        contentPadding = PaddingValues(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            ThemedBackButton("← HOME SEARCH", { unlockingHomeSearch = false })
+                            FullSearch(vaultSearch)
+                        }
+                    }
+                }
+            )
+        } else if (showNavigationMenu) {
+            QuickMenu()
+        }
+        LaunchedEffect(homeQuickSearch, fullHomeSearch, vaultHomeSearchEnabled) {
+            if ((!homeQuickSearch && !fullHomeSearch) || !vaultHomeSearchEnabled) unlockingHomeSearch = false
         }
         if (essentialCelebration > 0) key(essentialCelebration) {
             EssentialCelebration(Modifier.matchParentSize()) { essentialCelebration = 0 }

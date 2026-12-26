@@ -26,11 +26,13 @@ import java.time.LocalDate
 
 @Composable
 internal fun HabitHistoryScreen(
-    habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit, backLabel: String, back: () -> Unit,
+    habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit, openLibrary: () -> Unit,
     initialHabitId: String?
 ) {
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
-    var archivedView by rememberSaveable { mutableStateOf(false) }
+    var archivedView by rememberSaveable(initialHabitId) {
+        mutableStateOf(habits.any { it.id == initialHabitId && it.archivedAt != null })
+    }
     var selectedHabitId by rememberSaveable(initialHabitId) { mutableStateOf(initialHabitId) }
     var selectedDate by rememberSaveable(initialHabitId) { mutableStateOf(today.toString()) }
     val openDatePicker = LocalThemedDatePicker.current
@@ -38,7 +40,7 @@ internal fun HabitHistoryScreen(
     val sunday = monday.plusDays(6)
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
 
-    LibraryBack(backLabel, back)
+    LibraryTrigger(onClick = openLibrary)
     DayThreadHeading("Habits")
     LibraryTabs(listOf("Active", "Archived"), if (archivedView) "Archived" else "Active") {
         archivedView = it == "Archived"

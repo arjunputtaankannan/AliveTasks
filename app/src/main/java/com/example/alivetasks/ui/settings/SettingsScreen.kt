@@ -48,7 +48,7 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
-internal fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
+internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
     var wallpaperError by remember { mutableStateOf(false) }
@@ -74,7 +74,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, back: () -> Unit) {
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            LibraryBack("← DAY THREAD", back)
+            LibraryTrigger(onClick = openLibrary)
             DayThreadHeading("Settings")
         }
         val appearance by vm.themePreference.collectAsStateWithLifecycle()

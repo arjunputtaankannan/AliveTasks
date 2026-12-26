@@ -27,6 +27,7 @@ internal fun QuotesScreen(
     add: () -> QuoteEditorRequest,
     searchMatches: (String) -> List<ThreadSearchMatch>,
     itemKeys: List<String>,
+    initialItemKey: String? = null,
     headerAction: (@Composable () -> Unit)? = null,
     content: LazyListScope.(swiped: String?, onSwipe: (String?) -> Unit, edit: (QuoteEditorRequest) -> Unit) -> Unit
 ) {
@@ -36,6 +37,10 @@ internal fun QuotesScreen(
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberLazyListState()
     val resultsScroll = rememberLazyListState()
+    LaunchedEffect(initialItemKey, itemKeys) {
+        val index = initialItemKey?.let(itemKeys::indexOf) ?: -1
+        if (index >= 0) scroll.scrollToItem(index + 1)
+    }
     Box(Modifier.fillMaxSize()) {
         background()
         LazyColumn(

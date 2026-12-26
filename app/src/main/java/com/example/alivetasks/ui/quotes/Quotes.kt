@@ -14,20 +14,19 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 @Composable
-internal fun QuotesPage(quotes: DayQuotes, back: () -> Unit, openBooks: () -> Unit, background: @Composable () -> Unit) {
-    val all = quotes.books.flatMap { book -> book.lines.map { line ->
-        ManagedQuote("book:${book.id}:${line.id}", book.display(line), book.id, line.id)
-    } } + quotes.entries.map { ManagedQuote("custom:${it.id}", it) }
+internal fun QuotesPage(
+    quotes: DayQuotes, back: () -> Unit, openBooks: () -> Unit,
+    background: @Composable () -> Unit, initialItemKey: String? = null,
+    backLabel: String = "← SETTINGS"
+) {
+    val all = quotes.managedQuotes()
     QuotesScreen(
         title = "Quotes",
-        backLabel = "← SETTINGS",
+        backLabel = backLabel,
         total = all.size,
         itemKeys = all.map { it.key },
-        searchMatches = { query ->
-            val term = query.trim()
-            all.filter { it.quote.text.contains(term, ignoreCase = true) || it.quote.source.contains(term, ignoreCase = true) }
-                .map { ThreadSearchMatch(it.quote.text, "Quote", it.key) }
-        },
+        initialItemKey = initialItemKey,
+        searchMatches = { query -> all.searchQuotes(query).map { ThreadSearchMatch(it.quote.text, "Quote", it.key) } },
         back = back,
         background = background,
         headerAction = {
@@ -47,6 +46,19 @@ internal fun QuotesPage(quotes: DayQuotes, back: () -> Unit, openBooks: () -> Un
 }
 
 private data class ManagedQuote(val key: String, val quote: DayQuote, val bookId: String? = null, val lineId: String? = null)
+
+private fun DayQuotes.managedQuotes(): List<ManagedQuote> =
+    books.flatMap { book -> book.lines.map { line ->
+        ManagedQuote("book:${book.id}:${line.id}", book.display(line), book.id, line.id)
+    } } + entries.map { ManagedQuote("custom:${it.id}", it) }
+
+private fun List<ManagedQuote>.searchQuotes(query: String): List<ManagedQuote> {
+    val term = query.trim()
+    return filter { it.quote.text.contains(term, ignoreCase = true) || it.quote.source.contains(term, ignoreCase = true) }
+}
+
+internal fun DayQuotes.quoteSearchMatches(query: String): List<ThreadSearchMatch> =
+    managedQuotes().searchQuotes(query).map { ThreadSearchMatch(it.quote.text, "Quote", "Quotes/${it.key}") }
 
 private fun LazyListScope.quoteItems(
     quotes: DayQuotes, all: List<ManagedQuote>, swiped: String?, onSwipe: (String?) -> Unit, edit: (QuoteEditorRequest) -> Unit

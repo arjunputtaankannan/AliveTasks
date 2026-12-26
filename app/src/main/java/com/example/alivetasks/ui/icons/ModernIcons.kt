@@ -273,6 +273,50 @@ object ModernIcons {
         }.build()
     }
 
+    /** Rounded key for Alive Secrets pairs. */
+    val RoundedPair: ImageVector by lazy {
+        ImageVector.Builder("RoundedPair", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12.2f, 11.8f)
+                curveTo(11.3f, 13f, 9.9f, 13.7f, 8.4f, 13.7f)
+                curveTo(5.7f, 13.7f, 3.5f, 11.5f, 3.5f, 8.8f)
+                curveTo(3.5f, 6.1f, 5.7f, 4f, 8.4f, 4f)
+                curveTo(11.1f, 4f, 13.3f, 6.1f, 13.3f, 8.8f)
+                curveTo(13.3f, 9.8f, 12.9f, 10.9f, 12.2f, 11.8f)
+                lineTo(20f, 19.6f)
+                lineTo(17.2f, 19.6f)
+                lineTo(17.2f, 17f)
+                lineTo(14.6f, 17f)
+                lineTo(14.6f, 14.4f)
+            }
+        }.build()
+    }
+
+    /** Rounded folder with a plus for creating a secrets group. */
+    val RoundedGroup: ImageVector by lazy {
+        ImageVector.Builder("RoundedGroup", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.White), strokeLineWidth = 1.8f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 7f)
+                curveTo(3f, 5.9f, 3.9f, 5f, 5f, 5f)
+                lineTo(9f, 5f)
+                lineTo(11f, 7f)
+                lineTo(19f, 7f)
+                curveTo(20.1f, 7f, 21f, 7.9f, 21f, 9f)
+                lineTo(21f, 17f)
+                curveTo(21f, 18.1f, 20.1f, 19f, 19f, 19f)
+                lineTo(5f, 19f)
+                curveTo(3.9f, 19f, 3f, 18.1f, 3f, 17f)
+                close()
+                moveTo(9.5f, 13f)
+                lineTo(14.5f, 13f)
+                moveTo(12f, 10.5f)
+                lineTo(12f, 15.5f)
+            }
+        }.build()
+    }
+
     /** Rounded open book, drawn with the same quiet outlined weight as the app icons. */
     val RoundedBook: ImageVector by lazy {
         ImageVector.Builder(

@@ -5,6 +5,10 @@ import com.example.alivetasks.ui.navigation.*
 import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.home.popups.FloatingQuickAdd
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.search.ThreadSearchMatch
+import androidx.compose.foundation.lazy.rememberLazyListState
 import android.net.Uri
 import android.os.Build
 import android.content.pm.ActivityInfo
@@ -20,18 +24,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
-import androidx.compose.ui.text.input.ImeAction
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -48,11 +46,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,7 +101,7 @@ private enum class VaultView(val label: String) {
     CARDS("Cards"), TABLE("Table"), NOTES("Notes")
 }
 
-private enum class VaultMenu { SETTINGS, ADD, GROUPS, MORE, SORT }
+private enum class VaultMenu { SETTINGS, GROUPS, MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
 
@@ -128,7 +124,6 @@ internal data class ViewOptions(val order: Int = 0, val filter: Int = 0, val gro
 
 internal class VaultBrowseState {
     val options = mutableStateOf(ViewOptions())
-    val query = mutableStateOf("")
     val expanded = mutableStateOf<String?>(null)
     val bin = mutableStateOf(false)
     val list = androidx.compose.foundation.lazy.LazyListState()
@@ -143,7 +138,9 @@ internal fun VaultBrowser(
     persist: (VaultContents, () -> Unit) -> Unit, copy: (String, String, String?) -> Unit,
     feedbackHost: SnackbarHostState, activity: () -> Unit, onEditing: (Boolean) -> Unit,
     back: () -> Unit, lock: () -> Unit, toggleVisibility: (Boolean) -> Unit,
-    unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, backup: () -> Unit, restoreBackup: () -> Unit, openSite: (Uri) -> Unit
+    unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, backup: () -> Unit, restoreBackup: () -> Unit, openSite: (Uri) -> Unit,
+    initialCreation: VaultCreationAction? = null, onCreationOpened: () -> Unit = {},
+    openLibrary: (() -> Unit)? = null
 ) {
     val autofillContext = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -151,7 +148,8 @@ internal fun VaultBrowser(
     var columnOrder by remember {
         mutableStateOf(prefs.getString("vault_column_order", "").orEmpty().split('|').filter { it.isNotEmpty() })
     }
-    var library by remember { mutableStateOf(prefs.getBoolean("show_library", false)) }
+    val library = rememberVaultDisplayPreference(ShowVaultInLibrary)
+    val showInHomeSearch = rememberVaultDisplayPreference(ShowSecretsInHomeSearch)
     var view by remember {
         val saved = prefs.getString("vault_view", null)
         mutableStateOf(VaultView.entries.firstOrNull { it.name == saved }
@@ -159,7 +157,10 @@ internal fun VaultBrowser(
     }
     var menu by remember { mutableStateOf<VaultMenu?>(null) }
     var options by browse.options
-    var query by browse.query
+    var quickAddExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf<String?>(null) }
+    var selectedSearchResult by remember { mutableStateOf<String?>(null) }
+    val searchScroll = rememberLazyListState()
     var bin by browse.bin
     var expanded by browse.expanded
     var swiped by remember { mutableStateOf<String?>(null) }
@@ -173,11 +174,12 @@ internal fun VaultBrowser(
     }
     val defaultGroup = if (data.groups.isEmpty() || options.group == 1) null else groupTabs.first().selectionId
     var group by (browse.group ?: mutableStateOf(defaultGroup).also { browse.group = it })
-    var folds by remember(group, options, query, bin) { mutableStateOf(emptySet<String>()) }
+    var folds by remember(group, options, bin) { mutableStateOf(emptySet<String>()) }
     val deleted = data.pairs.count { it.deletedAt != 0L }
     fun select(id: String?) {
         group = if (options.group == 1) null else id
-        query = ""
+        searchQuery = null
+        quickAddExpanded = false
         expanded = null
         swiped = null
         menu = null
@@ -196,6 +198,18 @@ internal fun VaultBrowser(
         menu = null
         groupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
     }
+    fun startCreation(action: VaultCreationAction) {
+        when (action) {
+            VaultCreationAction.PAIR -> newPair()
+            VaultCreationAction.GROUP -> newGroup()
+        }
+    }
+    LaunchedEffect(initialCreation, busy) {
+        if (initialCreation != null && !busy) {
+            startCreation(initialCreation)
+            onCreationOpened()
+        }
+    }
     fun leave() {
         if (busy) return
         when {
@@ -208,8 +222,6 @@ internal fun VaultBrowser(
     }
     BackHandler { leave() }
 
-    var searchFocused by remember { mutableStateOf(false) }
-    val searching = searchFocused && WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val haptic = rememberAppHapticFeedback()
     // Save immediately, but hold the previous sort/filter position during the heart pulse.
     var pulse by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -221,25 +233,14 @@ internal fun VaultBrowser(
     }
     val tableView = view == VaultView.TABLE && !bin
     val tableSort = tableView && options.order in 1..2
-    val shown = remember(data, group, query, options, bin, pulse, tableView) {
-        val q = query.trim()
+    val shown = remember(data, group, options, bin, pulse, tableView) {
         val previous = pulse
         val source = if (previous == null) data.pairs else data.pairs.map {
             if (it.id == previous.first) it.copy(pinned = previous.second) else it
         }
         val pairs = source.filter { p ->
             (if (bin) p.deletedAt != 0L else p.deletedAt == 0L &&
-                (group == null || p.groupId == group) && options.matches(p)) &&
-                (p.name.contains(q, true) || groups[p.groupId]?.name.orEmpty().contains(q, true) ||
-                    p.fields.any { field ->
-                        when (field.type) {
-                            FieldType.PASSWORD -> field.value.contains(q)
-                            FieldType.VALUE -> false
-                            FieldType.WEBSITE -> field.matchesWebsite(q)
-                            else -> field.displayName.contains(q, true) ||
-                                (field.type != FieldType.NOTES && field.value.contains(q, true))
-                        }
-                    })
+                (group == null || p.groupId == group) && options.matches(p))
         }
         if (bin) return@remember pairs.sortedByDescending { it.deletedAt }
         val sorted = when (options.order) {
@@ -285,12 +286,18 @@ internal fun VaultBrowser(
         }
     }
     val wideTable = tableOpen && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val showGroupTabs = !wideTable && data.groups.isNotEmpty() && !bin && options.group != 1
     LaunchedEffect(editing) { onEditing(editing) }
-    LaunchedEffect(menu, query, options) { activity() }
+    LaunchedEffect(menu, searchQuery, options) { activity() }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            ThemedBackButton(if (editing) "← CANCEL" else if (bin) "← VAULT" else "← DAY THREAD", ::leave)
+            if (!editing && !bin && openLibrary != null) {
+                LibraryTrigger(onClick = { if (!busy) openLibrary() })
+            } else {
+                ThemedBackButton(if (editing) "← CANCEL" else if (bin) "← VAULT" else "← DAY THREAD", ::leave)
+            }
             if (wideTable) {
                 TableLegend(Modifier.weight(1f).padding(horizontal = 8.dp))
                 VaultIconAction(Icons.Outlined.ScreenRotation, "Rotate to portrait") {
@@ -335,12 +342,14 @@ internal fun VaultBrowser(
                         VaultSwitch("Show passwords", show, Icons.Outlined.Visibility, toggleVisibility)
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
                         VaultSwitch("Show in Library", library, Icons.Outlined.Layers) {
-                            library = it
-                            prefs.edit().putBoolean("show_library", it).apply()
+                            prefs.edit().putBoolean(ShowVaultInLibrary, it).apply()
+                        }
+                        VaultSwitch("Show in Home search", showInHomeSearch, Icons.Outlined.Search) {
+                            prefs.edit().putBoolean(ShowSecretsInHomeSearch, it).apply()
                         }
                         if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.AutoMirrored.Outlined.AddToHomeScreen) { menu = null; shortcut() }
                         TasksDivider(Modifier.padding(horizontal = 16.dp))
-                        if (wideTable) VaultOption("New pair", icon = Icons.Outlined.Add, action = ::newPair)
+                        if (wideTable) VaultOption("New pair", icon = ModernIcons.RoundedPair, action = ::newPair)
                         VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
                         VaultOption("Recycle bin · $deleted", icon = Icons.Outlined.DeleteOutline) { bin = true; select(group) }
                         if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
@@ -406,7 +415,7 @@ internal fun VaultBrowser(
                                     tabOrder = ordered.map { it.id }
                                 )) {}
                             })
-                        VaultOption("+ New group", action = ::newGroup)
+                        VaultOption("New group", icon = ModernIcons.RoundedGroup, action = ::newGroup)
                     }
                 }
             }
@@ -444,15 +453,15 @@ internal fun VaultBrowser(
                 }
             }
         } else {
-            if (!searching && !wideTable) Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!wideTable) Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets") }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(shown.size.toString(), fontFamily = ManropeFamily, color = Ink, fontSize = 26.sp)
                     Caption(if (shown.size == 1) "PAIR" else "PAIRS")
                 }
             }
-            if (bin && !searching) BodyCaption("Deleted pairs stay here for 30 days.")
-            if (tableOpen && !wideTable && !searching) {
+            if (bin) BodyCaption("Deleted pairs stay here for 30 days.")
+            if (tableOpen && !wideTable) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     TableLegend(Modifier.weight(1f))
                     VaultIconAction(Icons.Outlined.ScreenRotation, "Rotate to landscape") {
@@ -475,7 +484,7 @@ internal fun VaultBrowser(
                 }
             }
             val horizontal = browse.horizontal
-            key(group, options, bin, query, view) {
+            key(group, options, bin, view) {
                 if (inTable) {
                     VaultTableHeader(columns, horizontal, options.order, options.column,
                         reorder = { order ->
@@ -496,19 +505,17 @@ internal fun VaultBrowser(
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     LazyColumn(Modifier.fillMaxSize(), state = if (bin) browse.binList else browse.list,
-                        contentPadding = PaddingValues(bottom = 8.dp)) {
+                        contentPadding = PaddingValues(bottom = if (showGroupTabs) 8.dp else 88.dp)) {
                         if (shown.isEmpty()) item {
                             BodyCaption(when {
-                                query.isNotBlank() -> "No matches. Try a different name or website."
                                 bin -> "Your recycle bin is empty."
                                 options.filter != 0 -> "No matches. Try another filter."
-                                wideTable -> "Open Settings and choose New pair to get started."
                                 else -> "Tap + to add your first pair."
                             })
                         }
                         buckets.entries.forEachIndexed { sectionIndex, (label, values) ->
                             val grouped = !bin && options.group != 0
-                            val collapsed = grouped && ((options.collapsed && query.isBlank()) xor (label in folds))
+                            val collapsed = grouped && (options.collapsed xor (label in folds))
                             if (grouped) item(key = "header:$label") {
                                 val g = if (options.group == 1) groups[label] else null
                                 if (document && sectionIndex > 0) {
@@ -590,28 +597,64 @@ internal fun VaultBrowser(
                     ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter))
                 }
             }
-            if (!wideTable) VaultBottomControls {
-                if (data.groups.isNotEmpty() && !bin && !searching && options.group != 1) {
+            if (showGroupTabs) {
+                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 78.dp)) {
                     GroupTabs(groupTabs, group, activity, ::select)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VaultSearchBar(query, { query = it; swiped = null }, Modifier.weight(1f),
-                        placeholder = if (bin) "Search recycle bin" else "Search secrets",
-                        onFocusChange = { searchFocused = it })
-                    if (!bin && !searching) Box {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
-                            .then(if (LocalHomeGlass.current) Modifier.dayHomeGlass(16.dp, Paper) else Modifier.background(ActionFill))
-                            .appHapticClickable(enabled = !busy) { menu = VaultMenu.ADD }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Add, "Add", Modifier.size(26.dp), if (LocalHomeGlass.current) Ink else ActionLabel)
-                        }
-                        ThreadDropdownMenu(menu == VaultMenu.ADD, { menu = null }, Paper, 16.dp) {
-                            VaultOption("New pair", action = ::newPair)
-                            VaultOption("New group", action = ::newGroup)
-                        }
-                    }
                 }
             }
         }
+    }
+    if (!editing && !busy) {
+        FloatingQuickAdd(
+            expanded = quickAddExpanded,
+            onExpandedChange = { quickAddExpanded = it },
+            onQuickAdd = {},
+            onHomeChoice = null,
+            showHabits = false,
+            searchMatches = { query ->
+                val term = query.trim()
+                if (term.isEmpty()) emptyList() else shown
+                    .filter { it.matchesQuickSearch(term, groups[it.groupId]?.name.orEmpty()) }
+                    .map { ThreadSearchMatch(it.name, "Pair", it.id) }
+            },
+            query = searchQuery,
+            onQueryChange = { searchQuery = it; swiped = null },
+            resultsScroll = searchScroll,
+            notesLoaded = true,
+            onSearchResult = { id ->
+                quickAddExpanded = false
+                searchQuery = null
+                selectedSearchResult = id
+            },
+            modifier = Modifier.fillMaxSize(),
+            quickActions = if (bin) emptyList() else VaultCreationAction.entries.map { it.quickAction },
+            onQuickAction = { VaultCreationAction.fromRoute(it)?.let(::startCreation) },
+            privateSearch = true
+        )
+    }
+    }
+    LaunchedEffect(selectedSearchResult, buckets, folds) {
+        val id = selectedSearchResult ?: return@LaunchedEffect
+        var index = 0
+        val grouped = !bin && options.group != 0
+        for ((label, pairs) in buckets) {
+            val collapsed = grouped && (options.collapsed xor (label in folds))
+            if (grouped) index++
+            val position = pairs.indexOfFirst { it.id == id }
+            if (position >= 0) {
+                if (collapsed) {
+                    folds = if (label in folds) folds - label else folds + label
+                } else {
+                    expanded = id
+                    val list = if (bin) browse.binList else browse.list
+                    list.scrollToItem(index + position)
+                    selectedSearchResult = null
+                }
+                return@LaunchedEffect
+            }
+            if (!collapsed) index += pairs.size
+        }
+        selectedSearchResult = null
     }
     purge?.let { p ->
         ThreadAlertDialog(onDismissRequest = { purge = null }, containerColor = Paper,
@@ -1043,43 +1086,14 @@ private fun documentFieldRows(fields: List<SecretField>): List<List<Int>> {
     }
 }
 
-@Composable
-internal fun VaultBottomControls(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-}
-
-@Composable
-internal fun VaultSearchBar(
-    query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier,
-    placeholder: String = "Search secrets", onFocusChange: (Boolean) -> Unit = {}
-) {
-    val focusManager = LocalFocusManager.current
-    var searchFocused by remember { mutableStateOf(false) }
-    ThreadGlassPanel(16.dp, modifier, horizontalEdgeHighlights = true) {
-        BasicTextField(query, onQueryChange, singleLine = true,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { searchFocused = it.isFocused; onFocusChange(it.isFocused) },
-            keyboardOptions = KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
-                autoCorrectEnabled = false, imeAction = ImeAction.Search
-            ),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-            cursorBrush = SolidColor(Ink),
-            textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
-            decorationBox = { input ->
-                Row(Modifier.height(52.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Search, null, Modifier.size(18.dp), Ink)
-                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                        if (query.isEmpty()) BodyCaption(placeholder)
-                        input()
-                    }
-                    if (searchFocused || query.isNotEmpty()) {
-                        VaultIconAction(Icons.Outlined.Close, "Close search", background = false) {
-                            onQueryChange("")
-                            focusManager.clearFocus()
-                        }
-                    }
-                }
-            })
-    }
-}
+private fun VaultSecret.matchesQuickSearch(term: String, groupName: String): Boolean =
+    name.contains(term, ignoreCase = true) || groupName.contains(term, ignoreCase = true) ||
+        fields.any { field ->
+            when (field.type) {
+                FieldType.PASSWORD -> field.value.contains(term)
+                FieldType.VALUE -> false
+                FieldType.WEBSITE -> field.matchesWebsite(term)
+                else -> field.displayName.contains(term, ignoreCase = true) ||
+                    (field.type != FieldType.NOTES && field.value.contains(term, ignoreCase = true))
+            }
+        }

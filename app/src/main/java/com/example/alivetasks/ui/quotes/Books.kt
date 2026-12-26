@@ -19,18 +19,18 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 @Composable
-internal fun BooksPage(quotes: DayQuotes, back: () -> Unit, background: @Composable () -> Unit) {
+internal fun BooksPage(
+    quotes: DayQuotes, back: () -> Unit, background: @Composable () -> Unit,
+    initialItemKey: String? = null, backLabel: String = "← QUOTES"
+) {
     var confirmDeleteBook by remember { mutableStateOf<QuoteBook?>(null) }
     QuotesScreen(
         title = "Books",
-        backLabel = "← QUOTES",
+        backLabel = backLabel,
         total = quotes.books.size,
         itemKeys = quotes.books.map { it.id },
-        searchMatches = { query ->
-            val term = query.trim()
-            quotes.books.filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
-                .map { ThreadSearchMatch(it.title, "Book", it.id) }
-        },
+        initialItemKey = initialItemKey,
+        searchMatches = { query -> quotes.searchBooks(query).map { ThreadSearchMatch(it.title, "Book", it.id) } },
         back = back,
         background = background,
         addAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook),
@@ -83,6 +83,14 @@ internal fun BooksPage(quotes: DayQuotes, back: () -> Unit, background: @Composa
         )
     }
 }
+
+private fun DayQuotes.searchBooks(query: String): List<QuoteBook> {
+    val term = query.trim()
+    return books.filter { it.title.contains(term, ignoreCase = true) || it.author.contains(term, ignoreCase = true) }
+}
+
+internal fun DayQuotes.bookSearchMatches(query: String): List<ThreadSearchMatch> =
+    searchBooks(query).map { ThreadSearchMatch(it.title, "Book", "Books/${it.id}") }
 
 private fun LazyListScope.bookItems(
     quotes: DayQuotes, swiped: String?, onSwipe: (String?) -> Unit,

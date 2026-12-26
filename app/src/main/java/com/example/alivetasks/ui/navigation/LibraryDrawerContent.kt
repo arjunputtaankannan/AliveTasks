@@ -102,23 +102,6 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
     }
 }
 
-@Composable
-internal fun LibrarySearchPrompt(onClick: () -> Unit) {
-    val glass = LocalHomeGlass.current
-    Surface(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .then(if (glass) Modifier.dayHomeGlass(HomeControlRadius, Tile, horizontalEdgeHighlights = true) else Modifier)
-            .appHapticClickable(onClick = onClick),
-        color = if (glass) Color.Transparent else Tile, shape = RoundedCornerShape(HomeControlRadius)
-    ) {
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(AppLabels.SEARCH_PROMPT, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-        }
-    }
-}
-
 internal val LibraryButtonHeight = 31.dp
 
 @Composable
@@ -141,22 +124,19 @@ internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) 
 internal fun LibraryCollectionRow(
     title: String,
     count: Int?,
-    description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    compact: Boolean = false,
     showDivider: Boolean = true,
     open: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = open)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 46.dp else 78.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(if (compact) 20.dp else 22.dp))
-            Spacer(Modifier.width(if (compact) 12.dp else 14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp)) {
-                Text(title, color = Ink, fontFamily = ManropeFamily,
-                    fontSize = if (compact) 16.sp else 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 10.sp, lineHeight = 13.sp,
-                    maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
-            }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(title, modifier = Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
+                fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (count != null) {
                 Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
                 Spacer(Modifier.width(8.dp))
@@ -164,7 +144,7 @@ internal fun LibraryCollectionRow(
             Icon(Icons.Outlined.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))
         }
         if (showDivider) {
-            HorizontalDivider(color = if (compact) compactListDividerColor() else FBorder)
+            HorizontalDivider(color = FBorder)
         }
     }
 }
@@ -175,6 +155,7 @@ internal fun LibraryDrawerContent(
     habitCount: Int?,
     projectCount: Int,
     noteCount: Int,
+    showVault: Boolean,
     close: () -> Unit,
     toggle: () -> Unit,
     open: (String) -> Unit
@@ -197,23 +178,20 @@ internal fun LibraryDrawerContent(
                     Icon(Icons.Outlined.Close, contentDescription = "Close Library", tint = Ink)
                 }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-                LibrarySearchPrompt { open("Search") }
-                Spacer(Modifier.height(4.dp))
-                LibraryCollectionRow("Home", null, "Day thread", ModernIcons.RoundedHome, compact = true) { open("Day thread") }
-                LibraryCollectionRow("Tasks", taskCount, "Open, completed and archived", ModernIcons.RoundedTasks, compact = true) { open("All tasks") }
-                if (habitCount != null) LibraryCollectionRow("Habits", habitCount, "Routines and check-in history", HomeAddChoice.HABIT.icon, compact = true) { open("Habits") }
-                LibraryCollectionRow("Projects", projectCount, "Active goals and finished work", HomeAddChoice.PROJECT.icon, compact = true) { open("Projects") }
-                LibraryCollectionRow("Notes", noteCount, "Thoughts and linked context", HomeAddChoice.NOTE.icon, compact = true) { open("Notes") }
-                LibraryCollectionRow("Quotes", null, "Manage books and quotes", ModernIcons.RoundedQuote, compact = true) { open("Quotes") }
-                Spacer(Modifier.height(4.dp))
-                if (androidx.compose.ui.platform.LocalContext.current
-                        .getSharedPreferences("vault_display", android.content.Context.MODE_PRIVATE)
-                        .getBoolean("show_library", false)) {
-                    LibraryCollectionRow("Alive Secrets", null, "Unlock your saved pairs", Icons.Outlined.Key,
-                        compact = true) { open("Secret vault") }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                LibraryCollectionRow("Home", null, ModernIcons.RoundedHome) { open("Day thread") }
+                LibraryCollectionRow("Tasks", taskCount, ModernIcons.RoundedTasks) { open("All tasks") }
+                if (habitCount != null) LibraryCollectionRow("Habits", habitCount, HomeAddChoice.HABIT.icon) { open("Habits") }
+                LibraryCollectionRow("Projects", projectCount, HomeAddChoice.PROJECT.icon) { open("Projects") }
+                LibraryCollectionRow("Notes", noteCount, HomeAddChoice.NOTE.icon) { open("Notes") }
+                LibraryCollectionRow("Quotes", null, ModernIcons.RoundedQuote) { open("Quotes") }
+                if (showVault) {
+                    LibraryCollectionRow("Alive Secrets", null, ModernIcons.RoundedPair) { open("Secret vault") }
                 }
-                LibraryCollectionRow("Settings", null, "Theme, haptics and focus preferences", Icons.Outlined.Settings, compact = true, showDivider = false) { open("Settings") }
+                LibraryCollectionRow("Settings", null, Icons.Outlined.Settings, showDivider = false) { open("Settings") }
             }
         }
     }
