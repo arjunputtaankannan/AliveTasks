@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -46,19 +46,14 @@ internal fun LibraryDrawerLayout(
     val drawerBackground = if (glass) Color.Transparent else Accent.copy(alpha = 0.08f).compositeOver(Tile)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
         val drawerWidth = maxWidth * 0.66f
-        // Measure the drawer before opening so its first layout doesn't compete with the animation.
-        Box(Modifier.fillMaxSize().layout { measurable, constraints ->
-            val layer = measurable.measure(constraints)
-            layout(layer.width, layer.height) {
-                layer.place(if (drawerVisible) 0 else -layer.width, 0)
-            }
-        }) {
+        Box(Modifier.fillMaxSize()) {
             val wallpaper = LocalGlassWallpaper.current
             val drawerPlacement = remember(wallpaper) { mutableStateOf<WallpaperPlacement?>(null) }
             CompositionLocalProvider(LocalWallpaperPlacement provides drawerPlacement) {
                 if (glass) {
                     Box(
                         Modifier.matchParentSize()
+                            .drawWithContent { if (drawerVisible) drawContent() }
                             .dayHomeBackground(wallpaperSelected = LocalGlassWallpaperSelected.current)
                     ) {
                         HomeWallpaper(wallpaper, glassHome = true)
@@ -69,7 +64,7 @@ internal fun LibraryDrawerLayout(
                     }
                 }
                 // The drawer and card take taps first. The exposed space around the card also dismisses it.
-                Box(Modifier.matchParentSize().clickable(
+                if (drawerVisible || open) Box(Modifier.matchParentSize().clickable(
                     interactionSource = null,
                     indication = null,
                     onClickLabel = "Close Library",
@@ -77,6 +72,13 @@ internal fun LibraryDrawerLayout(
                 ).clearAndSetSemantics {})
                 Box(
                     Modifier.width(drawerWidth).fillMaxHeight()
+                        // Premeasure the rows offscreen while keeping the wallpaper at its final position.
+                        .layout { measurable, constraints ->
+                            val rows = measurable.measure(constraints)
+                            layout(rows.width, rows.height) {
+                                rows.place(if (drawerVisible) 0 else -rows.width, 0)
+                            }
+                        }
                         .then(if (open) Modifier else Modifier.clearAndSetSemantics {})
                 ) {
                     drawer(dismiss)

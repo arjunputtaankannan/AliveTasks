@@ -172,6 +172,7 @@ internal fun LibraryDrawerContent(
             ) {
                 Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 24.sp,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(HomeControlRadius))
                         .appHapticClickable(role = Role.Button, onClickLabel = "Close Library", onClick = toggle)
                         .padding(top = 8.dp).semantics { heading() })
                 IconButton(onClick = close) {
