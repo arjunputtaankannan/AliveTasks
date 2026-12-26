@@ -27,12 +27,9 @@ import java.time.LocalDate
 @Composable
 internal fun HabitHistoryScreen(
     habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit, openLibrary: () -> Unit,
-    initialHabitId: String?
+    initialHabitId: String?, archivedView: Boolean
 ) {
     var weekOffset by rememberSaveable { mutableIntStateOf(0) }
-    var archivedView by rememberSaveable(initialHabitId) {
-        mutableStateOf(habits.any { it.id == initialHabitId && it.archivedAt != null })
-    }
     var selectedHabitId by rememberSaveable(initialHabitId) { mutableStateOf(initialHabitId) }
     var selectedDate by rememberSaveable(initialHabitId) { mutableStateOf(today.toString()) }
     val openDatePicker = LocalThemedDatePicker.current
@@ -42,9 +39,6 @@ internal fun HabitHistoryScreen(
 
     LibraryTrigger(onClick = openLibrary)
     DayThreadHeading("Habits")
-    LibraryTabs(listOf("Active", "Archived"), if (archivedView) "Archived" else "Active") {
-        archivedView = it == "Archived"
-    }
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         HapticIconButton(onClick = { weekOffset-- }) { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, "Previous week", tint = Muted) }

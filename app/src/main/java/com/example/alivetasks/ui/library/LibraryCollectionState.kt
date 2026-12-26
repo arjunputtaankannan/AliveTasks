@@ -11,6 +11,5 @@ internal data class LibraryCollectionState(
     val selection: CollectionSelection,
     val applySelection: (CollectionBatchAction, Set<String>) -> Unit,
     val collapseTaskGroupsByDefault: Boolean,
-    val onChanged: () -> Unit,
     val pinnedBackground: @Composable () -> Modifier
 )

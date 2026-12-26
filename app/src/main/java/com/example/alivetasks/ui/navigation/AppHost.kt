@@ -31,6 +31,8 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.*
@@ -595,7 +597,7 @@ internal fun AppHost(
         } else LibraryDrawerLayout(
             open = libraryPanelOpen && (isFloatingNavRoute(kind) ||
                 destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS ||
-                destination == ThreadDestination.QUOTES),
+                destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS),
             dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
             onCardTap = toggleLibrary,
             drawer = { close ->
@@ -627,19 +629,15 @@ internal fun AppHost(
                         HomeWallpaper(image, glassTheme)
                     }
                 }
-                val backLabel = when (routes.entries.getOrNull(routes.size - 2)?.destination) {
-                    ThreadDestination.HOME -> "← DAY THREAD"
-                    ThreadDestination.SEARCH -> "← SEARCH"
-                    ThreadDestination.SETTINGS -> "← SETTINGS"
-                    ThreadDestination.QUOTES -> "← QUOTES"
-                    else -> "← BACK"
+                val switchPage: (ThreadDestination) -> Unit = { target ->
+                    val returningToSearch = routes.entries.map { it.encoded } == searchReturnStack
+                    routes = routes.pop().push(ThreadRoute.of(target))
+                    if (returningToSearch) searchReturnStack = routes.entries.map { it.encoded }
                 }
                 if (destination == ThreadDestination.BOOKS) {
-                    BooksPage(quotes, back, background, initialItemKey = route.argument, backLabel = backLabel)
+                    BooksPage(quotes, toggleLibrary, switchPage, background, initialItemKey = route.argument)
                 } else {
-                    QuotesPage(quotes, openLibrary = toggleLibrary,
-                        openBooks = { visit(ThreadDestination.BOOKS.routeName) }, background = background,
-                        initialItemKey = route.argument)
+                    QuotesPage(quotes, toggleLibrary, switchPage, background, initialItemKey = route.argument)
                 }
             }
             return@LibraryDrawerLayout
@@ -662,10 +660,8 @@ internal fun AppHost(
                 else -> taskFilters
             }
             val scroll = if (destination == ThreadDestination.HOME) dayState else rememberLazyListState()
-            val collectionControlsPinned by remember(scroll) {
-                derivedStateOf {
-                    scroll.layoutInfo.visibleItemsInfo.any { it.key == "collection-controls" && it.offset <= 0 }
-                }
+            var archivedHabits by rememberSaveable {
+                mutableStateOf(allHabits.any { it.id == id && it.archivedAt != null })
             }
             val pageBottomPadding = when {
                 collectionSelection.active -> if (feedbackAboveControls) 80.dp else 16.dp
@@ -817,9 +813,27 @@ internal fun AppHost(
                     }
                 }
             }
-            val dateSwipe = if (destination == ThreadDestination.HOME) Modifier.dayThreadSwipes { step ->
-                selectedDayText = selectedDay.plusDays(step).toString()
-            } else Modifier
+            val viewTabs = when {
+                isCollection -> LibraryCollectionKind.fromRoute(kind).viewTabs()
+                destination == ThreadDestination.HABITS -> listOf(
+                    FloatingViewTab("active", "Active", Icons.Outlined.CheckCircleOutline, Icons.Filled.CheckCircle),
+                    FloatingViewTab("archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+                )
+                else -> emptyList()
+            }
+            val selectedView = if (isCollection) filters.selection else if (archivedHabits) "archived" else "active"
+            val selectView: (String) -> Unit = {
+                if (isCollection) filters.selection = it else archivedHabits = it == "archived"
+                scroll.requestScrollToItem(0)
+            }
+            val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded
+            val pageSwipe = when {
+                destination == ThreadDestination.HOME -> Modifier.dayThreadSwipes { step ->
+                    selectedDayText = selectedDay.plusDays(step).toString()
+                }
+                canSwitchView -> Modifier.viewTabSwipes(viewTabs, selectedView, selectView)
+                else -> Modifier
+            }
             if (destination == ThreadDestination.TASK) {
                 TaskDetailPage(
                     item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
@@ -894,7 +908,7 @@ internal fun AppHost(
                     .onGloballyPositioned {
                         drag.viewport = it.boundsInRoot()
                     }
-                    .then(dateSwipe)
+                    .then(pageSwipe)
                     .then(if (kind.startsWith("Create")) Modifier.imePadding() else Modifier),
                     state = scroll,
                     userScrollEnabled = destination != ThreadDestination.FOCUS && destination != ThreadDestination.ENERGY,
@@ -1045,13 +1059,14 @@ internal fun AppHost(
                             dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back,
                             openLibrary = toggleLibrary,
                             collectionSelection = collectionSelection, applySelection = applySelection,
-                            onCollectionChanged = {
-                                if (collectionControlsPinned) scroll.requestScrollToItem(1)
-                            },
+                            archivedHabits = archivedHabits,
                             pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
                             focusedMinutes = { timer.focusedMinutes(it, now) })
                     }
                 }
+                }
+                if (canSwitchView) {
+                    FloatingViewDock(viewTabs, selectedView, scrollState = scroll, choose = selectView)
                 }
                 val showAllDayDragCard = timelineMode && drag.active?.let { task ->
                     task.id in drag.anytime && drag.timelineMinute(

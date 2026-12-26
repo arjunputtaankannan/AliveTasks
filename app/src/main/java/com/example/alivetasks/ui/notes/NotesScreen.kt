@@ -45,7 +45,7 @@ internal fun LazyListScope.NotesScreen(
         }
         if (filters.date.isNotEmpty()) add(filters.date.parseLocalDateOrNull()?.format(CollectionGroupDateFormat) ?: filters.date)
     }
-    collectionPageControls(LibraryCollectionKind.Notes, state, matches.size, filterLabels,
+    collectionPageControls(state, matches.size, filterLabels,
         available = { matches.mapTo(mutableSetOf()) { it.note.id } },
         eligible = { selected ->
             val entries = matches.map { it.note }.filter { it.id in selected }

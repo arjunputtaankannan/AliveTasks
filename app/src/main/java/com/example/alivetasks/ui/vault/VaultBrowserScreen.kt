@@ -26,6 +26,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOff
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
@@ -286,7 +289,17 @@ internal fun VaultBrowser(
         }
     }
     val wideTable = tableOpen && LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val showGroupTabs = !wideTable && data.groups.isNotEmpty() && !bin && options.group != 1
+    val showGroupTabs = data.groups.isNotEmpty() && !bin && options.group != 1
+    val tabs = if (showGroupTabs) groupTabs.map { g ->
+        FloatingViewTab(g.id, g.name) { tint, selected -> GroupTabIcon(g, tint, selected) }
+    } else emptyList()
+    val selectView: (String) -> Unit = { selected ->
+        activity()
+        groupTabs.firstOrNull { it.id == selected }?.let { select(it.selectionId) }
+    }
+    val swipe = if (!quickAddExpanded && !editing && !busy && !tableOpen) {
+        Modifier.viewTabSwipes(tabs, group ?: allView.id, selectView)
+    } else Modifier
     LaunchedEffect(editing) { onEditing(editing) }
     LaunchedEffect(menu, searchQuery, options) { activity() }
     Box(Modifier.fillMaxSize()) {
@@ -504,8 +517,8 @@ internal fun VaultBrowser(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(Modifier.fillMaxSize(), state = if (bin) browse.binList else browse.list,
-                        contentPadding = PaddingValues(bottom = if (showGroupTabs) 8.dp else 88.dp)) {
+                    LazyColumn(Modifier.fillMaxSize().then(swipe), state = if (bin) browse.binList else browse.list,
+                        contentPadding = PaddingValues(bottom = 88.dp)) {
                         if (shown.isEmpty()) item {
                             BodyCaption(when {
                                 bin -> "Your recycle bin is empty."
@@ -597,14 +610,13 @@ internal fun VaultBrowser(
                     ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter))
                 }
             }
-            if (showGroupTabs) {
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 78.dp)) {
-                    GroupTabs(groupTabs, group, activity, ::select)
-                }
-            }
         }
     }
     if (!editing && !busy) {
+        if (showGroupTabs && !quickAddExpanded) {
+            FloatingViewDock(tabs, group ?: allView.id,
+                scrollState = browse.list, choose = selectView)
+        }
         FloatingQuickAdd(
             expanded = quickAddExpanded,
             onExpandedChange = { quickAddExpanded = it },
@@ -778,78 +790,14 @@ internal val SecretGroup.isBuiltInView get() = id == allView.id || id == ungroup
 private val SecretGroup.selectionId get() = id.takeUnless { it == allView.id }
 
 @Composable
-private fun GroupTabIcon(group: SecretGroup, tint: Color) {
+private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = false) {
+    val size = if (selected) 24.dp else 16.dp
     when {
-        group.id == allView.id -> Icon(Icons.Outlined.GridView, null, Modifier.size(16.dp), tint)
-        group.id.isEmpty() -> Icon(Icons.Outlined.FolderOff, null, Modifier.size(16.dp), tint)
-        group.symbol.isBlank() -> Icon(Icons.Outlined.Folder, null, Modifier.size(16.dp), tint)
+        group.id == allView.id -> Icon(if (selected) Icons.Filled.GridView else Icons.Outlined.GridView, null, Modifier.size(size), tint)
+        group.id.isEmpty() -> Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, Modifier.size(size), tint)
+        group.symbol.isBlank() -> Icon(if (selected) Icons.Filled.Folder else Icons.Outlined.Folder, null, Modifier.size(size), tint)
         else -> Text(group.symbol, Modifier.symbolTint(null).clearAndSetSemantics {},
-            color = tint, fontSize = 14.sp, maxLines = 1)
-    }
-}
-
-@Composable
-private fun GroupTabs(groups: List<SecretGroup>, selected: String?, activity: () -> Unit, choose: (String?) -> Unit) {
-    var more by remember { mutableStateOf(false) }
-    val visibleGroups = groups.take(3)
-    val extras = groups.drop(visibleGroups.size)
-    val extra = extras.find { it.selectionId == selected }
-    ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            visibleGroups.forEach { g ->
-                val active = selected == g.selectionId
-                val width = when {
-                    extra != null -> Modifier.width(48.dp)
-                    g.id == allView.id -> Modifier.width(60.dp)
-                    else -> Modifier.weight(1f)
-                }
-                Box(width.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-                    .semantics {
-                        this.selected = active
-                        if (extra != null) contentDescription = g.name
-                    }
-                    .appHapticClickable(role = Role.RadioButton) { choose(g.selectionId) },
-                    contentAlignment = Alignment.Center) {
-                    Row(Modifier.fillMaxWidth().height(40.dp).then(if (active)
-                        Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier)
-                        .padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-                        val foreground = if (active) ActionLabel else Ink
-                        GroupTabIcon(g, foreground)
-                        if (extra == null) Text(g.name, Modifier.weight(1f, fill = false), color = foreground,
-                            fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-            if (extras.isNotEmpty()) Box(if (extra == null) Modifier.width(48.dp) else Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth().height(48.dp)
-                    .clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { more = true }
-                    .padding(vertical = 4.dp).then(if (extra != null)
-                        Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier)
-                    .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-                    if (extra != null) {
-                        GroupTabIcon(extra, ActionLabel)
-                        Text(extra.name, Modifier.weight(1f, fill = false), color = ActionLabel,
-                            fontFamily = ManropeFamily, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Icon(Icons.Outlined.MoreHoriz, "More groups", Modifier.size(16.dp), if (extra == null) Ink else ActionLabel)
-                }
-                ThreadDropdownMenu(more, { more = false }, Paper, 16.dp, modifier = Modifier.vaultInteraction(activity)) {
-                    extras.forEach { g ->
-                        DropdownMenuItem(
-                            text = { Text(g.name, color = Ink, fontFamily = ManropeFamily) },
-                            leadingIcon = { GroupTabIcon(g, Ink) },
-                            trailingIcon = { if (selected == g.selectionId) CompletionTick(Ink) },
-                            onClick = rememberAppHapticAction { more = false; choose(g.selectionId) }
-                        )
-                    }
-                }
-            }
-        }
+            color = tint, fontSize = if (selected) 20.sp else 14.sp, maxLines = 1)
     }
 }
 

@@ -33,13 +33,13 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, openLibrary: () -> Unit,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
-    onCollectionChanged: () -> Unit, pinnedBackground: @Composable () -> Modifier,
+    archivedHabits: Boolean, pinnedBackground: @Composable () -> Modifier,
     focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (destination) {
         ThreadDestination.SETTINGS -> item { AppSettingsScreen(vm, openLibrary) }
         ThreadDestination.HABITS -> item {
-            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, openLibrary, id.ifEmpty { null })
+            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, openLibrary, id.ifEmpty { null }, archivedHabits)
         }
         ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> {
             val collectionState = LibraryCollectionState(
@@ -48,7 +48,6 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
                 selection = collectionSelection,
                 applySelection = applySelection,
                 collapseTaskGroupsByDefault = collapseTaskGroupsByDefault,
-                onChanged = onCollectionChanged,
                 pinnedBackground = pinnedBackground
             )
             when (destination) {

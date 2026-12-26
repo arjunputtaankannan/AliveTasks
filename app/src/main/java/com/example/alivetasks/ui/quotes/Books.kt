@@ -16,12 +16,14 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.navigation.LibraryTrigger
+import com.example.alivetasks.ui.navigation.ThreadDestination
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 @Composable
 internal fun BooksPage(
-    quotes: DayQuotes, back: () -> Unit, background: @Composable () -> Unit,
-    initialItemKey: String? = null, backLabel: String = "← QUOTES"
+    quotes: DayQuotes, openLibrary: () -> Unit, switchPage: (ThreadDestination) -> Unit,
+    background: @Composable () -> Unit, initialItemKey: String? = null
 ) {
     var confirmDeleteBook by remember { mutableStateOf<QuoteBook?>(null) }
     QuotesScreen(
@@ -30,7 +32,9 @@ internal fun BooksPage(
         itemKeys = quotes.books.map { it.id },
         initialItemKey = initialItemKey,
         searchMatches = { query -> quotes.searchBooks(query).map { ThreadSearchMatch(it.title, "Book", it.id) } },
-        leadingAction = { ThemedBackButton(backLabel, back) },
+        leadingAction = { LibraryTrigger(onClick = openLibrary) },
+        page = ThreadDestination.BOOKS,
+        switchPage = switchPage,
         background = background,
         addAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook),
         add = {

@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -13,6 +16,11 @@ import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAdd
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.library.CollectionOverview
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.navigation.FloatingViewDock
+import com.example.alivetasks.ui.navigation.FloatingViewTab
+import com.example.alivetasks.ui.navigation.ThreadDestination
+import com.example.alivetasks.ui.navigation.viewTabSwipes
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 /** Shared layout and page-local interaction state for Quotes and Books. */
@@ -27,7 +35,8 @@ internal fun QuotesScreen(
     searchMatches: (String) -> List<ThreadSearchMatch>,
     itemKeys: List<String>,
     initialItemKey: String? = null,
-    headerAction: (@Composable () -> Unit)? = null,
+    page: ThreadDestination,
+    switchPage: (ThreadDestination) -> Unit,
     content: LazyListScope.(swiped: String?, onSwipe: (String?) -> Unit, edit: (QuoteEditorRequest) -> Unit) -> Unit
 ) {
     var editor by remember { mutableStateOf<QuoteEditorRequest?>(null) }
@@ -36,6 +45,14 @@ internal fun QuotesScreen(
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberLazyListState()
     val resultsScroll = rememberLazyListState()
+    val tabs = listOf(
+        FloatingViewTab(ThreadDestination.QUOTES.routeName, "Quotes", ModernIcons.RoundedQuote, Icons.Filled.FormatQuote),
+        FloatingViewTab(ThreadDestination.BOOKS.routeName, "Books", ModernIcons.RoundedBook, Icons.Filled.MenuBook)
+    )
+    val selectView: (String) -> Unit = {
+        switchPage(if (it == ThreadDestination.QUOTES.routeName) ThreadDestination.QUOTES else ThreadDestination.BOOKS)
+    }
+    val swipe = if (!quickAddExpanded && editor == null) Modifier.viewTabSwipes(tabs, page.routeName, selectView) else Modifier
     LaunchedEffect(initialItemKey, itemKeys) {
         val index = initialItemKey?.let(itemKeys::indexOf) ?: -1
         if (index >= 0) scroll.scrollToItem(index + 1)
@@ -43,7 +60,7 @@ internal fun QuotesScreen(
     Box(Modifier.fillMaxSize()) {
         background()
         LazyColumn(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+            modifier = Modifier.fillMaxSize().safeDrawingPadding().then(swipe),
             state = scroll,
             contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 110.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -51,12 +68,13 @@ internal fun QuotesScreen(
             item(key = "collection-header") {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     leadingAction()
-                    Spacer(Modifier.weight(1f))
-                    headerAction?.invoke()
                 }
                 CollectionOverview(title, total, emptyList())
             }
             content(swipedRow, { swipedRow = it }, { editor = it })
+        }
+        if (!quickAddExpanded && editor == null) {
+            FloatingViewDock(tabs, page.routeName, scrollState = scroll, choose = selectView)
         }
         FloatingQuickAdd(
             expanded = quickAddExpanded,

@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -45,20 +46,18 @@ internal fun CollectionTopControls(
 
 @OptIn(ExperimentalFoundationApi::class)
 internal fun LazyListScope.collectionPageControls(
-    kind: LibraryCollectionKind,
     state: LibraryCollectionState,
     showing: Int,
     filterLabels: List<String>,
     available: () -> Set<String>,
     eligible: (Set<String>) -> Map<CollectionBatchAction, Set<String>>
 ) {
-    if (!state.selection.active) stickyHeader(key = "collection-controls") {
+    if (!state.selection.active && filterLabels.isNotEmpty()) stickyHeader(key = "collection-controls") {
         Column(
             Modifier.fillMaxWidth().then(state.pinnedBackground()).pointerInput(Unit) {}
                 .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            CollectionTabs(kind, state.filters, state.onChanged)
             CollectionFilterSummary(showing, filterLabels)
         }
     }
@@ -88,68 +87,27 @@ internal fun LazyListScope.collectionSectionExpanded(
     return expanded
 }
 
-@Composable
-internal fun CollectionTabs(kind: LibraryCollectionKind, filters: CollectionFilter, onChanged: () -> Unit) {
-    val tabs = when (kind) {
-        LibraryCollectionKind.Projects -> listOf("All", "Active", "Done")
-        LibraryCollectionKind.Notes -> listOf("All", "Favorites")
-        else -> listOf("Today", "All", "Due", "Inbox")
-    }
-    val extraTabs = if (kind == LibraryCollectionKind.Tasks) listOf("Open", "Done", "Archived") else listOf("Archived")
-    val selected = filters.selection
-    var expanded by remember { mutableStateOf(false) }
-    ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.weight(1f)) {
-                LibraryTabs(tabs, selected, grouped = true) {
-                    if (filters.selection != it) {
-                        filters.selection = it
-                        onChanged()
-                    }
-                }
-            }
-            Box {
-                val active = selected in extraTabs
-                Box(
-                    Modifier.width(if (active) 88.dp else 48.dp).height(48.dp)
-                        .semantics { stateDescription = if (active) selected else "" }
-                        .clip(RoundedCornerShape(HomeControlRadius))
-                        .appHapticClickable(role = Role.Button) { expanded = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().height(40.dp)
-                            .then(if (active) Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill) else Modifier)
-                            .padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (active) {
-                            Text(selected, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp,
-                                modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Icon(Icons.Outlined.MoreHoriz, if (kind == LibraryCollectionKind.Tasks) "More task views" else "More ${kind.routeName.lowercase()} views", tint = if (active) ActionLabel else Ink,
-                            modifier = Modifier.size(16.dp))
-                    }
-                }
-                ThreadDropdownMenu(expanded, { expanded = false }, containerColor = Paper, radius = 16.dp) {
-                    extraTabs.forEach { tab ->
-                        TaskViewMenuOption(tab, selected = tab == selected) {
-                            if (filters.selection != tab) {
-                                filters.selection = tab
-                                onChanged()
-                            }
-                            expanded = false
-                        }
-                    }
-                }
-            }
-        }
-    }
+internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (this) {
+    LibraryCollectionKind.Tasks -> listOf(
+        FloatingViewTab("Today", "Today", Icons.Outlined.Today, Icons.Filled.Today),
+        FloatingViewTab("All", "All", Icons.Outlined.Assignment, Icons.Filled.Assignment),
+        FloatingViewTab("Due", "Due", Icons.Outlined.Schedule, Icons.Filled.WatchLater),
+        FloatingViewTab("Inbox", "Inbox", Icons.Outlined.Inbox, Icons.Filled.Inbox),
+        FloatingViewTab("Open", "Open", Icons.Outlined.RadioButtonUnchecked, Icons.Filled.RadioButtonChecked),
+        FloatingViewTab("Done", "Done", Icons.Outlined.CheckCircleOutline, Icons.Filled.CheckCircle),
+        FloatingViewTab("Archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+    )
+    LibraryCollectionKind.Projects -> listOf(
+        FloatingViewTab("All", "All", Icons.Outlined.Folder, Icons.Filled.Folder),
+        FloatingViewTab("Active", "Active", Icons.Outlined.PlayCircleOutline, Icons.Filled.PlayCircleFilled),
+        FloatingViewTab("Done", "Done", Icons.Outlined.CheckCircleOutline, Icons.Filled.CheckCircle),
+        FloatingViewTab("Archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+    )
+    LibraryCollectionKind.Notes -> listOf(
+        FloatingViewTab("All", "All", Icons.Outlined.Description, Icons.Filled.Description),
+        FloatingViewTab("Favorites", "Favorites", Icons.Outlined.StarBorder, Icons.Filled.Star),
+        FloatingViewTab("Archived", "Archived", Icons.Outlined.Archive, Icons.Filled.Archive)
+    )
 }
 
 @Composable

@@ -68,7 +68,7 @@ internal fun LazyListScope.TasksScreen(
     item(key = "collection-header") {
         TasksSummary(tasks, today)
     }
-    collectionPageControls(LibraryCollectionKind.Tasks, state, 0, emptyList(),
+    collectionPageControls(state, 0, emptyList(),
         available = { matches.mapTo(mutableSetOf()) { it.task.id } },
         eligible = { selected ->
             val entries = matches.map { it.task }.filter { it.id in selected }

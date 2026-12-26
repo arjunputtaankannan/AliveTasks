@@ -46,7 +46,7 @@ internal fun LazyListScope.ProjectsScreen(
         filters.taskPriority?.let { add(it) }
         if (filters.date.isNotEmpty()) add(filters.date.parseLocalDateOrNull()?.format(CollectionGroupDateFormat) ?: filters.date)
     }
-    collectionPageControls(LibraryCollectionKind.Projects, state, matches.size, filterLabels,
+    collectionPageControls(state, matches.size, filterLabels,
         available = { matches.mapTo(mutableSetOf()) { it.project.id } },
         eligible = { selected ->
             val entries = matches.map { it.project }.filter { it.id in selected }
