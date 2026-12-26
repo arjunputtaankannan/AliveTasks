@@ -69,6 +69,7 @@ import com.example.alivetasks.ui.icons.ModernIcons
 
 internal val HomePlusSize = 54.dp
 internal val HomePlusCornerRadius = 17.dp
+internal val FloatingPanelCornerRadius = 20.dp
 private val QuickSearchCornerRadius = 12.dp
 
 internal fun isFloatingNavRoute(route: String) = when (route) {
@@ -149,12 +150,13 @@ internal fun FloatingQuickAdd(
             if (progress > 0f || expanded) {
                 val width = lerp(HomePlusSize, panelWidth, progress)
                 val height = lerp(HomePlusSize, panelHeight.coerceAtMost(panelLimit), progress)
-                val radius = lerp(HomePlusCornerRadius, HomeControlRadius, progress)
+                val radius = lerp(HomePlusCornerRadius, FloatingPanelCornerRadius, progress)
+                val shape = RoundedCornerShape(radius)
                 val glass = LocalHomeGlass.current
                 Surface(
                     modifier = Modifier.align(Alignment.BottomEnd).size(width, height)
-                        .then(if (glass) Modifier.dayHomeGlass(radius, Paper, overlay = true) else Modifier),
-                    shape = RoundedCornerShape(radius),
+                        .then(if (glass) Modifier.dayHomeGlass(radius, Paper, shape = shape, overlay = true) else Modifier),
+                    shape = shape,
                     color = if (glass) Color.Transparent else Paper,
                     shadowElevation = if (glass) 0.dp else 12.dp
                 ) {

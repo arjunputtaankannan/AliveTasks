@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.home.popups.FloatingPanelCornerRadius
+import com.example.alivetasks.ui.home.popups.HomePlusCornerRadius
 import com.example.alivetasks.ui.home.popups.HomePlusSize
 import com.example.alivetasks.ui.home.popups.quickAddInsets
 import kotlin.math.abs
@@ -86,13 +88,18 @@ internal fun FloatingViewDock(
         val dockWidth by animateDpAsState(
             if (collapsed) HomePlusSize else width, tween(200), label = "View dock width"
         )
-        val shape = RoundedCornerShape(20.dp)
+        val radius by animateDpAsState(
+            if (collapsed) HomePlusCornerRadius else FloatingPanelCornerRadius,
+            tween(200),
+            label = "View dock corners"
+        )
+        val shape = RoundedCornerShape(radius)
         val glass = LocalHomeGlass.current
         Surface(
             modifier = Modifier.align(Alignment.BottomStart)
                 .width(dockWidth)
                 .height(HomePlusSize)
-                .then(if (glass) Modifier.dayHomeGlass(20.dp, Paper, shape = shape) else Modifier)
+                .then(if (glass) Modifier.dayHomeGlass(radius, Paper, shape = shape) else Modifier)
                 .viewTabSwipes(tabs, selectedId, choose),
             shape = shape,
             color = if (glass) Color.Transparent else Paper,
