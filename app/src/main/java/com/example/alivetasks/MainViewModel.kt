@@ -16,6 +16,8 @@ import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.Subtask
+import com.example.alivetasks.data.model.SubtaskHelper
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.repository.HabitRepository
 import com.example.alivetasks.data.repository.AppRepository
@@ -641,16 +643,41 @@ class MainViewModel @Inject constructor(
     }
 
     fun toggleSubtaskCompletion(taskId: String, subtaskId: String) {
-        viewModelScope.launch {
-            val task = allTasks.value.find { it.task.id == taskId }?.task ?: return@launch
-            val currentSubtasks = task.subtasks
-            val updatedSubtasks = currentSubtasks.map {
-                if (it.id == subtaskId) it.copy(isDone = !it.isDone) else it
+        saveTask(null) {
+            appRepository.updateTaskSubtasks(taskId) { tasks ->
+                tasks.map { if (it.id == subtaskId) it.copy(isDone = !it.isDone) else it }
             }
-            appRepository.updateTaskSubtasks(
-                taskId = taskId,
-                subtasksJson = com.example.alivetasks.data.model.SubtaskHelper.toJson(updatedSubtasks)
-            )
+        }
+    }
+
+    fun saveSubtask(taskId: String, subtaskId: String?, title: String, onSaved: (Boolean) -> Unit) {
+        val name = title.trim()
+        if (name.isEmpty()) {
+            onSaved(false)
+            return
+        }
+        saveTask(onSaved) {
+            appRepository.updateTaskSubtasks(taskId) { tasks ->
+                if (subtaskId == null) tasks + Subtask(title = name)
+                else {
+                    check(tasks.any { it.id == subtaskId })
+                    tasks.map { if (it.id == subtaskId) it.copy(title = name) else it }
+                }
+            }
+        }
+    }
+
+    fun duplicateTask(task: Task, onSaved: (String?) -> Unit) {
+        var copyId: String? = null
+        saveTask({ saved -> onSaved(copyId.takeIf { saved }) }) {
+            copyId = appRepository.createTask(
+                name = task.taskName,
+                description = task.taskDescription,
+                projectId = task.projectId,
+                priority = task.priority,
+                subtasksJson = SubtaskHelper.toJson(task.subtasks.map { Subtask(title = it.title) }),
+                emoji = task.emoji
+            ).id
         }
     }
 
@@ -736,6 +763,10 @@ class MainViewModel @Inject constructor(
 
     fun linkNoteToTask(noteId: String, taskId: String, onSaved: (Boolean) -> Unit) {
         saveTask(onSaved) { appRepository.linkNoteToTask(noteId, taskId) }
+    }
+
+    fun changeTaskNote(taskId: String, previousId: String, newId: String, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) { appRepository.changeTaskNote(taskId, TaskNoteChange(previousId, newId)) }
     }
 
     fun setTaskPriority(taskId: String, priority: String, onSaved: (Boolean) -> Unit) {

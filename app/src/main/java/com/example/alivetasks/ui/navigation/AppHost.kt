@@ -211,6 +211,7 @@ internal fun AppHost(
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
     var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
+    var noteToReplace by remember(screen) { mutableStateOf<Pair<String, String>?>(null) }
     val collapseTaskGroupsByDefault by mainViewModel.collapseTaskGroupsByDefault.collectAsStateWithLifecycle()
     val homeFilters = rememberSaveable(saver = CollectionFilter.saver) {
         CollectionFilter.savedView(context, LibraryCollectionKind.Home)
@@ -874,7 +875,8 @@ internal fun AppHost(
             } else if (destination == ThreadDestination.TASK) {
                 TaskDetailPage(
                     item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
-                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost, endFocus = { finishFocus() }
+                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost, endFocus = { finishFocus() },
+                    changeNote = { taskId, noteId -> noteToReplace = taskId to noteId }
                 )
             } else if (destination == ThreadDestination.PROJECT || destination == ThreadDestination.NOTE) {
                 LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
@@ -1265,6 +1267,20 @@ internal fun AppHost(
                 if (projectId != task.projectId) {
                     mainViewModel.setTaskProject(task.id, projectId) { saved ->
                         showFeedback(if (!saved) "Couldn’t update the project" else if (projectId == null) "Moved to Personal" else "Project assigned")
+                    }
+                }
+            }
+        }
+        noteToReplace?.let { (taskId, noteId) ->
+            CaptureLinkPicker(
+                CaptureLink.NOTE, captureNoteChoices(notes.notes), setOf(noteId),
+                dismiss = { noteToReplace = null }, title = "Change note", emptyMessage = "No notes available.",
+                singleSelection = true
+            ) { ids ->
+                noteToReplace = null
+                ids.singleOrNull()?.takeIf { it != noteId }?.let { replacement ->
+                    mainViewModel.changeTaskNote(taskId, noteId, replacement) { saved ->
+                        showFeedback(if (saved) "Note changed" else "Couldn’t change the note")
                     }
                 }
             }

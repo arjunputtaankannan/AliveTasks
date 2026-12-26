@@ -13,6 +13,8 @@ import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.Subtask
+import com.example.alivetasks.data.model.SubtaskHelper
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.dao.normalizeIncomingPriority
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -228,16 +230,7 @@ class AppRepository @Inject constructor(
             requireAvailableEssential(updated)
             taskDao.updateTask(updated)
             if (noteChange != null) {
-                noteChange.previousId?.let { id ->
-                    val note = checkNotNull(noteDao.getNoteByIdDirect(id))
-                    val ids = JSONArray(note.taskIdsJson ?: "[]")
-                    for (i in ids.length() - 1 downTo 0) {
-                        if (ids.optString(i) == taskId) ids.remove(i)
-                    }
-                    noteDao.updateNote(note.copy(taskId = note.taskId?.takeUnless { it == taskId },
-                        taskIdsJson = ids.toString()))
-                }
-                noteChange.newId?.let { appendTaskLink(it, taskId) }
+                replaceTaskNoteLink(taskId, noteChange)
             }
         }
         existing.projectId?.let { projectRepository.syncMilestones(it) }
@@ -247,13 +240,15 @@ class AppRepository @Inject constructor(
         notifyWidgetsDataChanged()
     }
 
-    suspend fun updateTaskSubtasks(taskId: String, subtasksJson: String) = withContext(Dispatchers.IO) {
-        val existing = taskDao.getTaskByIdDirect(taskId) ?: return@withContext
-        val updated = existing.copy(
-            subtasksJson = subtasksJson,
-            lastEditedTime = System.currentTimeMillis()
-        )
-        taskDao.updateTask(updated)
+    suspend fun updateTaskSubtasks(taskId: String, change: (List<Subtask>) -> List<Subtask>) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
+            check(task.deletedAt == null)
+            taskDao.updateTask(task.copy(
+                subtasksJson = SubtaskHelper.toJson(change(task.subtasks)),
+                lastEditedTime = System.currentTimeMillis()
+            ))
+        }
         notifyWidgetsDataChanged()
     }
 
@@ -264,6 +259,28 @@ class AppRepository @Inject constructor(
             appendTaskLink(noteId, taskId)
         }
         notifyWidgetsDataChanged()
+    }
+
+    suspend fun changeTaskNote(taskId: String, change: TaskNoteChange) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            check(checkNotNull(taskDao.getTaskByIdDirect(taskId)).deletedAt == null)
+            replaceTaskNoteLink(taskId, change)
+        }
+        notifyWidgetsDataChanged()
+    }
+
+    private suspend fun replaceTaskNoteLink(taskId: String, change: TaskNoteChange) {
+        if (change.previousId == change.newId) return
+        change.previousId?.let { id ->
+            val note = checkNotNull(noteDao.getNoteByIdDirect(id))
+            val ids = JSONArray(note.taskIdsJson ?: "[]")
+            for (i in ids.length() - 1 downTo 0) {
+                if (ids.optString(i) == taskId) ids.remove(i)
+            }
+            noteDao.updateNote(note.copy(taskId = note.taskId?.takeUnless { it == taskId },
+                taskIdsJson = ids.toString()))
+        }
+        change.newId?.let { appendTaskLink(it, taskId) }
     }
 
     private suspend fun appendTaskLink(noteId: String, taskId: String) {
