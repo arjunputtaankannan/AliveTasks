@@ -26,12 +26,11 @@ internal fun BooksPage(
     var confirmDeleteBook by remember { mutableStateOf<QuoteBook?>(null) }
     QuotesScreen(
         title = "Books",
-        backLabel = backLabel,
         total = quotes.books.size,
         itemKeys = quotes.books.map { it.id },
         initialItemKey = initialItemKey,
         searchMatches = { query -> quotes.searchBooks(query).map { ThreadSearchMatch(it.title, "Book", it.id) } },
-        back = back,
+        leadingAction = { ThemedBackButton(backLabel, back) },
         background = background,
         addAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook),
         add = {

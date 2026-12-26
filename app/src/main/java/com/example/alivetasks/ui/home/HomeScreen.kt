@@ -237,7 +237,7 @@ internal fun LazyListScope.HomeScreen(
         }
     }
     stickyHeader(key = "day-toolbar") { toolbar() }
-    val taskRow: @Composable (TaskWithRelatedNames, Boolean) -> Unit = { entry, hasNext ->
+    val taskRow: @Composable (TaskWithRelatedNames, Task?) -> Unit = { entry, nextTask ->
         val task = entry.task
         val estimate = plan.estimateFor(task)
         val open = { visit("Task/${task.id}") }
@@ -307,7 +307,7 @@ internal fun LazyListScope.HomeScreen(
                     focusSummary = focusSummary,
                     focusProgress = railProgress,
                     focusPaused = !focused || timer.deadline == 0L,
-                    connectsNext = railProgress != null && hasNext,
+                    nextTask = nextTask.takeIf { railProgress != null },
                     essential = selectedDay == today && task.id == selectedEssential,
                     editSchedule = editSchedule
                 )
@@ -315,6 +315,7 @@ internal fun LazyListScope.HomeScreen(
         }
     }
     val renderThreadEntry: @Composable (Int, TaskWithRelatedNames, Modifier) -> Unit = { index, entry, itemModifier ->
+        val nextTask = threadEntries.getOrNull(index + 1)?.task
         Box(itemModifier.then(dayViewMotion)) {
             if (entry.task.status == "Done") {
                 val task = entry.task
@@ -324,7 +325,7 @@ internal fun LazyListScope.HomeScreen(
                 DoneTrailEntry(
                     entry, at, plan.estimateOrNull(task.id), hasNote = hasNote(task.id),
                     focusedMinutes = timer.focusedMinutes(task.id, now),
-                    connectsNext = index < threadEntries.lastIndex,
+                    nextTask = nextTask,
                     completedProgress = 1f,
                     completionStart = railCompletions[task.id],
                     open = { visit("Task/${task.id}") },
@@ -334,11 +335,10 @@ internal fun LazyListScope.HomeScreen(
                     toggle = { complete(entry) }
                 )
             } else {
-                val hasNext = index < threadEntries.lastIndex
-                if (isPast) taskRow(entry, hasNext)
+                if (isPast) taskRow(entry, nextTask)
                 else DraggableDayTask(entry.task, drag, anytime = false, drop = dropTask,
                     move = previewTaskOrder) {
-                    taskRow(entry, hasNext)
+                    taskRow(entry, nextTask)
                 }
             }
         }

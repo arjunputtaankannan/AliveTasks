@@ -161,7 +161,8 @@ class TaskRemoteViewsFactory(
         if (essential) {
             rv.setImageViewResource(R.id.task_priority_star,
                 if (isDone) R.drawable.ic_task_star_filled else R.drawable.ic_task_star_outline)
-            rv.setInt(R.id.task_priority_star, "setColorFilter", priorityColor)
+            rv.setInt(R.id.task_priority_star, "setColorFilter",
+                com.example.alivetasks.ui.theme.TaskPriorityColors.essentialMarkerArgb(dark = !light))
             rv.setViewVisibility(R.id.task_priority_star, View.VISIBLE)
         } else {
             rv.setViewVisibility(R.id.task_priority_star, View.GONE)

@@ -576,30 +576,10 @@ internal fun AppHost(
                 unlockVaultSearch = { unlockingHomeSearch = true }
             )
         }
-        if (destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS) {
-            state.SaveableStateProvider(screen) {
-                val background: @Composable () -> Unit = {
-                    Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
-                        HomeWallpaper(image, glassTheme)
-                    }
-                }
-                val backLabel = when (routes.entries.getOrNull(routes.size - 2)?.destination) {
-                    ThreadDestination.HOME -> "← DAY THREAD"
-                    ThreadDestination.SEARCH -> "← SEARCH"
-                    ThreadDestination.SETTINGS -> "← SETTINGS"
-                    ThreadDestination.QUOTES -> "← QUOTES"
-                    else -> "← BACK"
-                }
-                if (destination == ThreadDestination.BOOKS) {
-                    BooksPage(quotes, back, background, initialItemKey = route.argument, backLabel = backLabel)
-                } else {
-                    QuotesPage(quotes, back, openBooks = { visit(ThreadDestination.BOOKS.routeName) }, background = background,
-                        initialItemKey = route.argument, backLabel = backLabel)
-                }
-            }
-        } else LibraryDrawerLayout(
+        LibraryDrawerLayout(
             open = libraryPanelOpen && (isFloatingNavRoute(kind) ||
-                destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS),
+                destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS ||
+                destination == ThreadDestination.QUOTES),
             dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
             onCardTap = toggleLibrary,
             drawer = { close ->
@@ -623,6 +603,30 @@ internal fun AppHost(
                 )
             }
         ) {
+        if (destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS) {
+            state.SaveableStateProvider(screen) {
+                val background: @Composable () -> Unit = {
+                    Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
+                        HomeWallpaper(image, glassTheme)
+                    }
+                }
+                val backLabel = when (routes.entries.getOrNull(routes.size - 2)?.destination) {
+                    ThreadDestination.HOME -> "← DAY THREAD"
+                    ThreadDestination.SEARCH -> "← SEARCH"
+                    ThreadDestination.SETTINGS -> "← SETTINGS"
+                    ThreadDestination.QUOTES -> "← QUOTES"
+                    else -> "← BACK"
+                }
+                if (destination == ThreadDestination.BOOKS) {
+                    BooksPage(quotes, back, background, initialItemKey = route.argument, backLabel = backLabel)
+                } else {
+                    QuotesPage(quotes, openLibrary = toggleLibrary,
+                        openBooks = { visit(ThreadDestination.BOOKS.routeName) }, background = background,
+                        initialItemKey = route.argument)
+                }
+            }
+            return@LibraryDrawerLayout
+        }
         val recordBackdrop = if (backdrop == null) Modifier else Modifier.drawWithContent {
             backdrop.record { this@drawWithContent.drawContent() }
             drawLayer(backdrop)

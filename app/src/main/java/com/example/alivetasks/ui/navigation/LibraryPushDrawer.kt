@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 @Composable
@@ -36,15 +37,22 @@ internal fun LibraryDrawerLayout(
     drawer: @Composable (close: () -> Unit) -> Unit,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val progress by animateFloatAsState(
+    val progress = animateFloatAsState(
         if (open) 1f else 0f, tween(if (open) 310 else 240, easing = LinearOutSlowInEasing),
         label = "Library drawer"
     )
+    val drawerVisible by remember(progress) { derivedStateOf { progress.value > 0f } }
     val glass = LocalHomeGlass.current
     val drawerBackground = if (glass) Color.Transparent else Accent.copy(alpha = 0.08f).compositeOver(Tile)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
         val drawerWidth = maxWidth * 0.66f
-        if (progress > 0f || open) {
+        // Measure the drawer before opening so its first layout doesn't compete with the animation.
+        Box(Modifier.fillMaxSize().layout { measurable, constraints ->
+            val layer = measurable.measure(constraints)
+            layout(layer.width, layer.height) {
+                layer.place(if (drawerVisible) 0 else -layer.width, 0)
+            }
+        }) {
             val wallpaper = LocalGlassWallpaper.current
             val drawerPlacement = remember(wallpaper) { mutableStateOf<WallpaperPlacement?>(null) }
             CompositionLocalProvider(LocalWallpaperPlacement provides drawerPlacement) {
@@ -77,7 +85,7 @@ internal fun LibraryDrawerLayout(
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
-                val fraction = progress
+                val fraction = progress.value
                 val scale = 1f - 0.18f * fraction
                 // Keep the left edge at the drawer seam and bring the right edge toward the camera.
                 transformOrigin = TransformOrigin(0f, 0.5f)
@@ -94,7 +102,7 @@ internal fun LibraryDrawerLayout(
             Box(Modifier.matchParentSize().then(
                 if (open) Modifier.clearAndSetSemantics {} else Modifier
             ), content = content)
-            if (progress > 0f || open) {
+            if (drawerVisible || open) {
                 Box(Modifier.matchParentSize().clickable(
                     interactionSource = null,
                     indication = null,

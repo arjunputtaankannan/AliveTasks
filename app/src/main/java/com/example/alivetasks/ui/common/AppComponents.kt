@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -100,16 +102,24 @@ internal fun PriorityText(priority: String, todayEssential: Boolean = false) {
 }
 
 @Composable
+private fun essentialMarkerColor(): Color =
+    Color(com.example.alivetasks.ui.theme.TaskPriorityColors.essentialMarkerArgb(LocalDarkAppearance.current))
+
+@Composable
 internal fun EssentialTaskStar(todayEssential: Boolean = false, completed: Boolean = false) {
-    EssentialStarGraphic(completed, taskPriorityColor(TaskPriority.Essential.label),
+    EssentialStarGraphic(completed, essentialMarkerColor(),
         if (todayEssential) "Today’s Essential" else "Essential", 14.dp)
 }
+
+private const val EssentialStarOuterRatio = .46f
+private const val EssentialStarInnerRatio = .46f
+private const val EssentialStarStrokeRatio = .145f
 
 @Composable
 private fun EssentialStarGraphic(completed: Boolean, tint: Color, description: String, size: Dp) {
     Canvas(Modifier.size(size).semantics { contentDescription = description }) {
-        val outer = minOf(this.size.width, this.size.height) * .46f
-        val inner = outer * .46f
+        val outer = minOf(this.size.width, this.size.height) * EssentialStarOuterRatio
+        val inner = outer * EssentialStarInnerRatio
         val centerX = this.size.width / 2f
         val centerY = this.size.height / 2f
         val path = Path()
@@ -122,7 +132,7 @@ private fun EssentialStarGraphic(completed: Boolean, tint: Color, description: S
         }
         path.close()
         if (completed) drawPath(path, tint)
-        else drawPath(path, tint, style = Stroke(width = minOf(this.size.width, this.size.height) * .145f,
+        else drawPath(path, tint, style = Stroke(width = minOf(this.size.width, this.size.height) * EssentialStarStrokeRatio,
             join = StrokeJoin.Round))
     }
 }
@@ -243,7 +253,7 @@ internal fun DoneTrailEntry(
     estimate: Int?,
     hasNote: Boolean,
     focusedMinutes: Int?,
-    connectsNext: Boolean,
+    nextTask: Task?,
     completedProgress: Float,
     completionStart: Float?,
     open: () -> Unit,
@@ -253,7 +263,7 @@ internal fun DoneTrailEntry(
     toggle: () -> Unit
 ) {
     val task = entry.task
-    TrailTaskEntry(task, open, toggle, connectsNext = connectsNext, todayEssential = todayEssential,
+    TrailTaskEntry(task, open, toggle, nextTask = nextTask, todayEssential = todayEssential,
         completionStart = completionStart, completedProgress = completedProgress,
         priority = { PriorityText(task.priority, todayEssential = todayEssential) },
         schedule = {
@@ -275,7 +285,7 @@ internal fun PastOpenTaskEntry(
     editSchedule: () -> Unit,
     actions: @Composable () -> Unit
 ) {
-    TrailTaskEntry(task, open, toggle, connectsNext = false,
+    TrailTaskEntry(task, open, toggle,
         priority = { HomePriorityDropdown(task.priority, onChange = onPriorityChange) },
         schedule = {
             TrailScheduleLink(scheduleLabel, editSchedule)
@@ -312,7 +322,7 @@ internal fun TrailTaskEntry(
     priority: @Composable () -> Unit,
     schedule: @Composable RowScope.() -> Unit,
     focusAction: @Composable () -> Unit = {},
-    connectsNext: Boolean,
+    nextTask: Task? = null,
     focusProgress: Float? = null,
     focusPaused: Boolean = false,
     completionStart: Float? = null,
@@ -339,8 +349,7 @@ internal fun TrailTaskEntry(
         }
     }
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        TaskRail(taskPriorityColor(task.priority), connectsNext, completed = task.status == "Done",
-            essential = TaskPriority.from(task.priority) == TaskPriority.Essential, todayEssential = todayEssential,
+        TaskRail(task, nextTask, todayEssential = todayEssential,
             focusProgress = focusProgress, focusPaused = focusPaused, completionStart = completionStart,
             completedProgress = completedProgress)
         Column(Modifier.weight(1f).padding(start = if (compact) 8.dp else 12.dp,
@@ -423,13 +432,55 @@ internal fun TaskActionLink(
     }
 }
 
+private enum class TaskRailMarker(
+    val diameter: Dp,
+    val topRatio: Float,
+    val bottomRatio: Float
+) {
+    DOT(16.dp, .5f, .5f),
+    OUTLINE_STAR(
+        16.dp,
+        EssentialStarOuterRatio + EssentialStarStrokeRatio / 2f,
+        EssentialStarOuterRatio * EssentialStarInnerRatio + EssentialStarStrokeRatio / 2f
+    ),
+    FILLED_STAR(20.dp, EssentialStarOuterRatio, EssentialStarOuterRatio * EssentialStarInnerRatio);
+
+    fun incomingJoinPx(density: Density, centerY: Dp): Float = with(density) {
+        // The filled tip has no outline, so a one-pixel join can land on its transparent fringe.
+        val overlap = if (this@TaskRailMarker == FILLED_STAR) 2.dp.toPx().coerceAtLeast(1f) else 1f
+        (centerY - diameter / 2).roundToPx() + diameter.roundToPx() * (.5f - topRatio) + overlap
+    }
+
+    fun bottomEdgePx(density: Density, centerY: Dp): Float = with(density) {
+        (centerY - diameter / 2).roundToPx() + diameter.roundToPx() * (.5f + bottomRatio)
+    }
+
+    companion object {
+        fun forTask(task: Task): TaskRailMarker = when {
+            TaskPriority.from(task.priority) != TaskPriority.Essential -> DOT
+            task.status == "Done" -> FILLED_STAR
+            else -> OUTLINE_STAR
+        }
+    }
+}
+
 @Composable
-private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, essential: Boolean, todayEssential: Boolean,
-                     focusProgress: Float?, focusPaused: Boolean, completionStart: Float?,
-                     completedProgress: Float) {
+private fun TaskRail(
+    task: Task,
+    nextTask: Task?,
+    todayEssential: Boolean,
+    focusProgress: Float?,
+    focusPaused: Boolean,
+    completionStart: Float?,
+    completedProgress: Float
+) {
+    val completed = task.status == "Done"
     val centerY = HomePriorityHeight / 2
-    val diameter = 16.dp
-    val filledStarSize = 20.dp
+    val marker = TaskRailMarker.forTask(task)
+    val tint = if (marker == TaskRailMarker.DOT) taskPriorityColor(task.priority) else essentialMarkerColor()
+    val nextMarker = nextTask?.let { TaskRailMarker.forTask(it) }
+    // Join across the antialiased edge without entering the hollow marker.
+    val edgeJoinPx = 1f
     val completion = remember(completionStart, completedProgress) { Animatable(completionStart ?: completedProgress) }
     LaunchedEffect(completionStart, completedProgress) {
         if (completionStart != null) completion.animateTo(completedProgress, tween(500))
@@ -438,16 +489,15 @@ private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, ess
         contentDescription = if (focusPaused) "Recorded Focus progress" else "Focus in progress"
         progressBarRangeInfo = ProgressBarRangeInfo(focusProgress, 0f..1f)
     }), contentAlignment = Alignment.TopCenter) {
-        Canvas(Modifier.fillMaxSize()) {
-            val marker = Offset(center.x, centerY.toPx())
-            if (connectsNext && focusProgress == null) {
-                // The next row uses the same marker inset. Draw through to its center.
-                val nextMarkerY = size.height + marker.y
-                val end = marker.y + size.height * completion.value
+        if (focusProgress == null && nextMarker != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                val start = Offset(center.x, marker.bottomEdgePx(this, centerY) - edgeJoinPx)
+                val endY = size.height + nextMarker.incomingJoinPx(this, centerY)
                 if (completedProgress < 1f) {
-                    drawLine(tint.copy(alpha = .22f), marker, Offset(center.x, nextMarkerY), 2.dp.toPx())
+                    drawLine(tint.copy(alpha = .22f), start, Offset(center.x, endY), 2.dp.toPx())
                 }
-                drawLine(tint, marker, Offset(center.x, end), 2.dp.toPx())
+                val progressY = start.y + (endY - start.y) * completion.value
+                drawLine(tint, start, Offset(center.x, progressY), 2.dp.toPx())
             }
         }
         if (focusProgress != null) {
@@ -457,25 +507,29 @@ private fun TaskRail(tint: Color, connectsNext: Boolean, completed: Boolean, ess
                 animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "Focus pulse"
             )
             Canvas(Modifier.fillMaxSize()) {
-                val start = Offset(center.x, centerY.toPx())
-                val endY = if (connectsNext) size.height + start.y else size.height - 5.dp.toPx()
+                val start = Offset(center.x, marker.bottomEdgePx(this, centerY) - edgeJoinPx)
+                val endY = nextMarker?.let { size.height + it.incomingJoinPx(this, centerY) }
+                    ?: (size.height - 5.dp.toPx())
                 val tip = Offset(center.x, start.y + (endY - start.y) * progress)
-                drawLine(tint.copy(alpha = .22f), start, Offset(center.x, endY), 2.dp.toPx(), StrokeCap.Round)
-                drawLine(tint, start, tip, 3.dp.toPx(), StrokeCap.Round)
-                pulse?.let { drawCircle(tint.copy(alpha = it.value), 5.dp.toPx(), tip) }
-                drawCircle(tint, 2.dp.toPx(), tip)
+                // Clip the caps and pulse at the marker joins.
+                clipRect(top = start.y, bottom = endY) {
+                    drawLine(tint.copy(alpha = .22f), start, Offset(center.x, endY), 2.dp.toPx(), StrokeCap.Round)
+                    drawLine(tint, start, tip, 3.dp.toPx(), StrokeCap.Round)
+                    pulse?.let { drawCircle(tint.copy(alpha = it.value), 5.dp.toPx(), tip) }
+                    drawCircle(tint, 2.dp.toPx(), tip)
+                }
             }
         }
-        if (essential) {
-            val starSize = if (completed) filledStarSize else diameter
-            Box(Modifier.padding(top = centerY - starSize / 2)) {
+        val markerTop = centerY - marker.diameter / 2
+        if (marker != TaskRailMarker.DOT) {
+            Box(Modifier.padding(top = markerTop)) {
                 EssentialStarGraphic(completed, tint,
-                    if (todayEssential) "Today’s Essential" else "Essential", starSize)
+                    if (todayEssential) "Today’s Essential" else "Essential", marker.diameter)
             }
         } else {
-            val marker = Modifier.padding(top = centerY - diameter / 2).size(diameter)
-            Spacer(if (completed) marker.background(tint, CircleShape)
-                else marker.background(Paper, CircleShape).border(diameter / 4, tint, CircleShape))
+            val dot = Modifier.padding(top = markerTop).size(marker.diameter)
+            Spacer(if (completed) dot.background(tint, CircleShape)
+                else dot.background(Paper, CircleShape).border(marker.diameter / 4, tint, CircleShape))
         }
     }
 }
@@ -494,7 +548,7 @@ internal fun ThreadRow(
     project: () -> Unit,
     focus: () -> Unit,
     toggle: () -> Unit,
-    connectsNext: Boolean,
+    nextTask: Task?,
     focusElapsed: String?,
     focusSummary: String?,
     focusProgress: Float?,
@@ -505,7 +559,7 @@ internal fun ThreadRow(
     val task = item.task
     val done = task.status == "Done"
     TrailTaskEntry(
-        task, open, toggle, connectsNext = connectsNext,
+        task, open, toggle, nextTask = nextTask,
         focusProgress = focusProgress, focusPaused = focusPaused,
         priority = {
             if (done) PriorityText(task.priority, todayEssential = essential)

@@ -11,23 +11,22 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.navigation.LibraryTrigger
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 @Composable
 internal fun QuotesPage(
-    quotes: DayQuotes, back: () -> Unit, openBooks: () -> Unit,
-    background: @Composable () -> Unit, initialItemKey: String? = null,
-    backLabel: String = "← SETTINGS"
+    quotes: DayQuotes, openLibrary: () -> Unit, openBooks: () -> Unit,
+    background: @Composable () -> Unit, initialItemKey: String? = null
 ) {
     val all = quotes.managedQuotes()
     QuotesScreen(
         title = "Quotes",
-        backLabel = backLabel,
         total = all.size,
         itemKeys = all.map { it.key },
         initialItemKey = initialItemKey,
         searchMatches = { query -> all.searchQuotes(query).map { ThreadSearchMatch(it.quote.text, "Quote", it.key) } },
-        back = back,
+        leadingAction = { LibraryTrigger(onClick = openLibrary) },
         background = background,
         headerAction = {
             IconButton(onClick = openBooks) {
@@ -65,28 +64,29 @@ private fun LazyListScope.quoteItems(
 ) {
     if (all.isEmpty()) item { BodyCaption("No quotes yet. Add one to get started.") }
     items(all, key = { it.key }) { item ->
+        val editQuote: () -> Unit = {
+            onSwipe(null)
+            val bookId = item.bookId
+            val lineId = item.lineId
+            if (bookId != null && lineId != null) {
+                edit(QuoteEditorRequest("Edit quote", item.quote.text, initialBookId = bookId, books = quotes.books) { text, _, selectedBookId ->
+                    if (selectedBookId != null && selectedBookId != bookId) {
+                        quotes.removeLine(bookId, lineId)
+                        quotes.saveLine(selectedBookId, null, text)
+                    } else quotes.saveLine(bookId, lineId, text)
+                })
+            } else edit(QuoteEditorRequest("Edit quote", item.quote.text, item.quote.source,
+                standalone = true, books = quotes.books) { text, author, selectedBookId ->
+                if (selectedBookId == null) quotes.editEntry(item.quote.id, text, author)
+                else {
+                    quotes.remove(item.quote.id)
+                    quotes.saveLine(selectedBookId, null, text)
+                }
+            })
+        }
         CollectionSwipeRow("quote", swiped == item.key,
             onSwipe = { onSwipe(if (it) item.key else null) },
-            edit = {
-                onSwipe(null)
-                val bookId = item.bookId
-                val lineId = item.lineId
-                if (bookId != null && lineId != null) {
-                    edit(QuoteEditorRequest("Edit quote", item.quote.text, initialBookId = bookId, books = quotes.books) { text, _, selectedBookId ->
-                        if (selectedBookId != null && selectedBookId != bookId) {
-                            quotes.removeLine(bookId, lineId)
-                            quotes.saveLine(selectedBookId, null, text)
-                        } else quotes.saveLine(bookId, lineId, text)
-                    })
-                } else edit(QuoteEditorRequest("Edit quote", item.quote.text, item.quote.source,
-                    standalone = true, books = quotes.books) { text, author, selectedBookId ->
-                    if (selectedBookId == null) quotes.editEntry(item.quote.id, text, author)
-                    else {
-                        quotes.remove(item.quote.id)
-                        quotes.saveLine(selectedBookId, null, text)
-                    }
-                })
-            },
+            edit = editQuote,
             delete = {
                 onSwipe(null)
                 val bookId = item.bookId
@@ -94,7 +94,8 @@ private fun LazyListScope.quoteItems(
                 if (bookId != null && lineId != null) quotes.removeLine(bookId, lineId) else quotes.remove(item.quote.id)
             }
         ) {
-            DailyQuoteText(item.quote)
+            DailyQuoteText(item.quote, Modifier.fillMaxWidth()
+                .appHapticClickable(onClickLabel = "Edit quote", onClick = editQuote))
         }
     }
 }

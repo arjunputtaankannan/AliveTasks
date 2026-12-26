@@ -19,9 +19,8 @@ import com.example.alivetasks.ui.search.ThreadSearchMatch
 @Composable
 internal fun QuotesScreen(
     title: String,
-    backLabel: String,
     total: Int,
-    back: () -> Unit,
+    leadingAction: @Composable () -> Unit,
     background: @Composable () -> Unit,
     addAction: FloatingQuickAddAction,
     add: () -> QuoteEditorRequest,
@@ -51,7 +50,7 @@ internal fun QuotesScreen(
         ) {
             item(key = "collection-header") {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ThemedBackButton(backLabel, back)
+                    leadingAction()
                     Spacer(Modifier.weight(1f))
                     headerAction?.invoke()
                 }

@@ -212,7 +212,6 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             task = task,
             open = { if (selectionName != "Done") open() },
             toggle = complete,
-            connectsNext = false,
             priority = {
                 if (isDone || selectionName in setOf("Done", "Archived")) {
                     PriorityText(task.priority, todayEssential = todayEssential)
