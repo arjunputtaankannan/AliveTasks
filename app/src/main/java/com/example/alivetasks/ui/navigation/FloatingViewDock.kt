@@ -32,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
-import com.example.alivetasks.ui.home.popups.FloatingPanelCornerRadius
 import com.example.alivetasks.ui.home.popups.HomePlusCornerRadius
 import com.example.alivetasks.ui.home.popups.HomePlusSize
 import com.example.alivetasks.ui.home.popups.quickAddInsets
@@ -89,7 +88,7 @@ internal fun FloatingViewDock(
             if (collapsed) HomePlusSize else width, tween(200), label = "View dock width"
         )
         val radius by animateDpAsState(
-            if (collapsed) HomePlusCornerRadius else FloatingPanelCornerRadius,
+            if (collapsed) HomePlusCornerRadius else HomeControlRadius,
             tween(200),
             label = "View dock corners"
         )
