@@ -31,7 +31,6 @@ internal fun LazyListScope.NotesScreen(
     }
 
     val filterLabels = buildList {
-        if (filters.selection != "All") add(filters.selection)
         filters.collectionSort?.label?.let(::add)
         if (filters.taskGroup != TaskGroup.None) add("By ${filters.taskGroup.label.lowercase()}")
         if (filters.project.isNotEmpty()) {

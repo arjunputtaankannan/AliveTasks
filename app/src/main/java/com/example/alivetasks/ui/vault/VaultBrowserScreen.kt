@@ -511,7 +511,7 @@ internal fun VaultBrowser(
         }
         if (!editing && !bin) {
             val labels = buildList {
-                groupTabs.firstOrNull { it.id == group }?.name?.let(::add)
+                if (!showGroupTabs) groupTabs.firstOrNull { it.id == group }?.name?.let(::add)
                 if (options.filter != 0) add(filters[options.filter])
                 val sortColumn = options.column
                 if (sortColumn != null) add(sortColumn.label)

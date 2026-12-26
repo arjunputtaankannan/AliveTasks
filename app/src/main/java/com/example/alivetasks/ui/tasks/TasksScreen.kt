@@ -66,7 +66,6 @@ internal fun LazyListScope.TasksScreen(
     }?.task?.id else null
 
     val filterLabels = buildList {
-        if (filters.selection != "Today") add(filters.selection)
         if (filters.taskSort != QueueSort.Oldest) add(filters.taskSort.label)
         if (filters.taskGroup != TaskGroup.None) add("By ${filters.taskGroup.label.lowercase()}")
         filters.taskProject?.let { id ->

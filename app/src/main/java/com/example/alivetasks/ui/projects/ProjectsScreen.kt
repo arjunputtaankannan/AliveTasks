@@ -34,7 +34,6 @@ internal fun LazyListScope.ProjectsScreen(
     }
 
     val filterLabels = buildList {
-        if (filters.selection != "All") add(filters.selection)
         filters.collectionSort?.label?.let(::add)
         if (filters.collectionSort == null && filters.targetSort) add(CollectionSort.Date.label)
         if (filters.taskGroup != TaskGroup.None) add("By ${filters.taskGroup.label.lowercase()}")
