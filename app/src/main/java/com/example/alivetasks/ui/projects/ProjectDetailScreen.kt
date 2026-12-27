@@ -36,7 +36,8 @@ import com.example.alivetasks.data.model.CollectionBatchAction.*
 internal fun ProjectDetailScreen(
     entry: ProjectWithStats, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
     plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit,
-    scroll: LazyListState, feedback: SnackbarHostState, complete: (TaskWithRelatedNames) -> Unit
+    scroll: LazyListState, feedback: SnackbarHostState, railCompletions: Map<String, Float>,
+    complete: (TaskWithRelatedNames) -> Unit
 ) {
     val project = entry.project
     val reminderTask = Task(id = project.id, taskName = project.name,
@@ -58,8 +59,6 @@ internal fun ProjectDetailScreen(
             editingReminder = false
         }
     }
-    var showOpen by rememberSaveable(project.id) { mutableStateOf(true) }
-    var showDone by rememberSaveable(project.id) { mutableStateOf(false) }
     var showNotes by rememberSaveable(project.id) { mutableStateOf(true) }
     var milestoneName by rememberSaveable(project.id) { mutableStateOf<String?>(null) }
     val milestones by vm.projectMilestones.collectAsStateWithLifecycle()
@@ -73,6 +72,7 @@ internal fun ProjectDetailScreen(
             .partition { it.task.status == "Done" }
     }
     val projectNotes = remember(notes, project.id) { notes.filter { it.note.projectId == project.id } }
+    val projectTasks = done.sortedBy { it.task.completedAt ?: plan.completedAt(it.task.id) } + open
     val taskNotes = remember(notes, open, done, project.id) {
         val taskIds = (open + done).mapTo(mutableSetOf()) { it.task.id }
         notes.filter { it.note.projectId != project.id && it.note.links().any(taskIds::contains) }
@@ -139,26 +139,10 @@ internal fun ProjectDetailScreen(
                 }
             }
         }
-        if (open.isEmpty() && done.isEmpty()) item {
-            BodyCaption(if (archived) "No linked tasks." else "No tasks in this project yet.",
-                Modifier.padding(top = 16.dp))
-        }
-        if (open.isNotEmpty()) {
-            item { TaskGroupHeader("Open", open.size, showOpen) { showOpen = !showOpen } }
-            if (showOpen) items(open, key = { "open-${it.task.id}" }) {
-                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit, !archived) { complete(it) }
-            }
-        }
-        if (done.isNotEmpty()) {
-            item { TaskGroupHeader("Done", done.size, showDone) { showDone = !showDone } }
-            if (showDone) items(done, key = { "done-${it.task.id}" }) {
-                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit, !archived) { complete(it) }
-            }
-        }
-        if (steps.isNotEmpty() || !archived) item {
+        if (steps.isNotEmpty()) item {
             Spacer(Modifier.height(12.dp))
             Caption("MILESTONES · ${steps.count { it.completedAt != null }} OF ${steps.size}")
-            if (steps.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                 steps.forEachIndexed { index, step ->
                     Column(Modifier.width(112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -177,6 +161,18 @@ internal fun ProjectDetailScreen(
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         step.plannedAt?.let { Caption(shortDate(it)) }
                     }
+                }
+            }
+        }
+        if (projectTasks.isEmpty()) item {
+            BodyCaption(if (archived) "No linked tasks." else "No tasks in this project yet.",
+                Modifier.padding(top = 16.dp))
+        } else {
+            item { Caption("TASKS", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+            itemsIndexed(projectTasks, key = { _, entry -> "task-${entry.task.id}" }) { index, entry ->
+                Box(Modifier.animateItem()) {
+                    ProjectWorkRow(entry.task, projectTasks.getOrNull(index + 1)?.task, railCompletions[entry.task.id],
+                        plan, noteCounts[entry.task.id] ?: 0, visit, !archived) { complete(entry) }
                 }
             }
         }
@@ -227,12 +223,17 @@ internal fun ProjectDetailScreen(
 }
 
 @Composable
-private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (String) -> Unit, canComplete: Boolean, complete: () -> Unit) {
+private fun ProjectWorkRow(
+    task: Task, nextTask: Task?, completionStart: Float?, plan: DayPlan, noteCount: Int,
+    visit: (String) -> Unit, canComplete: Boolean, complete: () -> Unit
+) {
     val done = task.status == "Done"
     TrailTaskEntry(
         task = task,
         open = { visit("Task/${task.id}") },
         toggle = complete,
+        nextTask = nextTask.takeIf { done },
+        completionStart = completionStart.takeIf { done },
         priority = { PriorityText(task.priority) },
         schedule = {
             val label = if (done) task.completedAt?.let { taskDetailTimestamp(it, LocalUse24HourTime.current) } else null
@@ -253,5 +254,4 @@ private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (St
         }
         if (details.isNotEmpty()) BodyCaption(details.joinToString(" · "))
     }
-    TasksDivider()
 }

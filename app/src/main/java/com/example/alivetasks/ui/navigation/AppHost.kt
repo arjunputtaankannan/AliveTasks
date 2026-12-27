@@ -437,7 +437,8 @@ internal fun AppHost(
         val task = entry.task
         val markingDone = task.status != "Done"
         val celebrate = markingDone && task.id == selectedEssential
-        if (celebrate || destination == ThreadDestination.HOME || destination == ThreadDestination.TASKS || destination == ThreadDestination.TASK) {
+        if (celebrate || destination == ThreadDestination.HOME || destination == ThreadDestination.TASKS ||
+            destination == ThreadDestination.TASK || destination == ThreadDestination.PROJECT) {
             mainViewModel.changeTaskStatusWithUndo(task.id, markingDone) { receipt ->
                 if (markingDone) animateCompletion(task.id, initialRailProgress)
                 plan.recordCompletion(task.id, markingDone)
@@ -883,7 +884,7 @@ internal fun AppHost(
                 )
             } else if (destination == ThreadDestination.PROJECT || destination == ThreadDestination.NOTE) {
                 LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
-                    mainViewModel, visit, back, noteAccess, scroll, feedbackHost, complete)
+                    mainViewModel, visit, back, noteAccess, scroll, feedbackHost, railCompletions, complete)
             } else if (destination == ThreadDestination.SECRET_VAULT) {
                 SecretVaultScreen(
                     back, initialCreation = VaultCreationAction.fromRoute(route.argument),

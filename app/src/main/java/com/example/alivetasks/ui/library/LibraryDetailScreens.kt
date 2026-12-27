@@ -16,13 +16,14 @@ internal fun LibraryDetailPage(
     kind: String, id: String, tasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
     notes: List<NoteWithRelatedNames>, deletedNotes: List<NoteWithRelatedNames>, plan: DayPlan,
     vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit, access: NoteAccess,
-    scroll: LazyListState, feedback: SnackbarHostState, complete: (TaskWithRelatedNames) -> Unit
+    scroll: LazyListState, feedback: SnackbarHostState, railCompletions: Map<String, Float>,
+    complete: (TaskWithRelatedNames) -> Unit
 ) {
     val project = projects.find { it.project.id == id }
     val note = notes.find { it.note.id == id } ?: deletedNotes.find { it.note.id == id }
     when {
         kind == "Project" && project != null ->
-            ProjectDetailScreen(project, tasks, notes, plan, vm, visit, back, scroll, feedback, complete)
+            ProjectDetailScreen(project, tasks, notes, plan, vm, visit, back, scroll, feedback, railCompletions, complete)
         kind == "Note" && note != null ->
             NoteDetailPage(note, tasks, projects, vm, visit, back, access, scroll, feedback)
         else -> DetailPage(scroll, feedback, header = { ThemedBackButton("← BACK", back) }, footer = {}) {
