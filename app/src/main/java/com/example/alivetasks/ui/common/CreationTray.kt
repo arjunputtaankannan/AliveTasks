@@ -20,6 +20,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.ui.tasks.ListScheduleButton
+import com.example.alivetasks.ui.tasks.TaskReminderDialog
+import com.example.alivetasks.ui.projects.loadProjectTypes
+import com.example.alivetasks.reminder.ReminderManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.MainViewModel
@@ -83,6 +89,12 @@ internal fun ProjectCaptureSheet(
     }
     var date by rememberSaveable { mutableStateOf(original?.endDate) }
     var startDate by rememberSaveable { mutableStateOf(original?.startDate) }
+    var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
+    var pickingReminder by remember { mutableStateOf(false) }
+    var typeMenu by remember { mutableStateOf(false) }
+    var typeIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val types = remember(context) { loadProjectTypes(context) }
     val initialLinks = rememberSaveable(original?.id) {
         ArrayList(tasks.filter { original != null && it.task.projectId == original.id && it.task.deletedAt == null }
             .map { it.task.id })
@@ -93,6 +105,7 @@ internal fun ProjectCaptureSheet(
     var choosingTasks by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
+    var nameRequired by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val taskChoices = remember(tasks, original?.id) {
         captureTaskChoices(tasks.filter { it.task.projectId == null || it.task.projectId == original?.id })
@@ -100,18 +113,49 @@ internal fun ProjectCaptureSheet(
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, { if (!saving) dismiss() }) {
         ThemedDatePickerHost {
-            val pickDate = LocalDateRangePicker.current
+            ListScheduleButton(Task(id = original?.id ?: "project-draft", taskName = name,
+                dueStartDate = startDate ?: date, dueEndDate = date), LocalDate.now(), null,
+                enabled = !saving, dateOnly = true, trigger = { openDate ->
             Column {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     TrayTitle(nameField, if (original == null) "New project" else "Edit project",
                         "Enter a project name", titleFocus, "Project icon", emoji, !saving) { emoji = it }
+                    if (nameRequired && name.isBlank()) Text("Enter a project name.", color = RailRed)
+                    if (original == null) Box {
+                        HapticTextButton(enabled = !saving, onClick = { typeMenu = true }) {
+                            Text(typeIndex?.let { types.getOrNull(it)?.name } ?: "Project type")
+                        }
+                        ThreadDropdownMenu(typeMenu, { typeMenu = false }) {
+                            HapticDropdownMenuItem(text = { Text("No template") }, onClick = { typeIndex = null; typeMenu = false })
+                            types.forEachIndexed { index, type ->
+                                HapticDropdownMenuItem(text = { Text(type.name) }, onClick = { typeIndex = index; typeMenu = false })
+                            }
+                        }
+                    }
                     if (showDetails) {
                         BodyCaption("Description")
                         TrayInput(descriptionField, "Description", "Add details", detailsFocus, !saving, isTitle = false)
                     }
                     listOfNotNull(startDate, date).distinct().takeIf { it.isNotEmpty() }?.let { dates ->
-                        Caption(dates.joinToString(" – ", transform = ::shortDate))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); openDate() }) {
+                                Text(dates.joinToString(" – ", transform = ::shortDate))
+                            }
+                            HapticIconButton(enabled = !saving, onClick = { date = null; startDate = null }) {
+                                Icon(ModernIcons.Close, "Clear project dates", tint = Muted)
+                            }
+                        }
+                    }
+                    reminder?.let { at ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
+                                Text(taskDetailTimestamp(at, LocalUse24HourTime.current))
+                            }
+                            HapticIconButton(enabled = !saving, onClick = { reminder = null }) {
+                                Icon(ModernIcons.Close, "Clear project reminder", tint = Muted)
+                            }
+                        }
                     }
                     CaptureLinkedItems(
                         CaptureLinkedGroup(CaptureLink.TASK, taskChoices, linkedIds.toSet()) {
@@ -128,16 +172,13 @@ internal fun ProjectCaptureSheet(
                         if (showDetails && description.isBlank()) showDetails = false
                         else { showDetails = true; requestDetails = true }
                     }) {
-                        Icon(Icons.AutoMirrored.Outlined.Notes, "Project description", tint = if (showDetails || description.isNotBlank()) Accent else Muted)
+                        CaptureToolbarIcon(ModernIcons.RoundedNote, "Project description", showDetails || description.isNotBlank())
                     }
                     HapticIconButton(enabled = !saving, onClick = {
                         keyboard?.hide()
-                        pickDate((startDate ?: date)?.let(LocalDate::parse) ?: LocalDate.now(), date?.let(LocalDate::parse), emptySet()) { from, through ->
-                            startDate = from.toString()
-                            date = through.toString()
-                        }
+                        openDate()
                     }) {
-                        Icon(ModernIcons.RoundedCalendar, "Project target date", tint = if (date == null) Muted else Accent)
+                        CaptureToolbarIcon(ModernIcons.RoundedCalendar, "Project dates", date != null || startDate != null)
                     }
                     if (original == null) {
                         CaptureLinkButton(CaptureLink.TASK, linkedIds.isNotEmpty(), !saving) { keyboard?.hide(); choosingTasks = true }
@@ -148,18 +189,29 @@ internal fun ProjectCaptureSheet(
                             Text("Tasks (${linkedIds.size})", color = Ink)
                         }
                     }
-                    if (date != null || startDate != null) HapticTextButton(enabled = !saving, onClick = { date = null; startDate = null }) { Text("Clear date", color = Muted) }
+                    HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
+                        CaptureToolbarIcon(ModernIcons.Bell, "Project reminder", reminder != null)
+                    }
                     Spacer(Modifier.weight(1f))
-                    CaptureSave(name.isNotBlank() && !saving, if (saving) "Saving…" else "Save") {
+                    CaptureSaveIcon(!saving, if (saving) "Saving project" else "Save project") {
+                        if (name.isBlank()) {
+                            nameRequired = true
+                            titleFocus.requestFocus()
+                            keyboard?.show()
+                            return@CaptureSaveIcon
+                        }
                         val selected = linkedIds.toSet()
                         saving = true
                         saveError = false
                         scope.launch {
                             try {
                                 val details = description.trim().ifBlank { null }
-                                if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji, startDate = startDate)
+                                if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
+                                    startDate = startDate, reminderTimeMillis = reminder,
+                                    milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty())
                                 else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                    startDate = startDate, endDate = date, emoji = emoji), initialLinks.toSet(), selected)
+                                    startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder),
+                                    initialLinks.toSet(), selected)
                                 keyboard?.hide()
                                 dismiss()
                             } catch (cancelled: CancellationException) {
@@ -172,6 +224,17 @@ internal fun ProjectCaptureSheet(
                         }
                     }
                 }
+            }
+            }) { from, through, _, _, _ ->
+                startDate = from.toString()
+                date = through.toString()
+            }
+            if (pickingReminder) TaskReminderDialog(
+                Task(taskName = name, dueStartDate = startDate ?: date), reminder, ReminderManager.MODE_NOTIFICATION,
+                dismiss = { pickingReminder = false }, notificationOnly = true
+            ) { at, _ ->
+                reminder = at
+                pickingReminder = false
             }
         }
     }
@@ -187,5 +250,12 @@ internal fun ProjectCaptureSheet(
 internal fun CaptureSave(enabled: Boolean, label: String = "Save", action: () -> Unit) {
     HapticTextButton(enabled = enabled, onClick = action) {
         Text(label, color = if (enabled) Accent else Muted, fontFamily = ManropeFamily)
+    }
+}
+
+@Composable
+internal fun CaptureSaveIcon(enabled: Boolean, label: String, action: () -> Unit) {
+    HapticIconButton(enabled = enabled, onClick = action) {
+        Icon(ModernIcons.Save, label, tint = if (enabled) Ink else Muted, modifier = Modifier.size(22.dp))
     }
 }

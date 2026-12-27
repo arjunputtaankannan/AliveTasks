@@ -27,7 +27,8 @@ data class Project(
     @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
     val archivedAt: Long? = null,
     val deletedAt: Long? = null,
-    val emoji: String? = null
+    val emoji: String? = null,
+    val reminderTimeMillis: Long? = null
 )
 
 fun Project.formatSchedule(): String? {

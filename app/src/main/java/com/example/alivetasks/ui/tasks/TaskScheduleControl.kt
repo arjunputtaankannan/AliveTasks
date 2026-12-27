@@ -37,6 +37,7 @@ internal fun ListScheduleButton(
     estimate: Int?,
     enabled: Boolean = true,
     emptyLabel: String? = null,
+    dateOnly: Boolean = false,
     trigger: (@Composable (() -> Unit) -> Unit)? = null,
     onSave: (LocalDate, LocalDate, LocalTime?, LocalTime?, String) -> Unit
 ) {
@@ -60,8 +61,8 @@ internal fun ListScheduleButton(
         month = YearMonth.from(date)
         pickingEnd = false
         repeat = task.recurrenceRule ?: RecurrenceHelper.NONE
-        start = parseThreadTime(task.startTime)
-        end = parseThreadTime(task.endTime)
+        start = if (dateOnly) null else parseThreadTime(task.startTime)
+        end = if (dateOnly) null else parseThreadTime(task.endTime)
         editing = true
     }
     if (trigger != null) trigger(openSchedule)
@@ -124,6 +125,7 @@ internal fun ListScheduleButton(
                             pickingEnd = false
                         }
                     }
+                    if (!dateOnly) {
                     HorizontalDivider(color = Tile)
                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(ModernIcons.Clock, null, tint = Muted, modifier = Modifier.size(20.dp))
@@ -169,6 +171,7 @@ internal fun ListScheduleButton(
                     )
                     if (from != null || until != null) {
                         TextButton(onClick = { start = null; end = null }) { Text("Set as Anytime") }
+                    }
                     }
                 }
             },

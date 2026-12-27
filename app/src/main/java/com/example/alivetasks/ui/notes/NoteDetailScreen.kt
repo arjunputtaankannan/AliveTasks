@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.notes
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
@@ -50,24 +51,25 @@ private fun NoteDetailScreen(
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Note options") { dismiss ->
                 if (archived) {
-                    TaskViewMenuOption("Restore note") { dismiss(); vm.restoreNote(note.id) }
+                    TaskViewMenuOption("Restore note", icon = ModernIcons.Restore) { dismiss(); vm.restoreNote(note.id) }
                 } else {
-                    TaskViewMenuOption(if (note.isPinned) "Remove favorite" else "Add favorite") {
+                    TaskViewMenuOption(if (note.isPinned) "Remove favorite" else "Add favorite", icon = ModernIcons.Favorite) {
                         dismiss()
                         vm.toggleNotePinned(note.id, !note.isPinned)
                     }
-                    TaskViewMenuOption(if (note.isEncrypted) "Remove note lock" else "Lock note") {
+                    TaskViewMenuOption(if (note.isEncrypted) "Remove note lock" else "Lock note",
+                        icon = if (note.isEncrypted) ModernIcons.LockOpen else ModernIcons.Lock) {
                         dismiss()
                         changeLock()
                     }
                     if (HomeScreenShortcuts.isSupported(context)) {
-                        TaskViewMenuOption("Add to home screen") {
+                        TaskViewMenuOption("Add to home screen", icon = ModernIcons.RoundedHome) {
                             dismiss()
                             if (!HomeScreenShortcuts.pin(context, note)) shortcutFeedback("Could not add shortcut")
                         }
                     }
                     TasksDivider(Modifier.padding(horizontal = 16.dp))
-                    TaskViewMenuOption("Archive note") { dismiss(); vm.deleteNote(note.id); back() }
+                    TaskViewMenuOption("Archive note", icon = ModernIcons.Archive) { dismiss(); vm.deleteNote(note.id); back() }
                 }
             }
         }
@@ -106,9 +108,16 @@ private fun NoteDetailScreen(
             val otherTasks = linkedTasks - projectTasks.toSet()
             if (entry.projectName != null && note.projectId != null) {
                 Caption("PROJECT")
-                DetailProperty("Project", entry.projectName) { visit("Project/${note.projectId}") }
+                Spacer(Modifier.height(8.dp))
+                DetailCard {
+                    NoteDetailLink(entry.projectName, ModernIcons.RoundedFolder) { visit("Project/${note.projectId}") }
+                    projectTasks.forEach { linked ->
+                        NoteDetailLink(linked.task.taskName, ModernIcons.RoundedTasks) { visit("Task/${linked.task.id}") }
+                    }
+                }
             }
-            listOf("PROJECT TASKS" to projectTasks, (if (note.projectId == null) "LINKED TASKS" else "OTHER LINKED TASKS") to otherTasks)
+            listOf((if (note.projectId == null) "LINKED TASKS" else "OTHER LINKED TASKS") to
+                if (entry.projectName == null) linkedTasks else otherTasks)
                 .forEach { (label, entries) ->
                     if (entries.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
@@ -119,7 +128,8 @@ private fun NoteDetailScreen(
                     }
                 }
             Spacer(Modifier.height(16.dp))
-            Caption("NOTE HISTORY")
+            Caption("ACTIVITY")
+            Spacer(Modifier.height(8.dp))
             ThreadGlassPanel(16.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     DetailDates(note.createdTime, note.lastEditedTime)

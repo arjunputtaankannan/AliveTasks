@@ -215,7 +215,22 @@ object ReminderManager {
             }
         }
 
-        Log.i(TAG, "Restored $scheduledCount upcoming task and note reminders")
+        database.projectDao().getUpcomingProjectReminders(now).forEach {
+            syncProjectReminder(context, it)
+            scheduledCount++
+        }
+        Log.i(TAG, "Restored $scheduledCount upcoming reminders")
+    }
+
+    fun syncProjectReminder(context: Context, project: com.example.alivetasks.data.model.Project) {
+        val time = project.reminderTimeMillis
+        if (time == null || time <= System.currentTimeMillis() || project.archivedAt != null || project.deletedAt != null) {
+            cancelReminder(context, project.id)
+        } else {
+            scheduleReminder(context = context, taskId = project.id, taskTitle = project.name,
+                priority = "Project", projectName = null, description = project.description,
+                type = "PROJECT", reminderMode = MODE_NOTIFICATION, triggerTimeMillis = time)
+        }
     }
 
     fun launchMockCallImmediately(

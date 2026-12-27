@@ -1,4 +1,8 @@
 package com.example.alivetasks.ui.projects
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.MainViewModel
+import androidx.compose.runtime.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,12 +20,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.ProjectWithStats
+import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.*
 
 internal fun LazyListScope.ProjectsScreen(
     state: LibraryCollectionState,
-    projects: List<ProjectWithStats>
+    projects: List<ProjectWithStats>,
+    tasks: List<TaskWithRelatedNames>,
+    vm: MainViewModel
 ) {
     val filters = state.filters
     val selection = state.selection
@@ -81,7 +88,7 @@ internal fun LazyListScope.ProjectsScreen(
     groups.forEach { section ->
         if (collectionSectionExpanded("project", section, filters, collapseTaskGroupsByDefault)) {
             items(section.entries, key = { "library-project-${it.project.id}" }, contentType = { "library-project" }) { entry ->
-                ProjectCollectionRow(entry, selection) { visit("Project/${entry.project.id}") }
+                ProjectCollectionRow(entry, selection, tasks, vm, visit)
             }
         }
     }
@@ -100,8 +107,13 @@ private fun ProjectWithStats.collectionStatus() = when {
 }
 
 @Composable
-private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionSelection, open: () -> Unit) {
+private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionSelection,
+    tasks: List<TaskWithRelatedNames>, vm: MainViewModel, visit: (String) -> Unit) {
     val project = entry.project
+    val archived = project.archivedAt != null
+    var editing by remember(project.id) { mutableStateOf(false) }
+    val allMilestones by vm.projectMilestones.collectAsStateWithLifecycle()
+    val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id }.sortedBy { it.position } }
     val tint = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
     val context = listOfNotNull(
         entry.collectionStatus(),
@@ -109,10 +121,29 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
             ?.replaceFirstChar { it.titlecase() }?.let { "$it priority" }
     ).joinToString(" · ")
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
-    CollectionEntryRow(project.id, selection, context, project.name, project.emoji ?: "📁", "Open project", open,
-        dateLabel = dates.ifBlank { null }) {
+    CollectionEntryRow(project.id, selection, context, project.name, project.emoji, "Open project",
+        { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.RoundedFolder,
+        trailing = {
+            DetailOptionsMenu("Project options") { dismiss ->
+                if (!archived) {
+                    TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
+                    TaskViewMenuOption("Add task", icon = ModernIcons.RoundedTasks) { dismiss(); visit("Create project task/${project.id}") }
+                    TaskViewMenuOption("Add note", icon = ModernIcons.RoundedNote) { dismiss(); visit("Create project note/${project.id}") }
+                }
+                TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
+                    icon = if (archived) ModernIcons.Restore else ModernIcons.Archive) {
+                    dismiss()
+                    vm.updateProject(project.copy(archivedAt = if (archived) null else System.currentTimeMillis()))
+                }
+            }
+        }) {
         val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
         BodyCaption(progressLabel)
+        if (milestones.isNotEmpty()) {
+            val completed = milestones.count { it.completedAt != null }
+            val next = milestones.firstOrNull { it.completedAt == null }?.title
+            BodyCaption(listOfNotNull("$completed/${milestones.size} milestones", next).joinToString(" · "))
+        }
         if (entry.totalTasks > 0) {
             LinearProgressIndicator(
                 progress = { (entry.completedTasks.toFloat() / entry.totalTasks).coerceIn(0f, 1f) },
@@ -121,4 +152,5 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
             )
         }
     }
+    if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project)
 }

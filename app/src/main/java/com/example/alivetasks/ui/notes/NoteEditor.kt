@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.notes
+import androidx.compose.runtime.saveable.rememberSaveable
 
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.home.*
@@ -405,6 +406,7 @@ internal fun NoteDraftScreen(
     }
     val saveLabel = if (saving) "Saving…" else if (error?.startsWith("Could not save") == true) "Retry save" else "Save note"
     val canSave = !saving && (title.isNotBlank() || body.text.isNotBlank())
+    var showRequired by rememberSaveable { mutableStateOf(false) }
     val preventDismissal by rememberUpdatedState(saving || dirty)
     val onLeave by rememberUpdatedState(leave)
     // Material3 keys the sheet state on this callback. Keep it stable while the draft changes.
@@ -424,6 +426,7 @@ internal fun NoteDraftScreen(
     CreationTray(state, leave, growToStatusBar = true) {
         TrayTitle(editor.titleField, if (original == null) "New note" else "Edit note",
             "Note title", titleFocus, "Note icon", emoji, !saving) { emoji = it }
+        if (showRequired && title.isBlank() && body.text.isBlank()) BodyCaption("Enter a title or write some note text.")
         editorContent(Modifier.weight(1f, fill = false))
         linkedItems()
         HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
@@ -432,10 +435,15 @@ internal fun NoteDraftScreen(
             CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)
             Spacer(Modifier.weight(1f))
             HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
-                Icon(if (preview) Icons.Outlined.Edit else Icons.Outlined.Visibility,
-                    if (preview) "Edit text" else "Preview", tint = if (preview) Accent else Muted)
+                CaptureToolbarIcon(if (preview) ModernIcons.PenNib else ModernIcons.Preview,
+                    if (preview) "Edit text" else "Preview", preview)
             }
-            CaptureSave(canSave, saveLabel, saveNote)
+            CaptureSaveIcon(!saving, saveLabel) {
+                if (canSave) saveNote() else {
+                    showRequired = true
+                    titleFocus.requestFocus()
+                }
+            }
         }
         if (!preview && bodyFocused) {
             HorizontalDivider(color = FBorder)

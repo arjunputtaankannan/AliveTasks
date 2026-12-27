@@ -1,6 +1,9 @@
 package com.example.alivetasks.data.repository
 
 import androidx.room.withTransaction
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectAttachmentDao
@@ -22,6 +25,7 @@ import javax.inject.Singleton
 
 @Singleton
 class ProjectRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val database: AppDatabase,
     private val projectDao: ProjectDao,
     private val projectMilestoneDao: ProjectMilestoneDao,
@@ -152,7 +156,9 @@ class ProjectRepository @Inject constructor(
         priority: String? = "MEDIUM",
         status: String = "IN_PROGRESS",
         linkedTaskIds: Set<String> = emptySet(),
-        emoji: String? = null
+        emoji: String? = null,
+        reminderTimeMillis: Long? = null,
+        milestoneNames: List<String> = emptyList()
     ): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
@@ -161,6 +167,7 @@ class ProjectRepository @Inject constructor(
             colorHex = colorHex,
             iconName = iconName,
             emoji = emoji,
+            reminderTimeMillis = reminderTimeMillis,
             startDate = startDate,
             endDate = endDate,
             startTime = startTime,
@@ -173,12 +180,16 @@ class ProjectRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             database.withTransaction {
                 projectDao.insertProject(project)
+                milestoneNames.forEachIndexed { index, title ->
+                    projectMilestoneDao.insert(ProjectMilestone(projectId = project.id, title = title, position = index))
+                }
                 linkedTaskIds.forEach { id ->
                     val task = checkNotNull(taskDao.getTaskByIdDirect(id))
                     check(task.deletedAt == null && task.projectId == null)
                     taskDao.updateTask(task.copy(projectId = project.id, lastEditedTime = System.currentTimeMillis()))
                 }
             }
+            ReminderManager.syncProjectReminder(context, project)
         }
         return project
     }
@@ -189,7 +200,8 @@ class ProjectRepository @Inject constructor(
             check(current.deletedAt == null)
             val now = System.currentTimeMillis()
             projectDao.updateProject(current.copy(name = project.name, description = project.description,
-                emoji = project.emoji, endDate = project.endDate, lastEditedTime = now))
+                emoji = project.emoji, startDate = project.startDate, endDate = project.endDate,
+                reminderTimeMillis = project.reminderTimeMillis, lastEditedTime = now))
             // Only touch links the user changed. Never take a task from another project.
             for (id in add + remove) {
                 val task = checkNotNull(taskDao.getTaskByIdDirect(id))
@@ -198,22 +210,27 @@ class ProjectRepository @Inject constructor(
             }
             if (add.isNotEmpty() || remove.isNotEmpty()) syncProjectMilestones(project.id)
         }
+        projectDao.getProjectByIdDirect(project.id)?.let { ReminderManager.syncProjectReminder(context, it) }
         notifyWidgetsDataChanged()
     }
 
     suspend fun updateProject(project: Project) = withContext(Dispatchers.IO) {
         projectDao.updateProject(project.copy(lastEditedTime = System.currentTimeMillis()))
+        ReminderManager.syncProjectReminder(context, project)
     }
 
     suspend fun deleteProject(projectId: String) = withContext(Dispatchers.IO) {
         projectDao.getProjectByIdOnce(projectId)?.let { project ->
             projectDao.updateProject(project.copy(deletedAt = System.currentTimeMillis(), lastEditedTime = System.currentTimeMillis()))
+            ReminderManager.cancelReminder(context, projectId)
         }
     }
 
     suspend fun restoreProject(projectId: String) = withContext(Dispatchers.IO) {
         projectDao.getProjectByIdOnce(projectId)?.let { project ->
-            projectDao.updateProject(project.copy(deletedAt = null, archivedAt = null, lastEditedTime = System.currentTimeMillis()))
+            val restored = project.copy(deletedAt = null, archivedAt = null, lastEditedTime = System.currentTimeMillis())
+            projectDao.updateProject(restored)
+            ReminderManager.syncProjectReminder(context, restored)
         }
     }
 
@@ -224,7 +241,9 @@ class ProjectRepository @Inject constructor(
 
     internal suspend fun setArchiveState(projectId: String, archived: Boolean): Boolean = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        projectDao.setProjectArchiveState(projectId, now.takeIf { archived }, now) > 0
+        val changed = projectDao.setProjectArchiveState(projectId, now.takeIf { archived }, now) > 0
+        if (changed) projectDao.getProjectByIdDirect(projectId)?.let { ReminderManager.syncProjectReminder(context, it) }
+        changed
     }
 
     private fun notifyWidgetsDataChanged() = widgetDataNotifier.refreshTasks()

@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.settings
+import com.example.alivetasks.ui.projects.ProjectTypesSettings
 import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
@@ -188,6 +189,9 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 }
                 SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
             }
+        }
+        item(key = "Project types") {
+            SettingsGroup("Project types", ModernIcons.RoundedFolder) { ProjectTypesSettings() }
         }
         item(key = "Workspace") {
             SettingsGroup("Workspace", ModernIcons.RoundedFolder) {

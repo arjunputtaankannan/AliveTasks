@@ -65,7 +65,7 @@ private fun TaskDetailHeader(
     var duplicating by remember(task.id) { mutableStateOf(false) }
     LibraryBack("← BACK", back) {
         if (!archived) DetailOptionsMenu("Task options") { dismiss ->
-            if (task.status == "Done") TaskViewMenuOption("Edit task") { dismiss(); visit("Edit task/${task.id}") }
+            if (task.status == "Done") TaskViewMenuOption("Edit task", icon = ModernIcons.PenNib) { dismiss(); visit("Edit task/${task.id}") }
             if (task.projectId != null) TaskViewMenuOption("Change project", icon = ModernIcons.RoundedFolder) {
                 dismiss()
                 visit("Assign project/${task.id}")
@@ -174,6 +174,7 @@ private fun TaskDetailScreen(
     val facts = listOfNotNull(
         RecurrenceHelper.getShortLabel(task.recurrenceRule)?.let { "Repeats" to RecurrenceHelper.getLabel(task.recurrenceRule) },
         reminder?.let { "Reminder" to it },
+        task.completedAt?.takeIf { task.status == "Done" }?.let { "Completed at" to taskDetailTimestamp(it, use24HourTime) },
         "Created" to taskDetailTimestamp(task.createdTime, use24HourTime),
         "Last modified" to taskDetailTimestamp(task.lastEditedTime, use24HourTime)
     )
@@ -187,34 +188,38 @@ private fun TaskDetailScreen(
             TasksDivider()
             DetailProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",
                 enabled = canEstimate) { editingEstimate = true }
-            TasksDivider()
-            DetailProperty("Project", item.projectName ?: if (archived) "None" else "Assign project",
-                enabled = !archived || item.projectName != null) {
-                visit(if (item.projectName != null) "Project/${task.projectId}" else "Assign project/${task.id}")
+            if (canSchedule || task.projectId != null) {
+                TasksDivider()
+                DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
+                    enabled = !archived || item.projectName != null) {
+                    visit(if (task.projectId != null) "Project/${task.projectId}" else "Assign project/${task.id}")
+                }
+            }
+        }
+    }
+    if (canSchedule || linked.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        Caption("NOTES")
+        Spacer(Modifier.height(8.dp))
+        ThreadGlassPanel(16.dp) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                if (linked.isEmpty()) {
+                    DetailProperty("Note", when {
+                        !notes.loaded -> "Loading…"
+                        archived -> "None"
+                        else -> "Add a note"
+                    }, enabled = !archived && notes.loaded, action = openNote)
+                }
+                linked.forEachIndexed { index, entry ->
+                    val note = entry.note
+                    if (index > 0) TasksDivider()
+                    DetailProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
+                        preview = if (note.isEncrypted) null else notes.previews[note.id]) { visit("Note/${note.id}") }
+                }
             }
         }
     }
     TaskDetailSubtasks(task, vm)
-    Spacer(Modifier.height(16.dp))
-    Caption("NOTES")
-    Spacer(Modifier.height(8.dp))
-    ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            if (linked.isEmpty()) {
-                DetailProperty("Note", when {
-                    !notes.loaded -> "Loading…"
-                    archived -> "None"
-                    else -> "Add a note"
-                }, enabled = !archived && notes.loaded, action = openNote)
-            }
-            linked.forEachIndexed { index, entry ->
-                val note = entry.note
-                if (index > 0) TasksDivider()
-                DetailProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
-                    preview = if (note.isEncrypted) null else notes.previews[note.id]) { visit("Note/${note.id}") }
-            }
-        }
-    }
     Spacer(Modifier.height(16.dp))
     Caption("ACTIVITY")
     Spacer(Modifier.height(8.dp))
@@ -248,16 +253,24 @@ private fun TaskDetailScreen(
 @Composable
 private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
     val canEdit = task.deletedAt == null && task.status != "Done"
-    if (!canEdit && task.subtasks.isEmpty()) return
+    if (task.subtasks.isEmpty()) return
     val use24 = LocalUse24HourTime.current
-    var adding by remember(task.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(task.id) { mutableStateOf(true) }
     var draft by remember(task.id) { mutableStateOf<String?>(null) }
     var editingId by remember(task.id) { mutableStateOf<String?>(null) }
     var saving by remember(task.id) { mutableStateOf(false) }
     val feedback = LocalThreadFeedback.current
     Spacer(Modifier.height(16.dp))
-    Caption("SUBTASKS · ${task.completedSubtasksCount} OF ${task.totalSubtasksCount}")
-    task.subtasks.forEach { subtask ->
+    Row(Modifier.fillMaxWidth().appHapticClickable { expanded = !expanded },
+        verticalAlignment = Alignment.CenterVertically) {
+        Caption("SUBTASKS", Modifier.weight(1f))
+        Caption("${task.completedSubtasksCount} of ${task.totalSubtasksCount}")
+        HapticIconButton(onClick = { expanded = !expanded }) {
+            Icon(if (expanded) ModernIcons.Collapse else ModernIcons.ChevronDown,
+                if (expanded) "Collapse subtasks" else "Expand subtasks", tint = Muted)
+        }
+    }
+    if (expanded) task.subtasks.forEach { subtask ->
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             HapticIconButton(enabled = canEdit, onClick = { vm.toggleSubtaskCompletion(task.id, subtask.id) }) {
                 TaskCheckboxMark(subtask.isDone, Modifier.semantics {
@@ -270,16 +283,6 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
             }.padding(vertical = 12.dp)) {
                 Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily)
                 subtask.completedAt?.takeIf { subtask.isDone }?.let { BodyCaption(taskDetailTimestamp(it, use24)) }
-            }
-        }
-    }
-    if (canEdit) {
-        Spacer(Modifier.height(8.dp))
-        Command("Add subtask") { adding = true }
-        if (adding) QuickAddSubtasksDialog(emptyList(), dismiss = { adding = false }) { names ->
-            adding = false
-            if (names.isNotEmpty()) vm.addSubtasks(task.id, names) { saved ->
-                if (!saved) feedback("Couldn’t save subtasks")
             }
         }
     }
@@ -322,6 +325,15 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
 @Composable
 private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, endFocus: () -> Unit, reopen: () -> Unit) {
     val focusActive = timer.taskId == task.id
+    var adding by remember(task.id) { mutableStateOf(false) }
+    val feedback = LocalThreadFeedback.current
+    if (adding && task.status != "Done" && task.deletedAt == null) QuickAddSubtasksDialog(emptyList(), dismiss = { adding = false }) { names ->
+        adding = false
+        if (names.isNotEmpty()) vm.addSubtasks(task.id, names) { saved ->
+            if (!saved) feedback("Couldn’t save subtasks")
+        }
+    }
+
     Spacer(Modifier.height(16.dp))
     if (focusActive) {
         Caption(if (timer.deadline == 0L) "FOCUS PAUSED · READY TO RESUME" else "FOCUS IN PROGRESS")
@@ -337,12 +349,14 @@ private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit
             }
             Spacer(Modifier.height(8.dp))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (task.status == "Done") FActionButton("Reopen task", Modifier.weight(1f), action = reopen)
-            else FActionButton("Edit task", Modifier.weight(1f)) { visit("Edit task/${task.id}") }
-            if (!focusActive && task.status != "Done") {
-                FActionButton("Start focus", Modifier.weight(1f), primary = false) { visit("Energy/${task.id}") }
+        if (task.status == "Done") FActionButton("Reopen task", Modifier.fillMaxWidth(), action = reopen)
+        else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!focusActive) FActionButton("Start focus", Modifier.weight(1f), primary = false) { visit("Energy/${task.id}") }
+                FActionButton("Add subtask", Modifier.weight(1f), primary = false) { adding = true }
             }
+            Spacer(Modifier.height(8.dp))
+            FActionButton("Edit task", Modifier.fillMaxWidth()) { visit("Edit task/${task.id}") }
         }
     }
 }

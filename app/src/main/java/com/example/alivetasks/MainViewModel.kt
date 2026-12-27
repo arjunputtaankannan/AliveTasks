@@ -729,8 +729,10 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Project Actions ---
-    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?, startDate: String? = null) {
-        projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds, emoji = emoji)
+    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
+        startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList()) {
+        projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
+            emoji = emoji, reminderTimeMillis = reminderTimeMillis, milestoneNames = milestoneNames)
     }
 
     fun createProject(

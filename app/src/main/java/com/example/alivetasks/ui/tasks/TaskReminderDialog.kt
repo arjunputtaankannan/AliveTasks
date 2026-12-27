@@ -37,7 +37,8 @@ internal fun reminderName(mode: String) = modes[mode] ?: "Notification"
 
 @Composable
 internal fun TaskReminderDialog(
-    task: Task, saved: Long?, initialMode: String, dismiss: () -> Unit, apply: (Long, String) -> Unit
+    task: Task, saved: Long?, initialMode: String, dismiss: () -> Unit, notificationOnly: Boolean = false,
+    apply: (Long, String) -> Unit
 ) {
     val zone = ZoneId.systemDefault()
     val start = task.dueStartDate?.let { LocalDate.parse(it).atTime(parseThreadTime(task.startTime) ?: LocalTime.of(9, 0)) }
@@ -85,7 +86,7 @@ internal fun TaskReminderDialog(
         title = { Text("Reminder", color = Ink) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LibraryTabs(modes.values.toList(), reminderName(mode)) { name ->
+                if (!notificationOnly) LibraryTabs(modes.values.toList(), reminderName(mode)) { name ->
                     mode = modes.entries.first { it.value == name }.key
                 }
                 if (mode == ReminderManager.MODE_CALL) BodyCaption("A simulated incoming call plays your task reminder. Allow full-screen alerts for it to appear while the phone is locked.")

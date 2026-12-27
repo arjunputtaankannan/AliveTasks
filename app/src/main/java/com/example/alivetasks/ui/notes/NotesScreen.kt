@@ -4,6 +4,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,12 +110,14 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val timeFormat = LocalUse24HourTime.current
     CollectionEntryRow(note.id, selection, context, note.collectionTitle(),
-        note.emoji.takeUnless { note.isEncrypted } ?: if (note.isEncrypted) "🔒" else "📝", "Open note", open,
+        note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
+        fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
         dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",
         trailing = {
             HapticIconButton(enabled = !archived, onClick = { toggleFavorite(note.id, !note.isPinned) }) {
                 Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
-                    if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned) Ink else Muted)
+                    if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned) Ink else Muted,
+                    modifier = Modifier.size(16.dp))
             }
         }) {
         val preview = if (note.isEncrypted) "Encrypted on this device" else

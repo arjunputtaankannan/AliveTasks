@@ -1,5 +1,7 @@
 package com.example.alivetasks.ui.common
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -54,8 +56,19 @@ internal fun captureNoteChoices(notes: List<NoteWithRelatedNames>) =
 @Composable
 internal fun CaptureLinkButton(type: CaptureLink, selected: Boolean, enabled: Boolean, open: () -> Unit) {
     HapticIconButton(enabled = enabled, onClick = open) {
-        Icon(type.icon, "Link ${if (type == CaptureLink.TASK) type.plural else type.label}",
-            tint = if (selected) Accent else Muted, modifier = Modifier.size(21.dp))
+        CaptureToolbarIcon(type.icon, "Link ${if (type == CaptureLink.TASK) type.plural else type.label}", selected)
+    }
+}
+
+@Composable
+internal fun CaptureToolbarIcon(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean
+) {
+    Box(
+        Modifier.size(32.dp).background(if (selected) ActionFill else Color.Transparent, RoundedCornerShape(HomeControlRadius)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, label, tint = if (selected) ActionLabel else Muted, modifier = Modifier.size(19.dp))
     }
 }
 

@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.util.parseLocalDateOrNull
 import java.time.LocalDate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -37,7 +36,6 @@ internal fun ProjectDetailScreen(
 ) {
     val project = entry.project
     val archived = project.archivedAt != null
-    val pickRange = LocalDateRangePicker.current
     var editing by rememberSaveable(project.id) { mutableStateOf(false) }
     var showOpen by rememberSaveable(project.id) { mutableStateOf(true) }
     var showDone by rememberSaveable(project.id) { mutableStateOf(false) }
@@ -66,7 +64,9 @@ internal fun ProjectDetailScreen(
     DetailPage(scroll, feedback, header = {
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Project options") { dismiss ->
-                TaskViewMenuOption(if (archived) "Restore project" else "Archive project") { dismiss(); toggleArchive() }
+                if (!archived) TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
+                TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
+                    icon = if (archived) ModernIcons.Restore else ModernIcons.Archive) { dismiss(); toggleArchive() }
             }
         }
     }, footer = {
@@ -75,6 +75,7 @@ internal fun ProjectDetailScreen(
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FActionButton("Add task", Modifier.weight(1f), primary = false) { visit("Create project task/${project.id}") }
                 FActionButton("Add note", Modifier.weight(1f), primary = false) { visit("Create project note/${project.id}") }
+                FActionButton("Add milestone", Modifier.weight(1f), primary = false) { milestoneName = "" }
             }
             DetailEditAction("Edit project") { editing = true }
         }
@@ -90,14 +91,19 @@ internal fun ProjectDetailScreen(
                 }
                 BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
                 if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
-                DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
-                    .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" }, enabled = !archived) {
-                    pickRange(
-                        (project.startDate ?: project.endDate).parseLocalDateOrNull() ?: LocalDate.now(),
-                        project.endDate.parseLocalDateOrNull(), emptySet()
-                    ) { start, end ->
-                        vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString()))
+                ListScheduleButton(
+                    Task(id = project.id, taskName = project.name, dueStartDate = project.startDate ?: project.endDate,
+                        dueEndDate = project.endDate), LocalDate.now(), null, enabled = !archived, dateOnly = true,
+                    trigger = { open ->
+                        DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
+                            .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" }, !archived, action = open)
                     }
+                ) { start, end, _, _, _ ->
+                    vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString()))
+                }
+                if (!archived || project.reminderTimeMillis != null) {
+                    DetailProperty("Reminder", project.reminderTimeMillis?.let { taskDetailTimestamp(it, LocalUse24HourTime.current) }
+                        ?: "Set reminder", !archived) { editing = true }
                 }
             }
         }
@@ -141,7 +147,6 @@ internal fun ProjectDetailScreen(
                     }
                 }
             }
-            if (!archived) Command("Add milestone") { milestoneName = "" }
         }
         if (projectNotes.isNotEmpty() || taskNotes.isNotEmpty()) {
             item { TaskGroupHeader("Notes", projectNotes.size + taskNotes.size, showNotes) { showNotes = !showNotes } }

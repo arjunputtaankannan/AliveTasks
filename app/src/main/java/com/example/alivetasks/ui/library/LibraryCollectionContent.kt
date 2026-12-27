@@ -164,6 +164,7 @@ internal fun CollectionEntryRow(
     openLabel: String,
     open: () -> Unit,
     dateLabel: String? = null,
+    fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
     details: @Composable ColumnScope.() -> Unit
 ) {
@@ -181,8 +182,13 @@ internal fun CollectionEntryRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ItemIconTitle(emoji, Modifier.weight(1f)) {
-                    Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
-                        fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (emoji.isNullOrBlank() && fallbackIcon != null) {
+                            Icon(fallbackIcon, null, tint = Ink, modifier = Modifier.size(20.dp))
+                        }
+                        Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                            fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)
                 else if (trailing != null) trailing()

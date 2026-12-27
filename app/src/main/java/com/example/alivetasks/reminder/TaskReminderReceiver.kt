@@ -230,6 +230,12 @@ class TaskReminderReceiver : BroadcastReceiver() {
         // Open App Intent for Standard Notification
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            if (type == "PROJECT") {
+                val shortcuts = com.example.alivetasks.widget.HomeScreenShortcuts
+                action = shortcuts.ACTION_OPEN_ITEM
+                putExtra(shortcuts.EXTRA_ITEM_TYPE, "PROJECT")
+                putExtra(shortcuts.EXTRA_ITEM_ID, entityId)
+            }
         }
         val openAppPendingIntent = PendingIntent.getActivity(
             context,
@@ -279,7 +285,11 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val notifTitle = when (reminderMode) {
             ReminderManager.MODE_ALARM -> "⏰ Alarm: $title"
             ReminderManager.MODE_CALL -> "📞 Incoming Call: $title"
-            else -> if (type == "NOTE") "📝 Note: $title" else "🔔 Task Reminder: $title"
+            else -> when (type) {
+                "NOTE" -> "Note: $title"
+                "PROJECT" -> "Project reminder: $title"
+                else -> "Task reminder: $title"
+            }
         }
 
         val notifText = description?.ifBlank { null } ?: when (reminderMode) {
@@ -302,8 +312,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
             ReminderManager.MODE_NOTIFICATION -> {
                 builder.setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .setContentIntent(openAppPendingIntent)
-                    .addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
                     .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
+                if (type != "PROJECT") builder.addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }
             ReminderManager.MODE_ALARM -> {
                 builder.setCategory(NotificationCompat.CATEGORY_ALARM)
