@@ -25,13 +25,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.alivetasks.data.repository.SettingsRepository
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.LocalDarkAppearance
+import com.example.alivetasks.widget.WidgetPickerTheme
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+@Composable
+internal fun ReminderAlertTheme(settings: SettingsRepository, content: @Composable () -> Unit) {
+    WidgetPickerTheme(settings) {
+        val glass = LocalHomeGlass.current
+        val wallpaper = LocalGlassWallpaper.current
+        val overlayFinish = LocalOverlayGlassFinish.current
+        val overlayOpacity = LocalOverlayWallpaperOpacity.current
+        val placement = remember(wallpaper) { mutableStateOf<WallpaperPlacement?>(null) }
+        val overlayWallpaper = rememberFrostedWallpaper(wallpaper.takeIf { overlayOpacity > 0f }, overlayFinish)
+        CompositionLocalProvider(
+            LocalWallpaperPlacement provides placement,
+            LocalOverlayFrostedWallpaper provides overlayWallpaper
+        ) {
+            Box(Modifier.fillMaxSize().dayHomeBackground()) {
+                HomeWallpaper(wallpaper, glass)
+                content()
+            }
+        }
+    }
+}
 
 @Composable
 fun MockCallScreen(
@@ -58,9 +80,10 @@ fun MockCallScreen(
         }
     }
     val answerColor = focusEnergyColor("Light")
-    val buttonLabel = if (LocalDarkAppearance.current) Paper else Color.White
+    val answerFill = answerColor.copy(alpha = .16f)
+    val declineFill = RailRed.copy(alpha = .16f)
     Column(
-        Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
+        Modifier.fillMaxSize().safeDrawingPadding()
             .padding(horizontal = 28.dp, vertical = 20.dp)
     ) {
         AlertBrand()
@@ -91,7 +114,7 @@ fun MockCallScreen(
                 verticalAlignment = Alignment.CenterVertically) {
                 CallAction("Replay voice", ModernIcons.Speaker, Tile, Ink, onReplayVoice)
                 CallAction("Snooze", ModernIcons.Clock, Tile, Ink, onSnooze)
-                CallAction("End call", ModernIcons.PhoneDown, RailRed, buttonLabel, onDecline)
+                CallAction("End call", ModernIcons.PhoneDown, declineFill, RailRed, onDecline)
             }
             if (type == "TASK") {
                 Spacer(Modifier.height(12.dp))
@@ -99,8 +122,8 @@ fun MockCallScreen(
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                CallAction("Decline", ModernIcons.PhoneDown, RailRed, buttonLabel, onDecline)
-                CallAction("Answer", ModernIcons.Phone, answerColor, buttonLabel) {
+                CallAction("Decline", ModernIcons.PhoneDown, declineFill, RailRed, onDecline)
+                CallAction("Answer", ModernIcons.PhoneAnswerFilled, answerFill, answerColor) {
                     isConnected = true
                     onAnswer()
                 }
@@ -121,7 +144,8 @@ private fun CallAvatar(connected: Boolean, projectIcon: String?) {
         if (!connected) {
             Box(Modifier.size(64.dp).scale(ringScale).border(1.dp, FBorder, CircleShape))
         }
-        Box(Modifier.size(54.dp).clip(CircleShape).background(Tile), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(54.dp).alertPanel(27.dp, Tile, CircleShape),
+            contentAlignment = Alignment.Center) {
             if (projectIcon.isNullOrBlank()) {
                 Icon(if (connected) ModernIcons.Speaker else ModernIcons.Phone, null, tint = Ink,
                     modifier = Modifier.size(26.dp))
@@ -136,7 +160,7 @@ private fun CallAvatar(connected: Boolean, projectIcon: String?) {
 private fun CallAction(label: String, icon: ImageVector, fill: Color, tint: Color, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
-            Modifier.size(64.dp).clip(CircleShape).background(fill)
+            Modifier.size(64.dp).alertPanel(32.dp, fill, CircleShape)
                 .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
@@ -160,7 +184,7 @@ fun AlarmScreen(
 ) {
     val currentTime = remember { SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date()) }
     Column(
-        Modifier.fillMaxSize().background(Paper).safeDrawingPadding()
+        Modifier.fillMaxSize().safeDrawingPadding()
             .padding(horizontal = 28.dp, vertical = 20.dp)
     ) {
         AlertBrand()
@@ -175,7 +199,8 @@ fun AlarmScreen(
             Spacer(Modifier.height(10.dp))
             Text(currentTime, color = Ink, fontFamily = ManropeFamily, fontSize = 54.sp, lineHeight = 60.sp)
             Spacer(Modifier.height(20.dp))
-            DetailCard {
+            Column(Modifier.fillMaxWidth().alertPanel(16.dp, Tile, RoundedCornerShape(16.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AlertContext(type, priority, projectName, projectIcon)
                 Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                     fontSize = 26.sp, lineHeight = 32.sp)
@@ -196,17 +221,32 @@ fun AlarmScreen(
 
 @Composable
 private fun AlertButton(label: String, modifier: Modifier, primary: Boolean = true, action: () -> Unit) {
+    val radius = HomeControlRadius
+    val shape = RoundedCornerShape(radius)
+    val glass = LocalHomeGlass.current
+    val fill = if (primary) ActionFill else Tile
     Button(
         onClick = action,
-        modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(HomeControlRadius),
+        modifier = modifier.heightIn(min = 48.dp)
+            .then(if (glass) Modifier.alertPanel(radius, fill, shape) else Modifier),
+        shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (primary) ActionFill else Tile,
+            containerColor = if (glass) Color.Transparent else fill,
             contentColor = if (primary) ActionLabel else Ink
         )
     ) {
         Text(label, fontFamily = ManropeFamily, textAlign = TextAlign.Center)
     }
+}
+
+@Composable
+private fun Modifier.alertPanel(
+    radius: androidx.compose.ui.unit.Dp, fill: Color, shape: androidx.compose.ui.graphics.Shape
+): Modifier {
+    val clipped = clip(shape)
+    return if (LocalHomeGlass.current) clipped.threadGlassOverlay(radius, Tile, shape)
+        .background(fill.copy(alpha = fill.alpha * .35f), shape)
+    else clipped.background(fill, shape)
 }
 
 @Composable

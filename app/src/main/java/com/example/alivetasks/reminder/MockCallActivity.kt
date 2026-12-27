@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.repository.SettingsRepository
-import com.example.alivetasks.widget.WidgetPickerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -101,7 +100,7 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     projectId?.let { db.projectDao().getProjectByIdDirect(it)?.emoji }
                 }
             }
-            WidgetPickerTheme(settings) {
+            ReminderAlertTheme(settings) {
                 if (reminderMode == ReminderManager.MODE_ALARM) {
                     AlarmScreen(
                         title = title,

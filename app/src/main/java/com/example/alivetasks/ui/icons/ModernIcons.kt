@@ -52,7 +52,9 @@ object ModernIcons {
         "M5 4 H19 Q21 4 21 6 V18 Q21 20 19 20 H5 Q3 20 3 18 V6 Q3 4 5 4 Z M3 16 L8 11 L13 16 L16 13 L21 18 M15 8 H15.1") }
     val AlarmClock by lazy { controlIcon("AlarmClock",
         "M12 5 A7 7 0 1 0 12 19 A7 7 0 1 0 12 5 M12 8 V12 L15 14 M3 6 L6 3 M18 3 L21 6 M7 18 L5 21 M17 18 L19 21") }
-    val PhoneDown by lazy { controlIcon("PhoneDown",
+    val PhoneAnswerFilled by lazy { controlIcon("PhoneAnswerFilled", silhouette =
+        "M5 3 H8 Q9 3 9.3 4 L10.4 7.1 Q10.7 8 9.9 8.6 L8.2 10 A13 13 0 0 0 14 15.8 L15.4 14.1 Q16 13.3 16.9 13.6 L20 14.7 Q21 15 21 16 V19 Q21 21 19 21 C10.6 20.6 3.4 13.4 3 5 Q3 3 5 3 Z") }
+    val PhoneDown by lazy { controlIcon("PhoneDown", silhouette =
         "M3 13 Q3 8 12 8 Q21 8 21 13 V15 Q21 16 20 16 H17 Q16 16 16 15 V12 Q12 10 8 12 V15 Q8 16 7 16 H4 Q3 16 3 15 Z") }
     val ArrowUp by lazy { controlIcon("ArrowUp", "M12 20 V4 M6 10 L12 4 L18 10") }
     val ArrowDown by lazy { controlIcon("ArrowDown", "M12 4 V20 M6 14 L12 20 L18 14") }
