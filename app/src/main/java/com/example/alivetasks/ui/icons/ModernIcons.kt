@@ -45,7 +45,6 @@ object ModernIcons {
     val Flag by lazy { controlIcon("Flag", "M6 21 V4 C10 1 14 8 20 4 V13 C14 17 10 10 6 13") }
     val CircledClose by lazy { controlIcon("CircledClose",
         "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 Z M9 9 L15 15 M15 9 L9 15") }
-    val ArrowRight by lazy { controlIcon("ArrowRight", "M4 12 H20 M14 6 L20 12 L14 18") }
     val ArrowOutward by lazy { controlIcon("ArrowOutward", "M5 19 L19 5 M8 5 H19 V16") }
     val Link by lazy { controlIcon("Link",
         "M9 14 L15 8 M8 16 L6 18 A3.5 3.5 0 0 1 1 13 L6 8 A3.5 3.5 0 0 1 11 8 M16 8 L18 6 A3.5 3.5 0 0 1 23 11 L18 16 A3.5 3.5 0 0 1 13 16") }

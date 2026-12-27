@@ -111,7 +111,7 @@ internal fun DetailPage(
 internal fun DetailProperty(
     label: String, value: String, enabled: Boolean = true, preview: String? = null,
     leadingIcon: ImageVector? = null, leadingEmoji: String? = null,
-    actionIcon: ImageVector = ModernIcons.ArrowRight,
+    actionIcon: ImageVector = ModernIcons.ArrowOutward,
     action: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
@@ -138,7 +138,7 @@ internal fun DetailProperty(
 }
 
 @Composable
-private fun DetailRowArrow(icon: ImageVector = ModernIcons.ArrowRight) {
+private fun DetailRowArrow(icon: ImageVector = ModernIcons.ArrowOutward) {
     Icon(icon, null, tint = Muted, modifier = Modifier.size(16.dp))
 }
 

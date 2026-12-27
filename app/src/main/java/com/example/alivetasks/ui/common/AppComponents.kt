@@ -308,7 +308,7 @@ internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit)
             Text(label, Modifier.weight(1f, fill = false), color = Accent, fontFamily = PlexMonoFamily,
                 fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Icon(Icons.Outlined.NorthEast, contentDescription = null, tint = Accent, modifier = Modifier.size(12.dp))
+            Icon(ModernIcons.ArrowOutward, contentDescription = null, tint = Accent, modifier = Modifier.size(12.dp))
         }
     }
 }
