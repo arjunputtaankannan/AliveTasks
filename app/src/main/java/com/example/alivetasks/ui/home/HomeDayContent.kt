@@ -32,9 +32,17 @@ internal data class HomeTaskView(
     val dateLabel: String?
 )
 
+internal fun List<TaskWithRelatedNames>.pinHomeEssential(essentialId: String?): List<TaskWithRelatedNames> {
+    if (essentialId == null) return this
+    val index = indexOfFirst { it.task.id == essentialId }
+    if (index <= 0) return this
+    return listOf(this[index]) + subList(0, index) + subList(index + 1, size)
+}
+
 internal fun homeTaskView(
     tasks: List<TaskWithRelatedNames>, dayEntries: List<TaskWithRelatedNames>,
-    filters: CollectionFilter, selectedDay: LocalDate, rangeEnd: LocalDate?, today: LocalDate, plan: DayPlan
+    filters: CollectionFilter, selectedDay: LocalDate, rangeEnd: LocalDate?, today: LocalDate, plan: DayPlan,
+    essentialId: String?
 ): HomeTaskView? {
     val status = filters.selection
     val sort = filters.homeSort
@@ -63,9 +71,17 @@ internal fun homeTaskView(
         else -> entries
     }
     val sorted = if (sort == null) matches else matches.sortedWith(queueComparator(sort))
+    val pinnedId = essentialId.takeIf { today in selectedDay..(rangeEnd ?: selectedDay) }
+    val pinned = sorted.firstOrNull { it.task.id == pinnedId }
+    val sections = if (pinned != null && group != TaskGroup.None) {
+        listOf(CollectionSection("home-essential", null, listOf(pinned))) +
+            taskCollectionSections(sorted.filterNot { it.task.id == pinnedId }, group, today)
+    } else {
+        taskCollectionSections(sorted.pinHomeEssential(pinnedId), group, today)
+    }
     val labels = listOfNotNull(status.takeUnless { it == "All" }, sort?.label,
         group.label.takeUnless { group == TaskGroup.None }, dateLabel)
-    return HomeTaskView(taskCollectionSections(sorted, group, today), labels, dateLabel)
+    return HomeTaskView(sections, labels, dateLabel)
 }
 
 @Composable

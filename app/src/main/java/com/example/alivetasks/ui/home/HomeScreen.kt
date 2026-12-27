@@ -90,6 +90,7 @@ internal fun LazyListScope.HomeScreen(
     val overdue = dayContent.overdue
     val waiting = dayContent.waiting
     val selectedEssential = dayContent.essentialId
+    val showTodaysEssential = today in selectedDay..(selectedDayEnd ?: selectedDay)
     when (taskFeed) {
         TaskFeedState.Loading -> {
             item {
@@ -333,7 +334,7 @@ internal fun LazyListScope.HomeScreen(
                     focusProgress = railProgress,
                     focusPaused = !focused || timer.deadline == 0L,
                     nextTask = nextTask.takeIf { railProgress != null },
-                    essential = rowDay == today && task.id == selectedEssential,
+                    essential = showTodaysEssential && task.id == selectedEssential,
                     editSchedule = editSchedule
                 )
             }, onSave = ::saveSchedule)
@@ -355,7 +356,7 @@ internal fun LazyListScope.HomeScreen(
                     open = { visit("Task/${task.id}") },
                     project = { openTaskProject(entry) },
                     notes = { openTaskNotes(task.id) },
-                    todayEssential = selectedDay == today && task.id == selectedEssential,
+                    todayEssential = showTodaysEssential && task.id == selectedEssential,
                     toggle = { complete(entry) }
                 )
             } else {

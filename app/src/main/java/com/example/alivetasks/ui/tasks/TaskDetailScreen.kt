@@ -29,7 +29,7 @@ import com.example.alivetasks.util.RecurrenceHelper
 
 @Composable
 internal fun TaskDetailPage(
-    entry: TaskWithRelatedNames?, essentialId: String?, notes: NotesFeedState,
+    entry: TaskWithRelatedNames?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel,
     visit: (String) -> Unit, back: () -> Unit, complete: (TaskWithRelatedNames) -> Unit,
     scroll: LazyListState, feedbackHost: SnackbarHostState, projectEmoji: String?,
@@ -48,7 +48,7 @@ internal fun TaskDetailPage(
         }
     }) {
         item {
-            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked, timer, projectEmoji) { complete(entry) }
+            if (entry != null) TaskDetailScreen(entry, notes, today, plan, vm, visit, linked, timer, projectEmoji) { complete(entry) }
             else BodyCaption("Task unavailable")
         }
     }
@@ -105,12 +105,11 @@ private fun TaskDetailHeader(
 
 @Composable
 private fun TaskDetailScreen(
-    item: TaskWithRelatedNames, essentialId: String?, notes: NotesFeedState,
+    item: TaskWithRelatedNames, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>,
     timer: ThreadTimer, projectEmoji: String?, complete: () -> Unit
 ) {
     val task = item.task
-    val isEssential = essentialId == task.id
     val use24HourTime = LocalUse24HourTime.current
     val statusLabel = if (task.deletedAt != null) "Archived · ${task.status}" else task.status
     val archived = task.deletedAt != null
@@ -148,7 +147,6 @@ private fun TaskDetailScreen(
                     Text(description, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
-            if (isEssential) BodyCaption("Today’s Essential")
         }
     }
     Spacer(Modifier.height(16.dp))

@@ -706,23 +706,24 @@ internal fun AppHost(
             }
             fun openTaskRank(id: String): Int = when {
                 id == focusedTaskId -> 0
-                id == pinnedEssential -> 1
-                id in previouslyFocusedIds -> 2
-                else -> 3
+                id in previouslyFocusedIds -> 1
+                else -> 2
             }
             val orderedPending = remember(pending, pinnedEssential, focusedTaskId, previouslyFocusedIds, manualOrderActive) {
-                if (manualOrderActive) pending else pending.sortedBy { openTaskRank(it.task.id) }
+                val ordered = if (manualOrderActive) pending else pending.sortedBy { openTaskRank(it.task.id) }
+                ordered.pinHomeEssential(pinnedEssential)
             }
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
+            val completedEssential = completed.filter { it.task.id == pinnedEssential }
             val threadEntries = if ((drag.active != null || completedTasksHiddenForReorder) && !timelineMode) {
-                displayedPending
-            } else completed + displayedPending
+                completedEssential + displayedPending
+            } else (completed + displayedPending).pinHomeEssential(pinnedEssential)
             val filteredHome = if (destination == ThreadDestination.HOME) {
-                val view by remember(tasks, completed, orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan) {
+                val view by remember(tasks, completed, orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan, selectedEssential) {
                     derivedStateOf {
-                        homeTaskView(tasks, completed + orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan)
+                        homeTaskView(tasks, completed + orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan, selectedEssential)
                     }
                 }
                 view
@@ -737,20 +738,20 @@ internal fun AppHost(
 
                 launchScrollHandled = true
                 if (autoScrollOpenTask && filteredHome == null) {
-                    val currentOpenTaskId = displayedPending.firstOrNull()?.task?.id
-                    val index = currentOpenTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
+                    val firstTaskId = pinnedEssential ?: displayedPending.firstOrNull()?.task?.id
+                    val index = firstTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
                     if (index >= 0) {
                         scroll.scrollToItem(index + 2, scrollOffset = launchTaskScrollOffset)
                     }
                 }
             }
             fun previewTaskOrder(task: Task, point: Offset) {
-                if (timelineMode || drag.inbox.contains(point)) return
+                if (timelineMode || task.id == pinnedEssential || drag.inbox.contains(point)) return
                 val ids = drag.previewOrder ?: pendingIds
                 val from = ids.indexOf(task.id)
                 if (from < 0) return
                 val target = drag.tasks.entries.firstOrNull { (id, bounds) ->
-                    id != task.id && bounds.contains(point) && bounds.height > 0f
+                    id != task.id && id != pinnedEssential && bounds.contains(point) && bounds.height > 0f
                 } ?: return
                 val to = ids.indexOf(target.key)
                 if (to < 0 || (to > from && point.y < target.value.center.y) ||
@@ -816,7 +817,7 @@ internal fun AppHost(
                             val anchorBaseIndex = anchorId?.let { id ->
                                 (visibleOpenAnchor?.index ?: 0) - order.indexOf(id)
                             }
-                            val completedCount = completed.size
+                            val completedCount = completed.size - completedEssential.size
                             manualOrderActive = true
                             plan.prioritize(order)
                             performHaptic()
@@ -874,7 +875,7 @@ internal fun AppHost(
                 )
             } else if (destination == ThreadDestination.TASK) {
                 TaskDetailPage(
-                    item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
+                    item ?: deletedTasks.find { it.task.id == id }, notes, selectedDay, plan,
                     timer, mainViewModel, visit, back, complete, scroll, feedbackHost,
                     projectEmoji = (projects + archived).firstOrNull { it.project.id == item?.task?.projectId }?.project?.emoji,
                     endFocus = { finishFocus() },
