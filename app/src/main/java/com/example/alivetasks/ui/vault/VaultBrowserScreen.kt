@@ -83,14 +83,16 @@ internal val groupColorNames = listOf("Forest", "Lavender", "Ochre", "Denim", "R
 
 // Map luminance to the group hue so emoji retain eyes, outlines and highlights.
 internal fun Modifier.symbolTint(tint: Color?) = drawWithContent {
+    if (tint == null) {
+        drawContent()
+        return@drawWithContent
+    }
     val canvas = drawContext.canvas
     val matrix = ColorMatrix()
     matrix.setToSaturation(0f)
-    if (tint != null) {
-        for (row in 0..2) {
-            val component = when (row) { 0 -> tint.red; 1 -> tint.green; else -> tint.blue }
-            for (col in 0..2) matrix[row, col] *= .38f + .75f * component
-        }
+    for (row in 0..2) {
+        val component = when (row) { 0 -> tint.red; 1 -> tint.green; else -> tint.blue }
+        for (col in 0..2) matrix[row, col] *= .38f + .75f * component
     }
     canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply {
         colorFilter = ColorFilter.colorMatrix(matrix)

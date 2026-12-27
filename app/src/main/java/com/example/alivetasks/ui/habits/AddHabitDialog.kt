@@ -12,7 +12,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 
@@ -22,14 +22,13 @@ internal fun AddHabitSheet(onDismiss: () -> Unit, onSave: (String, String?) -> U
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    var name by rememberSaveable { mutableStateOf("") }
+    val nameField = rememberTextFieldState()
+    val name = nameField.text.toString()
     var icon by rememberSaveable { mutableStateOf<String?>(null) }
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            IconTitleRow(icon, "Habit icon", onIconChange = { icon = it }) {
-                CaptureInput(name, { name = it }, "New habit", true, Modifier.focusRequester(titleFocus), true)
-            }
+            TrayTitle(nameField, "New habit", "Enter a habit name", titleFocus, "Habit icon", icon, true) { icon = it }
         }
         HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
         Row(verticalAlignment = Alignment.CenterVertically) {

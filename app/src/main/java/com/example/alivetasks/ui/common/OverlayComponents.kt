@@ -11,6 +11,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 
 @Composable
@@ -94,4 +104,39 @@ internal fun SettingsDialog(
         textContentColor = Muted,
         tonalElevation = 0.dp
     )
+}
+
+private object AboveCaptureMenuPosition : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val start = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left
+            else anchorBounds.right - popupContentSize.width
+        return IntOffset(
+            start.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            (anchorBounds.top - popupContentSize.height).coerceAtLeast(0)
+        )
+    }
+}
+
+@Composable
+internal fun AboveCaptureMenu(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Popup(
+        popupPositionProvider = AboveCaptureMenuPosition,
+        onDismissRequest = dismiss,
+        properties = PopupProperties(focusable = false)
+    ) {
+        val radius = 12.dp
+        Surface(
+            modifier = Modifier.threadGlassOverlay(radius, Paper),
+            shape = RoundedCornerShape(radius),
+            color = overlayContainerColor(Tile),
+            shadowElevation = if (LocalHomeGlass.current) 0.dp else 4.dp
+        ) {
+            Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
+        }
+    }
 }

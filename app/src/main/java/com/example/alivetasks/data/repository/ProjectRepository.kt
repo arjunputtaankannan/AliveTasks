@@ -160,7 +160,8 @@ class ProjectRepository @Inject constructor(
         reminderTimeMillis: Long? = null,
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
         reminderRulesJson: String? = null,
-        milestoneNames: List<String> = emptyList()
+        milestoneNames: List<String> = emptyList(),
+        linkedNoteIds: Set<String> = emptySet()
     ): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
@@ -181,7 +182,7 @@ class ProjectRepository @Inject constructor(
             createdTime = System.currentTimeMillis(),
             lastEditedTime = System.currentTimeMillis()
         )
-        withContext(Dispatchers.IO) {
+        withContext<Unit>(Dispatchers.IO) {
             database.withTransaction {
                 projectDao.insertProject(project)
                 milestoneNames.forEachIndexed { index, title ->
@@ -192,13 +193,17 @@ class ProjectRepository @Inject constructor(
                     check(task.deletedAt == null && task.projectId == null)
                     taskDao.updateTask(task.copy(projectId = project.id, lastEditedTime = System.currentTimeMillis()))
                 }
+                updateProjectNoteLinks(project.id, linkedNoteIds, emptySet(), System.currentTimeMillis())
             }
             ReminderManager.syncProjectReminder(context, project)
+            if (linkedNoteIds.isNotEmpty()) widgetDataNotifier.refreshNotes()
         }
         return project
     }
 
-    suspend fun saveProjectDetails(project: Project, add: Set<String>, remove: Set<String>) = withContext(Dispatchers.IO) {
+    suspend fun saveProjectDetails(project: Project, add: Set<String>, remove: Set<String>,
+        addNotes: Set<String> = emptySet(), removeNotes: Set<String> = emptySet()
+    ): Unit = withContext(Dispatchers.IO) {
         database.withTransaction {
             val current = checkNotNull(projectDao.getProjectByIdDirect(project.id))
             check(current.deletedAt == null)
@@ -215,9 +220,25 @@ class ProjectRepository @Inject constructor(
                 taskDao.updateTask(task.copy(projectId = if (id in add) project.id else null, lastEditedTime = now))
             }
             if (add.isNotEmpty() || remove.isNotEmpty()) syncProjectMilestones(project.id)
+            updateProjectNoteLinks(project.id, addNotes, removeNotes, now)
         }
         projectDao.getProjectByIdDirect(project.id)?.let { ReminderManager.syncProjectReminder(context, it) }
         notifyWidgetsDataChanged()
+        if (addNotes.isNotEmpty() || removeNotes.isNotEmpty()) widgetDataNotifier.refreshNotes()
+    }
+
+    private suspend fun updateProjectNoteLinks(projectId: String, add: Set<String>, remove: Set<String>, modified: Long) {
+        add.forEach { id ->
+            val note = checkNotNull(noteDao.getNoteByIdDirect(id))
+            check(note.deletedAt == null && (note.projectId == null || note.projectId == projectId))
+            noteDao.updateNote(note.copy(projectId = projectId, lastEditedTime = modified))
+        }
+        remove.forEach { id ->
+            val note = noteDao.getNoteByIdDirect(id)
+            if (note?.projectId == projectId && note.deletedAt == null) {
+                noteDao.updateNote(note.copy(projectId = null, lastEditedTime = modified))
+            }
+        }
     }
 
     suspend fun updateProject(project: Project) = withContext(Dispatchers.IO) {

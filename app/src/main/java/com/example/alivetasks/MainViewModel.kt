@@ -547,10 +547,15 @@ class MainViewModel @Inject constructor(
         linkedNoteId: String? = null,
         emoji: String? = null,
         reminderRulesJson: String? = null,
+        onCreated: ((String) -> Unit)? = null,
         onSaved: ((Boolean) -> Unit)? = null
     ) {
-        saveTask(onSaved) {
-            appRepository.createTask(
+        var createdId: String? = null
+        saveTask(onSaved = { saved ->
+            if (saved) createdId?.let { onCreated?.invoke(it) }
+            onSaved?.invoke(saved)
+        }) {
+            createdId = appRepository.createTask(
                 name = name,
                 description = description,
                 startDate = startDate,
@@ -567,7 +572,7 @@ class MainViewModel @Inject constructor(
                 linkedNoteId = linkedNoteId,
                 emoji = emoji,
                 reminderRulesJson = reminderRulesJson
-            )
+            ).id
         }
     }
 
@@ -741,11 +746,10 @@ class MainViewModel @Inject constructor(
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
         startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
         priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
-        reminderRulesJson: String? = null) {
+        reminderRulesJson: String? = null, noteIds: Set<String> = emptySet()) =
         projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
             emoji = emoji, reminderTimeMillis = reminderTimeMillis, reminderMode = reminderMode,
-            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson)
-    }
+            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson, linkedNoteIds = noteIds)
 
     fun createProject(
         name: String,
@@ -764,8 +768,10 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    suspend fun saveProjectDetails(project: Project, initial: Set<String>, selected: Set<String>) =
-        projectRepository.saveProjectDetails(project, selected - initial, initial - selected)
+    suspend fun saveProjectDetails(project: Project, initial: Set<String>, selected: Set<String>,
+        initialNotes: Set<String> = emptySet(), selectedNotes: Set<String> = emptySet()
+    ) = projectRepository.saveProjectDetails(project, selected - initial, initial - selected,
+        selectedNotes - initialNotes, initialNotes - selectedNotes)
 
     fun updateProject(project: Project) {
         viewModelScope.launch {

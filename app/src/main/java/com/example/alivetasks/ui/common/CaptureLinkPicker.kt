@@ -8,9 +8,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowOutward
-import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +22,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.ui.notes.NoteDraftScreen
+import com.example.alivetasks.ui.tasks.TaskCaptureSheet
+import java.time.LocalDate
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
@@ -38,19 +40,24 @@ internal enum class CaptureLink(val label: String, val plural: String, val icon:
     NOTE("note", "notes", ModernIcons.RoundedNote)
 }
 
-internal data class CaptureChoice(val id: String, val label: String, val context: String? = null)
+internal data class CaptureChoice(
+    val id: String, val label: String, val context: String? = null,
+    val emoji: String? = null, val locked: Boolean = false
+)
 
 internal fun captureTaskChoices(tasks: List<TaskWithRelatedNames>, unassignedOnly: Boolean = false) =
     tasks.filter { it.task.deletedAt == null && (!unassignedOnly || it.task.projectId == null) }
-        .map { CaptureChoice(it.task.id, it.task.taskName, it.projectName) }
+        .map { CaptureChoice(it.task.id, it.task.taskName, it.projectName, it.task.emoji) }
 
 internal fun captureProjectChoices(projects: List<ProjectWithStats>, selectedId: String?) =
     projects.filter { it.project.deletedAt == null && (it.project.archivedAt == null || it.project.id == selectedId) }
-        .map { CaptureChoice(it.project.id, it.project.name) }
+        .map { CaptureChoice(it.project.id, it.project.name, emoji = it.project.emoji) }
 
 internal fun captureNoteChoices(notes: List<NoteWithRelatedNames>) =
-    notes.filter { it.note.deletedAt == null }.map {
-        CaptureChoice(it.note.id, if (it.note.isEncrypted) "Locked note" else it.note.title.ifBlank { "Untitled note" }, it.projectName)
+    notes.filter { it.note.deletedAt == null }.map { entry ->
+        val note = entry.note
+        CaptureChoice(note.id, if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
+            entry.projectName, note.emoji.takeUnless { note.isEncrypted }, locked = note.isEncrypted)
     }
 
 @Composable
@@ -90,7 +97,7 @@ internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Bool
                 ThreadGlassPanel(10.dp, Modifier.appHapticClickable(enabled = enabled, onClick = group.open)) {
                     Row(Modifier.widthIn(max = 230.dp).heightIn(min = 36.dp).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(group.type.icon, "Linked ${group.type.label}", tint = Accent, modifier = Modifier.size(16.dp))
+                        CaptureChoiceIcon(item, group.type.icon, size = 16.dp)
                         Text(item.label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -104,14 +111,17 @@ internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Bool
 internal fun CaptureLinkPicker(
     type: CaptureLink, choices: List<CaptureChoice>, selectedIds: Set<String>, dismiss: () -> Unit,
     clearLabel: String? = null, hint: String? = null, emptyMessage: String? = null,
-    outsideProject: List<CaptureChoice> = emptyList(),
     title: String? = null,
     addAction: Pair<String, () -> Unit>? = null,
     singleSelection: Boolean = clearLabel != null,
     choicesOpenScreen: Boolean = false,
+    creationViewModel: MainViewModel? = null,
+    newTaskProjectId: String? = null,
+    selectionWarning: ((String) -> String?)? = null,
     apply: (Set<String>) -> Unit
 ) {
     val multiple = !singleSelection
+    var creating by rememberSaveable(type) { mutableStateOf(false) }
     var query by rememberSaveable(type) { mutableStateOf("") }
     var selection by rememberSaveable(type) { mutableStateOf(ArrayList(selectedIds)) }
     fun toggle(id: String) {
@@ -147,20 +157,19 @@ internal fun CaptureLinkPicker(
                     if (addAction != null) item {
                         CaptureChoiceRow(addAction.first, null, false, type.icon, opensScreen = true, choose = addAction.second)
                     }
-                    if (clearLabel != null) item {
-                        CaptureChoiceRow(clearLabel, null, selectedIds.isEmpty(), Icons.Outlined.RemoveCircleOutline) { apply(emptySet()) }
+                    if (creationViewModel != null && type != CaptureLink.BOOK) item {
+                        CaptureChoiceRow("New ${type.label}", null, false, ModernIcons.RoundedPlus,
+                            opensScreen = true) { creating = true }
                     }
-                    if (outsideProject.isNotEmpty()) {
-                        item { BodyCaption("Linked outside this project. Tap a task to remove its link.") }
-                        items(outsideProject, key = { it.id }) { choice ->
-                            CaptureChoiceRow(choice.label, choice.context ?: "No project",
-                                choice.id in selection, type.icon, checkbox = true) { toggle(choice.id) }
-                        }
-                        if (choices.isNotEmpty()) item { Caption("Tasks in this project") }
+                    if (clearLabel != null) item {
+                        CaptureChoiceRow(clearLabel, null, selectedIds.isEmpty(), ModernIcons.CircledClose) { apply(emptySet()) }
                     }
                     items(results, key = { it.id }) { choice ->
+                        val selected = choice.id in (if (multiple) selection else selectedIds)
                         CaptureChoiceRow(choice.label, choice.context,
-                            if (multiple) choice.id in selection else choice.id in selectedIds, type.icon, opensScreen = choicesOpenScreen, checkbox = multiple) {
+                            selected, type.icon,
+                            choice = choice, opensScreen = choicesOpenScreen, checkbox = multiple,
+                            warning = if (selected) selectionWarning?.invoke(choice.id) else null) {
                             if (multiple) toggle(choice.id) else apply(setOf(choice.id))
                         }
                     }
@@ -174,7 +183,6 @@ internal fun CaptureLinkPicker(
                         Caption("${selection.size} selected", Modifier.weight(1f))
                         CaptureSave(true, "Done") {
                             val available = choices.mapTo(hashSetOf()) { it.id }
-                            outsideProject.mapTo(available) { it.id }
                             apply(selection.filterTo(linkedSetOf()) { it in available })
                         }
                     }
@@ -182,25 +190,107 @@ internal fun CaptureLinkPicker(
             }
         }
     }
+    if (creating && creationViewModel != null) {
+        CreatePickerItem(type, creationViewModel, newTaskProjectId, dismiss = { creating = false }) { id ->
+            creating = false
+            apply(if (multiple) selection.toSet() + id else setOf(id))
+        }
+    }
+}
+
+@Composable
+private fun CreatePickerItem(
+    type: CaptureLink,
+    vm: MainViewModel,
+    taskProjectId: String?,
+    dismiss: () -> Unit,
+    onCreated: (String) -> Unit
+) {
+    when (type) {
+        CaptureLink.TASK -> {
+            val projects by vm.projectsWithStats.collectAsStateWithLifecycle()
+            val notes by vm.notesFeed.collectAsStateWithLifecycle()
+            TaskCaptureSheet(
+                selectedDay = LocalDate.now(), original = null, initialDate = null, initialEndDate = null,
+                initialProjectId = taskProjectId, projects = projects, notes = notes.notes, viewModel = vm,
+                onSaved = { dismiss() }, dismiss = dismiss, onCreated = onCreated
+            )
+        }
+        CaptureLink.PROJECT -> {
+            val tasks by vm.allTasks.collectAsStateWithLifecycle()
+            ProjectCaptureSheet(vm, tasks, dismiss = dismiss, onCreated = onCreated)
+        }
+        CaptureLink.NOTE -> {
+            val projects by vm.projectsWithStats.collectAsStateWithLifecycle()
+            val tasks by vm.allTasks.collectAsStateWithLifecycle()
+            NoteDraftScreen(null, "", null, projects, tasks, vm, back = dismiss, onCreated = onCreated)
+        }
+        CaptureLink.BOOK -> Unit
+    }
 }
 
 @Composable
 private fun CaptureChoiceRow(
     label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector,
-    opensScreen: Boolean = false, checkbox: Boolean = false, choose: () -> Unit
+    choice: CaptureChoice? = null, opensScreen: Boolean = false, checkbox: Boolean = false,
+    warning: String? = null, choose: () -> Unit
 ) {
     val haptic = rememberAppHapticFeedback()
     ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = if (checkbox) Role.Checkbox else Role.Button, onClick = { haptic(); choose() })) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (checkbox) TaskCheckboxMark(selected)
-            else Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
+            CaptureChoiceIcon(choice, icon, size = 20.dp)
             Column(Modifier.weight(1f)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 context?.let { Caption(it) }
+                warning?.let { Text(it, color = RailRed, fontSize = 13.sp) }
             }
-            if (selected && !checkbox) CompletionTick(tint = Accent)
-            if (opensScreen) Icon(Icons.Outlined.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
+            if (checkbox) TaskCheckboxMark(selected)
+            else if (selected) CompletionTick(tint = Accent)
+            if (opensScreen) Icon(ModernIcons.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun CaptureChoiceIcon(
+    choice: CaptureChoice?, fallback: androidx.compose.ui.graphics.vector.ImageVector,
+    size: androidx.compose.ui.unit.Dp
+) {
+    val emoji = choice?.emoji
+    if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size)
+    else Icon(if (choice?.locked == true) ModernIcons.Lock else fallback, null, tint = Accent, modifier = Modifier.size(size))
+}
+
+@Composable
+internal fun QuickAddValue(
+    label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean,
+    tint: Color = Color.Unspecified, removeLabel: String? = null, remove: (() -> Unit)? = null,
+    emoji: String? = null,
+    open: () -> Unit
+) {
+    ThreadGlassPanel(HomeControlRadius) {
+        Row(
+            Modifier,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                Modifier.heightIn(min = 32.dp)
+                    .appHapticClickable(enabled = enabled, onClick = open)
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val color = if (tint == Color.Unspecified) Ink else tint
+                if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+                else EmojiIcon(emoji, color, size = 14.dp)
+                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+            }
+            if (remove != null) {
+                HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp)) {
+                    Icon(ModernIcons.Close, removeLabel, tint = Muted, modifier = Modifier.size(14.dp))
+                }
+            }
         }
     }
 }

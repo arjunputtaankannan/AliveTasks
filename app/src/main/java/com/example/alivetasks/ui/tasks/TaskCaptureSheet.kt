@@ -33,22 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.NoteWithRelatedNames
@@ -75,7 +66,8 @@ internal fun TaskCaptureSheet(
     notes: List<NoteWithRelatedNames>,
     viewModel: MainViewModel,
     onSaved: (scheduled: Boolean) -> Unit,
-    dismiss: () -> Unit
+    dismiss: () -> Unit,
+    onCreated: (String) -> Unit = {}
 ) {
     val requestTitle = remember { FocusRequester() }
     val requestDetails = remember { FocusRequester() }
@@ -224,7 +216,7 @@ internal fun TaskCaptureSheet(
                         QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) { priorityMenu = true }
                     }
                     projectChoices.firstOrNull { it.id == projectId }?.let { project ->
-                        QuickAddValue(project.label, ModernIcons.RoundedFolder, !saving,
+                        QuickAddValue(project.label, ModernIcons.RoundedFolder, !saving, emoji = project.emoji,
                             tint = Accent,
                             removeLabel = "Remove project", remove = { projectId = null }) {
                             keyboard?.hide()
@@ -232,7 +224,8 @@ internal fun TaskCaptureSheet(
                         }
                     }
                     noteChoices.filter { it.id in noteIds }.forEach { note ->
-                        QuickAddValue(note.label, ModernIcons.RoundedNote, !saving && !multipleNotes, tint = Accent) {
+                        QuickAddValue(note.label, if (note.locked) ModernIcons.Lock else ModernIcons.RoundedNote,
+                            !saving && !multipleNotes, tint = Accent, emoji = note.emoji) {
                             keyboard?.hide()
                             picker = "note"
                         }
@@ -243,21 +236,21 @@ internal fun TaskCaptureSheet(
             HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    TaskCaptureToolbarButton(ModernIcons.Clock, "Task schedule", startDate != null, !saving) { keyboard?.hide(); openSchedule() }
-                    if (original == null) TaskCaptureToolbarButton(ModernIcons.RoundedTasks, "Task subtasks", subtaskNames.isNotEmpty(), !saving) {
-                        keyboard?.hide(); showSubtasks = true
-                    }
+                    TaskCaptureToolbarButton(ModernIcons.RoundedCalendar, "Task schedule", startDate != null, !saving) { keyboard?.hide(); openSchedule() }
                     if (original?.status != "Done") TaskCaptureToolbarButton(ModernIcons.Bell, "Task reminder", reminder != null, !saving) {
                         keyboard?.hide(); pickingReminder = true
                     }
                     Box {
                         TaskCaptureToolbarButton(ModernIcons.Flag, "Task priority", priority != Task.NO_PRIORITY, !saving) { priorityMenu = true }
-                        if (priorityMenu) AbovePriorityMenu(dismiss = { priorityMenu = false }) {
+                        if (priorityMenu) AboveCaptureMenu(dismiss = { priorityMenu = false }) {
                             PriorityOptions(priority) { option ->
                                 priority = option
                                 priorityMenu = false
                             }
                         }
+                    }
+                    if (original == null) TaskCaptureToolbarButton(ModernIcons.RoundedTasks, "Task subtasks", subtaskNames.isNotEmpty(), !saving) {
+                        keyboard?.hide(); showSubtasks = true
                     }
                     TaskCaptureToolbarButton(CaptureLink.PROJECT.icon, "Link project", projectId != null, !saving) { keyboard?.hide(); picker = "project" }
                     TaskCaptureToolbarButton(CaptureLink.NOTE.icon, "Link note", multipleNotes || linkedNoteId != null, !saving && !multipleNotes) { keyboard?.hide(); picker = "note" }
@@ -273,8 +266,10 @@ internal fun TaskCaptureSheet(
                     saveFailed = false
                     val saved: (Boolean) -> Unit = { success ->
                         saving = false
-                        if (success) { keyboard?.hide(); onSaved(startDate != null) }
-                        else saveFailed = true
+                        if (success) {
+                            keyboard?.hide()
+                            onSaved(startDate != null)
+                        } else saveFailed = true
                     }
                     val name = title.trim()
                     val details = description.trim().ifBlank { null }
@@ -286,7 +281,7 @@ internal fun TaskCaptureSheet(
                                 ?.let { names -> SubtaskHelper.toJson(names.map { Subtask(title = it) }) },
                             reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
                             startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
-                            linkedNoteId = linkedNoteId, emoji = emoji, onSaved = saved
+                            linkedNoteId = linkedNoteId, emoji = emoji, onCreated = onCreated, onSaved = saved
                         )
                     } else {
                         val previousNote = linkedIds.singleOrNull()
@@ -319,19 +314,9 @@ internal fun TaskCaptureSheet(
         subtaskNames = names
         showSubtasks = false
     }
-    if (confirmDiscard) {
-        ThreadAlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard draft?") },
-            text = { Text("Your unsaved task changes will be lost.") },
-            dismissButton = { HapticTextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
-            confirmButton = {
-                HapticTextButton(onClick = {
-                    confirmDiscard = false
-                    dismiss()
-                }) { Text("Discard", color = RailRed) }
-            }
-        )
+    if (confirmDiscard) CaptureDiscardDialog("task", { confirmDiscard = false }) {
+        confirmDiscard = false
+        dismiss()
     }
     if (pickingReminder) TaskReminderDialog(draft, reminder, mode, reminderRulesJson, dismiss = { pickingReminder = false }) { rules ->
         val (at, kind) = rules.primaryReminder(draft)
@@ -342,12 +327,12 @@ internal fun TaskCaptureSheet(
     }
     when (picker) {
         "project" -> CaptureLinkPicker(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId),
-            dismiss = { picker = null }, clearLabel = "Personal") { ids ->
+            dismiss = { picker = null }, clearLabel = "Personal", creationViewModel = viewModel) { ids ->
             projectId = ids.firstOrNull()
             picker = null
         }
         "note" -> CaptureLinkPicker(CaptureLink.NOTE, noteChoices, setOfNotNull(linkedNoteId),
-            dismiss = { picker = null }, clearLabel = "No linked note") { ids ->
+            dismiss = { picker = null }, clearLabel = "No linked note", creationViewModel = viewModel) { ids ->
             chosenNote = ids.firstOrNull()
             noteChanged = true
             picker = null
@@ -355,35 +340,6 @@ internal fun TaskCaptureSheet(
     }
 }
 
-@Composable
-private fun QuickAddValue(
-    label: String, icon: ImageVector, enabled: Boolean,
-    tint: Color = Color.Unspecified, removeLabel: String? = null, remove: (() -> Unit)? = null,
-    open: () -> Unit
-) {
-    ThreadGlassPanel(HomeControlRadius) {
-        Row(
-            Modifier,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                Modifier.heightIn(min = 32.dp)
-                    .appHapticClickable(enabled = enabled, onClick = open)
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(icon, null, tint = if (tint == Color.Unspecified) Ink else tint, modifier = Modifier.size(14.dp))
-                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
-            }
-            if (remove != null) {
-                HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp)) {
-                    Icon(ModernIcons.Close, removeLabel, tint = Muted, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, save: (ArrayList<String>) -> Unit) {
@@ -464,41 +420,6 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
         confirmButton = { HapticTextButton(onClick = { add(); save(names) }) { Text("Done") } }
     )
-}
-
-private object AbovePriorityPosition : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize
-    ): IntOffset {
-        val start = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left
-            else anchorBounds.right - popupContentSize.width
-        return IntOffset(
-            start.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-            (anchorBounds.top - popupContentSize.height).coerceAtLeast(0)
-        )
-    }
-}
-
-@Composable
-private fun AbovePriorityMenu(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    Popup(
-        popupPositionProvider = AbovePriorityPosition,
-        onDismissRequest = dismiss,
-        properties = PopupProperties(focusable = false)
-    ) {
-        val radius = 12.dp
-        Surface(
-            modifier = Modifier.threadGlassOverlay(radius, Paper),
-            shape = RoundedCornerShape(radius),
-            color = overlayContainerColor(Tile),
-            shadowElevation = if (LocalHomeGlass.current) 0.dp else 4.dp
-        ) {
-            Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
-        }
-    }
 }
 
 @Composable

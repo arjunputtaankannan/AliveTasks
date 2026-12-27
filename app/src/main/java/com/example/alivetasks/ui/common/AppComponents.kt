@@ -264,6 +264,8 @@ internal fun DoneTrailEntry(
     project: () -> Unit,
     notes: () -> Unit,
     todayEssential: Boolean = false,
+    projectEmoji: String? = null,
+    noteEmoji: String? = null,
     toggle: () -> Unit
 ) {
     val task = entry.task
@@ -275,7 +277,7 @@ internal fun DoneTrailEntry(
             val duration = focusedMinutes?.let { "${it}m focused" } ?: estimate?.let { "${it}m" }
             Caption(listOfNotNull(time, duration).joinToString(" · "))
         },
-        actions = { if (!LocalCompactHome.current) TaskLinks(entry, hasNote, project, notes, showAddActions = false) }
+        actions = { if (!LocalCompactHome.current) TaskLinks(entry, hasNote, project, notes, showAddActions = false, projectEmoji = projectEmoji, noteEmoji = noteEmoji) }
     )
 }
 
@@ -377,24 +379,32 @@ private fun TaskLinks(
     hasNote: Boolean,
     project: () -> Unit,
     notes: () -> Unit,
-    showAddActions: Boolean
+    showAddActions: Boolean,
+    projectEmoji: String?,
+    noteEmoji: String?
 ) {
     val showProject = showAddActions || (entry.task.projectId != null && !entry.projectName.isNullOrBlank())
     if (!showProject && !hasNote) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (showProject) TaskProjectAction(entry, project)
+            if (showProject) TaskProjectAction(entry, projectEmoji, project)
         }
         // Keep the project column aligned even when a completed task has no note.
-        Box(Modifier.width(80.dp), contentAlignment = Alignment.CenterEnd) {
-            if (showAddActions || hasNote) TaskActionLink(if (hasNote) "Open note" else "Add a note", onClick = notes)
+        Box(Modifier.width(if (hasNote) 96.dp else 80.dp), contentAlignment = Alignment.CenterEnd) {
+            if (hasNote) {
+                TaskActionLink("Open note", leading = {
+                    if (noteEmoji.isNullOrBlank()) {
+                        Icon(ModernIcons.RoundedNote, null, tint = Accent, modifier = Modifier.size(16.dp))
+                    } else EmojiIcon(noteEmoji, Accent, size = 16.dp)
+                }, onClick = notes)
+            } else if (showAddActions) TaskActionLink("Add a note", onClick = notes)
         }
     }
 }
 
 @Composable
-private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) {
+private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onClick: () -> Unit) {
     val name = entry.projectName
     if (entry.task.projectId == null || name.isNullOrBlank()) {
         TaskActionLink("Assign project", onClick = onClick)
@@ -407,7 +417,9 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, onClick: () -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        if (emoji.isNullOrBlank()) {
+            Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        } else EmojiIcon(emoji, color, size = 16.dp)
         Text("$name\u00a0↗", Modifier.weight(1f, fill = false), color = color, fontFamily = ManropeFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -419,6 +431,7 @@ internal fun TaskActionLink(
     primary: Boolean = false,
     tint: Color = Color.Unspecified,
     dense: Boolean = false,
+    leading: @Composable () -> Unit = {},
     onClick: () -> Unit
 ) {
     val color = when {
@@ -427,11 +440,13 @@ internal fun TaskActionLink(
         LocalDarkAppearance.current -> DarkOnPrimaryContainer
         else -> ActionNavy
     }
-    Box(
+    Row(
         Modifier.heightIn(min = if (dense || LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        leading()
         Text("$label\u00a0↗", color = color, fontFamily = ManropeFamily, fontSize = 12.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, lineHeight = 16.sp)
     }
@@ -559,7 +574,9 @@ internal fun ThreadRow(
     focusProgress: Float?,
     focusPaused: Boolean,
     essential: Boolean,
-    editSchedule: () -> Unit
+    editSchedule: () -> Unit,
+    projectEmoji: String? = null,
+    noteEmoji: String? = null
 ) {
     val task = item.task
     val done = task.status == "Done"
@@ -587,7 +604,7 @@ internal fun ThreadRow(
         todayEssential = essential,
         actions = {
             if (focusSummary != null) Caption(focusSummary)
-            if (!LocalCompactHome.current) TaskLinks(item, hasNote, project, notes, showAddActions = !done)
+            if (!LocalCompactHome.current) TaskLinks(item, hasNote, project, notes, showAddActions = !done, projectEmoji = projectEmoji, noteEmoji = noteEmoji)
         }
     )
 }

@@ -31,9 +31,13 @@ object ModernIcons {
     val Filter by lazy { controlIcon("Filter", "M4 6 H20 M7 12 H17 M10 18 H14") }
     val Preview by lazy { controlIcon("Preview", "M2 12 Q7 5 12 5 Q17 5 22 12 Q17 19 12 19 Q7 19 2 12 Z M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9") }
     val Milestone by lazy { controlIcon("Milestone", "M12 3 L20 12 L12 21 L4 12 Z M9 12 L11 14 L15 10") }
+    val ProjectTemplate by lazy { controlIcon("ProjectTemplate",
+        "M4 7 Q4 5 6 5 H10 L12 7 H18 Q20 7 20 9 V17 Q20 19 18 19 H6 Q4 19 4 17 Z M12 11 H16 M12 15 H16 M8 11 H8.1 M8 15 H8.1") }
     val Description by lazy {
         controlIcon("Description", "M4 5 H20 M4 10 H17 M4 15 H20 M4 20 H12")
     }
+    val EmojiPicker by lazy { controlIcon("EmojiPicker",
+        "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 Z M8 10 H8.1 M16 10 H16.1 M8 14 Q12 18 16 14") }
     val AllPairs by lazy { controlIcon("AllPairs",
         "M7 4 H17 Q21 4 21 8 V15 M6 7 H15 Q18 7 18 10 V17 Q18 20 15 20 H6 Q3 20 3 17 V10 Q3 7 6 7 Z M7 12 H8 M11 12 H14 M7 16 H8 M11 16 H14") }
     val AllPairsFilled by lazy { controlIcon("AllPairsFilled", "M7 4 H17 Q21 4 21 8 V15",

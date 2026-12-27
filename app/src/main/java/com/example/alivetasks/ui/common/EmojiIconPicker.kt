@@ -4,20 +4,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EmojiEmotions
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -30,12 +23,7 @@ import androidx.emoji2.emojipicker.EmojiPickerView
 
 @Composable
 internal fun EmojiIcon(emoji: String, tint: Color, size: Dp = 20.dp) {
-    val grayscale = remember { Paint().apply { colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) } }
-    Box(Modifier.size(size).drawWithContent {
-        val canvas = drawContext.canvas
-        canvas.saveLayer(Rect(Offset.Zero, this.size), grayscale)
-        try { drawContent() } finally { canvas.restore() }
-    }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Text(emoji, color = tint, fontSize = (size.value * 0.75f).sp, lineHeight = size.value.sp,
             maxLines = 1, softWrap = false)
     }
@@ -53,7 +41,7 @@ private fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onC
             contentDescription = label
             if (value != null) stateDescription = value
         }) {
-            if (value.isNullOrBlank()) Icon(Icons.Outlined.EmojiEmotions, null, tint = Muted)
+            if (value.isNullOrBlank()) Icon(ModernIcons.EmojiPicker, null, tint = Muted)
             else EmojiIcon(value, Accent, size = 24.dp)
         }
     }

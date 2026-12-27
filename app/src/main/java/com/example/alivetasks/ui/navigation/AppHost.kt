@@ -520,6 +520,9 @@ internal fun AppHost(
             }
         }
     }
+    val projectEmojis = remember(projects, archived) {
+        (projects + archived).associate { it.project.id to it.project.emoji }
+    }
     val taskNotes = remember(notes.notes) {
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
@@ -1048,6 +1051,10 @@ internal fun AppHost(
                             drag = drag,
                             railCompletions = railCompletions,
                             hasNote = { !taskNotes[it].isNullOrEmpty() },
+                            projectEmoji = { it?.let(projectEmojis::get) },
+                            noteEmoji = { taskId ->
+                                taskNotes[taskId]?.singleOrNull()?.note?.takeUnless { it.isEncrypted }?.emoji
+                            },
                             visit = visit,
                             toggle = toggle,
                             complete = complete,

@@ -8,6 +8,7 @@ import com.example.alivetasks.ui.navigation.*
 import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -219,7 +220,8 @@ internal fun NoteDraftScreen(
     original: Note?, initialBody: String, initialProjectId: String?,
     projects: List<ProjectWithStats>, tasks: List<TaskWithRelatedNames>, vm: MainViewModel, back: () -> Unit,
     memory: NoteDraftMemory = remember { NoteDraftMemory() },
-    initialTaskId: String? = null
+    initialTaskId: String? = null,
+    onCreated: (String) -> Unit = {}
 ) {
     val editor = remember(original?.id, memory) {
         memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId, initialTaskId).also { memory.draft = it }
@@ -249,26 +251,20 @@ internal fun NoteDraftScreen(
         }
     }
     val dirty = editor.dirty
-    val leave: () -> Unit = { if (!saving) { if (dirty) confirmExit = true else back() } }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val leave: () -> Unit = {
+        if (!saving) {
+            if (dirty) {
+                keyboard?.hide()
+                confirmExit = true
+            } else back()
+        }
+    }
     val titleFocus = remember { FocusRequester() }
     var bodyFocused by remember { mutableStateOf(false) }
 
-    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val taskChoices = remember(tasks) { captureTaskChoices(tasks) }
     val projectChoices = remember(projects, projectId) { captureProjectChoices(projects, projectId) }
-    val scopedTaskChoices = remember(tasks, taskChoices, projectId) {
-        if (projectId == null) taskChoices else {
-            val projectTaskIds = tasks.asSequence().filter { it.task.projectId == projectId }
-                .map { it.task.id }.toHashSet()
-            taskChoices.filter { it.id in projectTaskIds }
-        }
-    }
-    val outsideProject = remember(taskChoices, scopedTaskChoices, taskIds, projectId) {
-        if (projectId == null) emptyList() else {
-            val scopedIds = scopedTaskChoices.mapTo(hashSetOf()) { it.id }
-            taskChoices.filter { it.id in taskIds && it.id !in scopedIds }
-        }
-    }
     val openTaskPicker = { keyboard?.hide(); picker = "Tasks" }
     val openProjectPicker = { keyboard?.hide(); picker = "Project" }
 
@@ -296,16 +292,6 @@ internal fun NoteDraftScreen(
             CaptureLinkedGroup(CaptureLink.TASK, taskChoices, taskIds, openTaskPicker),
             enabled = !saving
         )
-        if (outsideProject.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Caption(
-                    if (outsideProject.size == 1) "1 task linked outside this project"
-                    else "${outsideProject.size} tasks linked outside this project",
-                    Modifier.weight(1f)
-                )
-                CaptureSave(!saving, "Review links", openTaskPicker)
-            }
-        }
     }
     val editorContent: @Composable (Modifier) -> Unit = { modifier ->
         Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -400,6 +386,7 @@ internal fun NoteDraftScreen(
             saving = false
             if (result.isSuccess) {
                 feedback("Note saved")
+                if (original == null) onCreated(draft.id)
                 back()
             } else error = "Could not save the note. Your edits are still here."
         }
@@ -426,13 +413,15 @@ internal fun NoteDraftScreen(
     CreationTray(state, leave, growToStatusBar = true) {
         TrayTitle(editor.titleField, if (original == null) "New note" else "Edit note",
             "Note title", titleFocus, "Note icon", emoji, !saving) { emoji = it }
-        if (showRequired && title.isBlank() && body.text.isBlank()) BodyCaption("Enter a title or write some note text.")
+        if (showRequired && title.isBlank() && body.text.isBlank()) {
+            Text("Enter a title or write some note text.", color = RailRed)
+        }
         editorContent(Modifier.weight(1f, fill = false))
         linkedItems()
         HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
             CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)
+            CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
             Spacer(Modifier.weight(1f))
             HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
                 CaptureToolbarIcon(if (preview) ModernIcons.PenNib else ModernIcons.Preview,
@@ -442,6 +431,7 @@ internal fun NoteDraftScreen(
                 if (canSave) saveNote() else {
                     showRequired = true
                     titleFocus.requestFocus()
+                    keyboard?.show()
                 }
             }
         }
@@ -451,26 +441,39 @@ internal fun NoteDraftScreen(
         }
     }
 
-    if (confirmExit) ThreadAlertDialog(
-        onDismissRequest = { confirmExit = false }, containerColor = Paper,
-        title = { Text("Discard unsaved changes?") },
-        confirmButton = { TextButton(onClick = back) { Text("Discard") } },
-        dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("Keep editing") } }
-    )
+    if (confirmExit) CaptureDiscardDialog("note", { confirmExit = false }, back)
     when (picker) {
         "Project" -> CaptureLinkPicker(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId),
-            dismiss = { picker = null }, clearLabel = "No project") { ids ->
+            dismiss = { picker = null }, clearLabel = "No project", creationViewModel = vm) { ids ->
             projectId = ids.firstOrNull()
             picker = null
         }
-        "Tasks" -> CaptureLinkPicker(
-            CaptureLink.TASK, scopedTaskChoices, taskIds, dismiss = { picker = null },
-            hint = "Linking a task moves it from its previous note.",
-            emptyMessage = if (projectId != null) "This project has no tasks to link." else "There are no tasks to link.",
-            outsideProject = outsideProject
-        ) {
-            taskIds = it
-            picker = null
+        "Tasks" -> {
+            val notes by vm.notesFeed.collectAsStateWithLifecycle()
+            val previousNotes = remember(notes.notes, draft.id) {
+                notes.notes.flatMap { entry ->
+                    val note = entry.note
+                    if (note.id == draft.id || note.deletedAt != null) emptyList()
+                    else {
+                        val name = if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" }
+                        note.links().map { taskId -> taskId to name }
+                    }
+                }.groupBy({ it.first }, { it.second })
+            }
+            val destination = title.trim().ifBlank { if (original == null) "New note" else "Untitled note" }
+            CaptureLinkPicker(
+                CaptureLink.TASK, taskChoices, taskIds, dismiss = { picker = null },
+                emptyMessage = "There are no tasks to link.",
+                creationViewModel = vm, newTaskProjectId = projectId,
+                selectionWarning = { taskId ->
+                    previousNotes[taskId]?.distinct()?.joinToString { "“$it”" }?.let { source ->
+                        "On save, moves from $source to “$destination”."
+                    }
+                }
+            ) {
+                taskIds = it
+                picker = null
+            }
         }
     }
     if (showLink) {

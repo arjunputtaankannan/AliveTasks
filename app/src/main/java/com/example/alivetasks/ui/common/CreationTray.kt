@@ -3,13 +3,13 @@ package com.example.alivetasks.ui.common
 import com.example.alivetasks.ui.icons.ModernIcons
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.automirrored.outlined.Notes
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
@@ -33,6 +32,7 @@ import com.example.alivetasks.reminder.ReminderManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import java.time.LocalDate
 
@@ -72,9 +72,9 @@ internal fun ProjectCaptureSheet(
     tasks: List<TaskWithRelatedNames>,
     dismiss: () -> Unit,
     initialTaskId: String? = null,
-    original: Project? = null
+    original: Project? = null,
+    onCreated: (String) -> Unit = {}
 ) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val titleFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val nameField = rememberTextFieldState(original?.name.orEmpty())
@@ -83,15 +83,6 @@ internal fun ProjectCaptureSheet(
     val descriptionField = rememberTextFieldState(original?.description.orEmpty())
     val description = descriptionField.text.toString()
     val detailsFocus = remember { FocusRequester() }
-    var showDetails by rememberSaveable { mutableStateOf(description.isNotBlank()) }
-    var requestDetails by remember { mutableStateOf(false) }
-    LaunchedEffect(requestDetails) {
-        if (requestDetails) {
-            detailsFocus.requestFocus()
-            keyboard?.show()
-            requestDetails = false
-        }
-    }
     var date by rememberSaveable { mutableStateOf(original?.endDate) }
     var startDate by rememberSaveable { mutableStateOf(original?.startDate) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
@@ -100,7 +91,8 @@ internal fun ProjectCaptureSheet(
     val reminders = decodeReminderRules(reminderRulesJson, reminder, reminderMode)
     val (nextReminder, nextMode) = reminders.primaryReminder(
         Task(taskName = name, dueStartDate = startDate ?: date, dueEndDate = date, startTime = original?.startTime))
-    var priority by rememberSaveable { mutableStateOf(TaskPriority.from(original?.priority ?: TaskPriority.ShouldDo.label).label) }
+    val initialPriority = TaskPriority.from(original?.priority ?: TaskPriority.ShouldDo.label).label
+    var priority by rememberSaveable { mutableStateOf(initialPriority) }
     var priorityMenu by remember { mutableStateOf(false) }
     var pickingReminder by remember { mutableStateOf(false) }
     var typeMenu by remember { mutableStateOf(false) }
@@ -115,6 +107,20 @@ internal fun ProjectCaptureSheet(
         mutableStateOf(if (original == null) ArrayList(listOfNotNull(initialTaskId)) else initialLinks)
     }
     var choosingTasks by rememberSaveable { mutableStateOf(false) }
+    var choosingNotes by rememberSaveable { mutableStateOf(false) }
+    val notesFeed by vm.notesFeed.collectAsStateWithLifecycle()
+    val noteChoices = remember(notesFeed.notes, original?.id) {
+        captureNoteChoices(notesFeed.notes.filter { it.note.projectId == null || it.note.projectId == original?.id })
+    }
+    val currentNoteIds = notesFeed.notes.filter { original != null && it.note.projectId == original.id && it.note.deletedAt == null }
+        .map { it.note.id }
+    var noteBaseline by rememberSaveable(original?.id) { mutableStateOf<ArrayList<String>?>(null) }
+    var chosenNotes by rememberSaveable(original?.id) { mutableStateOf<ArrayList<String>?>(null) }
+    val linkedNoteIds = (chosenNotes ?: currentNoteIds).toSet()
+    fun changeNotes(ids: Set<String>) {
+        if (noteBaseline == null) noteBaseline = ArrayList(currentNoteIds)
+        chosenNotes = ArrayList(ids)
+    }
     var saving by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf(false) }
     var nameRequired by remember { mutableStateOf(false) }
@@ -122,8 +128,33 @@ internal fun ProjectCaptureSheet(
     val taskChoices = remember(tasks, original?.id) {
         captureTaskChoices(tasks.filter { it.task.projectId == null || it.task.projectId == original?.id })
     }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    val hasChanges = name != original?.name.orEmpty() || description != original?.description.orEmpty() ||
+        emoji != original?.emoji || date != original?.endDate || startDate != original?.startDate ||
+        reminder != original?.reminderTimeMillis || reminderRulesJson != original?.reminderRulesJson ||
+        priority != initialPriority || typeIndex != null ||
+        linkedIds.toSet() != (if (original == null) setOfNotNull(initialTaskId) else initialLinks.toSet()) ||
+        (chosenNotes != null && linkedNoteIds != noteBaseline.orEmpty().toSet())
+    val blockDismiss by rememberUpdatedState(saving || hasChanges)
+    val leave by rememberUpdatedState(newValue = {
+        if (!saving) {
+            if (hasChanges) {
+                keyboard?.hide()
+                confirmDiscard = true
+            } else dismiss()
+        }
+    })
+    val confirmSheetChange: (SheetValue) -> Boolean = remember {
+        { target ->
+            if (target == SheetValue.Hidden && blockDismiss) {
+                leave()
+                false
+            } else true
+        }
+    }
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmSheetChange)
     FocusCreationTitle(state, titleFocus)
-    CreationTray(state, { if (!saving) dismiss() }) {
+    CreationTray(state, leave) {
         ThemedDatePickerHost {
             ListScheduleButton(Task(id = original?.id ?: "project-draft", taskName = name,
                 dueStartDate = startDate ?: date, dueEndDate = date), LocalDate.now(), null,
@@ -134,91 +165,87 @@ internal fun ProjectCaptureSheet(
                     TrayTitle(nameField, if (original == null) "New project" else "Edit project",
                         "Enter a project name", titleFocus, "Project icon", emoji, !saving) { emoji = it }
                     if (nameRequired && name.isBlank()) Text("Enter a project name.", color = RailRed)
-                    if (original == null) Box {
-                        HapticTextButton(enabled = !saving, onClick = { typeMenu = true }) {
-                            Text(typeIndex?.let { types.getOrNull(it)?.name } ?: "Project type")
-                        }
-                        ThreadDropdownMenu(typeMenu, { typeMenu = false }) {
-                            HapticDropdownMenuItem(text = { Text("No template") }, onClick = { typeIndex = null; typeMenu = false })
-                            types.forEachIndexed { index, type ->
-                                HapticDropdownMenuItem(text = { Text(type.name) }, onClick = { typeIndex = index; typeMenu = false })
-                            }
-                        }
-                    }
-                    if (showDetails) {
-                        BodyCaption("Description")
-                        TrayInput(descriptionField, "Description", "Add details", detailsFocus, !saving, isTitle = false)
-                    }
-                    listOfNotNull(startDate, date).distinct().takeIf { it.isNotEmpty() }?.let { dates ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); openDate() }) {
-                                Text(dates.joinToString(" – ", transform = ::shortDate))
-                            }
-                            HapticIconButton(enabled = !saving, onClick = { date = null; startDate = null }) {
-                                Icon(ModernIcons.Close, "Clear project dates", tint = Muted)
-                            }
-                        }
-                    }
-                    nextReminder?.let { at ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
-                                Text(if (reminders.size > 1) "${reminders.size} reminders"
-                                    else taskDetailTimestamp(at, LocalUse24HourTime.current))
-                            }
-                            HapticIconButton(enabled = !saving, onClick = { reminder = null; reminderRulesJson = "[]" }) {
-                                Icon(ModernIcons.CircledClose, "Clear project reminders", tint = Muted)
-                            }
-                        }
-                    }
-                    CaptureLinkedItems(
-                        CaptureLinkedGroup(CaptureLink.TASK, taskChoices, linkedIds.toSet()) {
-                            keyboard?.hide()
-                            choosingTasks = true
-                        },
-                        enabled = !saving
-                    )
-                    Box {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(ModernIcons.Flag, null, tint = taskPriorityColor(priority), modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            DetailProperty("Priority", priority, enabled = !saving) {
+                    TrayInput(descriptionField, "Description", "Add details", detailsFocus, !saving, isTitle = false)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOfNotNull(startDate, date).distinct().takeIf { it.isNotEmpty() }?.let { dates ->
+                            QuickAddValue(dates.joinToString(" – ", transform = ::shortDate), ModernIcons.RoundedCalendar, !saving,
+                                removeLabel = "Clear project dates", remove = { date = null; startDate = null }) {
                                 keyboard?.hide()
-                                priorityMenu = true
+                                openDate()
                             }
                         }
-                        ThreadDropdownMenu(priorityMenu, { priorityMenu = false }) {
-                            PriorityOptions(priority) { priority = it; priorityMenu = false }
+                        nextReminder?.let { at ->
+                            QuickAddValue(if (reminders.size > 1) "${reminders.size} reminders"
+                                else taskDetailTimestamp(at, LocalUse24HourTime.current), reminderModeIcon(nextMode), !saving,
+                                removeLabel = "Clear project reminders", remove = { reminder = null; reminderRulesJson = "[]" }) {
+                                keyboard?.hide()
+                                pickingReminder = true
+                            }
+                        }
+                        QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) {
+                            priorityMenu = true
+                        }
+                        typeIndex?.let(types::getOrNull)?.let { type ->
+                            QuickAddValue(type.name, ModernIcons.ProjectTemplate, !saving,
+                                removeLabel = "Clear project type", remove = { typeIndex = null }) {
+                                typeMenu = true
+                            }
+                        }
+                        taskChoices.filter { it.id in linkedIds }.forEach { task ->
+                            QuickAddValue(task.label, ModernIcons.RoundedTasks, !saving, emoji = task.emoji,
+                                removeLabel = "Unlink task", remove = { linkedIds = ArrayList(linkedIds - task.id) }) {
+                                keyboard?.hide()
+                                choosingTasks = true
+                            }
+                        }
+                        noteChoices.filter { it.id in linkedNoteIds }.forEach { note ->
+                            QuickAddValue(note.label, if (note.locked) ModernIcons.Lock else ModernIcons.RoundedNote,
+                                !saving, emoji = note.emoji, removeLabel = "Unlink note",
+                                remove = { changeNotes(linkedNoteIds - note.id) }) {
+                                keyboard?.hide()
+                                choosingNotes = true
+                            }
                         }
                     }
-                    if (saveError) Text("Couldn’t save the project. Check your task selection and try again.", color = RailRed)
+                    if (saveError) Text("Couldn’t save the project. Check your task and note selections and try again.", color = RailRed)
                 }
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HapticIconButton(enabled = !saving, onClick = {
-                        if (showDetails && description.isBlank()) showDetails = false
-                        else { showDetails = true; requestDetails = true }
-                    }) {
-                        CaptureToolbarIcon(ModernIcons.RoundedNote, "Project description", showDetails || description.isNotBlank())
-                    }
-                    HapticIconButton(enabled = !saving, onClick = {
-                        keyboard?.hide()
-                        openDate()
-                    }) {
-                        CaptureToolbarIcon(ModernIcons.RoundedCalendar, "Project dates", date != null || startDate != null)
-                    }
-                    if (original == null) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        HapticIconButton(enabled = !saving, onClick = {
+                            keyboard?.hide()
+                            openDate()
+                        }) {
+                            CaptureToolbarIcon(ModernIcons.RoundedCalendar, "Project dates", date != null || startDate != null)
+                        }
+                        HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
+                            CaptureToolbarIcon(reminderModeIcon(nextMode), "Project reminders", nextReminder != null)
+                        }
+                        Box {
+                            HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
+                                CaptureToolbarIcon(ModernIcons.Flag, "Project priority", true)
+                            }
+                            if (priorityMenu) AboveCaptureMenu(dismiss = { priorityMenu = false }) {
+                                PriorityOptions(priority) { priority = it; priorityMenu = false }
+                            }
+                        }
+                        if (original == null) Box {
+                            HapticIconButton(enabled = !saving, onClick = { typeMenu = true }) {
+                                CaptureToolbarIcon(ModernIcons.ProjectTemplate, "Project type", typeIndex != null)
+                            }
+                            if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }) {
+                                types.forEachIndexed { index, type ->
+                                    HapticDropdownMenuItem(text = { Text(type.name) }, onClick = { typeIndex = index; typeMenu = false })
+                                }
+                            }
+                        }
                         CaptureLinkButton(CaptureLink.TASK, linkedIds.isNotEmpty(), !saving) { keyboard?.hide(); choosingTasks = true }
-                    } else {
-                        HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); choosingTasks = true }) {
-                            Icon(CaptureLink.TASK.icon, null, tint = Ink, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Tasks (${linkedIds.size})", color = Ink)
+                        CaptureLinkButton(CaptureLink.NOTE, linkedNoteIds.isNotEmpty(), !saving && notesFeed.loaded) {
+                            keyboard?.hide()
+                            choosingNotes = true
                         }
                     }
-                    HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
-                        CaptureToolbarIcon(reminderModeIcon(nextMode), "Project reminders", nextReminder != null)
-                    }
-                    Spacer(Modifier.weight(1f))
                     CaptureSaveIcon(!saving, if (saving) "Saving project" else "Save project") {
                         if (name.isBlank()) {
                             nameRequired = true
@@ -232,15 +259,20 @@ internal fun ProjectCaptureSheet(
                         scope.launch {
                             try {
                                 val details = description.trim().ifBlank { null }
-                                if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
+                                val created = if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
                                     startDate = startDate, reminderTimeMillis = reminder,
                                     milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty(),
-                                    priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson)
-                                else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                    startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder,
-                                    reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
-                                    initialLinks.toSet(), selected)
+                                    priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson,
+                                    noteIds = linkedNoteIds)
+                                else {
+                                    vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
+                                        startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder,
+                                        reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
+                                        initialLinks.toSet(), selected, noteBaseline?.toSet() ?: linkedNoteIds, linkedNoteIds)
+                                    null
+                                }
                                 keyboard?.hide()
+                                created?.let { onCreated(it.id) }
                                 dismiss()
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
@@ -274,10 +306,29 @@ internal fun ProjectCaptureSheet(
     }
     if (choosingTasks) CaptureLinkPicker(CaptureLink.TASK, taskChoices, linkedIds.toSet(),
         dismiss = { choosingTasks = false }, title = if (original == null) "Add tasks" else "Project tasks",
-        hint = if (original == null) "Tasks without a project" else "Select unassigned tasks to add them. Uncheck to unlink.") {
+        hint = if (original == null) "Tasks without a project" else "Select unassigned tasks to add them. Uncheck to unlink.",
+        creationViewModel = vm) {
         linkedIds = ArrayList(it)
         choosingTasks = false
     }
+    if (choosingNotes) CaptureLinkPicker(CaptureLink.NOTE, noteChoices, linkedNoteIds,
+        dismiss = { choosingNotes = false }, title = if (original == null) "Add notes" else "Project notes",
+        hint = "Choose notes that aren’t linked to another project.", creationViewModel = vm) {
+        changeNotes(it)
+        choosingNotes = false
+    }
+    if (confirmDiscard) CaptureDiscardDialog("project", { confirmDiscard = false }, dismiss)
+}
+
+@Composable
+internal fun CaptureDiscardDialog(item: String, keepEditing: () -> Unit, discard: () -> Unit) {
+    ThreadAlertDialog(
+        onDismissRequest = keepEditing,
+        title = { Text("Discard draft?") },
+        text = { Text("Your unsaved $item changes will be lost.") },
+        dismissButton = { HapticTextButton(onClick = keepEditing) { Text("Keep editing") } },
+        confirmButton = { HapticTextButton(onClick = discard) { Text("Discard", color = RailRed) } }
+    )
 }
 
 @Composable

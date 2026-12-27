@@ -64,6 +64,8 @@ internal fun LazyListScope.HomeScreen(
     drag: DayTaskDrag,
     railCompletions: Map<String, Float>,
     hasNote: (String) -> Boolean,
+    projectEmoji: (String?) -> String?,
+    noteEmoji: (String) -> String?,
     visit: (String) -> Unit,
     toggle: (Habit) -> Unit,
     complete: (TaskWithRelatedNames) -> Unit,
@@ -335,7 +337,9 @@ internal fun LazyListScope.HomeScreen(
                     focusPaused = !focused || timer.deadline == 0L,
                     nextTask = nextTask.takeIf { railProgress != null },
                     essential = showTodaysEssential && task.id == selectedEssential,
-                    editSchedule = editSchedule
+                    editSchedule = editSchedule,
+                    projectEmoji = projectEmoji(task.projectId),
+                    noteEmoji = noteEmoji(task.id)
                 )
             }, onSave = ::saveSchedule)
         }
@@ -357,6 +361,8 @@ internal fun LazyListScope.HomeScreen(
                     project = { openTaskProject(entry) },
                     notes = { openTaskNotes(task.id) },
                     todayEssential = showTodaysEssential && task.id == selectedEssential,
+                    projectEmoji = projectEmoji(task.projectId),
+                    noteEmoji = noteEmoji(task.id),
                     toggle = { complete(entry) }
                 )
             } else {
