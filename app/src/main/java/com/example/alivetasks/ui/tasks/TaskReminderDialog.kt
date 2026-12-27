@@ -1,9 +1,4 @@
 package com.example.alivetasks.ui.tasks
-import com.example.alivetasks.ui.home.*
-import com.example.alivetasks.ui.notes.*
-import com.example.alivetasks.ui.navigation.*
-import com.example.alivetasks.ui.library.*
-
 import com.example.alivetasks.ui.common.*
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -15,16 +10,25 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.reminder.TaskReminderReceiver
+import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.*
 
 private val modes = linkedMapOf(
@@ -83,25 +87,51 @@ internal fun TaskReminderDialog(
     var expired by remember(target) { mutableStateOf(target <= System.currentTimeMillis()) }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Reminder", color = Ink) },
+        containerColor = Paper,
+        title = { Text(if (saved == null) "Set reminder" else "Edit reminder", color = Ink, fontFamily = ManropeFamily) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LibraryTabs(modes.values.toList(), reminderName(mode)) { name ->
-                    mode = modes.entries.first { it.value == name }.key
-                }
-                if (mode == ReminderManager.MODE_CALL) BodyCaption("A simulated incoming call reads your reminder. Allow full-screen alerts for it to appear while the phone is locked.")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    HapticTextButton(onClick = { datePicker(selected.toLocalDate()) { selected = it.atTime(selected.toLocalTime()) } }) {
-                        Text(shortDate(selected.toLocalDate().toString()), color = Accent)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    modes.forEach { (value, label) ->
+                        val active = mode == value
+                        val color = if (active) ActionLabel else Ink
+                        val select = rememberAppHapticAction { mode = value }
+                        Surface(
+                            Modifier.weight(1f).clip(RoundedCornerShape(HomeControlRadius))
+                                .selectable(active, role = Role.RadioButton, onClick = select),
+                            color = if (active) ActionFill else Tile,
+                            shape = RoundedCornerShape(HomeControlRadius)
+                        ) {
+                            Column(Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(reminderModeIcon(value), null, tint = color, modifier = Modifier.size(20.dp))
+                                Text(label, color = color, fontFamily = ManropeFamily, fontSize = 11.sp)
+                            }
+                        }
                     }
-                    HapticTextButton(onClick = { timePicker = true }) {
-                        Text(selected.toLocalTime().formatThreadTime(use24), color = Accent)
+                }
+                BodyCaption(when (mode) {
+                    ReminderManager.MODE_ALARM -> "Sounds an alarm with options to dismiss or snooze."
+                    ReminderManager.MODE_CALL -> "Reads the reminder aloud when you answer."
+                    else -> "Shows a notification you can open or snooze."
+                })
+                DetailCard {
+                    DetailProperty("Date", shortDate(selected.toLocalDate().toString()),
+                        leadingIcon = ModernIcons.RoundedCalendar) {
+                        datePicker(selected.toLocalDate()) { selected = it.atTime(selected.toLocalTime()) }
+                    }
+                    TasksDivider()
+                    DetailProperty("Time", selected.toLocalTime().formatThreadTime(use24), leadingIcon = ModernIcons.Clock) {
+                        timePicker = true
                     }
                 }
-                if (start != null && task.startTime != null) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        HapticTextButton(onClick = { selected = start }) { Text("At start", color = Ink) }
-                        HapticTextButton(onClick = { selected = start.minusMinutes(10) }) { Text("10 min before", color = Ink) }
+                if (start != null && task.startTime != null && start > now) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FActionButton("At start", Modifier.weight(1f), primary = false) { selected = start }
+                        if (start.minusMinutes(10) > now) {
+                            FActionButton("10 min before", Modifier.weight(1f), primary = false) { selected = start.minusMinutes(10) }
+                        }
                     }
                 }
                 if (expired) Text("Choose a future date and time.", color = RailRed, fontSize = 13.sp)
@@ -114,14 +144,18 @@ internal fun TaskReminderDialog(
                     } else action.data = uri
                     settings.launch(if (action.resolveActivity(context.packageManager) != null) action
                         else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
-                }) { Text(issue.first + " ↗", color = Accent) }
+                }) {
+                    Icon(ModernIcons.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(issue.first, color = Accent)
+                }
             }
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel", color = Muted) } },
         confirmButton = {
             HapticTextButton(enabled = !expired, onClick = {
                 if (target <= System.currentTimeMillis()) expired = true else apply(target, mode)
-            }) { Text("Set reminder", color = if (expired) Muted else Accent) }
+            }) { Text(if (saved == null) "Set reminder" else "Save", color = if (expired) Muted else Accent) }
         }
     )
 }

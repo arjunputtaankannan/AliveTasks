@@ -63,10 +63,10 @@ internal fun ReminderTitle(
 
 @Composable
 private fun RingingReminderIcon(mode: String) {
-    val (icon, label) = when (mode) {
-        ReminderManager.MODE_ALARM -> ModernIcons.AlarmClock to "Alarm set"
-        ReminderManager.MODE_CALL -> ModernIcons.Phone to "Call reminder set"
-        else -> ModernIcons.Bell to "Notification reminder set"
+    val label = when (mode) {
+        ReminderManager.MODE_ALARM -> "Alarm set"
+        ReminderManager.MODE_CALL -> "Call reminder set"
+        else -> "Notification reminder set"
     }
     val transition = rememberInfiniteTransition(label = "Reminder ringing")
     val rotation = transition.animateFloat(
@@ -86,5 +86,11 @@ private fun RingingReminderIcon(mode: String) {
         ),
         label = "Reminder rotation"
     )
-    Icon(icon, label, tint = Muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = rotation.value })
+    Icon(reminderModeIcon(mode), label, tint = Muted, modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = rotation.value })
+}
+
+internal fun reminderModeIcon(mode: String) = when (mode) {
+    ReminderManager.MODE_ALARM -> ModernIcons.AlarmClock
+    ReminderManager.MODE_CALL -> ModernIcons.Phone
+    else -> ModernIcons.Bell
 }

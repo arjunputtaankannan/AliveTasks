@@ -139,7 +139,7 @@ internal fun DetailProperty(
 
 @Composable
 private fun DetailRowArrow(icon: ImageVector = ModernIcons.ArrowOutward) {
-    Icon(icon, null, tint = Muted, modifier = Modifier.size(16.dp))
+    Icon(icon, null, tint = Muted, modifier = Modifier.size(if (icon == ModernIcons.ArrowOutward) 12.dp else 16.dp))
 }
 
 @Composable
