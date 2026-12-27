@@ -22,7 +22,7 @@ import com.example.alivetasks.ui.text.replaceNoteBlockTarget
 
 @Composable
 private fun NoteDetailScreen(
-    entry: NoteWithRelatedNames, tasks: List<TaskWithRelatedNames>, vm: MainViewModel,
+    entry: NoteWithRelatedNames, tasks: List<TaskWithRelatedNames>, projectEmoji: String?, vm: MainViewModel,
     visit: (String) -> Unit, back: () -> Unit, body: String, changeLock: () -> Unit,
     scroll: LazyListState, feedback: SnackbarHostState, editNote: () -> Unit
 ) {
@@ -110,9 +110,9 @@ private fun NoteDetailScreen(
                 Caption("PROJECT")
                 Spacer(Modifier.height(8.dp))
                 DetailCard {
-                    NoteDetailLink(entry.projectName, ModernIcons.RoundedFolder) { visit("Project/${note.projectId}") }
+                    LinkedDetailRow(entry.projectName, ModernIcons.RoundedFolder, projectEmoji) { visit("Project/${note.projectId}") }
                     projectTasks.forEach { linked ->
-                        NoteDetailLink(linked.task.taskName, ModernIcons.RoundedTasks) { visit("Task/${linked.task.id}") }
+                        LinkedDetailRow(linked.task.taskName, ModernIcons.RoundedTasks, linked.task.emoji) { visit("Task/${linked.task.id}") }
                     }
                 }
             }
@@ -123,7 +123,7 @@ private fun NoteDetailScreen(
                         Spacer(Modifier.height(12.dp))
                         Caption(label)
                         entries.forEach { linked ->
-                            DetailProperty("Task", linked.task.taskName) { visit("Task/${linked.task.id}") }
+                            LinkedDetailRow(linked.task.taskName, ModernIcons.RoundedTasks, linked.task.emoji) { visit("Task/${linked.task.id}") }
                         }
                     }
                 }
@@ -152,7 +152,8 @@ internal fun NoteDetailPage(
     val locked = note.note.isEncrypted && access.unlockedId != id
     Column(if (locked) Modifier.fillMaxSize().statusBarsPadding().padding(24.dp) else Modifier.fillMaxSize()) {
         NoteVaultGate(note.note, access, vm, back, hasDraft = memory.draft?.dirty == true) { body, changeLock ->
-            NoteDetailScreen(note, tasks, vm, visit, back, body, changeLock, scroll, feedback) { editing = true }
+            val projectEmoji = projects.firstOrNull { it.project.id == note.note.projectId }?.project?.emoji
+            NoteDetailScreen(note, tasks, projectEmoji, vm, visit, back, body, changeLock, scroll, feedback) { editing = true }
             if (editing) NoteDraftScreen(note.note, body, note.note.projectId, projects, tasks, vm,
                 back = { editing = false }, memory = memory)
         }

@@ -37,10 +37,9 @@ internal fun QuotesScreen(
     initialItemKey: String? = null,
     page: ThreadDestination,
     switchPage: (ThreadDestination) -> Unit,
-    content: LazyListScope.(swiped: String?, onSwipe: (String?) -> Unit, edit: (QuoteEditorRequest) -> Unit) -> Unit
+    content: LazyListScope.(edit: (QuoteEditorRequest) -> Unit) -> Unit
 ) {
     var editor by remember { mutableStateOf<QuoteEditorRequest?>(null) }
-    var swipedRow by remember { mutableStateOf<String?>(null) }
     var quickAddExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = rememberLazyListState()
@@ -71,7 +70,7 @@ internal fun QuotesScreen(
                 }
                 CollectionOverview(title, total, emptyList())
             }
-            content(swipedRow, { swipedRow = it }, { editor = it })
+            content(this) { editor = it }
         }
         if (!quickAddExpanded && editor == null) {
             FloatingViewDock(tabs, page.routeName, scrollState = scroll, choose = selectView)
@@ -90,7 +89,6 @@ internal fun QuotesScreen(
                 if (index >= 0) {
                     query = null
                     quickAddExpanded = false
-                    swipedRow = null
                     scroll.requestScrollToItem(index + 1)
                 }
             },

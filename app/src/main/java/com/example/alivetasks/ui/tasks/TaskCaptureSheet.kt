@@ -222,7 +222,7 @@ internal fun TaskCaptureSheet(
                         }
                     }
                     noteChoices.filter { it.id in noteIds }.forEach { note ->
-                        QuickAddValue(note.label, ModernIcons.RoundedChat, !saving && !multipleNotes, tint = Accent) {
+                        QuickAddValue(note.label, ModernIcons.RoundedNote, !saving && !multipleNotes, tint = Accent) {
                             keyboard?.hide()
                             picker = "note"
                         }

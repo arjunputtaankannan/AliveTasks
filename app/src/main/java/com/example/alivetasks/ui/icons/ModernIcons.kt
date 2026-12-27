@@ -46,6 +46,11 @@ object ModernIcons {
     val ArrowUp by lazy { controlIcon("ArrowUp", "M12 20 V4 M6 10 L12 4 L18 10") }
     val ArrowDown by lazy { controlIcon("ArrowDown", "M12 4 V20 M6 14 L12 20 L18 14") }
     val ChevronDown by lazy { controlIcon("ChevronDown", "M6 9 L12 15 L18 9") }
+    val ChevronUp by lazy { controlIcon("ChevronUp", "M6 15 L12 9 L18 15") }
+    val CompactMore by lazy { controlIcon("CompactMore", silhouette =
+        "M6.4 10.65 A1.35 1.35 0 1 0 6.4 13.35 A1.35 1.35 0 1 0 6.4 10.65 Z " +
+            "M12 10.65 A1.35 1.35 0 1 0 12 13.35 A1.35 1.35 0 1 0 12 10.65 Z " +
+            "M17.6 10.65 A1.35 1.35 0 1 0 17.6 13.35 A1.35 1.35 0 1 0 17.6 10.65 Z") }
     val Collapse by lazy { controlIcon("Collapse", "M7 4 L12 9 L17 4 M7 20 L12 15 L17 20") }
     val SaveView by lazy { controlIcon("SaveView", "M6 3 H17 Q19 3 19 5 V21 L12 17 L5 21 V5 Q5 3 6 3 Z M9 9 H15 M12 6 V12") }
     val Save by lazy { controlIcon("Save", "M5 3 H17 L21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 V5 Q3 3 5 3 Z M7 3 V9 H16 V3 M8 21 V14 H16 V21") }

@@ -164,7 +164,7 @@ internal fun CollectionViewMenu(
                     }
                 }
                 "Priority" -> (listOf(null to "All priorities") +
-                    (if (isTasks) TaskPriorityOptions else listOf("High", "Medium", "Low")).map { it to it })
+                    TaskPriorityOptions.map { it to it })
                     .forEach { (priority, label) ->
                         TaskViewMenuOption(label, selected = priority == filters.taskPriority, icon = ModernIcons.Flag) {
                             filters.taskPriority = priority

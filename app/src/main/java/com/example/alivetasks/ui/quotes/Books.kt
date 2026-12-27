@@ -42,8 +42,8 @@ internal fun BooksPage(
                 quotes.saveBook(null, title, author)
             }
         }
-    ) { swiped, onSwipe, edit ->
-        bookItems(quotes, swiped, onSwipe, edit, delete = { confirmDeleteBook = it })
+    ) { edit ->
+        bookItems(quotes, edit, delete = { confirmDeleteBook = it })
     }
     confirmDeleteBook?.let { book ->
         var deleteBookQuotes by rememberSaveable(book.id) { mutableStateOf(false) }
@@ -96,26 +96,20 @@ internal fun DayQuotes.bookSearchMatches(query: String): List<ThreadSearchMatch>
     searchBooks(query).map { ThreadSearchMatch(it.title, "Book", "Books/${it.id}") }
 
 private fun LazyListScope.bookItems(
-    quotes: DayQuotes, swiped: String?, onSwipe: (String?) -> Unit,
+    quotes: DayQuotes,
     edit: (QuoteEditorRequest) -> Unit, delete: (QuoteBook) -> Unit
 ) {
     if (quotes.books.isEmpty()) item { BodyCaption("No books yet. Add one to get started.") }
     items(quotes.books, key = { it.id }) { book ->
         val editBook = {
-            onSwipe(null)
             edit(QuoteEditorRequest("Edit book", book.title, book.author, books = quotes.books) { title, author, _ ->
                 quotes.saveBook(book.id, title, author)
             })
         }
-        CollectionSwipeRow(
+        QuoteOptionsRow(
             itemType = "book",
-            swiped = swiped == book.id,
-            onSwipe = { revealed -> onSwipe(if (revealed) book.id else null) },
             edit = editBook,
-            delete = {
-                onSwipe(null)
-                delete(book)
-            }
+            delete = { delete(book) }
         ) {
             Column(Modifier.fillMaxWidth().appHapticClickable(onClickLabel = "Edit book", onClick = editBook)) {
                 Text(book.title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1,

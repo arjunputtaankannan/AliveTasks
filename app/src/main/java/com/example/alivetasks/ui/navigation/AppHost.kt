@@ -875,7 +875,9 @@ internal fun AppHost(
             } else if (destination == ThreadDestination.TASK) {
                 TaskDetailPage(
                     item ?: deletedTasks.find { it.task.id == id }, selectedEssential, notes, selectedDay, plan,
-                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost, endFocus = { finishFocus() },
+                    timer, mainViewModel, visit, back, complete, scroll, feedbackHost,
+                    projectEmoji = (projects + archived).firstOrNull { it.project.id == item?.task?.projectId }?.project?.emoji,
+                    endFocus = { finishFocus() },
                     changeNote = { taskId, noteId -> noteToReplace = taskId to noteId }
                 )
             } else if (destination == ThreadDestination.PROJECT || destination == ThreadDestination.NOTE) {

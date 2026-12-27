@@ -16,6 +16,7 @@ import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.Subtask
 import com.example.alivetasks.data.model.SubtaskHelper
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -707,6 +708,10 @@ class MainViewModel @Inject constructor(
         saveTask(onSaved) { appRepository.setDayThreadSchedule(taskId, date, start, end, endDate, repeatRule) }
     }
 
+    fun setTaskReminder(taskId: String, time: Long?, mode: String, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) { appRepository.setTaskReminder(taskId, time, mode) }
+    }
+
     fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) {
         viewModelScope.launch {
             appRepository.rescheduleTask(taskId, newStartDate, newEndDate)
@@ -730,9 +735,10 @@ class MainViewModel @Inject constructor(
 
     // --- Project Actions ---
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
-        startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList()) {
+        startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
+        priority: String = TaskPriority.ShouldDo.label) {
         projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
-            emoji = emoji, reminderTimeMillis = reminderTimeMillis, milestoneNames = milestoneNames)
+            emoji = emoji, reminderTimeMillis = reminderTimeMillis, milestoneNames = milestoneNames, priority = priority)
     }
 
     fun createProject(

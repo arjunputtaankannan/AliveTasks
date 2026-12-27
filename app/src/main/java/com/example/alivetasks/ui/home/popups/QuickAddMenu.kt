@@ -171,7 +171,7 @@ internal fun FloatingQuickAdd(
                                         actions.forEach { action ->
                                             val icon = when (action) {
                                                 Capture.TASK -> ModernIcons.RoundedTasks
-                                                Capture.NOTE -> ModernIcons.RoundedChat
+                                                Capture.NOTE -> ModernIcons.RoundedNote
                                                 Capture.PROJECT -> ModernIcons.RoundedFolder
                                                 Capture.HABIT -> ModernIcons.RoundedRepeat
                                             }
@@ -305,7 +305,7 @@ private fun BoxScope.QuickSearchResults(
             val icon = when (match.kind) {
                 "Task" -> ModernIcons.RoundedTasks
                 "Project" -> ModernIcons.RoundedFolder
-                "Note" -> ModernIcons.RoundedChat
+                "Note" -> ModernIcons.RoundedNote
                 "Quote" -> ModernIcons.RoundedQuote
                 "Book" -> ModernIcons.RoundedBook
                 "Pair", "Vault" -> ModernIcons.RoundedPair

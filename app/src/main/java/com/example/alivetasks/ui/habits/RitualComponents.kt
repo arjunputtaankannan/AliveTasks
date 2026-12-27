@@ -73,7 +73,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
         Spacer(Modifier.weight(1f))
         Text("${checked.size}/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
         ThreadIconCompact(if (expanded) "Collapse daily rituals" else "Expand daily rituals",
-            if (expanded) Icons.Outlined.KeyboardArrowUp else ModernIcons.ChevronDown) { expanded = !expanded }
+            if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown) { expanded = !expanded }
     }
     Spacer(Modifier.height(8.dp))
     if (visible.isNotEmpty()) ThreadGlassPanel(12.dp, horizontalEdgeHighlights = visible.size <= 3) {

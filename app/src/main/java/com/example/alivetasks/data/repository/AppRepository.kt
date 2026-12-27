@@ -337,6 +337,17 @@ class AppRepository @Inject constructor(
         }
     }
 
+    suspend fun setTaskReminder(taskId: String, time: Long?, mode: String) = withContext(Dispatchers.IO) {
+        val updated = database.withTransaction {
+            val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
+            check(task.deletedAt == null && task.status != "Done")
+            task.copy(reminderTimeMillis = time, reminderMode = mode, isMockCall = mode == ReminderManager.MODE_CALL,
+                lastEditedTime = System.currentTimeMillis()).also { taskDao.updateTask(it) }
+        }
+        syncTaskReminder(updated)
+        notifyWidgetsDataChanged()
+    }
+
     internal suspend fun changeTaskStatusWithUndo(taskId: String, isDone: Boolean): TaskCompletionUndo? =
         changeTaskStatus(taskId, if (isDone) "Done" else "In progress")
 

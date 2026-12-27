@@ -33,7 +33,8 @@ internal fun TaskDetailPage(
     entry: TaskWithRelatedNames?, essentialId: String?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, timer: ThreadTimer, vm: MainViewModel,
     visit: (String) -> Unit, back: () -> Unit, complete: (TaskWithRelatedNames) -> Unit,
-    scroll: LazyListState, feedbackHost: SnackbarHostState, endFocus: () -> Unit, changeNote: (String, String) -> Unit
+    scroll: LazyListState, feedbackHost: SnackbarHostState, projectEmoji: String?,
+    endFocus: () -> Unit, changeNote: (String, String) -> Unit
 ) {
     val taskId = entry?.task?.id
     val linked = remember(notes.notes, taskId) {
@@ -48,7 +49,7 @@ internal fun TaskDetailPage(
         }
     }) {
         item {
-            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked, timer) { complete(entry) }
+            if (entry != null) TaskDetailScreen(entry, essentialId, notes, today, plan, vm, visit, linked, timer, projectEmoji) { complete(entry) }
             else BodyCaption("Task unavailable")
         }
     }
@@ -107,7 +108,7 @@ private fun TaskDetailHeader(
 private fun TaskDetailScreen(
     item: TaskWithRelatedNames, essentialId: String?, notes: NotesFeedState,
     today: LocalDate, plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, linked: List<NoteWithRelatedNames>,
-    timer: ThreadTimer, complete: () -> Unit
+    timer: ThreadTimer, projectEmoji: String?, complete: () -> Unit
 ) {
     val task = item.task
     val isEssential = essentialId == task.id
@@ -171,9 +172,17 @@ private fun TaskDetailScreen(
         }
         "$mode · ${taskDetailTimestamp(timestamp, use24HourTime)}"
     }
+    var pickingReminder by remember(task.id) { mutableStateOf(false) }
+    if (pickingReminder && canSchedule) {
+        TaskReminderDialog(task, task.reminderTimeMillis, task.reminderMode, dismiss = { pickingReminder = false }) { at, mode ->
+            pickingReminder = false
+            vm.setTaskReminder(task.id, at, mode) { saved ->
+                feedback(if (saved) "Reminder saved" else "Couldn’t save reminder")
+            }
+        }
+    }
     val facts = listOfNotNull(
         RecurrenceHelper.getShortLabel(task.recurrenceRule)?.let { "Repeats" to RecurrenceHelper.getLabel(task.recurrenceRule) },
-        reminder?.let { "Reminder" to it },
         task.completedAt?.takeIf { task.status == "Done" }?.let { "Completed at" to taskDetailTimestamp(it, use24HourTime) },
         "Created" to taskDetailTimestamp(task.createdTime, use24HourTime),
         "Last modified" to taskDetailTimestamp(task.lastEditedTime, use24HourTime)
@@ -185,12 +194,26 @@ private fun TaskDetailScreen(
                     feedback(if (it) "Schedule updated" else "Couldn’t update schedule")
                 }
             }
+            if (canSchedule || reminder != null) {
+                TasksDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        DetailProperty("Reminder", reminder ?: "Set reminder", canSchedule) { pickingReminder = true }
+                    }
+                    if (canSchedule && reminder != null) HapticIconButton(onClick = {
+                        vm.setTaskReminder(task.id, null, task.reminderMode) { saved ->
+                            feedback(if (saved) "Reminder removed" else "Couldn’t remove reminder")
+                        }
+                    }) { Icon(ModernIcons.Close, "Clear reminder", tint = Muted) }
+                }
+            }
             TasksDivider()
             DetailProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",
                 enabled = canEstimate) { editingEstimate = true }
             if (canSchedule || task.projectId != null) {
                 TasksDivider()
-                DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
+                LinkedDetailRow(item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
+                    ModernIcons.RoundedFolder, projectEmoji,
                     enabled = !archived || item.projectName != null) {
                     visit(if (task.projectId != null) "Project/${task.projectId}" else "Assign project/${task.id}")
                 }
@@ -199,22 +222,21 @@ private fun TaskDetailScreen(
     }
     if (canSchedule || linked.isNotEmpty()) {
         Spacer(Modifier.height(16.dp))
-        Caption("NOTES")
-        Spacer(Modifier.height(8.dp))
         ThreadGlassPanel(16.dp) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 if (linked.isEmpty()) {
-                    DetailProperty("Note", when {
+                    LinkedDetailRow(when {
                         !notes.loaded -> "Loading…"
                         archived -> "None"
                         else -> "Add a note"
-                    }, enabled = !archived && notes.loaded, action = openNote)
+                    }, ModernIcons.RoundedNote, enabled = !archived && notes.loaded, open = openNote)
                 }
                 linked.forEachIndexed { index, entry ->
                     val note = entry.note
                     if (index > 0) TasksDivider()
-                    DetailProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
-                        preview = if (note.isEncrypted) null else notes.previews[note.id]) { visit("Note/${note.id}") }
+                    LinkedDetailRow(if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
+                        if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
+                        note.emoji.takeUnless { note.isEncrypted }) { visit("Note/${note.id}") }
                 }
             }
         }
@@ -266,7 +288,7 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
         Caption("SUBTASKS", Modifier.weight(1f))
         Caption("${task.completedSubtasksCount} of ${task.totalSubtasksCount}")
         HapticIconButton(onClick = { expanded = !expanded }) {
-            Icon(if (expanded) ModernIcons.Collapse else ModernIcons.ChevronDown,
+            Icon(if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
                 if (expanded) "Collapse subtasks" else "Expand subtasks", tint = Muted)
         }
     }

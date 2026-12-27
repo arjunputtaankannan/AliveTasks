@@ -346,6 +346,7 @@ internal fun TrailTaskEntry(
                     fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
             }
             titleTrailing()
+            if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
             focusAction()
             completionAction()
         }

@@ -1,5 +1,6 @@
 package com.example.alivetasks.ui.settings
-import com.example.alivetasks.ui.projects.ProjectTypesSettings
+import com.example.alivetasks.ui.projects.ProjectTypesPage
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
@@ -50,6 +51,11 @@ import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
 internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modifier: Modifier = Modifier) {
+    var showProjectTypes by rememberSaveable { mutableStateOf(false) }
+    if (showProjectTypes) {
+        ProjectTypesPage(onBack = { showProjectTypes = false })
+        return
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
     var wallpaperError by remember { mutableStateOf(false) }
@@ -191,7 +197,9 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             }
         }
         item(key = "Project types") {
-            SettingsGroup("Project types", ModernIcons.RoundedFolder) { ProjectTypesSettings() }
+            SettingsGroup("Projects", ModernIcons.RoundedFolder) {
+                DetailProperty("Project types", "Milestone templates") { showProjectTypes = true }
+            }
         }
         item(key = "Workspace") {
             SettingsGroup("Workspace", ModernIcons.RoundedFolder) {

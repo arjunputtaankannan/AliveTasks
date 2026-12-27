@@ -201,7 +201,7 @@ class ProjectRepository @Inject constructor(
             val now = System.currentTimeMillis()
             projectDao.updateProject(current.copy(name = project.name, description = project.description,
                 emoji = project.emoji, startDate = project.startDate, endDate = project.endDate,
-                reminderTimeMillis = project.reminderTimeMillis, lastEditedTime = now))
+                reminderTimeMillis = project.reminderTimeMillis, priority = project.priority, lastEditedTime = now))
             // Only touch links the user changed. Never take a task from another project.
             for (id in add + remove) {
                 val task = checkNotNull(taskDao.getTaskByIdDirect(id))

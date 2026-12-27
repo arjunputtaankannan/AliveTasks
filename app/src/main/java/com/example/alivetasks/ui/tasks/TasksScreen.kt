@@ -210,7 +210,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
     if (!selection.active) {
         TrailTaskEntry(
             task = task,
-            open = { if (selectionName != "Done") open() },
+            open = open,
             toggle = complete,
             priority = {
                 if (isDone || selectionName in setOf("Done", "Archived")) {
@@ -257,7 +257,6 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 } else if (selectionName == "Done") TaskCheckboxMark(true)
                 else TaskCompletionCheckbox(task, onToggle = complete)
             },
-            titleEnabled = selectionName != "Done",
             rowBottomPadding = if (selectionName in setOf("Due", "Inbox")) {
                 0.dp
             } else null,
@@ -307,6 +306,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                         fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
                 }
                 if (selection.active) TaskCheckboxMark(task.id in selection.ids)
+                if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
             }
             if (selectionName == "Inbox" && queueStatus != null) Caption(queueStatus)
             if (focusedMinutes != null) Caption("${focusedMinutes}m focused")

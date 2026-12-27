@@ -6,6 +6,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,10 +37,11 @@ internal fun LazyListScope.ProjectsScreen(
     val selection = state.selection
     val visit = state.visit
     val collapseTaskGroupsByDefault = state.collapseTaskGroupsByDefault
+    val selectedPriority = filters.taskPriority?.let(::taskPriorityText)
     val matches = projects.filter { entry ->
         (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
             filters.matchesDate(entry.project.startDate ?: entry.project.endDate, entry.project.endDate) &&
-            (filters.taskPriority == null || entry.project.priority.equals(filters.taskPriority, ignoreCase = true))
+            (selectedPriority == null || taskPriorityText(entry.project.priority.orEmpty()) == selectedPriority)
     }
 
     val filterLabels = buildList {
@@ -79,7 +83,7 @@ internal fun LazyListScope.ProjectsScreen(
     val groups = when (filters.taskGroup) {
         TaskGroup.Date -> sorted.groupBy { it.project.endDate.orEmpty() }.toSortedMap(compareBy<String> { it.isBlank() }.thenBy { it })
             .map { (date, entries) -> CollectionSection(date, date.takeIf(String::isNotBlank)?.let(::shortDate) ?: "No target date", entries) }
-        TaskGroup.Priority -> sorted.groupBy { it.project.priority.orEmpty().lowercase() }.entries.sortedBy { priorityGroupRank(it.key) }
+        TaskGroup.Priority -> sorted.groupBy { taskPriorityText(it.project.priority.orEmpty()) }.entries.sortedBy { priorityGroupRank(it.key) }
             .map { (priority, entries) -> CollectionSection(priority, priority.replaceFirstChar { it.titlecase() }.ifEmpty { "No priority" }, entries) }
         TaskGroup.Status -> sorted.groupBy { it.collectionStatus() }.toSortedMap()
             .map { (status, entries) -> CollectionSection(status, status, entries) }
@@ -117,14 +121,13 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val tint = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
     val context = listOfNotNull(
         entry.collectionStatus(),
-        project.priority?.trim()?.takeIf(String::isNotEmpty)?.lowercase()
-            ?.replaceFirstChar { it.titlecase() }?.let { "$it priority" }
+        project.priority?.trim()?.takeIf(String::isNotEmpty)?.let(::taskPriorityText)
     ).joinToString(" · ")
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
     CollectionEntryRow(project.id, selection, context, project.name, project.emoji, "Open project",
         { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.RoundedFolder,
         trailing = {
-            DetailOptionsMenu("Project options") { dismiss ->
+            DetailOptionsMenu("Project options", compact = true) { dismiss ->
                 if (!archived) {
                     TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
                     TaskViewMenuOption("Add task", icon = ModernIcons.RoundedTasks) { dismiss(); visit("Create project task/${project.id}") }
@@ -138,7 +141,10 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
             }
         }) {
         val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
-        BodyCaption(progressLabel)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BodyCaption(progressLabel)
+            if (project.reminderTimeMillis != null && !archived) ReminderIndicator()
+        }
         if (milestones.isNotEmpty()) {
             val completed = milestones.count { it.completedAt != null }
             val next = milestones.firstOrNull { it.completedAt == null }?.title

@@ -35,7 +35,7 @@ internal enum class CaptureLink(val label: String, val plural: String, val icon:
     TASK("task", "tasks", ModernIcons.RoundedTasks),
     PROJECT("project", "projects", ModernIcons.RoundedFolder),
     BOOK("book", "books", ModernIcons.RoundedBook),
-    NOTE("note", "notes", ModernIcons.RoundedChat)
+    NOTE("note", "notes", ModernIcons.RoundedNote)
 }
 
 internal data class CaptureChoice(val id: String, val label: String, val context: String? = null)

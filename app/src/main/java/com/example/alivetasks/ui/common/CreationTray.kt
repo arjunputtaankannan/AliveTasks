@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.ui.tasks.ListScheduleButton
 import com.example.alivetasks.ui.tasks.TaskReminderDialog
 import com.example.alivetasks.ui.projects.loadProjectTypes
@@ -90,6 +91,8 @@ internal fun ProjectCaptureSheet(
     var date by rememberSaveable { mutableStateOf(original?.endDate) }
     var startDate by rememberSaveable { mutableStateOf(original?.startDate) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
+    var priority by rememberSaveable { mutableStateOf(TaskPriority.from(original?.priority ?: TaskPriority.ShouldDo.label).label) }
+    var priorityMenu by remember { mutableStateOf(false) }
     var pickingReminder by remember { mutableStateOf(false) }
     var typeMenu by remember { mutableStateOf(false) }
     var typeIndex by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -164,6 +167,19 @@ internal fun ProjectCaptureSheet(
                         },
                         enabled = !saving
                     )
+                    Box {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(ModernIcons.Flag, null, tint = taskPriorityColor(priority), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            DetailProperty("Priority", priority, enabled = !saving) {
+                                keyboard?.hide()
+                                priorityMenu = true
+                            }
+                        }
+                        ThreadDropdownMenu(priorityMenu, { priorityMenu = false }) {
+                            PriorityOptions(priority) { priority = it; priorityMenu = false }
+                        }
+                    }
                     if (saveError) Text("Couldn’t save the project. Check your task selection and try again.", color = RailRed)
                 }
                 HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
@@ -208,9 +224,9 @@ internal fun ProjectCaptureSheet(
                                 val details = description.trim().ifBlank { null }
                                 if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
                                     startDate = startDate, reminderTimeMillis = reminder,
-                                    milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty())
+                                    milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty(), priority = priority)
                                 else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                    startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder),
+                                    startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder, priority = priority),
                                     initialLinks.toSet(), selected)
                                 keyboard?.hide()
                                 dismiss()

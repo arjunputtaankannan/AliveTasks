@@ -37,8 +37,8 @@ internal fun QuotesPage(
                 if (bookId == null) quotes.add(text, source) else quotes.saveLine(bookId, null, text)
             }
         }
-    ) { swiped, onSwipe, edit ->
-        quoteItems(quotes, all, swiped, onSwipe, edit)
+    ) { edit ->
+        quoteItems(quotes, all, edit)
     }
 }
 
@@ -58,12 +58,12 @@ internal fun DayQuotes.quoteSearchMatches(query: String): List<ThreadSearchMatch
     managedQuotes().searchQuotes(query).map { ThreadSearchMatch(it.quote.text, "Quote", "Quotes/${it.key}") }
 
 private fun LazyListScope.quoteItems(
-    quotes: DayQuotes, all: List<ManagedQuote>, swiped: String?, onSwipe: (String?) -> Unit, edit: (QuoteEditorRequest) -> Unit
+    quotes: DayQuotes, all: List<ManagedQuote>, edit: (QuoteEditorRequest) -> Unit
 ) {
     if (all.isEmpty()) item { BodyCaption("No quotes yet. Add one to get started.") }
     items(all, key = { it.key }) { item ->
         val editQuote: () -> Unit = {
-            onSwipe(null)
+
             val bookId = item.bookId
             val lineId = item.lineId
             if (bookId != null && lineId != null) {
@@ -82,11 +82,9 @@ private fun LazyListScope.quoteItems(
                 }
             })
         }
-        CollectionSwipeRow("quote", swiped == item.key,
-            onSwipe = { onSwipe(if (it) item.key else null) },
+        QuoteOptionsRow("quote",
             edit = editQuote,
             delete = {
-                onSwipe(null)
                 val bookId = item.bookId
                 val lineId = item.lineId
                 if (bookId != null && lineId != null) quotes.removeLine(bookId, lineId) else quotes.remove(item.quote.id)

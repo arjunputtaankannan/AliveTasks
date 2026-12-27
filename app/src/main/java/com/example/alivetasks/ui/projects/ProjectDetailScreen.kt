@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
@@ -37,6 +38,19 @@ internal fun ProjectDetailScreen(
     val project = entry.project
     val archived = project.archivedAt != null
     var editing by rememberSaveable(project.id) { mutableStateOf(false) }
+    var editingReminder by rememberSaveable(project.id) { mutableStateOf(false) }
+    if (editingReminder && !archived) {
+        TaskReminderDialog(
+            task = Task(id = project.id, taskName = project.name, dueStartDate = project.startDate ?: project.endDate),
+            saved = project.reminderTimeMillis,
+            initialMode = ReminderManager.MODE_NOTIFICATION,
+            dismiss = { editingReminder = false },
+            notificationOnly = true
+        ) { time, _ ->
+            vm.updateProject(project.copy(reminderTimeMillis = time))
+            editingReminder = false
+        }
+    }
     var showOpen by rememberSaveable(project.id) { mutableStateOf(true) }
     var showDone by rememberSaveable(project.id) { mutableStateOf(false) }
     var showNotes by rememberSaveable(project.id) { mutableStateOf(true) }
@@ -65,6 +79,12 @@ internal fun ProjectDetailScreen(
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Project options") { dismiss ->
                 if (!archived) TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
+                if (!archived && project.reminderTimeMillis != null) {
+                    TaskViewMenuOption("Remove reminder", icon = ModernIcons.Bell) {
+                        dismiss()
+                        vm.updateProject(project.copy(reminderTimeMillis = null))
+                    }
+                }
                 TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
                     icon = if (archived) ModernIcons.Restore else ModernIcons.Archive) { dismiss(); toggleArchive() }
             }
@@ -86,6 +106,7 @@ internal fun ProjectDetailScreen(
                     Caption(if (archived) "ARCHIVED PROJECT" else "PROJECT")
                 }
                 ItemIconTitle(project.emoji) { DayThreadHeading(project.name) }
+                project.priority?.let { PriorityText(taskPriorityText(it)) }
                 project.description?.takeIf(String::isNotBlank)?.let {
                     Text(it, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
@@ -103,7 +124,7 @@ internal fun ProjectDetailScreen(
                 }
                 if (!archived || project.reminderTimeMillis != null) {
                     DetailProperty("Reminder", project.reminderTimeMillis?.let { taskDetailTimestamp(it, LocalUse24HourTime.current) }
-                        ?: "Set reminder", !archived) { editing = true }
+                        ?: "Set reminder", !archived) { editingReminder = true }
                 }
             }
         }
@@ -155,8 +176,9 @@ internal fun ProjectDetailScreen(
                     if (entries.isNotEmpty()) {
                         item { Caption(label) }
                         items(entries, key = { "note-${it.note.id}" }) { linked ->
-                            NoteDetailLink(if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
-                                CaptureLink.NOTE.icon) { visit("Note/${linked.note.id}") }
+                            LinkedDetailRow(if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
+                                if (linked.note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
+                                linked.note.emoji.takeUnless { linked.note.isEncrypted }) { visit("Note/${linked.note.id}") }
                         }
                     }
                 }
@@ -203,8 +225,11 @@ private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (St
                 }
                 Caption(task.scheduleDateTimeLabel(LocalUse24HourTime.current) ?: "Unscheduled")
             }
-            Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
-                fontSize = 18.sp, lineHeight = 24.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(task.taskName, Modifier.weight(1f, fill = false), color = if (done) Muted else Ink,
+                    fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp)
+                if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
+            }
             val details = buildList {
                 plan.forTask(task).estimateFor(task)?.let { add("$it min") }
                 if (noteCount > 0) add(if (noteCount == 1) "1 note" else "$noteCount notes")

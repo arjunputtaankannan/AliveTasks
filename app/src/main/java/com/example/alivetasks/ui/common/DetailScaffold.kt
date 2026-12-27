@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.common
+import com.example.alivetasks.ui.icons.ModernIcons
+import androidx.compose.ui.graphics.vector.ImageVector
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -47,19 +49,51 @@ internal fun FActionButton(label: String, modifier: Modifier = Modifier, primary
 
 @Composable
 internal fun DetailOptionsMenu(
-    label: String, enabled: Boolean = true, options: @Composable (dismiss: () -> Unit) -> Unit
+    label: String, enabled: Boolean = true, compact: Boolean = false,
+    options: @Composable (dismiss: () -> Unit) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(enabled = enabled, role = Role.Button, onClickLabel = label) { expanded = true },
             contentAlignment = Alignment.Center) {
-            Text("•••", color = Muted, fontSize = 18.sp)
+            if (compact) {
+                Icon(ModernIcons.CompactMore, null, tint = Muted, modifier = Modifier.size(22.dp))
+            } else {
+                Text("•••", color = Muted, fontSize = 18.sp)
+            }
         }
         ThreadDropdownMenu(expanded, { expanded = false }, containerColor = Paper, radius = 16.dp) {
             options { expanded = false }
         }
     }
+}
+
+@Composable
+internal fun LinkedDetailRow(
+    title: String, icon: ImageVector, emoji: String? = null, enabled: Boolean = true, open: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(enabled = enabled, role = Role.Button, onClick = open),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (emoji.isNullOrBlank()) Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
+        ItemIconTitle(emoji, Modifier.weight(1f)) {
+            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+        }
+        if (enabled) Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+internal fun ReminderIndicator(mode: String = "NOTIFICATION") {
+    val (icon, label) = when (mode) {
+        "ALARM" -> ModernIcons.Clock to "Alarm set"
+        "CALL" -> ModernIcons.Phone to "Call reminder set"
+        else -> ModernIcons.Bell to "Reminder set"
+    }
+    Icon(icon, label, tint = Muted, modifier = Modifier.size(16.dp))
 }
 
 @Composable
