@@ -7,6 +7,12 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.util.parseLocalDateOrNull
+import java.time.LocalDate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -27,15 +33,16 @@ import com.example.alivetasks.data.model.CollectionBatchAction.*
 internal fun ProjectDetailScreen(
     entry: ProjectWithStats, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
     plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit,
-    scroll: LazyListState, feedback: SnackbarHostState
+    scroll: LazyListState, feedback: SnackbarHostState, complete: (TaskWithRelatedNames) -> Unit
 ) {
     val project = entry.project
     val archived = project.archivedAt != null
+    val pickRange = LocalDateRangePicker.current
     var editing by rememberSaveable(project.id) { mutableStateOf(false) }
     var showOpen by rememberSaveable(project.id) { mutableStateOf(true) }
     var showDone by rememberSaveable(project.id) { mutableStateOf(false) }
     var showNotes by rememberSaveable(project.id) { mutableStateOf(true) }
-    var showMilestones by rememberSaveable(project.id) { mutableStateOf(true) }
+    var milestoneName by rememberSaveable(project.id) { mutableStateOf<String?>(null) }
     val milestones by vm.projectMilestones.collectAsStateWithLifecycle()
     val steps = remember(milestones, project.id) {
         milestones.filter { it.projectId == project.id }.sortedBy { it.position }
@@ -47,6 +54,10 @@ internal fun ProjectDetailScreen(
             .partition { it.task.status == "Done" }
     }
     val projectNotes = remember(notes, project.id) { notes.filter { it.note.projectId == project.id } }
+    val taskNotes = remember(notes, open, done, project.id) {
+        val taskIds = (open + done).mapTo(mutableSetOf()) { it.task.id }
+        notes.filter { it.note.projectId != project.id && it.note.links().any(taskIds::contains) }
+    }
     val noteCounts = remember(notes) { notes.flatMap { it.note.links() }.groupingBy { it }.eachCount() }
     fun toggleArchive() {
         vm.updateProject(project.copy(archivedAt = if (archived) null else System.currentTimeMillis()))
@@ -62,7 +73,8 @@ internal fun ProjectDetailScreen(
         if (archived) DetailEditAction("Restore project", ::toggleArchive)
         else {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FActionButton("+ Note", Modifier.weight(1f), primary = false) { visit("Create project note/${project.id}") }
+                FActionButton("Add task", Modifier.weight(1f), primary = false) { visit("Create project task/${project.id}") }
+                FActionButton("Add note", Modifier.weight(1f), primary = false) { visit("Create project note/${project.id}") }
             }
             DetailEditAction("Edit project") { editing = true }
         }
@@ -71,7 +83,6 @@ internal fun ProjectDetailScreen(
             DetailCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Caption(if (archived) "ARCHIVED PROJECT" else "PROJECT")
-                    project.endDate?.let { Caption("DUE ${shortDate(it).uppercase()}") }
                 }
                 ItemIconTitle(project.emoji) { DayThreadHeading(project.name) }
                 project.description?.takeIf(String::isNotBlank)?.let {
@@ -79,8 +90,14 @@ internal fun ProjectDetailScreen(
                 }
                 BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
                 if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
-                if (!archived) FActionButton("Add task", Modifier.fillMaxWidth()) {
-                    visit("Create project task/${project.id}")
+                DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
+                    .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" }, enabled = !archived) {
+                    pickRange(
+                        (project.startDate ?: project.endDate).parseLocalDateOrNull() ?: LocalDate.now(),
+                        project.endDate.parseLocalDateOrNull(), emptySet()
+                    ) { start, end ->
+                        vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString()))
+                    }
                 }
             }
         }
@@ -91,31 +108,53 @@ internal fun ProjectDetailScreen(
         if (open.isNotEmpty()) {
             item { TaskGroupHeader("Open", open.size, showOpen) { showOpen = !showOpen } }
             if (showOpen) items(open, key = { "open-${it.task.id}" }) {
-                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit)
+                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit, !archived) { complete(it) }
             }
         }
         if (done.isNotEmpty()) {
             item { TaskGroupHeader("Done", done.size, showDone) { showDone = !showDone } }
             if (showDone) items(done, key = { "done-${it.task.id}" }) {
-                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit)
+                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit, !archived) { complete(it) }
             }
         }
-        if (steps.isNotEmpty()) {
-            item { TaskGroupHeader("Milestones", steps.size, showMilestones) { showMilestones = !showMilestones } }
-            if (showMilestones) items(steps) { milestone ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TaskCheckboxMark(milestone.completedAt != null)
-                    Text(milestone.title, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
-                    milestone.plannedAt?.let { Caption(shortDate(it)) }
+        if (steps.isNotEmpty() || !archived) item {
+            Spacer(Modifier.height(12.dp))
+            Caption("MILESTONES · ${steps.count { it.completedAt != null }} OF ${steps.size}")
+            if (steps.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                steps.forEachIndexed { index, step ->
+                    Column(Modifier.width(112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val line = Muted.copy(alpha = .35f)
+                            val transparent = androidx.compose.ui.graphics.Color.Transparent
+                            Box(Modifier.weight(1f).height(2.dp).background(if (index == 0) transparent else line))
+                            HapticIconButton(enabled = !archived, onClick = {
+                                vm.toggleProjectMilestone(step.id, step.completedAt == null)
+                            }) {
+                                Icon(if (step.completedAt != null) ModernIcons.DoneStatusFilled else ModernIcons.OpenStatus,
+                                    if (step.completedAt == null) "Complete ${step.title}" else "Reopen ${step.title}", tint = Ink)
+                            }
+                            Box(Modifier.weight(1f).height(2.dp).background(if (index == steps.lastIndex) transparent else line))
+                        }
+                        Text(step.title, color = Ink, fontFamily = ManropeFamily, maxLines = 2,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                        step.plannedAt?.let { Caption(shortDate(it)) }
+                    }
                 }
             }
+            if (!archived) Command("Add milestone") { milestoneName = "" }
         }
-        if (projectNotes.isNotEmpty()) {
-            item { TaskGroupHeader("Notes", projectNotes.size, showNotes) { showNotes = !showNotes } }
-            if (showNotes) items(projectNotes, key = { "note-${it.note.id}" }) { linked ->
-                NoteDetailLink(if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
-                    CaptureLink.NOTE.icon) { visit("Note/${linked.note.id}") }
+        if (projectNotes.isNotEmpty() || taskNotes.isNotEmpty()) {
+            item { TaskGroupHeader("Notes", projectNotes.size + taskNotes.size, showNotes) { showNotes = !showNotes } }
+            if (showNotes) {
+                listOf("PROJECT NOTES" to projectNotes, "TASK NOTES" to taskNotes).forEach { (label, entries) ->
+                    if (entries.isNotEmpty()) {
+                        item { Caption(label) }
+                        items(entries, key = { "note-${it.note.id}" }) { linked ->
+                            NoteDetailLink(if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
+                                CaptureLink.NOTE.icon) { visit("Note/${linked.note.id}") }
+                        }
+                    }
+                }
             }
         }
         item {
@@ -128,27 +167,47 @@ internal fun ProjectDetailScreen(
         }
     }
     if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project)
+    milestoneName?.let { name ->
+        ThreadAlertDialog(
+            onDismissRequest = { milestoneName = null },
+            title = { Text("Add milestone") },
+            text = { OutlinedTextField(name, { milestoneName = it }, singleLine = true,
+                label = { Text("Milestone name") }, shape = RoundedCornerShape(HomeControlRadius)) },
+            dismissButton = { HapticTextButton(onClick = { milestoneName = null }) { Text("Cancel") } },
+            confirmButton = {
+                HapticTextButton(enabled = name.isNotBlank(), onClick = {
+                    vm.saveProjectMilestone(ProjectMilestone(projectId = project.id, title = name.trim(),
+                        position = (steps.maxOfOrNull { it.position } ?: -1) + 1))
+                    milestoneName = null
+                }) { Text("Add") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (String) -> Unit) {
+private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (String) -> Unit, canComplete: Boolean, complete: () -> Unit) {
     val done = task.status == "Done"
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable { visit("Task/${task.id}") }.padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (done) Caption("DONE" + (task.completedAt?.let { " · ${shortTimestamp(it)}" } ?: ""))
-            else PriorityText(task.priority)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    if (done) Caption("DONE") else PriorityText(task.priority)
+                }
+                Caption(task.scheduleDateTimeLabel(LocalUse24HourTime.current) ?: "Unscheduled")
+            }
             Text(task.taskName, color = if (done) Muted else Ink, fontFamily = ManropeFamily,
                 fontSize = 18.sp, lineHeight = 24.sp)
             val details = buildList {
-                add(task.scheduleDateTimeLabel(LocalUse24HourTime.current) ?: "Unscheduled")
                 plan.forTask(task).estimateFor(task)?.let { add("$it min") }
                 if (noteCount > 0) add(if (noteCount == 1) "1 note" else "$noteCount notes")
             }
-            BodyCaption(details.joinToString(" · "))
+            if (details.isNotEmpty()) BodyCaption(details.joinToString(" · "))
         }
-        if (done) CompletionTick(Muted) else TaskFocusButton(true) { visit("Energy/${task.id}") }
+        if (!done && canComplete) TaskFocusButton(true) { visit("Energy/${task.id}") }
+        if (canComplete) TaskCompletionCheckbox(task, onToggle = complete) else TaskCheckboxMark(done)
     }
     TasksDivider()
 }

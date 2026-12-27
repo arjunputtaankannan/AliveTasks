@@ -82,6 +82,7 @@ internal fun ProjectCaptureSheet(
         }
     }
     var date by rememberSaveable { mutableStateOf(original?.endDate) }
+    var startDate by rememberSaveable { mutableStateOf(original?.startDate) }
     val initialLinks = rememberSaveable(original?.id) {
         ArrayList(tasks.filter { original != null && it.task.projectId == original.id && it.task.deletedAt == null }
             .map { it.task.id })
@@ -99,7 +100,7 @@ internal fun ProjectCaptureSheet(
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, { if (!saving) dismiss() }) {
         ThemedDatePickerHost {
-            val pickDate = LocalThemedDatePicker.current
+            val pickDate = LocalDateRangePicker.current
             Column {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -109,7 +110,9 @@ internal fun ProjectCaptureSheet(
                         BodyCaption("Description")
                         TrayInput(descriptionField, "Description", "Add details", detailsFocus, !saving, isTitle = false)
                     }
-                    date?.let { Caption("Target · ${shortDate(it)}") }
+                    listOfNotNull(startDate, date).distinct().takeIf { it.isNotEmpty() }?.let { dates ->
+                        Caption(dates.joinToString(" – ", transform = ::shortDate))
+                    }
                     CaptureLinkedItems(
                         CaptureLinkedGroup(CaptureLink.TASK, taskChoices, linkedIds.toSet()) {
                             keyboard?.hide()
@@ -129,7 +132,10 @@ internal fun ProjectCaptureSheet(
                     }
                     HapticIconButton(enabled = !saving, onClick = {
                         keyboard?.hide()
-                        pickDate(date?.let(LocalDate::parse) ?: LocalDate.now()) { date = it.toString() }
+                        pickDate((startDate ?: date)?.let(LocalDate::parse) ?: LocalDate.now(), date?.let(LocalDate::parse), emptySet()) { from, through ->
+                            startDate = from.toString()
+                            date = through.toString()
+                        }
                     }) {
                         Icon(ModernIcons.RoundedCalendar, "Project target date", tint = if (date == null) Muted else Accent)
                     }
@@ -142,7 +148,7 @@ internal fun ProjectCaptureSheet(
                             Text("Tasks (${linkedIds.size})", color = Ink)
                         }
                     }
-                    if (date != null) HapticTextButton(enabled = !saving, onClick = { date = null }) { Text("Clear date", color = Muted) }
+                    if (date != null || startDate != null) HapticTextButton(enabled = !saving, onClick = { date = null; startDate = null }) { Text("Clear date", color = Muted) }
                     Spacer(Modifier.weight(1f))
                     CaptureSave(name.isNotBlank() && !saving, if (saving) "Saving…" else "Save") {
                         val selected = linkedIds.toSet()
@@ -151,9 +157,9 @@ internal fun ProjectCaptureSheet(
                         scope.launch {
                             try {
                                 val details = description.trim().ifBlank { null }
-                                if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji)
+                                if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji, startDate = startDate)
                                 else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                    endDate = date, emoji = emoji), initialLinks.toSet(), selected)
+                                    startDate = startDate, endDate = date, emoji = emoji), initialLinks.toSet(), selected)
                                 keyboard?.hide()
                                 dismiss()
                             } catch (cancelled: CancellationException) {

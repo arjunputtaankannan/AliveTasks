@@ -44,7 +44,7 @@ internal fun TaskDetailPage(
         else TaskDetailHeader(entry.task, linked, vm, visit, back) { noteId -> changeNote(entry.task.id, noteId) }
     }, footer = {
         if (entry != null) {
-            TaskActions(entry.task, timer, vm, visit, endFocus)
+            TaskActions(entry.task, timer, vm, visit, endFocus) { complete(entry) }
         }
     }) {
         item {
@@ -65,6 +65,7 @@ private fun TaskDetailHeader(
     var duplicating by remember(task.id) { mutableStateOf(false) }
     LibraryBack("← BACK", back) {
         if (!archived) DetailOptionsMenu("Task options") { dismiss ->
+            if (task.status == "Done") TaskViewMenuOption("Edit task") { dismiss(); visit("Edit task/${task.id}") }
             if (task.projectId != null) TaskViewMenuOption("Change project", icon = ModernIcons.RoundedFolder) {
                 dismiss()
                 visit("Assign project/${task.id}")
@@ -249,6 +250,7 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
     val canEdit = task.deletedAt == null && task.status != "Done"
     if (!canEdit && task.subtasks.isEmpty()) return
     val use24 = LocalUse24HourTime.current
+    var adding by remember(task.id) { mutableStateOf(false) }
     var draft by remember(task.id) { mutableStateOf<String?>(null) }
     var editingId by remember(task.id) { mutableStateOf<String?>(null) }
     var saving by remember(task.id) { mutableStateOf(false) }
@@ -273,7 +275,13 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
     }
     if (canEdit) {
         Spacer(Modifier.height(8.dp))
-        Command("Add subtask") { editingId = null; draft = "" }
+        Command("Add subtask") { adding = true }
+        if (adding) QuickAddSubtasksDialog(emptyList(), dismiss = { adding = false }) { names ->
+            adding = false
+            if (names.isNotEmpty()) vm.addSubtasks(task.id, names) { saved ->
+                if (!saved) feedback("Couldn’t save subtasks")
+            }
+        }
     }
     draft?.takeIf { canEdit }?.let { name ->
         ThreadAlertDialog(
@@ -281,7 +289,8 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
             title = { Text(if (editingId == null) "Add subtask" else "Edit subtask") },
             text = {
                 OutlinedTextField(name, { draft = it }, Modifier.fillMaxWidth(),
-                    enabled = !saving, singleLine = true, label = { Text("Subtask name") })
+                    enabled = !saving, singleLine = true, label = { Text("Subtask name") },
+                    shape = RoundedCornerShape(HomeControlRadius))
             },
             dismissButton = {
                 Row {
@@ -311,7 +320,7 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
 }
 
 @Composable
-private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, endFocus: () -> Unit) {
+private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit: (String) -> Unit, endFocus: () -> Unit, reopen: () -> Unit) {
     val focusActive = timer.taskId == task.id
     Spacer(Modifier.height(16.dp))
     if (focusActive) {
@@ -329,7 +338,8 @@ private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit
             Spacer(Modifier.height(8.dp))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FActionButton("Edit task", Modifier.weight(1f)) { visit("Edit task/${task.id}") }
+            if (task.status == "Done") FActionButton("Reopen task", Modifier.weight(1f), action = reopen)
+            else FActionButton("Edit task", Modifier.weight(1f)) { visit("Edit task/${task.id}") }
             if (!focusActive && task.status != "Done") {
                 FActionButton("Start focus", Modifier.weight(1f), primary = false) { visit("Energy/${task.id}") }
             }

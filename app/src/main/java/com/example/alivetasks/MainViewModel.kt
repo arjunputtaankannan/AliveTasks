@@ -692,6 +692,14 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun addSubtasks(taskId: String, names: List<String>, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) {
+            appRepository.updateTaskSubtasks(taskId) { tasks ->
+                tasks + names.map { Subtask(title = it) }
+            }
+        }
+    }
+
     fun setDayThreadSchedule(
         taskId: String, date: String?, start: String?, end: String?,
         endDate: String? = null, repeatRule: String? = null, onSaved: (Boolean) -> Unit
@@ -721,8 +729,8 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Project Actions ---
-    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?) {
-        projectRepository.createProject(name, description, endDate = endDate, linkedTaskIds = taskIds, emoji = emoji)
+    suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?, startDate: String? = null) {
+        projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds, emoji = emoji)
     }
 
     fun createProject(

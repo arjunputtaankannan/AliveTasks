@@ -880,7 +880,7 @@ internal fun AppHost(
                 )
             } else if (destination == ThreadDestination.PROJECT || destination == ThreadDestination.NOTE) {
                 LibraryDetailPage(kind, id, tasks, projects + archived, notes.notes, deletedNotes, plan,
-                    mainViewModel, visit, back, noteAccess, scroll, feedbackHost)
+                    mainViewModel, visit, back, noteAccess, scroll, feedbackHost, complete)
             } else if (destination == ThreadDestination.SECRET_VAULT) {
                 SecretVaultScreen(
                     back, initialCreation = VaultCreationAction.fromRoute(route.argument),

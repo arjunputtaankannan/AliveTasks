@@ -66,7 +66,7 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
                     focusedMinutes = focusedMinutes
                 )
                 ThreadDestination.PROJECTS -> ProjectsScreen(collectionState, projects)
-                ThreadDestination.NOTES -> NotesScreen(collectionState, notes.notes, deletedNotes, projects)
+                ThreadDestination.NOTES -> NotesScreen(collectionState, notes.notes, deletedNotes, projects, vm::toggleNotePinned)
                 else -> Unit
             }
         }

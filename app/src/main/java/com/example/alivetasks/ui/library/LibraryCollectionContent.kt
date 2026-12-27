@@ -163,6 +163,8 @@ internal fun CollectionEntryRow(
     emoji: String?,
     openLabel: String,
     open: () -> Unit,
+    dateLabel: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
     details: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
@@ -173,13 +175,17 @@ internal fun CollectionEntryRow(
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Caption(context.uppercase())
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Caption(context.uppercase(), Modifier.weight(1f))
+                dateLabel?.let { Caption(it) }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ItemIconTitle(emoji, Modifier.weight(1f)) {
                     Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                         fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)
+                else if (trailing != null) trailing()
                 else Icon(Icons.Outlined.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
             }
             details()

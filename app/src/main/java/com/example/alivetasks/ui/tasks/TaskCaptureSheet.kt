@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.tasks
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawWithContent
 import com.example.alivetasks.ui.home.tasks.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.notes.*
@@ -112,6 +114,7 @@ internal fun TaskCaptureSheet(
     val noteChoices = remember(notes) { captureNoteChoices(notes) }
     var saving by remember { mutableStateOf(false) }
     var saveFailed by rememberSaveable { mutableStateOf(false) }
+    var showTitleError by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val hasChanges = title != original?.taskName.orEmpty() ||
         description != original?.taskDescription.orEmpty() ||
@@ -160,8 +163,10 @@ internal fun TaskCaptureSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleLabel = if (original == null) "New task" else "Edit task"
                 TrayTitle(titleField, titleLabel, "Enter a task title", requestTitle, "Task icon", emoji, !saving) { emoji = it }
+                if (showTitleError && title.isBlank()) Text("Enter a task title.", color = RailRed)
                 TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
                 if (subtaskNames.isNotEmpty()) {
+                    Caption("SUBTASKS")
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -228,23 +233,15 @@ internal fun TaskCaptureSheet(
             HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); openSchedule() }) {
-                        Icon(ModernIcons.Clock, "Task schedule", tint = if (startDate != null) Accent else Muted)
+                    TaskCaptureToolbarButton(ModernIcons.Clock, "Task schedule", startDate != null, !saving) { keyboard?.hide(); openSchedule() }
+                    if (original == null) TaskCaptureToolbarButton(ModernIcons.RoundedTasks, "Task subtasks", subtaskNames.isNotEmpty(), !saving) {
+                        keyboard?.hide(); showSubtasks = true
                     }
-                    if (original == null) HapticIconButton(enabled = !saving, onClick = {
-                        keyboard?.hide()
-                        showSubtasks = true
-                    }) {
-                        Icon(ModernIcons.RoundedTasks, "Task subtasks", tint = if (subtaskNames.isNotEmpty()) Accent else Muted)
-                    }
-                    if (original?.status != "Done") HapticIconButton(enabled = !saving,
-                        onClick = { keyboard?.hide(); pickingReminder = true }) {
-                        Icon(ModernIcons.Bell, "Task reminder", tint = if (reminder != null) Accent else Muted)
+                    if (original?.status != "Done") TaskCaptureToolbarButton(ModernIcons.Bell, "Task reminder", reminder != null, !saving) {
+                        keyboard?.hide(); pickingReminder = true
                     }
                     Box {
-                        HapticIconButton(enabled = !saving, onClick = { priorityMenu = true }) {
-                            Icon(ModernIcons.Flag, "Task priority", tint = taskPriorityColor(priority))
-                        }
+                        TaskCaptureToolbarButton(ModernIcons.Flag, "Task priority", priority != Task.NO_PRIORITY, !saving) { priorityMenu = true }
                         if (priorityMenu) AbovePriorityMenu(dismiss = { priorityMenu = false }) {
                             PriorityOptions(priority) { option ->
                                 priority = option
@@ -252,10 +249,16 @@ internal fun TaskCaptureSheet(
                             }
                         }
                     }
-                    CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving) { keyboard?.hide(); picker = "project" }
-                    CaptureLinkButton(CaptureLink.NOTE, multipleNotes || linkedNoteId != null, !saving && !multipleNotes) { keyboard?.hide(); picker = "note" }
+                    TaskCaptureToolbarButton(CaptureLink.PROJECT.icon, "Link project", projectId != null, !saving) { keyboard?.hide(); picker = "project" }
+                    TaskCaptureToolbarButton(CaptureLink.NOTE.icon, "Link note", multipleNotes || linkedNoteId != null, !saving && !multipleNotes) { keyboard?.hide(); picker = "note" }
                 }
-                HapticIconButton(enabled = title.isNotBlank() && !saving, onClick = {
+                HapticIconButton(enabled = !saving, onClick = {
+                    if (title.isBlank()) {
+                        showTitleError = true
+                        requestTitle.requestFocus()
+                        keyboard?.show()
+                        return@HapticIconButton
+                    }
                     saving = true
                     saveFailed = false
                     val saved: (Boolean) -> Unit = { success ->
@@ -370,11 +373,21 @@ private fun QuickAddValue(
 }
 
 @Composable
-private fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, save: (ArrayList<String>) -> Unit) {
+internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, save: (ArrayList<String>) -> Unit) {
     var names by rememberSaveable { mutableStateOf(ArrayList(initial)) }
     var input by rememberSaveable { mutableStateOf("") }
     val inputFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val listScroll = rememberScrollState()
+    val scrollbarColor = Muted
+    var scrollAfterAdd by remember { mutableStateOf(false) }
+    LaunchedEffect(names.size) {
+        if (scrollAfterAdd) {
+            withFrameNanos { }
+            listScroll.animateScrollTo(listScroll.maxValue)
+            scrollAfterAdd = false
+        }
+    }
     LaunchedEffect(Unit) {
         inputFocus.requestFocus()
         keyboard?.show()
@@ -383,6 +396,7 @@ private fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, s
         val name = input.trim()
         if (name.isNotEmpty()) {
             names = ArrayList(names).apply { add(name) }
+            scrollAfterAdd = true
             input = ""
         }
     }
@@ -393,7 +407,19 @@ private fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, s
         text = {
             Column(Modifier.heightIn(max = 360.dp)) {
                 Column(
-                    Modifier.weight(1f, fill = false).heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                    Modifier.weight(1f, fill = false).heightIn(max = 220.dp)
+                        .drawWithContent {
+                            drawContent()
+                            val overflow = listScroll.maxValue
+                            if (overflow in 1 until Int.MAX_VALUE) {
+                                val thumb = (size.height * size.height / (size.height + overflow)).coerceAtLeast(16.dp.toPx())
+                                    .coerceAtMost(size.height)
+                                val top = (size.height - thumb) * listScroll.value / overflow
+                                val x = size.width - 2.dp.toPx()
+                                drawLine(scrollbarColor, androidx.compose.ui.geometry.Offset(x, top),
+                                    androidx.compose.ui.geometry.Offset(x, top + thumb), strokeWidth = 2.dp.toPx())
+                            }
+                        }.padding(end = 5.dp).verticalScroll(listScroll),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     names.forEachIndexed { index, name ->
@@ -458,6 +484,20 @@ private fun AbovePriorityMenu(dismiss: () -> Unit, content: @Composable ColumnSc
             shadowElevation = if (LocalHomeGlass.current) 0.dp else 4.dp
         ) {
             Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun TaskCaptureToolbarButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, enabled: Boolean, open: () -> Unit
+) {
+    HapticIconButton(enabled = enabled, onClick = open) {
+        Box(Modifier.size(32.dp).background(
+            if (active) ActionFill else androidx.compose.ui.graphics.Color.Transparent,
+            RoundedCornerShape(HomeControlRadius)
+        ), contentAlignment = Alignment.Center) {
+            Icon(icon, label, tint = if (active) ActionLabel else Muted, modifier = Modifier.size(19.dp))
         }
     }
 }

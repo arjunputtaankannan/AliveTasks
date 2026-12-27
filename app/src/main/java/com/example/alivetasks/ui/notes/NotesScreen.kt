@@ -3,6 +3,8 @@ package com.example.alivetasks.ui.notes
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -18,7 +20,8 @@ internal fun LazyListScope.NotesScreen(
     state: LibraryCollectionState,
     notes: List<NoteWithRelatedNames>,
     deletedNotes: List<NoteWithRelatedNames>,
-    projects: List<ProjectWithStats>
+    projects: List<ProjectWithStats>,
+    toggleFavorite: (String, Boolean) -> Unit
 ) {
     val filters = state.filters
     val selection = state.selection
@@ -76,7 +79,7 @@ internal fun LazyListScope.NotesScreen(
     groups.forEach { section ->
         if (collectionSectionExpanded("note", section, filters, collapseTaskGroupsByDefault)) {
             items(section.entries, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
-                NoteCollectionRow(entry, filters.selection == "Archived", selection) { visit("Note/${entry.note.id}") }
+                NoteCollectionRow(entry, filters.selection == "Archived", selection, toggleFavorite) { visit("Note/${entry.note.id}") }
             }
         }
     }
@@ -94,7 +97,8 @@ private fun Note.editedDay(): LocalDate =
 private fun Note.collectionTitle() = if (isEncrypted) "Locked note" else title.ifBlank { "Untitled" }
 
 @Composable
-private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection, open: () -> Unit) {
+private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection,
+    toggleFavorite: (String, Boolean) -> Unit, open: () -> Unit) {
     val note = entry.note
     val context = listOfNotNull(
         if (archived) "Archived" else entry.projectName ?: entry.taskName ?: "Personal",
@@ -102,13 +106,20 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
     ).joinToString(" · ")
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val timeFormat = LocalUse24HourTime.current
-    CollectionEntryRow(note.id, selection, context, note.collectionTitle(), note.emoji.takeUnless { note.isEncrypted }, "Open note", open) {
+    CollectionEntryRow(note.id, selection, context, note.collectionTitle(),
+        note.emoji.takeUnless { note.isEncrypted } ?: if (note.isEncrypted) "🔒" else "📝", "Open note", open,
+        dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",
+        trailing = {
+            HapticIconButton(enabled = !archived, onClick = { toggleFavorite(note.id, !note.isPinned) }) {
+                Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
+                    if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned) Ink else Muted)
+            }
+        }) {
         val preview = if (note.isEncrypted) "Encrypted on this device" else
             note.content.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("> ")?.take(120).orEmpty()
         if (preview.isNotBlank()) {
             Text(preview, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        BodyCaption("Edited ${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}")
     }
 }

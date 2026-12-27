@@ -29,7 +29,7 @@ internal fun LazyListScope.ProjectsScreen(
     val collapseTaskGroupsByDefault = state.collapseTaskGroupsByDefault
     val matches = projects.filter { entry ->
         (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
-            filters.matchesDate(entry.project.endDate) &&
+            filters.matchesDate(entry.project.startDate ?: entry.project.endDate, entry.project.endDate) &&
             (filters.taskPriority == null || entry.project.priority.equals(filters.taskPriority, ignoreCase = true))
     }
 
@@ -108,14 +108,11 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
         project.priority?.trim()?.takeIf(String::isNotEmpty)?.lowercase()
             ?.replaceFirstChar { it.titlecase() }?.let { "$it priority" }
     ).joinToString(" · ")
-    CollectionEntryRow(project.id, selection, context, project.name, project.emoji, "Open project", open) {
-        if (!project.description.isNullOrBlank()) {
-            Text(project.description, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        val due = project.endDate?.let { "Due ${shortDate(it)}" }
+    val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
+    CollectionEntryRow(project.id, selection, context, project.name, project.emoji ?: "📁", "Open project", open,
+        dateLabel = dates.ifBlank { null }) {
         val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
-        BodyCaption(listOfNotNull(due, progressLabel).joinToString(" · "))
+        BodyCaption(progressLabel)
         if (entry.totalTasks > 0) {
             LinearProgressIndicator(
                 progress = { (entry.completedTasks.toFloat() / entry.totalTasks).coerceIn(0f, 1f) },

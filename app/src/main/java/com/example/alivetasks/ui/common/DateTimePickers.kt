@@ -408,11 +408,8 @@ internal fun ScheduleRangeCalendar(
                     contentDescription = day.format(dayDescription)
                     selected = inRange
                 }, contentAlignment = Alignment.Center) {
-                if (inRange && start != end) {
-                    Box(Modifier.fillMaxWidth().height(26.dp).background(Accent.copy(alpha = 0.16f)))
-                }
                 Box(Modifier.size(28.dp).background(
-                    if (endpoint) ActionFill else Color.Transparent,
+                    if (endpoint) ActionFill else if (inRange) ActionFill.copy(alpha = .18f) else Color.Transparent,
                     CircleShape
                 ), contentAlignment = Alignment.Center) {
                     Text(day.dayOfMonth.toString(), color = if (endpoint) ActionLabel else Ink, fontSize = 12.sp)

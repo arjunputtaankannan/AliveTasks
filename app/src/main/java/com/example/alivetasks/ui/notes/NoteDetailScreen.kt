@@ -102,20 +102,26 @@ private fun NoteDetailScreen(
         }
         item {
             Spacer(Modifier.height(16.dp))
-            if (entry.projectName != null || linkedTasks.isNotEmpty()) {
-                Caption("LINKED ITEMS")
-                Spacer(Modifier.height(8.dp))
+            val projectTasks = linkedTasks.filter { note.projectId != null && it.task.projectId == note.projectId }
+            val otherTasks = linkedTasks - projectTasks.toSet()
+            if (entry.projectName != null && note.projectId != null) {
+                Caption("PROJECT")
+                DetailProperty("Project", entry.projectName) { visit("Project/${note.projectId}") }
             }
+            listOf("PROJECT TASKS" to projectTasks, (if (note.projectId == null) "LINKED TASKS" else "OTHER LINKED TASKS") to otherTasks)
+                .forEach { (label, entries) ->
+                    if (entries.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Caption(label)
+                        entries.forEach { linked ->
+                            DetailProperty("Task", linked.task.taskName) { visit("Task/${linked.task.id}") }
+                        }
+                    }
+                }
+            Spacer(Modifier.height(16.dp))
+            Caption("NOTE HISTORY")
             ThreadGlassPanel(16.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    if (entry.projectName != null && note.projectId != null) {
-                        DetailProperty("Project", entry.projectName) { visit("Project/${note.projectId}") }
-                        TasksDivider()
-                    }
-                    linkedTasks.forEach { linked ->
-                        DetailProperty("Task", linked.task.taskName) { visit("Task/${linked.task.id}") }
-                        TasksDivider()
-                    }
                     DetailDates(note.createdTime, note.lastEditedTime)
                 }
             }
