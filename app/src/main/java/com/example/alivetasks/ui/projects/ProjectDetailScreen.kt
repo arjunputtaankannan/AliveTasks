@@ -17,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -111,7 +110,8 @@ internal fun ProjectDetailScreen(
                         dueEndDate = project.endDate), LocalDate.now(), null, enabled = !archived, dateOnly = true,
                     trigger = { open ->
                         DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
-                            .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" }, !archived, action = open)
+                            .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
+                            !archived, leadingIcon = ModernIcons.RoundedCalendar, action = open)
                     }
                 ) { start, end, _, _, _ ->
                     vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString()))
@@ -123,7 +123,7 @@ internal fun ProjectDetailScreen(
                     }
                     DetailReminderRow(reminderLabel, !archived, clear = {
                         vm.updateProject(project.copy(reminderTimeMillis = null))
-                    }) { editingReminder = true }
+                    }, leadingIcon = ModernIcons.Bell) { editingReminder = true }
                 }
             }
         }
@@ -175,9 +175,12 @@ internal fun ProjectDetailScreen(
                     if (entries.isNotEmpty()) {
                         item { Caption(label) }
                         items(entries, key = { "note-${it.note.id}" }) { linked ->
-                            LinkedDetailRow(if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
-                                if (linked.note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
-                                linked.note.emoji.takeUnless { linked.note.isEncrypted }) { visit("Note/${linked.note.id}") }
+                            DetailProperty("Note",
+                                if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
+                                leadingIcon = if (linked.note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
+                                leadingEmoji = linked.note.emoji.takeUnless { linked.note.isEncrypted }) {
+                                visit("Note/${linked.note.id}")
+                            }
                         }
                     }
                 }

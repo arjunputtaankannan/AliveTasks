@@ -14,9 +14,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowOutward
-import androidx.compose.material.icons.outlined.Image
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -87,12 +85,12 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
             if (loaded != null) Image(loaded, null, Modifier.fillMaxWidth().heightIn(max = 250.dp), contentScale = ContentScale.Fit)
             Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.Image, null, tint = Accent, modifier = Modifier.size(18.dp))
+                Icon(ModernIcons.Image, null, tint = Accent, modifier = Modifier.size(18.dp))
                 Column(Modifier.weight(1f)) {
                     Text(label, color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily)
                     Text(description, color = Muted, fontSize = 12.sp, fontFamily = ManropeFamily)
                 }
-                Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+                Icon(ModernIcons.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
             }
         }
     }

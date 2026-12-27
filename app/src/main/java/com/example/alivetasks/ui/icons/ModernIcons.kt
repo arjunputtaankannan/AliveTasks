@@ -43,8 +43,14 @@ object ModernIcons {
     val Tune by lazy { controlIcon("Tune", "M4 6 H8 M12 6 H20 M4 12 H14 M18 12 H20 M4 18 H7 M11 18 H20 M10 4 V8 M16 10 V14 M9 16 V20") }
     val Layers by lazy { controlIcon("Layers", "M3 10 L12 4 L21 10 L12 16 Z M4 15 L12 20 L20 15") }
     val Flag by lazy { controlIcon("Flag", "M6 21 V4 C10 1 14 8 20 4 V13 C14 17 10 10 6 13") }
-    val ClearReminder by lazy { controlIcon("ClearReminder",
-        "M4 9 A4 4 0 0 1 12 9 C12 13 13 15 15 17 H1 C3 15 4 13 4 9 Z M6 20 Q8 22 10 20 M17 12 H23") }
+    val CircledClose by lazy { controlIcon("CircledClose",
+        "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 Z M9 9 L15 15 M15 9 L9 15") }
+    val ArrowRight by lazy { controlIcon("ArrowRight", "M4 12 H20 M14 6 L20 12 L14 18") }
+    val ArrowOutward by lazy { controlIcon("ArrowOutward", "M5 19 L19 5 M8 5 H19 V16") }
+    val Link by lazy { controlIcon("Link",
+        "M9 14 L15 8 M8 16 L6 18 A3.5 3.5 0 0 1 1 13 L6 8 A3.5 3.5 0 0 1 11 8 M16 8 L18 6 A3.5 3.5 0 0 1 23 11 L18 16 A3.5 3.5 0 0 1 13 16") }
+    val Image by lazy { controlIcon("Image",
+        "M5 4 H19 Q21 4 21 6 V18 Q21 20 19 20 H5 Q3 20 3 18 V6 Q3 4 5 4 Z M3 16 L8 11 L13 16 L16 13 L21 18 M15 8 H15.1") }
     val AlarmClock by lazy { controlIcon("AlarmClock",
         "M12 5 A7 7 0 1 0 12 19 A7 7 0 1 0 12 5 M12 8 V12 L15 14 M3 6 L6 3 M18 3 L21 6 M7 18 L5 21 M17 18 L19 21") }
     val ArrowUp by lazy { controlIcon("ArrowUp", "M12 20 V4 M6 10 L12 4 L18 10") }

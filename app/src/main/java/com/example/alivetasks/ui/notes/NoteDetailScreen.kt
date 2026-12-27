@@ -10,7 +10,6 @@ import com.example.alivetasks.widget.HomeScreenShortcuts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -103,30 +102,36 @@ private fun NoteDetailScreen(
             }
         }
         item {
-            Spacer(Modifier.height(16.dp))
-            val projectTasks = linkedTasks.filter { note.projectId != null && it.task.projectId == note.projectId }
+            val projectName = entry.projectName.takeIf { note.projectId != null }
+            val projectTasks = if (projectName == null) emptyList() else linkedTasks.filter { it.task.projectId == note.projectId }
             val otherTasks = linkedTasks - projectTasks.toSet()
-            if (entry.projectName != null && note.projectId != null) {
-                Caption("PROJECT")
+            if (projectName != null || otherTasks.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Caption("LINKED ITEMS")
                 Spacer(Modifier.height(8.dp))
                 DetailCard {
-                    LinkedDetailRow(entry.projectName, ModernIcons.RoundedFolder, projectEmoji) { visit("Project/${note.projectId}") }
-                    projectTasks.forEach { linked ->
-                        LinkedDetailRow(linked.task.taskName, ModernIcons.RoundedTasks, linked.task.emoji) { visit("Task/${linked.task.id}") }
+                    if (projectName != null) {
+                        DetailProperty("Project", projectName,
+                            leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
+                            visit("Project/${note.projectId}")
+                        }
                     }
-                }
-            }
-            listOf((if (note.projectId == null) "LINKED TASKS" else "OTHER LINKED TASKS") to
-                if (entry.projectName == null) linkedTasks else otherTasks)
-                .forEach { (label, entries) ->
-                    if (entries.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        Caption(label)
-                        entries.forEach { linked ->
-                            LinkedDetailRow(linked.task.taskName, ModernIcons.RoundedTasks, linked.task.emoji) { visit("Task/${linked.task.id}") }
+                    projectTasks.forEach { linked ->
+                        DetailProperty("Task", linked.task.taskName,
+                            leadingIcon = ModernIcons.RoundedTasks, leadingEmoji = linked.task.emoji) {
+                            visit("Task/${linked.task.id}")
+                        }
+                    }
+                    if (projectName != null && otherTasks.isNotEmpty()) TasksDivider()
+                    otherTasks.forEachIndexed { index, linked ->
+                        if (index > 0) TasksDivider()
+                        DetailProperty("Task", linked.task.taskName,
+                            leadingIcon = ModernIcons.RoundedTasks, leadingEmoji = linked.task.emoji) {
+                            visit("Task/${linked.task.id}")
                         }
                     }
                 }
+            }
             Spacer(Modifier.height(16.dp))
             Caption("ACTIVITY")
             Spacer(Modifier.height(8.dp))

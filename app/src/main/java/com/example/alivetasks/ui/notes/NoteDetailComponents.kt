@@ -2,8 +2,7 @@ package com.example.alivetasks.ui.notes
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowOutward
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +35,7 @@ internal fun NoteDetailLink(label: String, icon: androidx.compose.ui.graphics.ve
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
-            Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
+            Icon(ModernIcons.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
         }
     }
     TasksDivider()

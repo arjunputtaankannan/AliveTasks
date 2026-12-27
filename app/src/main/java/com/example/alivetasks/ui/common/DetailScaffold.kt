@@ -28,9 +28,11 @@ internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun DetailDates(created: Long, modified: Long) {
     val use24 = LocalUse24HourTime.current
-    DetailProperty("Created", taskDetailTimestamp(created, use24), enabled = false) {}
+    DetailProperty("Created", taskDetailTimestamp(created, use24), enabled = false,
+        leadingIcon = ModernIcons.RoundedCalendar) {}
     TasksDivider()
-    DetailProperty("Last modified", taskDetailTimestamp(modified, use24), enabled = false) {}
+    DetailProperty("Last modified", taskDetailTimestamp(modified, use24), enabled = false,
+        leadingIcon = ModernIcons.PenNib) {}
 }
 
 @Composable
@@ -80,7 +82,7 @@ internal fun LinkedDetailRow(
         ItemIconTitle(emoji, Modifier.weight(1f)) {
             Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
-        if (enabled) DetailRowChevron()
+        if (enabled) DetailRowArrow()
     }
 }
 
@@ -108,34 +110,45 @@ internal fun DetailPage(
 @Composable
 internal fun DetailProperty(
     label: String, value: String, enabled: Boolean = true, preview: String? = null,
+    leadingIcon: ImageVector? = null, leadingEmoji: String? = null,
+    actionIcon: ImageVector = ModernIcons.ArrowRight,
     action: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .then(if (enabled) Modifier.appHapticClickable(role = Role.Button, onClick = action) else Modifier)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.width(88.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+        if (leadingIcon != null) {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                if (leadingEmoji.isNullOrBlank()) {
+                    Icon(leadingIcon, null, tint = Muted, modifier = Modifier.size(18.dp))
+                } else {
+                    EmojiIcon(leadingEmoji, Accent, size = 20.dp)
+                }
+            }
+        }
+        Text(label, Modifier.width(68.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
         Column(Modifier.weight(1f)) {
             Text(value, color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
             if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
         }
-        if (enabled) DetailRowChevron()
+        if (enabled) DetailRowArrow(actionIcon)
     }
 }
 
 @Composable
-private fun DetailRowChevron() {
-    Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
+private fun DetailRowArrow(icon: ImageVector = ModernIcons.ArrowRight) {
+    Icon(icon, null, tint = Muted, modifier = Modifier.size(16.dp))
 }
 
 @Composable
 internal fun DetailReminderRow(
-    value: String?, enabled: Boolean, clear: () -> Unit, edit: () -> Unit
+    value: String?, enabled: Boolean, clear: () -> Unit, leadingIcon: ImageVector? = null, edit: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) {
-            DetailProperty("Reminder", value ?: "Set reminder", enabled, action = edit)
+            DetailProperty("Reminder", value ?: "Set reminder", enabled, leadingIcon = leadingIcon, action = edit)
         }
         if (value != null && enabled) {
             Box(
@@ -143,11 +156,7 @@ internal fun DetailReminderRow(
                     .appHapticClickable(role = Role.Button, onClickLabel = "Clear reminder", onClick = clear),
                 contentAlignment = Alignment.Center
             ) {
-                Surface(color = glassAwareButtonContainerColor(Tile), shape = RoundedCornerShape(HomeControlRadius)) {
-                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                        Icon(ModernIcons.ClearReminder, "Clear reminder", tint = Muted, modifier = Modifier.size(20.dp))
-                    }
-                }
+                Icon(ModernIcons.CircledClose, "Clear reminder", tint = Muted, modifier = Modifier.size(22.dp))
             }
         }
     }

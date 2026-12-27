@@ -147,7 +147,7 @@ internal fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggl
         Text(title, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
         Caption(count.toString())
-        Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else ModernIcons.ChevronDown,
+        Icon(if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
             null, tint = Muted, modifier = Modifier.size(20.dp))
     }
 }

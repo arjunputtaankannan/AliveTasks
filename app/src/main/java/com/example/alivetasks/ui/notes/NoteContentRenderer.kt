@@ -14,8 +14,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
+import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -117,7 +116,7 @@ internal fun NoteBlocks(
                     }) else null,
                     onOpenLink = { openLink(it, block) }
                 )
-                NoteBodyKind.LINK -> NoteDetailLink(block.text, Icons.Outlined.Link) { openLink(block.url.orEmpty(), block) }
+                NoteBodyKind.LINK -> NoteDetailLink(block.text, ModernIcons.Link) { openLink(block.url.orEmpty(), block) }
                 NoteBodyKind.NUMBERED, NoteBodyKind.PARAGRAPH -> Text(rich, color = Ink,
                     fontFamily = bodyFont, fontSize = paragraphSize, lineHeight = paragraphLine)
             }
