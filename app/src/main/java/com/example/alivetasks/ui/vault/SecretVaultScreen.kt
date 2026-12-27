@@ -94,7 +94,7 @@ internal fun safeWebsite(value: String): Uri? {
         !uri.host.isNullOrBlank() && uri.userInfo == null && uri.port <= 65535 && !uri.rawAuthority.endsWith(":")) Uri.parse(uri.toASCIIString()).normalizeScheme() else null
 }
 
-private enum class VaultAuthAction { MIGRATE, ENABLE_ANDROID, UNLOCK_ANDROID }
+private enum class VaultAuthAction { MIGRATE, ENABLE_ANDROID, UNLOCK_ANDROID, EXPORT_ANDROID }
 
 internal fun Modifier.vaultInteraction(active: () -> Unit) =
     onPreviewKeyEvent { active(); false }.pointerInput(Unit) {
@@ -138,14 +138,23 @@ internal fun SecretVaultScreen(
     val canPinShortcut = remember(context) { HomeScreenShortcuts.canPinVault(context) }
     var entries by remember { mutableStateOf<VaultContents?>(null) }
     var chooseExport by remember { mutableStateOf(false) }
+    var exportVerification by remember { mutableStateOf<VaultExportFormat?>(null) }
+    var exportPickerFormat by remember { mutableStateOf<VaultExportFormat?>(null) }
+    var exportPin by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf<Pair<VaultExportFormat, Uri>?>(null) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
     // The system picker can stay open while the vault inactivity timer runs.
     val textPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.TEXT.mime)) { uri ->
-        destination = uri?.let { VaultExportFormat.TEXT to it }
+        if (exportPickerFormat == VaultExportFormat.TEXT && entries != null) {
+            exportPickerFormat = null
+            destination = uri?.let { VaultExportFormat.TEXT to it }
+        }
     }
     val excelPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.EXCEL.mime)) { uri ->
-        destination = uri?.let { VaultExportFormat.EXCEL to it }
+        if (exportPickerFormat == VaultExportFormat.EXCEL && entries != null) {
+            exportPickerFormat = null
+            destination = uri?.let { VaultExportFormat.EXCEL to it }
+        }
     }
     var busy by remember { mutableStateOf(false) }
     var showProgress by remember { mutableStateOf(false) }
@@ -185,13 +194,16 @@ internal fun SecretVaultScreen(
         editing = false
         secondsLeft = 0
         chooseExport = false
+        exportVerification = null
+        exportPickerFormat = null
+        exportPin = ""
         exportMessage = null
         backupTarget = null
         restorePreview = null
         backupMessage = null
         copyFeedback?.cancel()
         passwordOnReturn = null
-        if (entries != null) destination = null
+        destination = null
         entries = null
         sessionKey = null
         unlockOptions = false
@@ -277,6 +289,31 @@ internal fun SecretVaultScreen(
         confirmPin = ""
     }
 
+    fun launchVerifiedExport() {
+        val format = exportVerification ?: return
+        if (entries == null || sessionKey == null) return
+        exportVerification = null
+        exportPin = ""
+        exportPickerFormat = format
+        active()
+        val picker = if (format == VaultExportFormat.TEXT) textPicker else excelPicker
+        try {
+            picker.launch("Vault-${System.currentTimeMillis()}.${format.extension}")
+        } catch (_: ActivityNotFoundException) {
+            exportPickerFormat = null
+            exportMessage = "No document picker is available."
+        }
+    }
+
+    fun verifyExportPin() {
+        if (busy || exportVerification == null || exportPin.length < 6) return
+        val input = exportPin
+        exportPin = ""
+        keyboard?.hide()
+        active()
+        runVault({ SecretVaultAccess.unlockPin(appContext, input) }) { launchVerifiedExport() }
+    }
+
     fun finishAndroidAuth(accepted: Boolean) {
         val action = promptAction ?: return
         val key = pendingKey
@@ -287,6 +324,7 @@ internal fun SecretVaultScreen(
         if (!accepted) return
         when (action) {
             VaultAuthAction.MIGRATE -> migrationApproved = true
+            VaultAuthAction.EXPORT_ANDROID -> launchVerifiedExport()
             VaultAuthAction.ENABLE_ANDROID -> if (key != null) runVault({
                 SecretVaultAccess.enableAndroid(appContext, key)
                 SecretVaultStore.read(appContext, key)
@@ -518,7 +556,7 @@ internal fun SecretVaultScreen(
             ThreadFeedbackHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
         } else if (contents != null && !unlockOptions) {
             VaultBrowser(contents, browse, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
-                back = ::returnFromPage, lock = { lock() }, activity = ::active,
+                back = ::returnFromPage, activity = ::active,
                 initialCreation = pendingCreation, onCreationOpened = { pendingCreation = null }, openLibrary = openLibrary,
                 onEditing = { editing = it; active() },
                 toggleVisibility = {
@@ -581,10 +619,6 @@ internal fun SecretVaultScreen(
                                     Icon(ModernIcons.Lock, "Locked", tint = Ink, modifier = Modifier.size(26.dp))
                                 }
                                 DayThreadHeading("Alive Secrets")
-                                if (destination != null) {
-                                    BodyCaption("Unlock again to confirm your export. No secrets have been written yet.")
-                                    HapticTextButton(onClick = { destination = null }) { Text("Cancel export") }
-                                }
                             }
                             ThreadGlassPanel(16.dp) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -685,24 +719,46 @@ internal fun SecretVaultScreen(
                         BodyCaption("Includes all ${values.size} entries, including filtered pairs. Deleted pairs are excluded.")
                         Text("Both files are unencrypted. Anyone with the file can read your passwords and keys.",
                             color = RailRed, fontSize = 14.sp)
-                        BodyCaption("Choose a private location, then unlock again to confirm.")
+                        BodyCaption("Verify before choosing where to save the file.")
                         VaultExportFormat.entries.forEach { format ->
                             VaultAction("${format.label} (.${format.extension})", modifier = Modifier.fillMaxWidth(),
                                 enabled = format != VaultExportFormat.EXCEL || excelAvailable) {
                                 chooseExport = false
-                                val picker = if (format == VaultExportFormat.TEXT) textPicker else excelPicker
-                                try {
-                                    lock()
-                                    picker.launch("Vault-${System.currentTimeMillis()}.${format.extension}")
-                                } catch (_: ActivityNotFoundException) {
-                                    exportMessage = "No document picker is available. Your vault is unchanged."
-                                }
+                                exportVerification = format
+                                exportPin = ""
+                                error = null
+                                active()
+                                if (androidEnabled && androidAvailable) promptAndroid(VaultAuthAction.EXPORT_ANDROID)
                             }
                         }
                         if (!excelAvailable) BodyCaption("These entries exceed Excel’s limits. Use Text to keep every value.")
                     }
                 },
                 confirmButton = { TextButton(onClick = { chooseExport = false }) { Text("Cancel") } }
+            )
+        } else if (exportVerification != null) {
+            val cancel = {
+                exportVerification = null
+                exportPin = ""
+                error = null
+            }
+            ThreadAlertDialog(
+                onDismissRequest = cancel, containerColor = Paper,
+                title = { Text("Verify export", color = Ink) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        VaultInput(exportPin, { value -> exportPin = value.filter { it in '0'..'9' }.take(16); active() },
+                            "Vault PIN", singleLine = true, secret = true, keyboard = KeyboardType.NumberPassword,
+                            error = error)
+                        if (androidEnabled && androidAvailable) {
+                            VaultAction("Use Android verification") { promptAndroid(VaultAuthAction.EXPORT_ANDROID) }
+                        }
+                    }
+                },
+                dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
+                confirmButton = {
+                    TextButton(onClick = ::verifyExportPin, enabled = exportPin.length >= 6) { Text("Continue") }
+                }
             )
         } else if (target != null) {
             val (format, uri) = target
@@ -991,10 +1047,20 @@ internal fun VaultInput(
     keyboard: KeyboardType = KeyboardType.Text, error: String? = null,
     modifier: Modifier = Modifier.fillMaxWidth(), reveal: Boolean = false
 ) {
+    var revealed by remember(secret, reveal) { mutableStateOf(reveal) }
     OutlinedTextField(value, change, modifier, enabled = enabled, singleLine = singleLine,
         maxLines = if (singleLine) 1 else 5, label = { Text(label) }, shape = RoundedCornerShape(14.dp),
         keyboardOptions = KeyboardOptions(keyboardType = if (secret && keyboard == KeyboardType.Text) KeyboardType.Password else keyboard, autoCorrectEnabled = !secret),
-        visualTransformation = if (secret && !reveal) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (secret && !revealed) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        trailingIcon = if (secret) {
+            {
+                VaultIconAction(
+                    if (revealed) ModernIcons.HidePreview else ModernIcons.Preview,
+                    if (revealed) "Hide $label" else "Show $label",
+                    enabled = enabled, background = false
+                ) { revealed = !revealed }
+            }
+        } else null,
         isError = error != null, supportingText = error?.let { { Text(it) } },
         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Ink, unfocusedTextColor = Ink,
             focusedBorderColor = Accent, unfocusedBorderColor = Muted.copy(alpha = 0.65f), cursorColor = Accent,

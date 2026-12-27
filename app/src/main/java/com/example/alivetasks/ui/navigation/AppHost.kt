@@ -262,7 +262,7 @@ internal fun AppHost(
         val tappedAt = android.os.SystemClock.elapsedRealtime()
         libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
         lastLibraryTap = tappedAt
-        if (libraryTapCount >= 3 && destination != ThreadDestination.SECRET_VAULT) visit("Secret vault")
+        if (libraryTapCount >= 3 && !showVaultInLibrary && destination != ThreadDestination.SECRET_VAULT) visit("Secret vault")
         else libraryPanelOpen = !libraryPanelOpen
     }
     val back: () -> Unit = {

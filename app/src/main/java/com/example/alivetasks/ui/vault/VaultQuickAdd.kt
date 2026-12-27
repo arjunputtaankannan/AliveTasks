@@ -25,7 +25,7 @@ internal enum class VaultCreationAction(val routeArgument: String, val label: St
 
 @Composable
 internal fun rememberVaultDisplayPreference(preference: String): Boolean =
-    rememberVaultDisplayValue(preference) { getBoolean(it, false) }
+    rememberVaultDisplayValue(preference) { getBoolean(it, it == ShowVaultInLibrary) }
 
 @Composable
 internal fun rememberVaultPairCount(): Int? =

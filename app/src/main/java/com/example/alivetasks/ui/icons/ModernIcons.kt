@@ -30,6 +30,18 @@ object ModernIcons {
 
     val Filter by lazy { controlIcon("Filter", "M4 6 H20 M7 12 H17 M10 18 H14") }
     val Preview by lazy { controlIcon("Preview", "M2 12 Q7 5 12 5 Q17 5 22 12 Q17 19 12 19 Q7 19 2 12 Z M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9") }
+    val HidePreview by lazy { controlIcon("HidePreview",
+        "M3 3 L21 21 M10 5.4 Q11 5 12 5 Q17 5 22 12 Q20.6 14 19 15.5 M16.4 17.6 Q14 19 12 19 Q7 19 2 12 Q4 9.3 6 7.6 M10 10 A3 3 0 0 0 14 14") }
+    val FileExport by lazy { controlIcon("FileExport",
+        "M13 21 H6 Q4 21 4 19 V5 Q4 3 6 3 H13 L18 8 V10 M13 3 V8 H18 M11 15 H22 M18 11 L22 15 L18 19") }
+    val EncryptedBackup by lazy { controlIcon("EncryptedBackup",
+        "M12 3 L20 6 V11 Q20 17 12 21 Q4 17 4 11 V6 Z M9 11 H15 V16 H9 Z M10 11 V9 A2 2 0 0 1 14 9 V11") }
+    val BackupImport by lazy { controlIcon("BackupImport",
+        "M12 3 V14 M8 10 L12 14 L16 10 M4 14 V19 Q4 21 6 21 H18 Q20 21 20 19 V14") }
+    val Autofill by lazy { controlIcon("Autofill",
+        "M5 7 H19 Q21 7 21 9 V16 Q21 18 19 18 H5 Q3 18 3 16 V9 Q3 7 5 7 Z M7 11 H7.1 M12 11 H12.1 M17 11 H17.1 M8 15 H16") }
+    val LogOut by lazy { controlIcon("LogOut",
+        "M13 4 H6 Q4 4 4 6 V18 Q4 20 6 20 H13 M10 12 H22 M18 8 L22 12 L18 16") }
     val Milestone by lazy { controlIcon("Milestone", "M12 3 L20 12 L12 21 L4 12 Z M9 12 L11 14 L15 10") }
     val ProjectTemplate by lazy { controlIcon("ProjectTemplate",
         "M4 7 Q4 5 6 5 H10 L12 7 H18 Q20 7 20 9 V17 Q20 19 18 19 H6 Q4 19 4 17 Z M12 11 H16 M12 15 H16 M8 11 H8.1 M8 15 H8.1") }

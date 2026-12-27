@@ -21,7 +21,6 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -48,8 +47,6 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +65,7 @@ internal val SecretKind.symbol get() = when (this) {
     SecretKind.WEBSITE -> ModernIcons.Globe
     SecretKind.SECURITY -> Icons.Outlined.Shield
     SecretKind.CUSTOM -> Icons.Outlined.Tag
+    SecretKind.PHONE -> ModernIcons.Phone
 }
 
 internal val groupColors = listOf(0xff236c62, 0xff684f99, 0xff94541c, 0xff325d97,
@@ -106,7 +104,7 @@ private enum class VaultView(val label: String) {
     CARDS("Cards"), TABLE("Table"), NOTES("Notes")
 }
 
-private enum class VaultMenu { SETTINGS, GROUPS, MORE, SORT }
+private enum class VaultMenu { GROUPS, MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
 private val vaultSorts = listOf("Default", "Title A–Z", "Title Z–A", "Newest first")
@@ -188,7 +186,7 @@ internal fun VaultBrowser(
     data: VaultContents, browse: VaultBrowseState, busy: Boolean, show: Boolean, error: String?,
     persist: (VaultContents, () -> Unit) -> Unit, copy: (String, String, String?) -> Unit,
     feedbackHost: SnackbarHostState, activity: () -> Unit, onEditing: (Boolean) -> Unit,
-    back: () -> Unit, lock: () -> Unit, toggleVisibility: (Boolean) -> Unit,
+    back: () -> Unit, toggleVisibility: (Boolean) -> Unit,
     unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, backup: () -> Unit, restoreBackup: () -> Unit, openSite: (Uri) -> Unit,
     initialCreation: VaultCreationAction? = null, onCreationOpened: () -> Unit = {},
     openLibrary: (() -> Unit)? = null
@@ -215,7 +213,7 @@ internal fun VaultBrowser(
     val searchScroll = rememberLazyListState()
     var bin by browse.bin
     var expanded by browse.expanded
-    var swiped by remember { mutableStateOf<String?>(null) }
+    var settingsOpen by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<VaultSecret?>(null) }
     var groupDraft by remember { mutableStateOf<SecretGroup?>(null) }
     var purge by remember { mutableStateOf<VaultSecret?>(null) }
@@ -237,7 +235,6 @@ internal fun VaultBrowser(
         searchQuery = null
         quickAddExpanded = false
         expanded = null
-        swiped = null
         menu = null
     }
     fun clearView() {
@@ -275,7 +272,7 @@ internal fun VaultBrowser(
         when {
             groupDraft != null -> groupDraft = null
             draft != null -> draft = null
-            swiped != null -> swiped = null
+            settingsOpen -> settingsOpen = false
             bin -> { bin = false; select(group) }
             else -> back()
         }
@@ -359,7 +356,7 @@ internal fun VaultBrowser(
     val groupSwipeHandle = remember { SwipePageHandle() }
     val groupPage = group ?: allView.id
     val groupPageIndex = tabs.indexOfFirst { it.id == groupPage }
-    val swipeGroups = !quickAddExpanded && !editing && !busy && !tableOpen && groupPageIndex >= 0
+    val swipeGroups = !settingsOpen && !quickAddExpanded && !editing && !busy && !tableOpen && groupPageIndex >= 0
     LaunchedEffect(editing) { onEditing(editing) }
     LaunchedEffect(menu, searchQuery, options) { activity() }
     pendingView?.let { value ->
@@ -368,6 +365,104 @@ internal fun VaultBrowser(
             browse.savedViews.add(name, value)
             pendingView = null
         }
+    }
+    if (settingsOpen) {
+        VaultSettingsPage(activity, feedbackHost, back = { settingsOpen = false }) {
+            VaultSettingsSection("Layout") {
+                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VaultSettingRow("Pair layout",
+                        Icons.AutoMirrored.Outlined.ViewQuilt, compact = true)
+                    Box(Modifier.padding(horizontal = 12.dp)) {
+                        LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
+                            view = VaultView.entries.first { it.label == label }
+                            expanded = null
+                            if (view != VaultView.TABLE && options.column != null) {
+                                options = options.copy(order = 0, column = null)
+                            }
+                            prefs.edit().putString("vault_view", view.name).remove("table_view").apply()
+                        }
+                    }
+                }
+                if (view == VaultView.TABLE && columnOrder.isNotEmpty()) {
+                    VaultOption("Reset column order", icon = ModernIcons.Restore) {
+                        columnOrder = emptyList()
+                        prefs.edit().remove("vault_column_order").apply()
+                    }
+                }
+            }
+            VaultSettingsSection("Visibility and access") {
+                VaultSwitch("Show sensitive values", show, ModernIcons.Preview,
+                    description = "Reveal passwords and other sensitive values while the vault is unlocked.",
+                    toggle = toggleVisibility)
+                TasksDivider(Modifier.padding(horizontal = 16.dp))
+                VaultSwitch("Show Alive Secrets in Library", library, ModernIcons.Layers,
+                    description = "Adds a Library entry and vault shortcuts to Home Quick Add.") {
+                    prefs.edit().putBoolean(ShowVaultInLibrary, it).apply()
+                }
+                VaultSwitch("Include secrets in Home search", showInHomeSearch, ModernIcons.Search,
+                    description = "Find and copy from saved pairs in Home search after unlocking.") {
+                    prefs.edit().putBoolean(ShowSecretsInHomeSearch, it).apply()
+                }
+                if (shortcut != null) VaultOption("Add a shortcut to the Android home screen", icon = Icons.AutoMirrored.Outlined.AddToHomeScreen) { shortcut() }
+            }
+            VaultSettingsSection("Groups and deleted pairs") {
+                if (view == VaultView.TABLE) VaultOption("New pair", icon = ModernIcons.RoundedPair, action = { settingsOpen = false; newPair() })
+                VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { settingsOpen = false; menu = VaultMenu.GROUPS }
+                VaultOption("Deleted pairs · $deleted", icon = ModernIcons.Trash) { settingsOpen = false; bin = true; select(group) }
+            }
+            VaultSettingsSection("Export and backup") {
+                if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export to text or Excel", icon = ModernIcons.FileExport,
+                    description = "Saves a readable, unencrypted file.") { export() }
+                VaultOption("Create encrypted backup", icon = ModernIcons.EncryptedBackup,
+                    description = "Save a backup protected by a passphrase.") { backup() }
+                VaultOption("Restore encrypted backup", icon = ModernIcons.BackupImport) { restoreBackup() }
+            }
+            VaultSettingsSection("Autofill") {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    VaultOption("Set up Android autofill ↗", icon = ModernIcons.Autofill) {
+                        val request = Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                            Uri.parse("package:${autofillContext.packageName}"))
+                        try {
+                            autofillContext.startActivity(request)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            scope.launch { feedbackHost.showSnackbar("Autofill settings are unavailable on this device.") }
+                        }
+                    }
+                    VaultOption("Open browser autofill settings ↗", icon = ModernIcons.Globe) {
+                        val preferences = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                            .addCategory(Intent.CATEGORY_DEFAULT)
+                            .addCategory(Intent.CATEGORY_APP_BROWSER)
+                            .addCategory(Intent.CATEGORY_PREFERENCE)
+                        val browsers = autofillContext.packageManager
+                            .queryIntentActivities(preferences, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+                            .filter { it.activityInfo.exported }
+                            .map { it.activityInfo.packageName }.distinct()
+                        val destination = when (browsers.size) {
+                            0 -> null
+                            1 -> preferences.setPackage(browsers.single())
+                            else -> Intent.createChooser(preferences, "Browser autofill settings")
+                        }
+                        val opened = try {
+                            if (destination != null) autofillContext.startActivity(destination)
+                            destination != null
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            false
+                        } catch (_: SecurityException) {
+                            false
+                        }
+                        if (!opened) scope.launch {
+                            feedbackHost.showSnackbar("In Chrome settings, open Autofill and passwords → Autofill settings → Autofill using another service.")
+                        }
+                    }
+                }
+            }
+            VaultSettingsSection("Vault session") {
+                VaultOption("Manage unlock methods ↗", icon = ModernIcons.LockOpen) { unlockSettings() }
+                VaultOption("Log out", icon = ModernIcons.LogOut) { if (!busy) back() }
+            }
+        }
+        return
     }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
@@ -406,96 +501,14 @@ internal fun VaultBrowser(
                             clear = ::clearView
                         ) {
                             options = it
-                            swiped = null
                             expanded = null
                         }
                     }
                 }
                 Box {
-                    VaultIconAction(ModernIcons.RoundedSettings, "Settings", enabled = !busy) { menu = VaultMenu.SETTINGS }
-                    ThreadDropdownMenu(menu == VaultMenu.SETTINGS, { menu = null }, Paper, 16.dp,
-                        modifier = Modifier.vaultInteraction(activity)) {
-                        Column(Modifier.width(264.dp).padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            VaultSettingRow("View",
-                                Icons.AutoMirrored.Outlined.ViewQuilt, compact = true)
-                            Box(Modifier.padding(horizontal = 12.dp)) {
-                                LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
-                                    view = VaultView.entries.first { it.label == label }
-                                    expanded = null
-                                    swiped = null
-                                    if (view != VaultView.TABLE && options.column != null) {
-                                        options = options.copy(order = 0, column = null)
-                                    }
-                                    prefs.edit().putString("vault_view", view.name).remove("table_view").apply()
-                                }
-                            }
-                        }
-                        VaultSwitch("Show passwords", show, Icons.Outlined.Visibility, toggleVisibility)
-                        TasksDivider(Modifier.padding(horizontal = 16.dp))
-                        VaultSwitch("Show in Library", library, ModernIcons.Layers) {
-                            prefs.edit().putBoolean(ShowVaultInLibrary, it).apply()
-                        }
-                        VaultSwitch("Show in Home search", showInHomeSearch, ModernIcons.Search) {
-                            prefs.edit().putBoolean(ShowSecretsInHomeSearch, it).apply()
-                        }
-                        if (shortcut != null) VaultOption("Add home shortcut", icon = Icons.AutoMirrored.Outlined.AddToHomeScreen) { menu = null; shortcut() }
-                        TasksDivider(Modifier.padding(horizontal = 16.dp))
-                        if (wideTable) VaultOption("New pair", icon = ModernIcons.RoundedPair, action = ::newPair)
-                        VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { menu = VaultMenu.GROUPS }
-                        VaultOption("Recycle bin · $deleted", icon = ModernIcons.Trash) { bin = true; select(group) }
-                        if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export", icon = Icons.Outlined.FileDownload) { menu = null; export() }
-                        TasksDivider(Modifier.padding(horizontal = 16.dp))
-                        VaultOption("Back up Alive Secrets", icon = Icons.Outlined.FileDownload) { menu = null; backup() }
-                        VaultOption("Restore from backup", icon = Icons.Outlined.FileDownload) { menu = null; restoreBackup() }
-                        if (Build.VERSION.SDK_INT >= 26) {
-                            VaultOption("Android autofill ↗", icon = ModernIcons.LockOpen) {
-                                menu = null
-                                val request = Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
-                                    Uri.parse("package:${autofillContext.packageName}"))
-                                try {
-                                    autofillContext.startActivity(request)
-                                } catch (_: android.content.ActivityNotFoundException) {
-                                    scope.launch { feedbackHost.showSnackbar("Autofill settings are unavailable on this device.") }
-                                }
-                            }
-                            VaultOption("Browser autofill ↗", icon = ModernIcons.Globe) {
-                                menu = null
-                                val preferences = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
-                                    .addCategory(Intent.CATEGORY_DEFAULT)
-                                    .addCategory(Intent.CATEGORY_APP_BROWSER)
-                                    .addCategory(Intent.CATEGORY_PREFERENCE)
-                                val browsers = autofillContext.packageManager
-                                    .queryIntentActivities(preferences, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
-                                    .filter { it.activityInfo.exported }
-                                    .map { it.activityInfo.packageName }.distinct()
-                                val destination = when (browsers.size) {
-                                    0 -> null
-                                    1 -> preferences.setPackage(browsers.single())
-                                    else -> Intent.createChooser(preferences, "Browser autofill settings")
-                                }
-                                val opened = try {
-                                    if (destination != null) autofillContext.startActivity(destination)
-                                    destination != null
-                                } catch (_: android.content.ActivityNotFoundException) {
-                                    false
-                                } catch (_: SecurityException) {
-                                    false
-                                }
-                                if (!opened) scope.launch {
-                                    feedbackHost.showSnackbar("In Chrome settings, open Autofill and passwords → Autofill settings → Autofill using another service.")
-                                }
-                            }
-                        }
-                        if (view == VaultView.TABLE && columnOrder.isNotEmpty()) {
-                            VaultOption("Reset column order", icon = Icons.AutoMirrored.Outlined.ViewQuilt) {
-                                columnOrder = emptyList()
-                                prefs.edit().remove("vault_column_order").apply()
-                                menu = null
-                            }
-                        }
-                        VaultOption("Unlock options ↗", icon = ModernIcons.LockOpen) { menu = null; unlockSettings() }
-                        VaultOption("Lock now", icon = ModernIcons.Lock) { menu = null; lock() }
+                    VaultIconAction(ModernIcons.RoundedSettings, "Alive Secrets settings", enabled = !busy) {
+                        menu = null
+                        settingsOpen = true
                     }
                     ThreadDropdownMenu(menu == VaultMenu.GROUPS, { menu = null }, Paper, 16.dp,
                         modifier = Modifier.vaultInteraction(activity)) {
@@ -603,7 +616,6 @@ internal fun VaultBrowser(
                         }
                         options = options.copy(order = next, column = column.takeIf { next != 0 })
                         expanded = null
-                        swiped = null
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -658,7 +670,6 @@ internal fun VaultBrowser(
                                     if (inTable) {
                                         VaultTableRow(p, columns, horizontal, groups[p.groupId]?.name, show,
                                             expanded == p.id, copy, openSite) {
-                                            swiped = null
                                             expanded = if (expanded == p.id) null else p.id
                                         }
                                         if (expanded != p.id) return@itemsIndexed
@@ -667,9 +678,8 @@ internal fun VaultBrowser(
                                             thickness = .5.dp, color = Muted.copy(alpha = .24f))
                                     } else if ((!grouped || document) && index > 0) Spacer(Modifier.height(8.dp))
                                     SecretCard(p, first, last, if (pageGroup == null && options.group != 1) groups[p.groupId] else null,
-                                        active && expanded == p.id, active && swiped == p.id, show, busy, copy, openSite,
+                                        active && expanded == p.id, show, busy, copy, openSite,
                                         expand = { expanded = if (expanded == p.id) null else p.id },
-                                        swipe = { swiped = if (it) p.id else null },
                                         pulsing = pulse?.first == p.id,
                                         document = document,
                                         plain = document || groups[p.groupId]?.color == NO_GROUP_COLOR,
@@ -680,10 +690,9 @@ internal fun VaultBrowser(
                                                 update(p.copy(pinned = !p.pinned))
                                             }
                                         },
-                                        edit = { swiped = null; draft = p },
+                                        edit = { draft = p },
                                         duplicate = {
                                             if (!busy) {
-                                                swiped = null
                                                 draft = p.copy(
                                                     id = UUID.randomUUID().toString(),
                                                     name = "${p.name} (copy)",
@@ -694,7 +703,7 @@ internal fun VaultBrowser(
                                         },
                                         delete = {
                                             if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
-                                                swiped = null; expanded = null
+                                                expanded = null
                                             }
                                         },
                                         restore = {
@@ -733,7 +742,7 @@ internal fun VaultBrowser(
                     .map { ThreadSearchMatch(it.name, "Pair", it.id) }
             },
             query = searchQuery,
-            onQueryChange = { searchQuery = it; swiped = null },
+            onQueryChange = { searchQuery = it },
             resultsScroll = searchScroll,
             notesLoaded = true,
             onSearchResult = { id ->
@@ -788,6 +797,7 @@ private fun VaultSettingRow(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    description: String? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     Row(
@@ -798,17 +808,23 @@ private fun VaultSettingRow(
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(20.dp), tint = Ink)
         }
-        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
-            fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
+        Column(Modifier.weight(1f).padding(vertical = if (description == null) 0.dp else 6.dp)) {
+            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp,
+                lineHeight = 20.sp, letterSpacing = 0.sp)
+            if (description != null) BodyCaption(description)
+        }
         trailing()
     }
 }
 
 @Composable
-internal fun VaultOption(label: String, selected: Boolean = false, icon: ImageVector? = null, action: () -> Unit) {
+internal fun VaultOption(
+    label: String, selected: Boolean = false, icon: ImageVector? = null,
+    description: String? = null, action: () -> Unit
+) {
     if (icon != null) {
         VaultSettingRow(label, icon, Modifier.clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(role = Role.Button, onClick = action))
+            .appHapticClickable(role = Role.Button, onClick = action), description = description)
     } else {
         DropdownMenuItem(text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp) },
             onClick = action, trailingIcon = { if (selected) Text("✓", color = Ink, fontSize = 18.sp) })
@@ -816,9 +832,12 @@ internal fun VaultOption(label: String, selected: Boolean = false, icon: ImageVe
 }
 
 @Composable
-internal fun VaultSwitch(label: String, checked: Boolean, icon: ImageVector? = null, toggle: (Boolean) -> Unit) {
+internal fun VaultSwitch(
+    label: String, checked: Boolean, icon: ImageVector? = null,
+    description: String? = null, toggle: (Boolean) -> Unit
+) {
     if (icon != null) {
-        VaultSettingRow(label, icon) {
+        VaultSettingRow(label, icon, description = description) {
             Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
         }
     } else {
@@ -992,9 +1011,9 @@ private fun VaultHeart(pinned: Boolean, pulsing: Boolean, busy: Boolean, favorit
 
 @Composable
 private fun SecretCard(
-    p: VaultSecret, first: Boolean, last: Boolean, group: SecretGroup?, expanded: Boolean, swiped: Boolean, show: Boolean, busy: Boolean,
+    p: VaultSecret, first: Boolean, last: Boolean, group: SecretGroup?, expanded: Boolean, show: Boolean, busy: Boolean,
     copy: (String, String, String?) -> Unit, openSite: (Uri) -> Unit,
-    pulsing: Boolean, plain: Boolean, document: Boolean, expand: () -> Unit, swipe: (Boolean) -> Unit, favorite: () -> Unit, edit: () -> Unit,
+    pulsing: Boolean, plain: Boolean, document: Boolean, expand: () -> Unit, favorite: () -> Unit, edit: () -> Unit,
     duplicate: () -> Unit, delete: () -> Unit, restore: () -> Unit
 ) {
     val bin = p.deletedAt != 0L
@@ -1002,128 +1021,93 @@ private fun SecretCard(
     val top = if (first) 16.dp else 0.dp
     val bottom = if (last) 16.dp else 0.dp
     val radius = RoundedCornerShape(top, top, bottom, bottom)
-    val distance = with(LocalDensity.current) { 208.dp.toPx() }
-    var drag by remember { mutableStateOf<Float?>(null) }
-    val target = drag ?: if (swiped) distance else 0f
-    val offset by androidx.compose.animation.core.animateFloatAsState(target,
-        animationSpec = if (drag == null) androidx.compose.animation.core.tween(150)
-            else androidx.compose.animation.core.snap(), label = "Pair actions")
-    val gestures = if (bin) Modifier else Modifier.pointerInput(swiped, busy) {
-        if (!busy) detectHorizontalDragGestures(
-            onDragStart = { drag = if (swiped) distance else 0f },
-            onDragCancel = { drag = null },
-            onDragEnd = {
-                swipe((drag ?: 0f) > distance * if (swiped) 0.67f else 0.33f)
-                drag = null
-            }
-        ) { change, delta ->
-            change.consume()
-            drag = ((drag ?: 0f) - delta).coerceIn(0f, distance)
+    val pairActions: @Composable () -> Unit = {
+        DetailOptionsMenu("Pair options", enabled = !busy, compact = true) { dismiss ->
+            VaultOption("Edit", icon = ModernIcons.PenNib) { dismiss(); edit() }
+            VaultOption("Duplicate", icon = ModernIcons.Copy) { dismiss(); duplicate() }
+            VaultOption("Move to recycle bin", icon = ModernIcons.Trash) { dismiss(); delete() }
         }
-    }.semantics {
-        customActions = listOf(CustomAccessibilityAction("Edit") { edit(); true },
-            CustomAccessibilityAction("Duplicate") { duplicate(); true },
-            CustomAccessibilityAction("Move to recycle bin") { delete(); true })
     }
-    Box(Modifier.fillMaxWidth().clip(radius).then(gestures)) {
-        if (offset > 0f) Row(Modifier.matchParentSize()
-            .offset { androidx.compose.ui.unit.IntOffset((distance - offset).toInt(), 0) },
-            horizontalArrangement = Arrangement.End) {
-            listOf(
-                Triple("Edit", Icons.Outlined.Edit, edit),
-                Triple("Duplicate", ModernIcons.Copy, duplicate),
-                Triple("Delete", ModernIcons.Trash, delete)
-            ).forEach { (label, icon, action) ->
-                val color = if (label == "Delete") RailRed else Ink
-                Column(Modifier.width(if (label == "Duplicate") 80.dp else 64.dp).fillMaxHeight().background(color.copy(alpha = 0.12f))
-                    .appHapticClickable(enabled = swiped && !busy, onClick = action),
-                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(icon, null, Modifier.size(18.dp), color)
-                    Text(label, color = color, fontSize = 12.sp)
+    Box(Modifier.fillMaxWidth().clip(radius).then(if (plain) Modifier else
+        Modifier.dayHomeGlass(16.dp, Tile, shape = radius, horizontalEdgeHighlights = true))) {
+        if (document) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PairIcon(p)
+                    Text(p.name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink,
+                        fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    if (group != null) GroupBadge(group)
+                    VaultHeart(p.pinned, pulsing, busy, favorite)
+                    if (!bin) pairActions()
                 }
-            }
-        }
-        // Translate the full face so expanding and wrapping never change during a swipe.
-        Box(Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(-offset.toInt(), 0) }
-            .clip(radius).then(if (plain) Modifier else
-                Modifier.dayHomeGlass(16.dp, Tile, shape = radius, horizontalEdgeHighlights = true))) {
-            if (document) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PairIcon(p)
-                        Text(p.name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink,
-                            fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                        if (group != null) GroupBadge(group)
-                        VaultHeart(p.pinned, pulsing, busy, favorite)
-                    }
-                    val rows = remember(fields) { documentFieldRows(fields) }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        rows.forEach { indices ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                indices.forEach { index ->
-                                    val field = fields[index]
-                                    val label = p.fieldLabel(index)
-                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.Top) {
-                                        FieldText(field, label, show, false, Modifier.weight(1f), openSite)
-                                        VaultIconAction(ModernIcons.Copy, "Copy $label", background = false) {
-                                            copy(field.value, label, p.nextCopyValue(field))
-                                        }
+                val rows = remember(fields) { documentFieldRows(fields) }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    rows.forEach { indices ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            indices.forEach { index ->
+                                val field = fields[index]
+                                val label = p.fieldLabel(index)
+                                Row(Modifier.weight(1f), verticalAlignment = Alignment.Top) {
+                                    FieldText(field, label, show, false, Modifier.weight(1f), openSite)
+                                    VaultIconAction(ModernIcons.Copy, "Copy $label", background = false) {
+                                        copy(field.value, label, p.nextCopyValue(field))
                                     }
                                 }
                             }
                         }
                     }
                 }
-            } else Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
-                if (!first) HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.2f))
+            }
+        } else Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
+            if (!first) HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.2f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                    .appHapticClickable(onClick = expand),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PairIcon(p)
+                    Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+                        fontSize = 16.sp, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
+                    Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,
+                        if (expanded) "Collapse" else "Expand", Modifier.size(16.dp), Ink)
+                }
+                if (group != null) GroupBadge(group)
+                if (!bin) {
+                    VaultHeart(p.pinned, pulsing, busy, favorite)
+                    if (!bin) pairActions()
+                }
+            }
+            if (expanded) {
+                fields.forEachIndexed { index, field ->
+                    val label = p.fieldLabel(index)
+                    HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.20f))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        FieldText(field, label, show, false, Modifier.weight(1f), openSite)
+                        if (!bin) VaultIconAction(ModernIcons.Copy, "Copy $label") {
+                            copy(field.value, label, p.nextCopyValue(field))
+                        }
+                    }
+                }
+            } else if (!bin) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                        .appHapticClickable { if (swiped) swipe(false) else expand() },
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        PairIcon(p)
-                        Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
-                            fontSize = 16.sp, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-                        Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,
-                            if (expanded) "Collapse" else "Expand", Modifier.size(16.dp), Ink)
-                    }
-                    if (group != null) GroupBadge(group)
-                    if (!bin) {
-                        VaultHeart(p.pinned, pulsing, busy, favorite)
-                    }
-                }
-                if (expanded) {
-                    fields.forEachIndexed { index, field ->
+                    fields.take(2).forEachIndexed { index, field ->
+                        if (index > 0) {
+                            VerticalDivider(Modifier.height(24.dp), thickness = 0.5.dp, color = Muted.copy(alpha = 0.25f))
+                            Spacer(Modifier.width(8.dp))
+                        }
                         val label = p.fieldLabel(index)
-                        HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.20f))
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            FieldText(field, label, show, false, Modifier.weight(1f), openSite)
-                            if (!bin) VaultIconAction(ModernIcons.Copy, "Copy $label") {
-                                copy(field.value, label, p.nextCopyValue(field))
-                            }
-                        }
-                    }
-                } else if (!bin) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        fields.take(2).forEachIndexed { index, field ->
-                            if (index > 0) {
-                                VerticalDivider(Modifier.height(24.dp), thickness = 0.5.dp, color = Muted.copy(alpha = 0.25f))
-                                Spacer(Modifier.width(8.dp))
-                            }
-                            val label = p.fieldLabel(index)
-                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                FieldText(field, label, show, true, Modifier.weight(1f), openSite)
-                                VaultIconAction(ModernIcons.Copy, "Copy $label") { copy(field.value, label, p.nextCopyValue(field)) }
-                            }
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            FieldText(field, label, show, true, Modifier.weight(1f), openSite)
+                            VaultIconAction(ModernIcons.Copy, "Copy $label") { copy(field.value, label, p.nextCopyValue(field)) }
                         }
                     }
                 }
-                if (bin) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    val days = 30 - (System.currentTimeMillis() - p.deletedAt) / 86_400_000L
-                    Text(if (days == 1L) "1 day left" else "$days days left", Modifier.weight(1f), fontSize = 12.sp, color = Muted)
-                    TextButton(onClick = restore, enabled = !busy) { Text("Restore", color = Ink) }
-                    TextButton(onClick = delete, enabled = !busy) { Text("Delete", color = RailRed) }
-                }
+            }
+            if (bin) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val days = 30 - (System.currentTimeMillis() - p.deletedAt) / 86_400_000L
+                Text(if (days == 1L) "1 day left" else "$days days left", Modifier.weight(1f), fontSize = 12.sp, color = Muted)
+                TextButton(onClick = restore, enabled = !busy) { Text("Restore", color = Ink) }
+                TextButton(onClick = delete, enabled = !busy) { Text("Delete", color = RailRed) }
             }
         }
     }

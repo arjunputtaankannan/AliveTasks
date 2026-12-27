@@ -89,14 +89,16 @@ private fun VaultPickerTile(
 // A sibling hit target keeps the native text selection gesture out of a reorder.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TapToEdit(enabled: Boolean, input: @Composable (Modifier) -> Unit) {
+private fun TapToEdit(
+    enabled: Boolean, hasTrailingControl: Boolean = false, input: @Composable (Modifier) -> Unit
+) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var focused by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
         input(Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged { focused = it.isFocused })
         if (enabled && (!focused || !WindowInsets.isImeVisible)) {
-            Box(Modifier.matchParentSize().pointerInput(keyboard) {
+            Box(Modifier.matchParentSize().padding(end = if (hasTrailingControl) 48.dp else 0.dp).pointerInput(keyboard) {
                 detectTapGestures(onTap = {
                     requester.requestFocus()
                     keyboard?.show()
@@ -384,7 +386,7 @@ internal fun ColumnScope.PairEditor(
                             FieldType.CONTACT -> KeyboardType.Phone
                             else -> KeyboardType.Text
                         }
-                        TapToEdit(!busy && pair.fields.size > 1) { modifier ->
+                        TapToEdit(!busy && pair.fields.size > 1, hasTrailingControl = type.sensitive) { modifier ->
                             VaultInput(field.value, { update(field.copy(value = it)) },
                                 if (type == FieldType.CONTACT) "$label · Phone" else label, enabled = !busy,
                                 singleLine = type.identifier || keyboard != KeyboardType.Text,

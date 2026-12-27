@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal enum class SecretKind(val label: String) {
     LOGIN("Login"), API_KEY("API key"), CUSTOM("Custom"), EMAIL("Email"), CARD("Card"),
-    WEBSITE("Website"), WIFI("Wi-Fi"), DATABASE("Database"), SECURITY("Security")
+    WEBSITE("Website"), WIFI("Wi-Fi"), DATABASE("Database"), SECURITY("Security"), PHONE("Phone")
 }
 
 internal const val NO_GROUP_COLOR = -1
