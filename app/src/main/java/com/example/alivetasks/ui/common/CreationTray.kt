@@ -91,6 +91,7 @@ internal fun ProjectCaptureSheet(
     var date by rememberSaveable { mutableStateOf(original?.endDate) }
     var startDate by rememberSaveable { mutableStateOf(original?.startDate) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
+    var reminderMode by rememberSaveable { mutableStateOf(original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION) }
     var priority by rememberSaveable { mutableStateOf(TaskPriority.from(original?.priority ?: TaskPriority.ShouldDo.label).label) }
     var priorityMenu by remember { mutableStateOf(false) }
     var pickingReminder by remember { mutableStateOf(false) }
@@ -224,9 +225,11 @@ internal fun ProjectCaptureSheet(
                                 val details = description.trim().ifBlank { null }
                                 if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
                                     startDate = startDate, reminderTimeMillis = reminder,
-                                    milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty(), priority = priority)
+                                    milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty(),
+                                    priority = priority, reminderMode = reminderMode)
                                 else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                    startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder, priority = priority),
+                                    startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder,
+                                    reminderMode = reminderMode, priority = priority),
                                     initialLinks.toSet(), selected)
                                 keyboard?.hide()
                                 dismiss()
@@ -246,10 +249,11 @@ internal fun ProjectCaptureSheet(
                 date = through.toString()
             }
             if (pickingReminder) TaskReminderDialog(
-                Task(taskName = name, dueStartDate = startDate ?: date), reminder, ReminderManager.MODE_NOTIFICATION,
-                dismiss = { pickingReminder = false }, notificationOnly = true
-            ) { at, _ ->
+                Task(taskName = name, dueStartDate = startDate ?: date), reminder, reminderMode,
+                dismiss = { pickingReminder = false }
+            ) { at, mode ->
                 reminder = at
+                reminderMode = mode
                 pickingReminder = false
             }
         }

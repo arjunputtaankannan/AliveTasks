@@ -5,8 +5,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowOutward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -82,18 +80,8 @@ internal fun LinkedDetailRow(
         ItemIconTitle(emoji, Modifier.weight(1f)) {
             Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
-        if (enabled) Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
+        if (enabled) DetailRowChevron()
     }
-}
-
-@Composable
-internal fun ReminderIndicator(mode: String = "NOTIFICATION") {
-    val (icon, label) = when (mode) {
-        "ALARM" -> ModernIcons.Clock to "Alarm set"
-        "CALL" -> ModernIcons.Phone to "Call reminder set"
-        else -> ModernIcons.Bell to "Reminder set"
-    }
-    Icon(icon, label, tint = Muted, modifier = Modifier.size(16.dp))
 }
 
 @Composable
@@ -132,7 +120,36 @@ internal fun DetailProperty(
             if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
         }
-        if (enabled) Icon(Icons.Outlined.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+        if (enabled) DetailRowChevron()
+    }
+}
+
+@Composable
+private fun DetailRowChevron() {
+    Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
+}
+
+@Composable
+internal fun DetailReminderRow(
+    value: String?, enabled: Boolean, clear: () -> Unit, edit: () -> Unit
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1f)) {
+            DetailProperty("Reminder", value ?: "Set reminder", enabled, action = edit)
+        }
+        if (value != null && enabled) {
+            Box(
+                Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(role = Role.Button, onClickLabel = "Clear reminder", onClick = clear),
+                contentAlignment = Alignment.Center
+            ) {
+                Surface(color = glassAwareButtonContainerColor(Tile), shape = RoundedCornerShape(HomeControlRadius)) {
+                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+                        Icon(ModernIcons.ClearReminder, "Clear reminder", tint = Muted, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
     }
 }
 

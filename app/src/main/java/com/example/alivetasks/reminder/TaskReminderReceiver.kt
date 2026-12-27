@@ -322,7 +322,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     .setFullScreenIntent(fullScreenPendingIntent, true)
                     .addAction(R.drawable.ic_launcher_foreground, "Dismiss", dismissPendingIntent)
                     .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
-                    .addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
+                if (type != "PROJECT") builder.addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }
             ReminderManager.MODE_CALL -> {
                 builder.setCategory(NotificationCompat.CATEGORY_CALL)
@@ -331,7 +331,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     .setFullScreenIntent(fullScreenPendingIntent, true)
                     .addAction(R.drawable.ic_launcher_foreground, "Answer 📞", fullScreenPendingIntent)
                     .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
-                    .addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
+                if (type != "PROJECT") builder.addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }
         }
 

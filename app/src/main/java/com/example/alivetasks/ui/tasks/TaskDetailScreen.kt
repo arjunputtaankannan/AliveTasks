@@ -196,16 +196,11 @@ private fun TaskDetailScreen(
             }
             if (canSchedule || reminder != null) {
                 TasksDivider()
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) {
-                        DetailProperty("Reminder", reminder ?: "Set reminder", canSchedule) { pickingReminder = true }
+                DetailReminderRow(reminder, canSchedule, clear = {
+                    vm.setTaskReminder(task.id, null, task.reminderMode) { saved ->
+                        feedback(if (saved) "Reminder removed" else "Couldn’t remove reminder")
                     }
-                    if (canSchedule && reminder != null) HapticIconButton(onClick = {
-                        vm.setTaskReminder(task.id, null, task.reminderMode) { saved ->
-                            feedback(if (saved) "Reminder removed" else "Couldn’t remove reminder")
-                        }
-                    }) { Icon(ModernIcons.Close, "Clear reminder", tint = Muted) }
-                }
+                }) { pickingReminder = true }
             }
             TasksDivider()
             DetailProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",

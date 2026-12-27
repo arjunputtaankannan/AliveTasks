@@ -736,9 +736,10 @@ class MainViewModel @Inject constructor(
     // --- Project Actions ---
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
         startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
-        priority: String = TaskPriority.ShouldDo.label) {
+        priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION) {
         projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
-            emoji = emoji, reminderTimeMillis = reminderTimeMillis, milestoneNames = milestoneNames, priority = priority)
+            emoji = emoji, reminderTimeMillis = reminderTimeMillis, reminderMode = reminderMode,
+            milestoneNames = milestoneNames, priority = priority)
     }
 
     fun createProject(

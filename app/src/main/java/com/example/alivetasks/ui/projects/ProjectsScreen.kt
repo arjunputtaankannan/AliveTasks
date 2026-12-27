@@ -6,9 +6,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -139,12 +136,9 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
                     vm.updateProject(project.copy(archivedAt = if (archived) null else System.currentTimeMillis()))
                 }
             }
-        }) {
+        }, reminderMode = project.reminderMode.takeIf { project.reminderTimeMillis != null }) {
         val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BodyCaption(progressLabel)
-            if (project.reminderTimeMillis != null && !archived) ReminderIndicator()
-        }
+        BodyCaption(progressLabel)
         if (milestones.isNotEmpty()) {
             val completed = milestones.count { it.completedAt != null }
             val next = milestones.firstOrNull { it.completedAt == null }?.title

@@ -21,12 +21,13 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
-import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
@@ -43,11 +44,10 @@ internal fun ProjectDetailScreen(
         TaskReminderDialog(
             task = Task(id = project.id, taskName = project.name, dueStartDate = project.startDate ?: project.endDate),
             saved = project.reminderTimeMillis,
-            initialMode = ReminderManager.MODE_NOTIFICATION,
-            dismiss = { editingReminder = false },
-            notificationOnly = true
-        ) { time, _ ->
-            vm.updateProject(project.copy(reminderTimeMillis = time))
+            initialMode = project.reminderMode,
+            dismiss = { editingReminder = false }
+        ) { time, mode ->
+            vm.updateProject(project.copy(reminderTimeMillis = time, reminderMode = mode))
             editingReminder = false
         }
     }
@@ -79,12 +79,6 @@ internal fun ProjectDetailScreen(
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Project options") { dismiss ->
                 if (!archived) TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
-                if (!archived && project.reminderTimeMillis != null) {
-                    TaskViewMenuOption("Remove reminder", icon = ModernIcons.Bell) {
-                        dismiss()
-                        vm.updateProject(project.copy(reminderTimeMillis = null))
-                    }
-                }
                 TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
                     icon = if (archived) ModernIcons.Restore else ModernIcons.Archive) { dismiss(); toggleArchive() }
             }
@@ -123,8 +117,13 @@ internal fun ProjectDetailScreen(
                     vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString()))
                 }
                 if (!archived || project.reminderTimeMillis != null) {
-                    DetailProperty("Reminder", project.reminderTimeMillis?.let { taskDetailTimestamp(it, LocalUse24HourTime.current) }
-                        ?: "Set reminder", !archived) { editingReminder = true }
+                    TasksDivider()
+                    val reminderLabel = project.reminderTimeMillis?.let {
+                        "${reminderName(project.reminderMode)} · ${taskDetailTimestamp(it, LocalUse24HourTime.current)}"
+                    }
+                    DetailReminderRow(reminderLabel, !archived, clear = {
+                        vm.updateProject(project.copy(reminderTimeMillis = null))
+                    }) { editingReminder = true }
                 }
             }
         }
@@ -215,29 +214,29 @@ internal fun ProjectDetailScreen(
 @Composable
 private fun ProjectWorkRow(task: Task, plan: DayPlan, noteCount: Int, visit: (String) -> Unit, canComplete: Boolean, complete: () -> Unit) {
     val done = task.status == "Done"
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius))
-        .appHapticClickable { visit("Task/${task.id}") }.padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.weight(1f)) {
-                    if (done) Caption("DONE") else PriorityText(task.priority)
-                }
-                Caption(task.scheduleDateTimeLabel(LocalUse24HourTime.current) ?: "Unscheduled")
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(task.taskName, Modifier.weight(1f, fill = false), color = if (done) Muted else Ink,
-                    fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp)
-                if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
-            }
-            val details = buildList {
-                plan.forTask(task).estimateFor(task)?.let { add("$it min") }
-                if (noteCount > 0) add(if (noteCount == 1) "1 note" else "$noteCount notes")
-            }
-            if (details.isNotEmpty()) BodyCaption(details.joinToString(" · "))
+    TrailTaskEntry(
+        task = task,
+        open = { visit("Task/${task.id}") },
+        toggle = complete,
+        priority = { PriorityText(task.priority) },
+        schedule = {
+            val label = if (done) task.completedAt?.let { taskDetailTimestamp(it, LocalUse24HourTime.current) } else null
+            Text(label ?: task.scheduleDateTimeLabel(LocalUse24HourTime.current) ?: "Unscheduled",
+                Modifier.weight(1f), color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp,
+                lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+        },
+        focusAction = {
+            if (!done && canComplete) TaskFocusButton(true) { visit("Energy/${task.id}") }
+        },
+        completionAction = {
+            if (canComplete) TaskCompletionCheckbox(task, onToggle = complete) else TaskCheckboxMark(done)
         }
-        if (!done && canComplete) TaskFocusButton(true) { visit("Energy/${task.id}") }
-        if (canComplete) TaskCompletionCheckbox(task, onToggle = complete) else TaskCheckboxMark(done)
+    ) {
+        val details = buildList {
+            plan.forTask(task).estimateFor(task)?.let { add("$it min") }
+            if (noteCount > 0) add(if (noteCount == 1) "1 note" else "$noteCount notes")
+        }
+        if (details.isNotEmpty()) BodyCaption(details.joinToString(" · "))
     }
     TasksDivider()
 }

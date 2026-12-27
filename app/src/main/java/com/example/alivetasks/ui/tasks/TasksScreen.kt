@@ -302,11 +302,11 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ItemIconTitle(task.emoji, Modifier.weight(1f)) {
-                    Text(task.taskName, color = Ink, fontFamily = ManropeFamily,
+                    ReminderTitle(task.taskName, task.reminderMode.takeIf { task.reminderTimeMillis != null },
+                        color = Ink, fontFamily = ManropeFamily,
                         fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
                 }
                 if (selection.active) TaskCheckboxMark(task.id in selection.ids)
-                if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
             }
             if (selectionName == "Inbox" && queueStatus != null) Caption(queueStatus)
             if (focusedMinutes != null) Caption("${focusedMinutes}m focused")

@@ -166,6 +166,7 @@ internal fun CollectionEntryRow(
     dateLabel: String? = null,
     fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
+    reminderMode: String? = null,
     details: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
@@ -186,7 +187,7 @@ internal fun CollectionEntryRow(
                         if (emoji.isNullOrBlank() && fallbackIcon != null) {
                             Icon(fallbackIcon, null, tint = Ink, modifier = Modifier.size(20.dp))
                         }
-                        Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                        ReminderTitle(title, reminderMode, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                             fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }

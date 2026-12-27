@@ -229,7 +229,7 @@ object ReminderManager {
         } else {
             scheduleReminder(context = context, taskId = project.id, taskTitle = project.name,
                 priority = "Project", projectName = null, description = project.description,
-                type = "PROJECT", reminderMode = MODE_NOTIFICATION, triggerTimeMillis = time)
+                type = "PROJECT", reminderMode = project.reminderMode, triggerTimeMillis = time)
         }
     }
 

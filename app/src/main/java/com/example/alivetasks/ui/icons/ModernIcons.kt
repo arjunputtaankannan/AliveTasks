@@ -43,6 +43,10 @@ object ModernIcons {
     val Tune by lazy { controlIcon("Tune", "M4 6 H8 M12 6 H20 M4 12 H14 M18 12 H20 M4 18 H7 M11 18 H20 M10 4 V8 M16 10 V14 M9 16 V20") }
     val Layers by lazy { controlIcon("Layers", "M3 10 L12 4 L21 10 L12 16 Z M4 15 L12 20 L20 15") }
     val Flag by lazy { controlIcon("Flag", "M6 21 V4 C10 1 14 8 20 4 V13 C14 17 10 10 6 13") }
+    val ClearReminder by lazy { controlIcon("ClearReminder",
+        "M4 9 A4 4 0 0 1 12 9 C12 13 13 15 15 17 H1 C3 15 4 13 4 9 Z M6 20 Q8 22 10 20 M17 12 H23") }
+    val AlarmClock by lazy { controlIcon("AlarmClock",
+        "M12 5 A7 7 0 1 0 12 19 A7 7 0 1 0 12 5 M12 8 V12 L15 14 M3 6 L6 3 M18 3 L21 6 M7 18 L5 21 M17 18 L19 21") }
     val ArrowUp by lazy { controlIcon("ArrowUp", "M12 20 V4 M6 10 L12 4 L18 10") }
     val ArrowDown by lazy { controlIcon("ArrowDown", "M12 4 V20 M6 14 L12 20 L18 14") }
     val ChevronDown by lazy { controlIcon("ChevronDown", "M6 9 L12 15 L18 9") }

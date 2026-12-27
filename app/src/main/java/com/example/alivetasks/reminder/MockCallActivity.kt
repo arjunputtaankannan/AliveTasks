@@ -301,6 +301,9 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             val desc = if (!description.isNullOrBlank()) " Details: $description." else ""
             val proj = if (!projectName.isNullOrBlank()) " In project: $projectName." else ""
             "Hello! This is your AliveTasks mock call reminder. You have an upcoming task: $title.$desc$proj Priority is $priority. Please make sure to get this done!"
+        } else if (type == "PROJECT") {
+            val details = description?.takeIf(String::isNotBlank)?.let { " Details: $it." }.orEmpty()
+            "Hello! Here is your AliveTasks project reminder: $title.$details"
         } else {
             val content = if (!description.isNullOrBlank()) " Content: $description." else ""
             "Hello! Here is your AliveTasks note reminder: $title.$content"
@@ -406,7 +409,11 @@ fun MockCallScreen(
                 }
 
                 Text(
-                    text = if (type == "NOTE") "Note Voice Reminder" else "Task Alarm Reminder",
+                    text = when (type) {
+                        "NOTE" -> "Note Voice Reminder"
+                        "PROJECT" -> "Project Alarm Reminder"
+                        else -> "Task Alarm Reminder"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.6f)
                 )
@@ -767,7 +774,11 @@ fun AlarmScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = if (type == "NOTE") "📝 Note Alarm" else "📌 Task Alarm",
+                            text = when (type) {
+                                "NOTE" -> "📝 Note Alarm"
+                                "PROJECT" -> "Project Alarm"
+                                else -> "📌 Task Alarm"
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color.White.copy(alpha = 0.6f)

@@ -239,10 +239,11 @@ internal fun CommandStrip(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-internal fun Record(title: String, detail: String, open: () -> Unit) {
+internal fun Record(title: String, detail: String, reminderMode: String? = null, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
-        Text(title, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium)
+        ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily,
+            fontWeight = FontWeight.Medium)
         if (detail.isNotBlank()) Caption(detail)
     }
     HorizontalDivider(color = Tile)
@@ -342,11 +343,11 @@ internal fun TrailTaskEntry(
             ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(HomeControlRadius))
                 .then(if (titleEnabled) Modifier.appHapticClickable(role = Role.Button, onClick = open) else Modifier)) {
-                Text(task.taskName, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                ReminderTitle(task.taskName, task.reminderMode.takeIf { task.reminderTimeMillis != null },
+                    color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                     fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
             }
             titleTrailing()
-            if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
             focusAction()
             completionAction()
         }

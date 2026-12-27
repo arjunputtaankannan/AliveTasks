@@ -24,7 +24,8 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 internal data class ThreadSearchMatch(
-    val title: String, val kind: String, val destination: String, val copyable: Boolean = false
+    val title: String, val kind: String, val destination: String, val copyable: Boolean = false,
+    val reminderMode: String? = null
 )
 
 internal enum class ThreadSearchScope(val label: String) {
@@ -54,7 +55,8 @@ internal fun rememberThreadSearchMatches(
                     task.taskDescription?.contains(term, true) == true ||
                     projectName?.contains(term, true) == true
                 ) {
-                    add(ThreadSearchMatch(task.taskName, "Task", "Task/${task.id}"))
+                    add(ThreadSearchMatch(task.taskName, "Task", "Task/${task.id}",
+                        reminderMode = task.reminderMode.takeIf { task.reminderTimeMillis != null }))
                 }
             }
             if (dailyRitualsEnabled && (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.HABITS)) {
@@ -62,7 +64,10 @@ internal fun rememberThreadSearchMatches(
                     .forEach { add(ThreadSearchMatch(it.name, "Habit", "Habits/${it.id}")) }
             }
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.PROJECTS) projects.map { it.project }.filter { it.name.contains(term, true) }
-                .forEach { add(ThreadSearchMatch(it.name, "Project", "Project/${it.id}")) }
+                .forEach { project ->
+                    add(ThreadSearchMatch(project.name, "Project", "Project/${project.id}",
+                        reminderMode = project.reminderMode.takeIf { project.reminderTimeMillis != null }))
+                }
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.NOTES) notes.notes.map { it.note }.filter {
                 !it.isEncrypted && (it.title.contains(term, true) || it.content.contains(term, true))
             }.forEach { add(ThreadSearchMatch(it.title, "Note", "Note/${it.id}")) }
@@ -108,7 +113,7 @@ internal fun ThreadSearch(
         }
         else -> matches.forEach { match ->
             when {
-                match.kind != "Vault" -> Record(match.title, match.kind) { visit(match.destination) }
+                match.kind != "Vault" -> Record(match.title, match.kind, match.reminderMode) { visit(match.destination) }
                 match.destination == UnlockSecretsSearchResult -> Record(match.title, "Vault") { unlockVaultSearch() }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(match.title, modifier = Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)

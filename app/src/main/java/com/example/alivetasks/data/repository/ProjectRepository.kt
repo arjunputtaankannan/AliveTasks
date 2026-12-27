@@ -158,6 +158,7 @@ class ProjectRepository @Inject constructor(
         linkedTaskIds: Set<String> = emptySet(),
         emoji: String? = null,
         reminderTimeMillis: Long? = null,
+        reminderMode: String = ReminderManager.MODE_NOTIFICATION,
         milestoneNames: List<String> = emptyList()
     ): Project {
         val project = Project(
@@ -168,6 +169,7 @@ class ProjectRepository @Inject constructor(
             iconName = iconName,
             emoji = emoji,
             reminderTimeMillis = reminderTimeMillis,
+            reminderMode = reminderMode,
             startDate = startDate,
             endDate = endDate,
             startTime = startTime,
@@ -201,7 +203,8 @@ class ProjectRepository @Inject constructor(
             val now = System.currentTimeMillis()
             projectDao.updateProject(current.copy(name = project.name, description = project.description,
                 emoji = project.emoji, startDate = project.startDate, endDate = project.endDate,
-                reminderTimeMillis = project.reminderTimeMillis, priority = project.priority, lastEditedTime = now))
+                reminderTimeMillis = project.reminderTimeMillis, reminderMode = project.reminderMode,
+                priority = project.priority, lastEditedTime = now))
             // Only touch links the user changed. Never take a task from another project.
             for (id in add + remove) {
                 val task = checkNotNull(taskDao.getTaskByIdDirect(id))

@@ -386,9 +386,9 @@ private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, pastDate: Boolean,
         if (TaskPriority.from(task.priority) == TaskPriority.Essential) {
             EssentialTaskStar(todayEssential = todayEssential, completed = task.status == "Done")
         }
-        if (task.reminderTimeMillis != null) ReminderIndicator(task.reminderMode)
-        Text(
+        ReminderTitle(
             task.taskName,
+            task.reminderMode.takeIf { task.reminderTimeMillis != null },
             modifier = if (done) Modifier.drawWithContent {
                 drawContent()
                 layout?.let { result ->

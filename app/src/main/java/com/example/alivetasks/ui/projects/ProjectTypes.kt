@@ -5,9 +5,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -21,11 +22,18 @@ import org.json.JSONObject
 
 internal data class ProjectType(val name: String, val milestones: List<String>)
 
-private val defaultProjectTypes = listOf(
+private val legacyProjectTypes = listOf(
     ProjectType("Personal goal", listOf("Define the goal", "Plan the steps", "Review progress", "Finish")),
     ProjectType("Home project", listOf("Set the scope", "Gather supplies", "Complete the work", "Final check")),
     ProjectType("Work project", listOf("Agree on scope", "Create a first draft", "Review", "Deliver")),
     ProjectType("Event", listOf("Set the date", "Confirm the plan", "Prepare", "Run the event"))
+)
+
+private val defaultProjectTypes = listOf(
+    ProjectType("Personal goal", listOf("Starting point measured", "First progress target reached", "Final target reached")),
+    ProjectType("Home renovation", listOf("Scope and budget agreed", "Contractor booked", "Installation complete", "Final walkthrough signed off")),
+    ProjectType("Work deliverable", listOf("Brief signed off", "Draft ready for review", "Final version approved", "Deliverable handed over")),
+    ProjectType("Event planning", listOf("Venue and date confirmed", "Registration opens", "Event held", "Budget reconciled"))
 )
 
 private fun typePreferences(context: Context) = context.getSharedPreferences("project_types", Context.MODE_PRIVATE)
@@ -37,7 +45,8 @@ internal fun loadProjectTypes(context: Context): List<ProjectType> {
         List(array.length()) { index ->
             val type = array.getJSONObject(index)
             val steps = type.getJSONArray("milestones")
-            ProjectType(type.getString("name"), List(steps.length()) { steps.getString(it) })
+            val saved = ProjectType(type.getString("name"), List(steps.length()) { steps.getString(it) })
+            defaultProjectTypes.getOrNull(legacyProjectTypes.indexOf(saved)) ?: saved
         }
     }.getOrDefault(defaultProjectTypes)
 }
@@ -46,13 +55,25 @@ internal fun loadProjectTypes(context: Context): List<ProjectType> {
 internal fun ProjectTypesPage(onBack: () -> Unit) {
     val context = LocalContext.current
     var types by remember(context) { mutableStateOf(loadProjectTypes(context)) }
-    var editing by remember { mutableStateOf<Int?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     var deleting by remember { mutableStateOf<Int?>(null) }
+    val listState = rememberLazyListState()
     fun save(updated: List<ProjectType>) {
         types = updated
         val stored = JSONArray()
         updated.forEach { type -> stored.put(JSONObject().put("name", type.name).put("milestones", JSONArray(type.milestones))) }
         typePreferences(context).edit().putString("types", stored.toString()).apply()
+    }
+    editing?.let { index ->
+        key(index) {
+            ProjectTypeEditor(types.getOrNull(index), onBack = { editing = null }) { updated ->
+                save(types.toMutableList().apply {
+                    if (index == size) add(updated) else this[index] = updated
+                })
+                editing = null
+            }
+        }
+        return
     }
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
@@ -60,9 +81,11 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
         DayThreadHeading("Project types")
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
+            state = listState,
             contentPadding = PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (types.isEmpty()) item { BodyCaption("Add a project type to reuse its milestones in new projects.") }
             itemsIndexed(types) { index, type ->
                 DetailCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -74,7 +97,10 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
                             TaskViewMenuOption("Delete", icon = ModernIcons.Trash) { dismiss(); deleting = index }
                         }
                     }
-                    BodyCaption(type.milestones.joinToString(" · ").ifBlank { "No milestones" })
+                    if (type.milestones.isEmpty()) BodyCaption("No milestones")
+                    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        type.milestones.forEach { name -> ProjectMilestoneLabel(name) }
+                    }
                 }
             }
         }
@@ -91,33 +117,6 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
                     save(types.toMutableList().apply { removeAt(index) })
                     deleting = null
                 }) { Text("Delete") }
-            }
-        )
-    }
-    editing?.let { index ->
-        val type = types.getOrNull(index)
-        var name by remember(index) { mutableStateOf(type?.name.orEmpty()) }
-        var steps by remember(index) { mutableStateOf(type?.milestones?.joinToString("\n").orEmpty()) }
-        ThreadAlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(if (type == null) "Add project type" else "Edit project type") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Type name") }, shape = RoundedCornerShape(HomeControlRadius))
-                    OutlinedTextField(steps, { steps = it }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 6,
-                        label = { Text("Milestones, one per line") }, shape = RoundedCornerShape(HomeControlRadius))
-                }
-            },
-            dismissButton = { HapticTextButton(onClick = { editing = null }) { Text("Cancel") } },
-            confirmButton = {
-                HapticTextButton(enabled = name.isNotBlank(), onClick = {
-                    val updated = ProjectType(name.trim(), steps.lines().map(String::trim).filter(String::isNotEmpty))
-                    save(types.toMutableList().apply {
-                        if (type == null) add(updated) else this[index] = updated
-                    })
-                    editing = null
-                }) { Text("Save") }
             }
         )
     }

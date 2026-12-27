@@ -313,6 +313,7 @@ private fun BoxScope.QuickSearchResults(
             }
             QuickAddRow(
                 match.title, icon, detail = match.kind,
+                reminderMode = match.reminderMode,
                 copy = if (match.copyable && onCopy != null) ({ onCopy(match.destination) }) else null,
                 onClick = if (match.kind == "Vault" && onCopy != null) null else ({ onResult(match.destination) })
             )
@@ -326,6 +327,7 @@ private fun QuickAddRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     detail: String? = null,
     copy: (() -> Unit)? = null,
+    reminderMode: String? = null,
     onClick: (() -> Unit)?
 ) {
     Row(
@@ -338,7 +340,7 @@ private fun QuickAddRow(
     ) {
         Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp,
+            ReminderTitle(label, reminderMode, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
         }
