@@ -54,6 +54,8 @@ object ModernIcons {
         "M12 5 A7 7 0 1 0 12 19 A7 7 0 1 0 12 5 M12 8 V12 L15 14 M3 6 L6 3 M18 3 L21 6 M7 18 L5 21 M17 18 L19 21") }
     val PhoneAnswerFilled by lazy { controlIcon("PhoneAnswerFilled", silhouette =
         "M5 3 H8 Q9 3 9.3 4 L10.4 7.1 Q10.7 8 9.9 8.6 L8.2 10 A13 13 0 0 0 14 15.8 L15.4 14.1 Q16 13.3 16.9 13.6 L20 14.7 Q21 15 21 16 V19 Q21 21 19 21 C10.6 20.6 3.4 13.4 3 5 Q3 3 5 3 Z") }
+    val Microphone by lazy { controlIcon("Microphone",
+        "M9 6 A3 3 0 0 1 15 6 V12 A3 3 0 0 1 9 12 Z M6 11 V12 A6 6 0 0 0 18 12 V11 M12 18 V22 M9 22 H15") }
     val PhoneDown by lazy { controlIcon("PhoneDown", silhouette =
         "M3 13 Q3 8 12 8 Q21 8 21 13 V15 Q21 16 20 16 H17 Q16 16 16 15 V12 Q12 10 8 12 V15 Q8 16 7 16 H4 Q3 16 3 15 Z") }
     val ArrowUp by lazy { controlIcon("ArrowUp", "M12 20 V4 M6 10 L12 4 L18 10") }

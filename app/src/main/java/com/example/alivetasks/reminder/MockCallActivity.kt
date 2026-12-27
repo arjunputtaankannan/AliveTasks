@@ -1,6 +1,7 @@
 package com.example.alivetasks.reminder
 
 import android.app.NotificationManager
+import android.app.KeyguardManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -15,10 +16,12 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.repository.SettingsRepository
+import com.example.alivetasks.data.repository.NoteRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +31,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var notes: NoteRepository
 
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
@@ -164,6 +168,11 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         onReplayVoice = {
                             speakReminder()
                         },
+                        onOpenNote = ::openReminderNote,
+                        onSaveNote = { text ->
+                            check(!getSystemService(KeyguardManager::class.java).isDeviceLocked)
+                            notes.saveReminderCallNote(entityId, type, title, text)
+                        },
                         onComplete = {
                             stopRinging()
                             dismissNotification()
@@ -203,6 +212,27 @@ class MockCallActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         stopRinging()
         tts?.stop()
         if (isTaskRoot) finishAndRemoveTask() else finish()
+    }
+
+    private fun openReminderNote(open: () -> Unit) {
+        pendingSpeechText = null
+        tts?.stop()
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (!keyguard.isDeviceLocked) {
+            open()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() {
+                    if (!isFinishing && !isDestroyed) open()
+                }
+
+                override fun onDismissError() {
+                    Toast.makeText(this@MockCallActivity, "Unlock your phone to write a note.", Toast.LENGTH_SHORT).show()
+                }
+            })
+        } else {
+            Toast.makeText(this, "Unlock your phone to write a note.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun startRinging() {

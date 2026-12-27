@@ -66,11 +66,15 @@ fun MockCallScreen(
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
     onReplayVoice: () -> Unit,
+    onOpenNote: (() -> Unit) -> Unit,
+    onSaveNote: suspend (String) -> Unit,
     onComplete: () -> Unit,
     onSnooze: () -> Unit
 ) {
     var isConnected by remember { mutableStateOf(false) }
     var secondsElapsed by remember { mutableIntStateOf(0) }
+    var showNote by remember { mutableStateOf(false) }
+    var noteSaved by remember { mutableStateOf(false) }
     LaunchedEffect(isConnected) {
         if (isConnected) {
             while (true) {
@@ -110,10 +114,14 @@ fun MockCallScreen(
             if (type != "PROJECT") AlertContext(type, priority, projectName, projectIcon)
         }
         if (isConnected) {
+            if (noteSaved) BodyCaption("Note saved", Modifier.padding(bottom = 8.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically) {
                 CallAction("Replay voice", ModernIcons.Speaker, Tile, Ink, onReplayVoice)
                 CallAction("Snooze", ModernIcons.Clock, Tile, Ink, onSnooze)
+                CallAction("Speak", ModernIcons.Microphone, Tile, Ink) {
+                    onOpenNote { noteSaved = false; showNote = true }
+                }
                 CallAction("End call", ModernIcons.PhoneDown, declineFill, RailRed, onDecline)
             }
             if (type == "TASK") {
@@ -129,6 +137,12 @@ fun MockCallScreen(
                 }
             }
         }
+    }
+    if (showNote) {
+        ReminderCallNoteDialog(save = onSaveNote, dismiss = { showNote = false }, onSaved = {
+            noteSaved = true
+            showNote = false
+        })
     }
 }
 
@@ -220,7 +234,9 @@ fun AlarmScreen(
 }
 
 @Composable
-private fun AlertButton(label: String, modifier: Modifier, primary: Boolean = true, action: () -> Unit) {
+private fun AlertButton(
+    label: String, modifier: Modifier, primary: Boolean = true, action: () -> Unit
+) {
     val radius = HomeControlRadius
     val shape = RoundedCornerShape(radius)
     val glass = LocalHomeGlass.current

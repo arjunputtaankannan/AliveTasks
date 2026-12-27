@@ -1,6 +1,7 @@
 package com.example.alivetasks.data.repository
 
 import android.content.Context
+import android.text.format.DateFormat
 import androidx.room.withTransaction
 import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.dao.NoteDao
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,6 +42,43 @@ class NoteRepository @Inject constructor(
 
     fun searchNotes(query: String): Flow<List<NoteWithRelatedNames>> =
         noteDao.searchNotes(query)
+
+    internal suspend fun saveReminderCallNote(
+        sourceId: String, sourceType: String, sourceTitle: String, text: String
+    ) =
+        withContext(Dispatchers.IO) {
+            require(text.isNotBlank())
+            val capturedAt = Date()
+            val timestamp = "${DateFormat.getMediumDateFormat(context).format(capturedAt)} · " +
+                DateFormat.getTimeFormat(context).format(capturedAt)
+            val heading = sourceTitle.lineSequence().filter(String::isNotBlank).joinToString(" ").trim()
+            val title = if (heading.isBlank()) "Call note" else "Call note · $heading"
+            val entry = "### Call note · $timestamp\n$text"
+            database.withTransaction {
+                val task = sourceId.takeIf { sourceType == "TASK" }
+                    ?.let { database.taskDao().getTaskByIdDirect(it) }
+                    ?.takeIf { it.deletedAt == null }
+                val linkedNotes = task?.let { noteDao.findNotesWithTaskLink(it.id).filter { note -> note.deletedAt == null } }.orEmpty()
+                val existing = when (sourceType) {
+                    "TASK" -> linkedNotes.singleOrNull()
+                    "NOTE" -> noteDao.getNoteByIdDirect(sourceId)?.takeIf { it.deletedAt == null }
+                    else -> null
+                }
+                if (existing != null && !existing.isEncrypted) {
+                    val body = existing.content.trimEnd()
+                    val appended = if (body.isEmpty()) entry else "$body\n\n$entry"
+                    noteDao.updateNote(existing.copy(content = appended, lastEditedTime = System.currentTimeMillis()))
+                } else {
+                    val projectId = (if (sourceType == "PROJECT") sourceId else task?.projectId)
+                        ?.let { projectDao.getProjectByIdDirect(it) }
+                        ?.takeIf { it.deletedAt == null }
+                        ?.id
+                    noteDao.insertNote(Note(title = title, content = entry,
+                        projectId = projectId, taskId = task?.id?.takeIf { linkedNotes.isEmpty() }))
+                }
+            }
+            notifyNoteWidgetsChanged()
+        }
 
     suspend fun createNote(
         title: String,
