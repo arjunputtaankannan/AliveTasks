@@ -12,9 +12,12 @@ import android.os.Build
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.compose.ui.graphics.toArgb
 import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
+import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.repository.AppRepository
+import com.example.alivetasks.ui.theme.ActionNavy
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -311,26 +314,37 @@ class TaskReminderReceiver : BroadcastReceiver() {
         )
 
         // 4. Build Notification based on reminderMode
-        val notifTitle = when (reminderMode) {
-            ReminderManager.MODE_ALARM -> "⏰ Alarm: $title"
-            ReminderManager.MODE_CALL -> "📞 Incoming Call: $title"
+        val alertLabel = when (reminderMode) {
+            ReminderManager.MODE_ALARM -> "Alarm"
+            ReminderManager.MODE_CALL -> "Incoming reminder call"
             else -> when (type) {
-                "NOTE" -> "Note: $title"
-                "PROJECT" -> "Project reminder: $title"
-                else -> "Task reminder: $title"
+                "NOTE" -> "Note reminder"
+                "PROJECT" -> "Project reminder"
+                else -> "Task reminder"
             }
         }
 
-        val notifText = description?.ifBlank { null } ?: when (reminderMode) {
+        val details = description?.trim()?.takeIf(String::isNotEmpty)
+        val contextLine = listOfNotNull(
+            projectName?.trim()?.takeIf(String::isNotEmpty),
+            priority.takeIf { type == "TASK" || type == "PROJECT" && it.isNotBlank() && it != "Project" }
+                ?.let { "Priority: ${TaskPriority.from(it).label}" }
+        ).joinToString(" · ")
+        val fallback = when (reminderMode) {
             ReminderManager.MODE_ALARM -> "Tap to open alarm controls"
             ReminderManager.MODE_CALL -> "Tap to answer call"
-            else -> "Due right now • Priority: $priority"
+            else -> "Due now"
         }
+        val notifText = contextLine.ifBlank { details ?: fallback }
+        val expandedText = if (contextLine.isNotBlank() && details != null) "$contextLine\n\n$details" else notifText
 
         val builder = NotificationCompat.Builder(context, targetChannelId)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(notifTitle)
+            .setSmallIcon(R.drawable.ic_reminder_status)
+            .setColor(ActionNavy.toArgb())
+            .setSubText(alertLabel)
+            .setContentTitle(title)
             .setContentText(notifText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setSound(ringtoneUri)
             .setVibrate(vibratePattern)

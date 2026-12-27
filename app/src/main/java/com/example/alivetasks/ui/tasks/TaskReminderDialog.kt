@@ -69,10 +69,16 @@ internal fun TaskReminderDialog(
     if (index != null) {
         key(index) {
             ReminderRulePicker(task, rules.getOrNull(index), initialMode, dismiss = { editing = null }) { rule ->
+                val adding = index == rules.size
                 rules = rules.toMutableList().apply {
-                    if (index == size) add(rule) else this[index] = rule
+                    if (adding) add(rule) else this[index] = rule
                 }
-                editing = null
+                if (adding) {
+                    apply(rules)
+                    dismiss()
+                } else {
+                    editing = null
+                }
             }
         }
         return
