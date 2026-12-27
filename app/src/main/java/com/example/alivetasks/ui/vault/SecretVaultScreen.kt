@@ -1055,7 +1055,7 @@ internal fun VaultInput(
         trailingIcon = if (secret) {
             {
                 VaultIconAction(
-                    if (revealed) ModernIcons.HidePreview else ModernIcons.Preview,
+                    if (revealed) ModernIcons.Preview else ModernIcons.HidePreview,
                     if (revealed) "Hide $label" else "Show $label",
                     enabled = enabled, background = false
                 ) { revealed = !revealed }

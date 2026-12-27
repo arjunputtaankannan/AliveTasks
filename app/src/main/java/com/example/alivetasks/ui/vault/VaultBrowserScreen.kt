@@ -104,7 +104,7 @@ private enum class VaultView(val label: String) {
     CARDS("Cards"), TABLE("Table"), NOTES("Notes")
 }
 
-private enum class VaultMenu { GROUPS, MORE, SORT }
+private enum class VaultMenu { MORE, SORT }
 private val filters = listOf("All pairs", "Favorites only", "Has website", "Has notes", "Key only", "Value only") +
     SecretKind.entries.map { it.label }
 private val vaultSorts = listOf("Default", "Title A–Z", "Title Z–A", "Newest first")
@@ -214,10 +214,11 @@ internal fun VaultBrowser(
     var bin by browse.bin
     var expanded by browse.expanded
     var settingsOpen by remember { mutableStateOf(false) }
+    var managingGroups by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<VaultSecret?>(null) }
     var newPairDraft by remember { mutableStateOf<VaultSecret?>(null) }
     var groupDraft by remember { mutableStateOf<SecretGroup?>(null) }
-    var newGroupDraft by remember { mutableStateOf<SecretGroup?>(null) }
+    var groupToDelete by remember { mutableStateOf<SecretGroup?>(null) }
     var purge by remember { mutableStateOf<VaultSecret?>(null) }
     val groups = remember(data.groups) { data.groups.associateBy { it.id } }
     val groupTabs = remember(data.groups, data.tabOrder) {
@@ -259,7 +260,7 @@ internal fun VaultBrowser(
         menu = null
         quickAddExpanded = false
         searchQuery = null
-        newGroupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
+        groupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
     }
     fun startCreation(action: VaultCreationAction) {
         when (action) {
@@ -276,10 +277,10 @@ internal fun VaultBrowser(
     fun leave() {
         if (busy) return
         when {
-            newGroupDraft != null -> newGroupDraft = null
-            newPairDraft != null -> newPairDraft = null
             groupDraft != null -> groupDraft = null
+            newPairDraft != null -> newPairDraft = null
             draft != null -> draft = null
+            managingGroups -> managingGroups = false
             settingsOpen -> settingsOpen = false
             bin -> { bin = false; select(group) }
             else -> back()
@@ -336,8 +337,8 @@ internal fun VaultBrowser(
         }.let { if (options.group == 3 && !tableSort) it.toSortedMap() else it }
     }
     val buckets = remember(shown, options.group, bin, tableSort) { bucketPairs(shown) }
-    val editing = draft != null || groupDraft != null
-    val tableOpen = tableView && !editing
+    val editing = draft != null
+    val tableOpen = tableView && !editing && !settingsOpen && !managingGroups
     var manualOrientation by remember(view) { mutableStateOf<Int?>(null) }
     if (tableOpen) {
         val host = LocalContext.current.findVaultActivity()
@@ -364,8 +365,8 @@ internal fun VaultBrowser(
     val groupSwipeHandle = remember { SwipePageHandle() }
     val groupPage = group ?: allView.id
     val groupPageIndex = tabs.indexOfFirst { it.id == groupPage }
-    val swipeGroups = !settingsOpen && !quickAddExpanded && newGroupDraft == null && newPairDraft == null && !editing && !busy && !tableOpen && groupPageIndex >= 0
-    val editorOpen = editing || newGroupDraft != null || newPairDraft != null
+    val swipeGroups = !settingsOpen && !quickAddExpanded && groupDraft == null && newPairDraft == null && !editing && !busy && !tableOpen && groupPageIndex >= 0
+    val editorOpen = editing || groupDraft != null || newPairDraft != null
     LaunchedEffect(editorOpen) { onEditing(editorOpen) }
     LaunchedEffect(menu, searchQuery, options) { activity() }
     pendingView?.let { value ->
@@ -375,7 +376,7 @@ internal fun VaultBrowser(
             pendingView = null
         }
     }
-    if (settingsOpen) {
+    if (settingsOpen && !managingGroups) {
         VaultSettingsPage(activity, feedbackHost, back = { settingsOpen = false }) {
             VaultSettingsSection("Layout") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -417,7 +418,7 @@ internal fun VaultBrowser(
             }
             VaultSettingsSection("Groups and deleted pairs") {
                 if (view == VaultView.TABLE) VaultOption("New pair", icon = ModernIcons.RoundedPair, action = { settingsOpen = false; newPair() })
-                VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { settingsOpen = false; menu = VaultMenu.GROUPS }
+                VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { managingGroups = true }
                 VaultOption("Deleted pairs · $deleted", icon = ModernIcons.Trash) { settingsOpen = false; bin = true; select(group) }
             }
             VaultSettingsSection("Export and backup") {
@@ -473,7 +474,20 @@ internal fun VaultBrowser(
         }
         return
     }
-    Box(Modifier.fillMaxSize()) {
+    if (managingGroups) {
+        VaultManageGroupsPage(
+            groups = groupTabs, busy = busy, error = error, activity = activity,
+            back = { managingGroups = false }, newGroup = ::newGroup,
+            edit = { groupDraft = it },
+            delete = { groupToDelete = it },
+            reorder = { ordered ->
+                persist(data.copy(
+                    groups = ordered.filterNot { it.isBuiltInView },
+                    tabOrder = ordered.map { it.id }
+                )) {}
+            }
+        )
+    } else Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -519,18 +533,7 @@ internal fun VaultBrowser(
                         menu = null
                         settingsOpen = true
                     }
-                    ThreadDropdownMenu(menu == VaultMenu.GROUPS, { menu = null }, Paper, 16.dp,
-                        modifier = Modifier.vaultInteraction(activity)) {
-                        if (data.groups.isNotEmpty()) VaultGroupOrder(groupTabs, busy,
-                            edit = { groupDraft = it; menu = null },
-                            reorder = { ordered ->
-                                persist(data.copy(
-                                    groups = ordered.filterNot { it.isBuiltInView },
-                                    tabOrder = ordered.map { it.id }
-                                )) {}
-                            })
-                        VaultOption(VaultCreationAction.GROUP.label, icon = ModernIcons.RoundedGroup, action = ::newGroup)
-                    }
+
                 }
             }
         }
@@ -546,27 +549,8 @@ internal fun VaultBrowser(
             CollectionFilterSummary(shown.size, labels, clear = ::clearView)
         }
         error?.let { Text(it, color = RailRed) }
-        val gd = groupDraft
         val pair = draft
-        if (gd != null) {
-            GroupEditor(gd, data.groups, busy,
-                linkedCount = data.pairs.count { it.groupId == gd.id },
-                deleteGroup = {
-                    val updated = data.removeGroup(gd.id)
-                    persist(updated) {
-                        groupDraft = null
-                        if (pair?.groupId == gd.id) draft = pair.copy(groupId = "")
-                        if (updated.groups.isEmpty()) select(null)
-                        else if (group == gd.id) select("")
-                    }
-                }
-            ) { updated ->
-                persist(data.copy(groups = data.groups.map { if (it.id == gd.id) updated else it })) {
-                    groupDraft = null
-                    if (pair != null) draft = pair.copy(groupId = updated.id)
-                }
-            }
-        } else if (pair != null) {
+        if (pair != null) {
             PairEditor(pair, data.groups, data.pairs.any { it.id == pair.id }, show, busy,
                 { draft = it }, ::newGroup) {
                 update(it) {
@@ -774,16 +758,40 @@ internal fun VaultBrowser(
             }
         }
     }
-    newGroupDraft?.let { pending ->
-        NewSecretGroupSheet(pending, data.groups, busy, error, dismiss = { newGroupDraft = null }) { updated ->
-            persist(data.copy(groups = data.groups + updated)) {
-                newGroupDraft = null
-                val quickPair = newPairDraft
-                val pair = draft
-                when {
-                    quickPair != null -> newPairDraft = quickPair.copy(groupId = updated.id)
-                    pair != null -> draft = pair.copy(groupId = updated.id)
-                    else -> select(updated.id)
+    fun deleteGroup(groupToRemove: SecretGroup) {
+        val updated = data.removeGroup(groupToRemove.id)
+        persist(updated) {
+            groupDraft = null
+            groupToDelete = null
+            if (updated.groups.isEmpty()) select(null)
+            else if (group == groupToRemove.id) select("")
+        }
+    }
+    groupToDelete?.let { pending ->
+        ConfirmSecretGroupDeletion(pending, data.pairs.count { it.groupId == pending.id }, busy,
+            dismiss = { if (!busy) groupToDelete = null },
+            delete = { deleteGroup(pending) })
+    }
+    groupDraft?.let { pending ->
+        val existing = pending.id in groups
+        SecretGroupSheet(
+            pending, data.groups, busy, error,
+            linkedCount = data.pairs.count { it.groupId == pending.id },
+            deleteGroup = { deleteGroup(pending) },
+            dismiss = { groupDraft = null }
+        ) { updated ->
+            val updatedGroups = if (existing) data.groups.map { if (it.id == pending.id) updated else it }
+                else data.groups + updated
+            persist(data.copy(groups = updatedGroups)) {
+                groupDraft = null
+                if (!existing && !managingGroups) {
+                    val quickPair = newPairDraft
+                    val pair = draft
+                    when {
+                        quickPair != null -> newPairDraft = quickPair.copy(groupId = updated.id)
+                        pair != null -> draft = pair.copy(groupId = updated.id)
+                        else -> select(updated.id)
+                    }
                 }
             }
         }
@@ -986,8 +994,9 @@ private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = fa
     when {
         group.id == allView.id -> Icon(if (selected) ModernIcons.AllPairsFilled else ModernIcons.AllPairs, null, Modifier.size(size), tint)
         group.id.isEmpty() -> Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, Modifier.size(size), tint)
+        group.color in groupColors.indices -> GroupBadge(group, iconOnly = true)
         group.symbol.isBlank() -> Icon(if (selected) ModernIcons.FolderFilled else ModernIcons.RoundedFolder, null, Modifier.size(size), tint)
-        else -> Text(group.symbol, Modifier.symbolTint(null).clearAndSetSemantics {},
+        else -> Text(group.symbol, Modifier.clearAndSetSemantics {},
             color = tint, fontSize = if (selected) 20.sp else 14.sp, maxLines = 1)
     }
 }

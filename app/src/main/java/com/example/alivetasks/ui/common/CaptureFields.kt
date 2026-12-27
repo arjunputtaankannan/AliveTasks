@@ -27,7 +27,7 @@ internal fun TrayTitle(
     state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
     iconLabel: String, emoji: String?, enabled: Boolean, onIconChange: (String?) -> Unit
 ) {
-    TrayTitleLayout(label, icon = { EmojiIconButton(emoji, iconLabel, enabled, onIconChange) }) {
+    TrayTitleLayout(label, icon = { EmojiIconButton(emoji, iconLabel, enabled, onChange = onIconChange) }) {
         TrayInput(state, label, placeholder, requester, enabled, isTitle = true)
     }
 }
@@ -60,14 +60,16 @@ internal fun TrayInput(
 
 @Composable
 internal fun TrayTitleLayout(
-    label: String, icon: @Composable () -> Unit, field: @Composable () -> Unit
+    label: String, icon: @Composable () -> Unit, trailing: (@Composable () -> Unit)? = null,
+    field: @Composable () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             icon()
-            Box(Modifier.weight(1f, fill = false)) { field() }
+            Box(Modifier.weight(1f, fill = trailing != null)) { field() }
+            trailing?.invoke()
         }
     }
 }

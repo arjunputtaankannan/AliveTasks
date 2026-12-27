@@ -5,17 +5,16 @@ import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
-import android.icu.text.BreakIterator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatColorReset
-import androidx.compose.material.icons.outlined.InsertEmoticon
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.ScrollState
@@ -24,7 +23,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -36,12 +39,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
-import android.icu.lang.UCharacter
-import android.icu.lang.UProperty
+import kotlinx.coroutines.flow.first
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -108,26 +109,6 @@ private fun TapToEdit(
     }
 }
 
-private fun groupSymbol(value: String, previous: String): String {
-    if (value.isEmpty()) return value
-    val iterator = BreakIterator.getCharacterInstance()
-    iterator.setText(value)
-    fun emoji(start: Int, end: Int): Boolean {
-        val cp = value.codePointAt(start)
-        // Plain digits, # and * are valid text unless part of an emoji keycap.
-        return (cp > 127 && UCharacter.hasBinaryProperty(cp, UProperty.EMOJI)) ||
-            value.substring(start, end).contains('\u20e3')
-    }
-    val first = iterator.next()
-    if (emoji(0, first)) return value.take(first)
-    val second = iterator.next()
-    if (second == BreakIterator.DONE) return value
-    if (emoji(first, second)) return if (previous == value.take(first)) previous else value.substring(first, second)
-    // Inserting or pasting before an existing emoji must not displace it.
-    if (previous.isNotEmpty() && value.endsWith(previous) && emoji(value.length - previous.length, value.length)) return previous
-    return value.take(second)
-}
-
 internal fun VaultSecret.fieldLabel(index: Int): String {
     val type = fields[index].type
     val number = fields.take(index + 1).count { it.type == type }
@@ -135,171 +116,139 @@ internal fun VaultSecret.fieldLabel(index: Int): String {
         else "${type.label} $number"
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun NewSecretGroupSheet(
-    group: SecretGroup, groups: List<SecretGroup>, busy: Boolean, error: String?,
-    dismiss: () -> Unit, save: (SecretGroup) -> Unit
+internal fun SecretGroupSheet(
+    original: SecretGroup, groups: List<SecretGroup>, busy: Boolean, error: String?,
+    linkedCount: Int, deleteGroup: () -> Unit, dismiss: () -> Unit, save: (SecretGroup) -> Unit
 ) {
+    var group by remember(original.id) { mutableStateOf(original) }
+    var pickingColor by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
+    var attempted by remember { mutableStateOf(false) }
+    var refocusTitle by remember { mutableStateOf(false) }
+    val existing = groups.any { it.id == original.id }
+    val titleFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
     val saving by rememberUpdatedState(busy)
     val confirmSheetChange: (SheetValue) -> Boolean = remember {
         { it != SheetValue.Hidden || !saving }
     }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmSheetChange)
-    val titleFocus = remember { FocusRequester() }
-    FocusCreationTitle(state, titleFocus)
-    CreationTray(state, dismiss = { if (!busy) dismiss() }) {
-        GroupEditor(group, groups, busy, linkedCount = 0, deleteGroup = {},
-            titleFocus = titleFocus, saveError = error, save = save)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ColumnScope.GroupEditor(
-    original: SecretGroup, groups: List<SecretGroup>, busy: Boolean,
-    linkedCount: Int, deleteGroup: () -> Unit,
-    titleFocus: FocusRequester? = null, saveError: String? = null, save: (SecretGroup) -> Unit
-) {
-    var group by remember(original) { mutableStateOf(original) }
-    val existing = !original.isBuiltInView && groups.any { it.id == original.id }
-    var confirming by remember(original.id) { mutableStateOf(false) }
-    if (existing && confirming) {
-        val groupName = original.name
-        ThreadAlertDialog(
-            onDismissRequest = { confirming = false },
-            containerColor = Paper,
-            title = { Text("Delete “$groupName”?", color = Ink) },
-            text = {
-                val message = when (linkedCount) {
-                    0 -> "This group is empty."
-                    1 -> "1 pair will move to Ungrouped."
-                    else -> "$linkedCount pairs will move to Ungrouped."
-                }
-                Text("$message No pairs will be deleted. You can’t undo deleting the group.", color = Ink)
-            },
-            confirmButton = {
-                TextButton(enabled = !busy, onClick = {
-                    confirming = false
-                    deleteGroup()
-                }) { Text("Delete group", color = RailRed) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel", color = Ink) } }
-        )
-    }
-    var attempted by remember { mutableStateOf(false) }
     val name = group.name.trim()
     val problem = when {
         name.isEmpty() -> "Enter a group name."
         groups.any { it.id != group.id && it.name.equals(name, true) } -> "Choose a different group name."
         else -> null
     }
-    @Composable
-    fun GroupColorChoices(onPick: () -> Unit = {}) {
-        Caption("GROUP COLOR")
-        FlowRow {
-            val uncolored = group.color == NO_GROUP_COLOR
-            VaultPickerTile("No color", if (uncolored) ActionFill else Tile, uncolored, !busy,
-                onClick = { group = group.copy(color = NO_GROUP_COLOR); onPick() }) {
-                Icon(Icons.Outlined.FormatColorReset, null, Modifier.size(22.dp),
-                    tint = if (uncolored) ActionLabel else Ink)
-            }
-            groupColors.forEachIndexed { i, color ->
-                val active = group.color == i
-                VaultPickerTile(groupColorNames[i], color, active, !busy,
-                    onClick = { group = group.copy(color = i); onPick() }) {
-                    if (active) Text("✓", color = if (color.luminance() > .39f) Color.Black else Color.White,
-                        fontSize = 20.sp)
-                }
-            }
+    FocusCreationTitle(state, titleFocus)
+    LaunchedEffect(refocusTitle) {
+        if (refocusTitle) {
+            withFrameNanos { }
+            titleFocus.requestFocus()
+            keyboard?.show()
+            refocusTitle = false
         }
     }
-
-    fun submitGroup() {
-        attempted = true
-        if (problem == null) save(group.copy(name = name))
-    }
-    if (titleFocus != null) {
-        var pickingColor by remember { mutableStateOf(false) }
-        Column(
-            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            TrayTitleLayout(VaultCreationAction.GROUP.label, icon = {
-                EmojiIconButton(group.symbol.ifBlank { null }, "Group icon", !busy) {
+    CreationTray(state, dismiss = { if (!busy) dismiss() }) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TrayTitleLayout(if (existing) "Edit secret group" else VaultCreationAction.GROUP.label, icon = {
+                val colorPreview: (@Composable () -> Unit)? = if (group.color in groupColors.indices) {
+                    { GroupBadge(group, iconOnly = true) }
+                } else null
+                EmojiIconButton(group.symbol.ifBlank { null }, "Group icon", !busy, preview = colorPreview) {
                     group = group.copy(symbol = it.orEmpty())
+                    refocusTitle = true
                 }
             }) {
                 TrayInput(group.name, { group = group.copy(name = it) }, "Group name", "Enter a group name",
                     !busy, Modifier.focusRequester(titleFocus), isTitle = true)
             }
             if (attempted && problem != null) Text(problem, color = RailRed)
-            groupColorNames.getOrNull(group.color)?.let { color ->
-                QuickAddValue(color, ModernIcons.Tune, !busy, tint = groupColors.getOrNull(group.color) ?: Accent,
-                    removeLabel = "Clear group color", remove = { group = group.copy(color = NO_GROUP_COLOR) }) {
-                    pickingColor = true
-                }
-            }
+            if (attempted && error != null) Text(error, color = RailRed)
         }
-        if (attempted && saveError != null) Text(saveError, color = RailRed)
-        HorizontalDivider(color = FBorder)
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = FBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box {
+                val colorLabel = groupColorNames.getOrNull(group.color) ?: "No color"
                 HapticIconButton(enabled = !busy, onClick = { pickingColor = true }) {
-                    CaptureToolbarIcon(ModernIcons.Tune, "Group color", group.color != NO_GROUP_COLOR)
+                    Box(Modifier.semantics { contentDescription = "Group color: $colorLabel" }) {
+                        GroupColorSwatch(group.color)
+                    }
                 }
-                ThreadDropdownMenu(pickingColor, { pickingColor = false }, Paper, 16.dp,
-                    modifier = Modifier.width(234.dp)) {
-                    GroupColorChoices { pickingColor = false }
+                if (pickingColor) AboveCaptureMenu(dismiss = { pickingColor = false }, modifier = Modifier.width(226.dp)) {
+                    FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 4,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        (listOf(NO_GROUP_COLOR) + groupColors.indices).forEach { color ->
+                            val label = groupColorNames.getOrNull(color) ?: "No color"
+                            val selected = color == group.color
+                            HapticIconButton(enabled = !busy, modifier = Modifier.size(48.dp), onClick = {
+                                group = group.copy(color = color)
+                                pickingColor = false
+                            }) {
+                                Box(Modifier.semantics { contentDescription = label; this.selected = selected }) {
+                                    GroupColorSwatch(color, selected)
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+            if (existing) VaultIconAction(ModernIcons.Trash, "Delete group", enabled = !busy, background = false) {
+                keyboard?.hide()
+                confirming = true
             }
             Spacer(Modifier.weight(1f))
-            CaptureSaveIcon(!busy, "Save group", ::submitGroup)
-        }
-        return
-    }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Heading(if (existing) "Edit group" else VaultCreationAction.GROUP.label) }
-            if (existing) {
-                TextButton(enabled = !busy, onClick = { confirming = true },
-                    shape = RoundedCornerShape(HomeControlRadius)) {
-                    Text("Delete group", color = RailRed, fontFamily = ManropeFamily)
-                }
+            CaptureSaveIcon(!busy, "Save group") {
+                attempted = true
+                if (problem == null) { keyboard?.hide(); save(group.copy(name = name)) }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val color = groupColors.getOrNull(group.color)
-            val tint = color ?: Muted
-            Box(Modifier.width(80.dp).padding(top = 8.dp).height(56.dp).clip(RoundedCornerShape(14.dp))
-                .background(if (color == null) Color.Transparent else if (tint.luminance() > .39f) Color(0xff192c41) else Color.White)
-                .border(1.dp, Muted.copy(alpha = .55f), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.text.BasicTextField(
-                    group.symbol, { group = group.copy(symbol = groupSymbol(it, group.symbol)) },
-                    Modifier.fillMaxSize().semantics { contentDescription = "Group icon" },
-                    singleLine = true, enabled = !busy, cursorBrush = androidx.compose.ui.graphics.SolidColor(tint),
-                    textStyle = androidx.compose.ui.text.TextStyle(color = tint, fontSize = 22.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center),
-                    decorationBox = { input ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            if (group.symbol.isEmpty()) Icon(Icons.Outlined.InsertEmoticon, null, tint = tint)
-                            Box(Modifier.fillMaxWidth().symbolTint(color)) { input() }
-                        }
-                    })
-            }
-            VaultInput(group.name, { group = group.copy(name = it) }, "Group name *", enabled = !busy,
-                singleLine = true, modifier = Modifier.weight(1f),
-                error = if (attempted) problem else null)
-        }
-        BodyCaption("Use one emoji or up to two characters.")
-        GroupColorChoices()
     }
-    if (attempted && saveError != null) Text(saveError, color = RailRed)
-    VaultAction("Save group", true, !busy, Modifier.fillMaxWidth().padding(top = 8.dp), onClick = ::submitGroup)
+    if (confirming) ConfirmSecretGroupDeletion(original, linkedCount, busy,
+        dismiss = { confirming = false }, delete = deleteGroup)
 }
 
+@Composable
+internal fun ConfirmSecretGroupDeletion(
+    group: SecretGroup, linkedCount: Int, busy: Boolean, dismiss: () -> Unit, delete: () -> Unit
+) {
+    ThreadAlertDialog(
+        onDismissRequest = dismiss,
+        containerColor = Paper,
+        title = { Text("Delete “${group.name}”?", color = Ink) },
+        text = {
+            val message = when (linkedCount) {
+                0 -> "This group is empty."
+                1 -> "1 pair will move to Ungrouped."
+                else -> "$linkedCount pairs will move to Ungrouped."
+            }
+            Text("$message No pairs will be deleted. You can’t undo deleting the group.", color = Ink)
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = delete) {
+                Text("Delete group", color = RailRed)
+            }
+        },
+        dismissButton = { TextButton(onClick = dismiss) { Text("Cancel", color = Ink) } }
+    )
+}
+
+@Composable
+private fun GroupColorSwatch(index: Int, selected: Boolean = false) {
+    val color = groupColors.getOrNull(index)
+    if (color == null) {
+        Icon(Icons.Outlined.FormatColorReset, null, Modifier.size(22.dp),
+            tint = if (selected) Ink else Muted)
+    } else Box(
+        Modifier.size(24.dp).background(color, CircleShape)
+            .border(1.dp, if (selected) Ink else Muted, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) Text("✓", color = if (color.luminance() > .39f) Color.Black else Color.White, fontSize = 14.sp)
+    }
+}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewSecretPairSheet(
@@ -342,9 +291,22 @@ internal fun ColumnScope.PairEditor(
     var adding by remember { mutableStateOf(false) }
     var pickingIcon by remember { mutableStateOf(false) }
     val quickAdd = titleFocus != null
-    val initialFieldIds = remember(pair.id) { pair.fields.mapTo(hashSetOf()) { it.editorId } }
     var pickingGroup by remember { mutableStateOf(false) }
-    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val openGroupPicker = { keyboard?.hide(); pickingGroup = true }
+    val fallbackTitleFocus = remember { FocusRequester() }
+    val pairTitleFocus = titleFocus ?: fallbackTitleFocus
+    val windowInfo = LocalWindowInfo.current
+    var restoreKeyboard by remember { mutableStateOf(false) }
+    LaunchedEffect(restoreKeyboard) {
+        if (restoreKeyboard) {
+            withFrameNanos { }
+            snapshotFlow { windowInfo.isWindowFocused }.first { it }
+            pairTitleFocus.requestFocus()
+            keyboard?.show()
+            restoreKeyboard = false
+        }
+    }
     fun errorFor(field: SecretField): String? {
         val text = field.value.trim()
         if (text.isEmpty()) return if (field.displayName.isNotBlank()) "Enter the destination or clear its name." else null
@@ -388,50 +350,70 @@ internal fun ColumnScope.PairEditor(
     @Composable
     fun PairIconChoice() {
         Box {
-            VaultIconAction(pair.kind.symbol, "Pair icon: ${pair.kind.label}", enabled = !busy, background = false) {
-                pickingIcon = true
+            HapticIconButton(enabled = !busy, modifier = Modifier.size(48.dp), onClick = { pickingIcon = true }) {
+                Icon(pair.kind.symbol, "Pair icon: ${pair.kind.label}", Modifier.size(24.dp), tint = Ink)
             }
-            ThreadDropdownMenu(pickingIcon, { pickingIcon = false }, Paper, 16.dp,
-                modifier = Modifier.width(230.dp)) {
+            if (pickingIcon) AboveCaptureMenu(dismiss = { pickingIcon = false },
+                modifier = Modifier.width(230.dp).padding(horizontal = 8.dp), preferAbove = false) {
                 IconChoices()
             }
         }
     }
     @Composable
-    fun GroupChoice() {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (!quickAdd) Text("Group", Modifier.weight(1f), color = Muted, fontSize = 14.sp)
-            val current = groups.find { it.id == pair.groupId }
-            Box(Modifier.widthIn(max = 184.dp)) {
-                if (quickAdd) {
-                    HapticIconButton(enabled = !busy, onClick = { pickingGroup = true }) {
-                        CaptureToolbarIcon(ModernIcons.RoundedGroup, current?.let { "Group: ${it.name}" } ?: "Choose group", current != null)
+    fun PairMenu(expanded: Boolean, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+        if (quickAdd) {
+            if (expanded) AboveCaptureMenu(dismiss, modifier = Modifier.width(164.dp)) {
+                val scroll = rememberScrollState()
+                val thumbColor = Muted.copy(alpha = .7f)
+                Box(Modifier.heightIn(max = 240.dp).drawWithContent {
+                    drawContent()
+                    val overflow = scroll.maxValue
+                    if (overflow > 0 && overflow != Int.MAX_VALUE) {
+                        val thumb = (size.height * size.height / (size.height + overflow))
+                            .coerceIn(20.dp.toPx().coerceAtMost(size.height), size.height)
+                        val top = (size.height - thumb) * scroll.value / overflow
+                        drawRoundRect(thumbColor, Offset(size.width - 5.dp.toPx(), top),
+                            Size(3.dp.toPx(), thumb), CornerRadius(2.dp.toPx()))
                     }
-                } else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                    .appHapticClickable(enabled = !busy) { focus.clearFocus(); pickingGroup = true }
-                    .padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (current != null) GroupBadge(current, true)
-                    Text(current?.name ?: "Ungrouped", Modifier.weight(1f, fill = false), color = Ink, fontSize = 14.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Icon(ModernIcons.ChevronDown, null, Modifier.size(18.dp), Ink)
-                }
-                ThreadDropdownMenu(pickingGroup, { pickingGroup = false }, Paper, 16.dp,
-                    modifier = Modifier.width(184.dp).heightIn(max = 240.dp)) {
-                    if (quickAdd) VaultOption(VaultCreationAction.GROUP.label, icon = ModernIcons.RoundedPlus) {
-                        pickingGroup = false
-                        newGroup()
-                    }
-                    VaultOption("Ungrouped", current == null) { pickingGroup = false; change(pair.copy(groupId = "")) }
-                    groups.forEach { g ->
-                        VaultGroupOption(g, current == g) { pickingGroup = false; change(pair.copy(groupId = g.id)) }
-                    }
+                }) {
+                    Column(Modifier.verticalScroll(scroll).padding(end = 8.dp), content = content)
                 }
             }
-            if (!quickAdd) VaultIconAction(ModernIcons.RoundedPlus, VaultCreationAction.GROUP.label, enabled = !busy, onClick = newGroup)
+        } else {
+            ThreadDropdownMenu(expanded, dismiss, Paper, 16.dp, content = content)
+        }
+    }
+    @Composable
+    fun GroupChoice() {
+        val current = groups.find { it.id == pair.groupId }
+        if (quickAdd) {
+            HapticIconButton(enabled = !busy, onClick = openGroupPicker) {
+                CaptureToolbarIcon(ModernIcons.RoundedGroup, current?.let { "Group: ${it.name}" }
+                    ?: "Choose group", current != null)
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Group", Modifier.weight(1f), color = Muted, fontSize = 14.sp)
+            Row(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                    .appHapticClickable(enabled = !busy, onClick = openGroupPicker).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (current != null) GroupBadge(current, true)
+                Text(current?.name ?: "Ungrouped", Modifier.widthIn(max = 140.dp),
+                    color = Ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(ModernIcons.ArrowOutward, null, Modifier.size(14.dp), Ink)
+            }
         }
     }
 
+    @Composable
+    fun FavoriteAction() {
+        HapticIconButton(enabled = !busy, onClick = { change(pair.copy(pinned = !pair.pinned)) }) {
+            Icon(if (pair.pinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
+                if (pair.pinned) "Remove favorite" else "Add favorite",
+                modifier = Modifier.size(22.dp), tint = if (pair.pinned) Accent else Muted)
+        }
+    }
     @Composable
     fun AddField() {
         Box {
@@ -440,7 +422,7 @@ internal fun ColumnScope.PairEditor(
                     CaptureToolbarIcon(ModernIcons.RoundedPlus, "Add field", selected = false)
                 }
             } else VaultAction("+ Add field", enabled = !busy) { adding = true }
-            ThreadDropdownMenu(adding, { adding = false }, Paper, 16.dp) {
+            PairMenu(adding, { adding = false }) {
                 FieldType.entries.forEach { type ->
                     VaultOption(type.label) {
                         adding = false
@@ -472,15 +454,18 @@ internal fun ColumnScope.PairEditor(
     }.verticalScroll(scroll).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (quickAdd) 4.dp else 8.dp)) {
         if (titleFocus != null) {
-            TrayTitleLayout("New pair", icon = { PairIconChoice() }) {
+            TrayTitleLayout("New pair", icon = { PairIconChoice() }, trailing = { FavoriteAction() }) {
                 TrayInput(pair.name, { change(pair.copy(name = it)) }, "Title", "Enter a pair title", !busy,
                     Modifier.focusRequester(titleFocus), isTitle = true)
             }
             if (attempted && pair.name.isBlank()) Text("Enter a title.", color = RailRed)
         } else {
-            Heading(if (exists) "Edit pair" else "New pair")
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Heading(if (exists) "Edit pair" else "New pair") }
+                FavoriteAction()
+            }
             VaultInput(pair.name, { change(pair.copy(name = it)) }, "Title *", singleLine = true, enabled = !busy,
-                error = "Enter a title.".takeIf { attempted && pair.name.isBlank() })
+                modifier = Modifier.fillMaxWidth().focusRequester(pairTitleFocus), error = "Enter a title.".takeIf { attempted && pair.name.isBlank() })
             IconChoices()
             GroupChoice()
         }
@@ -571,51 +556,57 @@ internal fun ColumnScope.PairEditor(
                         if (type == FieldType.WEBSITE || type == FieldType.CONTACT) {
                             TapToEdit(!busy && pair.fields.size > 1) { modifier ->
                                 val nameLabel = if (type == FieldType.WEBSITE) "Link name" else "Contact name"
-                                if (quickAdd) TrayInput(field.displayName, { update(field.copy(displayName = it)) },
-                                    nameLabel, nameLabel, !busy, modifier)
+                                if (quickAdd) VaultTrayInput(field.displayName, { update(field.copy(displayName = it)) },
+                                    nameLabel, !busy, modifier, KeyboardType.Text, secret = false, show = false, error = null)
                                 else VaultInput(field.displayName, { update(field.copy(displayName = it)) },
                                     nameLabel, enabled = !busy, singleLine = true, modifier = modifier)
                             }
                         }
                     }
-                    if (!quickAdd || id !in initialFieldIds) {
-                        VaultIconAction(ModernIcons.CircledClose, "Remove $label", enabled = !busy) {
-                            change(pair.copy(fields = pair.fields.filterNot { it.editorId == id }))
-                        }
+                    VaultIconAction(ModernIcons.CircledClose, "Remove $label", enabled = !busy, background = false) {
+                        change(pair.copy(fields = pair.fields.filterNot { it.editorId == id }))
                     }
                 }
             }
         }
         if (!quickAdd) AddField()
-        if (!quickAdd) VaultSwitch("Favorite", pair.pinned) { change(pair.copy(pinned = it)) }
     }
     val selectedGroup = groups.firstOrNull { it.id == pair.groupId }
-    if (quickAdd && (selectedGroup != null || pair.pinned)) {
+    if (quickAdd && selectedGroup != null) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
         ) {
-            if (selectedGroup != null) {
-                QuickAddValue(selectedGroup.name, ModernIcons.RoundedGroup, !busy,
-                    removeLabel = "Clear group", remove = { change(pair.copy(groupId = "")) }) { pickingGroup = true }
-            }
-            if (pair.pinned) QuickAddValue("Favorite", ModernIcons.FavoriteFilled, !busy,
-                removeLabel = "Remove favorite", remove = { change(pair.copy(pinned = false)) }) {}
+            QuickAddValue(selectedGroup.name, ModernIcons.RoundedGroup, !busy,
+                removeLabel = "Clear group", remove = { change(pair.copy(groupId = "")) }, open = openGroupPicker)
         }
     }
     if (attempted && saveError != null) Text(saveError, color = RailRed)
     if (quickAdd) {
-        HorizontalDivider(color = FBorder)
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = FBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GroupChoice()
             AddField()
-            HapticIconButton(enabled = !busy, onClick = { change(pair.copy(pinned = !pair.pinned)) }) {
-                CaptureToolbarIcon(ModernIcons.Favorite, "Favorite", pair.pinned)
-            }
             Spacer(Modifier.weight(1f))
             CaptureSaveIcon(!busy, "Save pair", ::submit)
         }
     } else VaultAction("Save pair", true, !busy, Modifier.fillMaxWidth().padding(top = 8.dp), onClick = ::submit)
+    if (pickingGroup) {
+        val choices = groups.map { CaptureChoice(it.id, it.name, emoji = it.symbol.takeIf(String::isNotBlank)) }
+        CaptureLinkPicker(
+            CaptureLink.GROUP, choices, setOfNotNull(selectedGroup?.id), dismiss = { pickingGroup = false },
+            clearLabel = "Ungrouped", title = "Choose a secret group",
+            choiceIcon = { choice -> groups.firstOrNull { it.id == choice.id }?.let { GroupBadge(it, iconOnly = true) } },
+            addAction = VaultCreationAction.GROUP.label to {
+                pickingGroup = false
+                newGroup()
+            }
+        ) { selected ->
+            pickingGroup = false
+            change(pair.copy(groupId = selected.singleOrNull().orEmpty()))
+            restoreKeyboard = true
+        }
+    }
 }
 
 @Composable
@@ -624,21 +615,24 @@ private fun VaultTrayInput(
     keyboard: KeyboardType, secret: Boolean, show: Boolean, error: String?
 ) {
     var revealed by remember(secret, show) { mutableStateOf(show) }
-    TrayInput(value, change, label, label, enabled, modifier,
-        singleLine = label != FieldType.NOTES.label,
-        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-            keyboardType = if (secret) KeyboardType.Password else keyboard, autoCorrectEnabled = !secret
-        ),
-        visualTransformation = if (secret && !revealed) androidx.compose.ui.text.input.PasswordVisualTransformation()
-            else androidx.compose.ui.text.input.VisualTransformation.None,
-        trailing = if (secret) {
-            {
-                VaultIconAction(if (revealed) ModernIcons.HidePreview else ModernIcons.Preview,
-                    if (revealed) "Hide $label" else "Show $label", enabled, background = false) { revealed = !revealed }
-            }
-        } else null
-    )
-    if (error != null) Text(error, color = RailRed)
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        TrayInput(value, change, label, "Enter ${label.lowercase()}", enabled, modifier,
+            singleLine = label != FieldType.NOTES.label,
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                keyboardType = if (secret) KeyboardType.Password else keyboard, autoCorrectEnabled = !secret
+            ),
+            visualTransformation = if (secret && !revealed) androidx.compose.ui.text.input.PasswordVisualTransformation()
+                else androidx.compose.ui.text.input.VisualTransformation.None,
+            trailing = if (secret) {
+                {
+                    VaultIconAction(if (revealed) ModernIcons.Preview else ModernIcons.HidePreview,
+                        if (revealed) "Hide $label" else "Show $label", enabled, background = false) { revealed = !revealed }
+                }
+            } else null
+        )
+        if (error != null) Text(error, color = RailRed)
+    }
 }
 // Keep layout bounds fixed during the gesture. Only commit the new order on drop.
 @Composable
@@ -662,7 +656,9 @@ internal fun VaultGroupOrder(
     groups: List<SecretGroup>,
     busy: Boolean,
     edit: (SecretGroup) -> Unit,
-    reorder: (List<SecretGroup>) -> Unit
+    delete: (SecretGroup) -> Unit,
+    reorder: (List<SecretGroup>) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val drag = remember { VaultRowDrag() }
     val scroll = rememberScrollState()
@@ -670,13 +666,13 @@ internal fun VaultGroupOrder(
     VaultDragScroll(drag, scroll)
     if (groups.size > 1) {
         Text("Hold and drag to reorder. The first three appear on the bar.",
-            Modifier.width(248.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             color = Muted, fontSize = 12.sp, lineHeight = 16.sp)
     }
-    Column(Modifier.heightIn(max = 320.dp).onGloballyPositioned {
+    Column(modifier.fillMaxWidth().onGloballyPositioned {
         drag.viewportTop = it.positionInRoot().y
         drag.viewportBottom = drag.viewportTop + it.size.height
-    }.verticalScroll(scroll)) {
+    }.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         groups.forEachIndexed { index, group ->
             key(group.id) {
                 val moving = drag.active == group.id
@@ -695,7 +691,7 @@ internal fun VaultGroupOrder(
                 }.pointerInput(groups, busy) {
                     if (!busy && groups.size > 1) detectDragGesturesAfterLongPress(
                         onDragStart = {
-                            drag.start(group.id, groups.map { g -> g.id }, it.y, 0f)
+                            drag.start(group.id, groups.map { g -> g.id }, it.y, 8.dp.toPx())
                             haptic()
                         },
                         onDrag = { event, delta ->
@@ -708,8 +704,28 @@ internal fun VaultGroupOrder(
                     )
                 }.graphicsLayer { translationY = drag.translation(index) }
                     .then(if (moving) Modifier.background(Tile, RoundedCornerShape(12.dp)) else Modifier)) {
-                    if (group.isBuiltInView) BuiltInGroupRow(group)
-                    else VaultGroupOption(group) { if (!busy && drag.active == null) edit(group) }
+                    ThreadGlassPanel(14.dp, Modifier.fillMaxWidth()) {
+                        if (group.isBuiltInView) BuiltInGroupRow(group)
+                        else Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                Modifier.weight(1f).heightIn(min = 48.dp)
+                                    .appHapticClickable(enabled = !busy && !moving) { edit(group) },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                GroupBadge(group, iconOnly = true)
+                                Text(group.name, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+                            }
+                            DetailOptionsMenu("Options for ${group.name}", enabled = !busy && !moving, compact = true) { dismiss ->
+                                VaultOption("Edit", icon = ModernIcons.PenNib) { dismiss(); edit(group) }
+                                VaultOption("Delete", icon = ModernIcons.Trash) { dismiss(); delete(group) }
+                            }
+                        }
+                    }
                 }
             }
         }

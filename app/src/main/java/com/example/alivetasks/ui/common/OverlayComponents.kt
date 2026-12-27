@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -106,7 +107,7 @@ internal fun SettingsDialog(
     )
 }
 
-private object AboveCaptureMenuPosition : PopupPositionProvider {
+private class CaptureMenuPosition(private val preferAbove: Boolean) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
@@ -115,17 +116,24 @@ private object AboveCaptureMenuPosition : PopupPositionProvider {
     ): IntOffset {
         val start = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left
             else anchorBounds.right - popupContentSize.width
+        val above = anchorBounds.top - popupContentSize.height
+        val below = anchorBounds.bottom
+        val maxTop = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
+        val top = if (preferAbove || below > maxTop) above else below
         return IntOffset(
             start.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-            (anchorBounds.top - popupContentSize.height).coerceAtLeast(0)
+            top.coerceIn(0, maxTop)
         )
     }
 }
 
 @Composable
-internal fun AboveCaptureMenu(dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun AboveCaptureMenu(
+    dismiss: () -> Unit, modifier: Modifier = Modifier, preferAbove: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Popup(
-        popupPositionProvider = AboveCaptureMenuPosition,
+        popupPositionProvider = remember(preferAbove) { CaptureMenuPosition(preferAbove) },
         onDismissRequest = dismiss,
         properties = PopupProperties(focusable = false)
     ) {
@@ -136,7 +144,7 @@ internal fun AboveCaptureMenu(dismiss: () -> Unit, content: @Composable ColumnSc
             color = overlayContainerColor(Tile),
             shadowElevation = if (LocalHomeGlass.current) 0.dp else 4.dp
         ) {
-            Column(Modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
+            Column(modifier.width(IntrinsicSize.Max).padding(vertical = 8.dp), content = content)
         }
     }
 }

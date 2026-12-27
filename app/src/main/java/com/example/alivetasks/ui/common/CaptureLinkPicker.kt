@@ -37,7 +37,8 @@ internal enum class CaptureLink(val label: String, val plural: String, val icon:
     TASK("task", "tasks", ModernIcons.RoundedTasks),
     PROJECT("project", "projects", ModernIcons.RoundedFolder),
     BOOK("book", "books", ModernIcons.RoundedBook),
-    NOTE("note", "notes", ModernIcons.RoundedNote)
+    NOTE("note", "notes", ModernIcons.RoundedNote),
+    GROUP("secret group", "secret groups", ModernIcons.RoundedGroup)
 }
 
 internal data class CaptureChoice(
@@ -118,6 +119,7 @@ internal fun CaptureLinkPicker(
     creationViewModel: MainViewModel? = null,
     newTaskProjectId: String? = null,
     selectionWarning: ((String) -> String?)? = null,
+    choiceIcon: (@Composable (CaptureChoice) -> Unit)? = null,
     apply: (Set<String>) -> Unit
 ) {
     val multiple = !singleSelection
@@ -157,7 +159,7 @@ internal fun CaptureLinkPicker(
                     if (addAction != null) item {
                         CaptureChoiceRow(addAction.first, null, false, type.icon, opensScreen = true, choose = addAction.second)
                     }
-                    if (creationViewModel != null && type != CaptureLink.BOOK) item {
+                    if (creationViewModel != null && type != CaptureLink.BOOK && type != CaptureLink.GROUP) item {
                         CaptureChoiceRow("New ${type.label}", null, false, ModernIcons.RoundedPlus,
                             opensScreen = true) { creating = true }
                     }
@@ -169,7 +171,8 @@ internal fun CaptureLinkPicker(
                         CaptureChoiceRow(choice.label, choice.context,
                             selected, type.icon,
                             choice = choice, opensScreen = choicesOpenScreen, checkbox = multiple,
-                            warning = if (selected) selectionWarning?.invoke(choice.id) else null) {
+                            warning = if (selected) selectionWarning?.invoke(choice.id) else null,
+                            leading = if (choiceIcon != null) { { choiceIcon(choice) } } else null) {
                             if (multiple) toggle(choice.id) else apply(setOf(choice.id))
                         }
                     }
@@ -225,7 +228,7 @@ private fun CreatePickerItem(
             val tasks by vm.allTasks.collectAsStateWithLifecycle()
             NoteDraftScreen(null, "", null, projects, tasks, vm, back = dismiss, onCreated = onCreated)
         }
-        CaptureLink.BOOK -> Unit
+        CaptureLink.BOOK, CaptureLink.GROUP -> Unit
     }
 }
 
@@ -233,13 +236,13 @@ private fun CreatePickerItem(
 private fun CaptureChoiceRow(
     label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector,
     choice: CaptureChoice? = null, opensScreen: Boolean = false, checkbox: Boolean = false,
-    warning: String? = null, choose: () -> Unit
+    warning: String? = null, leading: (@Composable () -> Unit)? = null, choose: () -> Unit
 ) {
     val haptic = rememberAppHapticFeedback()
     ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().selectable(selected, role = if (checkbox) Role.Checkbox else Role.Button, onClick = { haptic(); choose() })) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CaptureChoiceIcon(choice, icon, size = 20.dp)
+            if (leading != null) leading() else CaptureChoiceIcon(choice, icon, size = 20.dp)
             Column(Modifier.weight(1f)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
                 context?.let { Caption(it) }

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import com.example.alivetasks.data.crypto.SecretGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,5 +49,22 @@ internal fun VaultSettingsSection(
         ThreadGlassPanel(16.dp, Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
         }
+    }
+}
+
+@Composable
+internal fun VaultManageGroupsPage(
+    groups: List<SecretGroup>, busy: Boolean, error: String?, activity: () -> Unit,
+    back: () -> Unit, newGroup: () -> Unit, edit: (SecretGroup) -> Unit, delete: (SecretGroup) -> Unit,
+    reorder: (List<SecretGroup>) -> Unit
+) {
+    Column(Modifier.fillMaxSize().vaultInteraction(activity).padding(horizontal = 24.dp)
+        .padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ThemedBackButton("← SETTINGS", back)
+        DayThreadHeading("Manage groups")
+        if (error != null) Text(error, color = RailRed)
+        VaultGroupOrder(groups, busy, edit, delete, reorder, modifier = Modifier.weight(1f))
+        VaultAction(VaultCreationAction.GROUP.label, filled = true, enabled = !busy,
+            modifier = Modifier.fillMaxWidth(), onClick = newGroup)
     }
 }

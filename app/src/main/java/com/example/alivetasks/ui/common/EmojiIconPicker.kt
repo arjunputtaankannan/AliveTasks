@@ -30,7 +30,10 @@ internal fun EmojiIcon(emoji: String, tint: Color, size: Dp = 20.dp) {
 }
 
 @Composable
-internal fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onChange: (String?) -> Unit) {
+internal fun EmojiIconButton(
+    value: String?, label: String, enabled: Boolean,
+    preview: (@Composable () -> Unit)? = null, onChange: (String?) -> Unit
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     HapticIconButton(enabled = enabled, onClick = {
@@ -41,7 +44,8 @@ internal fun EmojiIconButton(value: String?, label: String, enabled: Boolean, on
             contentDescription = label
             if (value != null) stateDescription = value
         }) {
-            if (value.isNullOrBlank()) Icon(ModernIcons.EmojiPicker, null, tint = Muted)
+            if (preview != null) preview()
+            else if (value.isNullOrBlank()) Icon(ModernIcons.EmojiPicker, null, tint = Muted)
             else EmojiIcon(value, Accent, size = 24.dp)
         }
     }
@@ -102,7 +106,7 @@ internal fun IconTitleRow(
     title: @Composable () -> Unit
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        EmojiIconButton(icon, label, enabled, onIconChange)
+        EmojiIconButton(icon, label, enabled, onChange = onIconChange)
         Box(Modifier.weight(1f, fill = false)) { title() }
     }
 }
