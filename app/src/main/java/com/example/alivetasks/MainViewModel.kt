@@ -546,6 +546,7 @@ class MainViewModel @Inject constructor(
         recurrenceRule: String? = null,
         linkedNoteId: String? = null,
         emoji: String? = null,
+        reminderRulesJson: String? = null,
         onSaved: ((Boolean) -> Unit)? = null
     ) {
         saveTask(onSaved) {
@@ -564,7 +565,8 @@ class MainViewModel @Inject constructor(
                 status = status,
                 recurrenceRule = recurrenceRule,
                 linkedNoteId = linkedNoteId,
-                emoji = emoji
+                emoji = emoji,
+                reminderRulesJson = reminderRulesJson
             )
         }
     }
@@ -584,6 +586,7 @@ class MainViewModel @Inject constructor(
         endTime: String? = taskToUpdate.endTime,
         newRecurrenceRule: String? = taskToUpdate.recurrenceRule,
         noteChange: TaskNoteChange? = null,
+        reminderRulesJson: String? = null,
         onSaved: ((Boolean) -> Unit)? = null
     ) {
         saveTask(onSaved) {
@@ -603,7 +606,8 @@ class MainViewModel @Inject constructor(
                 endTime = endTime,
                 recurrenceRule = newRecurrenceRule,
                 emoji = taskToUpdate.emoji,
-                noteChange = noteChange
+                noteChange = noteChange,
+                reminderRulesJson = reminderRulesJson
             )
         }
     }
@@ -708,8 +712,8 @@ class MainViewModel @Inject constructor(
         saveTask(onSaved) { appRepository.setDayThreadSchedule(taskId, date, start, end, endDate, repeatRule) }
     }
 
-    fun setTaskReminder(taskId: String, time: Long?, mode: String, onSaved: (Boolean) -> Unit) {
-        saveTask(onSaved) { appRepository.setTaskReminder(taskId, time, mode) }
+    fun setTaskReminder(taskId: String, time: Long?, mode: String, rulesJson: String, onSaved: (Boolean) -> Unit) {
+        saveTask(onSaved) { appRepository.setTaskReminder(taskId, time, mode, rulesJson) }
     }
 
     fun rescheduleTask(taskId: String, newStartDate: String, newEndDate: String? = null) {
@@ -736,10 +740,11 @@ class MainViewModel @Inject constructor(
     // --- Project Actions ---
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
         startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
-        priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION) {
+        priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
+        reminderRulesJson: String? = null) {
         projectRepository.createProject(name, description, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
             emoji = emoji, reminderTimeMillis = reminderTimeMillis, reminderMode = reminderMode,
-            milestoneNames = milestoneNames, priority = priority)
+            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson)
     }
 
     fun createProject(

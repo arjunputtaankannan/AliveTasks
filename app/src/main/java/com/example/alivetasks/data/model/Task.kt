@@ -44,7 +44,8 @@ data class Task(
     val recurrenceNextGenerated: Boolean = false,
     val deletedAt: Long? = null,
     val completedAt: Long? = null,
-    val emoji: String? = null
+    val emoji: String? = null,
+    val reminderRulesJson: String? = null
 ) {
     companion object {
         const val NO_PRIORITY = "No priority"

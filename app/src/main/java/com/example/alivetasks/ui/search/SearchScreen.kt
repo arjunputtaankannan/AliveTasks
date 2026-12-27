@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.search
+import com.example.alivetasks.reminder.titleReminderMode
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.habits.*
@@ -56,7 +57,7 @@ internal fun rememberThreadSearchMatches(
                     projectName?.contains(term, true) == true
                 ) {
                     add(ThreadSearchMatch(task.taskName, "Task", "Task/${task.id}",
-                        reminderMode = task.reminderMode.takeIf { task.reminderTimeMillis != null }))
+                        reminderMode = task.titleReminderMode()))
                 }
             }
             if (dailyRitualsEnabled && (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.HABITS)) {
@@ -66,7 +67,7 @@ internal fun rememberThreadSearchMatches(
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.PROJECTS) projects.map { it.project }.filter { it.name.contains(term, true) }
                 .forEach { project ->
                     add(ThreadSearchMatch(project.name, "Project", "Project/${project.id}",
-                        reminderMode = project.reminderMode.takeIf { project.reminderTimeMillis != null }))
+                        reminderMode = project.titleReminderMode()))
                 }
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.NOTES) notes.notes.map { it.note }.filter {
                 !it.isEncrypted && (it.title.contains(term, true) || it.content.contains(term, true))

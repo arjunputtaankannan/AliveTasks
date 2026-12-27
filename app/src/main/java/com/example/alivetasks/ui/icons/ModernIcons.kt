@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
  * (stroke width ~1.9dp - 2.2dp, smooth rounded caps & joins, friendly organic curves).
  */
 object ModernIcons {
-    private fun controlIcon(name: String, outline: String = "", silhouette: String = ""): ImageVector =
+    private fun controlIcon(name: String, outline: String = "", silhouette: String = "", strokeWidth: Float = 1.9f): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             if (silhouette.isNotEmpty()) addPath(
                 pathData = PathParser().parsePathString(silhouette).toNodes(),
@@ -23,7 +23,7 @@ object ModernIcons {
             )
             if (outline.isNotEmpty()) addPath(
                 pathData = PathParser().parsePathString(outline).toNodes(),
-                stroke = SolidColor(Color.Black), strokeLineWidth = 1.9f,
+                stroke = SolidColor(Color.Black), strokeLineWidth = strokeWidth,
                 strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round
             )
         }.build()
@@ -44,7 +44,7 @@ object ModernIcons {
     val Layers by lazy { controlIcon("Layers", "M3 10 L12 4 L21 10 L12 16 Z M4 15 L12 20 L20 15") }
     val Flag by lazy { controlIcon("Flag", "M6 21 V4 C10 1 14 8 20 4 V13 C14 17 10 10 6 13") }
     val CircledClose by lazy { controlIcon("CircledClose",
-        "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 Z M9 9 L15 15 M15 9 L9 15") }
+        "M12 21 A9 9 0 1 0 12 3 A9 9 0 1 0 12 21 Z M9 9 L15 15 M15 9 L9 15", strokeWidth = 1.6f) }
     val ArrowOutward by lazy { controlIcon("ArrowOutward", "M5 19 L19 5 M8 5 H19 V16") }
     val Link by lazy { controlIcon("Link",
         "M9 14 L15 8 M8 16 L6 18 A3.5 3.5 0 0 1 1 13 L6 8 A3.5 3.5 0 0 1 11 8 M16 8 L18 6 A3.5 3.5 0 0 1 23 11 L18 16 A3.5 3.5 0 0 1 13 16") }

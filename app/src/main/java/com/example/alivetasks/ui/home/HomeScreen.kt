@@ -381,7 +381,7 @@ internal fun LazyListScope.HomeScreen(
     if (filteredView != null) {
         val filteredCount = filteredView.sections.sumOf { it.entries.size }
         item(key = "home-view-summary") {
-            CollectionFilterSummary(filteredCount, filteredView.labels, clearView)
+            CollectionFilterSummary(filteredCount, filteredView.labels, clearAtEnd = true, clear = clearView)
         }
         if (filteredCount == 0) item {
             CollectionEmptyState("No tasks match this view.", "Clear view", viewportFraction = .4f, action = clearView)

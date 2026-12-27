@@ -23,6 +23,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import com.example.alivetasks.reminder.ReminderManager
+import com.example.alivetasks.reminder.decodeReminderRules
+import com.example.alivetasks.reminder.encodeReminderRules
+import com.example.alivetasks.reminder.shiftReminderRules
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -99,6 +102,7 @@ internal fun TaskCaptureSheet(
     }
     var projectId by rememberSaveable { mutableStateOf(original?.projectId ?: initialProjectId) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
+    var reminderRulesJson by rememberSaveable { mutableStateOf(original?.reminderRulesJson) }
     var mode by rememberSaveable { mutableStateOf(original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION) }
     var pickingReminder by remember { mutableStateOf(false) }
     var priorityMenu by remember { mutableStateOf(false) }
@@ -126,6 +130,7 @@ internal fun TaskCaptureSheet(
         priority != (original?.let { taskPriorityText(it.priority.orEmpty()) } ?: TaskPriority.Delegate.label) ||
         projectId != (original?.projectId ?: initialProjectId) ||
         reminder != original?.reminderTimeMillis ||
+        reminderRulesJson != original?.reminderRulesJson ||
         (reminder != null && mode != (original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION)) ||
         (noteChanged && chosenNote != linkedIds.singleOrNull()) ||
         subtaskNames.isNotEmpty()
@@ -196,6 +201,7 @@ internal fun TaskCaptureSheet(
                         removeLabel = "Clear schedule",
                         remove = {
                             reminder = null
+                            reminderRulesJson = "[]"
                             startDate = null
                             endDate = null
                             startTime = null
@@ -203,11 +209,15 @@ internal fun TaskCaptureSheet(
                             recurrence = if (original == null) null else RecurrenceHelper.NONE
                         }
                     ) { keyboard?.hide(); openSchedule() }
-                    reminder?.let { at ->
+                    val reminders = decodeReminderRules(reminderRulesJson, reminder, mode)
+                    val (nextReminder, nextMode) = reminders.primaryReminder(draft)
+                    nextReminder?.let { at ->
                         QuickAddValue(
-                            reminderName(mode) + " · " + taskDetailTimestamp(at, use24), ModernIcons.Bell, !saving,
+                            if (reminders.size > 1) "${reminders.size} reminders"
+                            else reminderName(nextMode) + " · " + taskDetailTimestamp(at, use24),
+                            reminderModeIcon(nextMode), !saving,
                             tint = Accent,
-                            removeLabel = "Remove reminder", remove = { reminder = null }
+                            removeLabel = "Clear reminders", remove = { reminder = null; reminderRulesJson = "[]" }
                         ) { keyboard?.hide(); pickingReminder = true }
                     }
                     if (priority != Task.NO_PRIORITY) {
@@ -274,7 +284,7 @@ internal fun TaskCaptureSheet(
                             name, details, startDate, endDate, projectId, priority,
                             subtasksJson = subtasks.takeIf { it.isNotEmpty() }
                                 ?.let { names -> SubtaskHelper.toJson(names.map { Subtask(title = it) }) },
-                            reminderTimeMillis = reminder, reminderMode = mode,
+                            reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
                             startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
                             linkedNoteId = linkedNoteId, emoji = emoji, onSaved = saved
                         )
@@ -282,7 +292,7 @@ internal fun TaskCaptureSheet(
                         val previousNote = linkedIds.singleOrNull()
                         viewModel.updateTask(
                             original.copy(emoji = emoji), name, details, startDate, endDate, projectId, priority,
-                            reminderTimeMillis = reminder, reminderMode = mode,
+                            reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
                             startTime = startTime, endTime = endTime, newRecurrenceRule = recurrence,
                             noteChange = if (noteChanged && !multipleNotes && previousNote != linkedNoteId)
                                 TaskNoteChange(previousNote, linkedNoteId) else null,
@@ -297,6 +307,7 @@ internal fun TaskCaptureSheet(
             }
         }
     }) { from, until, start, end, repeat ->
+        reminderRulesJson = shiftReminderRules(reminderRulesJson, startDate, from.toString(), until.toString())
         reminder = ReminderManager.shiftReminder(reminder, startDate, startTime, from.toString(), start?.toString())
         startDate = from.toString()
         endDate = until.toString()
@@ -322,7 +333,9 @@ internal fun TaskCaptureSheet(
             }
         )
     }
-    if (pickingReminder) TaskReminderDialog(draft, reminder, mode, dismiss = { pickingReminder = false }) { at, kind ->
+    if (pickingReminder) TaskReminderDialog(draft, reminder, mode, reminderRulesJson, dismiss = { pickingReminder = false }) { rules ->
+        val (at, kind) = rules.primaryReminder(draft)
+        reminderRulesJson = encodeReminderRules(rules)
         reminder = at
         mode = kind
         pickingReminder = false

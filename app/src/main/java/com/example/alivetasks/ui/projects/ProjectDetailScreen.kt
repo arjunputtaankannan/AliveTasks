@@ -1,4 +1,7 @@
 package com.example.alivetasks.ui.projects
+import com.example.alivetasks.reminder.decodeReminderRules
+import com.example.alivetasks.reminder.encodeReminderRules
+import com.example.alivetasks.reminder.shiftReminderRules
 import com.example.alivetasks.ui.library.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
@@ -36,17 +39,22 @@ internal fun ProjectDetailScreen(
     scroll: LazyListState, feedback: SnackbarHostState, complete: (TaskWithRelatedNames) -> Unit
 ) {
     val project = entry.project
+    val reminderTask = Task(id = project.id, taskName = project.name,
+        dueStartDate = project.startDate ?: project.endDate, dueEndDate = project.endDate, startTime = project.startTime)
     val archived = project.archivedAt != null
     var editing by rememberSaveable(project.id) { mutableStateOf(false) }
     var editingReminder by rememberSaveable(project.id) { mutableStateOf(false) }
     if (editingReminder && !archived) {
         TaskReminderDialog(
-            task = Task(id = project.id, taskName = project.name, dueStartDate = project.startDate ?: project.endDate),
+            task = reminderTask,
             saved = project.reminderTimeMillis,
             initialMode = project.reminderMode,
+            rulesJson = project.reminderRulesJson,
             dismiss = { editingReminder = false }
-        ) { time, mode ->
-            vm.updateProject(project.copy(reminderTimeMillis = time, reminderMode = mode))
+        ) { rules ->
+            val (time, mode) = rules.primaryReminder(reminderTask)
+            vm.updateProject(project.copy(reminderTimeMillis = time, reminderMode = mode,
+                reminderRulesJson = encodeReminderRules(rules)))
             editingReminder = false
         }
     }
@@ -105,25 +113,29 @@ internal fun ProjectDetailScreen(
                 }
                 BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
                 if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
-                ListScheduleButton(
-                    Task(id = project.id, taskName = project.name, dueStartDate = project.startDate ?: project.endDate,
-                        dueEndDate = project.endDate), LocalDate.now(), null, enabled = !archived, dateOnly = true,
-                    trigger = { open ->
-                        DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
-                            .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
-                            !archived, leadingIcon = ModernIcons.RoundedCalendar, action = open)
+                Column {
+                    ListScheduleButton(reminderTask, LocalDate.now(), null, enabled = !archived, dateOnly = true,
+                        trigger = { open ->
+                            DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
+                                .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
+                                !archived, leadingIcon = ModernIcons.RoundedCalendar, action = open)
+                        }
+                    ) { start, end, _, _, _ ->
+                        vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString(),
+                            reminderRulesJson = shiftReminderRules(project.reminderRulesJson, reminderTask.dueStartDate,
+                                start.toString(), end.toString())))
                     }
-                ) { start, end, _, _, _ ->
-                    vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString()))
-                }
-                if (!archived || project.reminderTimeMillis != null) {
-                    TasksDivider()
-                    val reminderLabel = project.reminderTimeMillis?.let {
-                        "${reminderName(project.reminderMode)} · ${taskDetailTimestamp(it, LocalUse24HourTime.current)}"
+                    if (!archived || project.reminderTimeMillis != null) {
+                        TasksDivider()
+                        val rules = decodeReminderRules(project.reminderRulesJson, project.reminderTimeMillis, project.reminderMode)
+                        val (next, mode) = rules.primaryReminder(reminderTask)
+                        val reminderLabel = if (rules.size > 1) "${rules.size} reminders" else next?.let {
+                            "${reminderName(mode)} · ${taskDetailTimestamp(it, LocalUse24HourTime.current)}"
+                        }
+                        DetailReminderRow(reminderLabel, !archived, reminderCount = rules.size, clear = {
+                            vm.updateProject(project.copy(reminderTimeMillis = null, reminderRulesJson = "[]"))
+                        }, leadingIcon = ModernIcons.Bell) { editingReminder = true }
                     }
-                    DetailReminderRow(reminderLabel, !archived, clear = {
-                        vm.updateProject(project.copy(reminderTimeMillis = null))
-                    }, leadingIcon = ModernIcons.Bell) { editingReminder = true }
                 }
             }
         }

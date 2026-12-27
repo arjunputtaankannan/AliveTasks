@@ -371,6 +371,7 @@ internal fun ScheduleRangeCalendar(
     start: LocalDate,
     end: LocalDate,
     changeMonth: (Long) -> Unit,
+    dateEnabled: (LocalDate) -> Boolean = { true },
     pick: (LocalDate) -> Unit
 ) {
     val dayFormat = DateTimeFormatter.ofPattern("EEE, d MMM")
@@ -400,10 +401,11 @@ internal fun ScheduleRangeCalendar(
         if (day == null) {
             Spacer(Modifier.weight(1f).height(33.dp))
         } else {
-            val inRange = day in start..end
-            val endpoint = day == start || day == end
+            val enabled = dateEnabled(day)
+            val inRange = enabled && day in start..end
+            val endpoint = enabled && (day == start || day == end)
             Box(Modifier.weight(1f).height(33.dp)
-                .appHapticClickable { pick(day) }
+                .appHapticClickable(enabled = enabled) { pick(day) }
                 .semantics {
                     contentDescription = day.format(dayDescription)
                     selected = inRange
@@ -412,7 +414,11 @@ internal fun ScheduleRangeCalendar(
                     if (endpoint) ActionFill else if (inRange) ActionFill.copy(alpha = .18f) else Color.Transparent,
                     CircleShape
                 ), contentAlignment = Alignment.Center) {
-                    Text(day.dayOfMonth.toString(), color = if (endpoint) ActionLabel else Ink, fontSize = 12.sp)
+                    Text(day.dayOfMonth.toString(), color = when {
+                        !enabled -> Muted.copy(alpha = .45f)
+                        endpoint -> ActionLabel
+                        else -> Ink
+                    }, fontSize = 12.sp)
                 }
             }
         }

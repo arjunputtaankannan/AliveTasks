@@ -96,6 +96,8 @@
         <activity
             android:name=".reminder.MockCallActivity"
             android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.reminder.alert"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:showForAllUsers="true"

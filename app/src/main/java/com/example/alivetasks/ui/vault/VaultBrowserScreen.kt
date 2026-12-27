@@ -516,7 +516,7 @@ internal fun VaultBrowser(
                 else if (options.order != 0) add(vaultSorts[options.order])
                 if (options.group != 0) add("By ${vaultGroups[options.group].lowercase()}")
             }
-            CollectionFilterSummary(shown.size, labels, ::clearView)
+            CollectionFilterSummary(shown.size, labels, clear = ::clearView)
         }
         error?.let { Text(it, color = RailRed) }
         val gd = groupDraft

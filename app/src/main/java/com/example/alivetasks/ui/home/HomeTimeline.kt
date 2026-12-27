@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.home
+import com.example.alivetasks.reminder.titleReminderMode
 import com.example.alivetasks.ui.home.tasks.*
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
@@ -388,7 +389,7 @@ private fun CalendarTaskTitle(task: Task, fontSize: TextUnit, pastDate: Boolean,
         }
         ReminderTitle(
             task.taskName,
-            task.reminderMode.takeIf { task.reminderTimeMillis != null },
+            task.titleReminderMode(),
             modifier = if (done) Modifier.drawWithContent {
                 drawContent()
                 layout?.let { result ->

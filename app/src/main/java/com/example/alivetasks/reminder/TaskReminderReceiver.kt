@@ -15,7 +15,6 @@ import androidx.core.app.NotificationCompat
 import com.example.alivetasks.MainActivity
 import com.example.alivetasks.R
 import com.example.alivetasks.data.repository.AppRepository
-import com.example.alivetasks.widget.HomeScreenShortcuts
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -107,7 +106,30 @@ class TaskReminderReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        val slot = intent.getIntExtra(ReminderManager.EXTRA_RULE_SLOT, -1)
+        if (intent.action != ReminderManager.ACTION_ALARM_TRIGGER || slot < 0) {
+            handleReminder(context, intent)
+            return
+        }
+        val id = intent.getStringExtra(ReminderManager.EXTRA_ID) ?: return
+        val result = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                if (ReminderManager.advanceRule(context, id, intent.getStringExtra(ReminderManager.EXTRA_TYPE) ?: "TASK",
+                    slot, intent.getStringExtra(ReminderManager.EXTRA_RULE_TOKEN),
+                    intent.getLongExtra(ReminderManager.EXTRA_RULE_TRIGGER, 0),
+                    intent.getBooleanExtra(ReminderManager.EXTRA_RULE_SNOOZED, false))) handleReminder(context, intent)
+            } finally {
+                result.finish()
+            }
+        }
+    }
+
+    private fun handleReminder(context: Context, intent: Intent) {
         val entityId = intent.getStringExtra(ReminderManager.EXTRA_ID) ?: return
+        val slot = intent.getIntExtra(ReminderManager.EXTRA_RULE_SLOT, -1)
+        val ruleToken = intent.getStringExtra(ReminderManager.EXTRA_RULE_TOKEN)
+        val alertId = ReminderManager.alertId(entityId, slot)
         val title = intent.getStringExtra(ReminderManager.EXTRA_TITLE) ?: "Task Reminder"
         val description = intent.getStringExtra(ReminderManager.EXTRA_DESCRIPTION)
         val type = intent.getStringExtra(ReminderManager.EXTRA_TYPE) ?: "TASK"
@@ -139,8 +161,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 return
             }
             ACTION_DISMISS, ACTION_MARK_DONE -> {
-                notificationManager.cancel(entityId.hashCode())
-                if (type == "TASK" && intent.action in setOf(ACTION_DISMISS, ACTION_MARK_DONE)) {
+                notificationManager.cancel(alertId)
+                if (type == "TASK" && (intent.action == ACTION_MARK_DONE || slot < 0)) {
                     val result = goAsync()
                     CoroutineScope(Dispatchers.IO).launch {
                         try {
@@ -156,7 +178,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                 return
             }
             ACTION_SNOOZE -> {
-                notificationManager.cancel(entityId.hashCode())
+                notificationManager.cancel(alertId)
                 val snoozeTime = System.currentTimeMillis() + 10 * 60 * 1000L
                 ReminderManager.scheduleReminder(
                     context = context,
@@ -167,7 +189,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
                     description = description,
                     type = type,
                     reminderMode = reminderMode,
-                    triggerTimeMillis = snoozeTime
+                    triggerTimeMillis = snoozeTime, ruleSlot = slot, ruleToken = ruleToken, snoozed = slot >= 0
                 )
                 Log.d(TAG, "Snoozed $entityId for 10 minutes ($reminderMode)")
                 return
@@ -218,28 +240,32 @@ class TaskReminderReceiver : BroadcastReceiver() {
             putExtra(ReminderManager.EXTRA_PROJECT, projectName)
             putExtra(ReminderManager.EXTRA_IS_MOCK_CALL, isMockCall)
             putExtra(ReminderManager.EXTRA_REMINDER_MODE, reminderMode)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(ReminderManager.EXTRA_RULE_SLOT, slot)
+            putExtra(ReminderManager.EXTRA_RULE_TOKEN, ruleToken)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
         }
 
         val fullScreenPendingIntent = PendingIntent.getActivity(
             context,
-            entityId.hashCode(),
+            alertId,
             callIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT
         )
 
         // Open App Intent for Standard Notification
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            if (HomeScreenShortcuts.Capture.entries.any { it.name == type }) {
-                action = HomeScreenShortcuts.ACTION_OPEN_ITEM
-                putExtra(HomeScreenShortcuts.EXTRA_ITEM_TYPE, type)
-                putExtra(HomeScreenShortcuts.EXTRA_ITEM_ID, entityId)
+            if (type == "PROJECT") {
+                val shortcuts = com.example.alivetasks.widget.HomeScreenShortcuts
+                action = shortcuts.ACTION_OPEN_ITEM
+                putExtra(shortcuts.EXTRA_ITEM_TYPE, "PROJECT")
+                putExtra(shortcuts.EXTRA_ITEM_ID, entityId)
             }
         }
         val openAppPendingIntent = PendingIntent.getActivity(
             context,
-            entityId.hashCode() + 5,
+            alertId + 5,
             openAppIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -255,10 +281,12 @@ class TaskReminderReceiver : BroadcastReceiver() {
             putExtra(ReminderManager.EXTRA_PROJECT, projectName)
             putExtra(ReminderManager.EXTRA_IS_MOCK_CALL, isMockCall)
             putExtra(ReminderManager.EXTRA_REMINDER_MODE, reminderMode)
+            putExtra(ReminderManager.EXTRA_RULE_SLOT, slot)
+            putExtra(ReminderManager.EXTRA_RULE_TOKEN, ruleToken)
         }
         val snoozePendingIntent = PendingIntent.getBroadcast(
             context,
-            entityId.hashCode() + 1,
+            alertId + 1,
             snoozeIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -268,43 +296,41 @@ class TaskReminderReceiver : BroadcastReceiver() {
             action = ACTION_MARK_DONE
             putExtra(ReminderManager.EXTRA_ID, entityId)
             putExtra(ReminderManager.EXTRA_TYPE, type)
+            putExtra(ReminderManager.EXTRA_RULE_SLOT, slot)
         }
         val donePendingIntent = PendingIntent.getBroadcast(
             context,
-            entityId.hashCode() + 2,
+            alertId + 2,
             doneIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val dismissPendingIntent = PendingIntent.getBroadcast(
-            context, entityId.hashCode(), Intent(doneIntent).setAction(ACTION_DISMISS),
+            context, alertId, Intent(doneIntent).setAction(ACTION_DISMISS),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         // 4. Build Notification based on reminderMode
-        val itemLabel = when (type) {
-            "NOTE" -> "Note"
-            "PROJECT" -> "Project"
-            else -> "Task"
+        val notifTitle = when (reminderMode) {
+            ReminderManager.MODE_ALARM -> "⏰ Alarm: $title"
+            ReminderManager.MODE_CALL -> "📞 Incoming Call: $title"
+            else -> when (type) {
+                "NOTE" -> "Note: $title"
+                "PROJECT" -> "Project reminder: $title"
+                else -> "Task reminder: $title"
+            }
         }
-        val modeLabel = when (reminderMode) {
-            ReminderManager.MODE_ALARM -> "Alarm"
-            ReminderManager.MODE_CALL -> "Reminder call"
-            else -> "Reminder"
+
+        val notifText = description?.ifBlank { null } ?: when (reminderMode) {
+            ReminderManager.MODE_ALARM -> "Tap to open alarm controls"
+            ReminderManager.MODE_CALL -> "Tap to answer call"
+            else -> "Due right now • Priority: $priority"
         }
-        val summary = listOfNotNull(itemLabel, projectName?.takeIf(String::isNotBlank),
-            priority.takeIf { type == "TASK" }?.let { com.example.alivetasks.data.model.TaskPriority.from(it).label })
-            .joinToString(" · ")
-        val details = description?.takeIf(String::isNotBlank)
-        val message = details?.lineSequence()?.firstOrNull(String::isNotBlank) ?: summary
 
         val builder = NotificationCompat.Builder(context, targetChannelId)
-            .setSmallIcon(R.drawable.ic_reminder_status)
-            .setContentTitle(title)
-            .setSubText(modeLabel)
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(details ?: summary)
-                .setSummaryText(summary.takeIf { details != null }))
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(notifTitle)
+            .setContentText(notifText)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setSound(ringtoneUri)
             .setVibrate(vibratePattern)
@@ -315,26 +341,26 @@ class TaskReminderReceiver : BroadcastReceiver() {
             ReminderManager.MODE_NOTIFICATION -> {
                 builder.setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .setContentIntent(openAppPendingIntent)
-                    .addAction(0, "Snooze 10 min", snoozePendingIntent)
-                if (type == "TASK") builder.addAction(0, "Mark done", donePendingIntent)
+                    .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
+                if (type != "PROJECT") builder.addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }
             ReminderManager.MODE_ALARM -> {
                 builder.setCategory(NotificationCompat.CATEGORY_ALARM)
                     .setOngoing(true)
                     .setContentIntent(fullScreenPendingIntent)
                     .setFullScreenIntent(fullScreenPendingIntent, true)
-                    .addAction(0, "Dismiss", dismissPendingIntent)
-                    .addAction(0, "Snooze 10 min", snoozePendingIntent)
-                if (type == "TASK") builder.addAction(0, "Mark done", donePendingIntent)
+                    .addAction(R.drawable.ic_launcher_foreground, "Dismiss", dismissPendingIntent)
+                    .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
+                if (type != "PROJECT") builder.addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }
             ReminderManager.MODE_CALL -> {
                 builder.setCategory(NotificationCompat.CATEGORY_CALL)
                     .setOngoing(true)
                     .setContentIntent(fullScreenPendingIntent)
                     .setFullScreenIntent(fullScreenPendingIntent, true)
-                    .addAction(0, "Open call", fullScreenPendingIntent)
-                    .addAction(0, "Snooze 10 min", snoozePendingIntent)
-                    .addAction(0, "Decline", dismissPendingIntent)
+                    .addAction(R.drawable.ic_launcher_foreground, "Answer 📞", fullScreenPendingIntent)
+                    .addAction(R.drawable.ic_launcher_foreground, "Snooze 10m", snoozePendingIntent)
+                if (type != "PROJECT") builder.addAction(R.drawable.ic_launcher_foreground, "Mark Done", donePendingIntent)
             }
         }
 
@@ -359,7 +385,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         }
 
         try {
-            notificationManager.notify(entityId.hashCode(), builder.build())
+            notificationManager.notify(alertId, builder.build())
             Log.i(TAG, "Posted $reminderMode reminder notification for '$title' ($type)")
         } catch (error: SecurityException) {
             Log.e(TAG, "Notification permission denied while posting reminder '$title'", error)

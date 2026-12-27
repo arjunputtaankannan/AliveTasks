@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.common
+import com.example.alivetasks.reminder.titleReminderMode
 
 import com.example.alivetasks.ui.icons.ModernIcons
 
@@ -343,7 +344,7 @@ internal fun TrailTaskEntry(
             ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(HomeControlRadius))
                 .then(if (titleEnabled) Modifier.appHapticClickable(role = Role.Button, onClick = open) else Modifier)) {
-                ReminderTitle(task.taskName, task.reminderMode.takeIf { task.reminderTimeMillis != null },
+                ReminderTitle(task.taskName, task.titleReminderMode(),
                     color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                     fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
             }

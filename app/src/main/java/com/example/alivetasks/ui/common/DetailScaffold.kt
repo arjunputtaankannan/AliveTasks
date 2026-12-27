@@ -112,6 +112,7 @@ internal fun DetailProperty(
     label: String, value: String, enabled: Boolean = true, preview: String? = null,
     leadingIcon: ImageVector? = null, leadingEmoji: String? = null,
     actionIcon: ImageVector = ModernIcons.ArrowOutward,
+    actionBesideValue: Boolean = false,
     action: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
@@ -129,11 +130,15 @@ internal fun DetailProperty(
         }
         Text(label, Modifier.width(68.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
         Column(Modifier.weight(1f)) {
-            Text(value, color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(value, Modifier.weight(1f, fill = false), color = Ink,
+                    fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
+                if (enabled && actionBesideValue) DetailRowArrow(actionIcon)
+            }
             if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 16.sp)
         }
-        if (enabled) DetailRowArrow(actionIcon)
+        if (enabled && !actionBesideValue) DetailRowArrow(actionIcon)
     }
 }
 
@@ -144,21 +149,31 @@ private fun DetailRowArrow(icon: ImageVector = ModernIcons.ArrowOutward) {
 
 @Composable
 internal fun DetailReminderRow(
-    value: String?, enabled: Boolean, clear: () -> Unit, leadingIcon: ImageVector? = null, edit: () -> Unit
+    value: String?, enabled: Boolean, reminderCount: Int, clear: () -> Unit,
+    leadingIcon: ImageVector? = null, edit: () -> Unit
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) {
-            DetailProperty("Reminder", value ?: "Set reminder", enabled, leadingIcon = leadingIcon, action = edit)
+            DetailProperty("Reminder", value ?: "Set reminder", enabled, leadingIcon = leadingIcon,
+                actionBesideValue = reminderCount > 0, action = edit)
         }
         if (value != null && enabled) {
-            Box(
-                Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-                    .appHapticClickable(role = Role.Button, onClickLabel = "Clear reminder", onClick = clear),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(ModernIcons.CircledClose, "Clear reminder", tint = Muted, modifier = Modifier.size(22.dp))
-            }
+            ReminderClearButton("Clear reminders", iconAlignment = Alignment.CenterEnd, onClick = clear)
         }
+    }
+}
+
+@Composable
+internal fun ReminderClearButton(
+    label: String, iconSize: androidx.compose.ui.unit.Dp = 20.dp,
+    iconAlignment: Alignment = Alignment.Center, onClick: () -> Unit
+) {
+    Box(
+        Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = iconAlignment
+    ) {
+        Icon(ModernIcons.CircledClose, label, tint = Muted, modifier = Modifier.size(iconSize))
     }
 }
 

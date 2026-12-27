@@ -37,14 +37,14 @@ interface ProjectDao {
     @Query("SELECT * FROM projects ORDER BY createdTime DESC")
     suspend fun getAllProjectsDirect(): List<Project>
 
-    @Query("SELECT * FROM projects WHERE deletedAt IS NULL AND archivedAt IS NULL AND reminderTimeMillis > :now")
+    @Query("SELECT * FROM projects WHERE deletedAt IS NULL AND archivedAt IS NULL AND (reminderTimeMillis > :now OR reminderRulesJson IS NOT NULL)")
     fun getUpcomingProjectReminders(now: Long): List<Project>
 
     @Query("""
         SELECT
             p.id, p.name, p.description, p.colorHex, p.iconName,
             p.startDate, p.endDate, p.startTime, p.endTime, p.priority, p.status,
-            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode,
+            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode, p.reminderRulesJson,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.deletedAt IS NULL) AS totalTasks,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
             (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes
@@ -58,7 +58,7 @@ interface ProjectDao {
         SELECT
             p.id, p.name, p.description, p.colorHex, p.iconName,
             p.startDate, p.endDate, p.startTime, p.endTime, p.priority, p.status,
-            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode,
+            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode, p.reminderRulesJson,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.deletedAt IS NULL) AS totalTasks,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
             (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes

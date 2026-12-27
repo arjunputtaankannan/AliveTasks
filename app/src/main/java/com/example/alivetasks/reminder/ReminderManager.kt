@@ -1,5 +1,7 @@
 package com.example.alivetasks.reminder
 
+import com.example.alivetasks.data.model.Task
+
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import java.time.LocalDate
@@ -18,6 +20,20 @@ object ReminderManager {
 
     private const val TAG = "ReminderManager"
     const val ACTION_ALARM_TRIGGER = "com.example.alivetasks.ACTION_ALARM_TRIGGER"
+    internal const val EXTRA_RULE_SLOT = "reminder_rule_slot"
+    internal const val EXTRA_RULE_TOKEN = "reminder_rule_token"
+    internal const val EXTRA_RULE_TRIGGER = "reminder_rule_trigger"
+    internal const val EXTRA_RULE_SNOOZED = "reminder_rule_snoozed"
+
+    internal fun alertId(id: String, slot: Int): Int =
+        if (slot < 0) id.hashCode() else "$id/reminder/$slot".hashCode()
+
+    private fun alarmIntent(context: Context, id: String, slot: Int, snoozed: Boolean) =
+        Intent(context, TaskReminderReceiver::class.java).apply {
+            action = ACTION_ALARM_TRIGGER
+            if (slot >= 0) data = android.net.Uri.Builder().scheme("alivetasks").authority("reminder")
+                .appendPath(id).appendPath(slot.toString()).appendPath(snoozed.toString()).build()
+        }
     const val EXTRA_ID = "extra_id"
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_DESCRIPTION = "extra_description"
@@ -65,12 +81,14 @@ object ReminderManager {
         type: String = "TASK",
         reminderMode: String = MODE_NOTIFICATION,
         isMockCall: Boolean = (reminderMode == MODE_CALL),
-        triggerTimeMillis: Long
+        triggerTimeMillis: Long,
+        ruleSlot: Int = -1,
+        ruleToken: String? = null,
+        snoozed: Boolean = false
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
-        val intent = Intent(context, TaskReminderReceiver::class.java).apply {
-            action = ACTION_ALARM_TRIGGER
+        val intent = alarmIntent(context, taskId, ruleSlot, snoozed).apply {
             putExtra(EXTRA_ID, taskId)
             putExtra(EXTRA_TITLE, taskTitle)
             putExtra(EXTRA_DESCRIPTION, description)
@@ -79,9 +97,13 @@ object ReminderManager {
             putExtra(EXTRA_PROJECT, projectName)
             putExtra(EXTRA_IS_MOCK_CALL, isMockCall)
             putExtra(EXTRA_REMINDER_MODE, reminderMode)
+            putExtra(EXTRA_RULE_SLOT, ruleSlot)
+            putExtra(EXTRA_RULE_TOKEN, ruleToken)
+            putExtra(EXTRA_RULE_TRIGGER, triggerTimeMillis)
+            putExtra(EXTRA_RULE_SNOOZED, snoozed)
         }
 
-        val requestCode = taskId.hashCode()
+        val requestCode = alertId(taskId, ruleSlot)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode,
@@ -103,9 +125,12 @@ object ReminderManager {
                 // Alarm-clock scheduling wakes the device reliably for both alarm and call alerts.
                 val showIntent = Intent(
                     context,
-                    if (reminderMode == MODE_NOTIFICATION) MainActivity::class.java
+                    if (ruleSlot >= 0 || reminderMode == MODE_NOTIFICATION) MainActivity::class.java
                     else MockCallActivity::class.java
                 ).apply {
+                    if (reminderMode != MODE_NOTIFICATION && ruleSlot < 0) {
+                        action = "com.example.alivetasks.SHOW_SCHEDULED_ALARM"
+                    }
                     putExtra(EXTRA_ID, taskId)
                     putExtra(EXTRA_TITLE, taskTitle)
                     putExtra(EXTRA_DESCRIPTION, description)
@@ -114,6 +139,8 @@ object ReminderManager {
                     putExtra(EXTRA_PROJECT, projectName)
                     putExtra(EXTRA_IS_MOCK_CALL, isMockCall)
                     putExtra(EXTRA_REMINDER_MODE, reminderMode)
+                    putExtra(EXTRA_RULE_SLOT, ruleSlot)
+                    putExtra(EXTRA_RULE_TOKEN, ruleToken)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 }
                 val showPendingIntent = PendingIntent.getActivity(
@@ -179,6 +206,10 @@ object ReminderManager {
 
         database.taskDao().getAllTasksWithRelatedNamesDirect().forEach { item ->
             val task = item.task
+            if (task.reminderRulesJson != null) {
+                syncTaskRules(context, task, item.projectName)
+                return@forEach
+            }
             val reminderTime = task.reminderTimeMillis
             if (reminderTime != null && reminderTime > now && task.status != "Done") {
                 scheduleReminder(
@@ -223,6 +254,14 @@ object ReminderManager {
     }
 
     fun syncProjectReminder(context: Context, project: com.example.alivetasks.data.model.Project) {
+        if (project.reminderRulesJson != null) {
+            cancelAlarm(context, project.id)
+            syncRules(context, project.id, project.name, "PROJECT", project.priority.orEmpty(),
+                null, project.description, project.reminderRulesJson,
+                project.startDate ?: project.endDate, project.endDate, project.startTime,
+                active = project.archivedAt == null && project.deletedAt == null)
+            return
+        }
         val time = project.reminderTimeMillis
         if (time == null || time <= System.currentTimeMillis() || project.archivedAt != null || project.deletedAt != null) {
             cancelReminder(context, project.id)
@@ -230,6 +269,63 @@ object ReminderManager {
             scheduleReminder(context = context, taskId = project.id, taskTitle = project.name,
                 priority = "Project", projectName = null, description = project.description,
                 type = "PROJECT", reminderMode = project.reminderMode, triggerTimeMillis = time)
+        }
+    }
+
+    internal fun syncTaskRules(context: Context, task: Task, projectName: String?) {
+        cancelAlarm(context, task.id)
+        syncRules(context, task.id, task.taskName, "TASK", task.priority, projectName, task.taskDescription,
+            task.reminderRulesJson, task.dueStartDate, task.dueEndDate, task.startTime,
+            active = task.deletedAt == null && task.status != "Done")
+    }
+
+    private fun syncRules(
+        context: Context, id: String, title: String, type: String, priority: String,
+        projectName: String?, description: String?, json: String?, start: String?, end: String?, startTime: String?, active: Boolean
+    ) {
+        val rules = if (active) decodeReminderRules(json) else emptyList()
+        repeat(MAX_REMINDER_RULES) { slot ->
+            val rule = rules.getOrNull(slot)
+            if (rule == null) cancelAlarm(context, id, slot, snoozed = true)
+            if (rule == null || !scheduleRule(context, id, title, type, priority, projectName, description, rule, slot, start, end, startTime)) {
+                cancelAlarm(context, id, slot)
+            }
+        }
+    }
+
+    private fun scheduleRule(
+        context: Context, id: String, title: String, type: String, priority: String,
+        projectName: String?, description: String?, rule: ReminderRule, slot: Int, start: String?, end: String?, startTime: String?
+    ): Boolean {
+        val trigger = rule.next(System.currentTimeMillis(), start, end, startTime = startTime) ?: return false
+        scheduleReminder(context, id, title, priority, projectName, description, type, rule.mode,
+            triggerTimeMillis = trigger, ruleSlot = slot, ruleToken = rule.toString())
+        return true
+    }
+
+    internal suspend fun advanceRule(context: Context, id: String, type: String, slot: Int, token: String?,
+        trigger: Long, snoozed: Boolean): Boolean {
+        val db = AppDatabase.getDatabase(context)
+        suspend fun deliver(title: String, priority: String, projectName: String?, description: String?,
+            json: String?, start: String?, end: String?, startTime: String?): Boolean {
+            val rule = decodeReminderRules(json).getOrNull(slot) ?: return false
+            val currentToken = rule.toString()
+            val oldToken = currentToken.removeSuffix(", beforeStartMinutes=null)") + ")"
+            if (currentToken != token && (rule.beforeStartMinutes != null || oldToken != token)) return false
+            if (!snoozed) {
+                if (rule.next(trigger - 1, start, end, startTime = startTime) != trigger) return false
+                scheduleRule(context, id, title, type, priority, projectName, description, rule, slot, start, end, startTime)
+            }
+            return true
+        }
+        return if (type == "TASK") {
+            val task = db.taskDao().getTaskByIdDirect(id)?.takeIf { it.deletedAt == null && it.status != "Done" } ?: return false
+            deliver(task.taskName, task.priority, task.projectId?.let { db.projectDao().getProjectByIdDirect(it)?.name },
+                task.taskDescription, task.reminderRulesJson, task.dueStartDate, task.dueEndDate, task.startTime)
+        } else {
+            val project = db.projectDao().getProjectByIdDirect(id)?.takeIf { it.deletedAt == null && it.archivedAt == null } ?: return false
+            deliver(project.name, project.priority.orEmpty(), null, project.description,
+                project.reminderRulesJson, project.startDate ?: project.endDate, project.endDate, project.startTime)
         }
     }
 
@@ -303,11 +399,20 @@ object ReminderManager {
     }
 
     fun cancelReminder(context: Context, taskId: String) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val intent = Intent(context, TaskReminderReceiver::class.java).apply {
-            action = ACTION_ALARM_TRIGGER
+        cancelAlarm(context, taskId)
+        val notifications = context.getSystemService(android.app.NotificationManager::class.java)
+        notifications?.cancel(alertId(taskId, -1))
+        repeat(MAX_REMINDER_RULES) { slot ->
+            cancelAlarm(context, taskId, slot)
+            cancelAlarm(context, taskId, slot, snoozed = true)
+            notifications?.cancel(alertId(taskId, slot))
         }
-        val requestCode = taskId.hashCode()
+    }
+
+    private fun cancelAlarm(context: Context, taskId: String, slot: Int = -1, snoozed: Boolean = false) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = alarmIntent(context, taskId, slot, snoozed)
+        val requestCode = alertId(taskId, slot)
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             requestCode,

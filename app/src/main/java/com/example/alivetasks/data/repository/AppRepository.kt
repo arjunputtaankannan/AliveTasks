@@ -22,6 +22,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.reminder.ReminderManager
+import com.example.alivetasks.reminder.shiftReminderRules
 import com.example.alivetasks.util.RecurrenceHelper
 import com.example.alivetasks.widget.WidgetDataNotifier
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -148,7 +149,8 @@ class AppRepository @Inject constructor(
         status: String = "Not started",
         recurrenceRule: String? = null,
         linkedNoteId: String? = null,
-        emoji: String? = null
+        emoji: String? = null,
+        reminderRulesJson: String? = null
     ): Task {
         val task = Task(
             id = UUID.randomUUID().toString(),
@@ -164,6 +166,7 @@ class AppRepository @Inject constructor(
             lastEditedTime = System.currentTimeMillis(),
             subtasksJson = subtasksJson,
             reminderTimeMillis = reminderTimeMillis,
+            reminderRulesJson = reminderRulesJson,
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
             reminderMode = reminderMode,
             startTime = startTime,
@@ -199,7 +202,8 @@ class AppRepository @Inject constructor(
         endTime: String? = null,
         recurrenceRule: String? = null,
         emoji: String?,
-        noteChange: TaskNoteChange? = null
+        noteChange: TaskNoteChange? = null,
+        reminderRulesJson: String? = null
     ) = withContext(Dispatchers.IO) {
         val existing = checkNotNull(taskDao.getTaskByIdDirect(taskId)) { "Task no longer exists." }
         val updated = Task(
@@ -215,6 +219,7 @@ class AppRepository @Inject constructor(
             lastEditedTime = System.currentTimeMillis(),
             subtasksJson = subtasksJson ?: existing.subtasksJson,
             reminderTimeMillis = reminderTimeMillis,
+            reminderRulesJson = reminderRulesJson ?: existing.reminderRulesJson,
             isMockCall = (reminderMode == ReminderManager.MODE_CALL),
             reminderMode = reminderMode,
             startTime = startTime,
@@ -332,16 +337,18 @@ class AppRepository @Inject constructor(
 
     suspend fun clearTaskReminder(taskId: String) = withContext(Dispatchers.IO) {
         taskDao.getTaskByIdDirect(taskId)?.let { task ->
+            if (task.reminderRulesJson != null) return@let
             taskDao.updateTask(task.copy(reminderTimeMillis = null, lastEditedTime = System.currentTimeMillis()))
             ReminderManager.cancelReminder(context, taskId)
         }
     }
 
-    suspend fun setTaskReminder(taskId: String, time: Long?, mode: String) = withContext(Dispatchers.IO) {
+    suspend fun setTaskReminder(taskId: String, time: Long?, mode: String, rulesJson: String) = withContext(Dispatchers.IO) {
         val updated = database.withTransaction {
             val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
             check(task.deletedAt == null && task.status != "Done")
-            task.copy(reminderTimeMillis = time, reminderMode = mode, isMockCall = mode == ReminderManager.MODE_CALL,
+            task.copy(reminderTimeMillis = time, reminderMode = mode, reminderRulesJson = rulesJson,
+                isMockCall = mode == ReminderManager.MODE_CALL,
                 lastEditedTime = System.currentTimeMillis()).also { taskDao.updateTask(it) }
         }
         syncTaskReminder(updated)
@@ -367,7 +374,7 @@ class AppRepository @Inject constructor(
 
     /** Creates each due occurrence once, preserving every previous occurrence as its own task row. */
     suspend fun generateDueRecurringOccurrences(today: LocalDate = LocalDate.now()): Int = withContext(Dispatchers.IO) {
-        var created = 0
+        val created = mutableListOf<Task>()
         database.withTransaction {
             val recurring = taskDao.getRecurringTasksNeedingOccurrence()
             recurring.forEach { original ->
@@ -389,6 +396,7 @@ class AppRepository @Inject constructor(
                         lastEditedTime = System.currentTimeMillis(),
                         subtasksJson = RecurrenceHelper.resetSubtasks(current.subtasksJson),
                         reminderTimeMillis = nextReminder,
+                        reminderRulesJson = shiftReminderRules(current.reminderRulesJson, current.dueStartDate, nextStart, nextEnd),
                         completedAt = null,
                         deletedAt = null,
                         recurrenceNextGenerated = false
@@ -396,13 +404,14 @@ class AppRepository @Inject constructor(
                     taskDao.insertTask(occurrence)
                     taskDao.updateTask(current.copy(recurrenceNextGenerated = true, lastEditedTime = System.currentTimeMillis()))
                     current = occurrence
-                    created++
+                    created += occurrence
                 }
             }
         }
-        Log.i("RecurringTasks", "Generated $created occurrence(s) through $today")
-        if (created > 0) notifyWidgetsDataChanged()
-        created
+        created.filter { it.reminderRulesJson != null }.forEach { syncTaskReminder(it) }
+        Log.i("RecurringTasks", "Generated ${created.size} occurrence(s) through $today")
+        if (created.isNotEmpty()) notifyWidgetsDataChanged()
+        created.size
     }
 
     internal suspend fun undoTaskCompletion(receipt: TaskCompletionUndo): Boolean = withContext(Dispatchers.IO) {
@@ -421,6 +430,10 @@ class AppRepository @Inject constructor(
     }
 
     private suspend fun syncTaskReminder(task: Task) {
+        if (task.reminderRulesJson != null) {
+            ReminderManager.syncTaskRules(context, task, task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name })
+            return
+        }
         val trigger = task.reminderTimeMillis
         if (task.deletedAt != null || task.status == "Done" || trigger == null || trigger <= System.currentTimeMillis()) {
             ReminderManager.cancelReminder(context, task.id)
@@ -441,6 +454,8 @@ class AppRepository @Inject constructor(
             check(task.deletedAt == null && task.status != "Done")
             val next = task.copy(
                 dueStartDate = date,
+                reminderRulesJson = if (date == null) "[]" else shiftReminderRules(task.reminderRulesJson,
+                    task.dueStartDate, date, endDate ?: task.dueEndDate?.takeIf { task.dueStartDate == date }),
                 dueEndDate = if (date == null) null else endDate ?: task.dueEndDate?.takeIf { task.dueStartDate == date },
                 recurrenceRule = repeatRule ?: task.recurrenceRule,
                 recurrenceNextGenerated = task.recurrenceNextGenerated,
@@ -463,6 +478,7 @@ class AppRepository @Inject constructor(
         val updated = existing.copy(
             dueStartDate = newStartDate,
             dueEndDate = newEndDate,
+            reminderRulesJson = shiftReminderRules(existing.reminderRulesJson, existing.dueStartDate, newStartDate, newEndDate),
             reminderTimeMillis = ReminderManager.shiftReminder(existing.reminderTimeMillis,
                 existing.dueStartDate, existing.startTime, newStartDate, existing.startTime),
             rescheduleCount = existing.rescheduleCount + 1,
@@ -492,20 +508,7 @@ class AppRepository @Inject constructor(
             if (restored.priority != archived.priority) taskDao.updatePriority(taskId, restored.priority)
             taskDao.getTaskByIdDirect(taskId)
         }
-        if (task != null && task.reminderTimeMillis != null && task.reminderTimeMillis > System.currentTimeMillis() && task.status != "Done") {
-            val projectName = task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
-            ReminderManager.scheduleReminder(
-                context = context,
-                taskId = task.id,
-                taskTitle = task.taskName,
-                priority = task.priority,
-                projectName = projectName,
-                description = task.taskDescription,
-                type = "TASK",
-                reminderMode = task.reminderMode,
-                triggerTimeMillis = task.reminderTimeMillis
-            )
-        }
+        if (task != null) syncTaskReminder(task)
         notifyWidgetsDataChanged()
     }
 

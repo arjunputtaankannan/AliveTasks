@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
@@ -64,7 +65,11 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
 
 
 @Composable
-internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolean = false, choose: (String) -> Unit) {
+internal fun LibraryTabs(
+    values: List<String>, selected: String, grouped: Boolean = false,
+    icons: Map<String, ImageVector> = emptyMap(), unavailable: Set<String> = emptySet(),
+    choose: (String) -> Unit
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (grouped) 8.dp else 4.dp)) {
         values.forEach { value ->
             val shape = RoundedCornerShape(HomeControlRadius)
@@ -80,8 +85,15 @@ internal fun LibraryTabs(values: List<String>, selected: String, grouped: Boolea
                         )),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(value, color = if (value == selected) ActionLabel else Ink,
-                        fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+                    val color = when {
+                        value in unavailable -> Muted.copy(alpha = .65f)
+                        value == selected -> ActionLabel
+                        else -> Ink
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        icons[value]?.let { Icon(it, null, tint = color, modifier = Modifier.size(14.dp)) }
+                        Text(value, color = color, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+                    }
                 }
             }
         }

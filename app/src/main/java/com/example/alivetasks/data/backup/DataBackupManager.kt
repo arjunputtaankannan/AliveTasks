@@ -68,6 +68,7 @@ class DataBackupManager @Inject constructor(
                     put("deletedAt", p.deletedAt ?: JSONObject.NULL)
                     put("reminderTimeMillis", p.reminderTimeMillis ?: JSONObject.NULL)
                     put("reminderMode", p.reminderMode)
+                    put("reminderRulesJson", p.reminderRulesJson ?: JSONObject.NULL)
                     put("createdTime", p.createdTime)
                     put("lastEditedTime", p.lastEditedTime)
                 })
@@ -124,6 +125,9 @@ class DataBackupManager @Inject constructor(
                     put("endTime", t.endTime ?: "")
                     put("rescheduleCount", t.rescheduleCount)
                     put("recurrenceRule", t.recurrenceRule ?: "")
+                    put("reminderTimeMillis", t.reminderTimeMillis ?: JSONObject.NULL)
+                    put("reminderMode", t.reminderMode)
+                    put("reminderRulesJson", t.reminderRulesJson ?: JSONObject.NULL)
                     put("deletedAt", t.deletedAt ?: JSONObject.NULL)
                     put("createdTime", t.createdTime)
                     put("lastEditedTime", t.lastEditedTime)
@@ -200,6 +204,7 @@ class DataBackupManager @Inject constructor(
                         deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null,
                         reminderTimeMillis = obj.optLong("reminderTimeMillis").takeIf { it > 0 },
                         reminderMode = obj.optString("reminderMode", "NOTIFICATION"),
+                        reminderRulesJson = obj.optString("reminderRulesJson").takeUnless { it.isBlank() || obj.isNull("reminderRulesJson") },
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis())
                     )
@@ -227,6 +232,10 @@ class DataBackupManager @Inject constructor(
                         endTime = obj.optString("endTime").ifBlank { null },
                         rescheduleCount = obj.optInt("rescheduleCount", 0),
                         recurrenceRule = obj.optString("recurrenceRule").ifBlank { null },
+                        reminderTimeMillis = obj.optLong("reminderTimeMillis").takeIf { it > 0 },
+                        reminderMode = obj.optString("reminderMode", ReminderManager.MODE_NOTIFICATION),
+                        isMockCall = obj.optString("reminderMode") == ReminderManager.MODE_CALL,
+                        reminderRulesJson = obj.optString("reminderRulesJson").takeUnless { it.isBlank() || obj.isNull("reminderRulesJson") },
                         deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null
                     )
                 )
@@ -307,6 +316,10 @@ class DataBackupManager @Inject constructor(
             notes.forEach { appDatabase.noteDao().insertNote(it) }
             habits.forEach { appDatabase.habitDao().insertHabit(it) }
             projects.forEach { ReminderManager.syncProjectReminder(context, it) }
+            val projectNames = projects.associate { it.id to it.name }
+            tasks.filter { it.reminderRulesJson != null }.forEach {
+                ReminderManager.syncTaskRules(context, it, projectNames[it.projectId])
+            }
 
             "Successfully restored ${projects.size} projects, ${tasks.size} tasks, ${notes.size} notes, and ${habits.size} habits!"
         } catch (e: Exception) {

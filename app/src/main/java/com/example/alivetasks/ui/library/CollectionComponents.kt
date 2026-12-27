@@ -69,21 +69,25 @@ private fun CollectionOverviewMetric(label: String, count: Int) {
 
 /** Shows active filters and the matching row count directly under collection tabs. */
 @Composable
-internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clear: () -> Unit) {
+internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clearAtEnd: Boolean = false, clear: () -> Unit) {
     if (labels.isEmpty()) return
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = if (clearAtEnd) 0.dp else 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(ModernIcons.Filter, contentDescription = null, tint = Accent, modifier = Modifier.size(16.dp))
         Text(
             "$shown shown · ${labels.joinToString(" · ")}",
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(1f, fill = clearAtEnd),
             color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
         )
-        Box(Modifier.size(32.dp).appHapticClickable(onClick = clear), contentAlignment = Alignment.Center) {
-            Icon(ModernIcons.Close, "Clear view", tint = Muted, modifier = Modifier.size(16.dp))
+        if (clearAtEnd) {
+            ReminderClearButton("Clear view", iconSize = 20.dp, onClick = clear)
+        } else {
+            Box(Modifier.size(32.dp).appHapticClickable(onClick = clear), contentAlignment = Alignment.Center) {
+                Icon(ModernIcons.Close, "Clear view", tint = Muted, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }

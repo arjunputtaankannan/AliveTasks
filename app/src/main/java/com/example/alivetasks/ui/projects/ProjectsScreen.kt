@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.projects
+import com.example.alivetasks.reminder.titleReminderMode
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.MainViewModel
 import androidx.compose.runtime.*
@@ -136,7 +137,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
                     vm.updateProject(project.copy(archivedAt = if (archived) null else System.currentTimeMillis()))
                 }
             }
-        }, reminderMode = project.reminderMode.takeIf { project.reminderTimeMillis != null }) {
+        }, reminderMode = project.titleReminderMode()) {
         val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
         BodyCaption(progressLabel)
         if (milestones.isNotEmpty()) {

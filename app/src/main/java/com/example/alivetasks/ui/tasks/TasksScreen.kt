@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.tasks
+import com.example.alivetasks.reminder.titleReminderMode
 
 import com.example.alivetasks.ui.icons.ModernIcons
 
@@ -302,7 +303,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ItemIconTitle(task.emoji, Modifier.weight(1f)) {
-                    ReminderTitle(task.taskName, task.reminderMode.takeIf { task.reminderTimeMillis != null },
+                    ReminderTitle(task.taskName, task.titleReminderMode(),
                         color = Ink, fontFamily = ManropeFamily,
                         fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
                 }

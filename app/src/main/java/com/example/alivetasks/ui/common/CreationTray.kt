@@ -24,6 +24,10 @@ import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.ui.tasks.ListScheduleButton
 import com.example.alivetasks.ui.tasks.TaskReminderDialog
+import com.example.alivetasks.ui.tasks.primaryReminder
+import com.example.alivetasks.reminder.encodeReminderRules
+import com.example.alivetasks.reminder.decodeReminderRules
+import com.example.alivetasks.reminder.shiftReminderRules
 import com.example.alivetasks.ui.projects.loadProjectTypes
 import com.example.alivetasks.reminder.ReminderManager
 import androidx.compose.ui.platform.LocalContext
@@ -91,7 +95,11 @@ internal fun ProjectCaptureSheet(
     var date by rememberSaveable { mutableStateOf(original?.endDate) }
     var startDate by rememberSaveable { mutableStateOf(original?.startDate) }
     var reminder by rememberSaveable { mutableStateOf(original?.reminderTimeMillis) }
+    var reminderRulesJson by rememberSaveable { mutableStateOf(original?.reminderRulesJson) }
     var reminderMode by rememberSaveable { mutableStateOf(original?.reminderMode ?: ReminderManager.MODE_NOTIFICATION) }
+    val reminders = decodeReminderRules(reminderRulesJson, reminder, reminderMode)
+    val (nextReminder, nextMode) = reminders.primaryReminder(
+        Task(taskName = name, dueStartDate = startDate ?: date, dueEndDate = date, startTime = original?.startTime))
     var priority by rememberSaveable { mutableStateOf(TaskPriority.from(original?.priority ?: TaskPriority.ShouldDo.label).label) }
     var priorityMenu by remember { mutableStateOf(false) }
     var pickingReminder by remember { mutableStateOf(false) }
@@ -151,13 +159,14 @@ internal fun ProjectCaptureSheet(
                             }
                         }
                     }
-                    reminder?.let { at ->
+                    nextReminder?.let { at ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             HapticTextButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
-                                Text(taskDetailTimestamp(at, LocalUse24HourTime.current))
+                                Text(if (reminders.size > 1) "${reminders.size} reminders"
+                                    else taskDetailTimestamp(at, LocalUse24HourTime.current))
                             }
-                            HapticIconButton(enabled = !saving, onClick = { reminder = null }) {
-                                Icon(ModernIcons.Close, "Clear project reminder", tint = Muted)
+                            HapticIconButton(enabled = !saving, onClick = { reminder = null; reminderRulesJson = "[]" }) {
+                                Icon(ModernIcons.CircledClose, "Clear project reminders", tint = Muted)
                             }
                         }
                     }
@@ -207,7 +216,7 @@ internal fun ProjectCaptureSheet(
                         }
                     }
                     HapticIconButton(enabled = !saving, onClick = { keyboard?.hide(); pickingReminder = true }) {
-                        CaptureToolbarIcon(ModernIcons.Bell, "Project reminder", reminder != null)
+                        CaptureToolbarIcon(reminderModeIcon(nextMode), "Project reminders", nextReminder != null)
                     }
                     Spacer(Modifier.weight(1f))
                     CaptureSaveIcon(!saving, if (saving) "Saving project" else "Save project") {
@@ -226,10 +235,10 @@ internal fun ProjectCaptureSheet(
                                 if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
                                     startDate = startDate, reminderTimeMillis = reminder,
                                     milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty(),
-                                    priority = priority, reminderMode = reminderMode)
+                                    priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson)
                                 else vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
                                     startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder,
-                                    reminderMode = reminderMode, priority = priority),
+                                    reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
                                     initialLinks.toSet(), selected)
                                 keyboard?.hide()
                                 dismiss()
@@ -245,16 +254,21 @@ internal fun ProjectCaptureSheet(
                 }
             }
             }) { from, through, _, _, _ ->
+                reminderRulesJson = shiftReminderRules(reminderRulesJson, startDate ?: date, from.toString(), through.toString())
                 startDate = from.toString()
                 date = through.toString()
             }
-            if (pickingReminder) TaskReminderDialog(
-                Task(taskName = name, dueStartDate = startDate ?: date), reminder, reminderMode,
-                dismiss = { pickingReminder = false }
-            ) { at, mode ->
-                reminder = at
-                reminderMode = mode
-                pickingReminder = false
+            if (pickingReminder) {
+                val draft = Task(taskName = name, dueStartDate = startDate ?: date, dueEndDate = date,
+                    startTime = original?.startTime)
+                TaskReminderDialog(draft, reminder, reminderMode, reminderRulesJson,
+                    dismiss = { pickingReminder = false }) { rules ->
+                    val (at, mode) = rules.primaryReminder(draft)
+                    reminder = at
+                    reminderMode = mode
+                    reminderRulesJson = encodeReminderRules(rules)
+                    pickingReminder = false
+                }
             }
         }
     }

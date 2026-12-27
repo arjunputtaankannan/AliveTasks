@@ -1,4 +1,7 @@
 package com.example.alivetasks.ui.tasks
+
+import com.example.alivetasks.reminder.decodeReminderRules
+import com.example.alivetasks.reminder.encodeReminderRules
 import com.example.alivetasks.ui.library.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.notes.*
@@ -161,8 +164,10 @@ private fun TaskDetailScreen(
             feedback("Estimate saved")
         }
     }
-    val reminder = task.reminderTimeMillis?.let { timestamp ->
-        val mode = when (task.reminderMode) {
+    val savedRules = decodeReminderRules(task.reminderRulesJson, task.reminderTimeMillis, task.reminderMode)
+    val (nextReminder, nextMode) = savedRules.primaryReminder(task)
+    val reminder = if (savedRules.size > 1) "${savedRules.size} reminders" else nextReminder?.let { timestamp ->
+        val mode = when (nextMode) {
             "ALARM" -> "Alarm"
             "CALL" -> "Call"
             else -> "Notification"
@@ -171,9 +176,11 @@ private fun TaskDetailScreen(
     }
     var pickingReminder by remember(task.id) { mutableStateOf(false) }
     if (pickingReminder && canSchedule) {
-        TaskReminderDialog(task, task.reminderTimeMillis, task.reminderMode, dismiss = { pickingReminder = false }) { at, mode ->
+        TaskReminderDialog(task, task.reminderTimeMillis, task.reminderMode, task.reminderRulesJson,
+            dismiss = { pickingReminder = false }) { rules ->
+            val (at, mode) = rules.primaryReminder(task)
             pickingReminder = false
-            vm.setTaskReminder(task.id, at, mode) { saved ->
+            vm.setTaskReminder(task.id, at, mode, encodeReminderRules(rules)) { saved ->
                 feedback(if (saved) "Reminder saved" else "Couldn’t save reminder")
             }
         }
@@ -197,8 +204,8 @@ private fun TaskDetailScreen(
             }
             if (canSchedule || reminder != null) {
                 TasksDivider()
-                DetailReminderRow(reminder, canSchedule, clear = {
-                    vm.setTaskReminder(task.id, null, task.reminderMode) { saved ->
+                DetailReminderRow(reminder, canSchedule, reminderCount = savedRules.size, clear = {
+                    vm.setTaskReminder(task.id, null, task.reminderMode, "[]") { saved ->
                         feedback(if (saved) "Reminder removed" else "Couldn’t remove reminder")
                     }
                 }, leadingIcon = ModernIcons.Bell) { pickingReminder = true }
