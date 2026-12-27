@@ -52,7 +52,6 @@ private fun NoteDetailScreen(
                 if (archived) {
                     TaskViewMenuOption("Restore note") { dismiss(); vm.restoreNote(note.id) }
                 } else {
-                    TaskViewMenuOption("Edit note") { dismiss(); editNote() }
                     TaskViewMenuOption(if (note.isPinned) "Remove favorite" else "Add favorite") {
                         dismiss()
                         vm.toggleNotePinned(note.id, !note.isPinned)
@@ -78,12 +77,6 @@ private fun NoteDetailScreen(
     }) {
         item {
             DetailCard {
-                Caption(buildList {
-                    add("NOTE")
-                    if (note.isPinned) add("FAVORITE")
-                    if (note.isEncrypted) add("LOCKED")
-                    if (archived) add("ARCHIVED")
-                }.joinToString(" · "))
                 ItemIconTitle(note.emoji) { DayThreadHeading(note.title.ifBlank { "Untitled" }) }
                 if (archived) NoteBlocks(body, detailed = true)
                 else {
@@ -101,10 +94,18 @@ private fun NoteDetailScreen(
                     }
                     saveError?.let { Text(it, color = RailRed) }
                 }
+                val labels = listOfNotNull(
+                    "Favorite".takeIf { note.isPinned }, "Locked".takeIf { note.isEncrypted }, "Archived".takeIf { archived }
+                )
+                if (labels.isNotEmpty()) BodyCaption(labels.joinToString(" · "))
             }
         }
         item {
             Spacer(Modifier.height(16.dp))
+            if (entry.projectName != null || linkedTasks.isNotEmpty()) {
+                Caption("LINKED ITEMS")
+                Spacer(Modifier.height(8.dp))
+            }
             ThreadGlassPanel(16.dp) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                     if (entry.projectName != null && note.projectId != null) {

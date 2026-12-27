@@ -2,6 +2,7 @@ package com.example.alivetasks.data.repository
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
 import com.example.alivetasks.data.model.Note
@@ -22,7 +23,8 @@ class NoteRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val noteDao: NoteDao,
     private val projectDao: ProjectDao,
-    private val widgetDataNotifier: WidgetDataNotifier
+    private val widgetDataNotifier: WidgetDataNotifier,
+    private val database: AppDatabase
 ) : NotesFeedRepository {
     override fun observeAllNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getAllNotesWithRelatedNames()
 
@@ -65,7 +67,10 @@ class NoteRepository @Inject constructor(
             reminderMode = reminderMode
         )
         withContext(Dispatchers.IO) {
-            noteDao.insertNote(note)
+            database.withTransaction {
+                note.linkedTaskIds().forEach { noteDao.detachTaskFromOtherNotes(it, note.id) }
+                noteDao.insertNote(note)
+            }
             if (reminderTimeMillis != null) {
                 val actualTrigger = if (reminderTimeMillis <= System.currentTimeMillis()) {
                     System.currentTimeMillis() + 2_000L
@@ -91,7 +96,7 @@ class NoteRepository @Inject constructor(
     }
 
     suspend fun updateNote(note: Note) = withContext(Dispatchers.IO) {
-        noteDao.updateNote(note.copy(lastEditedTime = System.currentTimeMillis()))
+        saveNoteAndLinks(note, insertIfMissing = false)
         if (note.reminderTimeMillis != null) {
             val actualTrigger = if (note.reminderTimeMillis <= System.currentTimeMillis()) {
                 System.currentTimeMillis() + 2_000L
@@ -117,8 +122,7 @@ class NoteRepository @Inject constructor(
     }
 
     suspend fun upsertNoteDraft(note: Note) = withContext(Dispatchers.IO) {
-        val saved = note.copy(lastEditedTime = System.currentTimeMillis())
-        if (noteDao.getNoteByIdDirect(saved.id) == null) noteDao.insertNote(saved) else noteDao.updateNote(saved)
+        val saved = saveNoteAndLinks(note, insertIfMissing = true)
         if (saved.reminderTimeMillis != null) {
             val projectName = saved.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
             ReminderManager.scheduleReminder(
@@ -134,6 +138,18 @@ class NoteRepository @Inject constructor(
             )
         } else ReminderManager.cancelReminder(context, saved.id)
         notifyNoteWidgetsChanged()
+    }
+
+    private suspend fun saveNoteAndLinks(note: Note, insertIfMissing: Boolean): Note = database.withTransaction {
+        val existing = noteDao.getNoteByIdDirect(note.id)
+        check(existing != null || insertIfMissing)
+        val saved = note.copy(lastEditedTime = System.currentTimeMillis())
+        if (saved.deletedAt == null) {
+            val previousLinks = existing?.linkedTaskIds().orEmpty()
+            (saved.linkedTaskIds() - previousLinks).forEach { noteDao.detachTaskFromOtherNotes(it, saved.id) }
+        }
+        if (existing == null) noteDao.insertNote(saved) else noteDao.updateNote(saved)
+        saved
     }
 
     suspend fun toggleNotePinned(noteId: String, isPinned: Boolean) = withContext(Dispatchers.IO) {
@@ -154,8 +170,18 @@ class NoteRepository @Inject constructor(
     fun observeDeletedNotes(): Flow<List<NoteWithRelatedNames>> = noteDao.getDeletedNotesWithRelatedNames()
 
     suspend fun restoreNote(noteId: String) = withContext(Dispatchers.IO) {
-        noteDao.restoreNote(noteId)
-        val note = noteDao.getNoteByIdDirect(noteId)
+        val note = database.withTransaction {
+            val archived = noteDao.getNoteByIdDirect(noteId) ?: return@withTransaction null
+            var restored = archived
+            archived.linkedTaskIds().forEach { taskId ->
+                if (noteDao.findNotesWithTaskLink(taskId).any { it.id != noteId && it.deletedAt == null }) {
+                    restored = restored.withoutTaskLink(taskId)
+                }
+            }
+            if (restored != archived) noteDao.updateNote(restored)
+            noteDao.restoreNote(noteId)
+            noteDao.getNoteByIdDirect(noteId)
+        }
         if (note != null && note.reminderTimeMillis != null && note.reminderTimeMillis > System.currentTimeMillis()) {
             val projectName = note.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
             ReminderManager.scheduleReminder(

@@ -55,12 +55,6 @@ internal fun ProjectDetailScreen(
     DetailPage(scroll, feedback, header = {
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Project options") { dismiss ->
-                if (!archived) {
-                    TaskViewMenuOption("Edit project") { dismiss(); editing = true }
-                    TaskViewMenuOption("Add task") { dismiss(); visit("Create project task/${project.id}") }
-                    TaskViewMenuOption("Add note") { dismiss(); visit("Create project note/${project.id}") }
-                    TasksDivider(Modifier.padding(horizontal = 16.dp))
-                }
                 TaskViewMenuOption(if (archived) "Restore project" else "Archive project") { dismiss(); toggleArchive() }
             }
         }
@@ -68,7 +62,6 @@ internal fun ProjectDetailScreen(
         if (archived) DetailEditAction("Restore project", ::toggleArchive)
         else {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FActionButton("+ Task", Modifier.weight(1f), primary = false) { visit("Create project task/${project.id}") }
                 FActionButton("+ Note", Modifier.weight(1f), primary = false) { visit("Create project note/${project.id}") }
             }
             DetailEditAction("Edit project") { editing = true }
@@ -86,15 +79,24 @@ internal fun ProjectDetailScreen(
                 }
                 BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
                 if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
+                if (!archived) FActionButton("Add task", Modifier.fillMaxWidth()) {
+                    visit("Create project task/${project.id}")
+                }
             }
         }
         if (open.isEmpty() && done.isEmpty()) item {
-            BodyCaption(if (archived) "No linked tasks." else "Use + Task to create a task or Edit project to link existing tasks.",
+            BodyCaption(if (archived) "No linked tasks." else "No tasks in this project yet.",
                 Modifier.padding(top = 16.dp))
         }
         if (open.isNotEmpty()) {
             item { TaskGroupHeader("Open", open.size, showOpen) { showOpen = !showOpen } }
             if (showOpen) items(open, key = { "open-${it.task.id}" }) {
+                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit)
+            }
+        }
+        if (done.isNotEmpty()) {
+            item { TaskGroupHeader("Done", done.size, showDone) { showDone = !showDone } }
+            if (showDone) items(done, key = { "done-${it.task.id}" }) {
                 ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit)
             }
         }
@@ -114,12 +116,6 @@ internal fun ProjectDetailScreen(
             if (showNotes) items(projectNotes, key = { "note-${it.note.id}" }) { linked ->
                 NoteDetailLink(if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
                     CaptureLink.NOTE.icon) { visit("Note/${linked.note.id}") }
-            }
-        }
-        if (done.isNotEmpty()) {
-            item { TaskGroupHeader("Done", done.size, showDone) { showDone = !showDone } }
-            if (showDone) items(done, key = { "done-${it.task.id}" }) {
-                ProjectWorkRow(it.task, plan, noteCounts[it.task.id] ?: 0, visit)
             }
         }
         item {

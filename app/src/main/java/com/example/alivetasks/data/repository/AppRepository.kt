@@ -273,12 +273,7 @@ class AppRepository @Inject constructor(
         if (change.previousId == change.newId) return
         change.previousId?.let { id ->
             val note = checkNotNull(noteDao.getNoteByIdDirect(id))
-            val ids = JSONArray(note.taskIdsJson ?: "[]")
-            for (i in ids.length() - 1 downTo 0) {
-                if (ids.optString(i) == taskId) ids.remove(i)
-            }
-            noteDao.updateNote(note.copy(taskId = note.taskId?.takeUnless { it == taskId },
-                taskIdsJson = ids.toString()))
+            noteDao.updateNote(note.withoutTaskLink(taskId))
         }
         change.newId?.let { appendTaskLink(it, taskId) }
     }
@@ -286,6 +281,7 @@ class AppRepository @Inject constructor(
     private suspend fun appendTaskLink(noteId: String, taskId: String) {
         val note = checkNotNull(noteDao.getNoteByIdDirect(noteId))
         check(note.deletedAt == null)
+        noteDao.detachTaskFromOtherNotes(taskId, noteId)
         val links = JSONArray(note.taskIdsJson ?: "[]")
         if (note.taskId != taskId && (0 until links.length()).none { links.optString(it) == taskId }) {
             noteDao.updateNote(note.copy(taskIdsJson = links.put(taskId).toString()))

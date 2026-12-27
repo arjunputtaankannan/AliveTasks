@@ -31,6 +31,10 @@ interface NoteDao {
     @Query("SELECT * FROM notes WHERE id = :noteId")
     suspend fun getNoteByIdDirect(noteId: String): Note?
 
+    @Query("""SELECT * FROM notes
+        WHERE taskId = :taskId OR instr(taskIdsJson, '"' || :taskId || '"') > 0""")
+    suspend fun findNotesWithTaskLink(taskId: String): List<Note>
+
     @Query("""
         SELECT 
             notes.*,
@@ -114,7 +118,8 @@ interface NoteDao {
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
         LEFT JOIN tasks ON notes.taskId = tasks.id
-        WHERE notes.taskId = :taskId AND notes.deletedAt IS NULL
+        WHERE (notes.taskId = :taskId OR instr(notes.taskIdsJson, '"' || :taskId || '"') > 0)
+          AND notes.deletedAt IS NULL
         ORDER BY notes.isPinned DESC, notes.lastEditedTime DESC
     """)
     fun getNotesByTaskId(taskId: String): Flow<List<NoteWithRelatedNames>>

@@ -457,7 +457,7 @@ internal fun NoteDraftScreen(
         }
         "Tasks" -> CaptureLinkPicker(
             CaptureLink.TASK, scopedTaskChoices, taskIds, dismiss = { picker = null },
-            hint = projectChoices.firstOrNull { it.id == projectId }?.label,
+            hint = "Linking a task moves it from its previous note.",
             emptyMessage = if (projectId != null) "This project has no tasks to link." else "There are no tasks to link.",
             outsideProject = outsideProject
         ) {
