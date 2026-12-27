@@ -215,7 +215,9 @@ internal fun VaultBrowser(
     var expanded by browse.expanded
     var settingsOpen by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf<VaultSecret?>(null) }
+    var newPairDraft by remember { mutableStateOf<VaultSecret?>(null) }
     var groupDraft by remember { mutableStateOf<SecretGroup?>(null) }
+    var newGroupDraft by remember { mutableStateOf<SecretGroup?>(null) }
     var purge by remember { mutableStateOf<VaultSecret?>(null) }
     val groups = remember(data.groups) { data.groups.associateBy { it.id } }
     val groupTabs = remember(data.groups, data.tabOrder) {
@@ -248,12 +250,16 @@ internal fun VaultBrowser(
     }
     fun newPair() {
         menu = null
-        draft = VaultSecret(UUID.randomUUID().toString(), "", SecretKind.LOGIN,
-            FieldType.defaults(), groupId = group.orEmpty())
+        quickAddExpanded = false
+        searchQuery = null
+        newPairDraft = VaultSecret(UUID.randomUUID().toString(), "", SecretKind.LOGIN,
+            listOf(SecretField(FieldType.USERNAME), SecretField(FieldType.PASSWORD)), groupId = group.orEmpty())
     }
     fun newGroup() {
         menu = null
-        groupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
+        quickAddExpanded = false
+        searchQuery = null
+        newGroupDraft = SecretGroup(UUID.randomUUID().toString(), "", "", NO_GROUP_COLOR)
     }
     fun startCreation(action: VaultCreationAction) {
         when (action) {
@@ -270,6 +276,8 @@ internal fun VaultBrowser(
     fun leave() {
         if (busy) return
         when {
+            newGroupDraft != null -> newGroupDraft = null
+            newPairDraft != null -> newPairDraft = null
             groupDraft != null -> groupDraft = null
             draft != null -> draft = null
             settingsOpen -> settingsOpen = false
@@ -356,8 +364,9 @@ internal fun VaultBrowser(
     val groupSwipeHandle = remember { SwipePageHandle() }
     val groupPage = group ?: allView.id
     val groupPageIndex = tabs.indexOfFirst { it.id == groupPage }
-    val swipeGroups = !settingsOpen && !quickAddExpanded && !editing && !busy && !tableOpen && groupPageIndex >= 0
-    LaunchedEffect(editing) { onEditing(editing) }
+    val swipeGroups = !settingsOpen && !quickAddExpanded && newGroupDraft == null && newPairDraft == null && !editing && !busy && !tableOpen && groupPageIndex >= 0
+    val editorOpen = editing || newGroupDraft != null || newPairDraft != null
+    LaunchedEffect(editorOpen) { onEditing(editorOpen) }
     LaunchedEffect(menu, searchQuery, options) { activity() }
     pendingView?.let { value ->
         SavedViewNameDialog(dismiss = { pendingView = null }) { name ->
@@ -520,7 +529,7 @@ internal fun VaultBrowser(
                                     tabOrder = ordered.map { it.id }
                                 )) {}
                             })
-                        VaultOption("New group", icon = ModernIcons.RoundedGroup, action = ::newGroup)
+                        VaultOption(VaultCreationAction.GROUP.label, icon = ModernIcons.RoundedGroup, action = ::newGroup)
                     }
                 }
             }
@@ -552,11 +561,9 @@ internal fun VaultBrowser(
                     }
                 }
             ) { updated ->
-                persist(data.copy(groups = if (gd.id in groups) data.groups.map { if (it.id == gd.id) updated else it }
-                    else data.groups + updated)) {
+                persist(data.copy(groups = data.groups.map { if (it.id == gd.id) updated else it })) {
                     groupDraft = null
                     if (pair != null) draft = pair.copy(groupId = updated.id)
-                    else if (gd.id !in groups) select(updated.id)
                 }
             }
         } else if (pair != null) {
@@ -725,7 +732,7 @@ internal fun VaultBrowser(
             }
         }
     }
-    if (!editing && !busy) {
+    if (!editorOpen && !busy) {
         if (showGroupTabs && !quickAddExpanded) {
             FloatingViewDock(tabs, group ?: allView.id,
                 scrollState = browse.list, swipeHandle = groupSwipeHandle, choose = selectView)
@@ -756,6 +763,30 @@ internal fun VaultBrowser(
             privateSearch = true
         )
     }
+    }
+    newPairDraft?.let { pending ->
+        NewSecretPairSheet(pending, data.groups, show, busy, error,
+            change = { newPairDraft = it }, newGroup = ::newGroup, dismiss = { newPairDraft = null }) { saved ->
+            update(saved) {
+                newPairDraft = null
+                select(if (group == null) null else saved.groupId)
+                if (!options.matches(saved)) options = options.copy(filter = 0)
+            }
+        }
+    }
+    newGroupDraft?.let { pending ->
+        NewSecretGroupSheet(pending, data.groups, busy, error, dismiss = { newGroupDraft = null }) { updated ->
+            persist(data.copy(groups = data.groups + updated)) {
+                newGroupDraft = null
+                val quickPair = newPairDraft
+                val pair = draft
+                when {
+                    quickPair != null -> newPairDraft = quickPair.copy(groupId = updated.id)
+                    pair != null -> draft = pair.copy(groupId = updated.id)
+                    else -> select(updated.id)
+                }
+            }
+        }
     }
     LaunchedEffect(selectedSearchResult, buckets, folds) {
         val id = selectedSearchResult ?: return@LaunchedEffect

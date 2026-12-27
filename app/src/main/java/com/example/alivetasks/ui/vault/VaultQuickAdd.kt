@@ -14,7 +14,7 @@ internal const val VaultPairCount = "active_pair_count"
 
 internal enum class VaultCreationAction(val routeArgument: String, val label: String, val icon: ImageVector) {
     PAIR("new-pair", "New pair", ModernIcons.RoundedPair),
-    GROUP("new-group", "New group", ModernIcons.RoundedGroup);
+    GROUP("new-group", "New secret group", ModernIcons.RoundedGroup);
 
     val quickAction get() = FloatingQuickAddAction(routeArgument, label, icon)
 

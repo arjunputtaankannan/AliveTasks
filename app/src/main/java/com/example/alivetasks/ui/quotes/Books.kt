@@ -28,7 +28,7 @@ internal fun booksPageContent(quotes: DayQuotes): QuotePageContent {
         searchMatches = { query -> quotes.searchBooks(query).map { ThreadSearchMatch(it.title, "Book", it.id) } },
         addAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook),
         add = {
-            QuoteEditorRequest("Add a book", "", "") { title, author, _ ->
+            QuoteEditorRequest("Add a book", "", "", isBook = true) { title, author, _ ->
                 quotes.saveBook(null, title, author)
             }
         }
@@ -93,7 +93,7 @@ private fun LazyListScope.bookItems(
     if (quotes.books.isEmpty()) item { BodyCaption("No books yet. Add one to get started.") }
     items(quotes.books, key = { it.id }) { book ->
         val editBook = {
-            edit(QuoteEditorRequest("Edit book", book.title, book.author, books = quotes.books) { title, author, _ ->
+            edit(QuoteEditorRequest("Edit book", book.title, book.author, isBook = true) { title, author, _ ->
                 quotes.saveBook(book.id, title, author)
             })
         }

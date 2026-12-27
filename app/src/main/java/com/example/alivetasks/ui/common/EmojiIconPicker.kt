@@ -30,7 +30,7 @@ internal fun EmojiIcon(emoji: String, tint: Color, size: Dp = 20.dp) {
 }
 
 @Composable
-private fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onChange: (String?) -> Unit) {
+internal fun EmojiIconButton(value: String?, label: String, enabled: Boolean, onChange: (String?) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     HapticIconButton(enabled = enabled, onClick = {

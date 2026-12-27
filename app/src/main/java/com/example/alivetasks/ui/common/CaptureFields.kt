@@ -27,11 +27,8 @@ internal fun TrayTitle(
     state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
     iconLabel: String, emoji: String?, enabled: Boolean, onIconChange: (String?) -> Unit
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
-        IconTitleRow(emoji, iconLabel, enabled, onIconChange) {
-            TrayInput(state, label, placeholder, requester, enabled, isTitle = true)
-        }
+    TrayTitleLayout(label, icon = { EmojiIconButton(emoji, iconLabel, enabled, onIconChange) }) {
+        TrayInput(state, label, placeholder, requester, enabled, isTitle = true)
     }
 }
 
@@ -40,8 +37,7 @@ internal fun TrayInput(
     state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
     enabled: Boolean, isTitle: Boolean
 ) {
-    val style = TextStyle(color = Ink, fontFamily = ManropeFamily,
-        fontSize = if (isTitle) 17.sp else 15.sp, lineHeight = if (isTitle) 24.sp else 22.sp)
+    val style = trayTextStyle(isTitle)
     Box(Modifier.fillMaxWidth().protectTextDrag()) {
         BasicTextField(
             state = state,
@@ -62,6 +58,49 @@ internal fun TrayInput(
     }
 }
 
+@Composable
+internal fun TrayTitleLayout(
+    label: String, icon: @Composable () -> Unit, field: @Composable () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            icon()
+            Box(Modifier.weight(1f, fill = false)) { field() }
+        }
+    }
+}
+
+@Composable
+internal fun TrayInput(
+    value: String, change: (String) -> Unit, label: String, placeholder: String, enabled: Boolean,
+    modifier: Modifier = Modifier, isTitle: Boolean = false, singleLine: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    val style = trayTextStyle(isTitle)
+    BasicTextField(
+        value, change, modifier.fillMaxWidth().protectTextDrag().semantics { contentDescription = label },
+        enabled = enabled, singleLine = singleLine, maxLines = if (singleLine) 1 else 5,
+        textStyle = style, cursorBrush = SolidColor(Accent), keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
+        decorationBox = { field ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(vertical = 8.dp), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(placeholder, style = style, color = Muted, maxLines = 1)
+                    field()
+                }
+                trailing?.invoke()
+            }
+        }
+    )
+}
+
+@Composable
+private fun trayTextStyle(isTitle: Boolean) = TextStyle(color = Ink, fontFamily = ManropeFamily,
+    fontSize = if (isTitle) 17.sp else 15.sp, lineHeight = if (isTitle) 24.sp else 22.sp)
 @Composable
 internal fun CaptureInput(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
                          modifier: Modifier, singleLine: Boolean) {
