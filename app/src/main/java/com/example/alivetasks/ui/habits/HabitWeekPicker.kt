@@ -25,7 +25,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.DayPlan
-import com.example.alivetasks.ui.home.dayThreadSwipes
 import com.example.alivetasks.ui.library.CollectionSortButton
 import com.example.alivetasks.util.parseLocalDateOrNull
 import java.time.LocalDate
@@ -69,11 +68,6 @@ private fun HabitWeekPicker(
     val iso = WeekFields.ISO
     var selectedWeek by remember { mutableStateOf(initialWeek) }
     var year by remember { mutableIntStateOf(initialWeek.get(iso.weekBasedYear())) }
-    val weeks = remember(year) {
-        val firstMonday = LocalDate.of(year, 1, 4).habitWeekStart()
-        val lastWeek = LocalDate.of(year, 12, 28).get(iso.weekOfWeekBasedYear())
-        List(lastWeek) { index -> firstMonday.plusWeeks(index.toLong()) }.chunked(7)
-    }
     fun moveYear(step: Int) {
         year = (year + step).coerceIn(1, 9999)
     }
@@ -85,49 +79,59 @@ private fun HabitWeekPicker(
         ) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Column(
-                    Modifier.fillMaxWidth().dayThreadSwipes { moveYear(it.toInt()) }
+                    Modifier.fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
                     Text("SELECT WEEK", color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
                     Text("${shortDate(selectedWeek.toString())} – ${shortDate(selectedWeek.plusDays(6).toString())}",
                         modifier = Modifier.padding(top = 8.dp), color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(year.toString(), Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
-                        HapticIconButton(onClick = { moveYear(-1) }, enabled = year > 1) {
-                            Icon(ModernIcons.ChevronLeft, "Previous year", tint = Muted)
-                        }
-                        HapticIconButton(onClick = { moveYear(1) }, enabled = year < 9999) {
-                            Icon(ModernIcons.ChevronRight, "Next year", tint = Muted)
-                        }
-                    }
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        weeks.forEach { row ->
-                            Row(Modifier.fillMaxWidth()) {
-                                row.forEach { monday ->
-                                    val week = monday.get(iso.weekOfWeekBasedYear())
-                                    val isSelected = monday == selectedWeek
-                                    val hasActivity = monday in activeWeeks
-                                    Box(
-                                        Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                            .background(if (isSelected) ActionFill else Color.Transparent)
-                                            .semantics {
-                                                selected = isSelected
-                                                contentDescription = if (hasActivity) "Week $week, $year, has activity" else "Week $week, $year"
+                    SwipePages(year, neighbor = { step -> (year + step).takeIf { it in 1..9999 } },
+                        onPage = { year = it }, modifier = Modifier.fillMaxWidth()) { pageYear, _ ->
+                        Column(Modifier.fillMaxWidth()) {
+                            val weeks = remember(pageYear) {
+                                val firstMonday = LocalDate.of(pageYear, 1, 4).habitWeekStart()
+                                val lastWeek = LocalDate.of(pageYear, 12, 28).get(iso.weekOfWeekBasedYear())
+                                List(lastWeek) { index -> firstMonday.plusWeeks(index.toLong()) }.chunked(7)
+                            }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(pageYear.toString(), Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
+                                    HapticIconButton(onClick = { moveYear(-1) }, enabled = pageYear > 1) {
+                                        Icon(ModernIcons.ChevronLeft, "Previous year", tint = Muted)
+                                    }
+                                    HapticIconButton(onClick = { moveYear(1) }, enabled = pageYear < 9999) {
+                                        Icon(ModernIcons.ChevronRight, "Next year", tint = Muted)
+                                    }
+                                }
+                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    weeks.forEach { row ->
+                                        Row(Modifier.fillMaxWidth()) {
+                                            row.forEach { monday ->
+                                                val week = monday.get(iso.weekOfWeekBasedYear())
+                                                val isSelected = monday == selectedWeek
+                                                val hasActivity = monday in activeWeeks
+                                                Box(
+                                                    Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                                                        .background(if (isSelected) ActionFill else Color.Transparent)
+                                                        .semantics {
+                                                            selected = isSelected
+                                                            contentDescription = if (hasActivity) "Week $week, $pageYear, has activity" else "Week $week, $pageYear"
+                                                        }
+                                                        .appHapticClickable { selectedWeek = monday },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(week.toString(), Modifier.clearAndSetSemantics {},
+                                                        color = if (isSelected) DatePickerSelectionLabel else Ink,
+                                                        fontFamily = ManropeFamily, fontSize = 15.sp)
+                                                    if (hasActivity) {
+                                                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp)
+                                                            .background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
+                                                    }
+                                                }
                                             }
-                                            .appHapticClickable { selectedWeek = monday },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(week.toString(), Modifier.clearAndSetSemantics {},
-                                            color = if (isSelected) DatePickerSelectionLabel else Ink,
-                                            fontFamily = ManropeFamily, fontSize = 15.sp)
-                                        if (hasActivity) {
-                                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp)
-                                                .background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
+                                            repeat(7 - row.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
                                 }
-                                repeat(7 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
                         }
                     }
                 }

@@ -11,26 +11,15 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryTrigger
-import com.example.alivetasks.ui.navigation.ThreadDestination
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
-@Composable
-internal fun QuotesPage(
-    quotes: DayQuotes, openLibrary: () -> Unit, switchPage: (ThreadDestination) -> Unit,
-    background: @Composable () -> Unit, initialItemKey: String? = null
-) {
+internal fun quotesPageContent(quotes: DayQuotes): QuotePageContent {
     val all = quotes.managedQuotes()
-    QuotesScreen(
+    return QuotePageContent(
         title = "Quotes",
         total = all.size,
         itemKeys = all.map { it.key },
-        initialItemKey = initialItemKey,
         searchMatches = { query -> all.searchQuotes(query).map { ThreadSearchMatch(it.quote.text, "Quote", it.key) } },
-        leadingAction = { LibraryTrigger(onClick = openLibrary) },
-        background = background,
-        page = ThreadDestination.QUOTES,
-        switchPage = switchPage,
         addAction = FloatingQuickAddAction("quote", "Add quote", ModernIcons.RoundedQuote),
         add = {
             QuoteEditorRequest("Add quote", "", "", standalone = true, books = quotes.books) { text, source, bookId ->

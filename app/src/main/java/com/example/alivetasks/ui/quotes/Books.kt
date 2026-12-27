@@ -16,26 +16,16 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryTrigger
-import com.example.alivetasks.ui.navigation.ThreadDestination
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 @Composable
-internal fun BooksPage(
-    quotes: DayQuotes, openLibrary: () -> Unit, switchPage: (ThreadDestination) -> Unit,
-    background: @Composable () -> Unit, initialItemKey: String? = null
-) {
+internal fun booksPageContent(quotes: DayQuotes): QuotePageContent {
     var confirmDeleteBook by remember { mutableStateOf<QuoteBook?>(null) }
-    QuotesScreen(
+    val content = QuotePageContent(
         title = "Books",
         total = quotes.books.size,
         itemKeys = quotes.books.map { it.id },
-        initialItemKey = initialItemKey,
         searchMatches = { query -> quotes.searchBooks(query).map { ThreadSearchMatch(it.title, "Book", it.id) } },
-        leadingAction = { LibraryTrigger(onClick = openLibrary) },
-        page = ThreadDestination.BOOKS,
-        switchPage = switchPage,
-        background = background,
         addAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook),
         add = {
             QuoteEditorRequest("Add a book", "", "") { title, author, _ ->
@@ -85,6 +75,7 @@ internal fun BooksPage(
             containerColor = Paper
         )
     }
+    return content
 }
 
 private fun DayQuotes.searchBooks(query: String): List<QuoteBook> {

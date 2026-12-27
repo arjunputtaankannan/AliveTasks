@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAdd
@@ -19,67 +20,100 @@ import com.example.alivetasks.ui.library.CollectionOverview
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.navigation.FloatingViewDock
 import com.example.alivetasks.ui.navigation.FloatingViewTab
+import com.example.alivetasks.ui.navigation.LibraryTrigger
 import com.example.alivetasks.ui.navigation.ThreadDestination
-import com.example.alivetasks.ui.navigation.viewTabSwipes
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
-/** Shared layout and page-local interaction state for Quotes and Books. */
+internal class QuotePageContent(
+    val title: String,
+    val total: Int,
+    val addAction: FloatingQuickAddAction,
+    val add: () -> QuoteEditorRequest,
+    val searchMatches: (String) -> List<ThreadSearchMatch>,
+    val itemKeys: List<String>,
+    val content: LazyListScope.(edit: (QuoteEditorRequest) -> Unit) -> Unit
+)
+
 @Composable
 internal fun QuotesScreen(
-    title: String,
-    total: Int,
-    leadingAction: @Composable () -> Unit,
-    background: @Composable () -> Unit,
-    addAction: FloatingQuickAddAction,
-    add: () -> QuoteEditorRequest,
-    searchMatches: (String) -> List<ThreadSearchMatch>,
-    itemKeys: List<String>,
-    initialItemKey: String? = null,
+    quotes: DayQuotes,
     page: ThreadDestination,
-    switchPage: (ThreadDestination) -> Unit,
-    content: LazyListScope.(edit: (QuoteEditorRequest) -> Unit) -> Unit
+    initialItemKey: String?,
+    openLibrary: () -> Unit,
+    background: @Composable () -> Unit,
+    switchPage: (ThreadDestination) -> Unit
 ) {
+    val quoteContent = quotesPageContent(quotes)
+    val bookContent = booksPageContent(quotes)
+    var selectedPage by remember(page) { mutableStateOf(page) }
+    val selectPage: (ThreadDestination) -> Unit = { target ->
+        if (target != selectedPage) {
+            selectedPage = target
+            switchPage(target)
+        }
+    }
+    val current = if (selectedPage == ThreadDestination.BOOKS) bookContent else quoteContent
+    val itemKeys = current.itemKeys
+    val swipeHandle = remember { SwipePageHandle() }
     var editor by remember { mutableStateOf<QuoteEditorRequest?>(null) }
     var quickAddExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf<String?>(null) }
-    val scroll = rememberLazyListState()
+    val quotesScroll = rememberLazyListState()
+    val booksScroll = rememberLazyListState()
+    val scroll = if (selectedPage == ThreadDestination.BOOKS) booksScroll else quotesScroll
     val resultsScroll = rememberLazyListState()
     val tabs = listOf(
         FloatingViewTab(ThreadDestination.QUOTES.routeName, "Quotes", ModernIcons.RoundedQuote, Icons.Filled.FormatQuote),
         FloatingViewTab(ThreadDestination.BOOKS.routeName, "Books", ModernIcons.RoundedBook, Icons.Filled.MenuBook)
     )
     val selectView: (String) -> Unit = {
-        switchPage(if (it == ThreadDestination.QUOTES.routeName) ThreadDestination.QUOTES else ThreadDestination.BOOKS)
+        selectPage(if (it == ThreadDestination.QUOTES.routeName) ThreadDestination.QUOTES else ThreadDestination.BOOKS)
     }
-    val swipe = if (!quickAddExpanded && editor == null) Modifier.viewTabSwipes(tabs, page.routeName, selectView) else Modifier
     LaunchedEffect(initialItemKey, itemKeys) {
         val index = initialItemKey?.let(itemKeys::indexOf) ?: -1
         if (index >= 0) scroll.scrollToItem(index + 1)
     }
     Box(Modifier.fillMaxSize()) {
         background()
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().then(swipe),
-            state = scroll,
-            contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            item(key = "collection-header") {
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    leadingAction()
+        SwipePages(
+            selectedPage,
+            neighbor = { step ->
+                when {
+                    step > 0 && selectedPage == ThreadDestination.QUOTES -> ThreadDestination.BOOKS
+                    step < 0 && selectedPage == ThreadDestination.BOOKS -> ThreadDestination.QUOTES
+                    else -> null
                 }
-                CollectionOverview(title, total, emptyList())
+            },
+            onPage = selectPage,
+            modifier = Modifier.fillMaxSize(),
+            enabled = !quickAddExpanded && editor == null,
+            handle = swipeHandle
+        ) { visiblePage, _ ->
+            val visible = if (visiblePage == ThreadDestination.BOOKS) bookContent else quoteContent
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().safeDrawingPadding(),
+                state = if (visiblePage == ThreadDestination.BOOKS) booksScroll else quotesScroll,
+                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item(key = "collection-header") {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LibraryTrigger(onClick = openLibrary)
+                    }
+                    CollectionOverview(visible.title, visible.total, emptyList())
+                }
+                visible.content(this) { editor = it }
             }
-            content(this) { editor = it }
         }
         if (!quickAddExpanded && editor == null) {
-            FloatingViewDock(tabs, page.routeName, scrollState = scroll, choose = selectView)
+            FloatingViewDock(tabs, selectedPage.routeName, scrollState = scroll, swipeHandle = swipeHandle,
+                modifier = Modifier.zIndex(1f), choose = selectView)
         }
         FloatingQuickAdd(
             expanded = quickAddExpanded,
             onExpandedChange = { quickAddExpanded = it },
             onQuickAdd = {}, showHabits = false,
-            searchMatches = { searchMatches(it) },
+            searchMatches = { current.searchMatches(it) },
             query = query,
             onQueryChange = { query = it },
             resultsScroll = resultsScroll,
@@ -93,8 +127,8 @@ internal fun QuotesScreen(
                 }
             },
             modifier = Modifier.fillMaxSize(),
-            quickActions = listOf(addAction),
-            onQuickAction = { editor = add() }
+            quickActions = listOf(current.addAction),
+            onQuickAction = { editor = current.add() }
         )
         editor?.let { request -> key(request) { QuoteEditorSheet(request) { editor = null } } }
     }

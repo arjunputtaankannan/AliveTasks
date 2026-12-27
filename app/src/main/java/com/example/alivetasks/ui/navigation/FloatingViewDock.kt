@@ -6,7 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
@@ -23,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,7 +34,6 @@ import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.HomePlusCornerRadius
 import com.example.alivetasks.ui.home.popups.HomePlusSize
 import com.example.alivetasks.ui.home.popups.quickAddInsets
-import kotlin.math.abs
 import kotlinx.coroutines.flow.collect
 
 internal class FloatingViewTab(
@@ -55,6 +53,8 @@ internal fun FloatingViewDock(
     tabs: List<FloatingViewTab>,
     selectedId: String,
     scrollState: LazyListState,
+    swipeHandle: SwipePageHandle? = null,
+    modifier: Modifier = Modifier,
     choose: (String) -> Unit
 ) {
     if (tabs.size < 2) return
@@ -65,6 +65,7 @@ internal fun FloatingViewDock(
     val collapsed = scrolled && !expandedByTap
     val selectedIndex = tabs.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     val activeTab = tabs[selectedIndex]
+    val swipe = Modifier.pageSwipe(swipeHandle, Orientation.Horizontal)
     val feedback = rememberAppHapticFeedback()
     var menuOpen by remember { mutableStateOf(false) }
     LaunchedEffect(scrollState, selectedId) {
@@ -84,7 +85,7 @@ internal fun FloatingViewDock(
         scaleY = scaleX
     }
     BoxWithConstraints(
-        Modifier.fillMaxSize().quickAddInsets().padding(end = HomePlusSize + 10.dp)
+        modifier.fillMaxSize().quickAddInsets().padding(end = HomePlusSize + 10.dp)
     ) {
         val width = maxWidth
         val slots = ((width - 12.dp) / 48.dp).toInt().coerceAtLeast(2)
@@ -108,7 +109,7 @@ internal fun FloatingViewDock(
                 .width(dockWidth)
                 .height(HomePlusSize)
                 .then(if (glass) Modifier.dayHomeGlass(radius, Paper, shape = shape) else Modifier)
-                .viewTabSwipes(tabs, selectedId, choose),
+                .then(swipe),
             shape = shape,
             color = if (glass) Color.Transparent else Paper,
             shadowElevation = if (glass) 0.dp else 8.dp
@@ -201,36 +202,5 @@ internal fun FloatingViewDock(
                 }
             }
         }
-    }
-}
-
-/** A horizontal step, with the same haptic feedback used by the Home day swipe. */
-@Composable
-internal fun Modifier.viewTabSwipes(tabs: List<FloatingViewTab>, selectedId: String, choose: (String) -> Unit): Modifier {
-    if (tabs.size < 2) return this
-    val currentTabs by rememberUpdatedState(tabs)
-    val currentSelection by rememberUpdatedState(selectedId)
-    val select by rememberUpdatedState(choose)
-    val feedback by rememberUpdatedState(rememberAppHapticFeedback())
-    return pointerInput(Unit) {
-        var distance = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { distance = 0f },
-            onHorizontalDrag = { change, delta ->
-                change.consume()
-                distance += delta
-            },
-            onDragEnd = {
-                if (abs(distance) >= 24.dp.toPx()) {
-                    val index = currentTabs.indexOfFirst { it.id == currentSelection }
-                    if (index >= 0) {
-                        currentTabs.getOrNull(index + if (distance < 0) 1 else -1)?.let {
-                            select(it.id)
-                            feedback()
-                        }
-                    }
-                }
-            }
-        )
     }
 }

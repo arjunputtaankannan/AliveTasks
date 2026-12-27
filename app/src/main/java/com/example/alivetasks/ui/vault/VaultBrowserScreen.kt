@@ -293,16 +293,16 @@ internal fun VaultBrowser(
     }
     val tableView = view == VaultView.TABLE && !bin
     val tableSort = tableView && options.order in 1..2
-    val shown = remember(data, group, options, bin, pulse, tableView) {
+    fun pairsForGroup(groupId: String?): List<VaultSecret> {
         val previous = pulse
         val source = if (previous == null) data.pairs else data.pairs.map {
             if (it.id == previous.first) it.copy(pinned = previous.second) else it
         }
         val pairs = source.filter { p ->
             (if (bin) p.deletedAt != 0L else p.deletedAt == 0L &&
-                (group == null || p.groupId == group) && options.matches(p))
+                (groupId == null || p.groupId == groupId) && options.matches(p))
         }
-        if (bin) return@remember pairs.sortedByDescending { it.deletedAt }
+        if (bin) return pairs.sortedByDescending { it.deletedAt }
         val sorted = when (options.order) {
             1, 2 -> {
                 val column = options.column
@@ -317,11 +317,12 @@ internal fun VaultBrowser(
             3 -> pairs.asReversed()
             else -> pairs
         }
-        if (tableView) sorted else sorted.sortedByDescending { it.pinned }
+        return if (tableView) sorted else sorted.sortedByDescending { it.pinned }
     }
+    val shown = remember(data, group, options, bin, pulse, tableView) { pairsForGroup(group) }
     val document = view == VaultView.NOTES && !bin
-    val buckets = remember(shown, options.group, bin, tableSort) {
-        if (bin || options.group == 0) mapOf("" to shown) else shown.groupBy {
+    fun bucketPairs(shown: List<VaultSecret>): Map<String, List<VaultSecret>> {
+        return if (bin || options.group == 0) mapOf("" to shown) else shown.groupBy {
             when (options.group) {
                 1 -> it.groupId
                 2 -> it.kind.label
@@ -329,6 +330,7 @@ internal fun VaultBrowser(
             }
         }.let { if (options.group == 3 && !tableSort) it.toSortedMap() else it }
     }
+    val buckets = remember(shown, options.group, bin, tableSort) { bucketPairs(shown) }
     val editing = draft != null || groupDraft != null
     val tableOpen = tableView && !editing
     var manualOrientation by remember(view) { mutableStateOf<Int?>(null) }
@@ -354,9 +356,10 @@ internal fun VaultBrowser(
         activity()
         groupTabs.firstOrNull { it.id == selected }?.let { select(it.selectionId) }
     }
-    val swipe = if (!quickAddExpanded && !editing && !busy && !tableOpen) {
-        Modifier.viewTabSwipes(tabs, group ?: allView.id, selectView)
-    } else Modifier
+    val groupSwipeHandle = remember { SwipePageHandle() }
+    val groupPage = group ?: allView.id
+    val groupPageIndex = tabs.indexOfFirst { it.id == groupPage }
+    val swipeGroups = !quickAddExpanded && !editing && !busy && !tableOpen && groupPageIndex >= 0
     LaunchedEffect(editing) { onEditing(editing) }
     LaunchedEffect(menu, searchQuery, options) { activity() }
     pendingView?.let { value ->
@@ -604,94 +607,107 @@ internal fun VaultBrowser(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(Modifier.fillMaxSize().then(swipe), state = if (bin) browse.binList else browse.list,
-                        contentPadding = PaddingValues(bottom = 88.dp)) {
-                        if (shown.isEmpty()) item {
-                            val filtered = options != ViewOptions() || group != null
-                            when {
-                                bin -> CollectionEmptyState("Your recycle bin is empty.", viewportFraction = 1f)
-                                filtered -> CollectionEmptyState("No pairs match this view.", "Clear view", 1f, ::clearView)
-                                else -> CollectionEmptyState("No pairs yet.", "Add pair", 1f, ::newPair)
-                            }
-                        }
-                        buckets.entries.forEachIndexed { sectionIndex, (label, values) ->
-                            val grouped = !bin && options.group != 0
-                            val collapsed = grouped && (options.collapsed xor (label in folds))
-                            if (grouped) item(key = "header:$label") {
-                                val g = if (options.group == 1) groups[label] else null
-                                if (document && sectionIndex > 0) {
-                                    Spacer(Modifier.height(16.dp))
-                                    HorizontalDivider(thickness = 1.dp, color = Ink.copy(alpha = .32f))
-                                }
-                                Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                                    .appHapticClickable { folds = if (label in folds) folds - label else folds + label },
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if (g != null) GroupBadge(g, true)
-                                    else if (document && options.group == 1 && label.isEmpty()) {
-                                        GroupTabIcon(ungroupedView, Ink)
-                                    }
-                                    Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
-                                        color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
-                                        fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
-                                    Caption(values.size.toString())
-                                    Icon(if (collapsed) ModernIcons.ChevronDown else Icons.Outlined.ExpandLess, null, tint = Muted)
+                    SwipePages(groupPage,
+                        neighbor = { step -> tabs.getOrNull(groupPageIndex + step)?.id },
+                        onPage = { target ->
+                            browse.list.requestScrollToItem(0)
+                            selectView(target)
+                        },
+                        modifier = Modifier.fillMaxSize(), enabled = swipeGroups, handle = groupSwipeHandle
+                    ) { page, active ->
+                        val pageGroup = if (active) group else groupTabs.firstOrNull { it.id == page }?.selectionId
+                        val pagePairs = if (active) shown else remember(data, pageGroup, options, pulse) { pairsForGroup(pageGroup) }
+                        val pageBuckets = if (active) buckets else remember(pagePairs, options.group) { bucketPairs(pagePairs) }
+                        val pageScroll = if (!active) rememberLazyListState() else if (bin) browse.binList else browse.list
+                        LazyColumn(Modifier.fillMaxSize(), state = pageScroll,
+                            contentPadding = PaddingValues(bottom = 88.dp)) {
+                            if (pagePairs.isEmpty()) item {
+                                val filtered = options != ViewOptions() || pageGroup != null
+                                when {
+                                    bin -> CollectionEmptyState("Your recycle bin is empty.", viewportFraction = 1f)
+                                    filtered -> CollectionEmptyState("No pairs match this view.", "Clear view", 1f, ::clearView)
+                                    else -> CollectionEmptyState("No pairs yet.", "Add pair", 1f, ::newPair)
                                 }
                             }
-                            if (!collapsed) itemsIndexed(values, key = { _, pair -> pair.id }) { index, p ->
-                                val first = !grouped || index == 0
-                                val last = !grouped || index == values.lastIndex
-                                if (inTable) {
-                                    VaultTableRow(p, columns, horizontal, groups[p.groupId]?.name, show,
-                                        expanded == p.id, copy, openSite) {
-                                        swiped = null
-                                        expanded = if (expanded == p.id) null else p.id
+                            pageBuckets.entries.forEachIndexed { sectionIndex, (label, values) ->
+                                val grouped = !bin && options.group != 0
+                                val collapsed = grouped && (options.collapsed xor (active && label in folds))
+                                if (grouped) item(key = "header:$label") {
+                                    val g = if (options.group == 1) groups[label] else null
+                                    if (document && sectionIndex > 0) {
+                                        Spacer(Modifier.height(16.dp))
+                                        HorizontalDivider(thickness = 1.dp, color = Ink.copy(alpha = .32f))
                                     }
-                                    if (expanded != p.id) return@itemsIndexed
-                                } else if (document && !grouped && index > 0) {
-                                    HorizontalDivider(Modifier.padding(vertical = 4.dp),
-                                        thickness = .5.dp, color = Muted.copy(alpha = .24f))
-                                } else if ((!grouped || document) && index > 0) Spacer(Modifier.height(8.dp))
-                                SecretCard(p, first, last, if (group == null && options.group != 1) groups[p.groupId] else null,
-                                    expanded == p.id, swiped == p.id, show, busy, copy, openSite,
-                                    expand = { expanded = if (expanded == p.id) null else p.id },
-                                    swipe = { swiped = if (it) p.id else null },
-                                    pulsing = pulse?.first == p.id,
-                                    document = document,
-                                    plain = document || groups[p.groupId]?.color == NO_GROUP_COLOR,
-                                    favorite = {
-                                        if (pulse == null) {
-                                            haptic()
-                                            pulse = p.id to p.pinned
-                                            update(p.copy(pinned = !p.pinned))
+                                    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
+                                        .appHapticClickable { folds = if (active && label in folds) folds - label else folds + label },
+                                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (g != null) GroupBadge(g, true)
+                                        else if (document && options.group == 1 && label.isEmpty()) {
+                                            GroupTabIcon(ungroupedView, Ink)
                                         }
-                                    },
-                                    edit = { swiped = null; draft = p },
-                                    duplicate = {
-                                        if (!busy) {
+                                        Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
+                                            color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
+                                            fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
+                                        Caption(values.size.toString())
+                                        Icon(if (collapsed) ModernIcons.ChevronDown else Icons.Outlined.ExpandLess, null, tint = Muted)
+                                    }
+                                }
+                                if (!collapsed) itemsIndexed(values, key = { _, pair -> pair.id }) { index, p ->
+                                    val first = !grouped || index == 0
+                                    val last = !grouped || index == values.lastIndex
+                                    if (inTable) {
+                                        VaultTableRow(p, columns, horizontal, groups[p.groupId]?.name, show,
+                                            expanded == p.id, copy, openSite) {
                                             swiped = null
-                                            draft = p.copy(
-                                                id = UUID.randomUUID().toString(),
-                                                name = "${p.name} (copy)",
-                                                pinned = false,
-                                                fields = p.fields.map { it.copy(editorId = UUID.randomUUID().toString()) }
-                                            )
+                                            expanded = if (expanded == p.id) null else p.id
                                         }
-                                    },
-                                    delete = {
-                                        if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
-                                            swiped = null; expanded = null
-                                        }
-                                    },
-                                    restore = {
-                                        update(p.copy(deletedAt = 0L)) {
-                                            expanded = null
-                                            scope.launch {
-                                                feedbackHost.currentSnackbarData?.dismiss()
-                                                feedbackHost.showSnackbar("Entry restored to Alive Secrets",
-                                                    duration = SnackbarDuration.Short)
+                                        if (expanded != p.id) return@itemsIndexed
+                                    } else if (document && !grouped && index > 0) {
+                                        HorizontalDivider(Modifier.padding(vertical = 4.dp),
+                                            thickness = .5.dp, color = Muted.copy(alpha = .24f))
+                                    } else if ((!grouped || document) && index > 0) Spacer(Modifier.height(8.dp))
+                                    SecretCard(p, first, last, if (pageGroup == null && options.group != 1) groups[p.groupId] else null,
+                                        active && expanded == p.id, active && swiped == p.id, show, busy, copy, openSite,
+                                        expand = { expanded = if (expanded == p.id) null else p.id },
+                                        swipe = { swiped = if (it) p.id else null },
+                                        pulsing = pulse?.first == p.id,
+                                        document = document,
+                                        plain = document || groups[p.groupId]?.color == NO_GROUP_COLOR,
+                                        favorite = {
+                                            if (pulse == null) {
+                                                haptic()
+                                                pulse = p.id to p.pinned
+                                                update(p.copy(pinned = !p.pinned))
                                             }
-                                        }
-                                    })
+                                        },
+                                        edit = { swiped = null; draft = p },
+                                        duplicate = {
+                                            if (!busy) {
+                                                swiped = null
+                                                draft = p.copy(
+                                                    id = UUID.randomUUID().toString(),
+                                                    name = "${p.name} (copy)",
+                                                    pinned = false,
+                                                    fields = p.fields.map { it.copy(editorId = UUID.randomUUID().toString()) }
+                                                )
+                                            }
+                                        },
+                                        delete = {
+                                            if (bin) purge = p else update(p.copy(deletedAt = System.currentTimeMillis())) {
+                                                swiped = null; expanded = null
+                                            }
+                                        },
+                                        restore = {
+                                            update(p.copy(deletedAt = 0L)) {
+                                                expanded = null
+                                                scope.launch {
+                                                    feedbackHost.currentSnackbarData?.dismiss()
+                                                    feedbackHost.showSnackbar("Entry restored to Alive Secrets",
+                                                        duration = SnackbarDuration.Short)
+                                                }
+                                            }
+                                        })
+                                }
                             }
                         }
                     }
@@ -703,7 +719,7 @@ internal fun VaultBrowser(
     if (!editing && !busy) {
         if (showGroupTabs && !quickAddExpanded) {
             FloatingViewDock(tabs, group ?: allView.id,
-                scrollState = browse.list, choose = selectView)
+                scrollState = browse.list, swipeHandle = groupSwipeHandle, choose = selectView)
         }
         FloatingQuickAdd(
             expanded = quickAddExpanded,

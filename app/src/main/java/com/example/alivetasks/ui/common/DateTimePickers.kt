@@ -144,54 +144,62 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
-                            Column(
-                                Modifier.fillMaxWidth().calendarSwipes { vertical, step ->
-                                    visibleMonth = if (vertical) visibleMonth.plusYears(step) else visibleMonth.plusMonths(step)
-                                    true
-                                }
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        "${visibleMonth.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${visibleMonth.year}",
-                                        Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp
-                                    )
-                                    HapticIconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
-                                        Icon(ModernIcons.ChevronLeft, "Previous month", tint = Muted)
-                                    }
-                                    HapticIconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
-                                        Icon(ModernIcons.ChevronRight, "Next month", tint = Muted)
-                                    }
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                Row(Modifier.fillMaxWidth()) {
-                                    listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
-                                        Box(Modifier.weight(1f).height(32.dp), contentAlignment = Alignment.Center) {
-                                            Text(label, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+                            SwipePages(visibleMonth,
+                                neighbor = { step -> visibleMonth.plusYears(step.toLong()).takeIf { it.year in 1..9999 } },
+                                onPage = { visibleMonth = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                orientation = androidx.compose.foundation.gestures.Orientation.Vertical
+                            ) { yearMonth, activeYear ->
+                                SwipePages(yearMonth,
+                                    neighbor = { step -> yearMonth.plusMonths(step.toLong()).takeIf { it.year in 1..9999 } },
+                                    onPage = { visibleMonth = it },
+                                    modifier = Modifier.fillMaxWidth(), enabled = activeYear
+                                ) { month, _ ->
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                "${month.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${month.year}",
+                                                Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp
+                                            )
+                                            HapticIconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
+                                                Icon(ModernIcons.ChevronLeft, "Previous month", tint = Muted)
+                                            }
+                                            HapticIconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
+                                                Icon(ModernIcons.ChevronRight, "Next month", tint = Muted)
+                                            }
                                         }
-                                    }
-                                }
-                                CalendarMonthGrid(visibleMonth, weekSpacing = 4.dp) { date ->
-                                    val isSelected = date == rangeStart || date == rangeEnd
-                                    val inRange = date != null && date > rangeStart && date < rangeEnd
-                                    Box(
-                                        Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                            .background(when {
-                                                isSelected -> ActionFill
-                                                inRange -> ActionFill.copy(alpha = .18f)
-                                                else -> Color.Transparent
-                                            })
-                                            .then(if (date != null) Modifier.appHapticClickable {
-                                                pickDay(date)
-                                            } else Modifier),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (date != null) Text(
-                                            date.dayOfMonth.toString(), color = if (isSelected) DatePickerSelectionLabel else Ink,
-                                            fontFamily = ManropeFamily, fontSize = 15.sp
-                                        )
-                                        if (date in active.markedDays) {
-                                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
-                                                .size(5.dp).background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
+                                        Spacer(Modifier.height(4.dp))
+                                        Row(Modifier.fillMaxWidth()) {
+                                            listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
+                                                Box(Modifier.weight(1f).height(32.dp), contentAlignment = Alignment.Center) {
+                                                    Text(label, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+                                                }
+                                            }
+                                        }
+                                        CalendarMonthGrid(month, weekSpacing = 4.dp, fixedWeeks = 6) { date ->
+                                            val isSelected = date == rangeStart || date == rangeEnd
+                                            val inRange = date != null && date > rangeStart && date < rangeEnd
+                                            Box(
+                                                Modifier.weight(1f).height(44.dp).clip(CircleShape)
+                                                    .background(when {
+                                                        isSelected -> ActionFill
+                                                        inRange -> ActionFill.copy(alpha = .18f)
+                                                        else -> Color.Transparent
+                                                    })
+                                                    .then(if (date != null) Modifier.appHapticClickable {
+                                                        pickDay(date)
+                                                    } else Modifier),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (date != null) Text(
+                                                    date.dayOfMonth.toString(), color = if (isSelected) DatePickerSelectionLabel else Ink,
+                                                    fontFamily = ManropeFamily, fontSize = 15.sp
+                                                )
+                                                if (date in active.markedDays) {
+                                                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                                                        .size(5.dp).background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
+                                                }
+                                            }
                                         }
                                     }
                                 }
