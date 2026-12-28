@@ -72,16 +72,16 @@ internal fun DetailOptionsMenu(
 @Composable
 internal fun LinkedDetailRow(
     title: String, icon: ImageVector, emoji: String? = null, enabled: Boolean = true,
-    tint: Color = Color.Unspecified, open: () -> Unit
+    colorHex: String? = null, open: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(enabled = enabled, role = Role.Button, onClick = open),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        if (tint != Color.Unspecified) RecordIconTile(emoji, icon, tint, size = 24.dp)
+        if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 24.dp)
         else if (emoji.isNullOrBlank()) Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
-        ItemIconTitle(emoji.takeIf { tint == Color.Unspecified }, Modifier.weight(1f)) {
+        ItemIconTitle(emoji.takeIf { colorHex == null }, Modifier.weight(1f)) {
             Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
         if (enabled) DetailRowArrow()
@@ -115,14 +115,14 @@ internal fun DetailProperty(
     leadingIcon: ImageVector? = null, leadingEmoji: String? = null,
     actionIcon: ImageVector = ModernIcons.ArrowOutward,
     actionBesideValue: Boolean = false,
-    iconTint: Color = Color.Unspecified,
+    iconColorHex: String? = null,
     action: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .then(if (enabled) Modifier.appHapticClickable(role = Role.Button, onClick = action) else Modifier)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (iconTint != Color.Unspecified) RecordIconTile(leadingEmoji, leadingIcon, iconTint, size = 24.dp)
+        if (iconColorHex != null) RecordIconTile(leadingEmoji, leadingIcon, iconColorHex, size = 24.dp)
         else if (leadingIcon != null) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 if (leadingEmoji.isNullOrBlank()) {

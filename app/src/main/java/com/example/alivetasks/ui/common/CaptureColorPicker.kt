@@ -60,12 +60,6 @@ internal fun recordAccent(hex: String?): Color? = hex?.let {
     runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull()
 }
 
-@Composable
-internal fun recordIconTint(hex: String?, fallback: Color = Ink): Color {
-    val color = recordAccent(hex) ?: return fallback
-    return readableAccent(color, Paper, Ink)
-}
-
 internal fun readableAccent(color: Color, surface: Color, ink: Color): Color {
     val background = surface.luminance()
     return (0..10).asSequence().map { lerp(color, ink, it / 10f) }.firstOrNull {
@@ -76,14 +70,20 @@ internal fun readableAccent(color: Color, surface: Color, ink: Color): Color {
 
 @Composable
 internal fun RecordIconTile(
-    emoji: String?, icon: androidx.compose.ui.graphics.vector.ImageVector?, tint: Color,
+    emoji: String?, icon: androidx.compose.ui.graphics.vector.ImageVector?, colorHex: String?,
     size: androidx.compose.ui.unit.Dp = 32.dp
 ) {
     if (emoji.isNullOrBlank() && icon == null) return
-    Box(Modifier.size(size).background(tint.copy(alpha = .16f), RoundedCornerShape(size / 4)),
+    Box(Modifier.size(size).background(Ink.copy(alpha = .08f), RoundedCornerShape(size / 4)),
         contentAlignment = Alignment.Center) {
         if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size * .75f)
-        else if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(size * .625f))
+        else if (icon != null) Icon(icon, null, tint = Ink, modifier = Modifier.size(size * .625f))
+        recordAccent(colorHex)?.let { color ->
+            Box(Modifier.align(Alignment.BottomEnd).size(size * .34f)
+                .background(Paper, CircleShape).padding(1.dp)
+                .background(color.copy(alpha = 1f), CircleShape)
+                .border(0.5.dp, Ink.copy(alpha = .38f), CircleShape))
+        }
     }
 }
 

@@ -420,7 +420,12 @@ internal fun NoteDraftScreen(
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, leave, growToStatusBar = true) {
         val titleLabel = if (original == null) "New note" else "Edit note"
-        TrayTitleLayout(titleLabel, icon = { EmojiIconButton(emoji, "Note icon", !saving) { emoji = it } },
+        TrayTitleLayout(titleLabel, icon = {
+            val preview: (@Composable () -> Unit)? = if (editor.colorHex == null) null else ({
+                RecordIconTile(emoji, ModernIcons.RoundedNote, editor.colorHex)
+            })
+            EmojiIconButton(emoji, "Note icon", !saving, preview = preview) { emoji = it }
+        },
             trailing = { CaptureColorPicker("Note color", editor.colorHex, !saving) { editor.colorHex = it } }) {
             TrayInput(editor.titleField, titleLabel, "Note title", titleFocus, !saving, isTitle = true)
         }
@@ -438,7 +443,7 @@ internal fun NoteDraftScreen(
                     noteTypes.forEach { type ->
                         HapticDropdownMenuItem(text = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RecordIconTile(null, ModernIcons.RoundedNote, recordIconTint(type.colorHex), size = 24.dp)
+                                RecordIconTile(null, ModernIcons.RoundedNote, type.colorHex, size = 24.dp)
                                 Text(type.name)
                             }
                         }) {

@@ -247,7 +247,7 @@ internal fun Record(title: String, detail: String, reminderMode: String? = null,
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RecordIconTile(emoji, icon, recordIconTint(colorHex))
+            RecordIconTile(emoji, icon, colorHex)
             Column(Modifier.weight(1f)) {
                 ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily,
                     fontWeight = FontWeight.Medium)
@@ -407,7 +407,7 @@ private fun TaskLinks(
                 }
                 val unlocked = note?.takeUnless { it.isEncrypted }
                 TaskRecordLink(label, if (note?.isEncrypted == true) ModernIcons.Lock else ModernIcons.RoundedNote,
-                    unlocked?.emoji, recordIconTint(unlocked?.colorHex, Accent), "Open note", notes)
+                    unlocked?.emoji, unlocked?.colorHex, "Open note", notes)
             } else if (showAddActions) TaskActionLink("Add a note", onClick = notes)
         }
     }
@@ -420,19 +420,19 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onCli
         TaskActionLink("Assign project", onClick = onClick)
         return
     }
-    TaskRecordLink(name, ModernIcons.RoundedFolder, emoji, recordIconTint(entry.projectColor, Accent), "Open project", onClick)
+    TaskRecordLink(name, ModernIcons.RoundedFolder, emoji, entry.projectColor, "Open project", onClick)
 }
 
 @Composable
 private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, emoji: String?,
-    color: Color, actionLabel: String, onClick: () -> Unit) {
+    colorHex: String?, actionLabel: String, onClick: () -> Unit) {
     Row(
         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = actionLabel, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        RecordIconTile(emoji, icon, color, size = 24.dp)
+        RecordIconTile(emoji, icon, colorHex, size = 24.dp)
         Text("$label\u00a0↗", Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }

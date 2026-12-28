@@ -63,7 +63,7 @@ internal fun NoteTypesPage(onBack: () -> Unit) {
                 DetailCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            LinkedDetailRow(type.name, ModernIcons.RoundedNote, tint = recordIconTint(type.colorHex)) {
+                            LinkedDetailRow(type.name, ModernIcons.RoundedNote, colorHex = type.colorHex) {
                                 editing = index
                             }
                         }

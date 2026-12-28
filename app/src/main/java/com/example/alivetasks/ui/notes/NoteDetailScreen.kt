@@ -80,7 +80,7 @@ private fun NoteDetailScreen(
         item {
             DetailCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(note.emoji, ModernIcons.RoundedNote, recordIconTint(note.colorHex))
+                    RecordIconTile(note.emoji, ModernIcons.RoundedNote, note.colorHex)
                     DayThreadHeading(note.title.ifBlank { "Untitled" })
                 }
                 note.typeName?.let { type -> BodyCaption(type) }
@@ -117,7 +117,7 @@ private fun NoteDetailScreen(
                 DetailCard {
                     if (projectName != null) {
                         DetailProperty("Project", projectName,
-                            iconTint = recordIconTint(entry.projectColor),
+                            iconColorHex = entry.projectColor,
                             leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
                             visit("Project/${note.projectId}")
                         }

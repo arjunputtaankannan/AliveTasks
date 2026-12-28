@@ -250,7 +250,7 @@ internal fun CaptureChoiceRow(
                 context?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (choice?.contextColorHex != null) RecordIconTile(null, ModernIcons.RoundedFolder,
-                            recordIconTint(choice.contextColorHex), size = 16.dp)
+                            choice.contextColorHex, size = 16.dp)
                         Caption(it)
                     }
                 }
@@ -269,10 +269,9 @@ private fun CaptureChoiceIcon(
     size: androidx.compose.ui.unit.Dp
 ) {
     val emoji = choice?.emoji
-    val tint = recordIconTint(choice?.colorHex, Accent)
-    if (choice?.colorHex != null) RecordIconTile(emoji, fallback, tint, size = size + 6.dp)
+    if (choice?.colorHex != null) RecordIconTile(emoji, fallback, choice.colorHex, size = size + 6.dp)
     else if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size)
-    else Icon(if (choice?.locked == true) ModernIcons.Lock else fallback, null, tint = tint, modifier = Modifier.size(size))
+    else Icon(if (choice?.locked == true) ModernIcons.Lock else fallback, null, tint = Accent, modifier = Modifier.size(size))
 }
 
 @Composable
@@ -295,7 +294,7 @@ internal fun QuickAddValue(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val color = if (tint == Color.Unspecified) Ink else tint
-                if (colorHex != null) RecordIconTile(emoji, icon, recordIconTint(colorHex), size = 22.dp)
+                if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 22.dp)
                 else if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
                 else EmojiIcon(emoji, color, size = 14.dp)
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)

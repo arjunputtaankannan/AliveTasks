@@ -315,15 +315,14 @@ class NoteWidgetItemFactory(
             }
             is Row.Related -> return RemoteViews(context.packageName, R.layout.widget_item_related_row).apply {
                 setTextViewText(R.id.widget_related_label,
-                    widgetRecordLabel(row.link.label, appearance.recordTint(row.link.colorHex), alwaysShowMarker = true))
+                    widgetRecordLabel(row.link.label, appearance.recordTint(row.link.colorHex)))
                 setTextColor(R.id.widget_related_label, appearance.title)
                 setInt(R.id.widget_related_label, "setPaintFlags", android.graphics.Paint.ANTI_ALIAS_FLAG)
                 setOnClickFillInIntent(R.id.widget_related_label, openItem(row.link.type, row.link.id))
             }
         }
         val view = RemoteViews(context.packageName, R.layout.widget_note_scroll_item)
-        view.setImageViewResource(R.id.widget_item_icon, card.type.itemIcon)
-        view.setInt(R.id.widget_item_icon, "setColorFilter", appearance.recordTint(card.colorHex) ?: appearance.accent)
+        view.setImageViewBitmap(R.id.widget_item_icon, appearance.recordIcon(context, card.type.itemIcon, card.colorHex))
         view.setTextColor(R.id.widget_item_type, appearance.accent)
         view.setTextColor(R.id.widget_item_title, appearance.title)
         view.setTextColor(R.id.widget_item_summary, appearance.detail)

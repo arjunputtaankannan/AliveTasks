@@ -158,7 +158,7 @@ class TaskRemoteViewsFactory(
         val projectColor = appearance.recordTint(item.projectColor)
         val title = SpannableStringBuilder(task.taskName)
         if (!detailed && projectName != null) {
-            title.append("  ").append(widgetRecordLabel(projectName, projectColor, alwaysShowMarker = true))
+            title.append(if (projectColor == null) " — " else "  ").append(widgetRecordLabel(projectName, projectColor))
         }
         rv.setTextViewText(R.id.task_title, title)
         val essential = priority == com.example.alivetasks.data.model.TaskPriority.Essential

@@ -120,13 +120,12 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val allMilestones by vm.projectMilestones.collectAsStateWithLifecycle()
     val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id }.sortedBy { it.position } }
     val priority = project.priority.orEmpty()
-    val tint = if (archived) Muted else recordIconTint(project.colorHex, Ink)
     val canEdit = !archived && !selection.active
     val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
     CollectionEntryRow(project.id, selection, status, project.name, project.emoji, "Open project",
         { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.RoundedFolder,
-        accent = tint,
+        colorHex = project.colorHex,
         contextContent = {
             Caption(status.uppercase())
             if (canEdit) {

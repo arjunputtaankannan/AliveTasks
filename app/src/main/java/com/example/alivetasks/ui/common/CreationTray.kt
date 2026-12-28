@@ -167,7 +167,12 @@ internal fun ProjectCaptureSheet(
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val title = if (original == null) "New project" else "Edit project"
-                    TrayTitleLayout(title, icon = { EmojiIconButton(emoji, "Project icon", !saving) { emoji = it } },
+                    TrayTitleLayout(title, icon = {
+                        val preview: (@Composable () -> Unit)? = if (colorHex == null) null else ({
+                            RecordIconTile(emoji, ModernIcons.RoundedFolder, colorHex)
+                        })
+                        EmojiIconButton(emoji, "Project icon", !saving, preview = preview) { emoji = it }
+                    },
                         trailing = { CaptureColorPicker("Project color", colorHex, !saving) {
                             chosenColor = it
                             colorOverridden = true
@@ -249,7 +254,7 @@ internal fun ProjectCaptureSheet(
                                 types.forEachIndexed { index, type ->
                                     HapticDropdownMenuItem(text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            RecordIconTile(null, ModernIcons.ProjectTemplate, recordIconTint(type.colorHex), size = 24.dp)
+                                            RecordIconTile(null, ModernIcons.ProjectTemplate, type.colorHex, size = 24.dp)
                                             Text(type.name)
                                         }
                                     },

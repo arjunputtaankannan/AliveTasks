@@ -114,16 +114,15 @@ private fun Note.collectionTitle() = if (isEncrypted) "Locked note" else title.i
 private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection,
     vm: MainViewModel, open: () -> Unit) {
     val note = entry.note
-    val projectTint = recordIconTint(entry.projectColor, Muted)
     val context = if (archived) "Archived" else entry.projectName ?: entry.taskName ?: "Personal"
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val timeFormat = LocalUse24HourTime.current
     CollectionEntryRow(note.id, selection, context, note.collectionTitle(),
         note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
         fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
-        accent = if (archived || note.isEncrypted) Muted else recordIconTint(note.colorHex),
+        colorHex = note.colorHex.takeUnless { note.isEncrypted },
         contextContent = if (!archived && note.projectId != null && !entry.projectName.isNullOrBlank()) ({
-            RecordIconTile(null, ModernIcons.RoundedFolder, projectTint, size = 18.dp)
+            RecordIconTile(null, ModernIcons.RoundedFolder, entry.projectColor, size = 18.dp)
             Caption(context.uppercase())
         }) else null,
         dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",

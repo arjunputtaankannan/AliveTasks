@@ -11,7 +11,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -190,7 +189,7 @@ internal fun CollectionEntryRow(
     fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
     reminderMode: String? = null,
-    accent: Color = Ink,
+    colorHex: String? = null,
     contextContent: (@Composable () -> Unit)? = null,
     dateContent: (@Composable () -> Unit)? = null,
     details: @Composable ColumnScope.() -> Unit
@@ -214,7 +213,7 @@ internal fun CollectionEntryRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(emoji, fallbackIcon, accent)
+                    RecordIconTile(emoji, fallbackIcon, colorHex)
                     ReminderTitle(title, reminderMode, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                         fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

@@ -123,7 +123,7 @@ internal fun ProjectDetailScreen(
                     Caption(if (archived) "ARCHIVED PROJECT" else "PROJECT")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(project.emoji, ModernIcons.RoundedFolder, recordIconTint(project.colorHex))
+                    RecordIconTile(project.emoji, ModernIcons.RoundedFolder, project.colorHex)
                     DayThreadHeading(project.name)
                 }
                 project.priority?.let { PriorityText(taskPriorityText(it)) }
@@ -199,7 +199,7 @@ internal fun ProjectDetailScreen(
                             DetailProperty("Note",
                                 if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
                                 leadingIcon = if (linked.note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
-                                iconTint = recordIconTint(linked.note.colorHex.takeUnless { linked.note.isEncrypted }),
+                                iconColorHex = linked.note.colorHex.takeUnless { linked.note.isEncrypted },
                                 leadingEmoji = linked.note.emoji.takeUnless { linked.note.isEncrypted }) {
                                 visit("Note/${linked.note.id}")
                             }
