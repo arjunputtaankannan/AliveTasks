@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -114,14 +115,20 @@ internal fun PriorityColorsPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
         LibraryBack("← SETTINGS", onBack)
         DayThreadHeading("Priority colors")
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp)) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(TaskPriority.entries) { _, priority ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(priority.label, Modifier.weight(1f), color = taskPriorityColor(priority.label), fontFamily = ManropeFamily)
-                    CaptureColorPicker("${priority.label} color", TaskPriorityColors.customColor(context, priority),
-                        enabled = true, emptyLabel = "Default color") {
-                        TaskPriorityColors.set(context, priority, it)
-                        widgets.refreshTasks()
+                val color = taskPriorityColor(priority.label)
+                DetailCard {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(ModernIcons.Flag, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+                        Text(priority.label, Modifier.weight(1f), color = color, fontFamily = ManropeFamily)
+                        CaptureColorPicker("${priority.label} color", TaskPriorityColors.customColor(context, priority),
+                            enabled = true, emptyLabel = "Default color") {
+                            TaskPriorityColors.set(context, priority, it)
+                            widgets.refreshTasks()
+                        }
                     }
                 }
             }
