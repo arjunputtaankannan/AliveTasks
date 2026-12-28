@@ -561,7 +561,12 @@ internal fun VaultBrowser(
             }
         } else {
             if (!wideTable) Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets") }
+                Column(Modifier.weight(1f)) {
+                    DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets")
+                    if (showGroupTabs) groupTabs.firstOrNull { it.id == groupPage }?.let {
+                        BodyCaption(it.name)
+                    }
+                }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(shown.size.toString(), fontFamily = ManropeFamily, color = Ink, fontSize = 26.sp)
                     Caption(if (shown.size == 1) "PAIR" else "PAIRS")
@@ -719,7 +724,7 @@ internal fun VaultBrowser(
     if (!editorOpen && !busy) {
         if (showGroupTabs && !quickAddExpanded) {
             FloatingViewDock(tabs, group ?: allView.id,
-                scrollState = browse.list, swipeHandle = groupSwipeHandle, choose = selectView)
+                scrollState = browse.list, swipeHandle = groupSwipeHandle, showActiveMarker = true, choose = selectView)
         }
         FloatingQuickAdd(
             expanded = quickAddExpanded,
@@ -990,14 +995,19 @@ private val SecretGroup.selectionId get() = id.takeUnless { it == allView.id }
 
 @Composable
 private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = false) {
-    val size = if (selected) 24.dp else 16.dp
-    when {
-        group.id == allView.id -> Icon(if (selected) ModernIcons.AllPairsFilled else ModernIcons.AllPairs, null, Modifier.size(size), tint)
-        group.id.isEmpty() -> Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, Modifier.size(size), tint)
-        group.color in groupColors.indices -> GroupBadge(group, iconOnly = true)
-        group.symbol.isBlank() -> Icon(if (selected) ModernIcons.FolderFilled else ModernIcons.RoundedFolder, null, Modifier.size(size), tint)
-        else -> Text(group.symbol, Modifier.clearAndSetSemantics {},
-            color = tint, fontSize = if (selected) 20.sp else 14.sp, maxLines = 1)
+    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+        val iconSize = Modifier.size(18.dp)
+        when {
+            group.id == allView.id ->
+                Icon(if (selected) ModernIcons.AllPairsFilled else ModernIcons.AllPairs, null, iconSize, tint)
+            group.id.isEmpty() ->
+                Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, iconSize, tint)
+            group.color in groupColors.indices -> GroupBadge(group, iconOnly = true, dock = true)
+            group.symbol.isBlank() ->
+                Icon(if (selected) ModernIcons.FolderFilled else ModernIcons.RoundedFolder, null, iconSize, tint)
+            else -> Text(group.symbol, Modifier.clearAndSetSemantics {},
+                color = tint, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 1)
+        }
     }
 }
 
@@ -1010,14 +1020,16 @@ internal fun VaultGroupOption(g: SecretGroup, selected: Boolean = false, choose:
 }
 
 @Composable
-internal fun GroupBadge(g: SecretGroup, iconOnly: Boolean = false) {
+internal fun GroupBadge(g: SecretGroup, iconOnly: Boolean = false, dock: Boolean = false) {
     val color = groupColors.getOrNull(g.color)
     val tint = color ?: Muted
     val light = tint.luminance() > 0.39f
     val fill = androidx.compose.ui.graphics.lerp(if (light) Color(0xff162535) else Color.White, tint, 0.14f)
-    Row(Modifier.widthIn(max = 110.dp).background(if (color == null) Color.Transparent else fill, RoundedCornerShape(8.dp))
-        .padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val badgeSize = if (dock) Modifier.size(24.dp) else Modifier.widthIn(max = 110.dp)
+    Row(badgeSize.background(if (color == null) Color.Transparent else fill, RoundedCornerShape(8.dp))
+        .then(if (dock) Modifier else Modifier.padding(horizontal = 6.dp, vertical = 4.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (dock) Arrangement.Center else Arrangement.spacedBy(4.dp)) {
         if (iconOnly || g.symbol.isNotEmpty()) Text(g.symbol.ifEmpty { "◇" }, Modifier.symbolTint(color),
             color = tint, fontSize = if (iconOnly) 15.sp else 12.sp, maxLines = 1)
         if (!iconOnly) Text(g.name, color = if (color == null) Muted else if (light) Color.White else androidx.compose.ui.graphics.lerp(tint, Color.Black, .25f),

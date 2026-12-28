@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.selection.selectable
@@ -55,6 +56,7 @@ internal fun FloatingViewDock(
     scrollState: LazyListState,
     swipeHandle: SwipePageHandle? = null,
     modifier: Modifier = Modifier,
+    showActiveMarker: Boolean = false,
     choose: (String) -> Unit
 ) {
     if (tabs.size < 2) return
@@ -95,7 +97,8 @@ internal fun FloatingViewDock(
         val overflow = tabs.drop(visibleCount)
         val overflowActive = hasMore && selectedIndex >= visibleCount
         val dockWidth by animateDpAsState(
-            if (collapsed) HomePlusSize else width, tween(200), label = "View dock width"
+            if (collapsed) HomePlusSize else width,
+            tween(200), label = "View dock width"
         )
         val radius by animateDpAsState(
             if (collapsed) HomePlusCornerRadius else HomeControlRadius,
@@ -130,6 +133,13 @@ internal fun FloatingViewDock(
                     }
                 }
             }
+            @Composable
+            fun ActiveMarker(active: Boolean) {
+                if (showActiveMarker) Box(
+                    Modifier.padding(top = 2.dp).size(width = 14.dp, height = 2.dp)
+                        .background(if (active) Ink else Color.Transparent, RoundedCornerShape(1.dp))
+                )
+            }
             if (collapsed) {
                 Column(
                     Modifier.fillMaxSize().semantics { contentDescription = activeTab.label }
@@ -149,6 +159,7 @@ internal fun FloatingViewDock(
                         fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    ActiveMarker(true)
                 }
             } else Row(
                 Modifier.selectableGroup().padding(horizontal = 6.dp, vertical = 2.dp),
@@ -176,12 +187,14 @@ internal fun FloatingViewDock(
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 lineHeight = 12.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
+                            ActiveMarker(active)
                         }
                     }
                 }
                 if (hasMore) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Column(
-                        Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+                        (if (showActiveMarker) Modifier.fillMaxWidth().height(48.dp) else Modifier.size(48.dp))
+                            .clip(RoundedCornerShape(HomeControlRadius))
                             .appHapticClickable(onClickLabel = "More views", role = Role.Button) { menuOpen = true }
                             .padding(horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -192,10 +205,12 @@ internal fun FloatingViewDock(
                             Text(activeTab.label, color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
+                            ActiveMarker(true)
                         } else {
                             Icon(ModernIcons.More, "More views", tint = Ink, modifier = Modifier.size(20.dp))
                             Text("More", color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
                                 lineHeight = 12.sp, maxLines = 1)
+                            ActiveMarker(false)
                         }
                     }
                     OverflowMenu()

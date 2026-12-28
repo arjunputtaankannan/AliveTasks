@@ -154,7 +154,7 @@ internal fun SecretGroupSheet(
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TrayTitleLayout(if (existing) "Edit secret group" else VaultCreationAction.GROUP.label, icon = {
-                val colorPreview: (@Composable () -> Unit)? = if (group.color in groupColors.indices) {
+                val colorPreview: (@Composable () -> Unit)? = if (group.symbol.isNotBlank() || group.color in groupColors.indices) {
                     { GroupBadge(group, iconOnly = true) }
                 } else null
                 EmojiIconButton(group.symbol.ifBlank { null }, "Group icon", !busy, preview = colorPreview) {
