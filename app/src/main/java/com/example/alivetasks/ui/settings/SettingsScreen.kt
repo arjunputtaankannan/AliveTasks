@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.settings
+import android.graphics.Bitmap
 import com.example.alivetasks.ui.projects.ProjectTypesPage
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.alivetasks.ui.navigation.*
@@ -43,9 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
+import com.example.alivetasks.data.profile.LocalProfile
+import com.example.alivetasks.ui.profile.ProfileNameRow
 
 @Composable
 internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modifier: Modifier = Modifier,
+    profile: LocalProfile, profilePhoto: Bitmap?, editProfile: () -> Unit,
     replayTutorial: () -> Unit) {
     val settingsScroll = rememberLazyListState()
     var showProjectTypes by rememberSaveable { mutableStateOf(false) }
@@ -103,6 +107,15 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 LibraryTrigger(onClick = openLibrary)
                 DayThreadHeading("Settings")
+            }
+        }
+        item(key = "profile") {
+            SettingsSection("Profile") {
+                Row(Modifier.fillMaxWidth().settingsRowClick(editProfile).padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProfileNameRow(profile, profilePhoto, Modifier.weight(1f))
+                    Icon(ModernIcons.PenNib, contentDescription = "Edit profile", tint = Muted, modifier = Modifier.size(18.dp))
+                }
             }
         }
         item(key = "Appearance") {

@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+
+private const val DrawerPreviewShrink = 0.18f
+
 @Composable
 internal fun LibraryDrawerLayout(
     open: Boolean,
@@ -46,6 +49,7 @@ internal fun LibraryDrawerLayout(
     val drawerBackground = if (glass) Color.Transparent else Accent.copy(alpha = 0.08f).compositeOver(Tile)
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(drawerBackground)) {
         val drawerWidth = maxWidth * 0.66f
+        val drawerTopInset = maxHeight * (DrawerPreviewShrink / 2f)
         Box(Modifier.fillMaxSize()) {
             val wallpaper = LocalGlassWallpaper.current
             val drawerPlacement = remember(wallpaper) { mutableStateOf<WallpaperPlacement?>(null) }
@@ -81,14 +85,17 @@ internal fun LibraryDrawerLayout(
                         }
                         .then(if (open) Modifier else Modifier.clearAndSetSemantics {})
                 ) {
-                    drawer(dismiss)
+                    Box(Modifier.fillMaxSize()
+                        .windowInsetsPadding(WindowInsets(top = drawerTopInset))) {
+                        drawer(dismiss)
+                    }
                 }
             }
         }
         Box(
             Modifier.fillMaxSize().graphicsLayer {
                 val fraction = progress.value
-                val scale = 1f - 0.18f * fraction
+                val scale = 1f - DrawerPreviewShrink * fraction
                 // Keep the left edge at the drawer seam and bring the right edge toward the camera.
                 transformOrigin = TransformOrigin(0f, 0.5f)
                 translationX = drawerWidth.toPx() * fraction

@@ -1,4 +1,5 @@
 package com.example.alivetasks.ui.navigation
+import android.graphics.Bitmap
 import com.example.alivetasks.ui.home.popups.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
@@ -11,6 +12,8 @@ import com.example.alivetasks.ui.vault.*
 
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.profile.ProfileNameRow
+import com.example.alivetasks.data.profile.LocalProfile
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -165,6 +168,9 @@ internal fun LibraryCollectionRow(
 
 @Composable
 internal fun LibraryDrawerContent(
+    profile: LocalProfile,
+    profilePhoto: Bitmap?,
+    editProfile: () -> Unit,
     taskCount: Int,
     habitCount: Int?,
     projectCount: Int,
@@ -173,8 +179,6 @@ internal fun LibraryDrawerContent(
     vaultPairCount: Int?,
     showVault: Boolean,
     interactive: Boolean,
-    close: () -> Unit,
-    toggle: () -> Unit,
     open: (String) -> Unit
 ) {
     Surface(
@@ -182,20 +186,12 @@ internal fun LibraryDrawerContent(
         color = Color.Transparent
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Library", color = Ink, fontFamily = ManropeFamily, fontSize = 24.sp,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(HomeControlRadius))
-                        .appHapticClickable(enabled = interactive, role = Role.Button, onClickLabel = "Close Library", onClick = toggle)
-                        .padding(top = 8.dp).semantics { heading() })
-                IconButton(onClick = close, enabled = interactive) {
-                    Icon(ModernIcons.Close, contentDescription = "Close Library", tint = Ink)
-                }
-            }
+            ProfileNameRow(
+                profile, profilePhoto,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius))
+                    .appHapticClickable(enabled = interactive, role = Role.Button,
+                        onClickLabel = "Open profile", onClick = editProfile)
+            )
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = interactive).padding(top = 10.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)

@@ -9,6 +9,8 @@ import com.example.alivetasks.ui.home.popups.*
 import com.example.alivetasks.ui.home.animations.*
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
+import com.example.alivetasks.ui.profile.ProfileScreen
+import com.example.alivetasks.ui.profile.WelcomeScreen
 import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.settings.*
 import com.example.alivetasks.ui.library.*
@@ -54,6 +56,7 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.focus.FocusSurfaces
 import com.example.alivetasks.DayThreadIncomingShare
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.data.profile.LocalProfileStore
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -70,10 +73,26 @@ internal fun AppHost(
     externalAction: String? = null,
     onExternalActionHandled: () -> Unit = {},
     incomingShare: DayThreadIncomingShare? = null,
-    onIncomingShareHandled: () -> Unit = {}
+    onIncomingShareHandled: () -> Unit = {},
+    onStartupReady: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val ordinaryTutorialLaunch = rememberSaveable { externalAction == null && incomingShare == null }
+    val profileStore = remember(context) { LocalProfileStore(context) }
+    var profile by remember(profileStore) { mutableStateOf(profileStore.read()) }
+    val profilePhoto by produceState<android.graphics.Bitmap?>(null, profile.photoFile) {
+        value = profileStore.readPhoto(profile)
+    }
+    var editProfile by rememberSaveable { mutableStateOf(false) }
+    var welcomeStarted by rememberSaveable { mutableStateOf(false) }
+    var startupNotified by rememberSaveable { mutableStateOf(false) }
+    val showProfileIntro = !profile.setupComplete && ordinaryTutorialLaunch && externalAction == null && incomingShare == null
+    LaunchedEffect(showProfileIntro) {
+        if (!showProfileIntro && !startupNotified) {
+            startupNotified = true
+            onStartupReady()
+        }
+    }
     var replayTutorial by rememberSaveable { mutableStateOf(false) }
     val performHaptic = rememberAppHapticFeedback()
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
@@ -565,6 +584,16 @@ internal fun AppHost(
         com.example.alivetasks.ui.theme.LocalDarkAppearance provides pageDarkAppearance
     ) {
     ThreadTheme(feedback = showFeedback) {
+        if (showProfileIntro && !welcomeStarted) {
+            state.SaveableStateProvider("welcome") { WelcomeScreen(getStarted = { welcomeStarted = true }) }
+            return@ThreadTheme
+        }
+        if (showProfileIntro || editProfile) {
+            ProfileScreen(profileStore, profile, profilePhoto, intro = showProfileIntro,
+                onSave = { saved -> profile = saved; editProfile = false },
+                onBack = { if (showProfileIntro) welcomeStarted = false else editProfile = false })
+            return@ThreadTheme
+        }
         ThemedDatePickerHost {
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
         val hasNavigationMenu = isFloatingNavRoute(kind)
@@ -614,6 +643,9 @@ internal fun AppHost(
         if (destination == ThreadDestination.LIBRARY) {
             state.SaveableStateProvider(screen) {
                 LibraryScreen(
+                    profile = profile,
+                    profilePhoto = profilePhoto,
+                    editProfile = { editProfile = true },
                     taskCount = tasks.size,
                     habitCount = habits.size.takeIf { dailyRitualsEnabled },
                     projectCount = projects.size + archived.size,
@@ -637,6 +669,9 @@ internal fun AppHost(
             onCardTap = toggleLibrary,
             drawer = { close ->
                 LibraryDrawerContent(
+                    profile = profile,
+                    profilePhoto = profilePhoto,
+                    editProfile = { close(); editProfile = true },
                     taskCount = tasks.size,
                     habitCount = habits.size.takeIf { dailyRitualsEnabled },
                     projectCount = projects.size + archived.size,
@@ -645,8 +680,6 @@ internal fun AppHost(
                     vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     interactive = libraryPanelOpen,
-                    close = close,
-                    toggle = toggleLibrary,
                     open = { destination ->
                         if (isFloatingNavRoute(destination)) {
                             close()
@@ -913,6 +946,9 @@ internal fun AppHost(
                 AppSettingsScreen(
                     mainViewModel, toggleLibrary,
                     Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                    profile = profile,
+                    profilePhoto = profilePhoto,
+                    editProfile = { editProfile = true },
                     replayTutorial = { replayTutorial = true }
                 )
             } else if (destination == ThreadDestination.TASK) {

@@ -129,6 +129,10 @@ internal class CloudBackups(context: Context) {
         }
     }
 
+    fun restoreDailySchedule() {
+        if (store.settings()?.daily == true) schedule(true)
+    }
+
     private fun schedule(enabled: Boolean) {
         val work = WorkManager.getInstance(context)
         if (!enabled) {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_qr_widget_name">Profile QR code</string>
+    <string name="profile_qr_widget_disabled">Enable the QR code in Your profile.</string>
+</resources>

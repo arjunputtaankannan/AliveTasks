@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
+    <exclude domain="sharedpref" path="local_profile.xml" />
     <exclude domain="sharedpref" path="cloud_backup.xml" />
     <exclude domain="sharedpref" path="secret_vault_access_v2.xml" />
     <exclude domain="sharedpref" path="vault_autofill_apps.xml" />
