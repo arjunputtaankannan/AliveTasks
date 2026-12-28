@@ -1,0 +1,244 @@
+package com.example.alivetasks.ui.profile
+
+import android.content.Context
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.alivetasks.data.crypto.FieldType
+import com.example.alivetasks.data.crypto.SecretField
+import com.example.alivetasks.data.crypto.SecretKind
+import com.example.alivetasks.data.crypto.VaultSecret
+import com.example.alivetasks.data.model.Habit
+import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.TaskPriority
+import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.habits.RitualCards
+import com.example.alivetasks.ui.home.DayPlan
+import com.example.alivetasks.ui.home.popups.QuickAddRow
+import com.example.alivetasks.ui.home.popups.QuickSearchField
+import com.example.alivetasks.ui.home.popups.SolidPlusButton
+import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.library.CollectionChecklistItem
+import com.example.alivetasks.ui.library.CollectionEntryRow
+import com.example.alivetasks.ui.library.CollectionOverview
+import com.example.alivetasks.ui.library.CollectionSelection
+import com.example.alivetasks.ui.navigation.LibraryTrigger
+import com.example.alivetasks.ui.quotes.AddBookAction
+import com.example.alivetasks.ui.quotes.AddQuoteAction
+import com.example.alivetasks.ui.quotes.DailyQuoteText
+import com.example.alivetasks.ui.quotes.DayQuote
+import com.example.alivetasks.ui.quotes.HomeQuote
+import com.example.alivetasks.ui.quotes.QuoteOptionsRow
+import com.example.alivetasks.ui.vault.SecretCard
+import java.time.LocalDate
+
+@Composable
+internal fun WelcomePreview(feature: WelcomeFeature) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(Modifier.fillMaxWidth().clip(shape).dayHomeBackground()
+        .border(1.dp, FBorder, shape).clearAndSetSemantics {
+            contentDescription = "Sample " + feature.previewTitle + " screen"
+        }) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                LibraryTrigger(onClick = {})
+                if (feature == WelcomeFeature.Plan || feature == WelcomeFeature.Habits || feature == WelcomeFeature.QuickAdd) {
+                    Row(Modifier.dayHomeGlass(HomeControlRadius, Tile)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Caption("TODAY")
+                        Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(13.dp))
+                    }
+                }
+            }
+            when (feature) {
+                WelcomeFeature.Plan -> PlanPreview()
+                WelcomeFeature.Habits -> HabitsPreview()
+                WelcomeFeature.Projects -> ProjectsPreview()
+                WelcomeFeature.Notes -> NotesPreview()
+                WelcomeFeature.Quotes -> QuotesPreview()
+                WelcomeFeature.QuickAdd -> QuickAddPreview()
+                WelcomeFeature.Secrets -> SecretsPreview()
+            }
+            if (feature != WelcomeFeature.QuickAdd) {
+                SolidPlusButton("Quick Add", modifier = Modifier.align(Alignment.End), size = 42.dp, onClick = {})
+            }
+        }
+        // The sample rows stay inert while the user swipes the welcome pager.
+        Box(Modifier.matchParentSize().pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                waitForUpOrCancellation()?.consume()
+            }
+        })
+    }
+}
+
+@Composable
+private fun PlanPreview() {
+    val essential = remember { Task("preview-essential", "Sketch the first idea", priority = TaskPriority.Essential.label) }
+    val completed = remember {
+        Task("preview-completed", "Gather references", status = "Done", priority = TaskPriority.ShouldDo.label)
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { DayThreadHeading("Day thread") }
+        Column(horizontalAlignment = Alignment.End) {
+            Heading("1/2")
+            Caption("DONE")
+        }
+    }
+    DayProgress(done = 1, total = 2)
+    TrailTaskEntry(essential, open = {}, toggle = {}, todayEssential = true, titleEnabled = false,
+        priority = { PriorityText(essential.priority, todayEssential = true) },
+        schedule = {
+            Spacer(Modifier.weight(1f))
+            Caption("9:30 AM")
+        },
+        focusAction = { TaskFocusButton(iconOnly = true) {} }, actions = {})
+    TrailTaskEntry(completed, open = {}, toggle = {}, titleEnabled = false,
+        priority = { PriorityText(completed.priority) },
+        schedule = {
+            Spacer(Modifier.weight(1f))
+            Caption("9:00 AM")
+        }, actions = {})
+}
+
+@Composable
+private fun HabitsPreview() {
+    val context = LocalContext.current
+    val today = remember { LocalDate.now() }
+    val plan = remember(context, today) {
+        DayPlan(context.getSharedPreferences("welcome_preview", Context.MODE_PRIVATE), today)
+    }
+    val habits = remember(today) {
+        listOf(
+            Habit("preview-reading", "Read for 10 minutes", streak = 4,
+                lastCompletionDate = today.toString(), emoji = "Reading"),
+            Habit("preview-walking", "Take a short walk", streak = 3,
+                lastCompletionDate = today.minusDays(1).toString(), emoji = "Walking")
+        )
+    }
+    DayThreadHeading("Day thread")
+    HomeQuote(DayQuote("welcome-preview", "Make time for one small thing you can do again tomorrow.", ""))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compact = maxWidth < 248.dp
+        Column {
+            CompositionLocalProvider(LocalCompactHome provides compact) {
+                RitualCards(habits, today, plan, history = {}, update = {}, toggle = {})
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectsPreview() {
+    val selection = remember { CollectionSelection() }
+    CollectionOverview("Projects", 1, emptyList())
+    CollectionEntryRow(
+        id = "preview-project", selection = selection, context = "In progress", title = "Weekend reset",
+        emoji = null, openLabel = "Open project", open = {}, fallbackIcon = ModernIcons.RoundedFolder,
+        dateLabel = "Sat – Sun"
+    ) {
+        BodyCaption("2/4 tasks · 1/3 milestones")
+        CollectionChecklistItem("Sort the spare room", checked = false, enabled = false) {}
+        LinearProgressIndicator(progress = { .5f }, modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = Accent, trackColor = FBorder)
+        TaskActionLink("Donation checklist", dense = true,
+            leading = { Icon(ModernIcons.RoundedNote, null, tint = Ink, modifier = Modifier.size(14.dp)) }) {}
+    }
+}
+
+@Composable
+private fun NotesPreview() {
+    val selection = remember { CollectionSelection() }
+    CollectionOverview("Notes", 1, emptyList())
+    CollectionEntryRow(
+        id = "preview-note", selection = selection, context = "Weekend reset", title = "Donation checklist",
+        emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
+        colorHex = "#2C8878", dateLabel = "Today · 10:15 AM",
+        contextContent = {
+            RecordIconTile(null, ModernIcons.RoundedFolder, "#2C8878", size = 18.dp)
+            Caption("WEEKEND RESET")
+        },
+        trailing = {
+            Icon(ModernIcons.FavoriteFilled, null, tint = Ink, modifier = Modifier.size(16.dp))
+        }
+    ) {
+        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
+            BodyCaption("1 of 3 checked")
+            Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun QuotesPreview() {
+    CollectionOverview("Quotes", 2, emptyList())
+    QuoteOptionsRow("quote", edit = {}, delete = {}) {
+        DailyQuoteText(DayQuote("preview-quote-book",
+            "Make a little room for the things you want to return to.", "Notes on Slowing Down"))
+    }
+    QuoteOptionsRow("quote", edit = {}, delete = {}) {
+        DailyQuoteText(DayQuote("preview-quote-personal",
+            "Leave tomorrow one clear place to begin.", "Personal reflection"))
+    }
+}
+
+@Composable
+private fun QuickAddPreview() {
+    DayThreadHeading("Day thread")
+    ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth(), color = Paper) {
+        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+            QuickAddRow(AddBookAction.label, AddBookAction.icon, onClick = null)
+            QuickAddRow(AddQuoteAction.label, AddQuoteAction.icon, onClick = null)
+            QuickAddRow("Add task", ModernIcons.RoundedTasks, onClick = null)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    QuickSearchField(active = false, query = "", focusOnStart = false,
+                        privateSearch = false, onQueryChange = {}, activate = {})
+                }
+                SolidPlusButton("Close Quick Add", icon = ModernIcons.Close, onClick = {})
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecretsPreview() {
+    val pair = remember {
+        VaultSecret("preview-wifi", "Home Wi-Fi", SecretKind.WIFI,
+            listOf(SecretField(FieldType.USERNAME, "Home network"), SecretField(FieldType.PASSWORD, "••••••••")))
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { DayThreadHeading("Alive Secrets") }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("1", color = Ink, fontFamily = ManropeFamily, fontSize = 26.sp)
+            Caption("PAIR")
+        }
+    }
+    SecretCard(pair, first = true, last = true, group = null, expanded = true, show = false, busy = false,
+        copy = { _, _, _ -> }, openSite = {}, pulsing = false, plain = false, document = false,
+        expand = {}, favorite = {}, edit = {}, duplicate = {}, delete = {}, restore = {})
+}

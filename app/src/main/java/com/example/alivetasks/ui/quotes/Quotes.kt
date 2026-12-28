@@ -92,7 +92,7 @@ private fun LazyListScope.quoteItems(
 }
 
 @Composable
-private fun DailyQuoteText(quote: DayQuote, modifier: Modifier = Modifier) {
+internal fun DailyQuoteText(quote: DayQuote, modifier: Modifier = Modifier) {
     QuoteTextContent(quote, modifier, compact = false, showAttribution = true, wrapInQuotes = false)
 }
 

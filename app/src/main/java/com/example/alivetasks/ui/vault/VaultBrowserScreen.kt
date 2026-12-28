@@ -1051,7 +1051,7 @@ private fun VaultHeart(pinned: Boolean, pulsing: Boolean, busy: Boolean, favorit
 }
 
 @Composable
-private fun SecretCard(
+internal fun SecretCard(
     p: VaultSecret, first: Boolean, last: Boolean, group: SecretGroup?, expanded: Boolean, show: Boolean, busy: Boolean,
     copy: (String, String, String?) -> Unit, openSite: (Uri) -> Unit,
     pulsing: Boolean, plain: Boolean, document: Boolean, expand: () -> Unit, favorite: () -> Unit, edit: () -> Unit,

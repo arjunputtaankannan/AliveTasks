@@ -185,11 +185,7 @@ internal fun ProfileScreen(
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() }) {
-                            if (intro) HapticTextButton(enabled = !busy, onClick = { save(skip = true) }) {
-                                Text("Skip for now", color = Muted)
-                            }
-                        }
+                        LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() })
                         Heading(if (intro) "Make it yours" else "Your profile")
                         BodyCaption("Personalize your Library. All fields are optional and stored on this device.")
                         DetailCard {
@@ -250,8 +246,11 @@ internal fun ProfileScreen(
                     error?.let { BodyCaption(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
                     if (intro) {
-                        FActionButton("Continue", Modifier.fillMaxWidth(), icon = ModernIcons.ChevronRight,
-                            enabled = !busy) { save() }
+                        FActionButton("Continue", Modifier.fillMaxWidth(), enabled = !busy) { save() }
+                        HapticTextButton(enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally),
+                            onClick = { save(skip = true) }) {
+                            Text("Skip for now", color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+                        }
                     } else {
                         val hasQr = remember(profile) { profile.profileQrPayload() != null }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

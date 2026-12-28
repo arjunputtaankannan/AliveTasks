@@ -227,7 +227,7 @@ internal fun FloatingQuickAdd(
 }
 
 @Composable
-private fun QuickSearchField(
+internal fun QuickSearchField(
     active: Boolean,
     query: String,
     focusOnStart: Boolean,
@@ -330,7 +330,7 @@ private fun BoxScope.QuickSearchResults(
 }
 
 @Composable
-private fun QuickAddRow(
+internal fun QuickAddRow(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     detail: String? = null,
