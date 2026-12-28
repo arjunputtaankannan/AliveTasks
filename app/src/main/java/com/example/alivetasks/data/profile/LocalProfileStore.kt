@@ -20,7 +20,11 @@ internal data class LocalProfile(
     val bloodGroup: String = "",
     val emergencyName: String = "",
     val emergencyPhone: String = "",
-    val qrEnabled: Boolean = false
+    val qrEnabled: Boolean = false,
+    val linkedIn: String = "",
+    val instagram: String = "",
+    val telegram: String = "",
+    val otherSocialLink: String = ""
 ) {
     val displayName get() = name.ifBlank { "Your profile" }
 }
@@ -34,7 +38,9 @@ internal class LocalProfileStore(context: Context) {
         prefs.getBoolean("setup_complete", false),
         prefs.getString("email", null).orEmpty(), prefs.getString("phone", null).orEmpty(),
         prefs.getString("blood_group", null).orEmpty(), prefs.getString("emergency_name", null).orEmpty(),
-        prefs.getString("emergency_phone", null).orEmpty(), prefs.getBoolean("qr_enabled", false))
+        prefs.getString("emergency_phone", null).orEmpty(), prefs.getBoolean("qr_enabled", false),
+        prefs.getString("social_linkedin", null).orEmpty(), prefs.getString("social_instagram", null).orEmpty(),
+        prefs.getString("social_telegram", null).orEmpty(), prefs.getString("social_other", null).orEmpty())
 
     suspend fun readPhoto(profile: LocalProfile): Bitmap? = withContext(Dispatchers.IO) {
         profile.photoFile?.let { BitmapFactory.decodeFile(File(photos, it).absolutePath) }
@@ -88,6 +94,8 @@ internal class LocalProfileStore(context: Context) {
         if (!prefs.edit().putString("name", nextName).putString("photo", nextPhoto).putString("email", profile.email.trim()).putString("phone", profile.phone.trim())
                 .putString("blood_group", profile.bloodGroup.trim()).putString("emergency_name", profile.emergencyName.trim())
                 .putString("emergency_phone", profile.emergencyPhone.trim()).putBoolean("qr_enabled", profile.qrEnabled)
+                .putString("social_linkedin", profile.linkedIn.trim()).putString("social_instagram", profile.instagram.trim())
+                .putString("social_telegram", profile.telegram.trim()).putString("social_other", profile.otherSocialLink.trim())
                 .putBoolean("setup_complete", true).commit()) {
             newFile?.delete()
             error("Couldn’t save the profile.")

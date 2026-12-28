@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.profile.LocalProfile
 import com.example.alivetasks.data.profile.LocalProfileStore
+import com.example.alivetasks.data.profile.profileSocialUrl
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.navigation.LibraryBack
@@ -96,6 +97,10 @@ internal fun ProfileScreen(
     var emergencyName by rememberSaveable { mutableStateOf(profile.emergencyName) }
     var emergencyPhone by rememberSaveable { mutableStateOf(profile.emergencyPhone) }
     var qrEnabled by rememberSaveable { mutableStateOf(profile.qrEnabled) }
+    var linkedIn by rememberSaveable { mutableStateOf(profile.linkedIn) }
+    var instagram by rememberSaveable { mutableStateOf(profile.instagram) }
+    var telegram by rememberSaveable { mutableStateOf(profile.telegram) }
+    var otherSocialLink by rememberSaveable { mutableStateOf(profile.otherSocialLink) }
     var bloodMenu by remember { mutableStateOf(false) }
     var replacement by remember { mutableStateOf<Bitmap?>(null) }
     var photoChanged by remember { mutableStateOf(false) }
@@ -134,13 +139,19 @@ internal fun ProfileScreen(
 
     fun save(skip: Boolean = false) {
         if (busy) return
+        if (!skip && listOf(linkedIn, instagram, telegram, otherSocialLink)
+                .any { it.isNotBlank() && profileSocialUrl(it) == null }) {
+            error = "Use a valid web address of up to 400 characters for each social link."
+            return
+        }
         focus.clearFocus()
         busy = true
         error = null
         scope.launch {
             try {
                 val draft = profile.copy(name = name, email = email, phone = phone, bloodGroup = bloodGroup,
-                    emergencyName = emergencyName, emergencyPhone = emergencyPhone, qrEnabled = qrEnabled)
+                    emergencyName = emergencyName, emergencyPhone = emergencyPhone, qrEnabled = qrEnabled,
+                    linkedIn = linkedIn, instagram = instagram, telegram = telegram, otherSocialLink = otherSocialLink)
                 val saved = store.save(if (skip) profile else draft, replacement, !skip && photoChanged)
                 runCatching { ProfileQrWidget.refresh(context) }
                 onSave(saved)
@@ -214,12 +225,24 @@ internal fun ProfileScreen(
                         emergencyPhone = it.take(32)
                     }
                 }
+                if (!intro) {
+                    DetailCard {
+                        ProfileSectionTitle("Social links")
+                        BodyCaption("Enter profile URLs. They’re included when you share your Contact QR.")
+                        ProfileField("LinkedIn URL", linkedIn, !busy, KeyboardType.Uri) { linkedIn = it.take(512) }
+                        ProfileField("Instagram URL", instagram, !busy, KeyboardType.Uri) { instagram = it.take(512) }
+                        ProfileField("Telegram URL", telegram, !busy, KeyboardType.Uri) { telegram = it.take(512) }
+                        ProfileField("Other profile URL", otherSocialLink, !busy, KeyboardType.Uri) {
+                            otherSocialLink = it.take(512)
+                        }
+                    }
+                }
                 DetailCard {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             ProfileSectionTitle("Profile QR code")
-                            BodyCaption("Anyone who scans it can read your saved text details. Your photo stays private.")
+                            BodyCaption("Anyone who scans it can read your saved contact details, emergency information, and social links.")
                         }
                         Switch(checked = qrEnabled, onCheckedChange = { qrEnabled = it }, enabled = !busy,
                             modifier = Modifier.semantics { contentDescription = "Enable profile QR code" })
@@ -227,7 +250,9 @@ internal fun ProfileScreen(
                     if (qrEnabled) {
                         val hasUnsavedDetails = name.trim() != profile.name || email.trim() != profile.email ||
                             phone.trim() != profile.phone || bloodGroup != profile.bloodGroup ||
-                            emergencyName.trim() != profile.emergencyName || emergencyPhone.trim() != profile.emergencyPhone
+                            emergencyName.trim() != profile.emergencyName || emergencyPhone.trim() != profile.emergencyPhone ||
+                            linkedIn.trim() != profile.linkedIn || instagram.trim() != profile.instagram ||
+                            telegram.trim() != profile.telegram || otherSocialLink.trim() != profile.otherSocialLink
                         if (!intro && profile.qrEnabled && !hasUnsavedDetails) ProfileQrActions(profile)
                         else BodyCaption("Save your profile to preview, share, or add the QR code to your home screen.")
                     }

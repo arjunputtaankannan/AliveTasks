@@ -7,7 +7,10 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
 internal fun LocalProfile.profileQrPayload(): String? {
-    if (!qrEnabled || listOf(name, email, phone, bloodGroup, emergencyName, emergencyPhone).all { it.isBlank() }) {
+    val socialLinks = listOf(linkedIn, instagram, telegram, otherSocialLink)
+        .mapNotNull(::profileSocialUrl).distinct()
+    if (!qrEnabled || (socialLinks.isEmpty() &&
+            listOf(name, email, phone, bloodGroup, emergencyName, emergencyPhone).all { it.isBlank() })) {
         return null
     }
 
@@ -22,6 +25,7 @@ internal fun LocalProfile.profileQrPayload(): String? {
         add("N:" + escape(contactName) + ";;;;")
         if (phone.isNotBlank()) add("TEL;TYPE=CELL:" + escape(phone))
         if (email.isNotBlank()) add("EMAIL:" + escape(email))
+        socialLinks.forEach { add("URL:" + it) }
         val emergency = listOf(emergencyName, emergencyPhone).filter { it.isNotBlank() }.joinToString(" · ")
         val notes = listOfNotNull(
             bloodGroup.takeIf { it.isNotBlank() }?.let { "Blood group: $it" },
@@ -30,6 +34,16 @@ internal fun LocalProfile.profileQrPayload(): String? {
         if (notes.isNotEmpty()) add("NOTE:" + escape(notes.joinToString("\n")))
         add("END:VCARD")
     }.joinToString("\r\n", postfix = "\r\n")
+}
+
+internal fun profileSocialUrl(value: String): String? {
+    val text = value.trim()
+    if (text.isEmpty()) return null
+    val uri = runCatching { java.net.URI(if ("://" in text) text else "https://$text") }.getOrNull()
+        ?: return null
+    if (uri.host == null || !uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.scheme.equals("http", ignoreCase = true)) return null
+    return uri.toASCIIString().takeIf { it.length <= 400 }
 }
 
 internal fun renderProfileQr(payload: String, size: Int): Bitmap {
