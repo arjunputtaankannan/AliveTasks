@@ -363,23 +363,23 @@ private fun TaskActions(task: Task, timer: ThreadTimer, vm: MainViewModel, visit
         Spacer(Modifier.height(8.dp))
     }
     if (task.deletedAt != null) {
-        FActionButton("Restore task", Modifier.fillMaxWidth()) { vm.restoreTask(task.id) }
+        FActionButton("Restore task", Modifier.fillMaxWidth(), icon = ModernIcons.Restore) { vm.restoreTask(task.id) }
     } else {
         if (focusActive) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FActionButton("Open focus", Modifier.weight(1f), primary = false) { visit("Energy/${task.id}") }
-                FActionButton("End session", Modifier.weight(1f), primary = false, action = endFocus)
+                FActionButton("Open focus", Modifier.weight(1f), primary = false, icon = ModernIcons.FocusTarget) { visit("Energy/${task.id}") }
+                FActionButton("End session", Modifier.weight(1f), primary = false, icon = ModernIcons.FocusStop, action = endFocus)
             }
             Spacer(Modifier.height(8.dp))
         }
-        if (task.status == "Done") FActionButton("Reopen task", Modifier.fillMaxWidth(), action = reopen)
+        if (task.status == "Done") FActionButton("Reopen task", Modifier.fillMaxWidth(), icon = ModernIcons.Restore, action = reopen)
         else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!focusActive) FActionButton("Start focus", Modifier.weight(1f), primary = false) { visit("Energy/${task.id}") }
-                FActionButton("Add subtask", Modifier.weight(1f), primary = false) { adding = true }
+                if (!focusActive) FActionButton("Start focus", Modifier.weight(1f), primary = false, icon = ModernIcons.FocusPlay) { visit("Energy/${task.id}") }
+                FActionButton("Add subtask", Modifier.weight(1f), primary = false, icon = ModernIcons.SubtaskAdd) { adding = true }
             }
             Spacer(Modifier.height(8.dp))
-            FActionButton("Edit task", Modifier.fillMaxWidth()) { visit("Edit task/${task.id}") }
+            FActionButton("Edit task", Modifier.fillMaxWidth(), icon = ModernIcons.PenNib) { visit("Edit task/${task.id}") }
         }
     }
 }

@@ -79,7 +79,7 @@ internal fun NoteTypesPage(onBack: () -> Unit) {
                 }
             }
         }
-        FActionButton("Add note type", Modifier.fillMaxWidth()) { editing = types.size }
+        FActionButton("Add note type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
     }
     editing?.let { index ->
         val original = types.getOrNull(index)
@@ -133,7 +133,7 @@ internal fun PriorityColorsPage(onBack: () -> Unit) {
                 }
             }
         }
-        FActionButton("Reset to defaults", Modifier.fillMaxWidth()) {
+        FActionButton("Reset to defaults", Modifier.fillMaxWidth(), icon = ModernIcons.Restore) {
             TaskPriorityColors.reset(context)
             widgets.refreshTasks()
         }

@@ -241,7 +241,8 @@ internal fun ProfileScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     error?.let { BodyCaption(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-                    else FActionButton(if (intro) "Continue" else "Save profile", Modifier.fillMaxWidth()) { save() }
+                    else FActionButton(if (intro) "Continue" else "Save profile", Modifier.fillMaxWidth(),
+                        icon = if (intro) ModernIcons.ChevronRight else ModernIcons.Save) { save() }
                 }
             }
         }

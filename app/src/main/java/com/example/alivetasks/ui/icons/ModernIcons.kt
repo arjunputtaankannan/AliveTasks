@@ -110,6 +110,9 @@ object ModernIcons {
     val SaveView by lazy { controlIcon("SaveView", "M6 3 H17 Q19 3 19 5 V21 L12 17 L5 21 V5 Q5 3 6 3 Z M9 9 H15 M12 6 V12") }
     val Save by lazy { controlIcon("Save", "M5 3 H17 L21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 V5 Q3 3 5 3 Z M7 3 V9 H16 V3 M8 21 V14 H16 V21") }
     val SubtaskAdd by lazy { controlIcon("SubtaskAdd", "M4 6 H13 M4 11 H13 M4 16 H10 M17 13 V21 M13 17 H21") }
+    val FocusPlay by lazy { controlIcon("FocusPlay", "M7 5 Q6 4.5 6 6 V18 Q6 19.5 7 19 L18 13 Q20 12 18 11 Z") }
+    val FocusPause by lazy { controlIcon("FocusPause", "M9 5 V19 M15 5 V19") }
+    val FocusStop by lazy { controlIcon("FocusStop", "M7 5 H17 Q19 5 19 7 V17 Q19 19 17 19 H7 Q5 19 5 17 V7 Q5 5 7 5 Z") }
     val LoadView by lazy { controlIcon("LoadView", "M3 10 V6 Q3 4 5 4 H9 L12 7 H19 Q21 7 21 9 V17 Q21 20 18 20 H6 Q3 20 3 17 V14 M8 13 H15 M12 10 L15 13 L12 16") }
     val More by lazy { controlIcon("More", silhouette = "M6 10.5 A1.5 1.5 0 1 0 6 13.5 A1.5 1.5 0 1 0 6 10.5 M12 10.5 A1.5 1.5 0 1 0 12 13.5 A1.5 1.5 0 1 0 12 10.5 M18 10.5 A1.5 1.5 0 1 0 18 13.5 A1.5 1.5 0 1 0 18 10.5") }
     val OpenStatus by lazy { controlIcon("OpenStatus", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3") }

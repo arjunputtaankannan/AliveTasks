@@ -1,6 +1,7 @@
 package com.example.alivetasks.ui.home
 
 import com.example.alivetasks.ui.icons.ModernIcons
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.habits.*
@@ -180,9 +181,10 @@ internal fun FocusDeck(
             }
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    item.task.status == "Done" -> FocusSecondary("Open completed task", action = details)
+                    item.task.status == "Done" -> FocusSecondary("Open completed task", icon = ModernIcons.RoundedTasks, action = details)
                     active -> {
-                        FocusPrimary(if (paused) "▷  Resume session" else "Ⅱ  Pause session") {
+                        FocusPrimary(if (paused) "Resume session" else "Pause session",
+                            if (paused) ModernIcons.FocusPlay else ModernIcons.FocusPause) {
                             if (paused) timer.resume() else timer.pause()
                         }
                         FocusText(
@@ -193,11 +195,12 @@ internal fun FocusDeck(
                         FocusSecondary(
                             label = "End session",
                             modifier = Modifier.align(Alignment.CenterHorizontally),
+                            icon = ModernIcons.FocusStop,
                             action = endFocus
                         )
                     }
                     timer.taskId == null -> {
-                        FocusPrimary("▷  Start focus") {
+                        FocusPrimary("Start focus", ModernIcons.FocusPlay) {
                             timer.start(item.task.id, minutes, timer.energy)
                         }
                         FocusText(
@@ -208,7 +211,7 @@ internal fun FocusDeck(
                     }
                     else -> {
                         FocusText("Another task has the active session.", 13, Muted)
-                        FocusSecondary("End current session", action = endFocus)
+                        FocusSecondary("End current session", icon = ModernIcons.FocusStop, action = endFocus)
                     }
                 }
             }
@@ -268,7 +271,7 @@ private fun FocusText(
 }
 
 @Composable
-private fun FocusPrimary(label: String, action: () -> Unit) {
+private fun FocusPrimary(label: String, icon: ImageVector, action: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(FocusControlShape)
             .builtInGlassButtonFace(FocusControlRadius, FocusControlShape)
@@ -276,7 +279,10 @@ private fun FocusPrimary(label: String, action: () -> Unit) {
         color = glassAwareButtonContainerColor(ActionFill), shape = FocusControlShape
     ) {
         Box(Modifier.padding(8.dp), contentAlignment = Alignment.Center) {
-            FocusText(label, 14, ActionLabel, FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(icon, null, tint = ActionLabel, modifier = Modifier.size(16.dp))
+                FocusText(label, 14, ActionLabel, FontWeight.SemiBold)
+            }
         }
     }
 }
@@ -286,6 +292,7 @@ private fun FocusSecondary(
     label: String,
     modifier: Modifier = Modifier,
     opensScreen: Boolean = false,
+    icon: ImageVector? = null,
     action: () -> Unit
 ) {
     ThreadGlassPanel(
@@ -296,6 +303,7 @@ private fun FocusSecondary(
     ) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                icon?.let { Icon(it, null, tint = Ink, modifier = Modifier.size(16.dp)) }
                 FocusText(label, 13, modifier = Modifier.weight(1f, fill = false), maxLines = if (opensScreen) 2 else Int.MAX_VALUE)
                 if (opensScreen) {
                     Icon(Icons.Outlined.ArrowOutward, null, tint = Ink, modifier = Modifier.size(14.dp))

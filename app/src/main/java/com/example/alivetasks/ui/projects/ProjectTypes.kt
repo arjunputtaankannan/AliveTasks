@@ -110,7 +110,7 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
                 }
             }
         }
-        FActionButton("Add project type", Modifier.fillMaxWidth()) { editing = types.size }
+        FActionButton("Add project type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
     }
     deleting?.let { index ->
         ThreadAlertDialog(

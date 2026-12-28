@@ -107,12 +107,12 @@ internal fun ProjectDetailScreen(
             }
         }
     }, footer = {
-        if (archived) DetailEditAction("Restore project", ::toggleArchive)
+        if (archived) DetailEditAction("Restore project", icon = ModernIcons.Restore, edit = ::toggleArchive)
         else {
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FActionButton("Add task", Modifier.weight(1f), primary = false) { visit("Create project task/${project.id}") }
-                FActionButton("Add note", Modifier.weight(1f), primary = false) { visit("Create project note/${project.id}") }
-                FActionButton("Add milestone", Modifier.weight(1f), primary = false) { milestoneName = "" }
+                FActionButton("Add task", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedTasks) { visit("Create project task/${project.id}") }
+                FActionButton("Add note", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedNote) { visit("Create project note/${project.id}") }
+                FActionButton("Add milestone", Modifier.weight(1f), primary = false, icon = ModernIcons.ProjectTemplate) { milestoneName = "" }
             }
             DetailEditAction("Edit project") { editing = true }
         }

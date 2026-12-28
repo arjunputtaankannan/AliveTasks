@@ -74,8 +74,8 @@ private fun NoteDetailScreen(
             }
         }
     }, footer = {
-        if (archived) DetailEditAction("Restore note") { vm.restoreNote(note.id) }
-        else DetailEditAction("Edit note", editNote)
+        if (archived) DetailEditAction("Restore note", icon = ModernIcons.Restore) { vm.restoreNote(note.id) }
+        else DetailEditAction("Edit note", edit = editNote)
     }) {
         item {
             DetailCard {

@@ -193,9 +193,9 @@ internal fun ReminderClearButton(
 }
 
 @Composable
-internal fun DetailEditAction(label: String, edit: () -> Unit) {
+internal fun DetailEditAction(label: String, icon: ImageVector = ModernIcons.PenNib, edit: () -> Unit) {
     Spacer(Modifier.height(16.dp))
-    FActionButton(label, Modifier.fillMaxWidth(), action = edit)
+    FActionButton(label, Modifier.fillMaxWidth(), icon = icon, action = edit)
 }
 
 @Composable

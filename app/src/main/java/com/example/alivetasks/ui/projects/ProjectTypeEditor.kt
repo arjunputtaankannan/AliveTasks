@@ -97,7 +97,7 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
                 }
             }
         }
-        FActionButton("Save project type", Modifier.fillMaxWidth()) {
+        FActionButton("Save project type", Modifier.fillMaxWidth(), icon = ModernIcons.Save) {
             if (name.isBlank()) nameRequired = true
             else save(ProjectType(name.trim(), milestones.toList(), colorHex))
         }
