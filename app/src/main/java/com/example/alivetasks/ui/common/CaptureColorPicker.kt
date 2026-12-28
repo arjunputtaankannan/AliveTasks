@@ -80,9 +80,7 @@ internal fun RecordIconTile(
         else if (icon != null) Icon(icon, null, tint = Ink, modifier = Modifier.size(size * .625f))
         recordAccent(colorHex)?.let { color ->
             Box(Modifier.align(Alignment.BottomEnd).size(size * .34f)
-                .background(Paper, CircleShape).padding(1.dp)
-                .background(color.copy(alpha = 1f), CircleShape)
-                .border(0.5.dp, Ink.copy(alpha = .38f), CircleShape))
+                .background(color.copy(alpha = 1f), CircleShape))
         }
     }
 }

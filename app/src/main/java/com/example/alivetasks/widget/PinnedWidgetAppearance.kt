@@ -100,10 +100,8 @@ internal fun PinnedWidgetAppearance.recordIcon(context: Context, @DrawableRes ic
     recordAccent(hex)?.let { color ->
         val center = size * .8f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = if (android.graphics.Color.luminance(title) < .5f) android.graphics.Color.WHITE else android.graphics.Color.BLACK
-        canvas.drawCircle(center, center, size * .2f, paint)
         paint.color = color.copy(alpha = 1f).toArgb()
-        canvas.drawCircle(center, center, size * .15f, paint)
+        canvas.drawCircle(center, center, size * .2f, paint)
     }
     return bitmap
 }
