@@ -22,6 +22,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,6 +102,7 @@ internal fun ProfileScreen(
     var photoChanged by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    val feedback = remember { SnackbarHostState() }
     val photo = if (photoChanged) replacement else savedPhoto
     var visible by remember { mutableStateOf(!intro) }
     val draft = profile.copy(name = name, email = email, phone = phone, bloodGroup = bloodGroup,
@@ -145,6 +148,7 @@ internal fun ProfileScreen(
         }
         focus.clearFocus()
         busy = true
+        feedback.currentSnackbarData?.dismiss()
         error = null
         scope.launch {
             try {
@@ -155,7 +159,10 @@ internal fun ProfileScreen(
                     photoChanged = false
                     replacement = null
                 }
-                onSave(saved, qrSelection == null)
+                onSave(saved, intro && qrSelection == null)
+                if (!intro && qrSelection == null) scope.launch {
+                    feedback.showSnackbar("Profile saved", duration = SnackbarDuration.Short)
+                }
                 onSaved()
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -171,78 +178,97 @@ internal fun ProfileScreen(
     Box(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(visible, enter = fadeIn() + slideInVertically { it / 12 }) {
             Column(Modifier.widthIn(max = 440.dp).fillMaxSize()) {
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(start = 26.dp, end = 26.dp, top = 24.dp, bottom = 14.dp),
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() }) {
-                        if (intro) HapticTextButton(enabled = !busy, onClick = { save(skip = true) }) {
-                            Text("Skip for now", color = Muted)
-                        }
-                    }
-                    Heading(if (intro) "Make it yours" else "Your profile")
-                    BodyCaption("Personalize your Library. All fields are optional and stored on this device.")
-                    DetailCard {
-                        Crossfade(targetState = photo, label = "Profile photo preview") { preview ->
-                            ProfileNameRow(LocalProfile(name, null, true), preview)
-                        }
-                        HorizontalDivider(color = FBorder)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            HapticTextButton(onClick = ::choosePhoto, enabled = !busy) {
-                                Icon(ModernIcons.Image, null, Modifier.size(17.dp), tint = Accent)
-                                Spacer(Modifier.width(6.dp))
-                                Text(if (photo == null) "Choose photo" else "Change photo", color = Ink)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(start = 26.dp, end = 26.dp, top = 24.dp, bottom = 14.dp),
+                        horizontalAlignment = Alignment.Start,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() }) {
+                            if (intro) HapticTextButton(enabled = !busy, onClick = { save(skip = true) }) {
+                                Text("Skip for now", color = Muted)
                             }
-                            if (photo != null) HapticTextButton(enabled = !busy, onClick = {
-                                replacement = null
-                                photoChanged = true
-                            }) { Text("Remove", color = Muted) }
                         }
-                    }
-                    DetailCard {
-                        ProfileSectionTitle("Personal details")
-                        ProfileField("Display name", name, !busy) { name = it.take(40) }
-                        ProfileField("Email", email, !busy, KeyboardType.Email) { email = it.take(120) }
-                        ProfileField("Cell number", phone, !busy, KeyboardType.Phone) { phone = it.take(32) }
-                    }
-                    DetailCard {
-                        ProfileSectionTitle("Emergency information")
-                        Box {
-                            HapticTextButton(enabled = !busy, onClick = {
-                                focus.clearFocus()
-                                bloodMenu = true
-                            }) { Text("Blood group · " + bloodGroup.ifBlank { "Choose" }, color = Ink) }
-                            DropdownMenu(expanded = bloodMenu, onDismissRequest = { bloodMenu = false }) {
-                                listOf("", "A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−").forEach { group ->
-                                    DropdownMenuItem(text = { Text(group.ifBlank { "Unspecified" }) }, onClick = {
-                                        bloodGroup = group
-                                        bloodMenu = false
-                                    })
+                        Heading(if (intro) "Make it yours" else "Your profile")
+                        BodyCaption("Personalize your Library. All fields are optional and stored on this device.")
+                        DetailCard {
+                            Crossfade(targetState = photo, label = "Profile photo preview") { preview ->
+                                ProfileNameRow(LocalProfile(name, null, true), preview)
+                            }
+                            HorizontalDivider(color = FBorder)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                HapticTextButton(onClick = ::choosePhoto, enabled = !busy) {
+                                    Icon(ModernIcons.Image, null, Modifier.size(17.dp), tint = Accent)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (photo == null) "Choose photo" else "Change photo", color = Ink)
+                                }
+                                if (photo != null) HapticTextButton(enabled = !busy, onClick = {
+                                    replacement = null
+                                    photoChanged = true
+                                }) { Text("Remove", color = Muted) }
+                            }
+                        }
+                        DetailCard {
+                            ProfileSectionTitle("Personal details")
+                            ProfileField("Display name", name, !busy) { name = it.take(40) }
+                            ProfileField("Email", email, !busy, KeyboardType.Email) { email = it.take(120) }
+                            ProfileField("Cell number", phone, !busy, KeyboardType.Phone) { phone = it.take(32) }
+                        }
+                        DetailCard {
+                            ProfileSectionTitle("Emergency information")
+                            Box {
+                                HapticTextButton(enabled = !busy, onClick = {
+                                    focus.clearFocus()
+                                    bloodMenu = true
+                                }) { Text("Blood group · " + bloodGroup.ifBlank { "Choose" }, color = Ink) }
+                                DropdownMenu(expanded = bloodMenu, onDismissRequest = { bloodMenu = false }) {
+                                    listOf("", "A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−").forEach { group ->
+                                        DropdownMenuItem(text = { Text(group.ifBlank { "Unspecified" }) }, onClick = {
+                                            bloodGroup = group
+                                            bloodMenu = false
+                                        })
+                                    }
                                 }
                             }
+                            ProfileField("Emergency contact name", emergencyName, !busy) { emergencyName = it.take(60) }
+                            ProfileField("Emergency contact number", emergencyPhone, !busy, KeyboardType.Phone) {
+                                emergencyPhone = it.take(32)
+                            }
                         }
-                        ProfileField("Emergency contact name", emergencyName, !busy) { emergencyName = it.take(60) }
-                        ProfileField("Emergency contact number", emergencyPhone, !busy, KeyboardType.Phone) {
-                            emergencyPhone = it.take(32)
+                        if (!intro) {
+                            DetailCard {
+                                ProfileSocialLinks(socialLinks, !busy) { socialLinks = ArrayList(it) }
+                            }
                         }
                     }
-                    if (!intro) {
-                        DetailCard {
-                            ProfileSocialLinks(socialLinks, !busy) { socialLinks = ArrayList(it) }
-                        }
-                    }
-                    if (!intro) ProfileQrActions(profile, draft, busy, error, clearError = { error = null },
-                        onUpdate = { fields, done -> save(qrSelection = fields, qrOnly = true, onSaved = done) }
-                    ) { fields, done -> save(qrSelection = fields, onSaved = done) }
+                    ThreadFeedbackHost(feedback,
+                        Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp))
                 }
-                Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp),
+                Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 14.dp, bottom = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     error?.let { BodyCaption(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-                    else FActionButton(if (intro) "Continue" else "Save profile", Modifier.fillMaxWidth(),
-                        icon = if (intro) ModernIcons.ChevronRight else ModernIcons.Save) { save() }
+                    if (intro) {
+                        FActionButton("Continue", Modifier.fillMaxWidth(), icon = ModernIcons.ChevronRight,
+                            enabled = !busy) { save() }
+                    } else {
+                        val hasQr = remember(profile) { profile.profileQrPayload() != null }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ProfileQrActions(profile, draft, busy, error, clearError = { error = null },
+                                trigger = { openQr ->
+                                    FActionButton(if (hasQr) "View QR" else "Generate QR", Modifier.weight(1f),
+                                        primary = false, icon = ModernIcons.ProfileQr, enabled = !busy) {
+                                        focus.clearFocus()
+                                        openQr()
+                                    }
+                                },
+                                onUpdate = { fields, done -> save(qrSelection = fields, qrOnly = true, onSaved = done) }
+                            ) { fields, done -> save(qrSelection = fields, onSaved = done) }
+                            FActionButton("Save profile", Modifier.weight(1f), icon = ModernIcons.Save,
+                                enabled = !busy) { save() }
+                        }
+                    }
                 }
             }
         }
