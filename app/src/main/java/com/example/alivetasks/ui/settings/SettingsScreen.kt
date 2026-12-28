@@ -45,7 +45,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 
 @Composable
-internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modifier: Modifier = Modifier,
+    replayTutorial: () -> Unit) {
     val settingsScroll = rememberLazyListState()
     var showProjectTypes by rememberSaveable { mutableStateOf(false) }
     var showNoteTypes by rememberSaveable { mutableStateOf(false) }
@@ -102,7 +103,8 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         item(key = "Appearance") {
             SettingsSection("Appearance") {
                 val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
-                SettingsChoices("Theme", ModernIcons.Palette, themes.map { it.value }, appearance, choose = vm::updateThemePreference)
+                SettingsChoices("Theme", ModernIcons.Palette, themes.map { it.value }, appearance,
+                    tutorialControl = TutorialControl.Theme, choose = vm::updateThemePreference)
                 if (glass) {
                     val finish by vm.glassFinish.collectAsStateWithLifecycle()
                     SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
@@ -223,6 +225,12 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             SettingsSection("Templates") {
                 SettingsLink("Project types", ModernIcons.ProjectTemplate, "Reuse milestones and a default color.") { showProjectTypes = true }
                 SettingsLink("Note types", ModernIcons.RoundedNote, "Set up note categories and their default colors.") { showNoteTypes = true }
+            }
+        }
+        item(key = "Guided tour") {
+            SettingsSection("Guided tour") {
+                SettingsLink("Replay tutorial", ModernIcons.RoundedBook,
+                    "Practice with the app’s controls again.", replayTutorial)
             }
         }
         item(key = "Workspace") {
@@ -377,10 +385,13 @@ private fun SettingsChoices(
     selected: String,
     swatch: ((String) -> Color?)? = null,
     group: ((String) -> String)? = null,
+    tutorialControl: TutorialControl? = null,
     choose: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    SettingsItemRow(label, icon, Modifier.settingsRowClick { expanded = true }) {
+    val open = { expanded = true }
+    val anchor = if (tutorialControl == null) Modifier else Modifier.tutorialAnchor(tutorialControl, open)
+    SettingsItemRow(label, icon, anchor.settingsRowClick(open)) {
         val density = LocalDensity.current
         val menuWidth = 192.dp
         var anchorWidth by remember { mutableIntStateOf(0) }

@@ -73,6 +73,8 @@ internal fun AppHost(
     onIncomingShareHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val ordinaryTutorialLaunch = rememberSaveable { externalAction == null && incomingShare == null }
+    var replayTutorial by rememberSaveable { mutableStateOf(false) }
     val performHaptic = rememberAppHapticFeedback()
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
     val quotes = remember(prefs) { DayQuotes(prefs) }
@@ -592,6 +594,22 @@ internal fun AppHost(
                 unlockVaultSearch = { unlockingHomeSearch = true }
             )
         }
+        AppTutorialHost(
+            routes = routes,
+            changeRoutes = { target ->
+                libraryPanelOpen = false
+                navigationExpanded = false
+                quickSearchQuery = null
+                routes = target
+            },
+            habitsEnabled = dailyRitualsEnabled,
+            ordinaryLaunch = ordinaryTutorialLaunch,
+            replayRequested = replayTutorial,
+            consumeReplay = { replayTutorial = false },
+            canStart = externalAction == null && incomingShare == null && !libraryPanelOpen &&
+                !navigationExpanded && !collectionSelection.active && creationTray == null &&
+                !quickCapture && !addingHabit && !shortcutQuickAdd && route.argument == null
+        ) {
         if (destination == ThreadDestination.LIBRARY) {
             state.SaveableStateProvider(screen) {
                 LibraryScreen(
@@ -893,7 +911,8 @@ internal fun AppHost(
             if (destination == ThreadDestination.SETTINGS) {
                 AppSettingsScreen(
                     mainViewModel, toggleLibrary,
-                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
+                    Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
+                    replayTutorial = { replayTutorial = true }
                 )
             } else if (destination == ThreadDestination.TASK) {
                 TaskDetailPage(
@@ -916,22 +935,24 @@ internal fun AppHost(
                             val homeDatePicker: @Composable (Modifier) -> Unit = { modifier ->
                                     val headerRadius = HomeControlRadius
                                     val headerChipShape = RoundedCornerShape(headerRadius)
+                                    val showDatePicker: () -> Unit = {
+                                        val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                                            val task = entry.task
+                                            if (task.status != "Done") return@mapNotNullTo null
+                                            (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
+                                                java.time.Instant.ofEpochMilli(it)
+                                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                            } ?: task.dueStartDate.parseLocalDateOrNull()
+                                        }
+                                        if (completed.isNotEmpty()) markedDays.add(selectedDay)
+                                        openHomeDatePicker(selectedDay, selectedDayEnd, markedDays) { start, end ->
+                                            selectHomeDates(start, end)
+                                        }
+                                    }
                                     Row(
-                                        modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
-                                            .appHapticClickable {
-                                                val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
-                                                    val task = entry.task
-                                                    if (task.status != "Done") return@mapNotNullTo null
-                                                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
-                                                        java.time.Instant.ofEpochMilli(it)
-                                                            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                                    } ?: task.dueStartDate.parseLocalDateOrNull()
-                                                }
-                                                if (completed.isNotEmpty()) markedDays.add(selectedDay)
-                                                openHomeDatePicker(selectedDay, selectedDayEnd, markedDays) { start, end ->
-                                                    selectHomeDates(start, end)
-                                                }
-                                            }
+                                        modifier.tutorialAnchor(TutorialControl.Date, showDatePicker)
+                                            .clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
+                                            .appHapticClickable(onClick = showDatePicker)
                                             .padding(horizontal = 8.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1316,6 +1337,7 @@ internal fun AppHost(
         }
         if (essentialCelebration > 0) key(essentialCelebration) {
             EssentialCelebration(Modifier.matchParentSize()) { essentialCelebration = 0 }
+        }
         }
         }
         }

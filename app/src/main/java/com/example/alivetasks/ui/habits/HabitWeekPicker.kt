@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.habits
 
+import com.example.alivetasks.ui.navigation.TutorialControl
+import com.example.alivetasks.ui.navigation.tutorialAnchor
+
 import com.example.alivetasks.ui.icons.ModernIcons
 
 import androidx.compose.foundation.background
@@ -43,7 +46,8 @@ internal fun HabitWeekFilter(
     val selectedMonday = currentMonday.plusWeeks(weekOffset)
     val week = selectedMonday.get(WeekFields.ISO.weekOfWeekBasedYear())
     val year = selectedMonday.get(WeekFields.ISO.weekBasedYear())
-    CollectionSortButton("Week $week, $year", ModernIcons.RoundedCalendar) { open = true }
+    CollectionSortButton("Week $week, $year", ModernIcons.RoundedCalendar,
+        modifier = Modifier.tutorialAnchor(TutorialControl.HabitWeek) { open = true }) { open = true }
     if (open) {
         val activeWeeks by remember(habits, archived, plan) {
             derivedStateOf {

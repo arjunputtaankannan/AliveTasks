@@ -111,6 +111,7 @@ internal fun FloatingViewDock(
             modifier = Modifier.align(Alignment.BottomStart)
                 .width(dockWidth)
                 .height(HomePlusSize)
+                .tutorialAnchor(TutorialControl.Views)
                 .then(if (glass) Modifier.dayHomeGlass(radius, Paper, shape = shape) else Modifier)
                 .then(swipe),
             shape = shape,

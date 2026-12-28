@@ -209,11 +209,14 @@ internal fun FloatingQuickAdd(
             when {
                 expanded -> SolidPlusButton(
                     "Close quick add menu",
-                    anchor.padding(end = panelPadding * progress, bottom = panelPadding * progress),
+                    anchor.padding(end = panelPadding * progress, bottom = panelPadding * progress)
+                        .tutorialAnchor(TutorialControl.QuickAdd),
                     icon = ModernIcons.Close,
                     onClick = close
                 )
-                else -> SolidPlusButton("Open quick add menu", anchor) { onExpandedChange(true) }
+                else -> SolidPlusButton("Open quick add menu", anchor.tutorialAnchor(TutorialControl.QuickAdd) {
+                    onExpandedChange(true)
+                }) { onExpandedChange(true) }
             }
         }
     }

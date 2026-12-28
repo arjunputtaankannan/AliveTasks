@@ -119,7 +119,8 @@ internal val LibraryButtonHeight = 31.dp
 internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val radius = HomeControlRadius
     Row(
-        modifier.heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight).clip(RoundedCornerShape(radius))
+        modifier.tutorialAnchor(TutorialControl.Library, onClick)
+            .heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight).clip(RoundedCornerShape(radius))
             .dayHomeGlass(radius, Tile, balanceReflection = true)
             .appHapticClickable(onClick = onClick)
             .padding(horizontal = 8.dp),

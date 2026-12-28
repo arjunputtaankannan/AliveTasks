@@ -92,7 +92,9 @@ internal fun CollectionViewMenu(
         ?: noteOptions.firstOrNull { it.note.id == filters.taskNote }?.let(noteTitle)
         ?: "Linked note"
     Box {
-        CollectionSortButton(compact = compact) { page = "View" }
+        CollectionSortButton(compact = compact, modifier = Modifier.tutorialAnchor(TutorialControl.Filters) { page = "View" }) {
+            page = "View"
+        }
         ThreadDropdownMenu(
             expanded = page != null,
             onDismissRequest = { page = null },
