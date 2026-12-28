@@ -391,6 +391,14 @@ class MainViewModel @Inject constructor(
     // --- Backup & Export Helpers ---
     suspend fun exportBackupJson(): Pair<String, File?> = dataBackupManager.exportBackupJson()
 
+    suspend fun createPortableBackup(passphrase: String): ByteArray = dataBackupManager.createPortableBackup(passphrase)
+
+    suspend fun writePortableBackup(uri: android.net.Uri, encrypted: ByteArray) =
+        dataBackupManager.writePortableBackup(uri, encrypted)
+
+    suspend fun restorePortableBackup(uri: android.net.Uri, passphrase: String): String =
+        dataBackupManager.restorePortableBackup(uri, passphrase)
+
     suspend fun restoreFromJson(json: String): String = dataBackupManager.restoreFromJson(json)
 
     suspend fun exportReadableText(): Pair<String, File?> = dataBackupManager.exportReadableText()

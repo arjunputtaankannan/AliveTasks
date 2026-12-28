@@ -6,12 +6,15 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.ProjectWithStats
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProjectDao {
+    @Upsert
+    suspend fun upsertBackupProjects(projects: List<Project>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertProject(project: Project)

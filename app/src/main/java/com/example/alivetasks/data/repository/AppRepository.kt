@@ -430,20 +430,8 @@ class AppRepository @Inject constructor(
     }
 
     private suspend fun syncTaskReminder(task: Task) {
-        if (task.reminderRulesJson != null) {
-            ReminderManager.syncTaskRules(context, task, task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name })
-            return
-        }
-        val trigger = task.reminderTimeMillis
-        if (task.deletedAt != null || task.status == "Done" || trigger == null || trigger <= System.currentTimeMillis()) {
-            ReminderManager.cancelReminder(context, task.id)
-            return
-        }
-        ReminderManager.scheduleReminder(
-            context, task.id, task.taskName, task.priority,
-            projectName = task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name },
-            description = task.taskDescription, reminderMode = task.reminderMode, triggerTimeMillis = trigger
-        )
+        val projectName = task.projectId?.let { projectDao.getProjectByIdDirect(it)?.name }
+        ReminderManager.syncTaskReminder(context, task, projectName)
     }
 
     suspend fun setDayThreadSchedule(

@@ -439,7 +439,7 @@ internal fun VaultBrowser(
                 if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export to text or Excel", icon = ModernIcons.FileExport,
                     description = "Saves a readable, unencrypted file.") { export() }
                 VaultOption("Create encrypted backup", icon = ModernIcons.EncryptedBackup,
-                    description = "Save a backup protected by a passphrase.") { backup() }
+                    description = "Save a passphrase-protected backup to a local folder or a cloud drive in the file picker.") { backup() }
                 VaultOption("Restore encrypted backup", icon = ModernIcons.BackupImport) { restoreBackup() }
             }
             SettingsSection("Autofill") {

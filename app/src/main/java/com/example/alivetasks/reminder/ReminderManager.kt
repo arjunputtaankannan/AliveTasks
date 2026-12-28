@@ -272,6 +272,20 @@ object ReminderManager {
         }
     }
 
+    internal fun syncTaskReminder(context: Context, task: Task, projectName: String?) {
+        if (task.reminderRulesJson != null) {
+            syncTaskRules(context, task, projectName)
+            return
+        }
+        val trigger = task.reminderTimeMillis
+        if (task.deletedAt != null || task.status == "Done" || trigger == null || trigger <= System.currentTimeMillis()) {
+            cancelReminder(context, task.id)
+            return
+        }
+        scheduleReminder(context, task.id, task.taskName, task.priority, projectName = projectName,
+            description = task.taskDescription, reminderMode = task.reminderMode, triggerTimeMillis = trigger)
+    }
+
     internal fun syncTaskRules(context: Context, task: Task, projectName: String?) {
         cancelAlarm(context, task.id)
         syncRules(context, task.id, task.taskName, "TASK", task.priority, projectName, task.taskDescription,

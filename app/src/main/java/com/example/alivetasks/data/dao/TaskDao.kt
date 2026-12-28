@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -22,6 +23,8 @@ internal suspend fun TaskDao.normalizeIncomingPriority(task: Task): Task {
 
 @Dao
 interface TaskDao {
+    @Upsert
+    suspend fun upsertBackupTask(task: Task)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: Task)

@@ -15,21 +15,25 @@ import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.dao.normalizeIncomingPriority
+import com.example.alivetasks.data.crypto.VaultCryptoManager
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val MaxPortableBackupBytes = 32 * 1024 * 1024
 
 @Singleton
 class DataBackupManager @Inject constructor(
@@ -39,14 +43,19 @@ class DataBackupManager @Inject constructor(
 
     // --- 1. FULL JSON BACKUP EXPORT ---
     suspend fun exportBackupJson(): Pair<String, File?> = withContext(Dispatchers.IO) {
+        val json = backupJson(portable = false)
+        Pair(json, saveStringToDownloads("AliveTasks_Backup_${System.currentTimeMillis()}.json", json))
+    }
+
+    private suspend fun backupJson(portable: Boolean): String = appDatabase.withTransaction {
         val projects = appDatabase.projectDao().getAllProjectsDirect()
         val tasks = appDatabase.taskDao().getAllTasksWithRelatedNamesDirect().map { it.task }
         val notes = appDatabase.noteDao().getAllNotesWithRelatedNamesDirect().map { it.note }
         val habits = appDatabase.habitDao().getAllHabitsDirect()
-
         val root = JSONObject().apply {
             put("version", 1)
             put("appName", "AliveTasks")
+            if (portable) put("portableBackup", true)
             put("exportTimestamp", System.currentTimeMillis())
             put("exportDate", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
 
@@ -61,7 +70,9 @@ class DataBackupManager @Inject constructor(
                     put("emoji", p.emoji ?: "")
                     put("startDate", p.startDate ?: "")
                     put("endDate", p.endDate ?: "")
-                    put("priority", p.priority ?: "MEDIUM")
+                    put("startTime", p.startTime ?: "")
+                    put("endTime", p.endTime ?: "")
+                    put("priority", p.priority ?: if (portable) JSONObject.NULL else "MEDIUM")
                     put("status", p.status)
                     put("isPinned", p.isPinned)
                     put("archivedAt", p.archivedAt ?: JSONObject.NULL)
@@ -94,7 +105,7 @@ class DataBackupManager @Inject constructor(
 
             val attachmentArr = JSONArray()
             projects.forEach { project ->
-                appDatabase.projectAttachmentDao().observeForProject(project.id).first().forEach { attachment ->
+                appDatabase.projectAttachmentDao().getForProject(project.id).forEach { attachment ->
                     attachmentArr.put(JSONObject().apply {
                         put("id", attachment.id)
                         put("projectId", attachment.projectId)
@@ -125,7 +136,10 @@ class DataBackupManager @Inject constructor(
                     put("endTime", t.endTime ?: "")
                     put("rescheduleCount", t.rescheduleCount)
                     put("recurrenceRule", t.recurrenceRule ?: "")
+                    put("recurrenceNextGenerated", t.recurrenceNextGenerated)
+                    put("completedAt", t.completedAt ?: JSONObject.NULL)
                     put("reminderTimeMillis", t.reminderTimeMillis ?: JSONObject.NULL)
+                    put("isMockCall", t.isMockCall)
                     put("reminderMode", t.reminderMode)
                     put("reminderRulesJson", t.reminderRulesJson ?: JSONObject.NULL)
                     put("deletedAt", t.deletedAt ?: JSONObject.NULL)
@@ -140,7 +154,7 @@ class DataBackupManager @Inject constructor(
                 noteArr.put(JSONObject().apply {
                     put("id", n.id)
                     put("title", n.title)
-                    put("content", n.content)
+                    put("content", if (portable && n.isEncrypted) VaultCryptoManager.decryptNoteContent(n.content) else n.content)
                     put("projectId", n.projectId ?: "")
                     put("taskId", n.taskId ?: "")
                     put("taskIdsJson", n.taskIdsJson ?: "")
@@ -152,6 +166,9 @@ class DataBackupManager @Inject constructor(
                     put("deletedAt", n.deletedAt ?: JSONObject.NULL)
                     put("createdTime", n.createdTime)
                     put("lastEditedTime", n.lastEditedTime)
+                    put("reminderTimeMillis", n.reminderTimeMillis ?: JSONObject.NULL)
+                    put("reminderMode", n.reminderMode)
+                    put("isMockCall", n.isMockCall)
                 })
             }
             put("notes", noteArr)
@@ -164,20 +181,31 @@ class DataBackupManager @Inject constructor(
                     put("streak", h.streak)
                     put("maximumStreak", h.maximumStreak)
                     put("lastCompletionDate", h.lastCompletionDate ?: "")
+                    put("archivedAt", h.archivedAt ?: JSONObject.NULL)
+                    put("emoji", h.emoji ?: "")
+                    if (portable) {
+                        val history = context.getSharedPreferences("day_thread", Context.MODE_PRIVATE)
+                            .getStringSet("ritual/${h.id}", emptySet()).orEmpty()
+                        put("checkIns", JSONArray(history.sorted()))
+                    }
                 })
             }
             put("habits", habitArr)
         }
 
-        val jsonString = root.toString(2)
-        val file = saveStringToDownloads("AliveTasks_Backup_${System.currentTimeMillis()}.json", jsonString)
-        Pair(jsonString, file)
+        root.toString(2)
     }
 
     // --- 2. RESTORE FROM JSON BACKUP ---
-    suspend fun restoreFromJson(jsonString: String): String = withContext(Dispatchers.IO) {
+    suspend fun restoreFromJson(jsonString: String): String = restoreBackupJson(jsonString, portable = false)
+
+    private suspend fun restoreBackupJson(jsonString: String, portable: Boolean): String = withContext(Dispatchers.IO) {
         try {
             val root = JSONObject(jsonString)
+            if (portable) {
+                require(root.optString("appName") == "AliveTasks" && root.optInt("version") == 1 &&
+                    root.optBoolean("portableBackup"))
+            }
             val projArr = root.optJSONArray("projects") ?: JSONArray()
             val taskArr = root.optJSONArray("tasks") ?: JSONArray()
             val noteArr = root.optJSONArray("notes") ?: JSONArray()
@@ -198,7 +226,9 @@ class DataBackupManager @Inject constructor(
                         emoji = obj.optString("emoji").ifBlank { null },
                         startDate = obj.optString("startDate").ifBlank { null },
                         endDate = obj.optString("endDate").ifBlank { null },
-                        priority = obj.optString("priority", "MEDIUM"),
+                        startTime = obj.optString("startTime").ifBlank { null },
+                        endTime = obj.optString("endTime").ifBlank { null },
+                        priority = if (obj.has("priority") && obj.isNull("priority")) null else obj.optString("priority", "MEDIUM"),
                         status = obj.optString("status", "IN_PROGRESS"),
                         isPinned = obj.optBoolean("isPinned", false),
                         archivedAt = if (obj.has("archivedAt") && !obj.isNull("archivedAt")) obj.optLong("archivedAt") else null,
@@ -233,9 +263,11 @@ class DataBackupManager @Inject constructor(
                         endTime = obj.optString("endTime").ifBlank { null },
                         rescheduleCount = obj.optInt("rescheduleCount", 0),
                         recurrenceRule = obj.optString("recurrenceRule").ifBlank { null },
+                        recurrenceNextGenerated = obj.optBoolean("recurrenceNextGenerated", false),
+                        completedAt = obj.optLong("completedAt").takeIf { it > 0 },
                         reminderTimeMillis = obj.optLong("reminderTimeMillis").takeIf { it > 0 },
                         reminderMode = obj.optString("reminderMode", ReminderManager.MODE_NOTIFICATION),
-                        isMockCall = obj.optString("reminderMode") == ReminderManager.MODE_CALL,
+                        isMockCall = obj.optBoolean("isMockCall", obj.optString("reminderMode") == ReminderManager.MODE_CALL),
                         reminderRulesJson = obj.optString("reminderRulesJson").takeUnless { it.isBlank() || obj.isNull("reminderRulesJson") },
                         deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null
                     )
@@ -245,19 +277,24 @@ class DataBackupManager @Inject constructor(
             val notes = mutableListOf<Note>()
             for (i in 0 until noteArr.length()) {
                 val obj = noteArr.getJSONObject(i)
+                val locked = obj.optBoolean("isEncrypted", false)
+                val content = obj.optString("content", "")
                 notes.add(
                     Note(
                         id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
                         title = obj.optString("title", ""),
-                        content = obj.optString("content", ""),
+                        content = if (portable && locked) VaultCryptoManager.encryptNoteContent(content) else content,
                         projectId = obj.optString("projectId").ifBlank { null },
                         taskId = obj.optString("taskId").ifBlank { null },
                         taskIdsJson = obj.optString("taskIdsJson").ifBlank { null },
                         colorHex = obj.optString("colorHex").ifBlank { null },
                         typeName = obj.optString("typeName").ifBlank { null },
                         isPinned = obj.optBoolean("isPinned", false),
-                        isEncrypted = obj.optBoolean("isEncrypted", false),
+                        isEncrypted = locked,
                         emoji = obj.optString("emoji").ifBlank { null },
+                        reminderTimeMillis = obj.optLong("reminderTimeMillis").takeIf { it > 0 },
+                        reminderMode = obj.optString("reminderMode", ReminderManager.MODE_NOTIFICATION),
+                        isMockCall = obj.optBoolean("isMockCall", true),
                         createdTime = obj.optLong("createdTime", System.currentTimeMillis()),
                         lastEditedTime = obj.optLong("lastEditedTime", System.currentTimeMillis()),
                         deletedAt = if (obj.has("deletedAt") && !obj.isNull("deletedAt")) obj.optLong("deletedAt") else null
@@ -266,15 +303,26 @@ class DataBackupManager @Inject constructor(
             }
 
             val habits = mutableListOf<Habit>()
+            val habitCheckIns = mutableMapOf<String, Set<String>>()
             for (i in 0 until habitArr.length()) {
                 val obj = habitArr.getJSONObject(i)
+                val id = obj.optString("id").ifBlank { UUID.randomUUID().toString() }
+                if (portable) {
+                    obj.optJSONArray("checkIns")?.let { checkIns ->
+                        habitCheckIns[id] = (0 until checkIns.length()).map { index ->
+                            java.time.LocalDate.parse(checkIns.getString(index)).toString()
+                        }.toSet()
+                    }
+                }
                 habits.add(
                     Habit(
-                        id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                        id = id,
                         name = obj.getString("name"),
                         streak = obj.optInt("streak", 0),
                         maximumStreak = obj.optInt("maximumStreak", 0),
-                        lastCompletionDate = obj.optString("lastCompletionDate").ifBlank { null }
+                        lastCompletionDate = obj.optString("lastCompletionDate").ifBlank { null },
+                        archivedAt = obj.optLong("archivedAt").takeIf { it > 0 },
+                        emoji = obj.optString("emoji").ifBlank { null }
                     )
                 )
             }
@@ -307,23 +355,55 @@ class DataBackupManager @Inject constructor(
                 )
             }
 
-            // Save to database
-            projects.forEach { appDatabase.projectDao().insertProject(it) }
-            milestones.forEach { appDatabase.projectMilestoneDao().insert(it) }
-            attachments.forEach { appDatabase.projectAttachmentDao().insert(it) }
             appDatabase.withTransaction {
+                appDatabase.projectDao().upsertBackupProjects(projects)
                 val taskDao = appDatabase.taskDao()
-                tasks.forEach { taskDao.insertTask(taskDao.normalizeIncomingPriority(it)) }
+                tasks.forEach { taskDao.upsertBackupTask(if (portable) it else taskDao.normalizeIncomingPriority(it)) }
+                notes.forEach { appDatabase.noteDao().insertNote(it) }
+                habits.forEach { appDatabase.habitDao().insertHabit(it) }
+                milestones.forEach { appDatabase.projectMilestoneDao().insert(it) }
+                attachments.forEach { appDatabase.projectAttachmentDao().insert(it) }
             }
-            notes.forEach { appDatabase.noteDao().insertNote(it) }
-            habits.forEach { appDatabase.habitDao().insertHabit(it) }
-            projects.forEach { ReminderManager.syncProjectReminder(context, it) }
-            val projectNames = projects.associate { it.id to it.name }
-            tasks.filter { it.reminderRulesJson != null }.forEach {
-                ReminderManager.syncTaskRules(context, it, projectNames[it.projectId])
+            if (habitCheckIns.isNotEmpty()) {
+                val edit = context.getSharedPreferences("day_thread", Context.MODE_PRIVATE).edit()
+                habitCheckIns.forEach { (id, dates) -> edit.putStringSet("ritual/$id", dates) }
+                edit.apply()
             }
-
-            "Successfully restored ${projects.size} projects, ${tasks.size} tasks, ${notes.size} notes, and ${habits.size} habits!"
+            var reminderFailures = 0
+            fun refreshReminder(id: String, sync: () -> Unit) {
+                try {
+                    ReminderManager.cancelReminder(context, id)
+                    sync()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    reminderFailures++
+                    Log.w("DataBackupManager", "Could not refresh a restored reminder", failure)
+                }
+            }
+            projects.forEach { project ->
+                refreshReminder(project.id) { ReminderManager.syncProjectReminder(context, project) }
+            }
+            val projectNames = appDatabase.projectDao().getAllProjectsDirect().associate { it.id to it.name }
+            tasks.forEach { task ->
+                refreshReminder(task.id) { ReminderManager.syncTaskReminder(context, task, projectNames[task.projectId]) }
+            }
+            notes.forEach { note ->
+                refreshReminder(note.id) {
+                    val trigger = note.reminderTimeMillis
+                    if (note.deletedAt == null && trigger != null && trigger > System.currentTimeMillis()) {
+                        ReminderManager.scheduleReminder(
+                            context, note.id, note.title, "Note", projectName = projectNames[note.projectId],
+                            description = note.content.takeUnless { note.isEncrypted }, type = "NOTE",
+                            reminderMode = note.reminderMode, triggerTimeMillis = trigger
+                        )
+                    }
+                }
+            }
+            val restored = "Restored ${projects.size} projects, ${tasks.size} tasks, ${notes.size} notes, and ${habits.size} habits."
+            if (reminderFailures == 0) restored else "$restored Some reminders couldn’t be scheduled."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (e: Exception) {
             Log.e("DataBackupManager", "Error restoring backup", e)
             throw IllegalArgumentException("Invalid backup data: ${e.localizedMessage}")
@@ -471,8 +551,7 @@ class DataBackupManager @Inject constructor(
 
     // --- 5. ZERO-KNOWLEDGE ENCRYPTED VAULT (.alivevault) ---
     suspend fun exportEncryptedVault(passphrase: String): Pair<File?, String> = withContext(Dispatchers.IO) {
-        val (jsonString, _) = exportBackupJson()
-        val encryptedBytes = com.example.alivetasks.data.crypto.VaultCryptoManager.encryptVaultPayload(jsonString, passphrase)
+        val encryptedBytes = VaultCryptoManager.encryptVaultPayload(backupJson(portable = false), passphrase)
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val fileName = "AliveTasks_Vault_$timeStamp.alivevault"
         val file = saveBytesToDownloads(fileName, encryptedBytes)
@@ -482,6 +561,31 @@ class DataBackupManager @Inject constructor(
     suspend fun restoreFromEncryptedVault(vaultBytes: ByteArray, passphrase: String): String = withContext(Dispatchers.IO) {
         val decryptedJson = com.example.alivetasks.data.crypto.VaultCryptoManager.decryptVaultPayload(vaultBytes, passphrase)
         restoreFromJson(decryptedJson)
+    }
+
+    suspend fun createPortableBackup(passphrase: String): ByteArray = withContext(Dispatchers.IO) {
+        VaultCryptoManager.encryptVaultPayload(backupJson(portable = true), passphrase).also {
+            require(it.size <= MaxPortableBackupBytes)
+        }
+    }
+
+    suspend fun writePortableBackup(uri: Uri, encrypted: ByteArray) = withContext(Dispatchers.IO) {
+        requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(encrypted) }
+    }
+
+    suspend fun restorePortableBackup(uri: Uri, passphrase: String): String = withContext(Dispatchers.IO) {
+        val encrypted = requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(output.size() + count <= MaxPortableBackupBytes)
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        restoreBackupJson(VaultCryptoManager.decryptVaultPayload(encrypted, passphrase), portable = true)
     }
 
     fun shareVaultFile(file: File) {

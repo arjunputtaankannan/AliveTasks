@@ -51,6 +51,11 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
     var showProjectTypes by rememberSaveable { mutableStateOf(false) }
     var showNoteTypes by rememberSaveable { mutableStateOf(false) }
     var showPriorityColors by rememberSaveable { mutableStateOf(false) }
+    var showBackup by rememberSaveable { mutableStateOf(false) }
+    if (showBackup) {
+        BackupSettingsPage(vm, onBack = { showBackup = false })
+        return
+    }
     if (showProjectTypes) {
         ProjectTypesPage(onBack = { showProjectTypes = false })
         return
@@ -235,6 +240,8 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         }
         item(key = "Workspace") {
             SettingsSection("Workspace") {
+                SettingsLink("Backup & restore", ModernIcons.EncryptedBackup,
+                    "Save or restore an encrypted copy of your app data.") { showBackup = true }
                 SettingsToggle(
                     label = "Sample data",
                     icon = ModernIcons.Layers,
