@@ -393,12 +393,13 @@ private fun TaskLinks(
     if (!showProject && linkedNotes.isEmpty()) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (showProject) TaskProjectAction(entry, projectEmoji, project)
+        if (showProject) {
+            Box(Modifier.weight(1f)) {
+                TaskProjectAction(entry, projectEmoji, project)
+            }
         }
-        Box(if (linkedNotes.isNotEmpty()) Modifier.weight(1f) else Modifier.width(80.dp),
-            contentAlignment = Alignment.CenterEnd) {
-            if (linkedNotes.isNotEmpty()) {
+        if (linkedNotes.isNotEmpty()) {
+            Box(Modifier.weight(1f)) {
                 val note = linkedNotes.singleOrNull()?.note
                 val label = when {
                     note == null -> "${linkedNotes.size} notes"
@@ -408,7 +409,11 @@ private fun TaskLinks(
                 val unlocked = note?.takeUnless { it.isEncrypted }
                 TaskRecordLink(label, if (note?.isEncrypted == true) ModernIcons.Lock else ModernIcons.RoundedNote,
                     unlocked?.emoji, unlocked?.colorHex, "Open note", notes)
-            } else if (showAddActions) TaskActionLink("Add a note", onClick = notes)
+            }
+        } else if (showAddActions) {
+            Box(Modifier.widthIn(max = 104.dp)) {
+                TaskRecordLink("Add a note", ModernIcons.RoundedNote, null, null, "Add a note", notes)
+            }
         }
     }
 }
@@ -417,7 +422,7 @@ private fun TaskLinks(
 private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onClick: () -> Unit) {
     val name = entry.projectName
     if (entry.task.projectId == null || name.isNullOrBlank()) {
-        TaskActionLink("Assign project", onClick = onClick)
+        TaskActionLink("Assign project", modifier = Modifier.fillMaxWidth(), onClick = onClick)
         return
     }
     TaskRecordLink(name, ModernIcons.RoundedFolder, emoji, entry.projectColor, "Open project", onClick)
@@ -427,12 +432,12 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onCli
 private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, emoji: String?,
     colorHex: String?, actionLabel: String, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = actionLabel, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        RecordIconTile(emoji, icon, colorHex, size = 24.dp)
+        RecordIconTile(emoji, icon, colorHex, size = 24.dp, showBackground = false)
         Text("$label\u00a0↗", Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
@@ -444,6 +449,7 @@ internal fun TaskActionLink(
     primary: Boolean = false,
     tint: Color = Color.Unspecified,
     dense: Boolean = false,
+    modifier: Modifier = Modifier,
     leading: @Composable () -> Unit = {},
     onClick: () -> Unit
 ) {
@@ -454,7 +460,7 @@ internal fun TaskActionLink(
         else -> ActionNavy
     }
     Row(
-        Modifier.heightIn(min = if (dense || LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        modifier.heightIn(min = if (dense || LocalCompactHome.current) 32.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)

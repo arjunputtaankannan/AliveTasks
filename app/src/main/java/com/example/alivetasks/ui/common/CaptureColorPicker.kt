@@ -71,11 +71,15 @@ internal fun readableAccent(color: Color, surface: Color, ink: Color): Color {
 @Composable
 internal fun RecordIconTile(
     emoji: String?, icon: androidx.compose.ui.graphics.vector.ImageVector?, colorHex: String?,
-    size: androidx.compose.ui.unit.Dp = 32.dp
+    size: androidx.compose.ui.unit.Dp = 32.dp,
+    showBackground: Boolean = true
 ) {
     if (emoji.isNullOrBlank() && icon == null) return
-    Box(Modifier.size(size).background(Ink.copy(alpha = .08f), RoundedCornerShape(size / 4)),
-        contentAlignment = Alignment.Center) {
+    val tile = Modifier.size(size)
+    Box(
+        if (showBackground) tile.background(Ink.copy(alpha = .08f), RoundedCornerShape(size / 4)) else tile,
+        contentAlignment = Alignment.Center
+    ) {
         if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size * .75f)
         else if (icon != null) Icon(icon, null, tint = Ink, modifier = Modifier.size(size * .625f))
         recordAccent(colorHex)?.let { color ->

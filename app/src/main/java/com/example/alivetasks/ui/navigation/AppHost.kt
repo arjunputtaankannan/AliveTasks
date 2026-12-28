@@ -1381,6 +1381,14 @@ internal fun AppHost(
         }
         notePickerTaskId?.let { taskId ->
             val linkedNotes = taskNotes[taskId].orEmpty()
+            val singleNote = linkedNotes.singleOrNull()
+            if (singleNote != null) {
+                LaunchedEffect(taskId, singleNote.note.id) {
+                    notePickerTaskId = null
+                    visit("Note/${singleNote.note.id}")
+                }
+                return@let
+            }
             val addingNote = linkedNotes.isEmpty()
             CaptureLinkPicker(
                 CaptureLink.NOTE,
