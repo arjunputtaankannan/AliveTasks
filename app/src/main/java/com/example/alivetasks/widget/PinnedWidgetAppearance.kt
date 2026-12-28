@@ -3,9 +3,18 @@ package com.example.alivetasks.widget
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.example.alivetasks.R
+import com.example.alivetasks.ui.common.readableAccent
+import com.example.alivetasks.ui.common.recordAccent
+import com.example.alivetasks.ui.theme.DarkBackground
+import com.example.alivetasks.ui.theme.LightBackground
 
 private const val WHITE_TEXT = 0xFFFFFFFF.toInt()
 
@@ -59,6 +68,19 @@ internal enum class PinnedWidgetAppearance(
             return if (provider == ComponentName(context, GlassNoteWidgetProvider::class.java) ||
                 provider == ComponentName(context, GlassTaskWidgetProvider::class.java)) TINTED_DARK else DARK
         }
+    }
+}
+
+internal fun PinnedWidgetAppearance.recordTint(hex: String?): Int? {
+    val color = recordAccent(hex) ?: return null
+    val light = android.graphics.Color.luminance(title) < .5f
+    return readableAccent(color, if (light) LightBackground else DarkBackground, Color(title)).toArgb()
+}
+
+internal fun widgetRecordLabel(label: String, tint: Int?, alwaysShowMarker: Boolean = false): CharSequence {
+    if (tint == null) return if (alwaysShowMarker) "• $label" else label
+    return SpannableString("• $label").apply {
+        setSpan(ForegroundColorSpan(tint), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 }
 

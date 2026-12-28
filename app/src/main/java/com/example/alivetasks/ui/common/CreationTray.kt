@@ -198,7 +198,7 @@ internal fun ProjectCaptureSheet(
                         }
                         selectedType?.let { type ->
                             QuickAddValue(type.name, ModernIcons.ProjectTemplate, !saving,
-                                tint = projectLabelTint(type.colorHex),
+                                colorHex = type.colorHex,
                                 removeLabel = "Clear project type", remove = { typeIndex = null }) {
                                 typeMenu = true
                             }
@@ -212,7 +212,7 @@ internal fun ProjectCaptureSheet(
                         }
                         noteChoices.filter { it.id in linkedNoteIds }.forEach { note ->
                             QuickAddValue(note.label, if (note.locked) ModernIcons.Lock else ModernIcons.RoundedNote,
-                                !saving, emoji = note.emoji, removeLabel = "Unlink note",
+                                !saving, emoji = note.emoji, colorHex = note.colorHex, removeLabel = "Unlink note",
                                 remove = { changeNotes(linkedNoteIds - note.id) }) {
                                 keyboard?.hide()
                                 choosingNotes = true
@@ -247,7 +247,12 @@ internal fun ProjectCaptureSheet(
                             }
                             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }) {
                                 types.forEachIndexed { index, type ->
-                                    HapticDropdownMenuItem(text = { Text(type.name, color = projectLabelTint(type.colorHex)) },
+                                    HapticDropdownMenuItem(text = {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            RecordIconTile(null, ModernIcons.ProjectTemplate, recordIconTint(type.colorHex), size = 24.dp)
+                                            Text(type.name)
+                                        }
+                                    },
                                         onClick = { typeIndex = index; typeMenu = false })
                                 }
                             }

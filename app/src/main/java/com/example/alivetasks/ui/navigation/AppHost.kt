@@ -1094,11 +1094,8 @@ internal fun AppHost(
                                         habits = habits,
                                         drag = pageDrag,
                                         railCompletions = railCompletions,
-                                        hasNote = { !taskNotes[it].isNullOrEmpty() },
+                                        linkedNotes = { taskNotes[it].orEmpty() },
                                         projectEmoji = { it?.let(projectEmojis::get) },
-                                        noteEmoji = { taskId ->
-                                            taskNotes[taskId]?.singleOrNull()?.note?.takeUnless { it.isEncrypted }?.emoji
-                                        },
                                         visit = visit,
                                         toggle = toggle,
                                         complete = complete,

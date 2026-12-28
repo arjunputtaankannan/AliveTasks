@@ -96,7 +96,7 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
                             LinkedDetailRow(type.name, ModernIcons.RoundedFolder,
-                                tint = projectLabelTint(type.colorHex)) { editing = index }
+                                tint = recordIconTint(type.colorHex)) { editing = index }
                         }
                         DetailOptionsMenu("Project type options", compact = true) { dismiss ->
                             TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }

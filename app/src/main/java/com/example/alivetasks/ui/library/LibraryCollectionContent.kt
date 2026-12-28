@@ -7,7 +7,6 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -215,13 +214,7 @@ internal fun CollectionEntryRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!emoji.isNullOrBlank() || fallbackIcon != null) {
-                        Box(Modifier.size(32.dp).background(accent.copy(alpha = .14f), RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center) {
-                            if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = 24.dp)
-                            else if (fallbackIcon != null) Icon(fallbackIcon, null, tint = accent, modifier = Modifier.size(20.dp))
-                        }
-                    }
+                    RecordIconTile(emoji, fallbackIcon, accent)
                     ReminderTitle(title, reminderMode, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
                         fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

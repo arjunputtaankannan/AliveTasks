@@ -26,7 +26,7 @@ import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 internal data class ThreadSearchMatch(
     val title: String, val kind: String, val destination: String, val copyable: Boolean = false,
-    val reminderMode: String? = null
+    val reminderMode: String? = null, val colorHex: String? = null, val emoji: String? = null
 )
 
 internal enum class ThreadSearchScope(val label: String) {
@@ -67,11 +67,11 @@ internal fun rememberThreadSearchMatches(
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.PROJECTS) projects.map { it.project }.filter { it.name.contains(term, true) }
                 .forEach { project ->
                     add(ThreadSearchMatch(project.name, "Project", "Project/${project.id}",
-                        reminderMode = project.titleReminderMode()))
+                        reminderMode = project.titleReminderMode(), colorHex = project.colorHex, emoji = project.emoji))
                 }
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.NOTES) notes.notes.map { it.note }.filter {
                 !it.isEncrypted && (it.title.contains(term, true) || it.content.contains(term, true))
-            }.forEach { add(ThreadSearchMatch(it.title, "Note", "Note/${it.id}")) }
+            }.forEach { add(ThreadSearchMatch(it.title, "Note", "Note/${it.id}", colorHex = it.colorHex, emoji = it.emoji)) }
             addAll(quoteMatches)
         }
     }
@@ -114,7 +114,12 @@ internal fun ThreadSearch(
         }
         else -> matches.forEach { match ->
             when {
-                match.kind != "Vault" -> Record(match.title, match.kind, match.reminderMode) { visit(match.destination) }
+                match.kind != "Vault" -> Record(match.title, match.kind, match.reminderMode,
+                    icon = when (match.kind) {
+                        "Project" -> com.example.alivetasks.ui.icons.ModernIcons.RoundedFolder
+                        "Note" -> com.example.alivetasks.ui.icons.ModernIcons.RoundedNote
+                        else -> null
+                    }, emoji = match.emoji, colorHex = match.colorHex) { visit(match.destination) }
                 match.destination == UnlockSecretsSearchResult -> Record(match.title, "Vault") { unlockVaultSearch() }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text(match.title, modifier = Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)

@@ -428,7 +428,7 @@ internal fun NoteDraftScreen(
         var typeMenu by remember { mutableStateOf(false) }
         if (noteTypes.isNotEmpty() || editor.typeName != null) Box {
             QuickAddValue(editor.typeName ?: "Note type", ModernIcons.ProjectTemplate, !saving,
-                tint = projectLabelTint(editor.colorHex, Muted)) { typeMenu = true }
+                colorHex = editor.colorHex) { typeMenu = true }
             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }, preferAbove = false) {
                 Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                     HapticDropdownMenuItem(text = { Text("No type") }) {
@@ -436,7 +436,12 @@ internal fun NoteDraftScreen(
                         typeMenu = false
                     }
                     noteTypes.forEach { type ->
-                        HapticDropdownMenuItem(text = { Text(type.name, color = projectLabelTint(type.colorHex)) }) {
+                        HapticDropdownMenuItem(text = {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                RecordIconTile(null, ModernIcons.RoundedNote, recordIconTint(type.colorHex), size = 24.dp)
+                                Text(type.name)
+                            }
+                        }) {
                             if (editor.typeName != type.name) {
                                 editor.typeName = type.name
                                 editor.colorHex = type.colorHex

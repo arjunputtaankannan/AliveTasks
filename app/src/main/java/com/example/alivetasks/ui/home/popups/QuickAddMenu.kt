@@ -314,6 +314,7 @@ private fun BoxScope.QuickSearchResults(
             QuickAddRow(
                 match.title, icon, detail = match.kind,
                 reminderMode = match.reminderMode,
+                colorHex = match.colorHex, emoji = match.emoji,
                 copy = if (match.copyable && onCopy != null) ({ onCopy(match.destination) }) else null,
                 onClick = if (match.kind == "Vault" && onCopy != null) null else ({ onResult(match.destination) })
             )
@@ -328,6 +329,8 @@ private fun QuickAddRow(
     detail: String? = null,
     copy: (() -> Unit)? = null,
     reminderMode: String? = null,
+    colorHex: String? = null,
+    emoji: String? = null,
     onClick: (() -> Unit)?
 ) {
     Row(
@@ -338,7 +341,8 @@ private fun QuickAddRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
+        if (detail == "Project" || detail == "Note") RecordIconTile(emoji, icon, recordIconTint(colorHex))
+        else Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f)) {
             ReminderTitle(label, reminderMode, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

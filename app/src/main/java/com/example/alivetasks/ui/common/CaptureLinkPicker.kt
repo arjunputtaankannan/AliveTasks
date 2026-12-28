@@ -43,22 +43,24 @@ internal enum class CaptureLink(val label: String, val plural: String, val icon:
 
 internal data class CaptureChoice(
     val id: String, val label: String, val context: String? = null,
-    val emoji: String? = null, val locked: Boolean = false
+    val emoji: String? = null, val locked: Boolean = false, val colorHex: String? = null,
+    val contextColorHex: String? = null
 )
 
 internal fun captureTaskChoices(tasks: List<TaskWithRelatedNames>, unassignedOnly: Boolean = false) =
     tasks.filter { it.task.deletedAt == null && (!unassignedOnly || it.task.projectId == null) }
-        .map { CaptureChoice(it.task.id, it.task.taskName, it.projectName, it.task.emoji) }
+        .map { CaptureChoice(it.task.id, it.task.taskName, it.projectName, it.task.emoji, contextColorHex = it.projectColor) }
 
 internal fun captureProjectChoices(projects: List<ProjectWithStats>, selectedId: String?) =
     projects.filter { it.project.deletedAt == null && (it.project.archivedAt == null || it.project.id == selectedId) }
-        .map { CaptureChoice(it.project.id, it.project.name, emoji = it.project.emoji) }
+        .map { CaptureChoice(it.project.id, it.project.name, emoji = it.project.emoji, colorHex = it.project.colorHex) }
 
 internal fun captureNoteChoices(notes: List<NoteWithRelatedNames>) =
     notes.filter { it.note.deletedAt == null }.map { entry ->
         val note = entry.note
         CaptureChoice(note.id, if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
-            entry.projectName, note.emoji.takeUnless { note.isEncrypted }, locked = note.isEncrypted)
+            entry.projectName, note.emoji.takeUnless { note.isEncrypted }, locked = note.isEncrypted,
+            colorHex = note.colorHex.takeUnless { note.isEncrypted }, contextColorHex = entry.projectColor)
     }
 
 @Composable
@@ -245,7 +247,13 @@ internal fun CaptureChoiceRow(
             if (leading != null) leading() else CaptureChoiceIcon(choice, icon, size = 20.dp)
             Column(Modifier.weight(1f)) {
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
-                context?.let { Caption(it) }
+                context?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (choice?.contextColorHex != null) RecordIconTile(null, ModernIcons.RoundedFolder,
+                            recordIconTint(choice.contextColorHex), size = 16.dp)
+                        Caption(it)
+                    }
+                }
                 warning?.let { Text(it, color = RailRed, fontSize = 13.sp) }
             }
             if (checkbox) TaskCheckboxMark(selected)
@@ -261,15 +269,17 @@ private fun CaptureChoiceIcon(
     size: androidx.compose.ui.unit.Dp
 ) {
     val emoji = choice?.emoji
-    if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size)
-    else Icon(if (choice?.locked == true) ModernIcons.Lock else fallback, null, tint = Accent, modifier = Modifier.size(size))
+    val tint = recordIconTint(choice?.colorHex, Accent)
+    if (choice?.colorHex != null) RecordIconTile(emoji, fallback, tint, size = size + 6.dp)
+    else if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size)
+    else Icon(if (choice?.locked == true) ModernIcons.Lock else fallback, null, tint = tint, modifier = Modifier.size(size))
 }
 
 @Composable
 internal fun QuickAddValue(
     label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, enabled: Boolean,
     tint: Color = Color.Unspecified, removeLabel: String? = null, remove: (() -> Unit)? = null,
-    emoji: String? = null,
+    emoji: String? = null, colorHex: String? = null,
     open: () -> Unit
 ) {
     ThreadGlassPanel(HomeControlRadius) {
@@ -285,7 +295,8 @@ internal fun QuickAddValue(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val color = if (tint == Color.Unspecified) Ink else tint
-                if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
+                if (colorHex != null) RecordIconTile(emoji, icon, recordIconTint(colorHex), size = 22.dp)
+                else if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
                 else EmojiIcon(emoji, color, size = 14.dp)
                 Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
             }

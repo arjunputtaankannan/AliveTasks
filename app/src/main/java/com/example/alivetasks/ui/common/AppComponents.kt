@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.example.alivetasks.data.model.Task
+import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.theme.ActionNavy
@@ -240,12 +241,19 @@ internal fun CommandStrip(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-internal fun Record(title: String, detail: String, reminderMode: String? = null, open: () -> Unit) {
+internal fun Record(title: String, detail: String, reminderMode: String? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null, emoji: String? = null,
+    colorHex: String? = null, open: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
-        ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily,
-            fontWeight = FontWeight.Medium)
-        if (detail.isNotBlank()) Caption(detail)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecordIconTile(emoji, icon, recordIconTint(colorHex))
+            Column(Modifier.weight(1f)) {
+                ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily,
+                    fontWeight = FontWeight.Medium)
+                if (detail.isNotBlank()) Caption(detail)
+            }
+        }
     }
     HorizontalDivider(color = Tile)
 }
@@ -255,7 +263,7 @@ internal fun DoneTrailEntry(
     entry: TaskWithRelatedNames,
     time: String?,
     estimate: Int?,
-    hasNote: Boolean,
+    linkedNotes: List<NoteWithRelatedNames>,
     focusedMinutes: Int?,
     nextTask: Task?,
     completedProgress: Float,
@@ -265,7 +273,6 @@ internal fun DoneTrailEntry(
     notes: () -> Unit,
     todayEssential: Boolean = false,
     projectEmoji: String? = null,
-    noteEmoji: String? = null,
     toggle: () -> Unit
 ) {
     val task = entry.task
@@ -277,7 +284,7 @@ internal fun DoneTrailEntry(
             val duration = focusedMinutes?.let { "${it}m focused" } ?: estimate?.let { "${it}m" }
             Caption(listOfNotNull(time, duration).joinToString(" · "))
         },
-        actions = { if (!LocalCompactHome.current) TaskLinks(entry, hasNote, project, notes, showAddActions = false, projectEmoji = projectEmoji, noteEmoji = noteEmoji) }
+        actions = { if (!LocalCompactHome.current) TaskLinks(entry, linkedNotes, project, notes, showAddActions = false, projectEmoji = projectEmoji) }
     )
 }
 
@@ -376,28 +383,31 @@ internal fun TrailTaskEntry(
 @Composable
 private fun TaskLinks(
     entry: TaskWithRelatedNames,
-    hasNote: Boolean,
+    linkedNotes: List<NoteWithRelatedNames>,
     project: () -> Unit,
     notes: () -> Unit,
     showAddActions: Boolean,
-    projectEmoji: String?,
-    noteEmoji: String?
+    projectEmoji: String?
 ) {
     val showProject = showAddActions || (entry.task.projectId != null && !entry.projectName.isNullOrBlank())
-    if (!showProject && !hasNote) return
+    if (!showProject && linkedNotes.isEmpty()) return
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (showProject) TaskProjectAction(entry, projectEmoji, project)
         }
-        // Keep the project column aligned even when a completed task has no note.
-        Box(Modifier.width(if (hasNote) 96.dp else 80.dp), contentAlignment = Alignment.CenterEnd) {
-            if (hasNote) {
-                TaskActionLink("Open note", leading = {
-                    if (noteEmoji.isNullOrBlank()) {
-                        Icon(ModernIcons.RoundedNote, null, tint = Accent, modifier = Modifier.size(16.dp))
-                    } else EmojiIcon(noteEmoji, Accent, size = 16.dp)
-                }, onClick = notes)
+        Box(if (linkedNotes.isNotEmpty()) Modifier.weight(1f) else Modifier.width(80.dp),
+            contentAlignment = Alignment.CenterEnd) {
+            if (linkedNotes.isNotEmpty()) {
+                val note = linkedNotes.singleOrNull()?.note
+                val label = when {
+                    note == null -> "${linkedNotes.size} notes"
+                    note.isEncrypted -> "Locked note"
+                    else -> note.title.ifBlank { "Untitled note" }
+                }
+                val unlocked = note?.takeUnless { it.isEncrypted }
+                TaskRecordLink(label, if (note?.isEncrypted == true) ModernIcons.Lock else ModernIcons.RoundedNote,
+                    unlocked?.emoji, recordIconTint(unlocked?.colorHex, Accent), "Open note", notes)
             } else if (showAddActions) TaskActionLink("Add a note", onClick = notes)
         }
     }
@@ -410,17 +420,20 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onCli
         TaskActionLink("Assign project", onClick = onClick)
         return
     }
-    val color = projectLabelTint(entry.projectColor, Accent)
+    TaskRecordLink(name, ModernIcons.RoundedFolder, emoji, recordIconTint(entry.projectColor, Accent), "Open project", onClick)
+}
+
+@Composable
+private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, emoji: String?,
+    color: Color, actionLabel: String, onClick: () -> Unit) {
     Row(
         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(role = Role.Button, onClickLabel = "Open project", onClick = onClick),
+            .appHapticClickable(role = Role.Button, onClickLabel = actionLabel, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        if (emoji.isNullOrBlank()) {
-            Icon(ModernIcons.RoundedFolder, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-        } else EmojiIcon(emoji, color, size = 16.dp)
-        Text("$name\u00a0↗", Modifier.weight(1f, fill = false), color = color, fontFamily = ManropeFamily,
+        RecordIconTile(emoji, icon, color, size = 24.dp)
+        Text("$label\u00a0↗", Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -561,7 +574,7 @@ internal val TaskActionHeight = 26.dp
 internal fun ThreadRow(
     item: TaskWithRelatedNames,
     scheduleLabel: String,
-    hasNote: Boolean,
+    linkedNotes: List<NoteWithRelatedNames>,
     onPriorityChange: (String) -> Unit,
     notes: () -> Unit,
     open: () -> Unit,
@@ -575,8 +588,7 @@ internal fun ThreadRow(
     focusPaused: Boolean,
     essential: Boolean,
     editSchedule: () -> Unit,
-    projectEmoji: String? = null,
-    noteEmoji: String? = null
+    projectEmoji: String? = null
 ) {
     val task = item.task
     val done = task.status == "Done"
@@ -604,7 +616,7 @@ internal fun ThreadRow(
         todayEssential = essential,
         actions = {
             if (focusSummary != null) Caption(focusSummary)
-            if (!LocalCompactHome.current) TaskLinks(item, hasNote, project, notes, showAddActions = !done, projectEmoji = projectEmoji, noteEmoji = noteEmoji)
+            if (!LocalCompactHome.current) TaskLinks(item, linkedNotes, project, notes, showAddActions = !done, projectEmoji = projectEmoji)
         }
     )
 }

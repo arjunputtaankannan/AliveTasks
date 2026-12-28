@@ -217,7 +217,7 @@ private fun TaskDetailScreen(
                 TasksDivider()
                 DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
                     enabled = !archived || item.projectName != null,
-                    valueTint = projectLabelTint(item.projectColor),
+                    iconTint = recordIconTint(item.projectColor),
                     leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
                     visit(if (task.projectId != null) "Project/${task.projectId}" else "Assign project/${task.id}")
                 }
@@ -233,6 +233,7 @@ private fun TaskDetailScreen(
                     TasksDivider()
                     DetailProperty("Note", if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
                         leadingIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
+                        iconTint = recordIconTint(note.colorHex.takeUnless { note.isEncrypted }),
                         leadingEmoji = note.emoji.takeUnless { note.isEncrypted }) { visit("Note/${note.id}") }
                 }
             }

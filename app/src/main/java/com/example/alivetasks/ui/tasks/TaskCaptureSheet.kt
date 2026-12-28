@@ -217,7 +217,7 @@ internal fun TaskCaptureSheet(
                     }
                     projectChoices.firstOrNull { it.id == projectId }?.let { project ->
                         QuickAddValue(project.label, ModernIcons.RoundedFolder, !saving, emoji = project.emoji,
-                            tint = Accent,
+                            colorHex = project.colorHex,
                             removeLabel = "Remove project", remove = { projectId = null }) {
                             keyboard?.hide()
                             picker = "project"
@@ -225,7 +225,7 @@ internal fun TaskCaptureSheet(
                     }
                     noteChoices.filter { it.id in noteIds }.forEach { note ->
                         QuickAddValue(note.label, if (note.locked) ModernIcons.Lock else ModernIcons.RoundedNote,
-                            !saving && !multipleNotes, tint = Accent, emoji = note.emoji) {
+                            !saving && !multipleNotes, colorHex = note.colorHex, emoji = note.emoji) {
                             keyboard?.hide()
                             picker = "note"
                         }

@@ -61,14 +61,30 @@ internal fun recordAccent(hex: String?): Color? = hex?.let {
 }
 
 @Composable
-internal fun projectLabelTint(hex: String?, fallback: Color = Ink): Color {
+internal fun recordIconTint(hex: String?, fallback: Color = Ink): Color {
     val color = recordAccent(hex) ?: return fallback
-    val background = Paper.luminance()
-    val ink = Ink
+    return readableAccent(color, Paper, Ink)
+}
+
+internal fun readableAccent(color: Color, surface: Color, ink: Color): Color {
+    val background = surface.luminance()
     return (0..10).asSequence().map { lerp(color, ink, it / 10f) }.firstOrNull {
         val luminance = it.luminance()
         (maxOf(luminance, background) + .05f) / (minOf(luminance, background) + .05f) >= 4.5f
     } ?: ink
+}
+
+@Composable
+internal fun RecordIconTile(
+    emoji: String?, icon: androidx.compose.ui.graphics.vector.ImageVector?, tint: Color,
+    size: androidx.compose.ui.unit.Dp = 32.dp
+) {
+    if (emoji.isNullOrBlank() && icon == null) return
+    Box(Modifier.size(size).background(tint.copy(alpha = .16f), RoundedCornerShape(size / 4)),
+        contentAlignment = Alignment.Center) {
+        if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size * .75f)
+        else if (icon != null) Icon(icon, null, tint = tint, modifier = Modifier.size(size * .625f))
+    }
 }
 
 @Composable

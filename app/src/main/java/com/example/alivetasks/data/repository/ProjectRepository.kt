@@ -224,7 +224,7 @@ class ProjectRepository @Inject constructor(
         }
         projectDao.getProjectByIdDirect(project.id)?.let { ReminderManager.syncProjectReminder(context, it) }
         notifyWidgetsDataChanged()
-        if (addNotes.isNotEmpty() || removeNotes.isNotEmpty()) widgetDataNotifier.refreshNotes()
+        widgetDataNotifier.refreshNotes()
     }
 
     private suspend fun updateProjectNoteLinks(projectId: String, add: Set<String>, remove: Set<String>, modified: Long) {

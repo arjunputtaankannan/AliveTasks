@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.example.alivetasks.*
@@ -78,8 +79,11 @@ private fun NoteDetailScreen(
     }) {
         item {
             DetailCard {
-                ItemIconTitle(note.emoji) { DayThreadHeading(note.title.ifBlank { "Untitled" }) }
-                note.typeName?.let { type -> Text(type, color = projectLabelTint(note.colorHex, Muted)) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RecordIconTile(note.emoji, ModernIcons.RoundedNote, recordIconTint(note.colorHex))
+                    DayThreadHeading(note.title.ifBlank { "Untitled" })
+                }
+                note.typeName?.let { type -> BodyCaption(type) }
                 if (archived) NoteBlocks(body, detailed = true)
                 else {
                     NoteBlocks(
@@ -113,7 +117,7 @@ private fun NoteDetailScreen(
                 DetailCard {
                     if (projectName != null) {
                         DetailProperty("Project", projectName,
-                            valueTint = projectLabelTint(entry.projectColor),
+                            iconTint = recordIconTint(entry.projectColor),
                             leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
                             visit("Project/${note.projectId}")
                         }

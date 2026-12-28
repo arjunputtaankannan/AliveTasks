@@ -63,9 +63,8 @@ internal fun LazyListScope.HomeScreen(
     habits: List<Habit>,
     drag: DayTaskDrag,
     railCompletions: Map<String, Float>,
-    hasNote: (String) -> Boolean,
+    linkedNotes: (String) -> List<NoteWithRelatedNames>,
     projectEmoji: (String?) -> String?,
-    noteEmoji: (String) -> String?,
     visit: (String) -> Unit,
     toggle: (Habit) -> Unit,
     complete: (TaskWithRelatedNames) -> Unit,
@@ -326,7 +325,7 @@ internal fun LazyListScope.HomeScreen(
             val scheduleLabel = task.scheduleDateTimeLabel(LocalUse24HourTime.current)
                 ?: shortDate(rowDay.toString())
             ListScheduleButton(task, rowDay, estimate, trigger = { editSchedule ->
-                ThreadRow(entry, scheduleLabel, hasNote(task.id),
+                ThreadRow(entry, scheduleLabel, linkedNotes(task.id),
                     { changePriority(task, it) },
                     { openTaskNotes(task.id) },
                     open, { openTaskProject(entry) },
@@ -338,8 +337,7 @@ internal fun LazyListScope.HomeScreen(
                     nextTask = nextTask.takeIf { railProgress != null },
                     essential = showTodaysEssential && task.id == selectedEssential,
                     editSchedule = editSchedule,
-                    projectEmoji = projectEmoji(task.projectId),
-                    noteEmoji = noteEmoji(task.id)
+                    projectEmoji = projectEmoji(task.projectId)
                 )
             }, onSave = ::saveSchedule)
         }
@@ -352,7 +350,7 @@ internal fun LazyListScope.HomeScreen(
                 val at = (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })
                     ?.let { taskTimestampLabel(it, use24HourTime) }
                 DoneTrailEntry(
-                    entry, at, plan.estimateOrNull(task.id), hasNote = hasNote(task.id),
+                    entry, at, plan.estimateOrNull(task.id), linkedNotes = linkedNotes(task.id),
                     focusedMinutes = timer.focusedMinutes(task.id, now),
                     nextTask = nextTask,
                     completedProgress = 1f,
@@ -362,7 +360,6 @@ internal fun LazyListScope.HomeScreen(
                     notes = { openTaskNotes(task.id) },
                     todayEssential = showTodaysEssential && task.id == selectedEssential,
                     projectEmoji = projectEmoji(task.projectId),
-                    noteEmoji = noteEmoji(task.id),
                     toggle = { complete(entry) }
                 )
             } else {

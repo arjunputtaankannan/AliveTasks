@@ -63,10 +63,9 @@ internal fun NoteTypesPage(onBack: () -> Unit) {
                 DetailCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            TaskActionLink(type.name, tint = projectLabelTint(type.colorHex), leading = {
-                                androidx.compose.material3.Icon(ModernIcons.RoundedNote, null,
-                                    tint = projectLabelTint(type.colorHex), modifier = Modifier.size(18.dp))
-                            }) { editing = index }
+                            LinkedDetailRow(type.name, ModernIcons.RoundedNote, tint = recordIconTint(type.colorHex)) {
+                                editing = index
+                            }
                         }
                         DetailOptionsMenu("Note type options", compact = true) { dismiss ->
                             TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }

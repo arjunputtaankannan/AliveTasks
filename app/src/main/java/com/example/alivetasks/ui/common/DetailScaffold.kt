@@ -79,10 +79,10 @@ internal fun LinkedDetailRow(
             .appHapticClickable(enabled = enabled, role = Role.Button, onClick = open),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        if (emoji.isNullOrBlank()) Icon(icon, null, tint = if (tint == Color.Unspecified) Accent else tint,
-            modifier = Modifier.size(20.dp))
-        ItemIconTitle(emoji, Modifier.weight(1f)) {
-            Text(title, color = if (tint == Color.Unspecified) Ink else tint, fontFamily = ManropeFamily, fontSize = 14.sp)
+        if (tint != Color.Unspecified) RecordIconTile(emoji, icon, tint, size = 24.dp)
+        else if (emoji.isNullOrBlank()) Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
+        ItemIconTitle(emoji.takeIf { tint == Color.Unspecified }, Modifier.weight(1f)) {
+            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
         if (enabled) DetailRowArrow()
     }
@@ -115,14 +115,15 @@ internal fun DetailProperty(
     leadingIcon: ImageVector? = null, leadingEmoji: String? = null,
     actionIcon: ImageVector = ModernIcons.ArrowOutward,
     actionBesideValue: Boolean = false,
-    valueTint: Color = Ink,
+    iconTint: Color = Color.Unspecified,
     action: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .then(if (enabled) Modifier.appHapticClickable(role = Role.Button, onClick = action) else Modifier)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (leadingIcon != null) {
+        if (iconTint != Color.Unspecified) RecordIconTile(leadingEmoji, leadingIcon, iconTint, size = 24.dp)
+        else if (leadingIcon != null) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                 if (leadingEmoji.isNullOrBlank()) {
                     Icon(leadingIcon, null, tint = Muted, modifier = Modifier.size(18.dp))
@@ -134,7 +135,7 @@ internal fun DetailProperty(
         Text(label, Modifier.width(68.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, Modifier.weight(1f, fill = false), color = valueTint,
+                Text(value, Modifier.weight(1f, fill = false), color = Ink,
                     fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
                 if (enabled && actionBesideValue) DetailRowArrow(actionIcon)
             }

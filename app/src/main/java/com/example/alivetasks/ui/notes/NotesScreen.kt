@@ -114,17 +114,17 @@ private fun Note.collectionTitle() = if (isEncrypted) "Locked note" else title.i
 private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection,
     vm: MainViewModel, open: () -> Unit) {
     val note = entry.note
-    val projectTint = projectLabelTint(entry.projectColor, Muted)
+    val projectTint = recordIconTint(entry.projectColor, Muted)
     val context = if (archived) "Archived" else entry.projectName ?: entry.taskName ?: "Personal"
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val timeFormat = LocalUse24HourTime.current
     CollectionEntryRow(note.id, selection, context, note.collectionTitle(),
         note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
         fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
-        accent = if (archived || note.isEncrypted) Muted else recordAccent(note.colorHex) ?: Ink,
+        accent = if (archived || note.isEncrypted) Muted else recordIconTint(note.colorHex),
         contextContent = if (!archived && note.projectId != null && !entry.projectName.isNullOrBlank()) ({
-            Text(context.uppercase(), color = projectTint, fontSize = 10.sp, lineHeight = 14.sp,
-                fontFamily = PlexMonoFamily, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            RecordIconTile(null, ModernIcons.RoundedFolder, projectTint, size = 18.dp)
+            Caption(context.uppercase())
         }) else null,
         dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",
         trailing = {
@@ -135,7 +135,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
             }
         }) {
         note.typeName?.takeIf { !note.isEncrypted }?.let { type ->
-            Text(type, color = projectLabelTint(note.colorHex, Muted), fontFamily = ManropeFamily,
+            Text(type, color = Muted, fontFamily = ManropeFamily,
                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val checklist = remember(note.isEncrypted, note.content) {

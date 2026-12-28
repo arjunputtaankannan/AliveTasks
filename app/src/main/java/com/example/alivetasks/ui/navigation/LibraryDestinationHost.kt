@@ -86,7 +86,9 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
             Caption("ASSIGN PROJECT")
             Record("Personal", if (projectId == null) "Selected" else "") { projectId = null }
             projects.filter { it.project.archivedAt == null }.forEach { p ->
-                Record(p.project.name, if (p.project.id == projectId) "Selected" else "") { projectId = p.project.id }
+                Record(p.project.name, if (p.project.id == projectId) "Selected" else "",
+                    icon = com.example.alivetasks.ui.icons.ModernIcons.RoundedFolder,
+                    emoji = p.project.emoji, colorHex = p.project.colorHex) { projectId = p.project.id }
             }
             Command("Save changes", true) {
                 if (day != original.dueStartDate || projectId != original.projectId) {

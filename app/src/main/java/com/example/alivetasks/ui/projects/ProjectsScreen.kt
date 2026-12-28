@@ -120,7 +120,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val allMilestones by vm.projectMilestones.collectAsStateWithLifecycle()
     val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id }.sortedBy { it.position } }
     val priority = project.priority.orEmpty()
-    val tint = if (archived) Muted else projectLabelTint(project.colorHex, Ink)
+    val tint = if (archived) Muted else recordIconTint(project.colorHex, Ink)
     val canEdit = !archived && !selection.active
     val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
@@ -174,7 +174,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
             LinearProgressIndicator(
                 progress = { (entry.completedTasks.toFloat() / entry.totalTasks).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
-                color = tint, trackColor = compactListDividerColor()
+                color = Accent, trackColor = compactListDividerColor()
             )
         }
     }

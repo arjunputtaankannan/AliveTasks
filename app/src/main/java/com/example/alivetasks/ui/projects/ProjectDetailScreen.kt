@@ -122,7 +122,10 @@ internal fun ProjectDetailScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Caption(if (archived) "ARCHIVED PROJECT" else "PROJECT")
                 }
-                ItemIconTitle(project.emoji) { DayThreadHeading(project.name) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RecordIconTile(project.emoji, ModernIcons.RoundedFolder, recordIconTint(project.colorHex))
+                    DayThreadHeading(project.name)
+                }
                 project.priority?.let { PriorityText(taskPriorityText(it)) }
                 project.description?.takeIf(String::isNotBlank)?.let {
                     Text(it, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
@@ -196,6 +199,7 @@ internal fun ProjectDetailScreen(
                             DetailProperty("Note",
                                 if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },
                                 leadingIcon = if (linked.note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
+                                iconTint = recordIconTint(linked.note.colorHex.takeUnless { linked.note.isEncrypted }),
                                 leadingEmoji = linked.note.emoji.takeUnless { linked.note.isEncrypted }) {
                                 visit("Note/${linked.note.id}")
                             }
