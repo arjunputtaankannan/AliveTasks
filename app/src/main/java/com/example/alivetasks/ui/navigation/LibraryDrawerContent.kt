@@ -13,7 +13,9 @@ import com.example.alivetasks.ui.vault.*
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.profile.ProfileNameRow
+import com.example.alivetasks.ui.profile.ProfileQrActions
 import com.example.alivetasks.data.profile.LocalProfile
+import com.example.alivetasks.data.profile.profileQrPayload
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,6 +30,8 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.Role
@@ -171,6 +175,7 @@ internal fun LibraryDrawerContent(
     profile: LocalProfile,
     profilePhoto: Bitmap?,
     editProfile: () -> Unit,
+    saveQrSelection: suspend (Set<String>) -> Unit,
     taskCount: Int,
     habitCount: Int?,
     projectCount: Int,
@@ -181,17 +186,48 @@ internal fun LibraryDrawerContent(
     interactive: Boolean,
     open: (String) -> Unit
 ) {
+    val hasQr = remember(profile) { profile.profileQrPayload() != null }
+    val scope = rememberCoroutineScope()
+    var savingQr by remember { mutableStateOf(false) }
+    var qrError by remember { mutableStateOf<String?>(null) }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Color.Transparent
     ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
-            ProfileNameRow(
-                profile, profilePhoto,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius))
-                    .appHapticClickable(enabled = interactive, role = Role.Button,
-                        onClickLabel = "Open profile", onClick = editProfile)
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ProfileNameRow(
+                    profile, profilePhoto,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(HomeControlRadius))
+                        .appHapticClickable(enabled = interactive, role = Role.Button,
+                            onClickLabel = "Open profile", onClick = editProfile)
+                )
+                if (hasQr) {
+                    ProfileQrActions(profile, profile, savingQr, qrError, clearError = { qrError = null },
+                        trigger = { openQr ->
+                            HapticIconButton(onClick = openQr, enabled = interactive) {
+                                Icon(ModernIcons.ProfileQr, "View profile QR code", tint = Ink, modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    ) { fields, done ->
+                        savingQr = true
+                        scope.launch {
+                            try {
+                                saveQrSelection(fields)
+                                done()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (invalid: IllegalArgumentException) {
+                                qrError = invalid.message
+                            } catch (_: Exception) {
+                                qrError = "Couldn’t update the QR code. Try again."
+                            } finally {
+                                savingQr = false
+                            }
+                        }
+                    }
+                }
+            }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = interactive).padding(top = 10.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)

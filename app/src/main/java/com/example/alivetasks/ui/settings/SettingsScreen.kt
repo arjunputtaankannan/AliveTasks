@@ -114,7 +114,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 Row(Modifier.fillMaxWidth().settingsRowClick(editProfile).padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProfileNameRow(profile, profilePhoto, Modifier.weight(1f))
-                    Icon(ModernIcons.PenNib, contentDescription = "Edit profile", tint = Muted, modifier = Modifier.size(18.dp))
+                    Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
                 }
             }
         }

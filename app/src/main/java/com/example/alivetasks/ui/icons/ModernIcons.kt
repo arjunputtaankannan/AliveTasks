@@ -69,6 +69,27 @@ object ModernIcons {
         "M5 4 H19 Q21 4 21 6 V18 Q21 20 19 20 H5 Q3 20 3 18 V6 Q3 4 5 4 Z M3 16 L8 11 L13 16 L16 13 L21 18 M15 8 H15.1") }
     val Profile by lazy { controlIcon("Profile",
         "M12 4 A4 4 0 1 0 12 12 A4 4 0 1 0 12 4 Z M4 20 V19 Q4 15 9 15 H15 Q20 15 20 19 V20") }
+    val ProfileQr by lazy { controlIcon("ProfileQr",
+        outline = "M3 8 V5 Q3 3 5 3 H8 M16 3 H19 Q21 3 21 5 V8 M21 16 V19 Q21 21 19 21 H16 M8 21 H5 Q3 21 3 19 V16",
+        silhouette = "M7 7 H11 V11 H7 Z M13 7 H17 V11 H13 Z M7 13 H11 V17 H7 Z M13 13 H16 V16 H13 Z M16 16 H18 V18 H16 Z") }
+    val ProfileEmail by lazy { controlIcon("ProfileEmail",
+        "M5 5 H19 Q21 5 21 7 V17 Q21 19 19 19 H5 Q3 19 3 17 V7 Q3 5 5 5 Z M4 7 L12 13 L20 7") }
+    val ProfileBloodGroup by lazy { controlIcon("ProfileBloodGroup",
+        "M12 3 Q18 10 18 14 A6 6 0 0 1 6 14 Q6 10 12 3 Z M9 14 Q9 17 12 17") }
+    val ProfileEmergency by lazy { controlIcon("ProfileEmergency",
+        "M12 4 V20 M5 8 L19 16 M5 16 L19 8") }
+    val Instagram by lazy { controlIcon("Instagram",
+        "M8 3 H16 Q21 3 21 8 V16 Q21 21 16 21 H8 Q3 21 3 16 V8 Q3 3 8 3 Z M12 8 A4 4 0 1 0 12 16 A4 4 0 1 0 12 8 M17 7 H17.1") }
+    val LinkedIn by lazy { controlIcon("LinkedIn",
+        "M6 3 H18 Q21 3 21 6 V18 Q21 21 18 21 H6 Q3 21 3 18 V6 Q3 3 6 3 Z M8 11 V17 M8 7.5 H8.1 M12 17 V11 M12 13 Q12 11 14.5 11 Q17 11 17 14 V17") }
+    val Telegram by lazy { controlIcon("Telegram",
+        "M3 11 L21 4 L17 20 L12 15 L9 18 L8 13 Z M8 13 L17 8 L12 15") }
+    val YouTube by lazy { controlIcon("YouTube",
+        "M6 5 H18 Q21 5 21 9 V15 Q21 19 18 19 H6 Q3 19 3 15 V9 Q3 5 6 5 Z M10 9 L15 12 L10 15 Z") }
+    val Facebook by lazy { controlIcon("Facebook",
+        "M6 3 H18 Q21 3 21 6 V18 Q21 21 18 21 H6 Q3 21 3 18 V6 Q3 3 6 3 Z M13 21 V10 Q13 7 16 7 H17 M10 13 H17") }
+    val WhatsApp by lazy { controlIcon("WhatsApp",
+        "M5 17 L3 21 L8 20 Q10 21 12 21 A9 9 0 1 0 3 12 Q3 15 5 17 Z M9 8 Q8 8 8 10 Q10 15 15 16 Q17 16 17 14 L14 13 L13 14 Q11 13 10 11 L11 10 Z") }
     val AlarmClock by lazy { controlIcon("AlarmClock",
         "M12 5 A7 7 0 1 0 12 19 A7 7 0 1 0 12 5 M12 8 V12 L15 14 M3 6 L6 3 M18 3 L21 6 M7 18 L5 21 M17 18 L19 21") }
     val PhoneAnswerFilled by lazy { controlIcon("PhoneAnswerFilled", silhouette =

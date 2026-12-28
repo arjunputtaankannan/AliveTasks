@@ -36,14 +36,25 @@ internal fun DetailDates(created: Long, modified: Long) {
 }
 
 @Composable
-internal fun FActionButton(label: String, modifier: Modifier = Modifier, primary: Boolean = true, action: () -> Unit) {
+internal fun FActionButton(
+    label: String, modifier: Modifier = Modifier, primary: Boolean = true,
+    icon: ImageVector? = null, enabled: Boolean = true, action: () -> Unit
+) {
     Surface(
         modifier.height(48.dp).clip(RoundedCornerShape(HomeControlRadius))
-            .builtInGlassButtonFace(HomeControlRadius, emphasized = primary).appHapticClickable(onClick = action),
+            .builtInGlassButtonFace(HomeControlRadius, emphasized = primary)
+            .appHapticClickable(enabled = enabled, onClick = action),
         color = glassAwareButtonContainerColor(if (primary) ActionFill else Tile),
         shape = RoundedCornerShape(HomeControlRadius)
     ) {
-        Box(contentAlignment = Alignment.Center) { Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 13.sp) }
+        Box(contentAlignment = Alignment.Center) {
+            val tint = if (!enabled) Muted else if (primary) ActionLabel else Ink
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(16.dp)) }
+                Text(label, color = tint, fontFamily = ManropeFamily, fontSize = 13.sp)
+            }
+        }
     }
 }
 

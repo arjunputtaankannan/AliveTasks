@@ -22,7 +22,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,7 +33,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.profile.LocalProfile
 import com.example.alivetasks.data.profile.LocalProfileStore
-import com.example.alivetasks.data.profile.profileSocialUrl
+import com.example.alivetasks.data.profile.profileQrPayload
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.navigation.LibraryBack
@@ -85,7 +83,7 @@ internal fun ProfileNameRow(
 @Composable
 internal fun ProfileScreen(
     store: LocalProfileStore, profile: LocalProfile, savedPhoto: Bitmap?, intro: Boolean,
-    onSave: (LocalProfile) -> Unit, onBack: () -> Unit
+    onSave: (LocalProfile, Boolean) -> Unit, onBack: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -96,11 +94,7 @@ internal fun ProfileScreen(
     var bloodGroup by rememberSaveable { mutableStateOf(profile.bloodGroup) }
     var emergencyName by rememberSaveable { mutableStateOf(profile.emergencyName) }
     var emergencyPhone by rememberSaveable { mutableStateOf(profile.emergencyPhone) }
-    var qrEnabled by rememberSaveable { mutableStateOf(profile.qrEnabled) }
-    var linkedIn by rememberSaveable { mutableStateOf(profile.linkedIn) }
-    var instagram by rememberSaveable { mutableStateOf(profile.instagram) }
-    var telegram by rememberSaveable { mutableStateOf(profile.telegram) }
-    var otherSocialLink by rememberSaveable { mutableStateOf(profile.otherSocialLink) }
+    var socialLinks by rememberSaveable { mutableStateOf(ArrayList(profile.socialLinks)) }
     var bloodMenu by remember { mutableStateOf(false) }
     var replacement by remember { mutableStateOf<Bitmap?>(null) }
     var photoChanged by remember { mutableStateOf(false) }
@@ -108,6 +102,8 @@ internal fun ProfileScreen(
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val photo = if (photoChanged) replacement else savedPhoto
     var visible by remember { mutableStateOf(!intro) }
+    val draft = profile.copy(name = name, email = email, phone = phone, bloodGroup = bloodGroup,
+        emergencyName = emergencyName, emergencyPhone = emergencyPhone, socialLinks = socialLinks)
     LaunchedEffect(Unit) { visible = true }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -137,11 +133,14 @@ internal fun ProfileScreen(
         }
     }
 
-    fun save(skip: Boolean = false) {
+    fun save(skip: Boolean = false, qrSelection: Set<String>? = null, qrOnly: Boolean = false, onSaved: () -> Unit = {}) {
         if (busy) return
-        if (!skip && listOf(linkedIn, instagram, telegram, otherSocialLink)
-                .any { it.isNotBlank() && profileSocialUrl(it) == null }) {
-            error = "Use a valid web address of up to 400 characters for each social link."
+        val source = if (qrOnly) profile else draft
+        val updated = if (qrSelection == null) source else source.copy(
+            qrEnabled = qrSelection.isNotEmpty(), qrFields = qrSelection
+        )
+        if (!skip && (updated.profileQrPayload()?.toByteArray(Charsets.UTF_8)?.size ?: 0) > 2800) {
+            error = "The QR code has too much information. Share fewer fields or shorter links."
             return
         }
         focus.clearFocus()
@@ -149,12 +148,15 @@ internal fun ProfileScreen(
         error = null
         scope.launch {
             try {
-                val draft = profile.copy(name = name, email = email, phone = phone, bloodGroup = bloodGroup,
-                    emergencyName = emergencyName, emergencyPhone = emergencyPhone, qrEnabled = qrEnabled,
-                    linkedIn = linkedIn, instagram = instagram, telegram = telegram, otherSocialLink = otherSocialLink)
-                val saved = store.save(if (skip) profile else draft, replacement, !skip && photoChanged)
+                val saved = if (qrOnly && qrSelection != null) store.saveQrSelection(qrSelection)
+                else store.save(if (skip) profile else updated, replacement, !skip && photoChanged)
                 runCatching { ProfileQrWidget.refresh(context) }
-                onSave(saved)
+                if (!qrOnly) {
+                    photoChanged = false
+                    replacement = null
+                }
+                onSave(saved, qrSelection == null)
+                onSaved()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -168,98 +170,79 @@ internal fun ProfileScreen(
     BackHandler { if (!busy) onBack() }
     Box(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(visible, enter = fadeIn() + slideInVertically { it / 12 }) {
-            Column(
-                Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 26.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() }) {
-                    if (intro) HapticTextButton(enabled = !busy, onClick = { save(skip = true) }) {
-                        Text("Skip for now", color = Muted)
-                    }
-                }
-                Heading(if (intro) "Make it yours" else "Your profile")
-                BodyCaption("Personalize your Library. All fields are optional and stored on this device.")
-                DetailCard {
-                    Crossfade(targetState = photo, label = "Profile photo preview") { preview ->
-                        ProfileNameRow(LocalProfile(name, null, true), preview)
-                    }
-                    HorizontalDivider(color = FBorder)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        HapticTextButton(onClick = ::choosePhoto, enabled = !busy) {
-                            Icon(ModernIcons.Image, null, Modifier.size(17.dp), tint = Accent)
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (photo == null) "Choose photo" else "Change photo", color = Ink)
+            Column(Modifier.widthIn(max = 440.dp).fillMaxSize()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(start = 26.dp, end = 26.dp, top = 24.dp, bottom = 14.dp),
+                    horizontalAlignment = Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() }) {
+                        if (intro) HapticTextButton(enabled = !busy, onClick = { save(skip = true) }) {
+                            Text("Skip for now", color = Muted)
                         }
-                        if (photo != null) HapticTextButton(enabled = !busy, onClick = {
-                            replacement = null
-                            photoChanged = true
-                        }) { Text("Remove", color = Muted) }
                     }
-                }
-                DetailCard {
-                    ProfileSectionTitle("Personal details")
-                    ProfileField("Display name", name, !busy) { name = it.take(40) }
-                    ProfileField("Email", email, !busy, KeyboardType.Email) { email = it.take(120) }
-                    ProfileField("Cell number", phone, !busy, KeyboardType.Phone) { phone = it.take(32) }
-                }
-                DetailCard {
-                    ProfileSectionTitle("Emergency information")
-                    Box {
-                        HapticTextButton(enabled = !busy, onClick = {
-                            focus.clearFocus()
-                            bloodMenu = true
-                        }) { Text("Blood group · " + bloodGroup.ifBlank { "Choose" }, color = Ink) }
-                        DropdownMenu(expanded = bloodMenu, onDismissRequest = { bloodMenu = false }) {
-                            listOf("", "A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−").forEach { group ->
-                                DropdownMenuItem(text = { Text(group.ifBlank { "Unspecified" }) }, onClick = {
-                                    bloodGroup = group
-                                    bloodMenu = false
-                                })
+                    Heading(if (intro) "Make it yours" else "Your profile")
+                    BodyCaption("Personalize your Library. All fields are optional and stored on this device.")
+                    DetailCard {
+                        Crossfade(targetState = photo, label = "Profile photo preview") { preview ->
+                            ProfileNameRow(LocalProfile(name, null, true), preview)
+                        }
+                        HorizontalDivider(color = FBorder)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            HapticTextButton(onClick = ::choosePhoto, enabled = !busy) {
+                                Icon(ModernIcons.Image, null, Modifier.size(17.dp), tint = Accent)
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (photo == null) "Choose photo" else "Change photo", color = Ink)
+                            }
+                            if (photo != null) HapticTextButton(enabled = !busy, onClick = {
+                                replacement = null
+                                photoChanged = true
+                            }) { Text("Remove", color = Muted) }
+                        }
+                    }
+                    DetailCard {
+                        ProfileSectionTitle("Personal details")
+                        ProfileField("Display name", name, !busy) { name = it.take(40) }
+                        ProfileField("Email", email, !busy, KeyboardType.Email) { email = it.take(120) }
+                        ProfileField("Cell number", phone, !busy, KeyboardType.Phone) { phone = it.take(32) }
+                    }
+                    DetailCard {
+                        ProfileSectionTitle("Emergency information")
+                        Box {
+                            HapticTextButton(enabled = !busy, onClick = {
+                                focus.clearFocus()
+                                bloodMenu = true
+                            }) { Text("Blood group · " + bloodGroup.ifBlank { "Choose" }, color = Ink) }
+                            DropdownMenu(expanded = bloodMenu, onDismissRequest = { bloodMenu = false }) {
+                                listOf("", "A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−").forEach { group ->
+                                    DropdownMenuItem(text = { Text(group.ifBlank { "Unspecified" }) }, onClick = {
+                                        bloodGroup = group
+                                        bloodMenu = false
+                                    })
+                                }
                             }
                         }
-                    }
-                    ProfileField("Emergency contact name", emergencyName, !busy) { emergencyName = it.take(60) }
-                    ProfileField("Emergency contact number", emergencyPhone, !busy, KeyboardType.Phone) {
-                        emergencyPhone = it.take(32)
-                    }
-                }
-                if (!intro) {
-                    DetailCard {
-                        ProfileSectionTitle("Social links")
-                        BodyCaption("Enter profile URLs. They’re included when you share your Contact QR.")
-                        ProfileField("LinkedIn URL", linkedIn, !busy, KeyboardType.Uri) { linkedIn = it.take(512) }
-                        ProfileField("Instagram URL", instagram, !busy, KeyboardType.Uri) { instagram = it.take(512) }
-                        ProfileField("Telegram URL", telegram, !busy, KeyboardType.Uri) { telegram = it.take(512) }
-                        ProfileField("Other profile URL", otherSocialLink, !busy, KeyboardType.Uri) {
-                            otherSocialLink = it.take(512)
+                        ProfileField("Emergency contact name", emergencyName, !busy) { emergencyName = it.take(60) }
+                        ProfileField("Emergency contact number", emergencyPhone, !busy, KeyboardType.Phone) {
+                            emergencyPhone = it.take(32)
                         }
                     }
-                }
-                DetailCard {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ProfileSectionTitle("Profile QR code")
-                            BodyCaption("Anyone who scans it can read your saved contact details, emergency information, and social links.")
+                    if (!intro) {
+                        DetailCard {
+                            ProfileSocialLinks(socialLinks, !busy) { socialLinks = ArrayList(it) }
                         }
-                        Switch(checked = qrEnabled, onCheckedChange = { qrEnabled = it }, enabled = !busy,
-                            modifier = Modifier.semantics { contentDescription = "Enable profile QR code" })
                     }
-                    if (qrEnabled) {
-                        val hasUnsavedDetails = name.trim() != profile.name || email.trim() != profile.email ||
-                            phone.trim() != profile.phone || bloodGroup != profile.bloodGroup ||
-                            emergencyName.trim() != profile.emergencyName || emergencyPhone.trim() != profile.emergencyPhone ||
-                            linkedIn.trim() != profile.linkedIn || instagram.trim() != profile.instagram ||
-                            telegram.trim() != profile.telegram || otherSocialLink.trim() != profile.otherSocialLink
-                        if (!intro && profile.qrEnabled && !hasUnsavedDetails) ProfileQrActions(profile)
-                        else BodyCaption("Save your profile to preview, share, or add the QR code to your home screen.")
-                    }
+                    if (!intro) ProfileQrActions(profile, draft, busy, error, clearError = { error = null },
+                        onUpdate = { fields, done -> save(qrSelection = fields, qrOnly = true, onSaved = done) }
+                    ) { fields, done -> save(qrSelection = fields, onSaved = done) }
                 }
-                error?.let { BodyCaption(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
-                else FActionButton(if (intro) "Continue" else "Save profile", Modifier.fillMaxWidth()) { save() }
+                Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    error?.let { BodyCaption(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Accent)
+                    else FActionButton(if (intro) "Continue" else "Save profile", Modifier.fillMaxWidth()) { save() }
+                }
             }
         }
     }

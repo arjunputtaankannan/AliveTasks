@@ -590,7 +590,7 @@ internal fun AppHost(
         }
         if (showProfileIntro || editProfile) {
             ProfileScreen(profileStore, profile, profilePhoto, intro = showProfileIntro,
-                onSave = { saved -> profile = saved; editProfile = false },
+                onSave = { saved, close -> profile = saved; if (close) editProfile = false },
                 onBack = { if (showProfileIntro) welcomeStarted = false else editProfile = false })
             return@ThreadTheme
         }
@@ -672,6 +672,10 @@ internal fun AppHost(
                     profile = profile,
                     profilePhoto = profilePhoto,
                     editProfile = { close(); editProfile = true },
+                    saveQrSelection = { fields ->
+                        profile = profileStore.saveQrSelection(fields)
+                        runCatching { com.example.alivetasks.widget.ProfileQrWidget.refresh(context) }
+                    },
                     taskCount = tasks.size,
                     habitCount = habits.size.takeIf { dailyRitualsEnabled },
                     projectCount = projects.size + archived.size,

@@ -1,9 +1,12 @@
 package com.example.alivetasks.ui.profile
 
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,25 +15,38 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
 import com.example.alivetasks.data.profile.LocalProfile
+import com.example.alivetasks.data.profile.ProfileQrField
+import com.example.alivetasks.data.profile.availableQrFields
 import com.example.alivetasks.data.profile.profileQrPayload
 import com.example.alivetasks.data.profile.renderProfileQr
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.widget.ProfileQrWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,70 +78,293 @@ internal fun ProfileField(
 }
 
 @Composable
-internal fun ProfileQrActions(profile: LocalProfile) {
+internal fun ProfileQrActions(
+    profile: LocalProfile, draft: LocalProfile, busy: Boolean, error: String?,
+    clearError: () -> Unit,
+    trigger: (@Composable (() -> Unit) -> Unit)? = null,
+    onUpdate: ((Set<String>, () -> Unit) -> Unit)? = null,
+    onGenerate: (Set<String>, () -> Unit) -> Unit
+) {
     val payload = remember(profile) { profile.profileQrPayload() }
-    if (payload == null) {
-        BodyCaption("Add at least one profile detail to create a QR code.")
-        return
+    var viewing by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var pending by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+
+    fun chooseFields() {
+        clearError()
+        pending = ArrayList(profile.qrFields)
+        choosing = true
     }
+
+    val open: () -> Unit = {
+        if (!busy) {
+            clearError()
+            if (payload == null) chooseFields() else {
+                pending = ArrayList(profile.qrFields)
+                viewing = true
+            }
+        }
+    }
+    if (trigger != null) trigger(open)
+    else FActionButton(if (payload == null) "Generate QR" else "View QR",
+        Modifier.fillMaxWidth(), primary = false, icon = ModernIcons.ProfileQr, action = open)
+
+    if (!choosing && (!viewing || payload == null)) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var preview by rememberSaveable { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
     var message by rememberSaveable { mutableStateOf<String?>(null) }
-    FActionButton("View QR code", Modifier.fillMaxWidth(), primary = false) { preview = true }
 
-    if (preview) {
-        val bitmap = remember(payload) { renderProfileQr(payload, 540) }
-        Dialog(onDismissRequest = { preview = false; message = null }) {
-            Surface(color = Paper, shape = RoundedCornerShape(HomeControlRadius)) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProfileSectionTitle("Profile QR code")
-                    Image(remember(bitmap) { bitmap.asImageBitmap() }, "Scannable profile QR code",
-                        Modifier.fillMaxWidth().aspectRatio(1f))
-                    BodyCaption("Share this only with people you want to have your contact and emergency information.")
-                    HapticTextButton(enabled = !sharing, onClick = {
-                        sharing = true
-                        message = null
-                        scope.launch {
-                            try {
-                                val uri = withContext(Dispatchers.IO) {
-                                    val folder = File(context.cacheDir, "profile-qr-shares")
-                                    check(folder.isDirectory || folder.mkdirs())
-                                    val expiresBefore = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
-                                    folder.listFiles()?.filter { it.lastModified() < expiresBefore }?.forEach { it.delete() }
-                                    val file = File.createTempFile("profile-", ".png", folder)
-                                    file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
-                                    FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+    fun back() {
+        if (busy) return
+        clearError()
+        message = null
+        if (choosing) choosing = false else viewing = false
+    }
+
+    val fields = if (choosing) draft.availableQrFields() else profile.availableQrFields()
+    val selection = pending.intersect(fields.keys.map { it.id }.toSet())
+    if (error != null && !choosing && !busy) {
+        LaunchedEffect(error, profile.qrFields) { pending = ArrayList(profile.qrFields) }
+    }
+    Dialog(onDismissRequest = ::back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val view = LocalView.current
+        val dark = LocalDarkAppearance.current
+        LaunchedEffect(view, dark) {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = !dark
+            bars.isAppearanceLightNavigationBars = !dark
+        }
+        ThreadFullscreenOverlay {
+            Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 10.dp)) {
+                        ThemedBackButton("← BACK", ::back)
+                    }
+                    if (choosing) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                            .padding(start = 26.dp, end = 26.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Heading("Share details")
+                            if (fields.isEmpty()) BodyCaption("Add a profile detail before generating a QR code.")
+                            else {
+                                BodyCaption("Anyone who scans the QR can read the details you select.")
+                                if (draft != profile) BodyCaption("Generating also saves your profile changes.")
+                            }
+                            fields.entries.forEachIndexed { index, (field, value) ->
+                                val checked = field.id in pending
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        .toggleable(checked, enabled = !busy, role = Role.Checkbox, onValueChange = {
+                                            pending = ArrayList(if (it) pending + field.id else pending - field.id)
+                                        }).padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    profileQrIcon(field, value)?.let {
+                                        Icon(it, null, tint = Muted, modifier = Modifier.size(16.dp))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(field.label, color = Ink, fontFamily = ManropeFamily)
+                                        BodyCaption(value)
+                                    }
+                                    TaskCheckboxMark(checked)
                                 }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "image/png"
-                                    putExtra(Intent.EXTRA_STREAM, uri)
-                                    clipData = ClipData.newRawUri("Profile QR code", uri)
-                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Share profile QR code"))
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                message = "Couldn’t share the QR code. Try again."
-                            } finally {
-                                sharing = false
+                                if (index < fields.size - 1) TasksDivider()
                             }
                         }
-                    }) {
-                        Icon(ModernIcons.Share, null, Modifier.size(18.dp), tint = Accent)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Share QR code", color = Ink)
+                        Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            error?.let { BodyCaption(it) }
+                            if (selection.isNotEmpty() || payload != null) {
+                                FActionButton(when {
+                                    busy -> "Saving…"
+                                    selection.isEmpty() -> "Turn off QR"
+                                    else -> "Generate QR"
+                                }, Modifier.fillMaxWidth(), icon = ModernIcons.ProfileQr, enabled = !busy) {
+                                    if (!busy) onGenerate(selection) {
+                                        choosing = false
+                                        viewing = selection.isNotEmpty()
+                                    }
+                                }
+                            }
+                        }
+                    } else if (payload != null) {
+                        val shownPayload = remember(profile, selection) {
+                            profile.copy(qrFields = selection).profileQrPayload()
+                        }
+                        val bitmap = remember(shownPayload) {
+                            shownPayload?.takeIf { it.toByteArray(Charsets.UTF_8).size <= 2800 }
+                                ?.let { renderProfileQr(it, 540) }
+                        }
+                        QrBusinessCard(bitmap, fields, selection, !busy,
+                            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 26.dp),
+                            onToggle = { field, checked ->
+                                val next = if (checked) selection + field.id else selection - field.id
+                                clearError()
+                                message = null
+                                pending = ArrayList(next)
+                                (onUpdate ?: onGenerate)(next) {
+                                    if (next.isEmpty()) viewing = false
+                                }
+                            }) { intent ->
+                            message = if (runCatching { context.startActivity(intent) }.isSuccess) null
+                            else "No app is available to open this link."
+                        }
+                        Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, bottom = 22.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            error?.let { BodyCaption(it) }
+                            message?.let { BodyCaption(it) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FActionButton("Add to Home", Modifier.weight(1f), primary = false,
+                                    icon = ModernIcons.RoundedHome, enabled = !busy && bitmap != null) {
+                                    val requested = runCatching { ProfileQrWidget.requestPin(context) }.getOrDefault(false)
+                                    message = if (requested) null else "Open your launcher’s widget picker and add AliveTasks’ Profile QR code widget."
+                                }
+                                FActionButton(if (sharing) "Sharing…" else "Share QR", Modifier.weight(1f),
+                                    icon = ModernIcons.Share, enabled = !busy && !sharing && bitmap != null) {
+                                    if (sharing || bitmap == null) return@FActionButton
+                                    sharing = true
+                                    message = null
+                                    scope.launch {
+                                        try {
+                                            shareProfileQr(context, bitmap)
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            message = "Couldn’t share the QR code. Try again."
+                                        } finally {
+                                            sharing = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    FActionButton("Add to home screen", Modifier.fillMaxWidth(), primary = false) {
-                        val requested = runCatching { ProfileQrWidget.requestPin(context) }.getOrDefault(false)
-                        message = if (requested) null else "Open your launcher’s widget picker and add AliveTasks’ Profile QR code widget."
-                    }
-                    message?.let { BodyCaption(it) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun QrBusinessCard(
+    bitmap: Bitmap?, fields: Map<ProfileQrField, String>, selection: Set<String>, enabled: Boolean,
+    modifier: Modifier, onToggle: (ProfileQrField, Boolean) -> Unit, onOpen: (Intent) -> Unit
+) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
+        val qrSize = minOf(290.dp, maxWidth, maxHeight * 0.46f)
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (bitmap != null) {
+                Box(
+                    Modifier.align(Alignment.CenterHorizontally).size(qrSize)
+                        .clip(RoundedCornerShape(24.dp)).background(Color.White).padding(10.dp)
+                ) {
+                    Image(remember(bitmap) { bitmap.asImageBitmap() }, "Scannable profile QR code", Modifier.fillMaxSize())
+                }
+            } else {
+                BodyCaption(if (selection.isEmpty()) "Select a detail to show a QR code." else "Too many details for one QR code.")
+            }
+            Column(Modifier.fillMaxWidth()) {
+                fields.forEach { (field, value) ->
+                    val checked = field.id in selection
+                    val address = when {
+                        !checked -> null
+                        field == ProfileQrField.EMAIL ->
+                            Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", value, null))
+                        field == ProfileQrField.PHONE || field == ProfileQrField.EMERGENCY_PHONE ->
+                            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", value, null))
+                        field.website -> Intent(Intent.ACTION_VIEW, Uri.parse(value))
+                        else -> null
+                    }
+                    ProfileQrInfoRow(field.label, if (field.website) Uri.parse(value).host ?: value else value,
+                        profileQrIcon(field, value), checked, enabled, onToggle = { onToggle(field, it) },
+                        onClick = address?.let { intent -> { onOpen(intent) } })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileQrInfoRow(
+    label: String, value: String, icon: ImageVector?, checked: Boolean, enabled: Boolean,
+    onToggle: (Boolean) -> Unit, onClick: (() -> Unit)?
+) {
+    val action = if (onClick != null) Modifier.clip(RoundedCornerShape(HomeControlRadius))
+        .appHapticClickable(role = Role.Button, onClick = onClick) else Modifier
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(Modifier.weight(0.48f).heightIn(min = 48.dp)
+            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onToggle),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TaskCheckboxMark(checked, size = 18.dp)
+            if (icon != null) Icon(icon, null, tint = Muted, modifier = Modifier.size(14.dp))
+            Text(label, color = if (checked) Ink else Muted, fontFamily = ManropeFamily,
+                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (checked) {
+            Row(Modifier.weight(0.52f).heightIn(min = 48.dp).then(action),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(value, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+                    fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (onClick != null) Icon(ModernIcons.ArrowOutward, null, tint = Ink, modifier = Modifier.size(10.dp))
+            }
+        } else {
+            Spacer(Modifier.weight(0.52f))
+        }
+    }
+}
+
+private fun profileQrIcon(field: ProfileQrField, value: String): ImageVector? {
+    if (field.website) {
+        val host = Uri.parse(value).host.orEmpty().lowercase().trimEnd('.')
+        fun matches(domain: String) = host == domain || host.endsWith(".$domain")
+        return when {
+            matches("instagram.com") -> ModernIcons.Instagram
+            matches("linkedin.com") -> ModernIcons.LinkedIn
+            matches("t.me") || matches("telegram.me") || matches("telegram.org") -> ModernIcons.Telegram
+            matches("youtube.com") || matches("youtu.be") -> ModernIcons.YouTube
+            matches("facebook.com") || matches("fb.com") -> ModernIcons.Facebook
+            matches("whatsapp.com") || matches("wa.me") -> ModernIcons.WhatsApp
+            else -> null
+        }
+    }
+    return when (field) {
+        ProfileQrField.NAME -> ModernIcons.Profile
+        ProfileQrField.EMAIL -> ModernIcons.ProfileEmail
+        ProfileQrField.PHONE, ProfileQrField.EMERGENCY_PHONE -> ModernIcons.Phone
+        ProfileQrField.BLOOD_GROUP -> ModernIcons.ProfileBloodGroup
+        ProfileQrField.EMERGENCY_NAME -> ModernIcons.ProfileEmergency
+        else -> null
+    }
+}
+
+
+private suspend fun shareProfileQr(context: Context, bitmap: Bitmap) {
+    val uri = withContext(Dispatchers.IO) {
+        val folder = File(context.cacheDir, "profile-qr-shares")
+        check(folder.isDirectory || folder.mkdirs())
+        val expiresBefore = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        folder.listFiles()?.filter { it.lastModified() < expiresBefore }?.forEach { it.delete() }
+        val file = File.createTempFile("profile-", ".png", folder)
+        file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newRawUri("Profile QR code", uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share profile QR code"))
 }

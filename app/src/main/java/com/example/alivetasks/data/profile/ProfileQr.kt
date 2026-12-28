@@ -6,29 +6,53 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
-internal fun LocalProfile.profileQrPayload(): String? {
-    val socialLinks = listOf(linkedIn, instagram, telegram, otherSocialLink)
-        .mapNotNull(::profileSocialUrl).distinct()
-    if (!qrEnabled || (socialLinks.isEmpty() &&
-            listOf(name, email, phone, bloodGroup, emergencyName, emergencyPhone).all { it.isBlank() })) {
-        return null
+internal data class ProfileQrField(val id: String, val label: String, val website: Boolean = false) {
+    companion object {
+        val NAME = ProfileQrField("NAME", "Name")
+        val EMAIL = ProfileQrField("EMAIL", "Email")
+        val PHONE = ProfileQrField("PHONE", "Cell number")
+        val BLOOD_GROUP = ProfileQrField("BLOOD_GROUP", "Blood group")
+        val EMERGENCY_NAME = ProfileQrField("EMERGENCY_NAME", "Emergency contact name")
+        val EMERGENCY_PHONE = ProfileQrField("EMERGENCY_PHONE", "Emergency contact number")
     }
+}
+
+internal fun LocalProfile.availableQrFields(): Map<ProfileQrField, String> = linkedMapOf(
+    ProfileQrField.NAME to name.trim(),
+    ProfileQrField.EMAIL to email.trim(),
+    ProfileQrField.PHONE to phone.trim(),
+    ProfileQrField.BLOOD_GROUP to bloodGroup.trim(),
+    ProfileQrField.EMERGENCY_NAME to emergencyName.trim(),
+    ProfileQrField.EMERGENCY_PHONE to emergencyPhone.trim()
+).apply {
+    socialLinks.forEach { link ->
+        profileSocialUrl(link.url)?.let { put(ProfileQrField(link.id, link.label, website = true), it) }
+    }
+}.filterValues { it.isNotEmpty() }
+
+internal fun LocalProfile.sharedQrFields(): Map<ProfileQrField, String> =
+    availableQrFields().filterKeys { it.id in qrFields }
+
+internal fun LocalProfile.profileQrPayload(): String? {
+    val fields = sharedQrFields()
+    if (!qrEnabled || fields.isEmpty()) return null
 
     fun escape(value: String) = value.replace("\\", "\\\\").replace("\r\n", "\n")
         .replace("\r", "\n").replace("\n", "\\n").replace(";", "\\;").replace(",", "\\,")
 
     return buildList {
-        val contactName = name.ifBlank { "Emergency profile" }
+        val contactName = fields[ProfileQrField.NAME] ?: "Shared profile"
         add("BEGIN:VCARD")
         add("VERSION:3.0")
         add("FN:" + escape(contactName))
         add("N:" + escape(contactName) + ";;;;")
-        if (phone.isNotBlank()) add("TEL;TYPE=CELL:" + escape(phone))
-        if (email.isNotBlank()) add("EMAIL:" + escape(email))
-        socialLinks.forEach { add("URL:" + it) }
-        val emergency = listOf(emergencyName, emergencyPhone).filter { it.isNotBlank() }.joinToString(" · ")
+        fields[ProfileQrField.PHONE]?.let { add("TEL;TYPE=CELL:" + escape(it)) }
+        fields[ProfileQrField.EMAIL]?.let { add("EMAIL:" + escape(it)) }
+        fields.filterKeys { it.website }.values.distinct().forEach { add("URL:" + it) }
+        val emergency = listOfNotNull(fields[ProfileQrField.EMERGENCY_NAME], fields[ProfileQrField.EMERGENCY_PHONE])
+            .joinToString(" · ")
         val notes = listOfNotNull(
-            bloodGroup.takeIf { it.isNotBlank() }?.let { "Blood group: $it" },
+            fields[ProfileQrField.BLOOD_GROUP]?.let { "Blood group: $it" },
             emergency.takeIf { it.isNotEmpty() }?.let { "Emergency contact: $it" }
         )
         if (notes.isNotEmpty()) add("NOTE:" + escape(notes.joinToString("\n")))

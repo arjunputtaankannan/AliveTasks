@@ -9,7 +9,12 @@ import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.Serializable
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal data class ProfileSocialLink(val id: String, val label: String, val url: String) : Serializable
 
 internal data class LocalProfile(
     val name: String,
@@ -21,10 +26,8 @@ internal data class LocalProfile(
     val emergencyName: String = "",
     val emergencyPhone: String = "",
     val qrEnabled: Boolean = false,
-    val linkedIn: String = "",
-    val instagram: String = "",
-    val telegram: String = "",
-    val otherSocialLink: String = ""
+    val socialLinks: List<ProfileSocialLink> = emptyList(),
+    val qrFields: Set<String> = emptySet()
 ) {
     val displayName get() = name.ifBlank { "Your profile" }
 }
@@ -39,11 +42,46 @@ internal class LocalProfileStore(context: Context) {
         prefs.getString("email", null).orEmpty(), prefs.getString("phone", null).orEmpty(),
         prefs.getString("blood_group", null).orEmpty(), prefs.getString("emergency_name", null).orEmpty(),
         prefs.getString("emergency_phone", null).orEmpty(), prefs.getBoolean("qr_enabled", false),
-        prefs.getString("social_linkedin", null).orEmpty(), prefs.getString("social_instagram", null).orEmpty(),
-        prefs.getString("social_telegram", null).orEmpty(), prefs.getString("social_other", null).orEmpty())
+        readSocialLinks())
+        .let { profile ->
+            val fields = prefs.getStringSet("qr_fields", null)?.toSet()
+                ?: if (profile.qrEnabled) profile.availableQrFields().keys.map { it.id }.toSet() else emptySet()
+            profile.copy(qrFields = fields)
+        }
+
+    private fun readSocialLinks(): List<ProfileSocialLink> {
+        val saved = prefs.getString("social_links", null)
+        if (saved != null) {
+            val array = JSONArray(saved)
+            return List(array.length()) { index ->
+                val link = array.getJSONObject(index)
+                ProfileSocialLink(link.getString("id"), link.getString("label"), link.getString("url"))
+            }
+        }
+        return listOf(
+            Triple("LINKEDIN", "LinkedIn", "social_linkedin"),
+            Triple("INSTAGRAM", "Instagram", "social_instagram"),
+            Triple("TELEGRAM", "Telegram", "social_telegram"),
+            Triple("OTHER_LINK", "Other profile", "social_other")
+        ).mapNotNull { (id, label, key) ->
+            prefs.getString(key, null)?.takeIf { it.isNotBlank() }?.let { ProfileSocialLink(id, label, it) }
+        }
+    }
 
     suspend fun readPhoto(profile: LocalProfile): Bitmap? = withContext(Dispatchers.IO) {
         profile.photoFile?.let { BitmapFactory.decodeFile(File(photos, it).absolutePath) }
+    }
+
+    suspend fun saveQrSelection(selection: Set<String>): LocalProfile = withContext(Dispatchers.IO) {
+        val current = read()
+        val ids = current.availableQrFields().keys.map { it.id }.toSet()
+        val fields = selection.intersect(ids)
+        val updated = current.copy(qrEnabled = fields.isNotEmpty(), qrFields = fields)
+        require((updated.profileQrPayload()?.toByteArray(Charsets.UTF_8)?.size ?: 0) <= 2800) {
+            "The QR code has too much information. Share fewer fields."
+        }
+        check(prefs.edit().putBoolean("qr_enabled", updated.qrEnabled).putStringSet("qr_fields", fields).commit())
+        updated
     }
 
     suspend fun loadPhoto(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
@@ -94,8 +132,13 @@ internal class LocalProfileStore(context: Context) {
         if (!prefs.edit().putString("name", nextName).putString("photo", nextPhoto).putString("email", profile.email.trim()).putString("phone", profile.phone.trim())
                 .putString("blood_group", profile.bloodGroup.trim()).putString("emergency_name", profile.emergencyName.trim())
                 .putString("emergency_phone", profile.emergencyPhone.trim()).putBoolean("qr_enabled", profile.qrEnabled)
-                .putString("social_linkedin", profile.linkedIn.trim()).putString("social_instagram", profile.instagram.trim())
-                .putString("social_telegram", profile.telegram.trim()).putString("social_other", profile.otherSocialLink.trim())
+                .putString("social_links", JSONArray().apply {
+                    profile.socialLinks.forEach { link ->
+                        put(JSONObject().put("id", link.id).put("label", link.label).put("url", link.url))
+                    }
+                }.toString())
+                .remove("social_linkedin").remove("social_instagram").remove("social_telegram").remove("social_other")
+                .putStringSet("qr_fields", profile.qrFields.intersect(profile.availableQrFields().keys.map { it.id }.toSet()))
                 .putBoolean("setup_complete", true).commit()) {
             newFile?.delete()
             error("Couldn’t save the profile.")
