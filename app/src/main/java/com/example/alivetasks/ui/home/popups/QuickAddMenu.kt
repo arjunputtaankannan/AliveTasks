@@ -73,6 +73,8 @@ internal fun isFloatingNavRoute(route: String) = when (route) {
 
 internal data class FloatingQuickAddAction(val id: String, val label: String, val icon: ImageVector)
 
+private data class QuickAddMenuItem(val label: String, val icon: ImageVector, val select: () -> Unit)
+
 internal fun Modifier.quickAddInsets(): Modifier = safeDrawingPadding().imePadding().padding(18.dp)
 
 @Composable
@@ -93,7 +95,8 @@ internal fun FloatingQuickAdd(
     captureOnly: Capture? = null,
     privateSearch: Boolean = false,
     onCopySearchResult: ((String) -> Unit)? = null,
-    extraActions: List<FloatingQuickAddAction> = emptyList()
+    extraActions: List<FloatingQuickAddAction> = emptyList(),
+    reverseActions: Boolean = false
 ) {
     val searching = query != null
     val term = query.orEmpty()
@@ -117,8 +120,21 @@ internal fun FloatingQuickAdd(
             else -> Capture.entries.filter { showHabits || it != Capture.HABIT }
         }
     }
-    val customActions = quickActions.orEmpty() + extraActions
-    val actionCount = actions.size + customActions.size
+    val menuItems = buildList {
+        actions.forEach { action ->
+            val icon = when (action) {
+                Capture.TASK -> ModernIcons.RoundedTasks
+                Capture.NOTE -> ModernIcons.RoundedNote
+                Capture.PROJECT -> ModernIcons.RoundedFolder
+                Capture.HABIT -> ModernIcons.RoundedRepeat
+            }
+            add(QuickAddMenuItem("Add ${action.type.lowercase()}", icon) { onQuickAdd(action) })
+        }
+        (quickActions.orEmpty() + extraActions).forEach { action ->
+            add(QuickAddMenuItem(action.label, action.icon) { onQuickAction(action.id) })
+        }
+    }
+    val orderedItems = if (reverseActions) menuItems.asReversed() else menuItems
     val matches = if (expanded && searching) searchMatches(term) else emptyList()
     Box(modifier) {
         if (expanded) {
@@ -133,7 +149,7 @@ internal fun FloatingQuickAdd(
             val panelWidth = maxWidth.coerceAtMost(480.dp)
             val panelLimit = (maxHeight * 0.78f).coerceAtLeast(HomePlusSize)
             val rowSpace = when {
-                !searching -> actionCount * 48
+                !searching -> orderedItems.size * 48
                 term.isBlank() -> 0
                 else -> matches.size.coerceIn(1, 5) * 56
             }
@@ -168,22 +184,10 @@ internal fun FloatingQuickAdd(
                                     }
                                 } else {
                                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                                        actions.forEach { action ->
-                                            val icon = when (action) {
-                                                Capture.TASK -> ModernIcons.RoundedTasks
-                                                Capture.NOTE -> ModernIcons.RoundedNote
-                                                Capture.PROJECT -> ModernIcons.RoundedFolder
-                                                Capture.HABIT -> ModernIcons.RoundedRepeat
-                                            }
-                                            QuickAddRow("Add ${action.type.lowercase()}", icon) {
-                                                close()
-                                                onQuickAdd(action)
-                                            }
-                                        }
-                                        customActions.forEach { action ->
+                                        orderedItems.forEach { action ->
                                             QuickAddRow(action.label, action.icon) {
                                                 close()
-                                                onQuickAction(action.id)
+                                                action.select()
                                             }
                                         }
                                     }

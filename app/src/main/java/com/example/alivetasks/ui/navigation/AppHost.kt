@@ -230,6 +230,7 @@ internal fun AppHost(
     var taskTray by rememberSaveable { mutableStateOf<String?>(null) }
     val quickCapture = taskTray != null
     var creationTray by rememberSaveable { mutableStateOf<String?>(null) }
+    var quoteCreationAction by rememberSaveable { mutableStateOf<String?>(null) }
     var assignProjectTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var notePickerTaskId by rememberSaveable(screen) { mutableStateOf<String?>(null) }
     var noteToReplace by remember(screen) { mutableStateOf<Pair<String, String>?>(null) }
@@ -637,7 +638,7 @@ internal fun AppHost(
             replayRequested = replayTutorial,
             consumeReplay = { replayTutorial = false },
             canStart = externalAction == null && incomingShare == null && !libraryPanelOpen &&
-                !navigationExpanded && !collectionSelection.active && creationTray == null &&
+                !navigationExpanded && !collectionSelection.active && creationTray == null && quoteCreationAction == null &&
                 !quickCapture && !addingHabit && !shortcutQuickAdd && route.argument == null
         ) {
         if (destination == ThreadDestination.LIBRARY) {
@@ -1342,11 +1343,19 @@ internal fun AppHost(
                 },
                 modifier = Modifier.fillMaxSize(),
                 onCopySearchResult = vaultSearch?.copy,
-                extraActions = if (destination == ThreadDestination.HOME && showVaultInLibrary) {
-                    VaultCreationAction.entries.map { it.quickAction }
+                reverseActions = destination == ThreadDestination.HOME,
+                extraActions = if (destination == ThreadDestination.HOME) {
+                    buildList {
+                        add(AddQuoteAction)
+                        add(AddBookAction)
+                        if (showVaultInLibrary) addAll(VaultCreationAction.entries.map { it.quickAction })
+                    }
                 } else emptyList(),
                 onQuickAction = { action ->
-                    visit("${ThreadDestination.SECRET_VAULT.routeName}/$action")
+                    when (action) {
+                        AddQuoteAction.id, AddBookAction.id -> quoteCreationAction = action
+                        else -> visit("${ThreadDestination.SECRET_VAULT.routeName}/$action")
+                    }
                 }
             )
         }
@@ -1454,6 +1463,12 @@ internal fun AppHost(
                     } else visit("Note/$noteId")
                 }
             }
+        }
+        quoteCreationAction?.let { action ->
+            val request = remember(action, quotes) {
+                if (action == AddBookAction.id) quotes.newBookRequest() else quotes.newQuoteRequest()
+            }
+            key(action) { QuoteEditorSheet(request) { quoteCreationAction = null } }
         }
         creationTray?.let { destination ->
             val targetId = destination.substringAfter("/", "").ifBlank { null }

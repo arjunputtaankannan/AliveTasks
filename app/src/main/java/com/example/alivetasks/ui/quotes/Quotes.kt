@@ -15,6 +15,13 @@ import com.example.alivetasks.ui.navigation.TutorialControl
 import com.example.alivetasks.ui.navigation.tutorialAnchor
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
+internal val AddQuoteAction = FloatingQuickAddAction("quote", "Add quote", ModernIcons.RoundedQuote)
+
+internal fun DayQuotes.newQuoteRequest() =
+    QuoteEditorRequest("Add quote", "", "", standalone = true, books = books) { text, source, bookId ->
+        if (bookId == null) add(text, source) else saveLine(bookId, null, text)
+    }
+
 internal fun quotesPageContent(quotes: DayQuotes): QuotePageContent {
     val all = quotes.managedQuotes()
     return QuotePageContent(
@@ -22,12 +29,8 @@ internal fun quotesPageContent(quotes: DayQuotes): QuotePageContent {
         total = all.size,
         itemKeys = all.map { it.key },
         searchMatches = { query -> all.searchQuotes(query).map { ThreadSearchMatch(it.quote.text, "Quote", it.key) } },
-        addAction = FloatingQuickAddAction("quote", "Add quote", ModernIcons.RoundedQuote),
-        add = {
-            QuoteEditorRequest("Add quote", "", "", standalone = true, books = quotes.books) { text, source, bookId ->
-                if (bookId == null) quotes.add(text, source) else quotes.saveLine(bookId, null, text)
-            }
-        }
+        addAction = AddQuoteAction,
+        add = quotes::newQuoteRequest
     ) { edit ->
         quoteItems(quotes, all, edit)
     }

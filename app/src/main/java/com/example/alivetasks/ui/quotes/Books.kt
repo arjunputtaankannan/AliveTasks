@@ -18,6 +18,13 @@ import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
+internal val AddBookAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook)
+
+internal fun DayQuotes.newBookRequest() =
+    QuoteEditorRequest("Add a book", "", "", isBook = true) { title, author, _ ->
+        saveBook(null, title, author)
+    }
+
 @Composable
 internal fun booksPageContent(quotes: DayQuotes): QuotePageContent {
     var confirmDeleteBook by remember { mutableStateOf<QuoteBook?>(null) }
@@ -26,12 +33,8 @@ internal fun booksPageContent(quotes: DayQuotes): QuotePageContent {
         total = quotes.books.size,
         itemKeys = quotes.books.map { it.id },
         searchMatches = { query -> quotes.searchBooks(query).map { ThreadSearchMatch(it.title, "Book", it.id) } },
-        addAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook),
-        add = {
-            QuoteEditorRequest("Add a book", "", "", isBook = true) { title, author, _ ->
-                quotes.saveBook(null, title, author)
-            }
-        }
+        addAction = AddBookAction,
+        add = quotes::newBookRequest
     ) { edit ->
         bookItems(quotes, edit, delete = { confirmDeleteBook = it })
     }
