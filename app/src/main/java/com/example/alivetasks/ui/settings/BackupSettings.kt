@@ -29,7 +29,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
+internal fun LocalBackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val notifications = remember(context) { BackupNotifications(context) }
@@ -84,8 +84,8 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
             .padding(horizontal = 26.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        LibraryBack("← SETTINGS", back)
-        DayThreadHeading("Backup & restore")
+        LibraryBack("← BACKUP & RESTORE", back)
+        DayThreadHeading("Local backup")
         BodyCaption("Save an encrypted file using Android’s file picker. If your cloud drive isn’t listed, save the file locally and upload it from the drive app.")
         SettingsSection("App data") {
             SettingsItemRow("Create encrypted backup", ModernIcons.EncryptedBackup,

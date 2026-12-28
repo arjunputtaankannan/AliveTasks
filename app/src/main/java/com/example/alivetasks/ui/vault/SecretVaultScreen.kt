@@ -64,6 +64,9 @@ import androidx.lifecycle.withResumed
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.alivetasks.data.crypto.VaultContents
 import com.example.alivetasks.data.crypto.SecretVaultAccess
+import com.example.alivetasks.data.backup.CloudBackups
+import com.example.alivetasks.data.backup.DriveBackupFile
+import com.example.alivetasks.data.backup.DriveAuthorizationRequired
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 import com.example.alivetasks.data.crypto.SecretVaultStore
 import com.example.alivetasks.data.crypto.VaultExport
@@ -127,6 +130,11 @@ internal fun SecretVaultScreen(
     var copyFeedback by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var passwordOnReturn by remember { mutableStateOf<String?>(null) }
     var backupTarget by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
+    val cloudBackups = remember(appContext) { CloudBackups(appContext) }
+    var chooseBackupLocation by remember { mutableStateOf<Boolean?>(null) }
+    var cloudBackupPrompt by remember { mutableStateOf(false) }
+    var cloudBackupFiles by remember { mutableStateOf<List<DriveBackupFile>?>(null) }
+    var cloudRestoreFile by remember { mutableStateOf<DriveBackupFile?>(null) }
     var restorePreview by remember { mutableStateOf<VaultContents?>(null) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
@@ -199,6 +207,10 @@ internal fun SecretVaultScreen(
         exportPin = ""
         exportMessage = null
         backupTarget = null
+        chooseBackupLocation = null
+        cloudBackupPrompt = false
+        cloudBackupFiles = null
+        cloudRestoreFile = null
         restorePreview = null
         backupMessage = null
         copyFeedback?.cancel()
@@ -253,7 +265,7 @@ internal fun SecretVaultScreen(
         }
     }
 
-    fun <T> runVault(operation: () -> T, complete: (T) -> Unit) {
+    fun <T> runVault(operation: suspend () -> T, complete: (T) -> Unit) {
         busy = true
         error = null
         val attempt = generation
@@ -570,16 +582,8 @@ internal fun SecretVaultScreen(
                     }
                 }),
                 export = { chooseExport = true },
-                backup = {
-                    try {
-                        backupPicker.launch("Alive-Secrets-${System.currentTimeMillis()}.alivevault")
-                    } catch (_: ActivityNotFoundException) { backupMessage = "No document picker is available." }
-                },
-                restoreBackup = {
-                    try {
-                        restorePicker.launch(arrayOf("*/*"))
-                    } catch (_: ActivityNotFoundException) { backupMessage = "No document picker is available." }
-                },
+                backup = { chooseBackupLocation = false },
+                restoreBackup = { chooseBackupLocation = true },
                 openSite = { uri ->
                     val action = when (uri.scheme) {
                         "mailto" -> Intent.ACTION_SENDTO
@@ -790,6 +794,80 @@ internal fun SecretVaultScreen(
                     }) { Text("Export all") }
                 }
             )
+        }
+        chooseBackupLocation?.let { restoring ->
+            val drive = cloudBackups.store.settings()?.drive
+            ThreadAlertDialog(
+                onDismissRequest = { chooseBackupLocation = null },
+                title = { Text(if (restoring) "Restore Alive Secrets" else "Back up Alive Secrets") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (drive != null) {
+                            VaultOption(drive.label, icon = ModernIcons.EncryptedBackup) {
+                                chooseBackupLocation = null
+                                active()
+                                if (restoring) runVault({ cloudBackups.listSecrets() }) { cloudBackupFiles = it }
+                                else cloudBackupPrompt = true
+                            }
+                        } else BodyCaption("Connect Google Drive or OneDrive in AliveTasks Backup & restore to use cloud backup.")
+                        VaultOption("Local file", icon = ModernIcons.BackupImport) {
+                            chooseBackupLocation = null
+                            try {
+                                if (restoring) restorePicker.launch(arrayOf("*/*"))
+                                else backupPicker.launch("Alive-Secrets-${System.currentTimeMillis()}.alivevault")
+                            } catch (_: ActivityNotFoundException) { backupMessage = "No document picker is available." }
+                        }
+                    }
+                },
+                confirmButton = { HapticTextButton(onClick = { chooseBackupLocation = null }) { Text("Cancel") } }
+            )
+        }
+        cloudBackupFiles?.let { files ->
+            ThreadAlertDialog(
+                onDismissRequest = { cloudBackupFiles = null },
+                title = { Text("Choose an encrypted backup") },
+                text = {
+                    Column {
+                        if (files.isEmpty()) BodyCaption("No Alive Secrets backups found in this drive.")
+                        files.forEach { file ->
+                            VaultOption(taskDetailTimestamp(file.date.toEpochMilli(), LocalUse24HourTime.current),
+                                icon = ModernIcons.BackupImport) {
+                                cloudBackupFiles = null
+                                cloudRestoreFile = file
+                                cloudBackupPrompt = true
+                            }
+                        }
+                    }
+                },
+                confirmButton = { HapticTextButton(onClick = { cloudBackupFiles = null }) { Text("Cancel") } }
+            )
+        }
+        if (cloudBackupPrompt) {
+            val file = cloudRestoreFile
+            val dismiss = { cloudBackupPrompt = false; cloudRestoreFile = null }
+            VaultBackupDialog(file != null, activity = ::active, dismiss = dismiss) { passphrase ->
+                dismiss()
+                runVault({
+                    try {
+                        Result.success(if (file == null) {
+                            cloudBackups.backupSecrets(contents, passphrase)
+                            null
+                        } else cloudBackups.restoreSecrets(file, passphrase))
+                    } catch (failure: Exception) {
+                        if (failure is CancellationException) throw failure
+                        Result.failure(failure)
+                    }
+                }) { result ->
+                    when {
+                        result.exceptionOrNull() is DriveAuthorizationRequired ->
+                            backupMessage = "Reconnect the drive in AliveTasks Backup & restore."
+                        result.isFailure -> backupMessage = if (file == null) "Could not upload the encrypted backup."
+                            else "Could not restore the backup. Check the file and passphrase."
+                        file == null -> backupMessage = "Encrypted backup uploaded."
+                        else -> restorePreview = result.getOrNull()
+                    }
+                }
+            }
         }
         backupTarget?.let { (uri, restoring) ->
             key(uri, restoring) {

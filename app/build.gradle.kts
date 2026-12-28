@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.UUID
 
 plugins {
     alias(libs.plugins.android.application)
@@ -19,11 +20,20 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.alivetasks"
+        applicationId = "com.application.alivetasks"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+        // Public client ID only. Register the backup redirect URI under Mobile and desktop applications in Entra.
+        val microsoftBackupClientId = providers.gradleProperty("aliveMicrosoftBackupClientId").orNull.orEmpty().trim()
+        require(microsoftBackupClientId.isBlank() || runCatching {
+            UUID.fromString(microsoftBackupClientId)
+        }.isSuccess) { "aliveMicrosoftBackupClientId must be a Microsoft application UUID." }
+        buildConfigField("String", "MICROSOFT_BACKUP_CLIENT_ID", "\"$microsoftBackupClientId\"")
+        val backupRedirectScheme = "${applicationId}.backup"
+        manifestPlaceholders["appAuthRedirectScheme"] = backupRedirectScheme
+        buildConfigField("String", "MICROSOFT_BACKUP_REDIRECT_URI", "\"$backupRedirectScheme:/oauth2redirect\"")
     }
     if (releaseSigningPropertiesFile.isFile) {
         signingConfigs {
@@ -76,6 +86,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-auth:21.4.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    implementation("net.openid:appauth:0.11.1")
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
     implementation("androidx.emoji2:emoji2-emojipicker:1.5.0")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

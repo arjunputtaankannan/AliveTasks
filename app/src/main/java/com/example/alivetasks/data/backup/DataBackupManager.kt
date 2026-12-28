@@ -585,6 +585,11 @@ class DataBackupManager @Inject constructor(
             }
             output.toByteArray()
         }
+        restorePortableBackup(encrypted, passphrase)
+    }
+
+    suspend fun restorePortableBackup(encrypted: ByteArray, passphrase: String): String = withContext(Dispatchers.IO) {
+        require(encrypted.size <= MaxPortableBackupBytes)
         restoreBackupJson(VaultCryptoManager.decryptVaultPayload(encrypted, passphrase), portable = true)
     }
 
