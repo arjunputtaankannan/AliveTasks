@@ -6,6 +6,7 @@ import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.quotes.DayQuotes
 import com.example.alivetasks.ui.quotes.quoteSearchMatches
 import com.example.alivetasks.ui.quotes.bookSearchMatches
@@ -107,10 +108,9 @@ internal fun ThreadSearch(
             BodyCaption("Loading your notes…", Modifier.padding(top = 8.dp))
         }
         matches.isEmpty() -> {
-            Spacer(Modifier.height(8.dp))
-            Text("No matches for “$term”", color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
-            BodyCaption("Try a shorter search term.", Modifier.padding(vertical = 8.dp))
-            Command("Clear search") { onQueryChange("") }
+            CollectionEmptyContent("No matches for “$term”", Modifier.fillMaxWidth().heightIn(min = 180.dp),
+                actionLabel = "Clear search", actionIcon = ModernIcons.CircledClose,
+                detail = "Try a shorter or different search term.") { onQueryChange("") }
         }
         else -> matches.forEach { match ->
             when {

@@ -63,6 +63,8 @@ internal fun LazyListScope.HomeScreen(
     dailyRitualsEnabled: Boolean,
     dailyRitualLayout: String,
     habits: List<Habit>,
+    addRitual: () -> Unit,
+    openHabits: () -> Unit,
     drag: DayTaskDrag,
     railCompletions: Map<String, Float>,
     linkedNotes: (String) -> List<NoteWithRelatedNames>,
@@ -198,12 +200,15 @@ internal fun LazyListScope.HomeScreen(
             "Closed" -> habits.filter { selectedDay.toString() in plan.history(it) }
             else -> habits
         }
-        if (dailyRitualsEnabled && visibleHabits.isNotEmpty() && (filters.selection != "All" || isPast || !allComplete)) {
+        if (dailyRitualsEnabled && habits.isEmpty() && showTodaysEssential && filters.selection != "Closed") {
+            Spacer(Modifier.height(if (compactHome) 2.dp else 4.dp))
+            EmptyDailyRituals(history = openHabits, add = addRitual)
+        } else if (dailyRitualsEnabled && visibleHabits.isNotEmpty() && (filters.selection != "All" || isPast || !allComplete)) {
             Spacer(Modifier.height(if (compactHome) 2.dp else 4.dp))
             if (dailyRitualLayout == "List") {
-                RitualList(visibleHabits, selectedDay, plan, { visit("Habits") }, updateHabit, toggle)
+                RitualList(visibleHabits, selectedDay, plan, openHabits, updateHabit, toggle)
             } else {
-                RitualCards(visibleHabits, selectedDay, plan, { visit("Habits") }, updateHabit, toggle)
+                RitualCards(visibleHabits, selectedDay, plan, openHabits, updateHabit, toggle)
             }
         }
     }
@@ -384,7 +389,8 @@ internal fun LazyListScope.HomeScreen(
             selectedDay == today -> "No tasks planned today."
             else -> "No tasks planned for this date."
         }
-        CollectionEmptyState(message, if (isPast) "Move to today" else "Add task", viewportFraction = .4f) {
+        CollectionEmptyState(message, if (isPast) "Move to today" else "Add task", viewportFraction = .4f,
+            actionIcon = if (isPast) ModernIcons.RoundedCalendar else ModernIcons.RoundedTasks) {
             if (isPast) moveToToday() else visit("Create dated task/$selectedDay")
         }
     }
@@ -394,7 +400,9 @@ internal fun LazyListScope.HomeScreen(
             CollectionFilterSummary(filteredCount, filteredView.labels, clearAtEnd = true, clear = clearView)
         }
         if (filteredCount == 0) item {
-            CollectionEmptyState("No tasks match this view.", "Clear view", viewportFraction = .4f, action = clearView)
+            CollectionEmptyState("No tasks match these filters.", "Clear view", viewportFraction = .4f,
+                actionIcon = ModernIcons.CircledClose, detail = "Clear the view to see tasks for the selected dates.",
+                action = clearView)
         }
         if (!timelineMode) filteredView.sections.filter { it.entries.isNotEmpty() }.forEach { section ->
             if (collectionSectionExpanded("home", section, filters, collapseTaskGroupsByDefault)) {

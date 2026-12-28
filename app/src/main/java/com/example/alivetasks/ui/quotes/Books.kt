@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.library.CollectionEmptyState
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 internal val AddBookAction = FloatingQuickAddAction("book", "Add book", ModernIcons.RoundedBook)
@@ -93,7 +94,10 @@ private fun LazyListScope.bookItems(
     quotes: DayQuotes,
     edit: (QuoteEditorRequest) -> Unit, delete: (QuoteBook) -> Unit
 ) {
-    if (quotes.books.isEmpty()) item { BodyCaption("No books yet. Add one to get started.") }
+    if (quotes.books.isEmpty()) item {
+        CollectionEmptyState("No books yet.", "Add book", actionIcon = ModernIcons.RoundedBook,
+            detail = "Add a book to keep its quotes together.") { edit(quotes.newBookRequest()) }
+    }
     items(quotes.books, key = { it.id }) { book ->
         val editBook = {
             edit(QuoteEditorRequest("Edit book", book.title, book.author, isBook = true) { title, author, _ ->

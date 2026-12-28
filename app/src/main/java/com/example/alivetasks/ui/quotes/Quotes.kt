@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.library.CollectionEmptyState
 import com.example.alivetasks.ui.navigation.TutorialControl
 import com.example.alivetasks.ui.navigation.tutorialAnchor
 import com.example.alivetasks.ui.search.ThreadSearchMatch
@@ -54,7 +55,10 @@ internal fun DayQuotes.quoteSearchMatches(query: String): List<ThreadSearchMatch
 private fun LazyListScope.quoteItems(
     quotes: DayQuotes, all: List<ManagedQuote>, edit: (QuoteEditorRequest) -> Unit
 ) {
-    if (all.isEmpty()) item { BodyCaption("No quotes yet. Add one to get started.") }
+    if (all.isEmpty()) item {
+        CollectionEmptyState("No quotes yet.", "Add quote", actionIcon = ModernIcons.RoundedQuote,
+            detail = "Save a line you want to remember.") { edit(quotes.newQuoteRequest()) }
+    }
     itemsIndexed(all, key = { _, item -> item.key }) { index, item ->
         val editQuote: () -> Unit = {
 

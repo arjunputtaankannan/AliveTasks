@@ -828,7 +828,7 @@ internal fun SecretVaultScreen(
                 title = { Text("Choose an encrypted backup") },
                 text = {
                     Column {
-                        if (files.isEmpty()) BodyCaption("No Alive Secrets backups found in this drive.")
+                        if (files.isEmpty()) BodyCaption("This drive has no Alive Secrets backups to restore. Use Create encrypted backup to save one.")
                         files.forEach { file ->
                             VaultOption(taskDetailTimestamp(file.date.toEpochMilli(), LocalUse24HourTime.current),
                                 icon = ModernIcons.BackupImport) {

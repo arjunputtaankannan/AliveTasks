@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -235,7 +236,7 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
             title = { Text("Choose a cloud backup") },
             text = {
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    if (snapshots.isEmpty()) BodyCaption("No backups found in this account.")
+                    if (snapshots.isEmpty()) BodyCaption("This account has no backups to restore. Create an encrypted backup first.")
                     snapshots.forEach { snapshot ->
                         SettingsItemRow(backupDate(snapshot.date), ModernIcons.BackupImport,
                             modifier = Modifier.appHapticClickable {
@@ -246,7 +247,18 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { HapticTextButton(onClick = { files = null }) { Text("Close") } }
+            confirmButton = {
+                if (snapshots.isEmpty()) {
+                    HapticTextButton(onClick = { files = null; action = BackupAction.Backup }) {
+                        Icon(ModernIcons.EncryptedBackup, null, tint = Ink, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Create backup")
+                    }
+                } else HapticTextButton(onClick = { files = null }) { Text("Close") }
+            },
+            dismissButton = if (snapshots.isEmpty()) {
+                { HapticTextButton(onClick = { files = null }) { Text("Close") } }
+            } else null
         )
     }
     action?.let { selected ->

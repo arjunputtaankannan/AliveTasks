@@ -1,6 +1,7 @@
 package com.example.alivetasks.autofill
 
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.library.CollectionEmptyState
 
 import android.app.assist.AssistStructure
 import androidx.activity.compose.BackHandler
@@ -355,8 +356,12 @@ private fun ColumnScope.FillMapping(
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (matches.isEmpty()) item {
-                Text(if (records.isEmpty()) "Save an entry in Alive Secrets to use autofill."
-                    else "No matching entries. Try a different name or email.", color = Muted)
+                val hasEntries = records.isNotEmpty()
+                CollectionEmptyState(if (hasEntries) "No matching entries." else "No saved entries.",
+                    actionLabel = if (hasEntries) "Clear search" else null, viewportFraction = 1f,
+                    actionIcon = ModernIcons.CircledClose,
+                    detail = if (hasEntries) "Try a different name or email."
+                        else "Save an entry in Alive Secrets, then try autofill again.") { query = "" }
             }
             items(matches, key = { it.id }) { record ->
                 PickRow(record.kind.symbol, record.name, record.identityLabel()) {

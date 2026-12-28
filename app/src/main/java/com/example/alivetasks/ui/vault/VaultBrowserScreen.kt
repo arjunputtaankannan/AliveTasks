@@ -645,11 +645,23 @@ internal fun VaultBrowser(
                         LazyColumn(Modifier.fillMaxSize(), state = pageScroll,
                             contentPadding = PaddingValues(bottom = 88.dp)) {
                             if (pagePairs.isEmpty()) item {
-                                val filtered = options != ViewOptions() || pageGroup != null
+                                val groupHasPairs = data.pairs.any {
+                                    it.deletedAt == 0L && (pageGroup == null || it.groupId == pageGroup)
+                                }
                                 when {
-                                    bin -> CollectionEmptyState("Your recycle bin is empty.", viewportFraction = 1f)
-                                    filtered -> CollectionEmptyState("No pairs match this view.", "Clear view", 1f, ::clearView)
-                                    else -> CollectionEmptyState("No pairs yet.", "Add pair", 1f, ::newPair)
+                                    bin -> CollectionEmptyState("Recycle bin is empty.", "View pairs", 1f,
+                                        actionIcon = ModernIcons.RoundedPair, detail = "Deleted pairs will appear here.",
+                                        action = ::leave)
+                                    groupHasPairs -> CollectionEmptyState("No pairs match these filters.", "Clear view", 1f,
+                                        actionIcon = ModernIcons.CircledClose, detail = "Reset the view to see your saved pairs.",
+                                        action = ::clearView)
+                                    else -> CollectionEmptyState(
+                                        if (pageGroup == null) "No pairs yet." else "No pairs in this group yet.",
+                                        "Add pair", 1f, actionIcon = ModernIcons.RoundedPair,
+                                        detail = if (pageGroup == null) "Add a pair to save a password or another private detail."
+                                            else "Add a pair to start organizing this group.",
+                                        action = ::newPair
+                                    )
                                 }
                             }
                             pageBuckets.entries.forEachIndexed { sectionIndex, (label, values) ->

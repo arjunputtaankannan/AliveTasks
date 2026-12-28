@@ -91,7 +91,7 @@ internal fun TaskReminderDialog(
         title = { Text("Reminders", color = Ink, fontFamily = ManropeFamily) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (rules.isEmpty()) BodyCaption("No reminders")
+                if (rules.isEmpty()) BodyCaption("No reminders yet. Add one to get an alert for this item.")
                 rules.forEachIndexed { position, rule ->
                     if (position > 0) TasksDivider()
                     val schedule = rule.beforeStartMinutes?.let { "${offsetLabel(it)} before start" } ?: run {
@@ -129,7 +129,11 @@ internal fun TaskReminderDialog(
         dismissButton = { HapticTextButton(onClick = close) { Text("Close") } },
         confirmButton = {
             if (rules.size < MAX_REMINDER_RULES) {
-                HapticTextButton(onClick = { editing = rules.size }) { Text("Add reminder", color = Accent) }
+                HapticTextButton(onClick = { editing = rules.size }) {
+                    Icon(ModernIcons.RoundedPlus, null, tint = Accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add reminder", color = Accent)
+                }
             }
         }
     )

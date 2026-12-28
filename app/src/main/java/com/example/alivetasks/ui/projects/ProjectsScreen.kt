@@ -98,9 +98,30 @@ internal fun LazyListScope.ProjectsScreen(
         }
     }
     if (matches.isEmpty()) item {
-        CollectionEmptyState("No projects match this view.", if (filterLabels.isEmpty()) "Add project" else "Clear view") {
-            if (filterLabels.isEmpty()) visit("Create project")
-            else filters.applyView(CollectionFilter.defaultView(state.kind))
+        val filtered = selectedPriority != null || filters.date.isNotEmpty()
+        val showAll = !filtered && filters.selection in setOf("Done", "Archived")
+        val message = if (filtered) "No projects match these filters." else when (filters.selection) {
+            "Active" -> "No active projects."
+            "Done" -> "No completed projects."
+            "Archived" -> "No archived projects."
+            else -> "No projects yet."
+        }
+        val detail = when {
+            filtered -> "Clear the filters to see more projects."
+            filters.selection == "Done" -> "Completed projects will appear here."
+            filters.selection == "Archived" -> "Projects you archive will appear here."
+            else -> "Create a project to keep related tasks and notes together."
+        }
+        CollectionEmptyState(message, when {
+            filtered -> "Clear filters"
+            showAll -> "View all projects"
+            else -> "Add project"
+        }, actionIcon = if (filtered) ModernIcons.CircledClose else ModernIcons.RoundedFolder, detail = detail) {
+            when {
+                filtered -> filters.applyView(CollectionFilter(filters.selection))
+                showAll -> filters.selection = "All"
+                else -> visit("Create project")
+            }
         }
     }
 }

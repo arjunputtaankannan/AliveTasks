@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.TaskViewMenuOption
+import com.example.alivetasks.ui.library.CollectionEmptyContent
 import com.example.alivetasks.ui.navigation.LibraryBack
 import org.json.JSONArray
 import org.json.JSONObject
@@ -84,33 +85,38 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
         LibraryBack("← SETTINGS", onBack)
         DayThreadHeading("Project types")
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(),
-            state = listState,
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (types.isEmpty()) item { BodyCaption("Add a project type to reuse its milestones in new projects.") }
-            itemsIndexed(types) { index, type ->
-                DetailCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            LinkedDetailRow(type.name, ModernIcons.RoundedFolder,
-                                colorHex = type.colorHex) { editing = index }
+        if (types.isEmpty()) {
+            CollectionEmptyContent("No project types yet.", Modifier.weight(1f).fillMaxWidth(),
+                actionLabel = "Add project type", actionIcon = ModernIcons.RoundedPlus,
+                detail = "Create a type to reuse its milestones in new projects.") { editing = types.size }
+        } else {
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                itemsIndexed(types) { index, type ->
+                    DetailCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                LinkedDetailRow(type.name, ModernIcons.RoundedFolder,
+                                    colorHex = type.colorHex) { editing = index }
+                            }
+                            DetailOptionsMenu("Project type options", compact = true) { dismiss ->
+                                TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }
+                                TaskViewMenuOption("Delete", icon = ModernIcons.Trash) { dismiss(); deleting = index }
+                            }
                         }
-                        DetailOptionsMenu("Project type options", compact = true) { dismiss ->
-                            TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }
-                            TaskViewMenuOption("Delete", icon = ModernIcons.Trash) { dismiss(); deleting = index }
+                        if (type.milestones.isEmpty()) BodyCaption("No milestones")
+                        else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            type.milestones.forEach { name -> ProjectMilestoneLabel(name) }
                         }
-                    }
-                    if (type.milestones.isEmpty()) BodyCaption("No milestones")
-                    else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        type.milestones.forEach { name -> ProjectMilestoneLabel(name) }
                     }
                 }
             }
+            FActionButton("Add project type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
         }
-        FActionButton("Add project type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
     }
     deleting?.let { index ->
         ThreadAlertDialog(

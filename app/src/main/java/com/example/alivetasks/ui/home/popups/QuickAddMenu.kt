@@ -178,7 +178,8 @@ internal fun FloatingQuickAdd(
                                     .clipToBounds()
                             ) {
                                 if (searching) {
-                                    QuickSearchResults(term, matches, notesLoaded, resultsScroll, onCopySearchResult) { destination ->
+                                    QuickSearchResults(term, matches, notesLoaded, resultsScroll, onCopySearchResult,
+                                        clearSearch = { onQueryChange("") }) { destination ->
                                         keyboard?.hide()
                                         onSearchResult(destination)
                                     }
@@ -289,15 +290,22 @@ private fun BoxScope.QuickSearchResults(
     notesLoaded: Boolean,
     state: LazyListState,
     onCopy: ((String) -> Unit)?,
+    clearSearch: () -> Unit,
     onResult: (String) -> Unit
 ) {
     if (query.isBlank()) return
     if (matches.isEmpty()) {
-        Text(
-            if (notesLoaded) "No matches" else "Loading notes…",
-            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
-            color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp
-        )
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(if (notesLoaded) "No matches" else "Loading notes…", color = Ink,
+                    fontFamily = ManropeFamily, fontSize = 14.sp)
+                if (notesLoaded) BodyCaption("Try a different search term.")
+            }
+            if (notesLoaded) HapticIconButton(onClick = clearSearch) {
+                Icon(ModernIcons.CircledClose, "Clear search", tint = Muted, modifier = Modifier.size(18.dp))
+            }
+        }
         return
     }
 

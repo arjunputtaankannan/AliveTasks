@@ -32,6 +32,7 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.library.CollectionEmptyState
 
 internal enum class CaptureLink(val label: String, val plural: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     TASK("task", "tasks", ModernIcons.RoundedTasks),
@@ -137,6 +138,8 @@ internal fun CaptureLinkPicker(
         val term = query.trim()
         choices.filter { it.label.contains(term, true) || it.context?.contains(term, true) == true }
     }
+    val canCreate = creationViewModel != null && type != CaptureLink.BOOK && type != CaptureLink.GROUP
+    val create = addAction ?: if (canCreate) ("New ${type.label}" to { creating = true }) else null
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
         decorFitsSystemWindows = false)) {
         val view = LocalView.current
@@ -158,12 +161,8 @@ internal fun CaptureLinkPicker(
                 hint?.let { BodyCaption(it) }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)) {
-                    if (addAction != null) item {
-                        CaptureChoiceRow(addAction.first, null, false, type.icon, opensScreen = true, choose = addAction.second)
-                    }
-                    if (creationViewModel != null && type != CaptureLink.BOOK && type != CaptureLink.GROUP) item {
-                        CaptureChoiceRow("New ${type.label}", null, false, ModernIcons.RoundedPlus,
-                            opensScreen = true) { creating = true }
+                    if (choices.isNotEmpty() && create != null) item {
+                        CaptureChoiceRow(create.first, null, false, type.icon, opensScreen = true, choose = create.second)
                     }
                     if (clearLabel != null) item {
                         CaptureChoiceRow(clearLabel, null, selectedIds.isEmpty(), ModernIcons.CircledClose) { apply(emptySet()) }
@@ -179,7 +178,17 @@ internal fun CaptureLinkPicker(
                         }
                     }
                     if (results.isEmpty()) item {
-                        BodyCaption(if (choices.isEmpty() && emptyMessage != null) emptyMessage else "No matching ${type.plural}.")
+                        if (choices.isEmpty()) {
+                            CollectionEmptyState(emptyMessage ?: "No ${type.plural} available.",
+                                actionLabel = create?.first, actionIcon = type.icon,
+                                detail = if (create != null) "Create a ${type.label} to link it here."
+                                    else "There’s nothing available to link from this list.") { create?.second?.invoke() }
+                        } else {
+                            CollectionEmptyState("No matching ${type.plural}.", "Clear search",
+                                actionIcon = ModernIcons.CircledClose, detail = "Try a different name or clear the search.") {
+                                query = ""
+                            }
+                        }
                     }
                 }
                 if (multiple) {

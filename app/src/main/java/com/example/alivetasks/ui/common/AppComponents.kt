@@ -221,7 +221,7 @@ internal fun DayThreadHeading(value: String) = Text(
 )
 
 @Composable
-internal fun Command(label: String, primary: Boolean = false, action: () -> Unit) {
+internal fun Command(label: String, primary: Boolean = false, icon: ImageVector? = null, action: () -> Unit) {
     Surface(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius))
             .builtInGlassButtonFace(HomeControlRadius, emphasized = primary)
@@ -229,8 +229,11 @@ internal fun Command(label: String, primary: Boolean = false, action: () -> Unit
         color = glassAwareButtonContainerColor(if (primary) ActionFill else Tile),
         shape = RoundedCornerShape(HomeControlRadius)
     ) {
-        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (primary) ActionLabel else Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val tint = if (primary) ActionLabel else Ink
+            icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(16.dp)) }
+            Text(label, color = tint, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
     }
 }

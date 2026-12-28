@@ -18,6 +18,7 @@ import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.TaskViewMenuOption
+import com.example.alivetasks.ui.library.CollectionEmptyContent
 import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.ui.theme.TaskPriorityColors
 import com.example.alivetasks.widget.WidgetDataNotifier
@@ -58,28 +59,34 @@ internal fun NoteTypesPage(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
         LibraryBack("← SETTINGS", onBack)
         DayThreadHeading("Note types")
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            itemsIndexed(types) { index, type ->
-                DetailCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            LinkedDetailRow(type.name, ModernIcons.RoundedNote, colorHex = type.colorHex) {
-                                editing = index
+        if (types.isEmpty()) {
+            CollectionEmptyContent("No note types yet.", Modifier.weight(1f).fillMaxWidth(),
+                actionLabel = "Add note type", actionIcon = ModernIcons.RoundedPlus,
+                detail = "Create a type with a color to identify related notes.") { editing = types.size }
+        } else {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(types) { index, type ->
+                    DetailCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                LinkedDetailRow(type.name, ModernIcons.RoundedNote, colorHex = type.colorHex) {
+                                    editing = index
+                                }
                             }
-                        }
-                        DetailOptionsMenu("Note type options", compact = true) { dismiss ->
-                            TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }
-                            TaskViewMenuOption("Remove", icon = ModernIcons.Trash) {
-                                dismiss()
-                                save(types.filterIndexed { item, _ -> item != index })
+                            DetailOptionsMenu("Note type options", compact = true) { dismiss ->
+                                TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }
+                                TaskViewMenuOption("Remove", icon = ModernIcons.Trash) {
+                                    dismiss()
+                                    save(types.filterIndexed { item, _ -> item != index })
+                                }
                             }
                         }
                     }
                 }
             }
+            FActionButton("Add note type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
         }
-        FActionButton("Add note type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
     }
     editing?.let { index ->
         val original = types.getOrNull(index)

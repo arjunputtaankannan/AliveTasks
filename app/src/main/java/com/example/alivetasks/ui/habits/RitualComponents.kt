@@ -53,12 +53,22 @@ import kotlin.math.*
 @Composable
 private fun RitualSectionTitle(history: () -> Unit) {
     Row(
-        Modifier.tutorialAnchor(TutorialControl.RitualLink, history).clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
+        Modifier.heightIn(min = 44.dp).tutorialAnchor(TutorialControl.RitualLink, history)
+            .clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(onClick = history, onClickLabel = "Open Habits", role = Role.Button)
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
         Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+internal fun EmptyDailyRituals(history: () -> Unit, add: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RitualSectionTitle(history)
+        Command("Add ritual", icon = ModernIcons.RoundedRepeat, action = add)
     }
 }
 

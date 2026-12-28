@@ -98,9 +98,29 @@ internal fun LazyListScope.NotesScreen(
         }
     }
     if (matches.isEmpty()) item {
-        CollectionEmptyState("No notes match this view.", if (filterLabels.isEmpty()) "Add note" else "Clear view") {
-            if (filterLabels.isEmpty()) visit("Create note")
-            else filters.applyView(CollectionFilter.defaultView(state.kind))
+        val filtered = filters.project.isNotEmpty() || filters.date.isNotEmpty()
+        val showAll = !filtered && filters.selection in setOf("Favorites", "Archived")
+        val message = if (filtered) "No notes match these filters." else when (filters.selection) {
+            "Favorites" -> "No favorite notes."
+            "Archived" -> "No archived notes."
+            else -> "No notes yet."
+        }
+        val detail = when {
+            filtered -> "Clear the filters to see more notes."
+            filters.selection == "Favorites" -> "Star a note to find it here."
+            filters.selection == "Archived" -> "Notes you archive will appear here."
+            else -> "Add a note for an idea, checklist, or something you want to remember."
+        }
+        CollectionEmptyState(message, when {
+            filtered -> "Clear filters"
+            showAll -> "View all notes"
+            else -> "Add note"
+        }, actionIcon = if (filtered) ModernIcons.CircledClose else ModernIcons.RoundedNote, detail = detail) {
+            when {
+                filtered -> filters.applyView(CollectionFilter(filters.selection))
+                showAll -> filters.selection = "All"
+                else -> visit("Create note")
+            }
         }
     }
 }

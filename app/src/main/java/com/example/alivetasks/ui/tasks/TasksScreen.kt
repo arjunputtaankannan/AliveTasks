@@ -151,10 +151,26 @@ internal fun LazyListScope.TasksScreen(
             "Archived" -> "No archived tasks."
             else -> "No tasks yet."
         }
-        val canClear = filterLabels.isNotEmpty()
-        CollectionEmptyState(message, if (canClear) "Clear view" else "Add task") {
-            if (canClear) filters.applyView(CollectionFilter.defaultView(state.kind))
-            else visit("Create task")
+        val showAll = !hasFilters && filters.selection in setOf("Due", "Done", "Archived")
+        val detail = when {
+            hasFilters -> "Clear the filters to see more tasks."
+            filters.selection == "Done" -> "Tasks appear here after you complete them."
+            filters.selection == "Archived" -> "Tasks you archive will appear here."
+            filters.selection == "Due" -> "Overdue tasks will appear here."
+            filters.selection == "Inbox" -> "Tasks without a date appear in your Inbox."
+            else -> null
+        }
+        CollectionEmptyState(message, when {
+            hasFilters -> "Clear filters"
+            showAll -> "View all tasks"
+            else -> "Add task"
+        }, actionIcon = if (hasFilters) ModernIcons.CircledClose else ModernIcons.RoundedTasks, detail = detail) {
+            when {
+                hasFilters -> filters.applyView(CollectionFilter(filters.selection))
+                showAll -> filters.selection = "All"
+                filters.selection == "Today" -> visit("Create dated task/$today")
+                else -> visit("Create task")
+            }
         }
     }
 }

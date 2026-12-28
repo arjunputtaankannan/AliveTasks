@@ -178,8 +178,9 @@ internal fun ProjectDetailScreen(
             }
         }
         if (projectTasks.isEmpty()) item {
-            BodyCaption(if (archived) "No linked tasks." else "No tasks in this project yet.",
-                Modifier.padding(top = 16.dp))
+            CollectionEmptyContent("No tasks in this project yet.",
+                Modifier.fillMaxWidth().heightIn(min = 116.dp),
+                detail = if (archived) "Restore the project to add tasks." else "Use Add task below to start planning this project.")
         } else {
             item { Caption("TASKS", Modifier.padding(top = 16.dp, bottom = 8.dp)) }
             itemsIndexed(projectTasks, key = { _, entry -> "task-${entry.task.id}" }) { index, entry ->

@@ -915,7 +915,8 @@ internal fun AppHost(
                 if (isCollection) filters.selection = it else archivedHabits = it == "archived"
             }
             val viewSwipeHandle = remember { SwipePageHandle() }
-            val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded
+            val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded &&
+                (destination != ThreadDestination.HABITS || allHabits.isNotEmpty() || archivedHabits)
             val swipePage = when (destination) {
                 ThreadDestination.HOME -> selectedDay.toEpochDay()
                 ThreadDestination.HABITS -> habitWeekOffset
@@ -1054,13 +1055,30 @@ internal fun AppHost(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             LibraryTrigger(onClick = toggleLibrary)
-                            HabitWeekFilter(today, habitWeekOffset, allHabits, archivedHabits, plan) {
-                                habitWeekOffset = it
+                            if (allHabits.any { (it.archivedAt != null) == archivedHabits }) {
+                                HabitWeekFilter(today, habitWeekOffset, allHabits, archivedHabits, plan) {
+                                    habitWeekOffset = it
+                                }
                             }
                         }
                     }
                 @Composable
                 fun SwipeLibraryList(pageArchived: Boolean, activeView: Boolean) {
+                    if (destination == ThreadDestination.HABITS &&
+                        allHabits.none { (it.archivedAt != null) == pageArchived }) {
+                        Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 26.dp, top = 3.dp)) {
+                            DayThreadHeading("Habits")
+                            CollectionEmptyContent(
+                                message = if (pageArchived) "No archived habits." else "No habits yet.",
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                                actionLabel = if (pageArchived) null else "Add habit",
+                                actionIcon = ModernIcons.RoundedRepeat,
+                                detail = if (pageArchived) "Habits you archive will appear here."
+                                else "Add a habit to start tracking your daily rituals."
+                            ) { quickAdd(Capture.HABIT) }
+                        }
+                        return
+                    }
                     SwipePages(
                         swipePage, neighborPage, settlePage, Modifier.fillMaxSize(),
                         handle = viewSwipeHandle.takeIf { isCollection },
@@ -1155,6 +1173,12 @@ internal fun AppHost(
                                         dailyRitualsEnabled = dailyRitualsEnabled,
                                         dailyRitualLayout = dailyRitualLayout,
                                         habits = habits,
+                                        addRitual = { quickAdd(Capture.HABIT) },
+                                        openHabits = {
+                                            archivedHabits = false
+                                            habitWeekOffset = 0L
+                                            visit(ThreadDestination.HABITS.routeName)
+                                        },
                                         drag = pageDrag,
                                         railCompletions = railCompletions,
                                         linkedNotes = { taskNotes[it].orEmpty() },

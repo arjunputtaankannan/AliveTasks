@@ -69,7 +69,13 @@ internal fun NoteBlocks(
             } else if (!openNoteAddress(context, address)) linkProblem = NoteLinkProblem(block, invalid = false)
         }
     }
-    if (blocks.isEmpty()) BodyCaption("This note is empty.")
+    if (blocks.isEmpty()) {
+        BodyCaption(when {
+            onEdit != null -> "This note is empty. Use Edit note to add content."
+            detailed -> "This note is empty."
+            else -> "Add text or a checklist to see it here."
+        })
+    }
     Column(verticalArrangement = Arrangement.spacedBy(if (detailed) 14.dp else 8.dp)) {
         blocks.forEach { block ->
             val rich = noteRichText(block.text, Accent, hideLooseMarkers = reading.hasDamagedFormatting) { openLink(it) }

@@ -33,6 +33,7 @@ internal fun HabitHistoryScreen(
     var selectedDate by rememberSaveable(initialHabitId) { mutableStateOf(today.toString()) }
     val monday = today.habitWeekStart().plusWeeks(weekOffset)
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
+    if (visible.isEmpty()) return
 
     DayThreadHeading("Habits")
     val sunday = monday.plusDays(6)
@@ -91,9 +92,6 @@ internal fun HabitHistoryScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-    }
-    if (visible.isEmpty()) {
-        BodyCaption(if (archivedView) "No archived habits." else "No habits yet. Tap Add habit to start.")
     }
     habits.find { it.id == selectedHabitId }?.let { habit ->
         RitualDetailSheet(habit, LocalDate.parse(selectedDate), plan, update,
