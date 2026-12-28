@@ -2,7 +2,7 @@ package com.example.alivetasks.ui.quotes
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.navigation.TutorialControl
+import com.example.alivetasks.ui.navigation.tutorialAnchor
 import com.example.alivetasks.ui.search.ThreadSearchMatch
 
 internal fun quotesPageContent(quotes: DayQuotes): QuotePageContent {
@@ -50,7 +52,7 @@ private fun LazyListScope.quoteItems(
     quotes: DayQuotes, all: List<ManagedQuote>, edit: (QuoteEditorRequest) -> Unit
 ) {
     if (all.isEmpty()) item { BodyCaption("No quotes yet. Add one to get started.") }
-    items(all, key = { it.key }) { item ->
+    itemsIndexed(all, key = { _, item -> item.key }) { index, item ->
         val editQuote: () -> Unit = {
 
             val bookId = item.bookId
@@ -79,7 +81,8 @@ private fun LazyListScope.quoteItems(
                 if (bookId != null && lineId != null) quotes.removeLine(bookId, lineId) else quotes.remove(item.quote.id)
             }
         ) {
-            DailyQuoteText(item.quote, Modifier.fillMaxWidth()
+            val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.QuoteItem, editQuote) else Modifier
+            DailyQuoteText(item.quote, tutorial.fillMaxWidth()
                 .appHapticClickable(onClickLabel = "Edit quote", onClick = editQuote))
         }
     }

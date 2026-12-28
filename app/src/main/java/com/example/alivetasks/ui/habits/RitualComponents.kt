@@ -53,7 +53,7 @@ import kotlin.math.*
 @Composable
 private fun RitualSectionTitle(history: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(HomeControlRadius))
+        Modifier.tutorialAnchor(TutorialControl.RitualLink, history).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(onClick = history, role = Role.Button).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -121,7 +121,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
     Spacer(Modifier.height(if (LocalCompactHome.current) 4.dp else 8.dp))
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(ritualScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        checkIns.order(habits, today, plan).forEach { habit -> key(habit.id) {
+        checkIns.order(habits, today, plan).forEachIndexed { index, habit -> key(habit.id) {
             val dates = plan.history(habit)
             val checked = today.toString() in dates
             val editable = today <= LocalDate.now()
@@ -130,7 +130,9 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val cardSize = if (compact) Modifier.width(106.dp).heightIn(min = 98.dp)
                 else Modifier.width(120.dp).heightIn(min = 116.dp)
             val cardRadius = if (glass) 17.dp else 9.dp
-            Column(cardSize.dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
+            val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.RitualItem) { selectedId = habit.id }
+                else Modifier
+            Column(tutorial.then(cardSize).dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
                 .clip(RoundedCornerShape(cardRadius))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); checkIns.toggle(habit, today, checked, toggle) } }).padding(if (compact) 6.dp else 8.dp),
@@ -193,8 +195,10 @@ internal fun RitualList(
                 val latestCheck = if (checked) day else day.minusDays(1)
                 val streak = generateSequence(latestCheck) { it.minusDays(1) }
                     .takeWhile { it.toString() in dates }.count()
+                val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.RitualItem) { selectedId = habit.id }
+                    else Modifier
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = if (LocalCompactHome.current) 52.dp else 64.dp)
+                    tutorial.fillMaxWidth().heightIn(min = if (LocalCompactHome.current) 52.dp else 64.dp)
                         .clip(RoundedCornerShape(HomeControlRadius))
                         .appHapticClickable(role = Role.Button, onClickLabel = "Open ritual details") { selectedId = habit.id }
                         .padding(vertical = if (LocalCompactHome.current) 2.dp else 8.dp),
@@ -436,6 +440,13 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
             .padding(top = if (monthly) 0.dp else 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (LocalRitualTutorial.current) {
+                DetailCard {
+                    Caption(if (monthly) "MONTH VIEW" else "WEEK VIEW")
+                    BodyCaption(if (monthly) "Swipe left or right on the calendar to change months. Swipe up or down on it to change years."
+                        else "Swipe up over the habit name or streaks to expand to a month. Swipe left or right on the calendar to change weeks.")
+                }
+            }
             SwipePages(monthly,
                 neighbor = { step -> if (step > 0 && !monthly) true else if (step < 0 && monthly) false else null },
                 onPage = { monthly = it }, modifier = Modifier.fillMaxWidth(),

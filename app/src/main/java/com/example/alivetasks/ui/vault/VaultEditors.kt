@@ -159,6 +159,9 @@ internal fun SecretGroupSheet(
                 TrayInput(group.name, { group = group.copy(name = it) }, "Group name", "Enter a group name",
                     !busy, Modifier.focusRequester(titleFocus), isTitle = true)
             }
+            if (!existing && LocalSecretsQuickAddTutorial.current) {
+                BodyCaption("Tap the icon beside the name to choose a symbol. Set an optional color from the bottom toolbar. Pick this group from the pair editor to organize your pairs.")
+            }
             if (attempted && problem != null) Text(problem, color = RailRed)
             if (attempted && error != null) Text(error, color = RailRed)
         }
@@ -430,7 +433,11 @@ internal fun ColumnScope.PairEditor(
             IconChoices()
             GroupChoice()
         }
-        if (!quickAdd) BodyCaption("Long press a field and drag to reorder. The first two filled fields appear on the card.")
+        if (quickAdd && LocalSecretsQuickAddTutorial.current) {
+            BodyCaption("Use the toolbar + to add another field, or the group icon to pick or create a group. Hold and drag a field to reorder it. The first two filled fields appear on the card.")
+        } else if (!quickAdd) {
+            BodyCaption("Long press a field and drag to reorder. The first two filled fields appear on the card.")
+        }
         val latest by rememberUpdatedState(pair)
         pair.fields.forEachIndexed { index, field ->
             key(field.editorId) {

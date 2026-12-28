@@ -12,6 +12,8 @@ import com.example.alivetasks.ui.library.CollectionFilter
 import com.example.alivetasks.ui.library.CollectionFilterSummary
 import com.example.alivetasks.ui.library.CollectionEmptyState
 import com.example.alivetasks.ui.library.collectionSectionExpanded
+import com.example.alivetasks.ui.navigation.TutorialControl
+import com.example.alivetasks.ui.navigation.tutorialAnchor
 import com.example.alivetasks.util.parseLocalDateOrNull
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
@@ -92,6 +94,9 @@ internal fun LazyListScope.HomeScreen(
     val waiting = dayContent.waiting
     val selectedEssential = dayContent.essentialId
     val showTodaysEssential = today in selectedDay..(selectedDayEnd ?: selectedDay)
+    val firstReorderableId = threadEntries.firstOrNull {
+        it.task.status != "Done" && (!showTodaysEssential || it.task.id != selectedEssential)
+    }?.task?.id
     when (taskFeed) {
         TaskFeedState.Loading -> {
             item {
@@ -343,7 +348,9 @@ internal fun LazyListScope.HomeScreen(
         }
     }
     val renderThreadEntry: @Composable (TaskWithRelatedNames, Task?, Modifier) -> Unit = { entry, nextTask, itemModifier ->
-        Box(itemModifier.then(dayViewMotion)) {
+        val tutorial = if (!isPast && filteredView == null && entry.task.id == firstReorderableId)
+            Modifier.tutorialAnchor(TutorialControl.HomeTask) else Modifier
+        Box(itemModifier.then(dayViewMotion).then(tutorial)) {
             if (entry.task.status == "Done") {
                 val task = entry.task
                 val use24HourTime = LocalUse24HourTime.current

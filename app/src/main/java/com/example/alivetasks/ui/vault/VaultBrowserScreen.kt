@@ -415,6 +415,15 @@ internal fun VaultBrowser(
                     description = "Adds a Library entry and vault shortcuts to Home Quick Add.") {
                     prefs.edit().putBoolean(ShowVaultInLibrary, it).apply()
                 }
+                SettingsItemRow(
+                    label = "Triple-tap Library",
+                    icon = ModernIcons.LockOpen,
+                    description = if (library) {
+                        "If you hide Alive Secrets from Library, tap the Library button three times quickly to open it."
+                    } else {
+                        "Alive Secrets is hidden. Tap the Library button three times quickly, then unlock as usual."
+                    }
+                )
                 VaultSwitch("Include secrets in Home search", showInHomeSearch, ModernIcons.Search,
                     description = "Find and copy from saved pairs in Home search after unlocking.") {
                     prefs.edit().putBoolean(ShowSecretsInHomeSearch, it).apply()
@@ -533,12 +542,13 @@ internal fun VaultBrowser(
                         }
                     }
                 }
-                Box {
-                    VaultIconAction(ModernIcons.RoundedSettings, "Alive Secrets settings", enabled = !busy) {
-                        menu = null
-                        settingsOpen = true
-                    }
-
+                val openSettings = {
+                    menu = null
+                    settingsOpen = true
+                }
+                val settingsAnchor = if (busy) Modifier else Modifier.tutorialAnchor(TutorialControl.SecretsSettings, openSettings)
+                Box(settingsAnchor) {
+                    VaultIconAction(ModernIcons.RoundedSettings, "Alive Secrets settings", enabled = !busy, onClick = openSettings)
                 }
             }
         }

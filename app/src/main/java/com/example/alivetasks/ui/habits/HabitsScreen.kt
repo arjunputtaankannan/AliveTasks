@@ -56,11 +56,14 @@ internal fun HabitHistoryScreen(
         }
     }
     Spacer(Modifier.height(8.dp))
-    visible.forEach { habit ->
+    visible.forEachIndexed { index, habit ->
         val dates = plan.history(habit)
+        val openHabit = { selectedHabitId = habit.id; selectedDate = today.toString() }
+        val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.HabitItem, openHabit) else Modifier
         ThreadGlassPanel(14.dp) {
             Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).appHapticClickable { selectedHabitId = habit.id; selectedDate = today.toString() }, verticalAlignment = Alignment.CenterVertically) {
+                Row(tutorial.fillMaxWidth().heightIn(min = 42.dp).appHapticClickable(onClick = openHabit),
+                    verticalAlignment = Alignment.CenterVertically) {
                     HabitGlyph(habit.name, habit.emoji, Accent)
                     Spacer(Modifier.width(8.dp))
                     Text(habit.name, Modifier.weight(1f),

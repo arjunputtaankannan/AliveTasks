@@ -603,6 +603,7 @@ internal fun AppHost(
                 routes = target
             },
             habitsEnabled = dailyRitualsEnabled,
+            showSecretsInLibrary = showVaultInLibrary,
             ordinaryLaunch = ordinaryTutorialLaunch,
             replayRequested = replayTutorial,
             consumeReplay = { replayTutorial = false },

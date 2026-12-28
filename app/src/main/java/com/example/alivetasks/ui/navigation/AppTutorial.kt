@@ -34,36 +34,72 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 
-internal enum class TutorialControl { Library, Date, QuickAdd, Filters, Views, HabitWeek, Theme }
+internal enum class TutorialControl {
+    Library, Date, QuickAdd, Filters, Views, HomeTask, RitualLink, RitualItem, HabitWeek, HabitItem,
+    QuoteItem, Theme, SecretsSettings
+}
+
+internal val LocalRitualTutorial = compositionLocalOf { false }
+internal val LocalSecretsQuickAddTutorial = compositionLocalOf { false }
 
 private data class TutorialStep(
     val id: String, val page: ThreadDestination, val control: TutorialControl,
-    val title: String, val instruction: String
+    val title: String, val instruction: String, val requiresHabits: Boolean = false
 )
 
 private val publicSteps = listOf(
     TutorialStep("library", ThreadDestination.HOME, TutorialControl.Library,
         "Find your pages", "Tap Library to open the drawer. Tap outside it to return to Home."),
     TutorialStep("dates", ThreadDestination.HOME, TutorialControl.Date,
-        "Plan a day or a range", "Tap the date. Pick one day or tap two dates to see the tasks in that range."),
+        "Plan a day or a range", "Tap the date to pick one day or a range. Swipe left or right on Home to move between days."),
     TutorialStep("quick-add", ThreadDestination.HOME, TutorialControl.QuickAdd,
         "Add or search from Home", "Tap + to see what you can add. The search field here searches across the app."),
+    TutorialStep("home-reorder", ThreadDestination.HOME, TutorialControl.HomeTask,
+        "Reorder your day", "In the default Home list, touch and hold an open task, then drag it up or down. Today’s Essential stays pinned at the top."),
+    TutorialStep("home-ritual-history", ThreadDestination.HOME, TutorialControl.RitualItem,
+        "Open a ritual’s history", "Touch and hold a Daily Ritual card to open its history tray. If you use the list layout, tap the ritual name.", requiresHabits = true),
+    TutorialStep("home-ritual-link", ThreadDestination.HOME, TutorialControl.RitualLink,
+        "Jump to Habits", "Tap the Daily Rituals heading on Home to open the Habits page and see your rituals together.", requiresHabits = true),
     TutorialStep("tasks", ThreadDestination.TASKS, TutorialControl.Views,
-        "Switch task views", "Tap a tab or swipe across the list. Use Today for today’s tasks or Inbox for unscheduled tasks."),
+        "Switch task views", "Swipe across the list or tap a bottom tab. Tap the collapsed tab to expand it while you’re scrolled down."),
+    TutorialStep("task-filters", ThreadDestination.TASKS, TutorialControl.Filters,
+        "Save a task view", "Use Sort & filter to try a view. Save it with a name if you want to load it again. The date picker is separate."),
     TutorialStep("projects", ThreadDestination.PROJECTS, TutorialControl.Filters,
-        "Organize your projects", "Open Sort & filter to change the view or save it. Tap a project to see its tasks and milestones."),
+        "Organize your projects", "Open Sort & filter to change or save your view. Touch and hold a project to select it, then tap more projects to act on them together."),
     TutorialStep("notes", ThreadDestination.NOTES, TutorialControl.QuickAdd,
-        "Capture a note", "Tap + and choose Add note. In the editor you can choose a note type, pick a color, or link a project."),
+        "Link a note to your work", "In Add note, you can choose a type and color or link a project and tasks. A note can link to tasks from different projects."),
+    TutorialStep("note-filters", ThreadDestination.NOTES, TutorialControl.Filters,
+        "Find notes on this page", "Use Sort & filter to narrow the list. Save a view to return to the same filters later."),
     TutorialStep("habits", ThreadDestination.HABITS, TutorialControl.HabitWeek,
-        "Review a habit week", "Tap the week to jump to another week, or swipe across the page to move one week at a time."),
+        "Jump to a different week", "Swipe across Habits to move one week at a time. Tap the week label to jump farther. In the picker, a dot marks a week with activity."),
+    TutorialStep("habit-history", ThreadDestination.HABITS, TutorialControl.HabitItem,
+        "Explore a habit’s calendar", "Tap a habit name to open its weekly tray. Swipe up above the calendar to expand to a month. Swipe sideways on the calendar to change months, or up and down on the calendar to change years."),
     TutorialStep("quotes", ThreadDestination.QUOTES, TutorialControl.Views,
-        "Browse quotes and books", "Use the bottom tabs to switch between Quotes and Books. The + menu follows the tab you’re on."),
+        "Find your quote collection", "Open Quotes from Library to browse the collection that supplies the daily quote on Home. Switch between Quotes and Books using the bottom tabs."),
+    TutorialStep("quote-edit", ThreadDestination.QUOTES, TutorialControl.QuoteItem,
+        "Edit a quote or connect it to a book", "Tap a quote to edit it or choose its book. The three-dot menu also lets you delete it."),
+    TutorialStep("quote-add", ThreadDestination.QUOTES, TutorialControl.QuickAdd,
+        "Add and search in the current tab", "Use + on Quotes to add a quote, or on Books to add a book. Search from + looks in the tab you’re viewing."),
     TutorialStep("settings", ThreadDestination.SETTINGS, TutorialControl.Theme,
         "Make the app yours", "Choose a theme in Appearance. Scroll down to set your launch page or manage project and note templates.")
 )
 
+private const val SecretsAccessStepId = "secrets-access"
 private val secretsStep = TutorialStep("secrets", ThreadDestination.SECRET_VAULT, TutorialControl.QuickAdd,
-    "Organize Alive Secrets", "Tap + to see the options for a new pair or group. Search here stays within Alive Secrets.")
+    "Add a pair or a secret group", "Tap + and choose New pair to save fields such as a login, link, or contact. Choose New secret group to organize related pairs. Search here looks in the current Secrets view.")
+private val secretsSettingsStep = TutorialStep("secrets-settings", ThreadDestination.SECRET_VAULT, TutorialControl.SecretsSettings,
+    "Control where Secrets appears", "Open Alive Secrets settings to manage groups and choose whether Secrets appears in Library and Home search. When you hide it from Library, tap Library three times quickly to open it again.")
+
+private fun tutorialSeenKey(page: ThreadDestination) =
+    if (page == ThreadDestination.SECRET_VAULT) "seen_SECRET_VAULT_quick_add" else "seen_${page.name}"
+
+private val ThreadDestination.tutorialLabel: String
+    get() = when (this) {
+        ThreadDestination.HOME -> "HOME"
+        ThreadDestination.TASKS -> "TASKS"
+        ThreadDestination.SECRET_VAULT -> "ALIVE SECRETS"
+        else -> routeName.uppercase()
+    }
 
 private data class TutorialTarget(val owner: Any, val bounds: Rect, val tryAction: (() -> Unit)?)
 private val LocalTutorialBounds = compositionLocalOf<MutableMap<TutorialControl, TutorialTarget>?> { null }
@@ -91,6 +127,7 @@ internal fun AppTutorialHost(
     routes: ThreadRouteStack,
     changeRoutes: (ThreadRouteStack) -> Unit,
     habitsEnabled: Boolean,
+    showSecretsInLibrary: Boolean,
     ordinaryLaunch: Boolean,
     canStart: Boolean,
     replayRequested: Boolean,
@@ -104,30 +141,40 @@ internal fun AppTutorialHost(
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }
             .getOrNull()?.let { it.firstInstallTime == it.lastUpdateTime } == true
     }
-    val steps = remember(habitsEnabled) { publicSteps.filter { habitsEnabled || it.page != ThreadDestination.HABITS } }
+    val steps = remember(habitsEnabled) {
+        publicSteps.filter { habitsEnabled || (it.page != ThreadDestination.HABITS && !it.requiresHabits) }
+    }
+    val secretsAccessStep = TutorialStep(SecretsAccessStepId, ThreadDestination.HOME, TutorialControl.Library,
+        "Open Alive Secrets",
+        if (showSecretsInLibrary) "Open Library and choose Alive Secrets. If you hide Secrets in its settings, tap Library three times quickly to open it again."
+        else "Alive Secrets is hidden from Library. Tap the Library button three times quickly to open it, then unlock as usual.")
+    val secretsSteps = listOf(secretsStep, secretsSettingsStep)
+    val pageSteps = steps + secretsSteps
     val destination = routes.current.destination
     val page = if (destination == ThreadDestination.BOOKS) ThreadDestination.QUOTES else destination
     val anchors = remember(routes.encoded) { mutableStateMapOf<TutorialControl, TutorialTarget>() }
     var activeId by rememberSaveable { mutableStateOf<String?>(null) }
     var practicing by rememberSaveable { mutableStateOf(false) }
     var returnRoutes by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+    var replaying by rememberSaveable { mutableStateOf(false) }
     var startupHandled by rememberSaveable { mutableStateOf(false) }
     var suppressPage by rememberSaveable { mutableStateOf<String?>(null) }
     val startup = returnRoutes != null
-    val active = (steps + secretsStep).firstOrNull { it.id == activeId }
+    val replaySteps = steps + secretsAccessStep + secretsSteps
+    val active = (if (replaying) replaySteps else pageSteps).firstOrNull { it.id == activeId }
     val canGuideSecrets = page != ThreadDestination.SECRET_VAULT || anchors.containsKey(TutorialControl.QuickAdd)
 
     fun goTo(step: TutorialStep) {
         activeId = step.id
         practicing = false
-        if (page == step.page) {
+        if (destination == step.page && routes.current.argument == null) {
             changeRoutes(routes)
             return
         }
         changeRoutes(if (step.page == ThreadDestination.HOME) ThreadRouteStack.home()
             else ThreadRouteStack.of(ThreadRoute.of(ThreadDestination.HOME), ThreadRoute.of(step.page)))
     }
-    fun markSeen(page: ThreadDestination) { prefs.edit().putBoolean("seen_${page.name}", true).apply() }
+    fun markSeen(page: ThreadDestination) { prefs.edit().putBoolean(tutorialSeenKey(page), true).apply() }
     fun finish(skip: Boolean) {
         if (startup) {
             if (!skip) active?.let { markSeen(it.page) }
@@ -141,9 +188,18 @@ internal fun AppTutorialHost(
         activeId = null
         practicing = false
         returnRoutes = null
+        replaying = false
     }
 
-    LaunchedEffect(page, activeId, canStart, canGuideSecrets, ordinaryLaunch, habitsEnabled, replayRequested) {
+    LaunchedEffect(page, activeId, canStart, canGuideSecrets, ordinaryLaunch, habitsEnabled, replayRequested, replaying, practicing) {
+        if (replaying && practicing && active?.id == secretsAccessStep.id && page == ThreadDestination.SECRET_VAULT) {
+            goTo(secretsStep)
+            return@LaunchedEffect
+        }
+        if (replaying && active?.page == ThreadDestination.SECRET_VAULT && page == ThreadDestination.HOME) {
+            goTo(secretsAccessStep)
+            return@LaunchedEffect
+        }
         if (!canStart || !canGuideSecrets) return@LaunchedEffect
         if (activeId != null && active == null) {
             finish(skip = true)
@@ -154,6 +210,7 @@ internal fun AppTutorialHost(
             consumeReplay()
             startupHandled = true
             suppressPage = null
+            replaying = true
             returnRoutes = ArrayList(routes.entries.map { it.encoded })
             goTo(steps.first())
             return@LaunchedEffect
@@ -170,29 +227,44 @@ internal fun AppTutorialHost(
                 return@LaunchedEffect
             }
         }
-        if (page == null || prefs.getBoolean("seen_${page.name}", false)) return@LaunchedEffect
+        if (page == null || prefs.getBoolean(tutorialSeenKey(page), false)) return@LaunchedEffect
         val first = if (page == ThreadDestination.SECRET_VAULT) secretsStep else steps.firstOrNull { it.page == page }
         activeId = first?.id
     }
 
-    val visible = active != null && (practicing || page == active.page) && canGuideSecrets
-    val modal = visible && !practicing
-    val awaitingPageGuide = page != null && !prefs.getBoolean("seen_${page.name}", false) &&
+    // Both Habits lessons need the real Habits header, even when there are no rows to highlight.
+    val pageReady = page == active?.page && canStart &&
+        (page != ThreadDestination.HABITS || anchors.containsKey(TutorialControl.HabitWeek))
+    val waitingForUnlock = replaying && active?.page == ThreadDestination.SECRET_VAULT &&
+        page == ThreadDestination.SECRET_VAULT && !canGuideSecrets && !practicing
+    val visible = active != null && ((practicing || pageReady) && canGuideSecrets || waitingForUnlock)
+    val modal = visible && !practicing && !waitingForUnlock
+    val awaitingPageGuide = page != null && !prefs.getBoolean(tutorialSeenKey(page), false) &&
         (page == ThreadDestination.SECRET_VAULT || steps.any { it.page == page })
-    CompositionLocalProvider(LocalTutorialBounds provides anchors.takeIf { active != null || awaitingPageGuide }) {
+    val practicingRitual = practicing &&
+        (active?.control == TutorialControl.HabitItem || active?.control == TutorialControl.RitualItem)
+    CompositionLocalProvider(
+        LocalTutorialBounds provides anchors.takeIf { active != null || awaitingPageGuide },
+        LocalRitualTutorial provides practicingRitual,
+        LocalSecretsQuickAddTutorial provides (practicing && active == secretsStep && page == ThreadDestination.SECRET_VAULT)
+    ) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize().then(if (modal) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
             if (visible && active != null) {
-                val sequence = if (startup) steps else (steps + secretsStep).filter { it.page == active.page }
+                val sequence = when {
+                    replaying -> replaySteps
+                    startup -> steps
+                    else -> pageSteps.filter { it.page == active.page }
+                }
                 val index = sequence.indexOf(active)
                 val target = anchors[active.control]
                 BackHandler(enabled = modal) { finish(skip = true) }
                 TutorialOverlay(
                     step = active, bounds = target?.bounds,
-                    index = index, total = sequence.size, practicing = practicing,
+                    index = index, total = sequence.size, practicing = practicing, waitingForUnlock = waitingForUnlock,
                     practice = {
                         practicing = true
-                        target?.tryAction?.invoke()
+                        if (active.id != secretsAccessStep.id || showSecretsInLibrary) target?.tryAction?.invoke()
                     },
                     returnToGuide = {
                         goTo(active)
@@ -216,18 +288,22 @@ internal fun AppTutorialHost(
 @Composable
 private fun BoxScope.TutorialOverlay(
     step: TutorialStep, bounds: Rect?, index: Int, total: Int, practicing: Boolean,
+    waitingForUnlock: Boolean,
     practice: () -> Unit, returnToGuide: () -> Unit, previous: () -> Unit, next: () -> Unit, skip: () -> Unit
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     var pageHeight by remember { mutableIntStateOf(0) }
     val currentPractice by rememberUpdatedState(practice)
-    val placeAtTop = if (bounds != null) bounds.center.y - origin.y > pageHeight / 2f
-        else step.control == TutorialControl.Views || step.control == TutorialControl.QuickAdd
+    val placeAtTop = when {
+        waitingForUnlock -> true
+        bounds != null -> bounds.center.y - origin.y > pageHeight / 2f
+        else -> step.control == TutorialControl.Views || step.control == TutorialControl.QuickAdd
+    }
     Box(Modifier.matchParentSize().onGloballyPositioned {
         origin = it.positionInWindow()
         pageHeight = it.size.height
     }) {
-        if (!practicing) {
+        if (!practicing && !waitingForUnlock) {
             Canvas(Modifier.matchParentSize().pointerInput(bounds, origin) {
                 detectTapGestures { point ->
                     val hole = bounds?.translate(-origin.x, -origin.y)?.inflate(5.dp.toPx())
@@ -255,15 +331,26 @@ private fun BoxScope.TutorialOverlay(
                 .semantics { paneTitle = "Tutorial" },
             shape = RoundedCornerShape(18.dp), color = Paper, tonalElevation = 4.dp, shadowElevation = 8.dp
         ) {
-            if (practicing) {
+            if (waitingForUnlock) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Caption(step.title, Modifier.weight(1f))
-                    HapticTextButton(onClick = returnToGuide) { Text("Back to guide", color = Ink) }
-                    HapticTextButton(onClick = next) { Text(if (index + 1 == total) "Done" else "Next", color = Ink) }
+                    Caption("Unlock Alive Secrets to continue", Modifier.weight(1f))
+                    HapticTextButton(onClick = skip) { Text("Skip Secrets", color = Ink) }
+                }
+            } else if (practicing) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Caption(step.title, Modifier.weight(1f))
+                        HapticTextButton(onClick = returnToGuide) { Text("Back to guide", color = Ink) }
+                        HapticTextButton(onClick = next) { Text(if (index + 1 == total) "Done" else "Next", color = Ink) }
+                    }
+                    if (step.control == TutorialControl.HomeTask || step.id == SecretsAccessStepId) {
+                        BodyCaption(step.instruction, Modifier.padding(bottom = 8.dp))
+                    }
                 }
             } else {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Caption(if (total > 1) "GUIDED TOUR · ${index + 1} OF $total" else "QUICK TOUR")
+                    Caption(if (total > 1) "${step.page.tutorialLabel} · ${index + 1} OF $total"
+                        else "${step.page.tutorialLabel} · QUICK TOUR")
                     Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp)
                     BodyCaption(step.instruction)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
