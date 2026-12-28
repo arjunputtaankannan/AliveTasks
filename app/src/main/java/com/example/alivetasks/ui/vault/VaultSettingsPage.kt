@@ -40,19 +40,6 @@ internal fun VaultSettingsPage(
 }
 
 @Composable
-internal fun VaultSettingsSection(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Caption(title, Modifier.padding(horizontal = 12.dp))
-        ThreadGlassPanel(16.dp, Modifier.fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
-        }
-    }
-}
-
-@Composable
 internal fun VaultManageGroupsPage(
     groups: List<SecretGroup>, busy: Boolean, error: String?, activity: () -> Unit,
     back: () -> Unit, newGroup: () -> Unit, edit: (SecretGroup) -> Unit, delete: (SecretGroup) -> Unit,

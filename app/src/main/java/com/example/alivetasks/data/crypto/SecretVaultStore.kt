@@ -16,7 +16,8 @@ internal enum class SecretKind(val label: String) {
 }
 
 internal const val NO_GROUP_COLOR = -1
-internal data class SecretGroup(val id: String, val name: String, val symbol: String, val color: Int)
+internal data class SecretGroup(val id: String, val name: String, val symbol: String, val color: Int,
+    val colorHex: String? = null)
 
 internal data class VaultContents(
     val pairs: List<VaultSecret> = emptyList(),
@@ -152,7 +153,8 @@ internal object SecretVaultStore {
                         continue
                     }
                 }
-                add(SecretGroup(id, g.getString("name"), g.optString("symbol"), g.optInt("color", NO_GROUP_COLOR)))
+                add(SecretGroup(id, g.getString("name"), g.optString("symbol"), g.optInt("color", NO_GROUP_COLOR),
+                    g.optString("colorHex", "").ifBlank { null }))
             }
         }
         return VaultContents(pairs, retained, List(tabs.length()) { tabs.getString(it) }.filterNot { it in removed })
@@ -163,7 +165,7 @@ internal object SecretVaultStore {
         val groups = JSONArray()
         contents.groups.forEach { group ->
             groups.put(JSONObject().put("id", group.id).put("name", group.name)
-                .put("symbol", group.symbol).put("color", group.color))
+                .put("symbol", group.symbol).put("color", group.color).put("colorHex", group.colorHex))
         }
         contents.pairs.forEach { entry ->
             val fields = JSONArray()

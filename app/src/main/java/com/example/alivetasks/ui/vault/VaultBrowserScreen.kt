@@ -68,16 +68,21 @@ internal val SecretKind.symbol get() = when (this) {
     SecretKind.PHONE -> ModernIcons.Phone
 }
 
-internal val groupColors = listOf(0xff236c62, 0xff684f99, 0xff94541c, 0xff325d97,
+private val groupColors = listOf(0xff236c62, 0xff684f99, 0xff94541c, 0xff325d97,
     0xffa14361, 0xff4c636b, 0xff8f4635,
     0xffdc3037, 0xfff47719, 0xffffca28, 0xff91c83e, 0xff36a357, 0xff009688, 0xff16bad1,
     0xff57b8ff, 0xff2764db, 0xff3946ab, 0xff8a46cc, 0xffcc3ac5, 0xffef689c, 0xff805548,
     0xff172a44, 0xff80858d, 0xff151618, 0xffffffff
 ).map { Color(it) }
 
-internal val groupColorNames = listOf("Forest", "Lavender", "Ochre", "Denim", "Rose", "Slate", "Brick",
+private val groupColorNames = listOf("Forest", "Lavender", "Ochre", "Denim", "Rose", "Slate", "Brick",
     "Red", "Orange", "Yellow", "Lime", "Green", "Teal", "Cyan", "Sky", "Blue", "Indigo",
     "Purple", "Magenta", "Pink", "Brown", "Navy", "Gray", "Black", "White")
+
+internal val secretGroupPalette = groupColorNames.zip(groupColors.map { it.rgbHex() })
+
+internal val SecretGroup.displayColorHex: String?
+    get() = colorHex ?: secretGroupPalette.getOrNull(color)?.second
 
 // Map luminance to the group hue so emoji retain eyes, outlines and highlights.
 internal fun Modifier.symbolTint(tint: Color?) = drawWithContent {
@@ -378,10 +383,10 @@ internal fun VaultBrowser(
     }
     if (settingsOpen && !managingGroups) {
         VaultSettingsPage(activity, feedbackHost, back = { settingsOpen = false }) {
-            VaultSettingsSection("Layout") {
+            SettingsSection("Layout") {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VaultSettingRow("Pair layout",
+                    SettingsItemRow("Pair layout",
                         Icons.AutoMirrored.Outlined.ViewQuilt, compact = true)
                     Box(Modifier.padding(horizontal = 12.dp)) {
                         LibraryTabs(VaultView.entries.map { it.label }, view.label) { label ->
@@ -401,7 +406,7 @@ internal fun VaultBrowser(
                     }
                 }
             }
-            VaultSettingsSection("Visibility and access") {
+            SettingsSection("Visibility and access") {
                 VaultSwitch("Show sensitive values", show, ModernIcons.Preview,
                     description = "Reveal passwords and other sensitive values while the vault is unlocked.",
                     toggle = toggleVisibility)
@@ -416,19 +421,19 @@ internal fun VaultBrowser(
                 }
                 if (shortcut != null) VaultOption("Add a shortcut to the Android home screen", icon = Icons.AutoMirrored.Outlined.AddToHomeScreen) { shortcut() }
             }
-            VaultSettingsSection("Groups and deleted pairs") {
+            SettingsSection("Groups and deleted pairs") {
                 if (view == VaultView.TABLE) VaultOption("New pair", icon = ModernIcons.RoundedPair, action = { settingsOpen = false; newPair() })
                 VaultOption("Manage groups", icon = Icons.Outlined.FolderOpen) { managingGroups = true }
                 VaultOption("Deleted pairs · $deleted", icon = ModernIcons.Trash) { settingsOpen = false; bin = true; select(group) }
             }
-            VaultSettingsSection("Export and backup") {
+            SettingsSection("Export and backup") {
                 if (data.pairs.any { it.deletedAt == 0L }) VaultOption("Export to text or Excel", icon = ModernIcons.FileExport,
                     description = "Saves a readable, unencrypted file.") { export() }
                 VaultOption("Create encrypted backup", icon = ModernIcons.EncryptedBackup,
                     description = "Save a backup protected by a passphrase.") { backup() }
                 VaultOption("Restore encrypted backup", icon = ModernIcons.BackupImport) { restoreBackup() }
             }
-            VaultSettingsSection("Autofill") {
+            SettingsSection("Autofill") {
                 if (Build.VERSION.SDK_INT >= 26) {
                     VaultOption("Set up Android autofill ↗", icon = ModernIcons.Autofill) {
                         val request = Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
@@ -467,7 +472,7 @@ internal fun VaultBrowser(
                     }
                 }
             }
-            VaultSettingsSection("Vault session") {
+            SettingsSection("Vault session") {
                 VaultOption("Manage unlock methods ↗", icon = ModernIcons.LockOpen) { unlockSettings() }
                 VaultOption("Log out", icon = ModernIcons.LogOut) { if (!busy) back() }
             }
@@ -836,38 +841,12 @@ internal fun VaultBrowser(
 }
 
 @Composable
-private fun VaultSettingRow(
-    label: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    description: String? = null,
-    trailing: @Composable () -> Unit = {}
-) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = if (compact) 24.dp else 48.dp).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = Ink)
-        }
-        Column(Modifier.weight(1f).padding(vertical = if (description == null) 0.dp else 6.dp)) {
-            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp,
-                lineHeight = 20.sp, letterSpacing = 0.sp)
-            if (description != null) BodyCaption(description)
-        }
-        trailing()
-    }
-}
-
-@Composable
 internal fun VaultOption(
     label: String, selected: Boolean = false, icon: ImageVector? = null,
     description: String? = null, action: () -> Unit
 ) {
     if (icon != null) {
-        VaultSettingRow(label, icon, Modifier.clip(RoundedCornerShape(HomeControlRadius))
+        SettingsItemRow(label, icon, Modifier.clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = action), description = description)
     } else {
         DropdownMenuItem(text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp) },
@@ -881,7 +860,7 @@ internal fun VaultSwitch(
     description: String? = null, toggle: (Boolean) -> Unit
 ) {
     if (icon != null) {
-        VaultSettingRow(label, icon, description = description) {
+        SettingsItemRow(label, icon, description = description) {
             Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
         }
     } else {
@@ -1002,7 +981,7 @@ private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = fa
                 Icon(if (selected) ModernIcons.AllPairsFilled else ModernIcons.AllPairs, null, iconSize, tint)
             group.id.isEmpty() ->
                 Icon(if (selected) Icons.Filled.FolderOff else Icons.Outlined.FolderOff, null, iconSize, tint)
-            group.color in groupColors.indices -> GroupBadge(group, iconOnly = true, dock = true)
+            group.displayColorHex != null -> GroupBadge(group, iconOnly = true, dock = true)
             group.symbol.isBlank() ->
                 Icon(if (selected) ModernIcons.FolderFilled else ModernIcons.RoundedFolder, null, iconSize, tint)
             else -> Text(group.symbol, Modifier.clearAndSetSemantics {},
@@ -1021,7 +1000,7 @@ internal fun VaultGroupOption(g: SecretGroup, selected: Boolean = false, choose:
 
 @Composable
 internal fun GroupBadge(g: SecretGroup, iconOnly: Boolean = false, dock: Boolean = false) {
-    val color = groupColors.getOrNull(g.color)
+    val color = recordAccent(g.displayColorHex)
     val tint = color ?: Muted
     val light = tint.luminance() > 0.39f
     val fill = androidx.compose.ui.graphics.lerp(if (light) Color(0xff162535) else Color.White, tint, 0.14f)

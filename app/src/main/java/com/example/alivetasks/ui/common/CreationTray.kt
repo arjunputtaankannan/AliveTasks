@@ -80,6 +80,8 @@ internal fun ProjectCaptureSheet(
     val nameField = rememberTextFieldState(original?.name.orEmpty())
     val name = nameField.text.toString()
     var emoji by rememberSaveable { mutableStateOf(original?.emoji) }
+    var chosenColor by rememberSaveable(original?.id) { mutableStateOf(original?.colorHex) }
+    var colorOverridden by rememberSaveable(original?.id) { mutableStateOf(false) }
     val descriptionField = rememberTextFieldState(original?.description.orEmpty())
     val description = descriptionField.text.toString()
     val detailsFocus = remember { FocusRequester() }
@@ -99,6 +101,8 @@ internal fun ProjectCaptureSheet(
     var typeIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     val context = LocalContext.current
     val types = remember(context) { loadProjectTypes(context) }
+    val selectedType = typeIndex?.let(types::getOrNull)
+    val colorHex = if (original != null || colorOverridden) chosenColor else selectedType?.colorHex
     val initialLinks = rememberSaveable(original?.id) {
         ArrayList(tasks.filter { original != null && it.task.projectId == original.id && it.task.deletedAt == null }
             .map { it.task.id })
@@ -130,7 +134,7 @@ internal fun ProjectCaptureSheet(
     }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val hasChanges = name != original?.name.orEmpty() || description != original?.description.orEmpty() ||
-        emoji != original?.emoji || date != original?.endDate || startDate != original?.startDate ||
+        emoji != original?.emoji || colorHex != original?.colorHex || date != original?.endDate || startDate != original?.startDate ||
         reminder != original?.reminderTimeMillis || reminderRulesJson != original?.reminderRulesJson ||
         priority != initialPriority || typeIndex != null ||
         linkedIds.toSet() != (if (original == null) setOfNotNull(initialTaskId) else initialLinks.toSet()) ||
@@ -162,8 +166,14 @@ internal fun ProjectCaptureSheet(
             Column {
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TrayTitle(nameField, if (original == null) "New project" else "Edit project",
-                        "Enter a project name", titleFocus, "Project icon", emoji, !saving) { emoji = it }
+                    val title = if (original == null) "New project" else "Edit project"
+                    TrayTitleLayout(title, icon = { EmojiIconButton(emoji, "Project icon", !saving) { emoji = it } },
+                        trailing = { CaptureColorPicker("Project color", colorHex, !saving) {
+                            chosenColor = it
+                            colorOverridden = true
+                        } }) {
+                        TrayInput(nameField, title, "Enter a project name", titleFocus, !saving, isTitle = true)
+                    }
                     if (nameRequired && name.isBlank()) Text("Enter a project name.", color = RailRed)
                     TrayInput(descriptionField, "Description", "Add details", detailsFocus, !saving, isTitle = false)
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
@@ -186,8 +196,9 @@ internal fun ProjectCaptureSheet(
                         QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) {
                             priorityMenu = true
                         }
-                        typeIndex?.let(types::getOrNull)?.let { type ->
+                        selectedType?.let { type ->
                             QuickAddValue(type.name, ModernIcons.ProjectTemplate, !saving,
+                                tint = projectLabelTint(type.colorHex),
                                 removeLabel = "Clear project type", remove = { typeIndex = null }) {
                                 typeMenu = true
                             }
@@ -236,7 +247,8 @@ internal fun ProjectCaptureSheet(
                             }
                             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }) {
                                 types.forEachIndexed { index, type ->
-                                    HapticDropdownMenuItem(text = { Text(type.name) }, onClick = { typeIndex = index; typeMenu = false })
+                                    HapticDropdownMenuItem(text = { Text(type.name, color = projectLabelTint(type.colorHex)) },
+                                        onClick = { typeIndex = index; typeMenu = false })
                                 }
                             }
                         }
@@ -261,12 +273,12 @@ internal fun ProjectCaptureSheet(
                                 val details = description.trim().ifBlank { null }
                                 val created = if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
                                     startDate = startDate, reminderTimeMillis = reminder,
-                                    milestoneNames = typeIndex?.let { types.getOrNull(it)?.milestones }.orEmpty(),
+                                    milestoneNames = selectedType?.milestones.orEmpty(),
                                     priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson,
-                                    noteIds = linkedNoteIds)
+                                    noteIds = linkedNoteIds, colorHex = colorHex)
                                 else {
                                     vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                        startDate = startDate, endDate = date, emoji = emoji, reminderTimeMillis = reminder,
+                                        startDate = startDate, endDate = date, emoji = emoji, colorHex = colorHex, reminderTimeMillis = reminder,
                                         reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
                                         initialLinks.toSet(), selected, noteBaseline?.toSet() ?: linkedNoteIds, linkedNoteIds)
                                     null

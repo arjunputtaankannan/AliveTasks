@@ -145,6 +145,7 @@ class DataBackupManager @Inject constructor(
                     put("taskId", n.taskId ?: "")
                     put("taskIdsJson", n.taskIdsJson ?: "")
                     put("colorHex", n.colorHex ?: "")
+                    put("typeName", n.typeName ?: "")
                     put("isPinned", n.isPinned)
                     put("isEncrypted", n.isEncrypted)
                     put("emoji", n.emoji ?: "")
@@ -253,6 +254,7 @@ class DataBackupManager @Inject constructor(
                         taskId = obj.optString("taskId").ifBlank { null },
                         taskIdsJson = obj.optString("taskIdsJson").ifBlank { null },
                         colorHex = obj.optString("colorHex").ifBlank { null },
+                        typeName = obj.optString("typeName").ifBlank { null },
                         isPinned = obj.optBoolean("isPinned", false),
                         isEncrypted = obj.optBoolean("isEncrypted", false),
                         emoji = obj.optString("emoji").ifBlank { null },

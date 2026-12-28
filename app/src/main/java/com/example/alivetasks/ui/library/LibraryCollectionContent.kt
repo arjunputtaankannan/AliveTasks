@@ -7,10 +7,12 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -155,6 +157,28 @@ internal fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggl
 internal val CollectionGroupDateFormat = DateTimeFormatter.ofPattern("MMM d, uuuu")
 
 @Composable
+internal fun CollectionChecklistItem(
+    title: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .then(if (enabled) Modifier.appHapticClickable(
+                onClickLabel = if (checked) "Uncheck $title" else "Complete $title",
+                onClick = onToggle
+            ) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        TaskCheckboxMark(checked)
+        Text(title, color = if (checked) Muted else Ink, fontFamily = ManropeFamily,
+            fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
 internal fun CollectionEntryRow(
     id: String,
     selection: CollectionSelection,
@@ -167,6 +191,9 @@ internal fun CollectionEntryRow(
     fallbackIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
     reminderMode: String? = null,
+    accent: Color = Ink,
+    contextContent: (@Composable () -> Unit)? = null,
+    dateContent: (@Composable () -> Unit)? = null,
     details: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
@@ -177,19 +204,26 @@ internal fun CollectionEntryRow(
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Caption(context.uppercase(), Modifier.weight(1f))
-                dateLabel?.let { Caption(it) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (contextContent == null) Caption(context.uppercase()) else contextContent()
+                }
+                if (dateContent != null) dateContent() else dateLabel?.let { Caption(it) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ItemIconTitle(emoji, Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (emoji.isNullOrBlank() && fallbackIcon != null) {
-                            Icon(fallbackIcon, null, tint = Ink, modifier = Modifier.size(20.dp))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!emoji.isNullOrBlank() || fallbackIcon != null) {
+                        Box(Modifier.size(32.dp).background(accent.copy(alpha = .14f), RoundedCornerShape(8.dp)),
+                            contentAlignment = Alignment.Center) {
+                            if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = 24.dp)
+                            else if (fallbackIcon != null) Icon(fallbackIcon, null, tint = accent, modifier = Modifier.size(20.dp))
                         }
-                        ReminderTitle(title, reminderMode, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
-                            fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
+                    ReminderTitle(title, reminderMode, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                        fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)
                 else if (trailing != null) trailing()

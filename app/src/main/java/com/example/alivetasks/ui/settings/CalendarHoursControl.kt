@@ -4,6 +4,7 @@ import com.example.alivetasks.ui.home.CalendarEndHourKey
 import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.icons.ModernIcons
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -24,12 +25,8 @@ internal fun CalendarHoursSetting() {
     var editing by remember { mutableStateOf(false) }
 
     val use24HourTime = LocalUse24HourTime.current
-    Row(
-        Modifier.settingsRowClick { editing = true },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-    ) {
-        Text("Calendar hours", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+    SettingsItemRow("Calendar hours", ModernIcons.RoundedCalendar, Modifier.settingsRowClick { editing = true },
+        description = "Set which hours are visible on the calendar.") {
         SettingsRowValue("${formatCalendarMinute(start * 60, use24HourTime)}–${formatCalendarMinute(end * 60, use24HourTime)}")
     }
     if (editing) {

@@ -79,6 +79,7 @@ private fun NoteDetailScreen(
         item {
             DetailCard {
                 ItemIconTitle(note.emoji) { DayThreadHeading(note.title.ifBlank { "Untitled" }) }
+                note.typeName?.let { type -> Text(type, color = projectLabelTint(note.colorHex, Muted)) }
                 if (archived) NoteBlocks(body, detailed = true)
                 else {
                     NoteBlocks(
@@ -112,6 +113,7 @@ private fun NoteDetailScreen(
                 DetailCard {
                     if (projectName != null) {
                         DetailProperty("Project", projectName,
+                            valueTint = projectLabelTint(entry.projectColor),
                             leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
                             visit("Project/${note.projectId}")
                         }

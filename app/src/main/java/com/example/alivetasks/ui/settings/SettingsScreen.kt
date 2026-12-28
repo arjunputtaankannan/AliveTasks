@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
@@ -29,9 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -44,16 +42,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
-import com.example.alivetasks.*
-import com.example.alivetasks.data.model.*
-import com.example.alivetasks.data.model.CollectionBatchAction.*
+import com.example.alivetasks.MainViewModel
 
 @Composable
 internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modifier: Modifier = Modifier) {
+    val settingsScroll = rememberLazyListState()
     var showProjectTypes by rememberSaveable { mutableStateOf(false) }
+    var showNoteTypes by rememberSaveable { mutableStateOf(false) }
+    var showPriorityColors by rememberSaveable { mutableStateOf(false) }
     if (showProjectTypes) {
         ProjectTypesPage(onBack = { showProjectTypes = false })
+        return
+    }
+    if (showNoteTypes) {
+        NoteTypesPage(onBack = { showNoteTypes = false })
+        return
+    }
+    if (showPriorityColors) {
+        PriorityColorsPage(onBack = { showPriorityColors = false })
         return
     }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -83,8 +89,9 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
     val glass = appearance == com.example.alivetasks.ui.theme.ThemePreference.GLASS.value
     LazyColumn(
         modifier = modifier,
+        state = settingsScroll,
         contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 10.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "settings-heading") {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -93,31 +100,31 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             }
         }
         item(key = "Appearance") {
-            SettingsGroup("Appearance", Icons.Outlined.Palette) {
+            SettingsSection("Appearance") {
                 val themes = com.example.alivetasks.ui.theme.ThemePreference.entries
-                SettingsChoices("Theme", themes.map { it.value }, appearance, choose = vm::updateThemePreference)
+                SettingsChoices("Theme", ModernIcons.Palette, themes.map { it.value }, appearance, choose = vm::updateThemePreference)
                 if (glass) {
                     val finish by vm.glassFinish.collectAsStateWithLifecycle()
                     SettingsGlassFinish(finish, vm::updateGlassFinish, vm::saveGlassFinish)
-                    HorizontalDivider(Modifier.padding(top = 8.dp), color = Ink.copy(alpha = .14f))
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Wallpaper", Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-                    SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
-                        Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
-                            fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                    }
-                    if (wallpaper != null) {
-                        SettingsWallpaperButton(onClick = {
-                            vm.updateHomeWallpaper(null)
-                            wallpaperError = false
-                        }) {
-                            Icon(ModernIcons.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                SettingsItemRow("Wallpaper", ModernIcons.Image) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
+                            Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
+                                fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        }
+                        if (wallpaper != null) {
+                            SettingsWallpaperButton(onClick = {
+                                vm.updateHomeWallpaper(null)
+                                wallpaperError = false
+                            }) {
+                                Icon(ModernIcons.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                            }
                         }
                     }
                 }
-                if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.", color = MaterialTheme.colorScheme.error)
+                if (wallpaperError) Text("Couldn’t save access to this image. Choose another image.",
+                    Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
                 if (wallpaper != null) {
                     val savedOpacity by vm.wallpaperOpacity.collectAsStateWithLifecycle()
                     val opacity = savedOpacity.coerceAtLeast(MinimumWallpaperOpacity)
@@ -131,17 +138,21 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                     val presets = remember { GlassBackground.entries.sortedBy { it.dark }.associateBy { it.label } }
                     SettingsChoices(
                         "Built-in background",
+                        ModernIcons.Layers,
                         presets.keys.toList(),
                         background.label,
                         swatch = { presets[it]?.swatch },
                         group = { if (presets[it]?.dark == true) "Dark" else "Light" }
                     ) { label -> presets[label]?.let(vm::updateGlassBackground) }
                 }
+                SettingsLink("Priority colors", ModernIcons.Flag, "Choose priority colors for tasks and projects.") {
+                    showPriorityColors = true
+                }
             }
         }
         if (glass) {
             item(key = "Trays and popups") {
-                SettingsGroup("Trays and popups", ModernIcons.Layers) {
+                SettingsSection("Trays and popups") {
                     val finish by vm.overlayGlassFinish.collectAsStateWithLifecycle()
                     val opacity by vm.overlayWallpaperOpacity.collectAsStateWithLifecycle()
                     SettingsGlassFinish(finish, vm::updateOverlayGlassFinish, vm::saveOverlayGlassFinish,
@@ -153,16 +164,16 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             }
         }
         item(key = "Calendar") {
-            SettingsGroup("Calendar", ModernIcons.RoundedCalendar) {
+            SettingsSection("Calendar") {
                 val use24HourTime = LocalUse24HourTime.current
-                SettingsChoices("Time format", listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
+                SettingsChoices("Time format", ModernIcons.Clock, listOf("12-hour", "24-hour"), if (use24HourTime) "24-hour" else "12-hour") {
                     vm.updateTimeFormat(it == "24-hour")
                 }
                 CalendarHoursSetting()
             }
         }
         item(key = "Home") {
-            SettingsGroup("Home", ModernIcons.RoundedHome) {
+            SettingsSection("Home and launch") {
                 val defaultLaunchPage by vm.defaultLaunchTab.collectAsStateWithLifecycle()
                 val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
                 val launchPages = LaunchPage.available(dailyRitualsEnabled)
@@ -171,40 +182,55 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 }
                 SettingsChoices(
                     "Default launch page",
+                    ModernIcons.RoundedHome,
                     launchPages.map { it.label },
                     selectedLaunchPage.label
                 ) { label ->
                     launchPages.firstOrNull { it.label == label }?.destination?.routeName?.let(vm::setDefaultLaunchTab)
                 }
                 val compactHome by vm.compactHome.collectAsStateWithLifecycle()
-                SettingsToggle("Compact Home", compactHome, vm::updateCompactHome)
+                SettingsToggle("Compact Home", ModernIcons.Collapse, compactHome, vm::updateCompactHome,
+                    description = "Show a denser task list on Home.")
                 val autoScrollOpenTask by vm.autoScrollOpenTask.collectAsStateWithLifecycle()
-                SettingsToggle("Auto-scroll to open task", autoScrollOpenTask, vm::updateAutoScrollOpenTask)
-                SettingsToggle("Daily rituals", dailyRitualsEnabled, vm::updateDailyRituals)
+                SettingsToggle("Auto-scroll on Home", ModernIcons.ArrowDown, autoScrollOpenTask, vm::updateAutoScrollOpenTask,
+                    description = "Jump to the first open task in Today’s list at launch.")
+            }
+        }
+        item(key = "Daily rituals") {
+            SettingsSection("Daily rituals") {
+                val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
+                SettingsToggle("Daily rituals", ModernIcons.RoundedFlame, dailyRitualsEnabled, vm::updateDailyRituals,
+                    description = "Show habit check-ins on Home and enable the Habits page.")
                 if (dailyRitualsEnabled) {
                     val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
-                    SettingsChoices("Ritual layout", listOf("Cards", "List"), ritualLayout, choose = vm::updateDailyRitualLayout)
+                    SettingsChoices("Ritual layout", ModernIcons.RoundedTasks, listOf("Cards", "List"), ritualLayout,
+                        choose = vm::updateDailyRitualLayout)
                 }
             }
         }
         item(key = "Focus and feedback") {
-            SettingsGroup("Focus and feedback", ModernIcons.Tune) {
+            SettingsSection("Focus and feedback") {
                 val focusLayout by vm.focusLayoutPreference.collectAsStateWithLifecycle()
-                SettingsChoices("Focus design", listOf("Energy", "Circle"), if (focusLayout == "D1_D2") "Circle" else "Energy") {
+                SettingsChoices("Focus timer style", ModernIcons.FocusTarget, listOf("Energy", "Circle"),
+                    if (focusLayout == "D1_D2") "Circle" else "Energy") {
                     vm.updateFocusLayoutPreference(if (it == "Circle") "D1_D2" else "D3_D4")
                 }
-                SettingsToggle("Haptic feedback", hapticsEnabled, ::updateHapticsEnabled)
+                SettingsToggle("Haptic feedback", ModernIcons.Zap, hapticsEnabled, ::updateHapticsEnabled,
+                    description = "Feel a short vibration for supported taps and gestures.")
             }
         }
-        item(key = "Project types") {
-            SettingsGroup("Projects", ModernIcons.RoundedFolder) {
-                DetailProperty("Project types", "Milestone templates") { showProjectTypes = true }
+        item(key = "Templates") {
+            SettingsSection("Templates") {
+                SettingsLink("Project types", ModernIcons.ProjectTemplate, "Reuse milestones and a default color.") { showProjectTypes = true }
+                SettingsLink("Note types", ModernIcons.RoundedNote, "Set up note categories and their default colors.") { showNoteTypes = true }
             }
         }
         item(key = "Workspace") {
-            SettingsGroup("Workspace", ModernIcons.RoundedFolder) {
+            SettingsSection("Workspace") {
                 SettingsToggle(
                     label = "Sample data",
+                    icon = ModernIcons.Layers,
+                    description = "Add examples to explore the app. Turn off to remove the examples.",
                     checked = sampleWorkspaceAvailable == true,
                     onChange = { enabled ->
                         when {
@@ -218,7 +244,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 )
                 sampleWorkspaceMessage?.takeIf { sampleWorkspaceAvailable == null || it.startsWith("Sample data could not") }
                     ?.let { message ->
-                        Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
+                        Text(message, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
                             fontFamily = ManropeFamily, fontSize = 11.sp)
                     }
             }
@@ -238,14 +264,14 @@ internal fun settingsSwitchColors(): SwitchColors = appSwitchColors(if (LocalDar
 @Composable
 private fun SettingsToggle(
     label: String,
+    icon: ImageVector,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
     enabled: Boolean = true,
-    status: String? = null
+    status: String? = null,
+    description: String? = null
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+    SettingsItemRow(label, icon, description = description) {
         val semantics = Modifier.semantics {
             contentDescription = label
             status?.let { stateDescription = it }
@@ -275,27 +301,14 @@ private fun SettingsToggle(
 }
 
 @Composable
-private fun SettingsGroup(
+private fun SettingsLink(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    content: @Composable ColumnScope.() -> Unit
+    icon: ImageVector,
+    description: String,
+    open: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) { heading() },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(18.dp))
-            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        }
-        ThreadGlassPanel(18.dp, horizontalEdgeHighlights = true) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                content = content
-            )
-        }
+    SettingsItemRow(title, icon, Modifier.settingsRowClick(open), description = description) {
+        Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -350,7 +363,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     ) {
         Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         Icon(
-            if (dropdown) ModernIcons.ChevronDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            if (dropdown) ModernIcons.ChevronDown else ModernIcons.ChevronRight,
             contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp)
         )
     }
@@ -359,6 +372,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
 @Composable
 private fun SettingsChoices(
     label: String,
+    icon: ImageVector,
     values: List<String>,
     selected: String,
     swatch: ((String) -> Color?)? = null,
@@ -366,12 +380,7 @@ private fun SettingsChoices(
     choose: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Row(
-        Modifier.settingsRowClick { expanded = true },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+    SettingsItemRow(label, icon, Modifier.settingsRowClick { expanded = true }) {
         val density = LocalDensity.current
         val menuWidth = 192.dp
         var anchorWidth by remember { mutableIntStateOf(0) }
@@ -416,36 +425,40 @@ private fun SettingsChoices(
 @Composable
 private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: () -> Unit, label: String = "Glass finish") {
     val styles = GlassFinish.entries
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Glass finish", color = Ink, fontFamily = ManropeFamily)
+    val selectedStyle = finish.roundToInt().coerceIn(styles.indices)
+    val currentStyle = styles[selectedStyle].label
+    SettingsItemRow(label, ModernIcons.Layers, description = "Adjust how much detail shows through the glass.") {
+        Caption(currentStyle)
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         SettingsSlider(
             value = finish,
             onValueChange = update,
             onValueChangeFinished = save,
             valueRange = 0f..styles.lastIndex.toFloat(),
-            modifier = Modifier.weight(1f).semantics {
+            modifier = Modifier.semantics {
                 contentDescription = label
-                stateDescription = styles[finish.roundToInt()].label
+                stateDescription = currentStyle
             }
         )
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        styles.forEach { style ->
-            val current = style.ordinal == finish.roundToInt()
-            Box(
-                Modifier.weight(1f).heightIn(min = StandardTouchTarget)
-                    .clip(RoundedCornerShape(SettingsControlRadius))
-                    .semantics { selected = current }
-                    .appHapticClickable {
-                        update(style.ordinal.toFloat())
-                        save()
-                    }
-                    .padding(vertical = 8.dp)
-                    .then(if (current) Modifier.settingsControlSurface() else Modifier),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
-                    fontFamily = ManropeFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            styles.forEach { style ->
+                val current = style.ordinal == selectedStyle
+                Box(
+                    Modifier.weight(1f).heightIn(min = StandardTouchTarget)
+                        .clip(RoundedCornerShape(SettingsControlRadius))
+                        .semantics { selected = current }
+                        .appHapticClickable {
+                            update(style.ordinal.toFloat())
+                            save()
+                        }
+                        .padding(vertical = 8.dp)
+                        .then(if (current) Modifier.settingsControlSurface() else Modifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
+                        fontFamily = ManropeFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+                }
             }
         }
     }
@@ -461,13 +474,12 @@ private fun SettingsWallpaperOpacity(
     label: String,
     description: String
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
-        Text("${(opacity * 100).roundToInt()}%", color = Ink, fontSize = 12.sp, fontFamily = PlexMonoFamily)
+    SettingsItemRow(label, ModernIcons.Tune) {
+        Caption("${(opacity * 100).roundToInt()}%")
     }
     SettingsSlider(value = opacity, onValueChange = update, valueRange = minimum..1f,
-        onValueChangeFinished = save, modifier = Modifier.semantics { contentDescription = description })
+        onValueChangeFinished = save,
+        modifier = Modifier.padding(horizontal = 16.dp).semantics { contentDescription = description })
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

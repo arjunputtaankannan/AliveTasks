@@ -81,7 +81,8 @@ internal fun taskPriorityText(priority: String): String = TaskPriority.from(prio
 @Composable
 internal fun taskPriorityColor(priority: String): Color {
     val value = TaskPriority.from(priority)
-    return Color(com.example.alivetasks.ui.theme.TaskPriorityColors.argb(value, LocalDarkAppearance.current))
+    return Color(com.example.alivetasks.ui.theme.TaskPriorityColors.argb(
+        androidx.compose.ui.platform.LocalContext.current, value, LocalDarkAppearance.current))
 }
 
 @Composable
@@ -105,8 +106,7 @@ internal fun PriorityText(priority: String, todayEssential: Boolean = false) {
 }
 
 @Composable
-private fun essentialMarkerColor(): Color =
-    Color(com.example.alivetasks.ui.theme.TaskPriorityColors.essentialMarkerArgb(LocalDarkAppearance.current))
+private fun essentialMarkerColor(): Color = taskPriorityColor(TaskPriority.Essential.label)
 
 @Composable
 internal fun EssentialTaskStar(todayEssential: Boolean = false, completed: Boolean = false) {
@@ -410,7 +410,7 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onCli
         TaskActionLink("Assign project", onClick = onClick)
         return
     }
-    val color = Accent
+    val color = projectLabelTint(entry.projectColor, Accent)
     Row(
         Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = "Open project", onClick = onClick),

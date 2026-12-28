@@ -33,6 +33,22 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 
 @Composable
+internal fun ProjectScheduleButton(
+    project: Project,
+    vm: MainViewModel,
+    enabled: Boolean,
+    trigger: @Composable (() -> Unit) -> Unit
+) {
+    val startDate = project.startDate ?: project.endDate
+    val schedule = Task(id = project.id, taskName = project.name,
+        dueStartDate = startDate, dueEndDate = project.endDate, startTime = project.startTime)
+    ListScheduleButton(schedule, LocalDate.now(), null, enabled = enabled, dateOnly = true, trigger = trigger) { start, end, _, _, _ ->
+        vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString(),
+            reminderRulesJson = shiftReminderRules(project.reminderRulesJson, startDate, start.toString(), end.toString())))
+    }
+}
+
+@Composable
 internal fun ProjectDetailScreen(
     entry: ProjectWithStats, tasks: List<TaskWithRelatedNames>, notes: List<NoteWithRelatedNames>,
     plan: DayPlan, vm: MainViewModel, visit: (String) -> Unit, back: () -> Unit,
@@ -114,16 +130,10 @@ internal fun ProjectDetailScreen(
                 BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
                 if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
                 Column {
-                    ListScheduleButton(reminderTask, LocalDate.now(), null, enabled = !archived, dateOnly = true,
-                        trigger = { open ->
-                            DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
-                                .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
-                                !archived, leadingIcon = ModernIcons.RoundedCalendar, action = open)
-                        }
-                    ) { start, end, _, _, _ ->
-                        vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString(),
-                            reminderRulesJson = shiftReminderRules(project.reminderRulesJson, reminderTask.dueStartDate,
-                                start.toString(), end.toString())))
+                    ProjectScheduleButton(project, vm, enabled = !archived) { open ->
+                        DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
+                            .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
+                            !archived, leadingIcon = ModernIcons.RoundedCalendar, action = open)
                     }
                     if (!archived || project.reminderTimeMillis != null) {
                         TasksDivider()

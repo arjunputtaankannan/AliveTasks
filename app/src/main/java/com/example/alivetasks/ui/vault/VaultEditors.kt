@@ -6,15 +6,11 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FormatColorReset
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.ScrollState
@@ -35,7 +31,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.LocalDensity
@@ -123,7 +118,6 @@ internal fun SecretGroupSheet(
     linkedCount: Int, deleteGroup: () -> Unit, dismiss: () -> Unit, save: (SecretGroup) -> Unit
 ) {
     var group by remember(original.id) { mutableStateOf(original) }
-    var pickingColor by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
     var attempted by remember { mutableStateOf(false) }
     var refocusTitle by remember { mutableStateOf(false) }
@@ -154,7 +148,7 @@ internal fun SecretGroupSheet(
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TrayTitleLayout(if (existing) "Edit secret group" else VaultCreationAction.GROUP.label, icon = {
-                val colorPreview: (@Composable () -> Unit)? = if (group.symbol.isNotBlank() || group.color in groupColors.indices) {
+                val colorPreview: (@Composable () -> Unit)? = if (group.symbol.isNotBlank() || group.displayColorHex != null) {
                     { GroupBadge(group, iconOnly = true) }
                 } else null
                 EmojiIconButton(group.symbol.ifBlank { null }, "Group icon", !busy, preview = colorPreview) {
@@ -170,30 +164,11 @@ internal fun SecretGroupSheet(
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = FBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                val colorLabel = groupColorNames.getOrNull(group.color) ?: "No color"
-                HapticIconButton(enabled = !busy, onClick = { pickingColor = true }) {
-                    Box(Modifier.semantics { contentDescription = "Group color: $colorLabel" }) {
-                        GroupColorSwatch(group.color)
-                    }
-                }
-                if (pickingColor) AboveCaptureMenu(dismiss = { pickingColor = false }, modifier = Modifier.width(226.dp)) {
-                    FlowRow(Modifier.padding(horizontal = 8.dp), maxItemsInEachRow = 4,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        (listOf(NO_GROUP_COLOR) + groupColors.indices).forEach { color ->
-                            val label = groupColorNames.getOrNull(color) ?: "No color"
-                            val selected = color == group.color
-                            HapticIconButton(enabled = !busy, modifier = Modifier.size(48.dp), onClick = {
-                                group = group.copy(color = color)
-                                pickingColor = false
-                            }) {
-                                Box(Modifier.semantics { contentDescription = label; this.selected = selected }) {
-                                    GroupColorSwatch(color, selected)
-                                }
-                            }
-                        }
-                    }
-                }
+            CaptureColorPicker("Group color", group.displayColorHex, !busy, palette = secretGroupPalette,
+                onDismiss = { refocusTitle = true }) { hex ->
+                val index = secretGroupPalette.indexOfFirst { it.second.equals(hex, ignoreCase = true) }
+                group = group.copy(color = if (index >= 0) index else NO_GROUP_COLOR,
+                    colorHex = hex.takeIf { index < 0 })
             }
             if (existing) VaultIconAction(ModernIcons.Trash, "Delete group", enabled = !busy, background = false) {
                 keyboard?.hide()
@@ -235,20 +210,6 @@ internal fun ConfirmSecretGroupDeletion(
     )
 }
 
-@Composable
-private fun GroupColorSwatch(index: Int, selected: Boolean = false) {
-    val color = groupColors.getOrNull(index)
-    if (color == null) {
-        Icon(Icons.Outlined.FormatColorReset, null, Modifier.size(22.dp),
-            tint = if (selected) Ink else Muted)
-    } else Box(
-        Modifier.size(24.dp).background(color, CircleShape)
-            .border(1.dp, if (selected) Ink else Muted, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        if (selected) Text("✓", color = if (color.luminance() > .39f) Color.Black else Color.White, fontSize = 14.sp)
-    }
-}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewSecretPairSheet(

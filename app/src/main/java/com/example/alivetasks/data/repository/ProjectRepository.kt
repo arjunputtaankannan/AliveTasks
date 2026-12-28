@@ -209,7 +209,7 @@ class ProjectRepository @Inject constructor(
             check(current.deletedAt == null)
             val now = System.currentTimeMillis()
             projectDao.updateProject(current.copy(name = project.name, description = project.description,
-                emoji = project.emoji, startDate = project.startDate, endDate = project.endDate,
+                emoji = project.emoji, colorHex = project.colorHex, startDate = project.startDate, endDate = project.endDate,
                 reminderTimeMillis = project.reminderTimeMillis, reminderMode = project.reminderMode,
                 reminderRulesJson = project.reminderRulesJson,
                 priority = project.priority, lastEditedTime = now))

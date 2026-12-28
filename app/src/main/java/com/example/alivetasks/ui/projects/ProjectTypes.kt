@@ -20,7 +20,7 @@ import com.example.alivetasks.ui.navigation.LibraryBack
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class ProjectType(val name: String, val milestones: List<String>)
+internal data class ProjectType(val name: String, val milestones: List<String>, val colorHex: String? = null)
 
 private val legacyProjectTypes = listOf(
     ProjectType("Personal goal", listOf("Define the goal", "Plan the steps", "Review progress", "Finish")),
@@ -45,8 +45,10 @@ internal fun loadProjectTypes(context: Context): List<ProjectType> {
         List(array.length()) { index ->
             val type = array.getJSONObject(index)
             val steps = type.getJSONArray("milestones")
-            val saved = ProjectType(type.getString("name"), List(steps.length()) { steps.getString(it) })
-            defaultProjectTypes.getOrNull(legacyProjectTypes.indexOf(saved)) ?: saved
+            val saved = ProjectType(type.getString("name"), List(steps.length()) { steps.getString(it) },
+                type.optString("colorHex", "").ifBlank { null })
+            defaultProjectTypes.getOrNull(legacyProjectTypes.indexOf(saved.copy(colorHex = null)))
+                ?.copy(colorHex = saved.colorHex) ?: saved
         }
     }.getOrDefault(defaultProjectTypes)
 }
@@ -61,7 +63,10 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
     fun save(updated: List<ProjectType>) {
         types = updated
         val stored = JSONArray()
-        updated.forEach { type -> stored.put(JSONObject().put("name", type.name).put("milestones", JSONArray(type.milestones))) }
+        updated.forEach { type ->
+            stored.put(JSONObject().put("name", type.name).put("milestones", JSONArray(type.milestones))
+                .put("colorHex", type.colorHex.orEmpty()))
+        }
         typePreferences(context).edit().putString("types", stored.toString()).apply()
     }
     editing?.let { index ->
@@ -90,7 +95,8 @@ internal fun ProjectTypesPage(onBack: () -> Unit) {
                 DetailCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) {
-                            LinkedDetailRow(type.name, ModernIcons.RoundedFolder) { editing = index }
+                            LinkedDetailRow(type.name, ModernIcons.RoundedFolder,
+                                tint = projectLabelTint(type.colorHex)) { editing = index }
                         }
                         DetailOptionsMenu("Project type options", compact = true) { dismiss ->
                             TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }

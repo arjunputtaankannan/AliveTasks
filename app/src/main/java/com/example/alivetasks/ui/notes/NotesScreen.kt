@@ -5,10 +5,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.icons.ModernIcons
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
@@ -17,6 +23,11 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.*
+import com.example.alivetasks.ui.text.NoteBodyKind
+import com.example.alivetasks.ui.text.noteReadingBody
+import com.example.alivetasks.ui.text.parseNoteBody
+import com.example.alivetasks.MainViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 internal fun LazyListScope.NotesScreen(
@@ -24,7 +35,7 @@ internal fun LazyListScope.NotesScreen(
     notes: List<NoteWithRelatedNames>,
     deletedNotes: List<NoteWithRelatedNames>,
     projects: List<ProjectWithStats>,
-    toggleFavorite: (String, Boolean) -> Unit
+    vm: MainViewModel
 ) {
     val filters = state.filters
     val selection = state.selection
@@ -82,7 +93,7 @@ internal fun LazyListScope.NotesScreen(
     groups.forEach { section ->
         if (collectionSectionExpanded("note", section, filters, collapseTaskGroupsByDefault)) {
             items(section.entries, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
-                NoteCollectionRow(entry, filters.selection == "Archived", selection, toggleFavorite) { visit("Note/${entry.note.id}") }
+                NoteCollectionRow(entry, filters.selection == "Archived", selection, vm) { visit("Note/${entry.note.id}") }
             }
         }
     }
@@ -101,26 +112,83 @@ private fun Note.collectionTitle() = if (isEncrypted) "Locked note" else title.i
 
 @Composable
 private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection,
-    toggleFavorite: (String, Boolean) -> Unit, open: () -> Unit) {
+    vm: MainViewModel, open: () -> Unit) {
     val note = entry.note
-    val context = listOfNotNull(
-        if (archived) "Archived" else entry.projectName ?: entry.taskName ?: "Personal",
-        "Favorite".takeIf { note.isPinned }
-    ).joinToString(" · ")
+    val projectTint = projectLabelTint(entry.projectColor, Muted)
+    val context = if (archived) "Archived" else entry.projectName ?: entry.taskName ?: "Personal"
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
     val timeFormat = LocalUse24HourTime.current
     CollectionEntryRow(note.id, selection, context, note.collectionTitle(),
         note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
         fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
+        accent = if (archived || note.isEncrypted) Muted else recordAccent(note.colorHex) ?: Ink,
+        contextContent = if (!archived && note.projectId != null && !entry.projectName.isNullOrBlank()) ({
+            Text(context.uppercase(), color = projectTint, fontSize = 10.sp, lineHeight = 14.sp,
+                fontFamily = PlexMonoFamily, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }) else null,
         dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",
         trailing = {
-            HapticIconButton(enabled = !archived, onClick = { toggleFavorite(note.id, !note.isPinned) }) {
+            HapticIconButton(enabled = !archived, onClick = { vm.toggleNotePinned(note.id, !note.isPinned) }) {
                 Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
-                    if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned) Ink else Muted,
+                    if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned && !archived) Ink else Muted,
                     modifier = Modifier.size(16.dp))
             }
         }) {
-        val preview = if (note.isEncrypted) "Encrypted on this device" else
+        note.typeName?.takeIf { !note.isEncrypted }?.let { type ->
+            Text(type, color = projectLabelTint(note.colorHex, Muted), fontFamily = ManropeFamily,
+                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        val checklist = remember(note.isEncrypted, note.content) {
+            if (note.isEncrypted) emptyList() else parseNoteBody(noteReadingBody(note.content).markdown)
+                .filter { it.kind == NoteBodyKind.CHECKLIST }
+        }
+        if (checklist.isNotEmpty()) {
+            var expanded by rememberSaveable(note.id) { mutableStateOf(false) }
+            var saving by remember(note.content) { mutableStateOf(false) }
+            var saveFailed by remember(note.content) { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+            val showItems = expanded && !selection.active
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).then(
+                    if (selection.active) Modifier else Modifier.appHapticClickable(
+                        onClickLabel = if (expanded) "Collapse checklist" else "Expand checklist"
+                    ) { expanded = !expanded }
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
+                BodyCaption("${checklist.count { it.checked }} of ${checklist.size} checked")
+                if (!selection.active) {
+                    Icon(if (showItems) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
+                        null, tint = Muted, modifier = Modifier.size(16.dp))
+                }
+            }
+            if (showItems) {
+                checklist.take(3).forEach { item ->
+                    CollectionChecklistItem(item.text, item.checked, enabled = !archived && !saving) {
+                        if (!saving) {
+                            saving = true
+                            saveFailed = false
+                            scope.launch {
+                                if (!persistNoteChecklist(vm, note, note.content, item.line)) {
+                                    saving = false
+                                    saveFailed = true
+                                }
+                            }
+                        }
+                    }
+                }
+                if (checklist.size > 3) {
+                    Row(Modifier.heightIn(min = 48.dp).appHapticClickable(onClick = open),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        BodyCaption("Open full checklist")
+                    }
+                }
+                if (saveFailed) Text("Could not update the checklist.", color = RailRed)
+            }
+        }
+        val preview = if (note.isEncrypted) "Encrypted on this device" else if (checklist.isNotEmpty()) "" else
             note.content.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("> ")?.take(120).orEmpty()
         if (preview.isNotBlank()) {
             Text(preview, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,

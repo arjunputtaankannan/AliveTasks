@@ -8,6 +8,7 @@ import com.example.alivetasks.ui.navigation.*
 import com.example.alivetasks.ui.library.*
 
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.settings.loadNoteTypes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,16 +70,20 @@ internal class NoteDraftMemory {
 internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?, initialTaskId: String? = null) {
     private val initialTitle = original?.title.orEmpty()
     private val initialEmoji = original?.emoji
+    private val initialColor = original?.colorHex
+    private val initialType = original?.typeName
     private val initialText = initialBody
     private val initialProject = initialProjectId
     private val initialTasks = original?.links() ?: setOfNotNull(initialTaskId)
     val titleField = TextFieldState(initialTitle)
     var emoji by mutableStateOf(initialEmoji)
+    var colorHex by mutableStateOf(initialColor)
+    var typeName by mutableStateOf(initialType)
     var body by mutableStateOf(TextFieldValue(initialBody))
     var projectId by mutableStateOf(initialProjectId)
     var taskIds by mutableStateOf(initialTasks)
     val dirty: Boolean get() = titleField.text.toString() != initialTitle || emoji != initialEmoji || body.text != initialText ||
-        projectId != initialProject || taskIds != initialTasks
+        colorHex != initialColor || typeName != initialType || projectId != initialProject || taskIds != initialTasks
 }
 
 private enum class VaultAction { Open, Lock, RemoveLock }
@@ -370,6 +375,8 @@ internal fun NoteDraftScreen(
         error = null
         val savedTitle = title.trim().ifBlank { "Untitled" }
         val savedEmoji = emoji
+        val savedColor = editor.colorHex
+        val savedType = editor.typeName
         val savedBody = body.text
         val linkedIds = taskIds.toList()
         scope.launch {
@@ -378,6 +385,7 @@ internal fun NoteDraftScreen(
                     val stored = if (draft.isEncrypted) VaultCryptoManager.encryptNoteContent(savedBody) else savedBody
                     vm.saveThreadNote(draft.copy(
                         title = savedTitle, content = stored, projectId = projectId, emoji = savedEmoji,
+                        colorHex = savedColor, typeName = savedType,
                         taskId = linkedIds.firstOrNull(),
                         taskIdsJson = linkedIds.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }
                     ), isNew = original == null)
@@ -411,8 +419,34 @@ internal fun NoteDraftScreen(
     )
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, leave, growToStatusBar = true) {
-        TrayTitle(editor.titleField, if (original == null) "New note" else "Edit note",
-            "Note title", titleFocus, "Note icon", emoji, !saving) { emoji = it }
+        val titleLabel = if (original == null) "New note" else "Edit note"
+        TrayTitleLayout(titleLabel, icon = { EmojiIconButton(emoji, "Note icon", !saving) { emoji = it } },
+            trailing = { CaptureColorPicker("Note color", editor.colorHex, !saving) { editor.colorHex = it } }) {
+            TrayInput(editor.titleField, titleLabel, "Note title", titleFocus, !saving, isTitle = true)
+        }
+        val noteTypes = remember(context) { loadNoteTypes(context) }
+        var typeMenu by remember { mutableStateOf(false) }
+        if (noteTypes.isNotEmpty() || editor.typeName != null) Box {
+            QuickAddValue(editor.typeName ?: "Note type", ModernIcons.ProjectTemplate, !saving,
+                tint = projectLabelTint(editor.colorHex, Muted)) { typeMenu = true }
+            if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }, preferAbove = false) {
+                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                    HapticDropdownMenuItem(text = { Text("No type") }) {
+                        editor.typeName = null
+                        typeMenu = false
+                    }
+                    noteTypes.forEach { type ->
+                        HapticDropdownMenuItem(text = { Text(type.name, color = projectLabelTint(type.colorHex)) }) {
+                            if (editor.typeName != type.name) {
+                                editor.typeName = type.name
+                                editor.colorHex = type.colorHex
+                            }
+                            typeMenu = false
+                        }
+                    }
+                }
+            }
+        }
         if (showRequired && title.isBlank() && body.text.isBlank()) {
             Text("Enter a title or write some note text.", color = RailRed)
         }

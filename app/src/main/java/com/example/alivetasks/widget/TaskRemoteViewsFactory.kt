@@ -149,7 +149,7 @@ class TaskRemoteViewsFactory(
         val isDone = task.status == "Done"
         val priority = com.example.alivetasks.data.model.TaskPriority.from(task.priority)
         val light = Color.luminance(appearance.title) < 0.5f
-        val priorityColor = com.example.alivetasks.ui.theme.TaskPriorityColors.argb(priority, dark = !light)
+        val priorityColor = com.example.alivetasks.ui.theme.TaskPriorityColors.argb(context, priority, dark = !light)
 
         val baseTitle = if (!detailed && item.projectName != null) {
             "${task.taskName}  •  ${item.projectName}"
@@ -162,7 +162,7 @@ class TaskRemoteViewsFactory(
             rv.setImageViewResource(R.id.task_priority_star,
                 if (isDone) R.drawable.ic_task_star_filled else R.drawable.ic_task_star_outline)
             rv.setInt(R.id.task_priority_star, "setColorFilter",
-                com.example.alivetasks.ui.theme.TaskPriorityColors.essentialMarkerArgb(dark = !light))
+                priorityColor)
             rv.setViewVisibility(R.id.task_priority_star, View.VISIBLE)
         } else {
             rv.setViewVisibility(R.id.task_priority_star, View.GONE)

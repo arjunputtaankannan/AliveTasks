@@ -217,6 +217,7 @@ private fun TaskDetailScreen(
                 TasksDivider()
                 DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
                     enabled = !archived || item.projectName != null,
+                    valueTint = projectLabelTint(item.projectColor),
                     leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
                     visit(if (task.projectId != null) "Project/${task.projectId}" else "Assign project/${task.id}")
                 }

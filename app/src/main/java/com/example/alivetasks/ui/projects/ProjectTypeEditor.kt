@@ -30,12 +30,15 @@ internal fun ProjectMilestoneLabel(name: String) {
 @Composable
 internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (ProjectType) -> Unit) {
     var name by rememberSaveable { mutableStateOf(type?.name.orEmpty()) }
+    var colorHex by rememberSaveable { mutableStateOf(type?.colorHex) }
     var milestones by rememberSaveable { mutableStateOf(ArrayList(type?.milestones.orEmpty())) }
     var editingMilestone by rememberSaveable { mutableStateOf<Int?>(null) }
     var nameRequired by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     fun leave() {
-        if (name != type?.name.orEmpty() || milestones != type?.milestones.orEmpty()) confirmDiscard = true
+        if (name != type?.name.orEmpty() || milestones != type?.milestones.orEmpty() || colorHex != type?.colorHex) {
+            confirmDiscard = true
+        }
         else onBack()
     }
     fun move(from: Int, to: Int) {
@@ -51,9 +54,12 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                OutlinedTextField(name, { name = it; nameRequired = false }, Modifier.fillMaxWidth(),
-                    label = { Text("Type name") }, singleLine = true, shape = RoundedCornerShape(HomeControlRadius),
-                    isError = nameRequired, supportingText = if (nameRequired) ({ Text("Enter a type name.") }) else null)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(name, { name = it; nameRequired = false }, Modifier.weight(1f),
+                        label = { Text("Type name") }, singleLine = true, shape = RoundedCornerShape(HomeControlRadius),
+                        isError = nameRequired, supportingText = if (nameRequired) ({ Text("Enter a type name.") }) else null)
+                    CaptureColorPicker("Project type color", colorHex, enabled = true) { colorHex = it }
+                }
             }
             item {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +99,7 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
         }
         FActionButton("Save project type", Modifier.fillMaxWidth()) {
             if (name.isBlank()) nameRequired = true
-            else save(ProjectType(name.trim(), milestones.toList()))
+            else save(ProjectType(name.trim(), milestones.toList(), colorHex))
         }
     }
     editingMilestone?.let { index ->

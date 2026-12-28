@@ -233,7 +233,7 @@ private fun CreatePickerItem(
 }
 
 @Composable
-private fun CaptureChoiceRow(
+internal fun CaptureChoiceRow(
     label: String, context: String?, selected: Boolean, icon: androidx.compose.ui.graphics.vector.ImageVector,
     choice: CaptureChoice? = null, opensScreen: Boolean = false, checkbox: Boolean = false,
     warning: String? = null, leading: (@Composable () -> Unit)? = null, choose: () -> Unit

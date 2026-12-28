@@ -71,16 +71,18 @@ internal fun DetailOptionsMenu(
 
 @Composable
 internal fun LinkedDetailRow(
-    title: String, icon: ImageVector, emoji: String? = null, enabled: Boolean = true, open: () -> Unit
+    title: String, icon: ImageVector, emoji: String? = null, enabled: Boolean = true,
+    tint: Color = Color.Unspecified, open: () -> Unit
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(enabled = enabled, role = Role.Button, onClick = open),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        if (emoji.isNullOrBlank()) Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
+        if (emoji.isNullOrBlank()) Icon(icon, null, tint = if (tint == Color.Unspecified) Accent else tint,
+            modifier = Modifier.size(20.dp))
         ItemIconTitle(emoji, Modifier.weight(1f)) {
-            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text(title, color = if (tint == Color.Unspecified) Ink else tint, fontFamily = ManropeFamily, fontSize = 14.sp)
         }
         if (enabled) DetailRowArrow()
     }
@@ -113,6 +115,7 @@ internal fun DetailProperty(
     leadingIcon: ImageVector? = null, leadingEmoji: String? = null,
     actionIcon: ImageVector = ModernIcons.ArrowOutward,
     actionBesideValue: Boolean = false,
+    valueTint: Color = Ink,
     action: () -> Unit
 ) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
@@ -131,7 +134,7 @@ internal fun DetailProperty(
         Text(label, Modifier.width(68.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, Modifier.weight(1f, fill = false), color = Ink,
+                Text(value, Modifier.weight(1f, fill = false), color = valueTint,
                     fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
                 if (enabled && actionBesideValue) DetailRowArrow(actionIcon)
             }

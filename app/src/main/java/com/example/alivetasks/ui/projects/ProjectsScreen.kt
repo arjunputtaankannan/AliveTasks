@@ -7,18 +7,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
@@ -116,14 +119,31 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     var editing by remember(project.id) { mutableStateOf(false) }
     val allMilestones by vm.projectMilestones.collectAsStateWithLifecycle()
     val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id }.sortedBy { it.position } }
-    val tint = project.colorHex?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() } ?: Accent
-    val context = listOfNotNull(
-        entry.collectionStatus(),
-        project.priority?.trim()?.takeIf(String::isNotEmpty)?.let(::taskPriorityText)
-    ).joinToString(" · ")
+    val priority = project.priority.orEmpty()
+    val tint = if (archived) Muted else projectLabelTint(project.colorHex, Ink)
+    val canEdit = !archived && !selection.active
+    val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
-    CollectionEntryRow(project.id, selection, context, project.name, project.emoji, "Open project",
+    CollectionEntryRow(project.id, selection, status, project.name, project.emoji, "Open project",
         { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.RoundedFolder,
+        accent = tint,
+        contextContent = {
+            Caption(status.uppercase())
+            if (canEdit) {
+                HomePriorityDropdown(priority) { vm.updateProject(project.copy(priority = it)) }
+            } else if (priority.isNotBlank()) PriorityText(priority)
+        },
+        dateContent = if (canEdit) ({
+            ProjectScheduleButton(project, vm, enabled = true) { open ->
+                Row(Modifier.heightIn(min = 32.dp)
+                    .appHapticClickable(role = Role.Button, onClickLabel = "Edit project dates", onClick = open),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Caption(dates.ifBlank { "Set dates" })
+                    Icon(ModernIcons.ArrowOutward, null, tint = Muted, modifier = Modifier.size(12.dp))
+                }
+            }
+        }) else null,
         trailing = {
             DetailOptionsMenu("Project options", compact = true) { dismiss ->
                 if (!archived) {
@@ -142,8 +162,13 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
         BodyCaption(progressLabel)
         if (milestones.isNotEmpty()) {
             val completed = milestones.count { it.completedAt != null }
-            val next = milestones.firstOrNull { it.completedAt == null }?.title
-            BodyCaption(listOfNotNull("$completed/${milestones.size} milestones", next).joinToString(" · "))
+            val next = milestones.firstOrNull { it.completedAt == null }
+            BodyCaption("$completed/${milestones.size} milestones")
+            if (next != null) {
+                CollectionChecklistItem(next.title, checked = false, enabled = !archived && !selection.active) {
+                    vm.toggleProjectMilestone(next.id, completed = true)
+                }
+            }
         }
         if (entry.totalTasks > 0) {
             LinearProgressIndicator(
