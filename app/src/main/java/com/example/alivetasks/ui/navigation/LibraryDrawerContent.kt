@@ -202,28 +202,30 @@ internal fun LibraryDrawerContent(
                         .appHapticClickable(enabled = interactive, role = Role.Button,
                             onClickLabel = "Open profile", onClick = editProfile)
                 )
-                if (hasQr) {
-                    ProfileQrActions(profile, profile, savingQr, qrError, clearError = { qrError = null },
-                        trigger = { openQr ->
-                            HapticIconButton(onClick = openQr, enabled = interactive) {
+                ProfileQrActions(profile, profile, savingQr, qrError, clearError = { qrError = null },
+                    trigger = { openQr ->
+                        if (hasQr) {
+                            Box(Modifier.size(StandardTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
+                                .appHapticClickable(enabled = interactive, role = Role.Button, onClick = openQr),
+                                contentAlignment = Alignment.Center) {
                                 Icon(ModernIcons.ProfileQr, "View profile QR code", tint = Ink, modifier = Modifier.size(22.dp))
                             }
                         }
-                    ) { fields, done ->
-                        savingQr = true
-                        scope.launch {
-                            try {
-                                saveQrSelection(fields)
-                                done()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (invalid: IllegalArgumentException) {
-                                qrError = invalid.message
-                            } catch (_: Exception) {
-                                qrError = "Couldn’t update the QR code. Try again."
-                            } finally {
-                                savingQr = false
-                            }
+                    }
+                ) { fields, done ->
+                    savingQr = true
+                    scope.launch {
+                        try {
+                            saveQrSelection(fields)
+                            done()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (invalid: IllegalArgumentException) {
+                            qrError = invalid.message
+                        } catch (_: Exception) {
+                            qrError = "Couldn’t update the QR code. Try again."
+                        } finally {
+                            savingQr = false
                         }
                     }
                 }
