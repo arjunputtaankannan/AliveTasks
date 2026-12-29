@@ -252,6 +252,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("TYPE")
                 LibraryTabs(modes.values.toList(), reminderName(mode),
+                    grouped = useBuiltInGlassButtons,
                     icons = modes.entries.associate { (key, label) -> label to reminderModeIcon(key) }) { selected ->
                     mode = modes.entries.first { it.value == selected }.key
                 }
