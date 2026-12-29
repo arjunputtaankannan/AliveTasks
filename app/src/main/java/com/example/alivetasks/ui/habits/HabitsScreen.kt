@@ -22,7 +22,7 @@ import java.time.format.DateTimeFormatter
 
 internal fun LazyListScope.habitHistoryItems(
     habits: List<Habit>, today: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
-    archivedView: Boolean, weekOffset: Long, openDetail: (Habit, LocalDate) -> Unit
+    archivedView: Boolean, weekOffset: Long, openDetail: (Habit) -> Unit
 ) {
     val monday = today.habitWeekStart().plusWeeks(weekOffset)
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
@@ -74,7 +74,7 @@ internal fun LazyListScope.habitHistoryItems(
         val dates = plan.history(habit)
         val weekChecks = weekKeys.map { it in dates }
         val weekColors = ritualWeekColors(weekChecks)
-        val openHabit = { openDetail(habit, today) }
+        val openHabit = { openDetail(habit) }
         val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.HabitItem, openHabit) else Modifier
         DetailCard {
             Row(tutorial.fillMaxWidth().heightIn(min = 42.dp)
@@ -89,17 +89,17 @@ internal fun LazyListScope.habitHistoryItems(
                 weekDays.forEachIndexed { dayIndex, date ->
                     val checked = weekChecks[dayIndex]
                     val isToday = date == today
+                    val editable = date <= today && !archivedView
                     val shape = RoundedCornerShape(HomeControlRadius)
                     val color = weekColors[dayIndex]
                     Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
                         .background(if (checked) color.copy(alpha = .16f) else Paper.copy(alpha = .65f))
                         .then(if (isToday) Modifier.border(1.dp, Accent, shape) else Modifier)
-                        .appHapticClickable(enabled = date <= today && !archivedView,
+                        .appHapticClickable(enabled = editable,
                             onClickLabel = "${habit.name}, $date, ${if (checked) "checked in" else "no check-in"}") {
-                            if (isToday) update(plan.reviseHistory(habit, date))
-                            else openDetail(habit, date)
+                            update(plan.reviseHistory(habit, date))
                         }, contentAlignment = Alignment.Center) {
-                        Text(if (checked) "✓" else if (isToday && !archivedView) "+" else "·",
+                        Text(if (checked) "✓" else if (editable) "+" else "·",
                             color = if (checked) color else Muted, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                     }
                 }

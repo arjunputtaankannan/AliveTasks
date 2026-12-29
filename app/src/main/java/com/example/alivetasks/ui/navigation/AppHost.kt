@@ -1113,7 +1113,6 @@ internal fun AppHost(
                     }
                     val initialRitualId = id.takeIf { destination == ThreadDestination.HABITS && it.isNotEmpty() }
                     var selectedRitualId by rememberSaveable(initialRitualId) { mutableStateOf(initialRitualId) }
-                    var selectedRitualDate by rememberSaveable(initialRitualId) { mutableStateOf(today.toString()) }
                     SwipePages(
                         swipePage, neighborPage, settlePage, Modifier.fillMaxSize(),
                         handle = viewSwipeHandle.takeIf { isCollection },
@@ -1303,10 +1302,9 @@ internal fun AppHost(
                                     }
                                     ThreadDestination.HABITS -> habitHistoryItems(
                                         allHabits, today, plan, mainViewModel::updateHabit, pageArchived, page
-                                    ) { habit, date ->
+                                    ) { habit ->
                                         if (active) {
                                             selectedRitualId = habit.id
-                                            selectedRitualDate = date.toString()
                                         }
                                     }
                                     else -> threadLibrary(destination, if (active) id else "", pageFilters, today, tasks, deletedTasks, projects + archived, notes, deletedNotes, plan, visit,
@@ -1321,7 +1319,7 @@ internal fun AppHost(
                     }
                     if (destination == ThreadDestination.HABITS) {
                         allHabits.firstOrNull { it.id == selectedRitualId }?.let { habit ->
-                            RitualDetailPage(habit, LocalDate.parse(selectedRitualDate), plan, mainViewModel::updateHabit,
+                            RitualDetailPage(habit, today, plan, mainViewModel::updateHabit,
                                 toggle = { mainViewModel.updateHabit(plan.reviseHistory(it, today)) },
                                 onArchiveToggle = {
                                     mainViewModel.updateHabit(habit.copy(

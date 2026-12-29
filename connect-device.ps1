@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Build and install AliveTasks over wireless ADB, or manage the connection.
+    Build, install and launch AliveTasks over wireless ADB, or manage the connection.
 .EXAMPLE
     .\connect-device.ps1
 .EXAMPLE
@@ -308,6 +308,12 @@ try {
             if (!(Install-WirelessApk $Serial $apk)) {
                 throw "Wireless ADB dropped again. The APK is available at '$apk'."
             }
+        }
+        Write-Host "Opening AliveTasks on $Serial..." -ForegroundColor Cyan
+        $launchResult = @(Invoke-Adb -s $Serial shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.application.alivetasks/com.example.alivetasks.MainActivity')
+        $launchResult | ForEach-Object { Write-Host $_ }
+        if (($launchResult -join "`n") -notmatch '(?m)^Status:\s+ok\s*$') {
+            throw "APK installed, but AliveTasks could not be opened on '$Serial'."
         }
     }
     Write-Host "APK: $apk" -ForegroundColor Green

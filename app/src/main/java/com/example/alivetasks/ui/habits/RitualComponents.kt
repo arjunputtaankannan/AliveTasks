@@ -477,73 +477,8 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         Box(Modifier.weight(1f)) { DayThreadHeading(habit.name) }
                     }
                     if (LocalRitualTutorial.current) {
-                        BodyCaption("Swipe left or right on the calendar to change months. Swipe up or down on it to change years.")
+                        BodyCaption("Swipe left or right on the calendar to change months.")
                     }
-                    SwipePages(date,
-                        neighbor = { step ->
-                            minOf(today, date.plusYears(step.toLong())).takeIf { it.year in 1..9999 && it != date }
-                        },
-                        onPage = ::selectDate, modifier = Modifier.fillMaxWidth(),
-                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical
-                    ) { pageYear, activeYear ->
-                        SwipePages(pageYear,
-                            neighbor = { step -> adjacentMonth(pageYear, step) },
-                            onPage = ::selectDate, modifier = Modifier.fillMaxWidth(),enabled = activeYear
-                        ) { pageDate, _ ->
-                            val pageStart = pageDate.withDayOfMonth(1)
-                            val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    val previous = adjacentMonth(pageDate, -1)
-                                    val next = adjacentMonth(pageDate, 1)
-                                    HapticTextButton(enabled = previous != null, onClick = { previous?.let(::selectDate) }) {
-                                        Icon(ModernIcons.ChevronLeft, "Previous month", Modifier.size(16.dp))
-                                    }
-                                    Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
-                                        Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                    HapticTextButton(enabled = next != null, onClick = { next?.let(::selectDate) }) {
-                                        Icon(ModernIcons.ChevronRight, "Next month", Modifier.size(16.dp))
-                                    }
-                                }
-                                val gridStart = pageStart.habitWeekStart()
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    repeat(7) { index ->
-                                        val weekday = gridStart.plusDays(index.toLong()).format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
-                                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Caption(weekday) }
-                                    }
-                                }
-                                repeat(6) { week ->
-                                    val cells = List(7) { gridStart.plusWeeks(week.toLong()).plusDays(it.toLong()) }
-                                    val weekChecks = cells.map { it.toString() in dates }
-                                    val colors = ritualWeekColors(weekChecks)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        cells.forEachIndexed { index, cell ->
-                                            if (cell < pageStart || cell > pageEnd) {
-                                                Spacer(Modifier.weight(1f))
-                                                return@forEachIndexed
-                                            }
-                                            val active = cell == date
-                                            val completed = weekChecks[index]
-                                            val color = colors[index]
-                                            val shape = RoundedCornerShape(8.dp)
-                                            Column(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
-                                                .background(if (completed) color.copy(alpha = .16f) else Tile)
-                                                .then(if (active) Modifier.border(1.dp, Accent, shape) else Modifier)
-                                                .appHapticClickable(enabled = cell <= today,
-                                                    onClickLabel = cell.format(format)) { selectDate(cell) },
-                                                verticalArrangement = Arrangement.Center,
-                                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(cell.dayOfMonth.toString(), color = if (active) Accent else Ink, fontSize = 14.sp)
-                                                Text(if (completed) "✓" else "·", color = if (completed) color else Muted,
-                                                    fontSize = 10.sp, lineHeight = 12.sp)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    val monthPrefix = date.toString().take(7)
                     DetailCard {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
@@ -558,8 +493,9 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         TasksDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                BodyCaption("This month")
-                                Text(dates.count { it.startsWith(monthPrefix) }.toString(), color = Ink, fontFamily = SecondaryFontFamily)
+                                BodyCaption("Last 30 days")
+                                val recent = (0L until 30).count { today.minusDays(it).toString() in dates }
+                                Text("$recent days", color = Ink, fontFamily = SecondaryFontFamily)
                             }
                             Column(Modifier.weight(1f)) {
                                 BodyCaption("Total check-ins")
@@ -567,6 +503,69 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                             }
                         }
                         BodyCaption("Last check-in · " + (dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet"))
+                    }
+                    RitualTrendCard(dates, today)
+                    SwipePages(
+                        date,
+                        neighbor = { step -> adjacentMonth(date, step) },
+                        onPage = ::selectDate,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { pageDate, _ ->
+                        val pageStart = pageDate.withDayOfMonth(1)
+                        val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
+                        DetailCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                val previous = adjacentMonth(pageDate, -1)
+                                val next = adjacentMonth(pageDate, 1)
+                                HapticTextButton(enabled = previous != null, onClick = { previous?.let(::selectDate) }) {
+                                    Icon(ModernIcons.ChevronLeft, "Previous month", Modifier.size(16.dp))
+                                }
+                                Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
+                                    Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                HapticTextButton(enabled = next != null, onClick = { next?.let(::selectDate) }) {
+                                    Icon(ModernIcons.ChevronRight, "Next month", Modifier.size(16.dp))
+                                }
+                            }
+                            val gridStart = pageStart.habitWeekStart()
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                repeat(7) { index ->
+                                    val weekday = gridStart.plusDays(index.toLong()).format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Caption(weekday) }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                repeat(6) { week ->
+                                    val cells = List(7) { gridStart.plusWeeks(week.toLong()).plusDays(it.toLong()) }
+                                    val weekChecks = cells.map { it.toString() in dates }
+                                    val colors = ritualWeekColors(weekChecks)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        cells.forEachIndexed { index, cell ->
+                                            if (cell < pageStart || cell > pageEnd) {
+                                                Spacer(Modifier.weight(1f).height(42.dp))
+                                                return@forEachIndexed
+                                            }
+                                            val active = cell == date
+                                            val completed = weekChecks[index]
+                                            val color = colors[index]
+                                            val shape = RoundedCornerShape(8.dp)
+                                            Column(Modifier.weight(1f).height(42.dp).clip(shape)
+                                                .background(if (completed) color.copy(alpha = .16f) else Tile)
+                                                .then(if (active) Modifier.border(1.dp, Accent, shape) else Modifier)
+                                                .appHapticClickable(enabled = cell <= today,
+                                                    onClickLabel = cell.format(format)) { selectDate(cell) },
+                                                verticalArrangement = Arrangement.Center,
+                                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(cell.dayOfMonth.toString(), color = if (active) Accent else Ink, fontSize = 14.sp)
+                                                Text(if (completed) "✓" else "·", color = if (completed) color else Muted,
+                                                    fontSize = 10.sp, lineHeight = 12.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            val monthCheckIns = dates.count { it.startsWith(pageStart.toString().take(7)) }
+                            BodyCaption(if (monthCheckIns == 1) "1 check-in this month" else "$monthCheckIns check-ins this month")
+                        }
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp),

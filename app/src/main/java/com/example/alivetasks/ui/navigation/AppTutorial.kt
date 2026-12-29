@@ -73,7 +73,7 @@ private val publicSteps = listOf(
     TutorialStep("habits", ThreadDestination.HABITS, TutorialControl.HabitWeek,
         "Jump to a different week", "Swipe across Rituals to move one week at a time. Tap the week label to jump farther. In the picker, a dot marks a week with activity. Tap the archive icon beside it to switch between active and archived rituals."),
     TutorialStep("habit-history", ThreadDestination.HABITS, TutorialControl.HabitItem,
-        "Open the ritual calendar", "Tap a ritual name to open its monthly history. Swipe sideways on the calendar to change months, or up and down on the calendar to change years."),
+        "Open the ritual calendar", "Tap a ritual name to open its monthly history. Swipe sideways on the calendar to change months or on the trend chart to switch between weekly, monthly, and yearly views."),
     TutorialStep("quotes", ThreadDestination.QUOTES, TutorialControl.Views,
         "Find your quote collection", "Open Quotes from Library to browse the collection that supplies the daily quote on Home. Switch between Quotes and Books using the bottom tabs."),
     TutorialStep("quote-edit", ThreadDestination.QUOTES, TutorialControl.QuoteItem,
