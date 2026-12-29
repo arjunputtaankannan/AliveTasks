@@ -191,7 +191,8 @@ internal fun Modifier.dayHomeGlass(
     fallback: Color,
     balanceReflection: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
-    overlay: Boolean = false
+    overlay: Boolean = false,
+    solidFace: Color? = null
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
     val finish = if (overlay) LocalOverlayGlassFinish.current else LocalGlassFinish.current
@@ -345,26 +346,31 @@ internal fun Modifier.dayHomeGlass(
         }
         onDrawBehind {
             clipPath(mask) {
-                if (overlay) {
-                    // Composite the background alone so text behind the overlay stays hidden.
-                    drawRect(fallback.copy(alpha = 1f))
-                    presetBackdrop?.let { drawRect(it, alpha = opacity) }
-                    presetLight?.let { drawRect(it, alpha = opacity) }
-                }
-                drawWallpaperSample(lensScale, opacity * if (overlay) 1f else frostOpacity)
-                val tint = when {
-                    original != null && dark -> Color.Black
-                    original != null -> Color.White
-                    else -> preset.surfaceTint
-                }
-                if (presetFace != null) {
-                    drawRect(presetFace)
+                if (solidFace != null) {
+                    // Keep the label against its paired color while the rim still catches light.
+                    drawRect(solidFace)
                 } else {
-                    drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
+                    if (overlay) {
+                        // Composite the background alone so text behind the overlay stays hidden.
+                        drawRect(fallback.copy(alpha = 1f))
+                        presetBackdrop?.let { drawRect(it, alpha = opacity) }
+                        presetLight?.let { drawRect(it, alpha = opacity) }
+                    }
+                    drawWallpaperSample(lensScale, opacity * if (overlay) 1f else frostOpacity)
+                    val tint = when {
+                        original != null && dark -> Color.Black
+                        original != null -> Color.White
+                        else -> preset.surfaceTint
+                    }
+                    if (presetFace != null) {
+                        drawRect(presetFace)
+                    } else {
+                        drawRect(tint.copy(alpha = (if (dark) .28f else .43f) + .24f * frost))
+                    }
+                    drawRect(depth)
+                    drawRect(upperReflection)
+                    drawRect(lowerReflection)
                 }
-                drawRect(depth)
-                drawRect(upperReflection)
-                drawRect(lowerReflection)
                 if (lightEdgeShade != null && lightEdgePath != null) {
                     drawPath(lightEdgePath, lightEdgeShade, style = Stroke(lightEdgeWidth))
                 }
@@ -500,13 +506,14 @@ internal fun ThreadGlassPanel(
     radius: Dp,
     modifier: Modifier = Modifier,
     color: Color = Tile,
+    solidFace: Color? = null,
     content: @Composable () -> Unit
 ) {
     val glass = LocalHomeGlass.current
     androidx.compose.material3.Surface(
-        modifier = if (glass) modifier.dayHomeGlass(radius, color) else modifier,
+        modifier = if (glass) modifier.dayHomeGlass(radius, color, solidFace = solidFace) else modifier,
         shape = RoundedCornerShape(radius),
-        color = if (glass) Color.Transparent else color,
+        color = if (glass) Color.Transparent else solidFace ?: color,
         content = content
     )
 }
@@ -528,7 +535,10 @@ internal fun Modifier.builtInGlassButtonFace(
 ): Modifier {
     if (!useBuiltInGlassButtons) return this
     val customPrimary = com.example.alivetasks.ui.theme.LocalAppAppearance.current.primaryColor
-    val face = if (emphasized) background(customPrimary ?: ActionFill.copy(alpha = .26f), shape) else this
+    if (emphasized && customPrimary != null) {
+        return dayHomeGlass(radius, Paper, shape = shape, solidFace = ActionFill)
+    }
+    val face = if (emphasized) background(ActionFill.copy(alpha = .26f), shape) else this
     return face.glassButtonFace(radius, shape)
 }
 

@@ -38,22 +38,28 @@ internal val Accent: Color
 internal fun supportingAccent(surface: Color = Paper, default: Color = Ink): Color =
     LocalAppAppearance.current.secondaryColor?.let { readableAccent(it, surface.compositeOver(Paper)) } ?: default
 
+@Composable
+internal fun secondaryValueFill(surface: Color = Tile): Color? {
+    val strength = if (LocalDarkAppearance.current || LocalHomeGlass.current) .22f else .10f
+    return LocalAppAppearance.current.secondaryColor?.copy(alpha = strength)?.compositeOver(surface.compositeOver(Paper))
+}
+
 internal val PrimaryControlTint: Color
     @Composable get() = LocalAppAppearance.current.primaryColor?.let { readableAccent(it, Paper) } ?: Ink
 
-internal fun readableAccent(color: Color, background: Color): Color {
+internal fun readableAccent(color: Color, background: Color, minimumContrast: Float = 4.5f): Color {
     val backgroundLuminance = background.luminance() + .05f
     fun contrast(value: Color): Float {
         val luminance = value.luminance() + .05f
         return maxOf(luminance, backgroundLuminance) / minOf(luminance, backgroundLuminance)
     }
-    if (contrast(color) >= 4.5f) return color
+    if (contrast(color) >= minimumContrast) return color
     val target = onAppColor(background)
     var low = 0f
     var high = 1f
     repeat(8) {
         val midpoint = (low + high) / 2f
-        if (contrast(lerp(color, target, midpoint)) >= 4.5f) high = midpoint else low = midpoint
+        if (contrast(lerp(color, target, midpoint)) >= minimumContrast) high = midpoint else low = midpoint
     }
     return lerp(color, target, high)
 }
@@ -93,7 +99,10 @@ internal val OnFilled: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffffffff)
 
 internal val ActionFill: Color
-    @Composable get() = LocalAppAppearance.current.primaryColor ?: when {
+    @Composable get() = LocalAppAppearance.current.primaryColor?.let { color ->
+        if (LocalDarkAppearance.current || LocalHomeGlass.current) readableAccent(color, Paper, minimumContrast = 3f)
+        else color
+    } ?: when {
         LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xffe5edf6)
         LocalHomeGlass.current -> {
             val background = LocalGlassBackground.current
@@ -104,7 +113,7 @@ internal val ActionFill: Color
     }
 
 internal val ActionLabel: Color
-    @Composable get() = LocalAppAppearance.current.primaryColor?.let(::onAppColor) ?: when {
+    @Composable get() = if (LocalAppAppearance.current.primaryColor != null) onAppColor(ActionFill) else when {
         LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xff111923)
         LocalHomeGlass.current && LocalGlassBackground.current.dark -> Ink
         LocalHomeGlass.current -> ActionNavy
@@ -132,7 +141,7 @@ internal fun appSwitchColors(checked: SwitchColors = SwitchDefaults.colors()): S
     val track = if (dark) Color(0xff373737) else Color(0xffe5e5e5)
     val thumb = if (dark) Color(0xffd4d4d4) else Color(0xff686868)
     val border = if (dark) Color(0xff737373) else Color(0xff969696)
-    val custom = LocalAppAppearance.current.primaryColor
+    val custom = ActionFill.takeIf { LocalAppAppearance.current.primaryColor != null }
     return checked.copy(
         checkedThumbColor = custom?.let(::onAppColor) ?: checked.checkedThumbColor,
         checkedTrackColor = custom ?: checked.checkedTrackColor,

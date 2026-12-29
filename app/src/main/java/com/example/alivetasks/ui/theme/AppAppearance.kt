@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.DeviceFontFamilyName
 import com.example.alivetasks.R
+import com.example.alivetasks.ui.common.LocalHomeGlass
 import com.example.alivetasks.ui.common.readableAccent
 import java.io.File
 import java.io.IOException
@@ -85,8 +86,9 @@ internal fun onAppColor(color: Color): Color =
 @Composable
 internal fun ColorScheme.withAppearanceColors(): ColorScheme {
     val appearance = LocalAppAppearance.current
-    val customPrimary = appearance.primaryColor
-    val customSecondary = appearance.secondaryColor
+    val adjustContrast = LocalDarkAppearance.current || LocalHomeGlass.current
+    val customPrimary = appearance.primaryColor?.let { if (adjustContrast) readableAccent(it, surface) else it }
+    val customSecondary = appearance.secondaryColor?.let { if (adjustContrast) readableAccent(it, surface) else it }
     val primaryTone = customPrimary?.copy(alpha = .14f)?.compositeOver(surface)
     val secondaryTone = customSecondary?.copy(alpha = .14f)?.compositeOver(surface)
     return copy(

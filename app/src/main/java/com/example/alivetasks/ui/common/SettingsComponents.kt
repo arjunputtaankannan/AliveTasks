@@ -38,7 +38,7 @@ internal fun SettingsItemRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = Ink)
+            Icon(icon, null, Modifier.size(20.dp), tint = supportingAccent(Tile))
         }
         Column(Modifier.weight(1f).padding(vertical = if (description == null) 0.dp else 6.dp)) {
             Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp,

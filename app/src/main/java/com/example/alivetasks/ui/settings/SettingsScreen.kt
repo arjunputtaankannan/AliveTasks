@@ -131,7 +131,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 SettingsItemRow("Wallpaper", ModernIcons.Image) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
-                            Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
+                            Text(if (wallpaper == null) "Choose image" else "Change", color = settingsControlLabel(Ink),
                                 fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                         if (wallpaper != null) {
@@ -139,7 +139,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                                 vm.updateHomeWallpaper(null)
                                 wallpaperError = false
                             }) {
-                                Icon(ModernIcons.Close, "Remove wallpaper", tint = Ink, modifier = Modifier.size(16.dp))
+                                Icon(ModernIcons.Close, "Remove wallpaper", tint = settingsControlLabel(Ink), modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -357,12 +357,19 @@ private fun settingsValuePillFill(): Color =
     if (LocalDarkAppearance.current && !LocalHomeGlass.current) DarkSurfaceVariant else Accent.copy(alpha = .10f)
 
 @Composable
-private fun Modifier.settingsControlSurface(): Modifier =
-    if (LocalHomeGlass.current) {
-        glassButtonFace(SettingsControlRadius)
+private fun settingsControlLabel(default: Color): Color =
+    secondaryValueFill()?.let { supportingAccent(it, default) } ?: default
+
+@Composable
+private fun Modifier.settingsControlSurface(): Modifier {
+    val tint = secondaryValueFill()
+    return if (LocalHomeGlass.current) {
+        if (tint == null) glassButtonFace(SettingsControlRadius)
+        else dayHomeGlass(SettingsControlRadius, Tile, solidFace = tint)
     } else {
-        background(settingsValuePillFill(), RoundedCornerShape(SettingsControlRadius))
+        background(tint ?: settingsValuePillFill(), RoundedCornerShape(SettingsControlRadius))
     }
+}
 
 private val SettingsControlRadius = 8.dp
 private val SettingsControlHeight = 32.dp
@@ -394,7 +401,7 @@ private fun SettingsWallpaperButton(onClick: () -> Unit, content: @Composable ()
 @Composable
 internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
     val dark = LocalDarkAppearance.current && !LocalHomeGlass.current
-    val labelColor = if (dark) DarkOnSurfaceVariant else Accent
+    val labelColor = settingsControlLabel(if (dark) DarkOnSurfaceVariant else Accent)
     Row(
         Modifier.heightIn(min = SettingsControlHeight).settingsControlSurface()
             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -500,7 +507,7 @@ private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: ()
                         .then(if (current) Modifier.settingsControlSurface() else Modifier),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
+                    Text(style.label, color = if (current) settingsControlLabel(Ink) else Muted, fontSize = 12.sp,
                         fontFamily = PrimaryFontFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
                 }
             }

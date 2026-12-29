@@ -56,15 +56,16 @@ import kotlinx.coroutines.launch
 internal fun ProfileAvatar(name: String, photo: Bitmap?, avatarSize: Dp, modifier: Modifier = Modifier) {
     val initials = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
         .joinToString("") { it.first().uppercase() }
+    val avatarTint = supportingAccent(Tile, Accent)
     Box(modifier.size(avatarSize).clip(CircleShape).background(Tile), contentAlignment = Alignment.Center) {
         if (photo != null) {
             Image(remember(photo) { photo.asImageBitmap() }, contentDescription = null,
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (initials.isNotEmpty()) {
-            Text(initials, color = Accent, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
+            Text(initials, color = avatarTint, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
                 fontSize = (avatarSize.value * .34f).sp, maxLines = 1, overflow = TextOverflow.Clip)
         } else {
-            Icon(ModernIcons.Profile, null, tint = Accent, modifier = Modifier.size(avatarSize * .48f))
+            Icon(ModernIcons.Profile, null, tint = avatarTint, modifier = Modifier.size(avatarSize * .48f))
         }
     }
 }

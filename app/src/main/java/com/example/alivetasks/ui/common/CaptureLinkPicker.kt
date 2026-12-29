@@ -293,7 +293,9 @@ internal fun QuickAddValue(
     emoji: String? = null, colorHex: String? = null,
     open: () -> Unit
 ) {
-    ThreadGlassPanel(HomeControlRadius) {
+    val fill = secondaryValueFill()
+    val labelColor = if (enabled && fill != null) supportingAccent(fill) else Ink
+    ThreadGlassPanel(HomeControlRadius, solidFace = fill) {
         Row(
             Modifier,
             verticalAlignment = Alignment.CenterVertically
@@ -305,11 +307,11 @@ internal fun QuickAddValue(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val color = if (tint == Color.Unspecified) Ink else tint
+                val color = if (tint == Color.Unspecified) labelColor else tint
                 if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 22.dp)
                 else if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
                 else EmojiIcon(emoji, color, size = 14.dp)
-                Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
+                Text(label, color = labelColor, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
             }
             if (remove != null) {
                 HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp)) {

@@ -13,7 +13,6 @@ import com.example.alivetasks.ui.common.*
 import androidx.compose.ui.graphics.Color
 import com.example.alivetasks.ui.theme.ActionNavy
 import com.example.alivetasks.ui.theme.LocalAppAppearance
-import com.example.alivetasks.ui.theme.onAppColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -381,11 +380,10 @@ internal fun SolidPlusButton(
 ) {
     val glass = LocalHomeGlass.current
     val customPrimary = LocalAppAppearance.current.primaryColor
-    val iconTint = if (glass) customPrimary?.let { readableAccent(it, Paper) } ?: Ink
-        else customPrimary?.let(::onAppColor) ?: Color.White
+    val iconTint = if (glass) PrimaryControlTint else if (customPrimary != null) ActionLabel else Color.White
     Surface(
         modifier = modifier.threadGlassOverlay(HomePlusCornerRadius, Paper),
-        color = if (glass) Color.Transparent else customPrimary ?: ActionNavy,
+        color = if (glass) Color.Transparent else if (customPrimary != null) ActionFill else ActionNavy,
         shape = RoundedCornerShape(HomePlusCornerRadius)
     ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
