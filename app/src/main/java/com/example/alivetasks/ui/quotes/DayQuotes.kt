@@ -9,11 +9,11 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class DayQuote(val id: String, val text: String, val source: String)
+internal data class DayQuote(val id: String, val text: String, val source: String, val bookTitle: String? = null)
 internal data class QuoteLine(val id: String, val text: String, val takeaway: Boolean = false)
 internal data class QuoteBook(val id: String, val title: String, val author: String, val lines: List<QuoteLine>) {
     fun display(line: QuoteLine) = DayQuote(line.id, line.text,
-        if (line.takeaway) "Inspired by $title" else listOfNotNull(author.takeIf { it.isNotBlank() }, title).joinToString(" · "))
+        if (line.takeaway) "Inspired by $title" else listOfNotNull(author.takeIf { it.isNotBlank() }, title).joinToString(" · "), bookTitle = title)
 }
 private fun book(id: String, title: String, author: String, vararg lines: Pair<String, String>) =
     QuoteBook(id, title, author, lines.map { QuoteLine(it.first, it.second, it.first.contains("-takeaway-")) })

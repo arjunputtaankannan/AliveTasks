@@ -1,11 +1,23 @@
 package com.example.alivetasks.ui.quotes
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
@@ -103,25 +115,67 @@ internal fun DailyQuoteText(quote: DayQuote, modifier: Modifier = Modifier) {
 @Composable
 internal fun HomeQuote(quote: DayQuote) {
     val compact = LocalCompactHome.current
-    QuoteTextContent(quote, Modifier.fillMaxWidth(), compact, showAttribution = !compact)
+    QuoteTextContent(quote, Modifier.fillMaxWidth(), compact, showAttribution = !compact, inlineAttribution = true)
 }
 
 @Composable
-private fun QuoteTextContent(quote: DayQuote, modifier: Modifier, compact: Boolean, showAttribution: Boolean, wrapInQuotes: Boolean = true) {
+private fun QuoteTextContent(
+    quote: DayQuote, modifier: Modifier, compact: Boolean, showAttribution: Boolean,
+    wrapInQuotes: Boolean = true, inlineAttribution: Boolean = false
+) {
+    val text = when {
+        !wrapInQuotes -> quote.text.trim().removeSurrounding("\"", "\"").removeSurrounding("“", "”")
+        quote.source.startsWith("Inspired by ") -> quote.text
+        else -> "“" + quote.text.trim().removeSurrounding("“", "”") + "”"
+    }
+    val style = TextStyle(
+        color = Ink, fontFamily = PrimaryFontFamily, fontSize = if (compact) 14.sp else 16.sp,
+        lineHeight = if (compact) 19.sp else 24.sp,
+        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+    )
+    val attribution = quote.source.removeSuffix(" · Original takeaway").trim().takeIf {
+        showAttribution && it.isNotBlank()
+    }
+    if (inlineAttribution && attribution != null) {
+        HomeQuoteAttribution(text, quote.bookTitle ?: attribution, modifier, style)
+        return
+    }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
-        Text(
-            if (!wrapInQuotes) quote.text.trim().removeSurrounding("\"", "\"").removeSurrounding("“", "”")
-            else if (quote.source.startsWith("Inspired by ")) quote.text
-            else "“" + quote.text.trim().removeSurrounding("“", "”") + "”",
-            color = Ink, fontFamily = PrimaryFontFamily, fontSize = if (compact) 14.sp else 16.sp,
-            lineHeight = if (compact) 19.sp else 24.sp,
-            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-        )
-        val attribution = quote.source.removeSuffix(" · Original takeaway").trim()
-        if (showAttribution && attribution.isNotBlank()) {
+        Text(text, style = style)
+        if (attribution != null) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 BodyCaption("— $attribution")
             }
         }
+    }
+}
+
+@Composable
+private fun HomeQuoteAttribution(text: String, attribution: String, modifier: Modifier, style: TextStyle) {
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val measurer = rememberTextMeasurer()
+        val captionStyle = TextStyle(color = Muted, fontFamily = SecondaryFontFamily, fontSize = 10.sp)
+        val captionWidth = with(density) {
+            measurer.measure(attribution, captionStyle, maxLines = 1, softWrap = false).size.width.toDp() + 14.dp
+        }
+        val capsuleWidth = minOf(captionWidth, maxWidth)
+        val annotated = buildAnnotatedString {
+            append(text)
+            append(" ")
+            appendInlineContent("attribution", attribution)
+        }
+        val capsule = InlineTextContent(
+            Placeholder(with(density) { capsuleWidth.toSp() }, 18.sp, PlaceholderVerticalAlign.TextCenter)
+        ) {
+            Box(
+                Modifier.fillMaxSize().background(Ink.copy(alpha = .07f), RoundedCornerShape(HomeControlRadius / 2))
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(attribution, style = captionStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Text(annotated, style = style, inlineContent = mapOf("attribution" to capsule))
     }
 }

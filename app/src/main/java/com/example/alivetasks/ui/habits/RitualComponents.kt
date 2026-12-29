@@ -54,10 +54,9 @@ import kotlin.math.*
 @Composable
 private fun RitualSectionTitle(history: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 44.dp).tutorialAnchor(TutorialControl.RitualLink, history)
+        Modifier.heightIn(min = 42.dp).tutorialAnchor(TutorialControl.RitualLink, history)
             .clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(onClick = history, onClickLabel = "Open Rituals", role = Role.Button)
-            .padding(vertical = 2.dp),
+            .appHapticClickable(onClick = history, onClickLabel = "Open Rituals", role = Role.Button),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(ModernIcons.Ritual, null, Modifier.padding(end = 6.dp).size(16.dp), tint = Muted)
@@ -68,7 +67,7 @@ private fun RitualSectionTitle(history: () -> Unit) {
 
 @Composable
 internal fun EmptyDailyRituals(history: () -> Unit, add: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
         RitualSectionTitle(history)
         Command("Add ritual", icon = ModernIcons.Ritual, action = add)
     }
@@ -80,14 +79,21 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
     var expanded by rememberSaveable(plan.date) { mutableStateOf(false) }
     val checked = habits.filter { plan.date.toString() in plan.history(it) }
     val visible = if (expanded) habits else habits.filterNot { it in checked }
-    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
         Text("${checked.size}/${habits.size}", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
-        ThreadIconCompact(if (expanded) "Collapse daily rituals" else "Expand daily rituals",
-            if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown) { expanded = !expanded }
+        val toggleLabel = if (expanded) "Collapse daily rituals" else "Expand daily rituals"
+        Icon(
+            if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
+            contentDescription = null,
+            modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius))
+                .appHapticClickable(role = Role.Button, onClickLabel = toggleLabel) { expanded = !expanded }
+                .semantics { contentDescription = toggleLabel }
+                .padding(horizontal = 12.dp).size(18.dp),
+            tint = Ink
+        )
     }
-    Spacer(Modifier.height(8.dp))
     if (visible.isNotEmpty()) ThreadGlassPanel(12.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             visible.forEachIndexed { index, habit ->
@@ -130,7 +136,6 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
     val ritualScroll = rememberScrollState()
     val checkIns = remember(today) { RitualCheckIns() }
     RitualProgress(habits, today, plan, history)
-    Spacer(Modifier.height(if (LocalCompactHome.current) 4.dp else 8.dp))
     if (habits.isEmpty()) Command("Add your first ritual", action = history)
     else Row(Modifier.horizontalScroll(ritualScroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         checkIns.order(habits, today, plan).forEachIndexed { index, habit -> key(habit.id) {
@@ -190,7 +195,6 @@ internal fun RitualList(
     }
     val checkIns = remember(day) { RitualCheckIns() }
     RitualProgress(habits, day, plan, history)
-    Spacer(Modifier.height(8.dp))
     if (habits.isEmpty()) {
         Command("Add your first ritual", action = history)
         return
@@ -263,7 +267,7 @@ private class RitualCheckIns {
 @Composable
 private fun RitualProgress(habits: List<Habit>, day: LocalDate, plan: DayPlan, history: () -> Unit) {
     val checked = habits.count { day.toString() in plan.history(it) }
-    Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
         Text("$checked/${habits.size}", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
