@@ -456,9 +456,9 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onCli
 
 @Composable
 internal fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, emoji: String?,
-    colorHex: String?, actionLabel: String, onClick: () -> Unit) {
+    colorHex: String?, actionLabel: String, onClick: () -> Unit, compact: Boolean = false) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        Modifier.fillMaxWidth().heightIn(min = if (compact) 40.dp else 48.dp).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = actionLabel, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)

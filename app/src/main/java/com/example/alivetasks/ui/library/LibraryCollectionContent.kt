@@ -194,6 +194,7 @@ internal fun CollectionEntryRow(
     colorHex: String? = null,
     contextContent: (@Composable () -> Unit)? = null,
     dateContent: (@Composable () -> Unit)? = null,
+    compact: Boolean = false,
     details: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
@@ -201,8 +202,8 @@ internal fun CollectionEntryRow(
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .collectionItemClick(id, selection, openLabel, open)
-                .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(vertical = if (compact) 6.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
         ) {
             if (context != null || contextContent != null || dateContent != null || dateLabel != null) Row(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -177,6 +177,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
         note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
         fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
         colorHex = note.colorHex.takeUnless { note.isEncrypted },
+        compact = true,
         trailing = {
             HapticIconButton(enabled = !archived, onClick = { vm.toggleNotePinned(note.id, !note.isPinned) }) {
                 Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
@@ -196,7 +197,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
             val scope = rememberCoroutineScope()
             val showItems = expanded && !selection.active
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).then(
+                Modifier.fillMaxWidth().heightIn(min = 40.dp).then(
                     if (selection.active) Modifier else Modifier.appHapticClickable(
                         onClickLabel = if (expanded) "Collapse checklist" else "Expand checklist"
                     ) { expanded = !expanded }
@@ -241,14 +242,14 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
             }
         }
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            Modifier.fillMaxWidth().heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 if (projectId != null && !projectName.isNullOrBlank() && !selection.active) {
                     TaskRecordLink(projectName, ModernIcons.Project, entry.projectEmoji, entry.projectColor,
-                        "Open project") { visit("Project/$projectId") }
+                        "Open project", onClick = { visit("Project/$projectId") }, compact = true)
                 } else {
                     BodyCaption(projectName?.takeIf { it.isNotBlank() } ?: if (projectId.isNullOrBlank()) "Personal" else "Project")
                 }
