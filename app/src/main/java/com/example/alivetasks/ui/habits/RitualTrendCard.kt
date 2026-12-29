@@ -99,6 +99,9 @@ private fun RitualTrendChart(dates: Set<String>, today: LocalDate, period: Trend
     val feedback = rememberAppHapticFeedback()
     val shape = RoundedCornerShape(8.dp)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val count = counts[selected]
+        RitualSelectionSummary(period.label(starts[selected]),
+            "$count ${if (count == 1) "check-in" else "check-ins"}", count > 0)
         Row(Modifier.fillMaxWidth().height(60.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             counts.forEachIndexed { index, count ->
@@ -117,10 +120,5 @@ private fun RitualTrendChart(dates: Set<String>, today: LocalDate, period: Trend
                 }
             }
         }
-        val count = counts[selected]
-        Text(
-            "${period.label(starts[selected])} · $count ${if (count == 1) "check-in" else "check-ins"}",
-            color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp
-        )
     }
 }

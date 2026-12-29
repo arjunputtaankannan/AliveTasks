@@ -9,10 +9,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.CollectionOverview
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,7 +31,6 @@ internal fun LazyListScope.habitHistoryItems(
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
     if (visible.isEmpty()) return
 
-
     val weekDays = List(7) { monday.plusDays(it.toLong()) }
     val weekKeys = weekDays.map(LocalDate::toString)
     val shortFormat = DateTimeFormatter.ofPattern("MMM d")
@@ -37,10 +39,17 @@ internal fun LazyListScope.habitHistoryItems(
     val start = monday.format(if (monday.year == sunday.year) shortFormat else fullFormat)
 
     item(key = "ritual-week-header") {
-        val checkIns = visible.sumOf { habit ->
+        val dailyCounts = IntArray(weekDays.size)
+        visible.forEach { habit ->
             val dates = plan.history(habit)
-            weekKeys.count { it in dates }
+            weekKeys.forEachIndexed { index, key ->
+                if (key in dates) dailyCounts[index]++
+            }
         }
+        val checkIns = dailyCounts.sum()
+        val todayIndex = weekDays.indexOf(today)
+        val todayCount = dailyCounts.getOrNull(todayIndex)
+        val daysWithActivity = dailyCounts.count { it > 0 }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             CollectionOverview(if (archivedView) "Archived rituals" else "Rituals", visible.size, emptyList(),
                 totalLabel = if (visible.size == 1) "RITUAL" else "RITUALS")
@@ -53,27 +62,43 @@ internal fun LazyListScope.habitHistoryItems(
                     }
                     Icon(ModernIcons.Ritual, null, Modifier.size(20.dp), tint = Accent)
                 }
+                TasksDivider()
+                if (!archivedView && todayCount != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        BodyCaption("Today")
+                        BodyCaption("$todayCount of ${visible.size} checked in")
+                    }
+                    LinearProgressIndicator(progress = { todayCount.toFloat() / visible.size },
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(HomeControlRadius)),
+                        color = focusEnergyColor("Light"), trackColor = IdleRail)
+                } else {
+                    BodyCaption(if (daysWithActivity == 1) "1 day with activity" else "$daysWithActivity days with activity")
+                }
             }
         }
 
         Spacer(Modifier.height(12.dp))
         val weekdayFormat = DateTimeFormatter.ofPattern("EEE")
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            weekDays.forEach { date ->
+            weekDays.forEachIndexed { index, date ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     val tint = if (date == today) Accent else Muted
                     Text(date.format(weekdayFormat), color = tint,
                         fontFamily = SecondaryFontFamily, fontSize = 10.sp, maxLines = 1)
                     Text(date.dayOfMonth.toString(), color = tint,
                         fontFamily = SecondaryFontFamily, fontSize = 12.sp, maxLines = 1)
+                    Text(if (date > today) "–" else "${dailyCounts[index]}/${visible.size}",
+                        color = if (dailyCounts[index] > 0) focusEnergyColor("Light") else Muted,
+                        fontFamily = SecondaryFontFamily, fontSize = 10.sp, maxLines = 1)
                 }
             }
         }
     }
     itemsIndexed(visible, key = { _, habit -> habit.id }, contentType = { _, _ -> "ritual" }) { index, habit ->
+        var pastDate by remember(monday) { mutableStateOf<LocalDate?>(null) }
         val dates = plan.history(habit)
         val weekChecks = weekKeys.map { it in dates }
-        val weekColors = ritualWeekColors(weekChecks)
+        val checkedColor = focusEnergyColor("Light")
         val openHabit = { openDetail(habit) }
         val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.HabitItem, openHabit) else Modifier
         DetailCard {
@@ -91,18 +116,101 @@ internal fun LazyListScope.habitHistoryItems(
                     val isToday = date == today
                     val editable = date <= today && !archivedView
                     val shape = RoundedCornerShape(HomeControlRadius)
-                    val color = weekColors[dayIndex]
                     Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
-                        .background(if (checked) color.copy(alpha = .16f) else Paper.copy(alpha = .65f))
+                        .background(if (checked) checkedColor.copy(alpha = .16f) else Paper.copy(alpha = .65f))
                         .then(if (isToday) Modifier.border(1.dp, Accent, shape) else Modifier)
                         .appHapticClickable(enabled = editable,
                             onClickLabel = "${habit.name}, $date, ${if (checked) "checked in" else "no check-in"}") {
-                            update(plan.reviseHistory(habit, date))
+                            if (isToday) update(plan.reviseHistory(habit, date))
+                            else pastDate = date
                         }, contentAlignment = Alignment.Center) {
-                        Text(if (checked) "✓" else if (editable) "+" else "·",
-                            color = if (checked) color else Muted, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
+                        Text(if (checked) "✓" else if (isToday && editable) "+" else "·",
+                            color = if (checked) checkedColor else Muted, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                     }
                 }
+            }
+        }
+        pastDate?.let { date ->
+            PastRitualCheckInDialog(
+                habitName = habit.name,
+                date = date,
+                checked = date.toString() in dates,
+                onDismiss = { pastDate = null },
+                onConfirm = { update(plan.reviseHistory(habit, date)) }
+            )
+        }
+    }
+
+    if (!archivedView) {
+        item(key = "ritual-activity-heatmap") { RitualActivityHeatmap(visible, today, plan) }
+    }
+}
+
+@Composable
+private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: DayPlan) {
+    val latest = today.withDayOfMonth(1).minusMonths(2)
+    var start by remember(latest) { mutableStateOf(latest) }
+    val counts = mutableMapOf<String, Int>()
+    habits.forEach { habit ->
+        plan.history(habit).forEach { date -> counts[date] = (counts[date] ?: 0) + 1 }
+    }
+    val firstCheckIn = counts.keys.minOrNull()?.let { LocalDate.parse(it) } ?: today
+    val checkedColor = focusEnergyColor("Light")
+    val shape = RoundedCornerShape(4.dp)
+    val dateFormat = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy") }
+    val monthFormat = remember { DateTimeFormatter.ofPattern("MMM yyyy") }
+
+    SwipePages(start, neighbor = { step ->
+        val target = start.plusMonths(step * 3L)
+        target.takeIf { it <= latest && it.plusMonths(3) > firstCheckIn }
+    }, onPage = { start = it }, modifier = Modifier.fillMaxWidth()) { page, active ->
+        val end = page.plusMonths(3).minusDays(1)
+        val gridStart = page.habitWeekStart()
+        val weeks = java.time.temporal.ChronoUnit.WEEKS.between(gridStart, end.habitWeekStart()).toInt() + 1
+        var selected by remember(page, today) { mutableStateOf(minOf(end, today)) }
+        val selectedCount = counts[selected.toString()] ?: 0
+
+        DetailCard {
+            Text("Ritual activity", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HapticIconButton(enabled = active && page > firstCheckIn, onClick = { start = page.minusMonths(3) }) {
+                    Icon(ModernIcons.ChevronLeft, "Previous three months", Modifier.size(16.dp))
+                }
+                Text("${page.format(monthFormat)} – ${end.format(monthFormat)}", Modifier.weight(1f),
+                    color = Ink, fontFamily = PrimaryFontFamily,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                HapticIconButton(enabled = active && page < latest, onClick = { start = page.plusMonths(3) }) {
+                    Icon(ModernIcons.ChevronRight, "Next three months", Modifier.size(16.dp))
+                }
+            }
+
+            RitualSelectionSummary(selected.format(dateFormat), "$selectedCount of ${habits.size} checked in", selectedCount > 0)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(weeks) { week ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        repeat(7) { day ->
+                            val date = gridStart.plusDays((week * 7 + day).toLong())
+                            val cell = Modifier.fillMaxWidth().height(22.dp)
+                            if (date < page || date > end || date > today) {
+                                Spacer(cell)
+                            } else {
+                                val count = counts[date.toString()] ?: 0
+                                val fill = if (count == 0) IdleRail
+                                    else checkedColor.copy(alpha = .28f + .72f * count / habits.size)
+                                Box(cell.clip(shape).background(fill)
+                                    .then(if (date == selected) Modifier.border(2.dp, Ink, shape) else Modifier)
+                                    .semantics { contentDescription = "${date.format(dateFormat)}, $count of ${habits.size} checked in" }
+                                    .appHapticClickable(enabled = active) { selected = date })
+                            }
+                        }
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                BodyCaption("None")
+                listOf(IdleRail, checkedColor.copy(alpha = .35f), checkedColor.copy(alpha = .65f), checkedColor)
+                    .forEach { color -> Box(Modifier.size(12.dp).clip(shape).background(color)) }
+                BodyCaption("All")
             }
         }
     }

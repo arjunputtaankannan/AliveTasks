@@ -366,12 +366,11 @@ private fun habitIcon(name: String, selection: String?): androidx.compose.ui.gra
 
 @Composable
 internal fun RitualStreak(days: Int, showZero: Boolean = false) {
-    val tier = when {
-        days >= 21 -> "Deep"
-        days > 10 -> "Steady"
-        else -> "Light"
+    val color = when {
+        days >= 21 -> focusEnergyColor("Deep")
+        days > 10 -> focusEnergyColor("Light")
+        else -> Muted
     }
-    val color = if (days == 0) Muted else focusEnergyColor(tier)
     Row(
         Modifier.height(16.dp).clearAndSetSemantics {
             contentDescription = "$days day streak"
@@ -387,26 +386,8 @@ internal fun RitualStreak(days: Int, showZero: Boolean = false) {
 }
 
 @Composable
-internal fun ritualWeekColors(week: List<Boolean>): List<Color> {
-    val total = week.count { it }
-    val green = focusEnergyColor("Light")
-    val blue = focusEnergyColor("Steady")
-    val fire = focusEnergyColor("Deep")
-    var checkedSoFar = 0
-    return week.map { checked ->
-        if (checked) checkedSoFar++
-        when {
-            !checked -> IdleRail
-            total == 7 && checkedSoFar >= 6 -> fire
-            checkedSoFar <= 2 -> green
-            else -> blue
-        }
-    }
-}
-
-@Composable
 private fun RitualWeekDots(week: List<Boolean>) {
-    val colors = ritualWeekColors(week)
+    val checkedColor = focusEnergyColor("Light")
     val total = week.count { it }
     Row(
         Modifier.fillMaxWidth().height(14.dp).clearAndSetSemantics {
@@ -415,8 +396,8 @@ private fun RitualWeekDots(week: List<Boolean>) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        week.forEachIndexed { index, checked ->
-            val color = colors[index]
+        week.forEach { checked ->
+            val color = if (checked) checkedColor else IdleRail
             Box(Modifier.size(7.dp), contentAlignment = Alignment.Center) {
                 Spacer(Modifier.size(if (checked) 6.dp else 3.dp).background(color, CircleShape))
             }
@@ -510,22 +491,26 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         neighbor = { step -> adjacentMonth(date, step) },
                         onPage = ::selectDate,
                         modifier = Modifier.fillMaxWidth()
-                    ) { pageDate, _ ->
+                    ) { pageDate, activePage ->
                         val pageStart = pageDate.withDayOfMonth(1)
                         val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
                         DetailCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val previous = adjacentMonth(pageDate, -1)
                                 val next = adjacentMonth(pageDate, 1)
-                                HapticTextButton(enabled = previous != null, onClick = { previous?.let(::selectDate) }) {
+                                HapticIconButton(enabled = activePage && previous != null, onClick = { previous?.let(::selectDate) }) {
                                     Icon(ModernIcons.ChevronLeft, "Previous month", Modifier.size(16.dp))
                                 }
                                 Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
-                                    Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                HapticTextButton(enabled = next != null, onClick = { next?.let(::selectDate) }) {
+                                    Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                HapticIconButton(enabled = activePage && next != null, onClick = { next?.let(::selectDate) }) {
                                     Icon(ModernIcons.ChevronRight, "Next month", Modifier.size(16.dp))
                                 }
                             }
+                            val pageChecked = pageDate.toString() in dates
+                            RitualSelectionSummary(pageDate.format(format),
+                                if (pageChecked) "Checked in" else "No check-in", pageChecked)
                             val gridStart = pageStart.habitWeekStart()
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 repeat(7) { index ->
@@ -533,30 +518,52 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Caption(weekday) }
                                 }
                             }
+                            val checkedColor = focusEnergyColor("Light")
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 repeat(6) { week ->
                                     val cells = List(7) { gridStart.plusWeeks(week.toLong()).plusDays(it.toLong()) }
-                                    val weekChecks = cells.map { it.toString() in dates }
-                                    val colors = ritualWeekColors(weekChecks)
                                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        cells.forEachIndexed { index, cell ->
+                                        cells.forEach { cell ->
                                             if (cell < pageStart || cell > pageEnd) {
                                                 Spacer(Modifier.weight(1f).height(42.dp))
-                                                return@forEachIndexed
+                                                return@forEach
                                             }
-                                            val active = cell == date
-                                            val completed = weekChecks[index]
-                                            val color = colors[index]
+                                            val selectedDay = cell == pageDate
+                                            val isToday = cell == today
+                                            val completed = cell.toString() in dates
                                             val shape = RoundedCornerShape(8.dp)
-                                            Column(Modifier.weight(1f).height(42.dp).clip(shape)
-                                                .background(if (completed) color.copy(alpha = .16f) else Tile)
-                                                .then(if (active) Modifier.border(1.dp, Accent, shape) else Modifier)
-                                                .appHapticClickable(enabled = cell <= today,
-                                                    onClickLabel = cell.format(format)) { selectDate(cell) },
+                                            val face = when {
+                                                selectedDay -> ActionFill
+                                                completed -> checkedColor.copy(alpha = .16f)
+                                                else -> Tile
+                                            }
+                                            val dateTint = when {
+                                                selectedDay -> ActionLabel
+                                                isToday -> Accent
+                                                cell > today -> Muted
+                                                else -> Ink
+                                            }
+                                            val dayLabel = buildString {
+                                                append(cell.format(format))
+                                                if (isToday) append(", today")
+                                                if (completed) append(", checked in")
+                                            }
+                                            Column(Modifier.weight(1f).height(42.dp).clip(shape).background(face)
+                                                .then(if (isToday && !selectedDay) Modifier.border(1.dp, Accent, shape) else Modifier)
+                                                .semantics { this.selected = selectedDay; contentDescription = dayLabel }
+                                                .appHapticClickable(enabled = activePage && cell <= today,
+                                                    onClickLabel = "Select date") { selectDate(cell) },
                                                 verticalArrangement = Arrangement.Center,
                                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Text(cell.dayOfMonth.toString(), color = if (active) Accent else Ink, fontSize = 14.sp)
-                                                Text(if (completed) "✓" else "·", color = if (completed) color else Muted,
+                                                Box(
+                                                    Modifier.size(22.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(cell.dayOfMonth.toString(), color = dateTint, fontSize = 14.sp,
+                                                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal)
+                                                }
+                                                Text(if (completed) "✓" else "·",
+                                                    color = if (selectedDay) ActionLabel else if (completed) checkedColor else Muted,
                                                     fontSize = 10.sp, lineHeight = 12.sp)
                                             }
                                         }
@@ -564,13 +571,21 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                                 }
                             }
                             val monthCheckIns = dates.count { it.startsWith(pageStart.toString().take(7)) }
-                            BodyCaption(if (monthCheckIns == 1) "1 check-in this month" else "$monthCheckIns check-ins this month")
+                            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                BodyCaption(if (monthCheckIns == 1) "1 check-in this month" else "$monthCheckIns check-ins this month",
+                                    Modifier.weight(1f))
+                                if (today !in pageStart..pageEnd) {
+                                    TaskActionLink("This month", dense = true) {
+                                        if (activePage) selectDate(today)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in")
                     if (habit.archivedAt != null && onArchiveToggle != null) {
                         FActionButton("Restore ritual", Modifier.fillMaxWidth(), icon = ModernIcons.Restore, action = onArchiveToggle)
                     } else if (habit.archivedAt == null) {
@@ -583,17 +598,52 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
             }
         }
     }
-    if (confirming) ThreadAlertDialog(
-        onDismissRequest = { confirming = false },
+    if (confirming) PastRitualCheckInDialog(
+        habitName = habit.name,
+        date = date,
+        checked = checked,
+        onDismiss = { confirming = false },
+        onConfirm = { update(plan.reviseHistory(habit, date)) }
+    )
+}
+
+@Composable
+internal fun RitualSelectionSummary(label: String, value: String, hasActivity: Boolean) {
+    val tint = if (hasActivity) focusEnergyColor("Light") else Muted
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        BodyCaption(label, Modifier.weight(1f))
+        Text(value, Modifier.clip(RoundedCornerShape(8.dp)).background(tint.copy(alpha = .14f))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+            color = tint, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
+    }
+}
+
+@Composable
+internal fun PastRitualCheckInDialog(
+    habitName: String,
+    date: LocalDate,
+    checked: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val formattedDate = date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
+    ThreadAlertDialog(
+        onDismissRequest = onDismiss,
         radius = 18.dp,
         containerColor = Paper,
         titleContentColor = Ink,
         textContentColor = Muted,
         tonalElevation = 0.dp,
         title = { Text("Edit past check-in?", fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium) },
-        text = { Text("${habit.name} · ${date.format(format)}", fontFamily = PrimaryFontFamily) },
-        confirmButton = { Command(checkAction, true) { update(plan.reviseHistory(habit, date)); confirming = false } },
-        dismissButton = { Command("Cancel", action = { confirming = false }) }
+        text = { Text("$habitName · $formattedDate", fontFamily = PrimaryFontFamily) },
+        confirmButton = {
+            Command(if (checked) "Undo check-in" else "Check in", true) {
+                onConfirm()
+                onDismiss()
+            }
+        },
+        dismissButton = { Command("Cancel", action = onDismiss) }
     )
 }
 
