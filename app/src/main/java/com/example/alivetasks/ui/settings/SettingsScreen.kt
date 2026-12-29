@@ -321,7 +321,7 @@ private fun SettingsToggle(
             ) {
                 Box(
                     Modifier.size(52.dp, 28.dp)
-                        .dayHomeGlass(14.dp, Paper, horizontalEdgeHighlights = true)
+                        .dayHomeGlass(14.dp, Paper)
                         .background(Ink.copy(alpha = if (checked && enabled) .22f else .06f), CircleShape)
                         .padding(horizontal = 4.dp),
                     contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
@@ -557,7 +557,7 @@ private fun SettingsSlider(
         },
         track = {
             Box(Modifier.fillMaxWidth().height(if (glass) 8.dp else 6.dp).clip(CircleShape)
-                .then(if (glass) Modifier.dayHomeGlass(4.dp, Paper, horizontalEdgeHighlights = true)
+                .then(if (glass) Modifier.dayHomeGlass(4.dp, Paper)
                     else Modifier.background(inactive))) {
                 Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().then(if (glass) {
                     Modifier.background(sliderGlassHighlight(active), CircleShape)

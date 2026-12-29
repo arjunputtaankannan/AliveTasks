@@ -301,7 +301,7 @@ private fun PrimaryAction(label: String, enabled: Boolean, click: () -> Unit) {
 
 @Composable
 private fun PickRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean = false, click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().dayHomeGlass(16.dp, Tile, horizontalEdgeHighlights = true)
+    Row(Modifier.fillMaxWidth().dayHomeGlass(16.dp, Tile)
         .clip(RoundedCornerShape(16.dp)).clickable(onClick = click).heightIn(min = 56.dp).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(icon, null, tint = Ink)

@@ -84,8 +84,9 @@ internal fun WelcomePreview(feature: WelcomeFeature) {
 @Composable
 private fun WelcomePreviewFrame(feature: WelcomeFeature) {
     val shape = RoundedCornerShape(20.dp)
+    val frameBorder = if (LocalHomeGlass.current) Modifier else Modifier.border(1.dp, FBorder, shape)
     Box(Modifier.fillMaxWidth().clip(shape).dayHomeBackground()
-        .border(1.dp, FBorder, shape).clearAndSetSemantics {
+        .then(frameBorder).clearAndSetSemantics {
             contentDescription = when (feature) {
                 WelcomeFeature.Reminders -> "Sample incoming reminder call for Send the first draft, with Decline and Answer. Reminders can also appear as an alarm or notification."
                 WelcomeFeature.Glass -> "Sample Home screen with the Glass theme and a mountain wallpaper."

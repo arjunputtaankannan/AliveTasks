@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
-    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+    ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }

@@ -1082,7 +1082,7 @@ internal fun SecretCard(
         }
     }
     Box(Modifier.fillMaxWidth().clip(radius).then(if (plain) Modifier else
-        Modifier.dayHomeGlass(16.dp, Tile, shape = radius, horizontalEdgeHighlights = true))) {
+        Modifier.dayHomeGlass(16.dp, Tile, shape = radius))) {
         if (document) {
             Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

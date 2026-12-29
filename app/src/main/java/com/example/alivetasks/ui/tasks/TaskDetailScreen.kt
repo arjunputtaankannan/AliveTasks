@@ -119,7 +119,7 @@ private fun TaskDetailScreen(
     val canSchedule = !archived && task.status != "Done"
     val feedback = LocalThreadFeedback.current
     val openNote = { visit("Task notes/${task.id}") }
-    ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+    ThreadGlassPanel(16.dp) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {

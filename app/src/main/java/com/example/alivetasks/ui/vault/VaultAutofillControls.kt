@@ -32,7 +32,7 @@ internal fun VaultSearchBar(
 ) {
     val focusManager = LocalFocusManager.current
     var searchFocused by remember { mutableStateOf(false) }
-    ThreadGlassPanel(16.dp, modifier, horizontalEdgeHighlights = true) {
+    ThreadGlassPanel(16.dp, modifier) {
         BasicTextField(query, onQueryChange, singleLine = true,
             modifier = Modifier.fillMaxWidth().onFocusChanged { searchFocused = it.isFocused; onFocusChange(it.isFocused) },
             keyboardOptions = KeyboardOptions(

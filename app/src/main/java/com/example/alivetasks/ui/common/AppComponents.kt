@@ -329,7 +329,7 @@ internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit,
 
 @Composable
 internal fun Modifier.threadItemGlass(): Modifier =
-    if (LocalHomeGlass.current) dayHomeGlass(14.dp, Tile, horizontalEdgeHighlights = true).padding(horizontal = 8.dp) else this
+    if (LocalHomeGlass.current) dayHomeGlass(14.dp, Tile).padding(horizontal = 8.dp) else this
 
 @Composable
 internal fun TrailTaskEntry(
@@ -733,7 +733,8 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
                 Text(it, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
             } }
         }
-        val surface = Modifier.threadGlassOverlay(14.dp, Tile).border(1.dp, FBorder, shape)
+        val surface = if (LocalHomeGlass.current) Modifier.threadGlassOverlay(14.dp, Tile)
+            else Modifier.border(1.dp, FBorder, shape)
         if (action == null) {
             Surface(
                 modifier = Modifier.widthIn(max = 320.dp).then(surface),
@@ -872,7 +873,7 @@ internal fun TaskFocusButton(iconOnly: Boolean, label: String = "Focus", focus: 
             .appHapticClickable(role = Role.Button, onClick = focus),
         contentAlignment = Alignment.Center
     ) {
-        ThreadGlassPanel(radius, horizontalEdgeHighlights = true) {
+        ThreadGlassPanel(radius) {
             Row(
                 Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -920,7 +921,7 @@ internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: (
                 color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp
             )
         } else {
-            ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+            ThreadGlassPanel(HomeControlRadius) {
                 Row(
                     Modifier.padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
                     verticalAlignment = Alignment.CenterVertically,

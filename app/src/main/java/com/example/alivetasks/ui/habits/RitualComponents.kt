@@ -86,7 +86,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
             if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown) { expanded = !expanded }
     }
     Spacer(Modifier.height(8.dp))
-    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp, horizontalEdgeHighlights = visible.size <= 3) {
+    if (visible.isNotEmpty()) ThreadGlassPanel(12.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             visible.forEachIndexed { index, habit ->
                 if (index > 0) HorizontalDivider(color = compactListDividerColor())
@@ -142,7 +142,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
             val cardRadius = if (glass) 17.dp else 9.dp
             val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.RitualItem) { selectedId = habit.id }
                 else Modifier
-            Column(tutorial.then(cardSize).dayHomeGlass(cardRadius, if (glass) Paper else Tile, horizontalEdgeHighlights = glass)
+            Column(tutorial.then(cardSize).dayHomeGlass(cardRadius, if (glass) Paper else Tile)
                 .clip(RoundedCornerShape(cardRadius))
                 .combinedClickable(onLongClickLabel = "Open ritual details", onLongClick = { selectedId = habit.id },
                     onClick = { if (editable) { feedback(); checkIns.toggle(habit, today, checked, toggle) } }).padding(if (compact) 6.dp else 8.dp),
@@ -195,7 +195,7 @@ internal fun RitualList(
     }
     val editable = day <= LocalDate.now()
     val monday = day.minusDays(day.dayOfWeek.value - 1L)
-    ThreadGlassPanel(12.dp, horizontalEdgeHighlights = habits.size <= 3) {
+    ThreadGlassPanel(12.dp) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             checkIns.order(habits, day, plan).forEachIndexed { index, habit -> key(habit.id) {
                 if (index > 0) HorizontalDivider(color = compactListDividerColor())

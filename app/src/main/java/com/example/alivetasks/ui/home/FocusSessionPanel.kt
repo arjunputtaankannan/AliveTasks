@@ -300,8 +300,7 @@ private fun FocusSecondary(
     ThreadGlassPanel(
         FocusControlRadius,
         modifier = modifier.heightIn(min = 48.dp).clip(FocusControlShape)
-            .appHapticClickable(role = Role.Button, onClick = action),
-        horizontalEdgeHighlights = true
+            .appHapticClickable(role = Role.Button, onClick = action)
     ) {
         Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -490,8 +489,7 @@ private fun FocusDuration(minutes: Int, edit: () -> Unit) {
         ThreadGlassPanel(
             FocusControlRadius,
             modifier = Modifier.heightIn(min = 48.dp).clip(FocusControlShape)
-                .appHapticClickable(onClickLabel = "Custom focus minutes", role = Role.Button, onClick = edit),
-            horizontalEdgeHighlights = true
+                .appHapticClickable(onClickLabel = "Custom focus minutes", role = Role.Button, onClick = edit)
         ) {
             Row(
                 Modifier.padding(horizontal = 8.dp),

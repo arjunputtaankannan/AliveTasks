@@ -191,8 +191,7 @@ internal fun Modifier.dayHomeGlass(
     fallback: Color,
     balanceReflection: Boolean = false,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius),
-    overlay: Boolean = false,
-    horizontalEdgeHighlights: Boolean = false
+    overlay: Boolean = false
 ): Modifier {
     if (!LocalHomeGlass.current) return background(fallback, shape)
     val finish = if (overlay) LocalOverlayGlassFinish.current else LocalGlassFinish.current
@@ -242,7 +241,6 @@ internal fun Modifier.dayHomeGlass(
         val bevelAlpha = .90f
         val bevelSteps = 8
         val bevelStepWidth = bevelWidth / bevelSteps
-        val shortRectangle = size.height <= 56.dp.toPx() && size.width >= size.height * 1.35f
         val bevelPaths = if (bevelWidth > 0f && outline is Outline.Rounded) {
             List(bevelSteps) { index -> insetMask((index + .5f) * bevelStepWidth) }
         } else emptyList()
@@ -275,25 +273,15 @@ internal fun Modifier.dayHomeGlass(
         val edgeLight = if (lightPreset) Color.White
             else if (original == null) androidx.compose.ui.graphics.lerp(preset.swatch, Color.White, .72f)
             else if (dark) Color(0xffe5eef1) else Color.White
-        val bevelLight = if (shortRectangle || horizontalEdgeHighlights) {
-            val highlight = if (lightPreset) .95f else if (dark) .45f else .66f
-            Brush.verticalGradient(
-                0f to edgeLight.copy(alpha = highlight),
-                .12f to edgeLight.copy(alpha = highlight * .24f),
-                .26f to edgeLight.copy(alpha = 0f),
-                .74f to edgeLight.copy(alpha = 0f),
-                .90f to edgeLight.copy(alpha = highlight * .20f),
-                1f to edgeLight.copy(alpha = highlight * .78f),
-                endY = size.height
-            )
-        } else Brush.linearGradient(
-            0f to edgeLight.copy(alpha = if (lightPreset) .95f else if (dark) .48f else .74f),
-            .25f to edgeLight.copy(alpha = if (dark) .23f else .46f),
-            .48f to edgeLight.copy(alpha = 0f),
-            .70f to Color(0xff17242a).copy(alpha = if (dark) .31f else .24f),
-            .88f to edgeLight.copy(alpha = if (dark) .19f else .38f),
-            1f to edgeLight.copy(alpha = if (lightPreset) .90f else if (dark) .34f else .59f),
-            end = reflection
+        val highlight = if (lightPreset) .95f else if (dark) .45f else .66f
+        val bevelLight = Brush.verticalGradient(
+            0f to edgeLight.copy(alpha = highlight),
+            .12f to edgeLight.copy(alpha = highlight * .24f),
+            .26f to edgeLight.copy(alpha = 0f),
+            .74f to edgeLight.copy(alpha = 0f),
+            .90f to edgeLight.copy(alpha = highlight * .20f),
+            1f to edgeLight.copy(alpha = highlight * .78f),
+            endY = size.height
         )
         val lightEdgeShade = if (lightPreset) Brush.verticalGradient(
             0f to Color.Transparent,
@@ -512,12 +500,11 @@ internal fun ThreadGlassPanel(
     radius: Dp,
     modifier: Modifier = Modifier,
     color: Color = Tile,
-    horizontalEdgeHighlights: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val glass = LocalHomeGlass.current
     androidx.compose.material3.Surface(
-        modifier = if (glass) modifier.dayHomeGlass(radius, color, horizontalEdgeHighlights = horizontalEdgeHighlights) else modifier,
+        modifier = if (glass) modifier.dayHomeGlass(radius, color) else modifier,
         shape = RoundedCornerShape(radius),
         color = if (glass) Color.Transparent else color,
         content = content
@@ -531,7 +518,7 @@ internal val useBuiltInGlassButtons: Boolean
 internal fun Modifier.glassButtonFace(
     radius: Dp,
     shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(radius)
-): Modifier = dayHomeGlass(radius, Paper, shape = shape, horizontalEdgeHighlights = true)
+): Modifier = dayHomeGlass(radius, Paper, shape = shape)
 
 @Composable
 internal fun Modifier.builtInGlassButtonFace(

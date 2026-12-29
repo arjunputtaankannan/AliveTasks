@@ -17,7 +17,7 @@ internal fun QuoteOptionsRow(
     delete: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    ThreadGlassPanel(16.dp, modifier = Modifier.fillMaxWidth(), horizontalEdgeHighlights = true) {
+    ThreadGlassPanel(16.dp, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { content() }

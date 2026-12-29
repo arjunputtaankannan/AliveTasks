@@ -315,7 +315,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
                 },
         contentAlignment = Alignment.Center
     ) {
-        ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+        ThreadGlassPanel(HomeControlRadius) {
             Row(
                 Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically

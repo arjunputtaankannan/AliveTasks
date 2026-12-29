@@ -170,7 +170,7 @@ internal fun VaultTableHeader(
         }
     }
     val commit by androidx.compose.runtime.rememberUpdatedState(reorder)
-    ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+    ThreadGlassPanel(HomeControlRadius) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TableLabel("Title", titleWidth, if (active == null) order else 0) { sort(null) }
             Row(Modifier.weight(1f).onSizeChanged { viewportWidth = it.width }

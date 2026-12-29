@@ -351,7 +351,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                                 ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+                                ThreadGlassPanel(HomeControlRadius) {
                                     Text(
                                         schedule, Modifier.padding(8.dp), color = Muted, fontFamily = ManropeFamily,
                                         fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis

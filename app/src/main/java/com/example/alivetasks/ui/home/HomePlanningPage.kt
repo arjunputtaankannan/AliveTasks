@@ -46,7 +46,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
     val moving = !readOnly && choosingMove
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         DayThreadHeading("Time budget")
-        ThreadGlassPanel(16.dp, horizontalEdgeHighlights = true) {
+        ThreadGlassPanel(16.dp) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Caption(plan.date.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM")).uppercase())
                 Spacer(Modifier.height(16.dp))

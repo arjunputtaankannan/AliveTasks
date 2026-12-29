@@ -319,7 +319,7 @@ internal fun CollectionSortButton(
     Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(role = Role.Button) { open() },
         contentAlignment = Alignment.CenterStart) {
-        ThreadGlassPanel(HomeControlRadius, horizontalEdgeHighlights = true) {
+        ThreadGlassPanel(HomeControlRadius) {
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
