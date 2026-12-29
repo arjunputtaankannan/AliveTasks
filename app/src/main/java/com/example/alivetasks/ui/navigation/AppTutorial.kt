@@ -59,7 +59,7 @@ private val publicSteps = listOf(
     TutorialStep("home-ritual-history", ThreadDestination.HOME, TutorialControl.RitualItem,
         "Open a ritual’s history", "Touch and hold a Daily Ritual card to open its history tray. If you use the list layout, tap the ritual name.", requiresHabits = true),
     TutorialStep("home-ritual-link", ThreadDestination.HOME, TutorialControl.RitualLink,
-        "Jump to Habits", "Tap the Daily Rituals heading on Home to open the Habits page and see your rituals together.", requiresHabits = true),
+        "Jump to Rituals", "Tap the Daily Rituals heading on Home to open the Rituals page and see your rituals together.", requiresHabits = true),
     TutorialStep("tasks", ThreadDestination.TASKS, TutorialControl.Views,
         "Switch task views", "Swipe across the list or tap a bottom tab. Tap the collapsed tab to expand it while you’re scrolled down."),
     TutorialStep("task-filters", ThreadDestination.TASKS, TutorialControl.Filters,
@@ -71,9 +71,9 @@ private val publicSteps = listOf(
     TutorialStep("note-filters", ThreadDestination.NOTES, TutorialControl.Filters,
         "Find notes on this page", "Use Sort & filter to narrow the list. Save a view to return to the same filters later."),
     TutorialStep("habits", ThreadDestination.HABITS, TutorialControl.HabitWeek,
-        "Jump to a different week", "Swipe across Habits to move one week at a time. Tap the week label to jump farther. In the picker, a dot marks a week with activity."),
+        "Jump to a different week", "Swipe across Rituals to move one week at a time. Tap the week label to jump farther. In the picker, a dot marks a week with activity."),
     TutorialStep("habit-history", ThreadDestination.HABITS, TutorialControl.HabitItem,
-        "Explore a habit’s calendar", "Tap a habit name to open its weekly tray. Swipe up above the calendar to expand to a month. Swipe sideways on the calendar to change months, or up and down on the calendar to change years."),
+        "s’s calendar", "Tap a ritual name to open its weekly tray. Swipe up above the calendar to expand to a month. Swipe sideways on the calendar to change months, or up and down on the calendar to change years."),
     TutorialStep("quotes", ThreadDestination.QUOTES, TutorialControl.Views,
         "Find your quote collection", "Open Quotes from Library to browse the collection that supplies the daily quote on Home. Switch between Quotes and Books using the bottom tabs."),
     TutorialStep("quote-edit", ThreadDestination.QUOTES, TutorialControl.QuoteItem,
@@ -356,7 +356,7 @@ private fun BoxScope.TutorialOverlay(
                     Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 22.sp)
                     BodyCaption(step.instruction)
                     if (!canPractice) {
-                        BodyCaption("Once a habit appears in this view, you can try this here.")
+                        BodyCaption("Once a ritual appears in this view, you can try this here.")
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         HapticTextButton(onClick = skip) { Text("Skip", color = Muted) }

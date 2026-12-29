@@ -31,7 +31,7 @@ internal data class ThreadSearchMatch(
 )
 
 internal enum class ThreadSearchScope(val label: String) {
-    ALL("everything"), TASKS("tasks"), PROJECTS("projects"), NOTES("notes"), HABITS("habits")
+    ALL("everything"), TASKS("tasks"), PROJECTS("projects"), NOTES("notes"), HABITS("rituals")
 }
 
 @Composable
@@ -63,7 +63,7 @@ internal fun rememberThreadSearchMatches(
             }
             if (dailyRitualsEnabled && (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.HABITS)) {
                 habits.filter { it.name.contains(term, true) }
-                    .forEach { add(ThreadSearchMatch(it.name, "Habit", "Habits/${it.id}")) }
+                    .forEach { add(ThreadSearchMatch(it.name, "Ritual", "Habits/${it.id}")) }
             }
             if (scope == ThreadSearchScope.ALL || scope == ThreadSearchScope.PROJECTS) projects.map { it.project }.filter { it.name.contains(term, true) }
                 .forEach { project ->
@@ -118,6 +118,7 @@ internal fun ThreadSearch(
                     icon = when (match.kind) {
                         "Project" -> com.example.alivetasks.ui.icons.ModernIcons.Project
                         "Note" -> com.example.alivetasks.ui.icons.ModernIcons.RoundedNote
+                        "Ritual" -> com.example.alivetasks.ui.icons.ModernIcons.Ritual
                         else -> null
                     }, emoji = match.emoji, colorHex = match.colorHex) { visit(match.destination) }
                 match.destination == UnlockSecretsSearchResult -> Record(match.title, "Vault") { unlockVaultSearch() }

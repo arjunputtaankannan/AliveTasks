@@ -1212,6 +1212,8 @@ object ModernIcons {
     /**
      * Rounded Repeat / Reschedule Icon
      */
+    val Ritual by lazy { controlIcon("Ritual", "M2 8 l3-3 3 3 M13 19H7a2 2 0 0 1-2-2V5 M22 16 l-3 3-3-3 M11 5h6a2 2 0 0 1 2 2v12", strokeWidth = 2f) }
+
     val RoundedRepeat: ImageVector by lazy {
         ImageVector.Builder(
             name = "RoundedRepeat",

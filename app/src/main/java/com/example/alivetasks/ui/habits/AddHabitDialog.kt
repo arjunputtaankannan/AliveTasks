@@ -28,7 +28,7 @@ internal fun AddHabitSheet(onDismiss: () -> Unit, onSave: (String, String?) -> U
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            TrayTitle(nameField, "New habit", "Enter a habit name", titleFocus, "Habit icon", icon, true) { icon = it }
+            TrayTitle(nameField, "New ritual", "Enter a ritual name", titleFocus, "Ritual icon", icon, true) { icon = it }
         }
         HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
         Row(verticalAlignment = Alignment.CenterVertically) {

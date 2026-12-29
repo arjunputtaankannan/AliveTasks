@@ -41,7 +41,7 @@ internal fun LibraryScreen(
                 .appHapticClickable(onClickLabel = "Edit profile", onClick = editProfile))
             Spacer(Modifier.height(10.dp))
             LibraryCollectionRow("Tasks", taskCount, ModernIcons.RoundedTasks) { open("All tasks") }
-            if (habitCount != null) LibraryCollectionRow("Habits", habitCount, ModernIcons.RoundedRepeat) { open("Habits") }
+            if (habitCount != null) LibraryCollectionRow("Rituals", habitCount, ModernIcons.Ritual) { open("Habits") }
             LibraryCollectionRow("Projects", projectCount, ModernIcons.Project) { open("Projects") }
             LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedNote) { open("Notes") }
             LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote) { open("Quotes") }

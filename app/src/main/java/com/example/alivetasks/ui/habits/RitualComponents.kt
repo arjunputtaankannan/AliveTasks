@@ -56,10 +56,11 @@ private fun RitualSectionTitle(history: () -> Unit) {
     Row(
         Modifier.heightIn(min = 44.dp).tutorialAnchor(TutorialControl.RitualLink, history)
             .clip(RoundedCornerShape(HomeControlRadius))
-            .appHapticClickable(onClick = history, onClickLabel = "Open Habits", role = Role.Button)
+            .appHapticClickable(onClick = history, onClickLabel = "Open Rituals", role = Role.Button)
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(ModernIcons.Ritual, null, Modifier.padding(end = 6.dp).size(16.dp), tint = Muted)
         Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = SecondaryFontFamily)
         Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = SecondaryFontFamily, fontSize = 13.sp, lineHeight = 16.sp)
     }
@@ -69,7 +70,7 @@ private fun RitualSectionTitle(history: () -> Unit) {
 internal fun EmptyDailyRituals(history: () -> Unit, add: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RitualSectionTitle(history)
-        Command("Add ritual", icon = ModernIcons.RoundedRepeat, action = add)
+        Command("Add ritual", icon = ModernIcons.Ritual, action = add)
     }
 }
 
@@ -352,7 +353,7 @@ private fun habitIcon(name: String, selection: String?): androidx.compose.ui.gra
         "meditat" in title || "breath" in title || "yoga" in title -> Icons.Outlined.SelfImprovement
         "sleep" in title || "bed" in title -> Icons.Outlined.Bedtime
         "workout" in title || "exercise" in title || "strength" in title -> Icons.Outlined.FitnessCenter
-        else -> Icons.Outlined.Eco
+        else -> ModernIcons.Ritual
     }
 }
 
@@ -455,7 +456,7 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                 DetailCard {
                     Caption(if (monthly) "MONTH VIEW" else "WEEK VIEW")
                     BodyCaption(if (monthly) "Swipe left or right on the calendar to change months. Swipe up or down on it to change years."
-                        else "Swipe up over the habit name or streaks to expand to a month. Swipe left or right on the calendar to change weeks.")
+                        else "Swipe up over the ritual name or streaks to expand to a month. Swipe left or right on the calendar to change weeks.")
                 }
             }
             SwipePages(monthly,
@@ -472,8 +473,8 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                                 Heading(habit.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             if (onArchiveToggle != null && habit.archivedAt == null) {
-                                DetailOptionsMenu("Habit options", enabled = activeMode) { close ->
-                                    TaskViewMenuOption("Archive habit", icon = ModernIcons.Archive) {
+                                DetailOptionsMenu("Ritual options", enabled = activeMode) { close ->
+                                    TaskViewMenuOption("Archive ritual", icon = ModernIcons.Archive) {
                                         close()
                                         onArchiveToggle()
                                     }
@@ -576,7 +577,7 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (habit.archivedAt != null && onArchiveToggle != null) {
-                    Command("Restore habit", primary = true, icon = ModernIcons.Restore, action = onArchiveToggle)
+                    Command("Restore ritual", primary = true, icon = ModernIcons.Restore, action = onArchiveToggle)
                 } else if (date <= LocalDate.now() && habit.archivedAt == null) {
                     Command(checkAction, primary = true) {
                         if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)

@@ -1092,14 +1092,14 @@ internal fun AppHost(
                     if (destination == ThreadDestination.HABITS &&
                         allHabits.none { (it.archivedAt != null) == pageArchived }) {
                         Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 26.dp, top = 3.dp)) {
-                            DayThreadHeading("Habits")
+                            DayThreadHeading("Rituals")
                             CollectionEmptyContent(
-                                message = if (pageArchived) "No archived habits." else "No habits yet.",
+                                message = if (pageArchived) "No archived rituals." else "No rituals yet.",
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                                actionLabel = if (pageArchived) null else "Add habit",
-                                actionIcon = ModernIcons.RoundedRepeat,
-                                detail = if (pageArchived) "Habits you archive will appear here."
-                                else "Add a habit to start tracking your daily rituals."
+                                actionLabel = if (pageArchived) null else "Add ritual",
+                                actionIcon = ModernIcons.Ritual,
+                                detail = if (pageArchived) "Rituals you archive will appear here."
+                                else "Add a ritual to start tracking your daily routine."
                             ) { quickAdd(Capture.HABIT) }
                         }
                         return

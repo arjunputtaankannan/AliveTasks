@@ -93,7 +93,7 @@ internal fun LocalBackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
                     status = null
                     creating = true
                 },
-                description = "Back up tasks, projects, notes, and habits. Files linked by attachments are stored separately.")
+                description = "Back up tasks, projects, notes, and rituals. Files linked by attachments are stored separately.")
             SettingsItemRow("Restore encrypted backup", ModernIcons.BackupImport,
                 modifier = Modifier.appHapticClickable(enabled = available) {
                     status = null

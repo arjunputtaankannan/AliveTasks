@@ -127,7 +127,7 @@ internal fun FloatingQuickAdd(
                 Capture.TASK -> ModernIcons.RoundedTasks
                 Capture.NOTE -> ModernIcons.RoundedNote
                 Capture.PROJECT -> ModernIcons.Project
-                Capture.HABIT -> ModernIcons.RoundedRepeat
+                Capture.HABIT -> ModernIcons.Ritual
             }
             add(QuickAddMenuItem("Add ${action.type.lowercase()}", icon) { onQuickAdd(action) })
         }
@@ -326,6 +326,7 @@ private fun BoxScope.QuickSearchResults(
                 "Note template" -> ModernIcons.NoteTemplate
                 "Quote" -> ModernIcons.RoundedQuote
                 "Book" -> ModernIcons.RoundedBook
+                "Ritual" -> ModernIcons.Ritual
                 "Pair", "Vault" -> ModernIcons.RoundedPair
                 else -> ModernIcons.RoundedRepeat
             }

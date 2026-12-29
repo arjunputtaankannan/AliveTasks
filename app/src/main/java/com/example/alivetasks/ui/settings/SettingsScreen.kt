@@ -256,8 +256,8 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         item(key = "Daily rituals") {
             SettingsSection("Daily rituals") {
                 val dailyRitualsEnabled by vm.dailyRitualsEnabled.collectAsStateWithLifecycle()
-                SettingsToggle("Daily rituals", ModernIcons.RoundedFlame, dailyRitualsEnabled, vm::updateDailyRituals,
-                    description = "Show habit check-ins on Home and enable the Habits page.")
+                SettingsToggle("Daily rituals", ModernIcons.Ritual, dailyRitualsEnabled, vm::updateDailyRituals,
+                    description = "Show ritual check-ins on Home and enable the Rituals page.")
                 if (dailyRitualsEnabled) {
                     val ritualLayout by vm.dailyRitualLayout.collectAsStateWithLifecycle()
                     SettingsChoices("Ritual layout", ModernIcons.RoundedTasks, listOf("Cards", "List"), ritualLayout,

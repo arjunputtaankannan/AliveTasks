@@ -38,6 +38,6 @@
             android:layout_marginEnd="5dp" android:importantForAccessibility="no"
             android:src="@drawable/ic_widget_habit_badge" android:tint="#F3F6FF" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Habit" android:textColor="#D0D0D3" android:textSize="12sp" />
+            android:text="Ritual" android:textColor="#D0D0D3" android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

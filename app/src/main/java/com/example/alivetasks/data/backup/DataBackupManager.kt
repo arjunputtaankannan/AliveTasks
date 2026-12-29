@@ -402,7 +402,7 @@ class DataBackupManager @Inject constructor(
                     }
                 }
             }
-            val restored = "Restored ${projects.size} projects, ${tasks.size} tasks, ${notes.size} notes, and ${habits.size} habits."
+            val restored = "Restored ${projects.size} projects, ${tasks.size} tasks, ${notes.size} notes, and ${habits.size} rituals."
             if (reminderFailures == 0) restored else "$restored Some reminders couldn’t be scheduled."
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -478,10 +478,10 @@ class DataBackupManager @Inject constructor(
         }
         sb.appendLine()
 
-        sb.appendLine("🔥 DAILY HABITS (${habits.size})")
+        sb.appendLine("🔥 DAILY RITUALS (${habits.size})")
         sb.appendLine("-----------------------------------------")
         if (habits.isEmpty()) {
-            sb.appendLine("No habits.")
+            sb.appendLine("No rituals.")
         } else {
             habits.forEach { h ->
                 sb.appendLine("• ${h.name} — Current Streak: ${h.streak} days (All-Time Best: ${h.maximumStreak})")

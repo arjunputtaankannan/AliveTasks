@@ -22,7 +22,7 @@ internal enum class LaunchPage(val label: String, val destination: ThreadDestina
     TASKS("Tasks", ThreadDestination.TASKS),
     PROJECTS("Projects", ThreadDestination.PROJECTS),
     NOTES("Notes", ThreadDestination.NOTES),
-    HABITS("Habits", ThreadDestination.HABITS),
+    HABITS("Rituals", ThreadDestination.HABITS),
     QUOTES("Quotes", ThreadDestination.QUOTES),
     SECRETS("Alive Secrets", ThreadDestination.SECRET_VAULT);
 

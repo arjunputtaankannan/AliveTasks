@@ -35,7 +35,7 @@ internal fun HabitHistoryScreen(
     val visible = habits.filter { (it.archivedAt != null) == archivedView }
     if (visible.isEmpty()) return
 
-    DayThreadHeading("Habits")
+    DayThreadHeading("Rituals")
     val sunday = monday.plusDays(6)
     val week = monday.get(WeekFields.ISO.weekOfWeekBasedYear())
     val shortFormat = DateTimeFormatter.ofPattern("MMM d")

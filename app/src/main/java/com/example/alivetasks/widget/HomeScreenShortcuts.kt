@@ -37,7 +37,7 @@ internal object HomeScreenShortcuts {
         TASK("Task", R.string.shortcut_new_task, TaskWidgetProvider.ACTION_ADD_TASK, R.mipmap.ic_capture_task, R.drawable.ic_widget_task_badge),
         NOTE("Note", R.string.shortcut_new_note, ACTION_ADD_NOTE, R.mipmap.ic_capture_note, R.drawable.ic_widget_note_badge),
         PROJECT("Project", R.string.shortcut_new_project, ACTION_ADD_PROJECT, R.mipmap.ic_capture_project, R.drawable.ic_widget_project_badge),
-        HABIT("Habit", R.string.shortcut_new_habit, ACTION_ADD_HABIT, R.mipmap.ic_capture_habit, R.drawable.ic_widget_habit_badge)
+        HABIT("Ritual", R.string.shortcut_new_habit, ACTION_ADD_HABIT, R.mipmap.ic_capture_habit, R.drawable.ic_widget_habit_badge)
     }
 
     fun isSupported(context: Context) = ShortcutManagerCompat.isRequestPinShortcutSupported(context)
