@@ -261,7 +261,7 @@ internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load:
                 tint = if (canSave) Ink else Muted.copy(alpha = .45f), modifier = Modifier.size(20.dp))
         }
         HapticIconButton(onClick = clear) {
-            Icon(ModernIcons.Close, "Clear view", tint = Ink, modifier = Modifier.size(20.dp))
+            Icon(ModernIcons.CircledClose, "Clear view", tint = Ink, modifier = Modifier.size(20.dp))
         }
     }
     slots.entries.forEach { (number, entry) ->
