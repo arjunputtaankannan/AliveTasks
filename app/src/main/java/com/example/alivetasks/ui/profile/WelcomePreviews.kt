@@ -1,7 +1,6 @@
 package com.example.alivetasks.ui.profile
 
 import android.content.Context
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -20,12 +19,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.alivetasks.R
 import com.example.alivetasks.data.crypto.FieldType
 import com.example.alivetasks.data.crypto.SecretField
 import com.example.alivetasks.data.crypto.SecretKind
@@ -34,6 +31,8 @@ import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.reminder.ReminderManager
+import com.example.alivetasks.reminder.CallAction
+import com.example.alivetasks.reminder.CallAvatar
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.habits.RitualCards
 import com.example.alivetasks.ui.home.DayPlan
@@ -64,8 +63,7 @@ internal fun WelcomePreview(feature: WelcomeFeature) {
         return
     }
 
-    val packageName = LocalContext.current.packageName
-    val wallpaper = rememberWallpaper("android.resource://$packageName/${R.drawable.welcome_glass_wallpaper}")
+    val wallpaper = remember { welcomeGlassWallpaper() }
     val placement = remember { mutableStateOf<WallpaperPlacement?>(null) }
     val finish = GlassFinish.NATURAL.ordinal.toFloat()
     CompositionLocalProvider(
@@ -73,7 +71,7 @@ internal fun WelcomePreview(feature: WelcomeFeature) {
         LocalDarkAppearance provides useDarkGlass(wallpaper, 1f),
         LocalGlassBackground provides GlassBackground.OCEAN,
         LocalGlassWallpaper provides wallpaper,
-        LocalGlassWallpaperSelected provides (wallpaper != null),
+        LocalGlassWallpaperSelected provides true,
         LocalWallpaperPlacement provides placement,
         LocalWallpaperOpacity provides 1f,
         LocalGlassFinish provides finish,
@@ -173,10 +171,22 @@ private fun PlanPreview() {
 
 @Composable
 private fun ReminderPreview() {
-    val callImage = if (LocalDarkAppearance.current) R.drawable.welcome_reminder_call_dark
-        else R.drawable.welcome_reminder_call_light
-    Image(painterResource(callImage), contentDescription = null,
-        modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(HomeControlRadius)))
+    val answerColor = focusEnergyColor("Light")
+    ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CallAvatar(connected = false, projectIcon = null)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Caption("INCOMING REMINDER CALL")
+                    Text("Send the first draft", color = Ink, fontFamily = ManropeFamily, fontSize = 19.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                CallAction("Decline", ModernIcons.PhoneDown, RailRed.copy(alpha = .16f), RailRed) {}
+                CallAction("Answer", ModernIcons.PhoneAnswerFilled, answerColor.copy(alpha = .16f), answerColor) {}
+            }
+        }
+    }
     TasksDivider()
     val modes = listOf(
         ReminderManager.MODE_NOTIFICATION to "Notification",

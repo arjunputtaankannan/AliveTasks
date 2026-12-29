@@ -147,7 +147,7 @@ fun MockCallScreen(
 }
 
 @Composable
-private fun CallAvatar(connected: Boolean, projectIcon: String?) {
+internal fun CallAvatar(connected: Boolean, projectIcon: String?) {
     val transition = rememberInfiniteTransition(label = "Incoming call ring")
     val ringScale by transition.animateFloat(
         initialValue = 1f, targetValue = 1.12f,
@@ -171,7 +171,7 @@ private fun CallAvatar(connected: Boolean, projectIcon: String?) {
 }
 
 @Composable
-private fun CallAction(label: String, icon: ImageVector, fill: Color, tint: Color, onClick: () -> Unit) {
+internal fun CallAction(label: String, icon: ImageVector, fill: Color, tint: Color, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
             Modifier.size(64.dp).alertPanel(32.dp, fill, CircleShape)
