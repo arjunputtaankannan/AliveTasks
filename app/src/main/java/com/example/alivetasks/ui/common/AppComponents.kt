@@ -272,7 +272,7 @@ internal fun Record(title: String, detail: String, reminderMode: String? = null,
     Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(onClick = open).padding(vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RecordIconTile(emoji, icon, colorHex)
+            RecordIcon(emoji, icon, colorHex)
             Column(Modifier.weight(1f)) {
                 ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = PrimaryFontFamily,
                     fontWeight = FontWeight.Medium)
@@ -463,7 +463,7 @@ private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vec
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        RecordIconTile(emoji, icon, colorHex, size = 24.dp, showBackground = false)
+        RecordIcon(emoji, icon, colorHex, size = 15.dp)
         val arrowTint = supportingAccent()
         val title = buildAnnotatedString {
             append(label)

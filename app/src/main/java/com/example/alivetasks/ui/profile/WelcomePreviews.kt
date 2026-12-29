@@ -260,7 +260,7 @@ private fun NotesPreview() {
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
         colorHex = "#2C8878", dateLabel = "Today · 10:15 AM",
         contextContent = {
-            RecordIconTile(null, ModernIcons.RoundedFolder, "#2C8878", size = 18.dp)
+            RecordIcon(null, ModernIcons.RoundedFolder, "#2C8878", size = 18.dp)
             Caption("WEEKEND RESET")
         },
         trailing = {

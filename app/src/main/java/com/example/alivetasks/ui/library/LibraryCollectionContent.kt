@@ -213,7 +213,7 @@ internal fun CollectionEntryRow(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(emoji, fallbackIcon, colorHex)
+                    RecordIcon(emoji, fallbackIcon, colorHex)
                     ReminderTitle(title, reminderMode, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
                         fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }

@@ -11,7 +11,8 @@ data class TaskWithRelatedNames(
     val projectName: String? = null,
 
     @ColumnInfo(name = "projectColor")
-    val projectColor: String? = null
+    val projectColor: String? = null,
+    val projectEmoji: String? = null
 )
 
 data class NoteWithRelatedNames(
@@ -25,7 +26,8 @@ data class NoteWithRelatedNames(
     val taskName: String? = null,
 
     @ColumnInfo(name = "projectColor")
-    val projectColor: String? = null
+    val projectColor: String? = null,
+    val projectEmoji: String? = null
 )
 
 data class ProjectWithStats(

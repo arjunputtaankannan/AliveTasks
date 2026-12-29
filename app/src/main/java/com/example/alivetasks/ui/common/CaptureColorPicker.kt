@@ -69,23 +69,23 @@ internal fun readableAccent(color: Color, surface: Color, ink: Color): Color {
 }
 
 @Composable
-internal fun RecordIconTile(
+internal fun RecordIcon(
     emoji: String?, icon: androidx.compose.ui.graphics.vector.ImageVector?, colorHex: String?,
-    size: androidx.compose.ui.unit.Dp = 32.dp,
-    showBackground: Boolean = true
+    size: androidx.compose.ui.unit.Dp = 22.dp,
+    tint: Color = Ink
 ) {
-    if (emoji.isNullOrBlank() && icon == null) return
-    val tile = Modifier.size(size)
-    Box(
-        if (showBackground) tile.background(Ink.copy(alpha = .08f), RoundedCornerShape(size / 4)) else tile,
-        contentAlignment = Alignment.Center
-    ) {
-        if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size * .75f)
-        else if (icon != null) Icon(icon, null, tint = Ink, modifier = Modifier.size(size * .625f))
-        recordAccent(colorHex)?.let { color ->
-            Box(Modifier.align(Alignment.BottomEnd).size(size * .34f)
-                .background(color.copy(alpha = 1f), CircleShape))
+    if (!emoji.isNullOrBlank()) {
+        EmojiIcon(emoji, tint, size = size)
+    } else if (icon != null) {
+        val color = recordAccent(colorHex)
+        val glyph = if (color == null) icon else when (icon) {
+            ModernIcons.RoundedFolder, ModernIcons.ProjectTemplate -> ModernIcons.FolderFilled
+            ModernIcons.RoundedNote -> ModernIcons.NoteFilled
+            ModernIcons.NoteTemplate -> ModernIcons.NoteTemplateFilled
+            else -> icon
         }
+        Icon(glyph, null, tint = color?.let { readableAccent(it, Tile, Ink) } ?: tint,
+            modifier = Modifier.size(size))
     }
 }
 

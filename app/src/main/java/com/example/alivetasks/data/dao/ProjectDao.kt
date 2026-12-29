@@ -13,6 +13,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProjectDao {
+    @Query("""
+        UPDATE projects
+        SET templateName = :name, colorHex = :colorHex,
+            emoji = CASE WHEN emoji IS NULL OR emoji = :oldEmoji THEN :emoji ELSE emoji END
+        WHERE templateName = :oldName
+    """)
+    suspend fun updateTemplateAppearance(oldName: String, name: String?, colorHex: String?, oldEmoji: String?, emoji: String?)
+
     @Upsert
     suspend fun upsertBackupProjects(projects: List<Project>)
 
@@ -47,7 +55,7 @@ interface ProjectDao {
         SELECT
             p.id, p.name, p.description, p.colorHex, p.iconName,
             p.startDate, p.endDate, p.startTime, p.endTime, p.priority, p.status,
-            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode, p.reminderRulesJson,
+            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode, p.reminderRulesJson, p.templateName,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.deletedAt IS NULL) AS totalTasks,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
             (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes
@@ -61,7 +69,7 @@ interface ProjectDao {
         SELECT
             p.id, p.name, p.description, p.colorHex, p.iconName,
             p.startDate, p.endDate, p.startTime, p.endTime, p.priority, p.status,
-            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode, p.reminderRulesJson,
+            p.createdTime, p.lastEditedTime, p.isPinned, p.archivedAt, p.deletedAt, p.emoji, p.reminderTimeMillis, p.reminderMode, p.reminderRulesJson, p.templateName,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.deletedAt IS NULL) AS totalTasks,
             (SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id AND t.status = 'Done' AND t.deletedAt IS NULL) AS completedTasks,
             (SELECT COUNT(*) FROM notes n WHERE n.projectId = p.id AND n.deletedAt IS NULL) AS totalNotes

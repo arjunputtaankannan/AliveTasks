@@ -1,6 +1,10 @@
 package com.example.alivetasks.ui.settings
 
 import androidx.activity.compose.BackHandler
+import android.widget.Toast
+import com.example.alivetasks.data.AppDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -38,7 +42,7 @@ internal enum class TemplatePage(val title: String, val itemLabel: String) {
     val addLabel get() = "Add ${itemLabel.lowercase()}"
 }
 
-private data class TemplateRow(val name: String, val colorHex: String?, val detail: String?)
+private data class TemplateRow(val name: String, val colorHex: String?, val emoji: String?, val detail: String?)
 
 @Composable
 internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) {
@@ -66,7 +70,7 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
     val projectRows = remember(projectTypes) {
         projectTypes.map { type ->
             val count = type.milestones.size
-            TemplateRow(type.name, type.colorHex, when (count) {
+            TemplateRow(type.name, type.colorHex, type.emoji, when (count) {
                 0 -> null
                 1 -> "1 milestone"
                 else -> "$count milestones"
@@ -75,30 +79,61 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
     }
     val noteRows = remember(noteTypes) {
         noteTypes.map { type ->
-            TemplateRow(type.name, type.colorHex, "Includes starter details".takeIf { type.starterDetails.isNotBlank() })
+            TemplateRow(type.name, type.colorHex, type.emoji, "Includes starter details".takeIf { type.starterDetails.isNotBlank() })
+        }
+    }
+    val scope = rememberCoroutineScope()
+    var updating by remember { mutableStateOf(false) }
+    fun updateTemplates(action: suspend () -> Unit) {
+        if (updating) return
+        updating = true
+        scope.launch {
+            try {
+                action()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toast.makeText(context, "Could not update the template", Toast.LENGTH_SHORT).show()
+            } finally {
+                updating = false
+            }
         }
     }
     val rows = if (page == TemplatePage.PROJECT) projectRows else noteRows
 
     editing?.let { index ->
-        val closeEditor = { editing = null }
+        val closeEditor = { if (!updating) editing = null }
         if (page == TemplatePage.PROJECT) {
-            ProjectTypeEditor(projectTypes.getOrNull(index), onBack = closeEditor) { updated ->
-                projectTypes = projectTypes.toMutableList().apply {
-                    if (index == size) add(updated) else this[index] = updated
+            val previous = projectTypes.getOrNull(index)
+            ProjectTypeEditor(previous, projectTypes.filterIndexed { item, _ -> item != index }.map { it.name },
+                onBack = closeEditor) { updated ->
+                updateTemplates {
+                    if (previous != null) {
+                        AppDatabase.getDatabase(context).projectDao().updateTemplateAppearance(
+                            previous.name, updated.name, updated.colorHex, previous.emoji, updated.emoji)
+                    }
+                    projectTypes = projectTypes.toMutableList().apply {
+                        if (index == size) add(updated) else this[index] = updated
+                    }
+                    saveProjectTypes(context, projectTypes)
+                    editing = null
                 }
-                saveProjectTypes(context, projectTypes)
-                closeEditor()
             }
         } else {
-            NoteTypeEditor(noteTypes.getOrNull(index),
-                noteTypes.filterIndexed { item, _ -> item != index }.map { it.name },
+            val previous = noteTypes.getOrNull(index)
+            NoteTypeEditor(previous, noteTypes.filterIndexed { item, _ -> item != index }.map { it.name },
                 onBack = closeEditor) { updated ->
-                noteTypes = noteTypes.toMutableList().apply {
-                    if (index == size) add(updated) else this[index] = updated
+                updateTemplates {
+                    if (previous != null) {
+                        AppDatabase.getDatabase(context).noteDao().updateTemplateAppearance(
+                            previous.name, updated.name, updated.colorHex, previous.emoji, updated.emoji)
+                    }
+                    noteTypes = noteTypes.toMutableList().apply {
+                        if (index == size) add(updated) else this[index] = updated
+                    }
+                    saveNoteTypes(context, noteTypes)
+                    editing = null
                 }
-                saveNoteTypes(context, noteTypes)
-                closeEditor()
             }
         }
         return
@@ -159,7 +194,7 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
                 if (term.isEmpty()) emptyList()
                 else rows.mapIndexedNotNull { index, row ->
                     if (row.name.contains(term, ignoreCase = true)) {
-                        ThreadSearchMatch(row.name, page.itemLabel, index.toString(), colorHex = row.colorHex)
+                        ThreadSearchMatch(row.name, page.itemLabel, index.toString(), colorHex = row.colorHex, emoji = row.emoji)
                     } else null
                 }
             },
@@ -183,20 +218,26 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
     deleting?.let { index ->
         rows.getOrNull(index)?.let { row ->
             ThreadAlertDialog(
-                onDismissRequest = { deleting = null },
+                onDismissRequest = { if (!updating) deleting = null },
                 title = { Text("Delete ${page.itemLabel.lowercase()}?") },
                 text = { Text(row.name) },
-                dismissButton = { HapticTextButton(onClick = { deleting = null }) { Text("Cancel") } },
+                dismissButton = { HapticTextButton(onClick = { if (!updating) deleting = null }) { Text("Cancel") } },
                 confirmButton = {
                     HapticTextButton(onClick = {
-                        if (page == TemplatePage.PROJECT) {
-                            projectTypes = projectTypes.filterIndexed { item, _ -> item != index }
-                            saveProjectTypes(context, projectTypes)
-                        } else {
-                            noteTypes = noteTypes.filterIndexed { item, _ -> item != index }
-                            saveNoteTypes(context, noteTypes)
+                        updateTemplates {
+                            if (page == TemplatePage.PROJECT) {
+                                AppDatabase.getDatabase(context).projectDao()
+                                    .updateTemplateAppearance(row.name, null, null, row.emoji, null)
+                                projectTypes = projectTypes.filterIndexed { item, _ -> item != index }
+                                saveProjectTypes(context, projectTypes)
+                            } else {
+                                AppDatabase.getDatabase(context).noteDao()
+                                    .updateTemplateAppearance(row.name, null, null, row.emoji, null)
+                                noteTypes = noteTypes.filterIndexed { item, _ -> item != index }
+                                saveNoteTypes(context, noteTypes)
+                            }
+                            deleting = null
                         }
-                        deleting = null
                     }) { Text("Delete") }
                 }
             )
@@ -217,7 +258,7 @@ private fun TemplateTypeRow(type: TemplatePage, row: TemplateRow, edit: () -> Un
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(null, type.icon, row.colorHex, size = 24.dp)
+                    RecordIcon(row.emoji, type.icon, row.colorHex, size = 24.dp)
                     Text(row.name, color = Ink, fontFamily = PrimaryFontFamily)
                 }
                 row.detail?.let { BodyCaption(it, Modifier.padding(start = 32.dp)) }

@@ -25,6 +25,7 @@ import com.example.alivetasks.ui.notes.replaceNoteSelection
 
 @Composable
 internal fun NoteTypeEditor(type: NoteType?, usedNames: List<String>, onBack: () -> Unit, save: (NoteType) -> Unit) {
+    var emoji by rememberSaveable { mutableStateOf(type?.emoji) }
     var name by rememberSaveable { mutableStateOf(type?.name.orEmpty()) }
     var color by rememberSaveable { mutableStateOf(type?.colorHex) }
     var details by rememberSaveable(stateSaver = TextFieldValue.Saver) {
@@ -47,7 +48,7 @@ internal fun NoteTypeEditor(type: NoteType?, usedNames: List<String>, onBack: ()
         else -> null
     }
     fun leave() {
-        if (name != type?.name.orEmpty() || color != type?.colorHex || details.text != type?.starterDetails.orEmpty()) {
+        if (emoji != type?.emoji || name != type?.name.orEmpty() || color != type?.colorHex || details.text != type?.starterDetails.orEmpty()) {
             focus.clearFocus()
             discard = true
         } else onBack()
@@ -68,7 +69,8 @@ internal fun NoteTypeEditor(type: NoteType?, usedNames: List<String>, onBack: ()
                     isError = attempted && nameError != null,
                     supportingText = if (attempted && nameError != null) ({ Text(nameError) }) else null
                 )
-                CaptureColorPicker("Type color", color, enabled = true) { color = it }
+                EmojiIconButton(emoji, "Note template icon", enabled = true) { emoji = it }
+                CaptureColorPicker("Template color", color, enabled = true) { color = it }
             }
             BodyCaption("Starter details are copied into a new note when you choose this type.")
             DetailCard {
@@ -98,7 +100,7 @@ internal fun NoteTypeEditor(type: NoteType?, usedNames: List<String>, onBack: ()
                 attempted = true
                 if (nameError == null) {
                     focus.clearFocus()
-                    save(NoteType(name.trim(), color, details.text.trimEnd()))
+                    save(NoteType(name.trim(), color, details.text.trimEnd(), emoji))
                 }
             }
         }

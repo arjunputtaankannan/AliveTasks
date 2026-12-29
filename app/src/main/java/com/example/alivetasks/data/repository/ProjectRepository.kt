@@ -161,7 +161,8 @@ class ProjectRepository @Inject constructor(
         reminderMode: String = ReminderManager.MODE_NOTIFICATION,
         reminderRulesJson: String? = null,
         milestoneNames: List<String> = emptyList(),
-        linkedNoteIds: Set<String> = emptySet()
+        linkedNoteIds: Set<String> = emptySet(),
+        templateName: String? = null
     ): Project {
         val project = Project(
             id = UUID.randomUUID().toString(),
@@ -169,6 +170,7 @@ class ProjectRepository @Inject constructor(
             description = description,
             colorHex = colorHex,
             iconName = iconName,
+            templateName = templateName,
             emoji = emoji,
             reminderTimeMillis = reminderTimeMillis,
             reminderMode = reminderMode,

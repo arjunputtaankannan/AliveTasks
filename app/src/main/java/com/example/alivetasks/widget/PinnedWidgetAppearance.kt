@@ -7,9 +7,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.core.content.ContextCompat
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
@@ -81,27 +78,25 @@ internal fun PinnedWidgetAppearance.recordTint(hex: String?): Int? {
     return readableAccent(color, if (light) LightBackground else DarkBackground, Color(title)).toArgb()
 }
 
-internal fun widgetRecordLabel(label: String, tint: Int?): CharSequence {
-    if (tint == null) return label
-    return SpannableString("• $label").apply {
-        setSpan(ForegroundColorSpan(tint), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-}
+internal fun widgetRecordLabel(label: String, emoji: String?): String =
+    if (emoji.isNullOrBlank()) label else "$emoji $label"
 
-internal fun PinnedWidgetAppearance.recordIcon(context: Context, @DrawableRes icon: Int, hex: String?): Bitmap {
+internal fun PinnedWidgetAppearance.recordIcon(context: Context, @DrawableRes icon: Int, hex: String?, emoji: String? = null): Bitmap {
     val size = (14 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    ContextCompat.getDrawable(context, icon)?.mutate()?.apply {
-        setTint(accent)
-        setBounds(0, 0, size, size)
-        draw(canvas)
-    }
-    recordAccent(hex)?.let { color ->
-        val center = size * .8f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = color.copy(alpha = 1f).toArgb()
-        canvas.drawCircle(center, center, size * .2f, paint)
+    if (emoji.isNullOrBlank()) {
+        ContextCompat.getDrawable(context, icon)?.mutate()?.apply {
+            setTint(recordTint(hex) ?: accent)
+            setBounds(0, 0, size, size)
+            draw(canvas)
+        }
+    } else {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = size * .8f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(emoji, size / 2f, (size - paint.ascent() - paint.descent()) / 2f, paint)
     }
     return bitmap
 }

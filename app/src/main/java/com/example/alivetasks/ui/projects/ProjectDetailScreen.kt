@@ -123,7 +123,7 @@ internal fun ProjectDetailScreen(
                     Caption(if (archived) "ARCHIVED PROJECT" else "PROJECT")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(project.emoji, ModernIcons.RoundedFolder, project.colorHex)
+                    RecordIcon(project.emoji, ModernIcons.RoundedFolder, project.colorHex)
                     DayThreadHeading(project.name)
                 }
                 project.priority?.let { PriorityText(taskPriorityText(it)) }

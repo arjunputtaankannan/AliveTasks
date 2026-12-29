@@ -33,7 +33,8 @@ import com.example.alivetasks.ui.library.TaskViewMenuOption
 import com.example.alivetasks.ui.navigation.LibraryBack
 
 @Composable
-internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (ProjectType) -> Unit) {
+internal fun ProjectTypeEditor(type: ProjectType?, usedNames: List<String>, onBack: () -> Unit, save: (ProjectType) -> Unit) {
+    var emoji by rememberSaveable { mutableStateOf(type?.emoji) }
     var name by rememberSaveable { mutableStateOf(type?.name.orEmpty()) }
     var colorHex by rememberSaveable { mutableStateOf(type?.colorHex) }
     var milestones by rememberSaveable { mutableStateOf(ArrayList(type?.milestones.orEmpty())) }
@@ -59,7 +60,7 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
     val fieldShape = RoundedCornerShape(HomeControlRadius)
 
     fun leave() {
-        if (name != type?.name.orEmpty() || milestones != type?.milestones.orEmpty() || colorHex != type?.colorHex) {
+        if (emoji != type?.emoji || name != type?.name.orEmpty() || milestones != type?.milestones.orEmpty() || colorHex != type?.colorHex) {
             focus.clearFocus()
             confirmDiscard = true
         } else onBack()
@@ -71,6 +72,11 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
     }
 
     val currentMove by rememberUpdatedState(::move)
+    val nameError = when {
+        name.isBlank() -> "Enter a template name."
+        usedNames.any { it.equals(name.trim(), ignoreCase = true) } -> "That template name is already in use."
+        else -> null
+    }
     BackHandler(onBack = ::leave)
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
         LibraryBack("← PROJECT TEMPLATES", ::leave)
@@ -86,9 +92,10 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
                 OutlinedTextField(
                     name, { name = it }, Modifier.weight(1f),
                     label = { Text("Template name") }, singleLine = true, shape = fieldShape,
-                    isError = attempted && name.isBlank(),
-                    supportingText = if (attempted && name.isBlank()) ({ Text("Enter a template name.") }) else null
+                    isError = attempted && nameError != null,
+                    supportingText = if (attempted && nameError != null) ({ Text(nameError) }) else null
                 )
+                EmojiIconButton(emoji, "Project template icon", enabled = true) { emoji = it }
                 CaptureColorPicker("Project template color", colorHex, enabled = true) { colorHex = it }
             }
             BodyCaption("Milestones are copied into a new project when you choose this template.")
@@ -159,9 +166,9 @@ internal fun ProjectTypeEditor(type: ProjectType?, onBack: () -> Unit, save: (Pr
             }
             FActionButton("Save template", Modifier.weight(1f), icon = ModernIcons.Save) {
                 attempted = true
-                if (name.isNotBlank()) {
+                if (nameError == null) {
                     focus.clearFocus()
-                    save(ProjectType(name.trim(), milestones.toList(), colorHex))
+                    save(ProjectType(name.trim(), milestones.toList(), colorHex, emoji))
                 }
             }
         }

@@ -392,6 +392,49 @@ class SettingsRepository @Inject constructor(
         notifyWidgets()
     }
 
+    internal fun resetPreferences() {
+        val editor = prefs.edit()
+        prefs.all.keys.filterNot { it == KEY_USER_NAME || it == KEY_HAS_PROMPTED_NAME }
+            .forEach { editor.remove(it) }
+        editor.apply()
+
+        _uiAnimationsEnabledFlow.value = true
+        _defaultLaunchTabFlow.value = "home"
+        _themePreferenceFlow.value = ThemePreference.SYSTEM.value
+        _homeWallpaper.value = null
+        _glassBackground.value = GlassBackground.fromKey(null)
+        _glassFinish.value = 1f
+        _wallpaperOpacity.value = 1f
+        _overlayGlassFinish.value = 2f
+        _overlayWallpaperOpacity.value = .10f
+        _dailyRitualLayout.value = "Cards"
+        _compactHome.value = false
+        _autoScrollOpenTask.value = true
+        _dailyRitualsEnabled.value = true
+        _collapseTaskGroupsByDefault.value = false
+        _use24HourTime.value = true
+        _focusLayoutPreferenceFlow.value = "D3_D4"
+        _accentColorHexFlow.value = "#2563EB"
+        _filterStartDateFlow.value = null
+        _filterEndDateFlow.value = null
+        _filterStatusFlow.value = null
+        _filterPriorityFlow.value = null
+        _filterProjectIdFlow.value = null
+        _groupByOptionFlow.value = null
+        _todosLayoutModeFlow.value = "LIST"
+        _todosQuickFilterFlow.value = "ALL"
+        _notesPanelFiltersFlow.value = setOf("Favorites", "No project")
+        _notesPanelProjectFiltersFlow.value = emptySet()
+        _notesSortFlow.value = "Updated"
+        _notesNewestFirstFlow.value = true
+        _notesLayoutFlow.value = "GRID"
+        _projectRelatedLayoutFlow.value = "LIST"
+        _notesQuickFilterFlow.value = "All"
+        _recentSearchesFlow.value = emptyList()
+        _calendarViewModeFlow.value = "MONTH_GRID"
+        notifyWidgets()
+    }
+
     private fun notifyWidgets() {
         try {
             val appWidgetManager = AppWidgetManager.getInstance(context)

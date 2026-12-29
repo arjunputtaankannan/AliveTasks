@@ -67,6 +67,7 @@ class DataBackupManager @Inject constructor(
                     put("description", p.description ?: "")
                     put("colorHex", p.colorHex ?: "")
                     put("iconName", p.iconName ?: "")
+                    put("templateName", p.templateName ?: "")
                     put("emoji", p.emoji ?: "")
                     put("startDate", p.startDate ?: "")
                     put("endDate", p.endDate ?: "")
@@ -223,6 +224,7 @@ class DataBackupManager @Inject constructor(
                         description = obj.optString("description").ifBlank { null },
                         colorHex = obj.optString("colorHex").ifBlank { null },
                         iconName = obj.optString("iconName").ifBlank { null },
+                        templateName = obj.optString("templateName").ifBlank { null },
                         emoji = obj.optString("emoji").ifBlank { null },
                         startDate = obj.optString("startDate").ifBlank { null },
                         endDate = obj.optString("endDate").ifBlank { null },

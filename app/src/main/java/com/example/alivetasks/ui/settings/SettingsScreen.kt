@@ -5,6 +5,9 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import kotlin.math.roundToInt
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +71,42 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         return
     }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    var resetting by remember { mutableStateOf(false) }
+    var resetError by rememberSaveable { mutableStateOf(false) }
+    if (confirmReset) {
+        SettingsDialog(
+            heading = "Restore default settings?",
+            onDismiss = { if (!resetting) confirmReset = false },
+            confirm = {
+                DialogConfirmButton(if (resetting) "Resetting…" else "Reset settings", enabled = !resetting) {
+                    resetting = true
+                    resetError = false
+                    scope.launch {
+                        try {
+                            vm.resetSettings(context)
+                            Toast.makeText(context, "Default settings restored", Toast.LENGTH_SHORT).show()
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            resetError = true
+                        } finally {
+                            resetting = false
+                        }
+                    }
+                }
+            }
+        ) {
+            Text(
+                "This clears all saved views and resets app and Alive Secrets preferences. " +
+                    "Your vault will require its passcode. Your backup drive will disconnect and scheduled backups will stop. " +
+                    "Your content, profile, templates, and existing backups are kept." +
+                    (if (resetError) "\n\nThe reset was interrupted. Try again." else ""),
+                fontFamily = PrimaryFontFamily
+            )
+        }
+    }
     val wallpaper by vm.homeWallpaper.collectAsStateWithLifecycle()
     var wallpaperError by remember { mutableStateOf(false) }
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -253,6 +292,11 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
             SettingsSection("Workspace") {
                 SettingsLink("Backup & restore", ModernIcons.EncryptedBackup,
                     "Save or restore an encrypted copy of your app data.") { showBackup = true }
+                SettingsLink("Reset settings", ModernIcons.Restore,
+                    "Restore default preferences and clear saved views.") {
+                    resetError = false
+                    confirmReset = true
+                }
                 SettingsToggle(
                     label = "Sample data",
                     icon = ModernIcons.Layers,

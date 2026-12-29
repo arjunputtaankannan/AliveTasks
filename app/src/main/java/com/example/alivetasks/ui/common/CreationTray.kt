@@ -80,8 +80,7 @@ internal fun ProjectCaptureSheet(
     val nameField = rememberTextFieldState(original?.name.orEmpty())
     val name = nameField.text.toString()
     var emoji by rememberSaveable { mutableStateOf(original?.emoji) }
-    var chosenColor by rememberSaveable(original?.id) { mutableStateOf(original?.colorHex) }
-    var colorOverridden by rememberSaveable(original?.id) { mutableStateOf(false) }
+
     val descriptionField = rememberTextFieldState(original?.description.orEmpty())
     val description = descriptionField.text.toString()
     val detailsFocus = remember { FocusRequester() }
@@ -98,11 +97,15 @@ internal fun ProjectCaptureSheet(
     var priorityMenu by remember { mutableStateOf(false) }
     var pickingReminder by remember { mutableStateOf(false) }
     var typeMenu by remember { mutableStateOf(false) }
-    var typeIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var templateName by rememberSaveable(original?.id) { mutableStateOf(original?.templateName) }
     val context = LocalContext.current
     val types = remember(context) { loadProjectTypes(context) }
-    val selectedType = typeIndex?.let(types::getOrNull)
-    val colorHex = if (original != null || colorOverridden) chosenColor else selectedType?.colorHex
+    val selectedType = types.firstOrNull { it.name == templateName }
+    val colorHex = when {
+        selectedType != null -> selectedType.colorHex
+        templateName == original?.templateName -> original?.colorHex
+        else -> null
+    }
     val initialLinks = rememberSaveable(original?.id) {
         ArrayList(tasks.filter { original != null && it.task.projectId == original.id && it.task.deletedAt == null }
             .map { it.task.id })
@@ -136,7 +139,7 @@ internal fun ProjectCaptureSheet(
     val hasChanges = name != original?.name.orEmpty() || description != original?.description.orEmpty() ||
         emoji != original?.emoji || colorHex != original?.colorHex || date != original?.endDate || startDate != original?.startDate ||
         reminder != original?.reminderTimeMillis || reminderRulesJson != original?.reminderRulesJson ||
-        priority != initialPriority || typeIndex != null ||
+        priority != initialPriority || templateName != original?.templateName ||
         linkedIds.toSet() != (if (original == null) setOfNotNull(initialTaskId) else initialLinks.toSet()) ||
         (chosenNotes != null && linkedNoteIds != noteBaseline.orEmpty().toSet())
     val blockDismiss by rememberUpdatedState(saving || hasChanges)
@@ -169,14 +172,10 @@ internal fun ProjectCaptureSheet(
                     val title = if (original == null) "New project" else "Edit project"
                     TrayTitleLayout(title, icon = {
                         val preview: (@Composable () -> Unit)? = if (colorHex == null) null else ({
-                            RecordIconTile(emoji, ModernIcons.RoundedFolder, colorHex)
+                            RecordIcon(emoji, ModernIcons.RoundedFolder, colorHex)
                         })
                         EmojiIconButton(emoji, "Project icon", !saving, preview = preview) { emoji = it }
-                    },
-                        trailing = { CaptureColorPicker("Project color", colorHex, !saving) {
-                            chosenColor = it
-                            colorOverridden = true
-                        } }) {
+                    }) {
                         TrayInput(nameField, title, "Enter a project name", titleFocus, !saving, isTitle = true)
                     }
                     if (nameRequired && name.isBlank()) Text("Enter a project name.", color = RailRed)
@@ -203,8 +202,8 @@ internal fun ProjectCaptureSheet(
                         }
                         selectedType?.let { type ->
                             QuickAddValue(type.name, ModernIcons.ProjectTemplate, !saving,
-                                colorHex = type.colorHex,
-                                removeLabel = "Clear project template", remove = { typeIndex = null }) {
+                                colorHex = type.colorHex, emoji = type.emoji,
+                                removeLabel = "Clear project template", remove = { if (emoji == selectedType?.emoji) emoji = null; templateName = null }) {
                                 typeMenu = true
                             }
                         }
@@ -246,19 +245,23 @@ internal fun ProjectCaptureSheet(
                                 PriorityOptions(priority) { priority = it; priorityMenu = false }
                             }
                         }
-                        if (original == null) Box {
+                        Box {
                             HapticIconButton(enabled = !saving, onClick = { typeMenu = true }) {
-                                CaptureToolbarIcon(ModernIcons.ProjectTemplate, "Project template", typeIndex != null)
+                                CaptureToolbarIcon(ModernIcons.ProjectTemplate, "Project template", templateName != null)
                             }
                             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }) {
-                                types.forEachIndexed { index, type ->
+                                types.forEach { type ->
                                     HapticDropdownMenuItem(text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            RecordIconTile(null, ModernIcons.ProjectTemplate, type.colorHex, size = 24.dp)
+                                            RecordIcon(type.emoji, ModernIcons.ProjectTemplate, type.colorHex, size = 24.dp)
                                             Text(type.name)
                                         }
                                     },
-                                        onClick = { typeIndex = index; typeMenu = false })
+                                        onClick = {
+                                            if (emoji == null || emoji == selectedType?.emoji) emoji = type.emoji
+                                            templateName = type.name
+                                            typeMenu = false
+                                        })
                                 }
                             }
                         }
@@ -285,10 +288,10 @@ internal fun ProjectCaptureSheet(
                                     startDate = startDate, reminderTimeMillis = reminder,
                                     milestoneNames = selectedType?.milestones.orEmpty(),
                                     priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson,
-                                    noteIds = linkedNoteIds, colorHex = colorHex)
+                                    noteIds = linkedNoteIds, colorHex = colorHex, templateName = selectedType?.name)
                                 else {
                                     vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                        startDate = startDate, endDate = date, emoji = emoji, colorHex = colorHex, reminderTimeMillis = reminder,
+                                        startDate = startDate, endDate = date, emoji = emoji, colorHex = colorHex, templateName = templateName, reminderTimeMillis = reminder,
                                         reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
                                         initialLinks.toSet(), selected, noteBaseline?.toSet() ?: linkedNoteIds, linkedNoteIds)
                                     null

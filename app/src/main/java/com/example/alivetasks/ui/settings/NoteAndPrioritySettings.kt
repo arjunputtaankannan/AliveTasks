@@ -21,7 +21,7 @@ import com.example.alivetasks.widget.WidgetDataNotifier
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class NoteType(val name: String, val colorHex: String?, val starterDetails: String = "")
+internal data class NoteType(val name: String, val colorHex: String?, val starterDetails: String = "", val emoji: String? = null)
 
 private val defaultNoteTypes = listOf(
     NoteType("Requirements", "#5266C8", """
@@ -106,7 +106,7 @@ internal fun loadNoteTypes(context: Context): List<NoteType> {
             val starter = if (builtIn != null && (savedStarter == null || savedStarter == previousBuiltInDetails[name])) {
                 builtIn.starterDetails
             } else savedStarter.orEmpty()
-            NoteType(name, color, starter)
+            NoteType(name, color, starter, entry.optString("emoji").ifBlank { null })
         }
     }.getOrDefault(defaultNoteTypes)
 }
@@ -115,7 +115,7 @@ internal fun saveNoteTypes(context: Context, types: List<NoteType>) {
     val stored = JSONArray()
     types.forEach { type ->
         stored.put(JSONObject().put("name", type.name).put("colorHex", type.colorHex.orEmpty())
-            .put("starterDetails", type.starterDetails))
+            .put("starterDetails", type.starterDetails).put("emoji", type.emoji.orEmpty()))
     }
     noteTypePreferences(context).edit().putString("types", stored.toString()).apply()
 }

@@ -80,7 +80,7 @@ private fun NoteDetailScreen(
         item {
             DetailCard {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIconTile(note.emoji, ModernIcons.RoundedNote, note.colorHex)
+                    RecordIcon(note.emoji, ModernIcons.RoundedNote, note.colorHex)
                     DayThreadHeading(note.title.ifBlank { "Untitled" })
                 }
                 note.typeName?.let { type -> BodyCaption(type) }

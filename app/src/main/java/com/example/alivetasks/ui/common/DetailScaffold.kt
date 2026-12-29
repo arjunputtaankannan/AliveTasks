@@ -96,11 +96,8 @@ internal fun LinkedDetailRow(
             .appHapticClickable(enabled = enabled, role = Role.Button, onClick = open),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
     ) {
-        if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 24.dp)
-        else if (emoji.isNullOrBlank()) Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
-        ItemIconTitle(emoji.takeIf { colorHex == null }, Modifier.weight(1f)) {
-            Text(title, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
-        }
+        RecordIcon(emoji, icon, colorHex, size = 20.dp, tint = Accent)
+        Text(title, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
         if (enabled) DetailRowArrow()
     }
 }
@@ -140,14 +137,9 @@ internal fun DetailProperty(
         .then(if (enabled) Modifier.appHapticClickable(role = Role.Button, onClick = action) else Modifier)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (iconColorHex != null) RecordIconTile(leadingEmoji, leadingIcon, iconColorHex, size = 24.dp)
-        else if (leadingIcon != null) {
+        if (leadingIcon != null || !leadingEmoji.isNullOrBlank()) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                if (leadingEmoji.isNullOrBlank()) {
-                    Icon(leadingIcon, null, tint = Muted, modifier = Modifier.size(18.dp))
-                } else {
-                    EmojiIcon(leadingEmoji, Accent, size = 20.dp)
-                }
+                RecordIcon(leadingEmoji, leadingIcon, iconColorHex, size = 18.dp, tint = Muted)
             }
         }
         Text(label, Modifier.width(68.dp), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp)

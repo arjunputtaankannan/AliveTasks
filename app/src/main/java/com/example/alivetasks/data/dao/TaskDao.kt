@@ -66,7 +66,7 @@ interface TaskDao {
         SELECT 
             tasks.*, 
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks 
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.projectId = :projectId AND tasks.deletedAt IS NULL
@@ -78,7 +78,7 @@ interface TaskDao {
         SELECT 
             tasks.*, 
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks 
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.deletedAt IS NULL
@@ -90,7 +90,7 @@ interface TaskDao {
         SELECT 
             tasks.*, 
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks 
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.deletedAt IS NULL
@@ -99,7 +99,7 @@ interface TaskDao {
     fun getAllTasksWithRelatedNamesDirect(): List<TaskWithRelatedNames>
 
     @Query("""
-        SELECT tasks.*, projects.name AS projectName, projects.colorHex AS projectColor 
+        SELECT tasks.*, projects.name AS projectName, projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks 
         LEFT JOIN projects ON tasks.projectId = projects.id 
         WHERE (tasks.dueStartDate IS NULL OR tasks.dueStartDate = '') AND tasks.deletedAt IS NULL 
@@ -111,7 +111,7 @@ interface TaskDao {
         SELECT
             tasks.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' 
@@ -126,7 +126,7 @@ interface TaskDao {
         SELECT
             tasks.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' 
@@ -141,7 +141,7 @@ interface TaskDao {
         SELECT
             tasks.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != ''
@@ -160,7 +160,7 @@ interface TaskDao {
         SELECT
             tasks.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != ''
@@ -179,7 +179,7 @@ interface TaskDao {
         SELECT
             tasks.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' AND tasks.dueStartDate > :today
@@ -193,7 +193,7 @@ interface TaskDao {
         SELECT 
             tasks.*, 
             projects.name AS projectName,
-            projects.colorHex AS projectColor
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji
         FROM tasks 
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.deletedAt IS NOT NULL

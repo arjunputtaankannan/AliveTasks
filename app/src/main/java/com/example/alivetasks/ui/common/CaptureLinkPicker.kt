@@ -46,12 +46,13 @@ internal enum class CaptureLink(val label: String, val plural: String, val icon:
 internal data class CaptureChoice(
     val id: String, val label: String, val context: String? = null,
     val emoji: String? = null, val locked: Boolean = false, val colorHex: String? = null,
-    val contextColorHex: String? = null
+    val contextColorHex: String? = null,
+    val contextEmoji: String? = null
 )
 
 internal fun captureTaskChoices(tasks: List<TaskWithRelatedNames>, unassignedOnly: Boolean = false) =
     tasks.filter { it.task.deletedAt == null && (!unassignedOnly || it.task.projectId == null) }
-        .map { CaptureChoice(it.task.id, it.task.taskName, it.projectName, it.task.emoji, contextColorHex = it.projectColor) }
+        .map { CaptureChoice(it.task.id, it.task.taskName, it.projectName, it.task.emoji, contextColorHex = it.projectColor, contextEmoji = it.projectEmoji) }
 
 internal fun captureProjectChoices(projects: List<ProjectWithStats>, selectedId: String?) =
     projects.filter { it.project.deletedAt == null && (it.project.archivedAt == null || it.project.id == selectedId) }
@@ -62,7 +63,7 @@ internal fun captureNoteChoices(notes: List<NoteWithRelatedNames>) =
         val note = entry.note
         CaptureChoice(note.id, if (note.isEncrypted) "Locked note" else note.title.ifBlank { "Untitled note" },
             entry.projectName, note.emoji.takeUnless { note.isEncrypted }, locked = note.isEncrypted,
-            colorHex = note.colorHex.takeUnless { note.isEncrypted }, contextColorHex = entry.projectColor)
+            colorHex = note.colorHex.takeUnless { note.isEncrypted }, contextColorHex = entry.projectColor, contextEmoji = entry.projectEmoji)
     }
 
 @Composable
@@ -265,8 +266,8 @@ internal fun CaptureChoiceRow(
                 Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                 context?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (choice?.contextColorHex != null) RecordIconTile(null, ModernIcons.RoundedFolder,
-                            choice.contextColorHex, size = 16.dp)
+                        if (choice?.contextColorHex != null || choice?.contextEmoji != null) RecordIcon(choice?.contextEmoji, ModernIcons.RoundedFolder,
+                            choice?.contextColorHex, size = 16.dp)
                         Caption(it)
                     }
                 }
@@ -284,10 +285,8 @@ private fun CaptureChoiceIcon(
     choice: CaptureChoice?, fallback: androidx.compose.ui.graphics.vector.ImageVector,
     size: androidx.compose.ui.unit.Dp
 ) {
-    val emoji = choice?.emoji
-    if (choice?.colorHex != null) RecordIconTile(emoji, fallback, choice.colorHex, size = size + 6.dp)
-    else if (!emoji.isNullOrBlank()) EmojiIcon(emoji, Accent, size = size)
-    else Icon(if (choice?.locked == true) ModernIcons.Lock else fallback, null, tint = Accent, modifier = Modifier.size(size))
+    RecordIcon(choice?.emoji, if (choice?.locked == true) ModernIcons.Lock else fallback,
+        choice?.colorHex, size = size, tint = Accent)
 }
 
 @Composable
@@ -312,9 +311,7 @@ internal fun QuickAddValue(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val color = if (tint == Color.Unspecified) labelColor else tint
-                if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 22.dp)
-                else if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
-                else EmojiIcon(emoji, color, size = 14.dp)
+                RecordIcon(emoji, icon, colorHex, size = 14.dp, tint = color)
                 Text(label, color = labelColor, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
             }
             if (remove != null) {

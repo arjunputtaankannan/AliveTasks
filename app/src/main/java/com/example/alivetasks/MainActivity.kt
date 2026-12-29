@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -74,16 +75,19 @@ class MainActivity : ComponentActivity() {
                 val use24HourTime by mainViewModel.use24HourTime.collectAsStateWithLifecycle()
                 CompositionLocalProvider(LocalUse24HourTime provides use24HourTime) {
                     Box(Modifier.fillMaxSize()) {
-                    AppHost(
-                        mainViewModel = mainViewModel,
-                        timer = focusSurfaces.timer,
-                        collapseFocus = if (supportsFocusPip) ::collapseFocus else null,
-                        externalAction = initialAction,
-                        onExternalActionHandled = { initialAction = null },
-                        incomingShare = incomingShare,
-                        onIncomingShareHandled = { incomingShare = null },
-                        onStartupReady = ::requestNotificationPermissionIfNeeded
-                    )
+                        val resetVersion by mainViewModel.settingsResetVersion.collectAsStateWithLifecycle()
+                        key(resetVersion) {
+                            AppHost(
+                                mainViewModel = mainViewModel,
+                                timer = focusSurfaces.timer,
+                                collapseFocus = if (supportsFocusPip) ::collapseFocus else null,
+                                externalAction = initialAction,
+                                onExternalActionHandled = { initialAction = null },
+                                incomingShare = incomingShare,
+                                onIncomingShareHandled = { incomingShare = null },
+                                onStartupReady = ::requestNotificationPermissionIfNeeded
+                            )
+                        }
                         if (inPip) FocusPipTimer()
                     }
                 }

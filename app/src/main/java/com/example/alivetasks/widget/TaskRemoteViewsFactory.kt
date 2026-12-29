@@ -35,7 +35,7 @@ class TaskRemoteViewsFactory(
         data class Task(val item: TaskWithRelatedNames, val note: NoteLabel?) : Row
     }
 
-    private data class NoteLabel(val title: String, val colorHex: String?)
+    private data class NoteLabel(val title: String, val emoji: String?)
 
     private var appearance = PinnedWidgetAppearance.DARK
     private var rows: List<Row> = emptyList()
@@ -59,7 +59,7 @@ class TaskRemoteViewsFactory(
                             note.isEncrypted -> context.getString(R.string.widget_locked_note)
                             else -> note.title.trim().ifBlank { context.getString(R.string.widget_untitled_note) }
                         }
-                        val label = NoteLabel(title, note.colorHex.takeUnless { note.isEncrypted })
+                        val label = NoteLabel(title, note.emoji.takeUnless { note.isEncrypted })
                         for (taskId in note.links()) putIfAbsent(taskId, label)
                     }
                 }
@@ -155,10 +155,12 @@ class TaskRemoteViewsFactory(
         val priorityColor = com.example.alivetasks.ui.theme.TaskPriorityColors.argb(context, priority, dark = !light)
 
         val projectName = item.projectName?.takeIf(String::isNotBlank)
-        val projectColor = appearance.recordTint(item.projectColor)
+        val projectLabel = projectName?.let {
+            widgetRecordLabel(it, item.projectEmoji)
+        }
         val title = SpannableStringBuilder(task.taskName)
-        if (!detailed && projectName != null) {
-            title.append(if (projectColor == null) " — " else "  ").append(widgetRecordLabel(projectName, projectColor))
+        if (!detailed && projectLabel != null) {
+            title.append(" — ").append(projectLabel)
         }
         rv.setTextViewText(R.id.task_title, title)
         val essential = priority == com.example.alivetasks.data.model.TaskPriority.Essential
@@ -177,9 +179,9 @@ class TaskRemoteViewsFactory(
             if (!isDone) details.setSpan(ForegroundColorSpan(priorityColor), 0, priority.label.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             row.note?.let {
-                details.append(" · ").append(widgetRecordLabel("Note: ${it.title}", appearance.recordTint(it.colorHex)))
+                details.append(" · ").append(widgetRecordLabel(it.title, it.emoji))
             }
-            projectName?.let { details.append(" · ").append(widgetRecordLabel(it, projectColor)) }
+            projectLabel?.let { details.append(" · ").append(it) }
             rv.setTextViewText(R.id.widget_task_metadata, details)
             rv.setTextColor(R.id.widget_task_metadata, if (isDone) Color.GRAY else appearance.detail)
             rv.setViewVisibility(R.id.widget_task_metadata, if (details.isBlank()) View.GONE else View.VISIBLE)

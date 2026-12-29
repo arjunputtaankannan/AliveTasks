@@ -12,6 +12,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
+    @Query("""
+        UPDATE notes
+        SET typeName = :name, colorHex = :colorHex,
+            emoji = CASE WHEN emoji IS NULL OR emoji = :oldEmoji THEN :emoji ELSE emoji END
+        WHERE typeName = :oldName
+    """)
+    suspend fun updateTemplateAppearance(oldName: String, name: String?, colorHex: String?, oldEmoji: String?, emoji: String?)
+
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: Note)
@@ -39,7 +47,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -53,7 +61,7 @@ interface NoteDao {
         SELECT
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -71,7 +79,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -85,7 +93,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -99,7 +107,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -113,7 +121,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -128,7 +136,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id
@@ -142,7 +150,7 @@ interface NoteDao {
         SELECT 
             notes.*,
             projects.name AS projectName,
-            projects.colorHex AS projectColor,
+            projects.colorHex AS projectColor, projects.emoji AS projectEmoji,
             tasks.taskName AS taskName
         FROM notes
         LEFT JOIN projects ON notes.projectId = projects.id

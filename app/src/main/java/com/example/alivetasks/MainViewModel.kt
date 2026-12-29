@@ -67,6 +67,17 @@ class MainViewModel @Inject constructor(
         const val ENTITY_TRASH = "trash"
     }
 
+    private val _settingsResetVersion = MutableStateFlow(0)
+    internal val settingsResetVersion = _settingsResetVersion.asStateFlow()
+
+    internal suspend fun resetSettings(context: android.content.Context) {
+        com.example.alivetasks.data.repository.resetSupplementaryPreferences(context.applicationContext)
+        settingsRepository.resetPreferences()
+        com.example.alivetasks.focus.FocusSurfaces.get(context).timer.selectEnergy("Steady")
+        _selectedEntityType.value = defaultLaunchTab.value
+        _settingsResetVersion.value += 1
+    }
+
     val defaultLaunchTab: StateFlow<String> = settingsRepository.defaultLaunchTabFlow
 
     private val _selectedEntityType = MutableStateFlow(settingsRepository.defaultLaunchTabFlow.value)
@@ -754,10 +765,10 @@ class MainViewModel @Inject constructor(
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
         startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
         priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
-        reminderRulesJson: String? = null, noteIds: Set<String> = emptySet(), colorHex: String? = null) =
+        reminderRulesJson: String? = null, noteIds: Set<String> = emptySet(), colorHex: String? = null, templateName: String? = null) =
         projectRepository.createProject(name, description, colorHex = colorHex, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
             emoji = emoji, reminderTimeMillis = reminderTimeMillis, reminderMode = reminderMode,
-            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson, linkedNoteIds = noteIds)
+            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson, linkedNoteIds = noteIds, templateName = templateName)
 
     fun createProject(
         name: String,

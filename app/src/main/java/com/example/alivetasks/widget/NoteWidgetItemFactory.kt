@@ -30,7 +30,7 @@ class NoteWidgetItemFactory(
     private data class Day(val date: LocalDate, val checked: Boolean, val today: LocalDate)
     private data class Calendar(val title: String, val weeks: List<List<Day?>>, val monthly: Boolean)
 
-    private data class Link(val type: Capture, val id: String, val label: String, val colorHex: String? = null)
+    private data class Link(val type: Capture, val id: String, val label: String, val emoji: String? = null)
     private data class LinkGroup(val label: String, val links: List<Link>)
 
     private data class Card(
@@ -44,7 +44,8 @@ class NoteWidgetItemFactory(
         val checkedToday: Boolean? = null,
         val fullDetail: Boolean = false,
         val colorHex: String? = null,
-        val summaryColorHex: String? = null
+        val summaryEmoji: String? = null,
+        val emoji: String? = null
     )
     private sealed interface Row {
         data class Content(val card: Card) : Row
@@ -107,7 +108,7 @@ class NoteWidgetItemFactory(
                                         .toList().mapNotNull { taskId -> db.taskDao().getTaskByIdDirect(taskId)?.takeIf { it.deletedAt == null }?.let { Link(Capture.TASK, it.id, it.taskName) } }
                                         .toList()
                                     val project = item.note.projectId?.let { projectId ->
-                                        item.projectName?.let { Link(Capture.PROJECT, projectId, it, item.projectColor) }
+                                        item.projectName?.let { Link(Capture.PROJECT, projectId, it, item.projectEmoji) }
                                     }
                                     card.copy(summary = null, related = relatedLines("Project", listOfNotNull(project), "Tasks", tasks))
                                 }
@@ -122,7 +123,7 @@ class NoteWidgetItemFactory(
                                 related = if (size == Size.SMALL) null else {
                                     val project = it.projectId?.let { projectId ->
                                         db.projectDao().getProjectByIdDirect(projectId)?.takeIf { project -> project.deletedAt == null }
-                                            ?.let { project -> Link(Capture.PROJECT, project.id, project.name, project.colorHex) }
+                                            ?.let { project -> Link(Capture.PROJECT, project.id, project.name, project.emoji) }
                                     }
                                     val notes = db.noteDao().getAllNotesWithRelatedNamesDirect().asSequence()
                                         .filter { note -> id in note.note.links() }.take(relatedLimit).map(::relatedNote).toList()
@@ -132,7 +133,7 @@ class NoteWidgetItemFactory(
                         Capture.PROJECT -> db.projectDao().getProjectByIdDirect(id)?.takeIf { it.deletedAt == null }?.let {
                             val status = it.status.replace('_', ' ').lowercase().replaceFirstChar(Char::uppercaseChar)
                             val detail = listOfNotNull(it.formatSchedule(), it.description?.takeIf(String::isNotBlank)).joinToString("\n")
-                            Card(it.name, type, id, status, detail, colorHex = it.colorHex, related = if (size == Size.SMALL) null else {
+                            Card(it.name, type, id, status, detail, colorHex = it.colorHex, emoji = it.emoji, related = if (size == Size.SMALL) null else {
                                 val tasks = db.taskDao().getTasksByProjectId(id).first().take(relatedLimit).map { task -> Link(Capture.TASK, task.id, task.taskName) }
                                 val notes = db.noteDao().getAllNotesWithRelatedNamesDirect().asSequence()
                                     .filter { note -> note.note.projectId == id }.take(relatedLimit).map(::relatedNote).toList()
@@ -176,7 +177,7 @@ class NoteWidgetItemFactory(
     private fun relatedNote(item: NoteWithRelatedNames): Link =
         Link(Capture.NOTE, item.note.id,
             if (item.note.isEncrypted) "Locked note" else item.note.title.ifBlank { "Untitled note" },
-            item.note.colorHex.takeUnless { item.note.isEncrypted })
+            item.note.emoji.takeUnless { item.note.isEncrypted })
 
     private fun relatedLines(firstLabel: String, first: List<Link>, secondLabel: String, second: List<Link>): List<LinkGroup> =
         listOf(LinkGroup(firstLabel, first), LinkGroup(secondLabel, second)).filter { it.links.isNotEmpty() }
@@ -275,7 +276,7 @@ class NoteWidgetItemFactory(
         return Card(
             note.title.ifBlank { "Untitled note" }, Capture.NOTE, note.id, item.projectName, note.content,
             fullDetail = note.projectId == null && note.links().isEmpty(),
-            colorHex = note.colorHex, summaryColorHex = item.projectColor
+            colorHex = note.colorHex, summaryEmoji = item.projectEmoji, emoji = note.emoji
         )
     }
 
@@ -315,14 +316,14 @@ class NoteWidgetItemFactory(
             }
             is Row.Related -> return RemoteViews(context.packageName, R.layout.widget_item_related_row).apply {
                 setTextViewText(R.id.widget_related_label,
-                    widgetRecordLabel(row.link.label, appearance.recordTint(row.link.colorHex)))
+                    widgetRecordLabel(row.link.label, row.link.emoji))
                 setTextColor(R.id.widget_related_label, appearance.title)
                 setInt(R.id.widget_related_label, "setPaintFlags", android.graphics.Paint.ANTI_ALIAS_FLAG)
                 setOnClickFillInIntent(R.id.widget_related_label, openItem(row.link.type, row.link.id))
             }
         }
         val view = RemoteViews(context.packageName, R.layout.widget_note_scroll_item)
-        view.setImageViewBitmap(R.id.widget_item_icon, appearance.recordIcon(context, card.type.itemIcon, card.colorHex))
+        view.setImageViewBitmap(R.id.widget_item_icon, appearance.recordIcon(context, card.type.itemIcon, card.colorHex, card.emoji))
         view.setTextColor(R.id.widget_item_type, appearance.accent)
         view.setTextColor(R.id.widget_item_title, appearance.title)
         view.setTextColor(R.id.widget_item_summary, appearance.detail)
@@ -330,7 +331,7 @@ class NoteWidgetItemFactory(
         view.setTextViewText(R.id.widget_item_type, card.type.type)
         view.setTextViewText(R.id.widget_item_title, card.title)
         view.setOptionalText(R.id.widget_item_summary, card.summary?.let {
-            widgetRecordLabel(it, appearance.recordTint(card.summaryColorHex))
+            widgetRecordLabel(it, card.summaryEmoji)
         })
         view.setInt(R.id.widget_item_detail, "setMaxLines", when {
             card.fullDetail -> Int.MAX_VALUE

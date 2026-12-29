@@ -255,14 +255,16 @@ internal fun NoteDraftScreen(
     var typeMenu by remember { mutableStateOf(false) }
     val clearTemplate = {
         editor.applyStarterDetails("")
+        if (emoji == noteTypes.firstOrNull { it.name == editor.typeName }?.emoji) emoji = null
         editor.typeName = null
+        editor.colorHex = null
         typeMenu = false
     }
     val linkedItems: @Composable () -> Unit = {
         val name = editor.typeName
         val templatePill: (@Composable () -> Unit)? = if (name == null) null else {
             {
-                QuickAddValue(name, ModernIcons.NoteTemplate, !saving, colorHex = editor.colorHex,
+                QuickAddValue(name, ModernIcons.NoteTemplate, !saving, colorHex = editor.colorHex, emoji = noteTypes.firstOrNull { it.name == name }?.emoji,
                     removeLabel = "Clear note template", remove = clearTemplate) { typeMenu = true }
             }
         }
@@ -324,11 +326,10 @@ internal fun NoteDraftScreen(
         val titleLabel = if (original == null) "New note" else "Edit note"
         TrayTitleLayout(titleLabel, icon = {
             val preview: (@Composable () -> Unit)? = if (editor.colorHex == null) null else ({
-                RecordIconTile(emoji, ModernIcons.RoundedNote, editor.colorHex)
+                RecordIcon(emoji, ModernIcons.RoundedNote, editor.colorHex)
             })
             EmojiIconButton(emoji, "Note icon", !saving, preview = preview) { emoji = it }
-        },
-            trailing = { CaptureColorPicker("Note color", editor.colorHex, !saving) { editor.colorHex = it } }) {
+        }) {
             TrayInput(editor.titleField, titleLabel, "Note title", titleFocus, !saving, isTitle = true)
         }
         if (showRequired && title.isBlank() && body.text.isBlank()) {
@@ -356,12 +357,14 @@ internal fun NoteDraftScreen(
                             HapticDropdownMenuItem(text = {
                                 Row(verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    RecordIconTile(null, ModernIcons.NoteTemplate, type.colorHex, size = 24.dp)
+                                    RecordIcon(type.emoji, ModernIcons.NoteTemplate, type.colorHex, size = 24.dp)
                                     Text(type.name)
                                 }
                             }) {
                                 if (editor.typeName != type.name) {
                                     editor.applyStarterDetails(type.starterDetails)
+                                    val previousEmoji = noteTypes.firstOrNull { it.name == editor.typeName }?.emoji
+                                    if (emoji == null || emoji == previousEmoji) emoji = type.emoji
                                     editor.typeName = type.name
                                     editor.colorHex = type.colorHex
                                 }

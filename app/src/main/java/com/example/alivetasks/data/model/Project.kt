@@ -30,7 +30,8 @@ data class Project(
     val emoji: String? = null,
     val reminderTimeMillis: Long? = null,
     @ColumnInfo(defaultValue = "'NOTIFICATION'") val reminderMode: String = "NOTIFICATION",
-    val reminderRulesJson: String? = null
+    val reminderRulesJson: String? = null,
+    val templateName: String? = null
 )
 
 fun Project.formatSchedule(): String? {

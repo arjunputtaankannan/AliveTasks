@@ -359,7 +359,7 @@ internal fun QuickAddRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (detail == "Project" || detail == "Note") RecordIconTile(emoji, icon, colorHex)
+        if (detail == "Project" || detail == "Note" || colorHex != null || !emoji.isNullOrBlank()) RecordIcon(emoji, icon, colorHex)
         else Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f)) {
             ReminderTitle(label, reminderMode, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp,

@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal data class ProjectType(val name: String, val milestones: List<String>, val colorHex: String? = null)
+internal data class ProjectType(val name: String, val milestones: List<String>, val colorHex: String? = null, val emoji: String? = null)
 
 private val legacyProjectTypes = listOf(
     ProjectType("Personal goal", listOf("Define the goal", "Plan the steps", "Review progress", "Finish")),
@@ -30,9 +30,9 @@ internal fun loadProjectTypes(context: Context): List<ProjectType> {
             val type = array.getJSONObject(index)
             val steps = type.getJSONArray("milestones")
             val saved = ProjectType(type.getString("name"), List(steps.length()) { steps.getString(it) },
-                type.optString("colorHex", "").ifBlank { null })
-            defaultProjectTypes.getOrNull(legacyProjectTypes.indexOf(saved.copy(colorHex = null)))
-                ?.copy(colorHex = saved.colorHex) ?: saved
+                type.optString("colorHex", "").ifBlank { null }, type.optString("emoji").ifBlank { null })
+            defaultProjectTypes.getOrNull(legacyProjectTypes.indexOf(saved.copy(colorHex = null, emoji = null)))
+                ?.copy(colorHex = saved.colorHex, emoji = saved.emoji) ?: saved
         }
     }.getOrDefault(defaultProjectTypes)
 }
@@ -41,7 +41,7 @@ internal fun saveProjectTypes(context: Context, types: List<ProjectType>) {
     val stored = JSONArray()
     types.forEach { type ->
         stored.put(JSONObject().put("name", type.name).put("milestones", JSONArray(type.milestones))
-            .put("colorHex", type.colorHex.orEmpty()))
+            .put("colorHex", type.colorHex.orEmpty()).put("emoji", type.emoji.orEmpty()))
     }
     typePreferences(context).edit().putString("types", stored.toString()).apply()
 }
