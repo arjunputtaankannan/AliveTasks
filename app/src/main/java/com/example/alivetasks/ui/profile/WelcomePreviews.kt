@@ -1,6 +1,7 @@
 package com.example.alivetasks.ui.profile
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,16 +13,19 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.alivetasks.R
 import com.example.alivetasks.data.crypto.FieldType
 import com.example.alivetasks.data.crypto.SecretField
 import com.example.alivetasks.data.crypto.SecretKind
@@ -29,6 +33,7 @@ import com.example.alivetasks.data.crypto.VaultSecret
 import com.example.alivetasks.data.model.Habit
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
+import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.habits.RitualCards
 import com.example.alivetasks.ui.home.DayPlan
@@ -47,31 +52,75 @@ import com.example.alivetasks.ui.quotes.DailyQuoteText
 import com.example.alivetasks.ui.quotes.DayQuote
 import com.example.alivetasks.ui.quotes.HomeQuote
 import com.example.alivetasks.ui.quotes.QuoteOptionsRow
+import com.example.alivetasks.ui.theme.GlassBackground
+import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.ui.vault.SecretCard
 import java.time.LocalDate
 
 @Composable
 internal fun WelcomePreview(feature: WelcomeFeature) {
+    if (feature != WelcomeFeature.Glass) {
+        WelcomePreviewFrame(feature)
+        return
+    }
+
+    val packageName = LocalContext.current.packageName
+    val wallpaper = rememberWallpaper("android.resource://$packageName/${R.drawable.welcome_glass_wallpaper}")
+    val placement = remember { mutableStateOf<WallpaperPlacement?>(null) }
+    val finish = GlassFinish.NATURAL.ordinal.toFloat()
+    CompositionLocalProvider(
+        LocalHomeGlass provides true,
+        LocalDarkAppearance provides useDarkGlass(wallpaper, 1f),
+        LocalGlassBackground provides GlassBackground.OCEAN,
+        LocalGlassWallpaper provides wallpaper,
+        LocalGlassWallpaperSelected provides (wallpaper != null),
+        LocalWallpaperPlacement provides placement,
+        LocalWallpaperOpacity provides 1f,
+        LocalGlassFinish provides finish,
+        LocalFrostedWallpaper provides rememberFrostedWallpaper(wallpaper, finish)
+    ) {
+        WelcomePreviewFrame(feature)
+    }
+}
+
+@Composable
+private fun WelcomePreviewFrame(feature: WelcomeFeature) {
     val shape = RoundedCornerShape(20.dp)
     Box(Modifier.fillMaxWidth().clip(shape).dayHomeBackground()
         .border(1.dp, FBorder, shape).clearAndSetSemantics {
-            contentDescription = "Sample " + feature.previewTitle + " screen"
+            contentDescription = when (feature) {
+                WelcomeFeature.Reminders -> "Sample incoming reminder call for Send the first draft, with Decline and Answer. Reminders can also appear as an alarm or notification."
+                WelcomeFeature.Glass -> "Sample Home screen with the Glass theme and a mountain wallpaper."
+                else -> "Sample ${feature.previewTitle} screen"
+            }
         }) {
+        if (feature == WelcomeFeature.Glass) {
+            Box(Modifier.matchParentSize()) { HomeWallpaper(LocalGlassWallpaper.current, glassHome = true) }
+        }
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                LibraryTrigger(onClick = {})
-                if (feature == WelcomeFeature.Plan || feature == WelcomeFeature.Habits || feature == WelcomeFeature.QuickAdd) {
-                    Row(Modifier.dayHomeGlass(HomeControlRadius, Tile)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Caption("TODAY")
-                        Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(13.dp))
+            if (feature != WelcomeFeature.Reminders) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    LibraryTrigger(onClick = {})
+                    if (feature == WelcomeFeature.Plan || feature == WelcomeFeature.Glass ||
+                        feature == WelcomeFeature.Habits || feature == WelcomeFeature.QuickAdd) {
+                        Row(Modifier.dayHomeGlass(HomeControlRadius, Tile)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Caption("TODAY")
+                            Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(13.dp))
+                        }
                     }
                 }
             }
             when (feature) {
                 WelcomeFeature.Plan -> PlanPreview()
+                WelcomeFeature.Reminders -> ReminderPreview()
+                WelcomeFeature.Glass -> ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PlanPreview()
+                    }
+                }
                 WelcomeFeature.Habits -> HabitsPreview()
                 WelcomeFeature.Projects -> ProjectsPreview()
                 WelcomeFeature.Notes -> NotesPreview()
@@ -79,7 +128,7 @@ internal fun WelcomePreview(feature: WelcomeFeature) {
                 WelcomeFeature.QuickAdd -> QuickAddPreview()
                 WelcomeFeature.Secrets -> SecretsPreview()
             }
-            if (feature != WelcomeFeature.QuickAdd) {
+            if (feature != WelcomeFeature.QuickAdd && feature != WelcomeFeature.Reminders) {
                 SolidPlusButton("Quick Add", modifier = Modifier.align(Alignment.End), size = 42.dp, onClick = {})
             }
         }
@@ -120,6 +169,30 @@ private fun PlanPreview() {
             Spacer(Modifier.weight(1f))
             Caption("9:00 AM")
         }, actions = {})
+}
+
+@Composable
+private fun ReminderPreview() {
+    val callImage = if (LocalDarkAppearance.current) R.drawable.welcome_reminder_call_dark
+        else R.drawable.welcome_reminder_call_light
+    Image(painterResource(callImage), contentDescription = null,
+        modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(HomeControlRadius)))
+    TasksDivider()
+    val modes = listOf(
+        ReminderManager.MODE_NOTIFICATION to "Notification",
+        ReminderManager.MODE_ALARM to "Alarm",
+        ReminderManager.MODE_CALL to "Call"
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        modes.forEach { (mode, label) ->
+            Column(Modifier.weight(1f).padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(reminderModeIcon(mode), null, tint = Ink, modifier = Modifier.size(18.dp))
+                BodyCaption(label)
+            }
+        }
+    }
 }
 
 @Composable

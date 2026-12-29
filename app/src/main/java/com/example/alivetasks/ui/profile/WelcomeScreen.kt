@@ -32,6 +32,8 @@ import kotlin.math.absoluteValue
 
 internal enum class WelcomeFeature(val headline: String, val description: String, val previewTitle: String) {
     Plan("One clear priority", "Pick today’s essential task and give it a focus session.", "Day thread"),
+    Reminders("A reminder that fits", "Choose a notification, an alarm, or a call-style reminder.", "Reminders"),
+    Glass("Make it feel like yours", "Try the Glass theme with a built-in background or use your own photo as wallpaper.", "Glass theme"),
     Habits("Build a daily rhythm", "Check in on your habits and see how your streaks grow.", "Daily rituals"),
     Projects("See the whole project", "Keep tasks, notes, and milestones together.", "Projects"),
     Notes("Keep the details handy", "Save checklists and notes, then link them to your work.", "Notes"),
