@@ -39,7 +39,7 @@ internal fun LocalDate.habitWeekStart(): LocalDate = minusDays(dayOfWeek.value -
 @Composable
 internal fun HabitWeekFilter(
     today: LocalDate, weekOffset: Long, habits: List<Habit>, archived: Boolean, plan: DayPlan,
-    selectWeek: (Long) -> Unit
+    modifier: Modifier = Modifier, selectWeek: (Long) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
     val currentMonday = today.habitWeekStart()
@@ -47,7 +47,7 @@ internal fun HabitWeekFilter(
     val week = selectedMonday.get(WeekFields.ISO.weekOfWeekBasedYear())
     val year = selectedMonday.get(WeekFields.ISO.weekBasedYear())
     CollectionSortButton("Week $week, $year", ModernIcons.RoundedCalendar,
-        modifier = Modifier.tutorialAnchor(TutorialControl.HabitWeek) { open = true }) { open = true }
+        modifier = modifier.tutorialAnchor(TutorialControl.HabitWeek) { open = true }) { open = true }
     if (open) {
         val activeWeeks by remember(habits, archived, plan) {
             derivedStateOf {

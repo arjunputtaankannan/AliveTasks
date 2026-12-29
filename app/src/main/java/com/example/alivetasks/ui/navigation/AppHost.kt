@@ -925,20 +925,10 @@ internal fun AppHost(
                     }
                 }
             }
-            val viewTabs = when {
-                isCollection -> LibraryCollectionKind.fromRoute(kind).viewTabs()
-                destination == ThreadDestination.HABITS -> listOf(
-                    FloatingViewTab("active", "Active", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
-                    FloatingViewTab("archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
-                )
-                else -> emptyList()
-            }
-            val selectView: (String) -> Unit = {
-                if (isCollection) filters.selection = it else archivedHabits = it == "archived"
-            }
+            val viewTabs = if (isCollection) LibraryCollectionKind.fromRoute(kind).viewTabs() else emptyList()
+            val selectView: (String) -> Unit = { filters.selection = it }
             val viewSwipeHandle = remember { SwipePageHandle() }
-            val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded &&
-                (destination != ThreadDestination.HABITS || allHabits.isNotEmpty() || archivedHabits)
+            val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded
             val swipePage = when (destination) {
                 ThreadDestination.HOME -> selectedDay.toEpochDay()
                 ThreadDestination.HABITS -> habitWeekOffset
@@ -1086,10 +1076,20 @@ internal fun AppHost(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             LibraryTrigger(onClick = toggleLibrary)
-                            if (allHabits.any { (it.archivedAt != null) == archivedHabits }) {
-                                HabitWeekFilter(today, habitWeekOffset, allHabits, archivedHabits, plan) {
-                                    habitWeekOffset = it
+                            Row(
+                                Modifier.weight(1f).padding(start = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (allHabits.any { (it.archivedAt != null) == archivedHabits }) {
+                                    HabitWeekFilter(today, habitWeekOffset, allHabits, archivedHabits, plan,
+                                        modifier = Modifier.weight(1f, fill = false)) { habitWeekOffset = it }
                                 }
+                                CollectionSortButton(
+                                    label = if (archivedHabits) "Show active rituals" else "Show archived rituals",
+                                    icon = if (archivedHabits) ModernIcons.ArchiveFilled else ModernIcons.Archive,
+                                    compact = true
+                                ) { archivedHabits = !archivedHabits }
                             }
                         }
                     }
@@ -1098,7 +1098,7 @@ internal fun AppHost(
                     if (destination == ThreadDestination.HABITS &&
                         allHabits.none { (it.archivedAt != null) == pageArchived }) {
                         Column(Modifier.fillMaxSize().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageTitleTopPadding)) {
-                            DayThreadHeading("Rituals")
+                            DayThreadHeading(if (pageArchived) "Archived rituals" else "Rituals")
                             CollectionEmptyContent(
                                 message = if (pageArchived) "No archived rituals." else "No rituals yet.",
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -1310,21 +1310,7 @@ internal fun AppHost(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    if (destination == ThreadDestination.HABITS) {
-                        SwipePages(
-                            selectedView,
-                            neighbor = { step ->
-                                val index = viewTabs.indexOfFirst { it.id == selectedView }
-                                viewTabs.getOrNull(index + step)?.id
-                            },
-                            onPage = selectView, modifier = Modifier.fillMaxSize(),
-                            enabled = canSwitchView, handle = viewSwipeHandle, dragOnContent = false
-                        ) { page, active ->
-                            SwipeLibraryList(page == "archived", active)
-                        }
-                    } else {
-                        SwipeLibraryList(archivedHabits, true)
-                    }
+                    SwipeLibraryList(archivedHabits, true)
                 }
                 }
                 if (canSwitchView) {
