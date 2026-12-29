@@ -49,6 +49,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import kotlin.math.*
 
 @Composable
@@ -125,13 +130,13 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, history: () -> Unit, update: (Habit) -> Unit, toggle: (Habit) -> Unit) {
     var selectedId by rememberSaveable(today) { mutableStateOf<String?>(null) }
     val feedback = rememberAppHapticFeedback()
     habits.find { it.id == selectedId }?.let { habit ->
-        RitualDetailSheet(habit, today, plan, update, toggle) { selectedId = null }
+        RitualDetailPage(habit, today, plan, update, toggle) { selectedId = null }
     }
     val ritualScroll = rememberScrollState()
     val checkIns = remember(today) { RitualCheckIns() }
@@ -191,7 +196,7 @@ internal fun RitualList(
     var selectedId by rememberSaveable(day) { mutableStateOf<String?>(null) }
     val feedback = rememberAppHapticFeedback()
     habits.find { it.id == selectedId }?.let { habit ->
-        RitualDetailSheet(habit, day, plan, update, toggle) { selectedId = null }
+        RitualDetailPage(habit, day, plan, update, toggle) { selectedId = null }
     }
     val checkIns = remember(day) { RitualCheckIns() }
     RitualProgress(habits, day, plan, history)
@@ -412,9 +417,8 @@ private fun RitualWeekDots(week: List<Boolean>) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
+internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, update: (Habit) -> Unit,
                               toggle: (Habit) -> Unit, onArchiveToggle: (() -> Unit)? = null, dismiss: () -> Unit) {
     val dates = plan.history(habit)
     val format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
@@ -426,65 +430,55 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
     val formattedDateEntry = remember(dateEntry) { formatDateDigits(dateEntry) }
     val parsedDateEntry = remember(formattedDateEntry) { parseDateEntry(formattedDateEntry) }
     val dateEntryInvalid = dateEntry.length == 8 && parsedDateEntry == null
-    val monday = date.minusDays(date.dayOfWeek.value - 1L)
     val checked = selected in dates
     var confirming by rememberSaveable { mutableStateOf(false) }
     val checkAction = if (checked) "Undo check-in" else "Check in"
-    var monthly by rememberSaveable(habit.id) { mutableStateOf(false) }
-    val last = if (monthly) date.withDayOfMonth(date.lengthOfMonth()) else monday.plusDays(6)
+    val last = date.withDayOfMonth(date.lengthOfMonth())
     fun selectDate(value: LocalDate) {
         selected = value.toString()
         dateEntry = value.format(java.time.format.DateTimeFormatter.ofPattern("ddMMuuuu"))
     }
     fun advance(step: Long): Boolean {
         if (step > 0 && last >= day) return false
-        selectDate(minOf(day, if (monthly) date.plusMonths(step) else date.plusWeeks(step)))
+        selectDate(minOf(day, date.plusMonths(step)))
         return true
     }
-    val trayShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    ModalBottomSheet(onDismissRequest = dismiss, containerColor = overlayContainerColor(Paper),
-        shape = trayShape, contentColor = Ink,
-        // Keep the expanded month tray anchored at one height while paging through months.
-        modifier = Modifier.statusBarsPadding().then(if (monthly) Modifier.fillMaxHeight() else Modifier),
-        dragHandle = null,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.fillMaxHeight() else Modifier).threadGlassOverlay(28.dp, Paper, trayShape)) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            BottomSheetDefaults.DragHandle()
+    Dialog(
+        onDismissRequest = dismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        val view = LocalView.current
+        val dark = LocalDarkAppearance.current
+        LaunchedEffect(view, dark) {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@LaunchedEffect
+            val bars = WindowCompat.getInsetsController(window, view)
+            bars.isAppearanceLightStatusBars = !dark
+            bars.isAppearanceLightNavigationBars = !dark
         }
-        Column(Modifier.fillMaxWidth().then(if (monthly) Modifier.weight(1f) else Modifier)
-            .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
-            .padding(top = if (monthly) 0.dp else 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (LocalRitualTutorial.current) {
-                DetailCard {
-                    Caption(if (monthly) "MONTH VIEW" else "WEEK VIEW")
-                    BodyCaption(if (monthly) "Swipe left or right on the calendar to change months. Swipe up or down on it to change years."
-                        else "Swipe up over the ritual name or streaks to expand to a month. Swipe left or right on the calendar to change weeks.")
-                }
-            }
-            SwipePages(monthly,
-                neighbor = { step -> if (step > 0 && !monthly) true else if (step < 0 && monthly) false else null },
-                onPage = { monthly = it }, modifier = Modifier.fillMaxWidth(),
-                orientation = androidx.compose.foundation.gestures.Orientation.Vertical
-            ) { monthMode, activeMode ->
-                Column(Modifier.fillMaxWidth()) {
-                    Column(Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Caption("DAILY RITUAL")
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                Heading(habit.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                            if (onArchiveToggle != null && habit.archivedAt == null) {
-                                DetailOptionsMenu("Ritual options", enabled = activeMode) { close ->
-                                    TaskViewMenuOption("Archive ritual", icon = ModernIcons.Archive) {
-                                        close()
-                                        onArchiveToggle()
-                                    }
-                                }
+        ThreadFullscreenOverlay {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+                .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) {
+                LibraryBack("← BACK", dismiss) {
+                    if (onArchiveToggle != null && habit.archivedAt == null) {
+                        DetailOptionsMenu("Ritual options") { close ->
+                            TaskViewMenuOption("Archive ritual", icon = ModernIcons.Archive) {
+                                close()
+                                onArchiveToggle()
                             }
                         }
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(top = PageTitleTopPadding, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DayThreadHeading(habit.name)
+                    if (LocalRitualTutorial.current) {
+                        BodyCaption("Swipe left or right on the calendar to change months. Swipe up or down on it to change years.")
+                    }
+                    Column(Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
                                 "Check-ins" to dates.size.toString()).forEach { (label, value) ->
@@ -497,34 +491,31 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                     }
                     SwipePages(date,
                         neighbor = { step -> date.plusYears(step.toLong()).takeIf { it.year in 1..9999 } },
-                        onPage = ::selectDate, modifier = Modifier.fillMaxWidth(), enabled = activeMode,
+                        onPage = ::selectDate, modifier = Modifier.fillMaxWidth(),
                         orientation = androidx.compose.foundation.gestures.Orientation.Vertical
                     ) { pageYear, activeYear ->
                         SwipePages(pageYear,
                             neighbor = { step ->
-                                val end = if (monthMode) pageYear.withDayOfMonth(pageYear.lengthOfMonth())
-                                    else pageYear.habitWeekStart().plusDays(6)
+                                val end = pageYear.withDayOfMonth(pageYear.lengthOfMonth())
                                 if (step > 0 && end >= day) null
                                 else {
-                                    val next = if (monthMode) pageYear.plusMonths(step.toLong()) else pageYear.plusWeeks(step.toLong())
+                                    val next = pageYear.plusMonths(step.toLong())
                                     minOf(day, next).takeIf { it.year in 1..9999 }
                                 }
                             },
-                            onPage = ::selectDate, modifier = Modifier.fillMaxWidth(), enabled = activeMode && activeYear
+                            onPage = ::selectDate, modifier = Modifier.fillMaxWidth(),enabled = activeYear
                         ) { pageDate, _ ->
-                            val weekStart = pageDate.habitWeekStart()
-                            val pageStart = if (monthMode) pageDate.withDayOfMonth(1) else weekStart
-                            val pageEnd = if (monthMode) pageDate.withDayOfMonth(pageDate.lengthOfMonth()) else weekStart.plusDays(6)
+                            val pageStart = pageDate.withDayOfMonth(1)
+                            val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
                             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     HapticTextButton(onClick = { advance(-1) }) { Text("‹") }
-                                    Text(if (monthMode) pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")) else weekStart.format(format),
+                                    Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
                                         Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     HapticTextButton(enabled = pageEnd < day, onClick = { advance(1) }) { Text("›") }
                                 }
                                 val gridStart = pageStart.habitWeekStart()
-                                val weeks = if (monthMode) 6 else 1
-                                repeat(weeks) { week ->
+                                repeat(6) { week ->
                                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         (0L..6L).forEach { offset ->
                                             val cell = gridStart.plusWeeks(week.toLong()).plusDays(offset)
@@ -535,13 +526,13 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                                             val active = cell == date
                                             Column(Modifier.weight(1f).background(if (active) ActionFill else Tile, RoundedCornerShape(6.dp))
                                                 .appHapticClickable(enabled = cell <= day) { selectDate(cell) }
-                                                .padding(vertical = if (monthMode) 2.dp else 8.dp),
+                                                .padding(vertical = 2.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                                 val fg = if (active) ActionLabel else Muted
                                                 Text(cell.dayOfWeek.name.take(1), color = fg, fontSize = 10.sp)
                                                 Text(cell.dayOfMonth.toString(), color = fg, fontSize = 14.sp)
                                                 Text(if (cell.toString() in dates) "✓" else "·", color = fg,
-                                                    fontSize = if (monthMode) 10.sp else 14.sp, lineHeight = if (monthMode) 12.sp else 20.sp)
+                                                    fontSize = 10.sp, lineHeight = 12.sp)
                                             }
                                         }
                                     }
@@ -549,47 +540,44 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                             }
                         }
                     }
+                    OutlinedTextField(
+                        value = dateEntry,
+                        onValueChange = { input ->
+                            val digits = input.filter(Char::isDigit).take(8)
+                            dateEntry = digits
+                            parseDateEntry(formatDateDigits(digits))?.let(::selectDate)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        singleLine = true,
+                        label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = SecondaryFontFamily, fontSize = 11.sp) },
+                        placeholder = { Text("DD/MM/YYYY", fontFamily = SecondaryFontFamily) },
+                        visualTransformation = DateEntryVisualTransformation(),
+                        isError = dateEntryInvalid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
+                            imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = SecondaryFontFamily, fontSize = 16.sp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Ink, unfocusedTextColor = Ink,
+                            focusedBorderColor = Accent, unfocusedBorderColor = Muted,
+                            focusedLabelColor = Accent, unfocusedLabelColor = Muted,
+                            cursorColor = Accent, errorBorderColor = RailRed
+                        )
+                    )
+                    if (dateEntryInvalid) Text("Enter a valid date", color = RailRed, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
                 }
-            }
-            OutlinedTextField(
-                value = dateEntry,
-                onValueChange = { input ->
-                    val digits = input.filter(Char::isDigit).take(8)
-                    dateEntry = digits
-                    parseDateEntry(formatDateDigits(digits))?.let(::selectDate)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                singleLine = true,
-                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = SecondaryFontFamily, fontSize = 11.sp) },
-                placeholder = { Text("DD/MM/YYYY", fontFamily = SecondaryFontFamily) },
-                visualTransformation = DateEntryVisualTransformation(),
-                isError = dateEntryInvalid,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
-                    imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = SecondaryFontFamily, fontSize = 16.sp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Ink, unfocusedTextColor = Ink,
-                    focusedBorderColor = Accent, unfocusedBorderColor = Muted,
-                    focusedLabelColor = Accent, unfocusedLabelColor = Muted,
-                    cursorColor = Accent, errorBorderColor = RailRed
-                )
-            )
-            if (dateEntryInvalid) Text("Enter a valid date", color = RailRed, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
-        }
-            BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (habit.archivedAt != null && onArchiveToggle != null) {
-                    Command("Restore ritual", primary = true, icon = ModernIcons.Restore, action = onArchiveToggle)
-                } else if (date <= LocalDate.now() && habit.archivedAt == null) {
-                    Command(checkAction, primary = true) {
-                        if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
-                        else update(plan.reviseHistory(habit, date))
+                Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in")
+                    if (habit.archivedAt != null && onArchiveToggle != null) {
+                        Command("Restore ritual", primary = true, icon = ModernIcons.Restore, action = onArchiveToggle)
+                    } else if (date <= LocalDate.now() && habit.archivedAt == null) {
+                        Command(checkAction, primary = true) {
+                            if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
+                            else update(plan.reviseHistory(habit, date))
+                        }
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                Command("Close", action = dismiss)
             }
         }
     }

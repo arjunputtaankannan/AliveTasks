@@ -94,7 +94,7 @@ internal fun HabitHistoryScreen(
         Spacer(Modifier.height(8.dp))
     }
     habits.find { it.id == selectedHabitId }?.let { habit ->
-        RitualDetailSheet(habit, LocalDate.parse(selectedDate), plan, update,
+        RitualDetailPage(habit, LocalDate.parse(selectedDate), plan, update,
             toggle = { update(plan.reviseHistory(it, today)) },
             onArchiveToggle = {
                 update(habit.copy(archivedAt = if (habit.archivedAt == null) System.currentTimeMillis() else null))
