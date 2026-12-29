@@ -1,6 +1,7 @@
 package com.example.alivetasks.ui.habits
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -19,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.common.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 private enum class TrendPeriod(val label: String, val samples: Int, val rangeLabel: String) {
     Weekly("Weekly", 8, "Last 8 weeks"),
@@ -36,6 +38,8 @@ private enum class TrendPeriod(val label: String, val samples: Int, val rangeLab
         Monthly -> start.plusMonths(offset)
         Yearly -> start.plusYears(offset)
     }
+
+    fun daysIn(start: LocalDate): Int = ChronoUnit.DAYS.between(start, shift(start, 1)).toInt()
 
     fun label(start: LocalDate): String = when (this) {
         Weekly -> "Week of " + start.format(DateTimeFormatter.ofPattern("MMM d"))
@@ -95,28 +99,35 @@ private fun RitualTrendChart(dates: Set<String>, today: LocalDate, period: Trend
             .groupingBy { period.start(it) }.eachCount()
         starts.map { countsByStart[it] ?: 0 }
     }
-    val maxCount = (counts.maxOrNull() ?: 0).coerceAtLeast(1)
     val feedback = rememberAppHapticFeedback()
-    val shape = RoundedCornerShape(8.dp)
+    val barShape = RoundedCornerShape(if (period == TrendPeriod.Monthly) 6.dp else 8.dp)
+    val green = focusEnergyColor("Light")
+    val orange = focusEnergyColor("Deep")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val count = counts[selected]
         RitualSelectionSummary(period.label(starts[selected]),
-            "$count ${if (count == 1) "check-in" else "check-ins"}", count > 0)
+            "$count of ${period.daysIn(starts[selected])} days", count > 0)
         Row(Modifier.fillMaxWidth().height(60.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             counts.forEachIndexed { index, count ->
                 val active = index == selected
-                val color = focusEnergyColor("Light")
-                Box(Modifier.weight(1f).fillMaxHeight().clip(shape)
-                    .background(if (active) Tile else androidx.compose.ui.graphics.Color.Transparent)
+                val start = starts[index]
+                val totalDays = period.daysIn(start)
+                val fraction = (count.toFloat() / totalDays).coerceIn(0f, 1f)
+                val fill = if (count >= totalDays) orange
+                    else green.copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
+                Box(Modifier.weight(1f).fillMaxHeight().clip(barShape)
                     .selectable(selected = active, enabled = enabled, role = Role.Button) {
                         feedback()
                         selected = index
                     }
-                    .semantics { contentDescription = "${period.label(starts[index])}, $count check-ins" },
+                    .semantics { contentDescription = "${period.label(start)}, $count of $totalDays days checked in" },
                     contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.fillMaxWidth(.7f).height(if (count == 0) 3.dp else 60.dp * (count.toFloat() / maxCount))
-                        .background(if (count == 0) IdleRail else if (active) color else color.copy(alpha = .4f), shape))
+                    Box(Modifier.fillMaxWidth(.8f).fillMaxHeight().clip(barShape).background(Paper)
+                        .then(if (active) Modifier.border(2.dp, ActionFill, barShape) else Modifier),
+                        contentAlignment = Alignment.BottomCenter) {
+                        if (count > 0) Box(Modifier.fillMaxWidth().fillMaxHeight(fraction).background(fill))
+                    }
                 }
             }
         }

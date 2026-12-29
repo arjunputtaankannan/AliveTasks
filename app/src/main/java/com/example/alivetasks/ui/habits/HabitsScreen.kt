@@ -195,12 +195,16 @@ private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: D
                                 Spacer(cell)
                             } else {
                                 val count = counts[date.toString()] ?: 0
-                                val fill = if (count == 0) IdleRail
+                                val fill = if (count == 0) Paper
                                     else checkedColor.copy(alpha = .28f + .72f * count / habits.size)
                                 Box(cell.clip(shape).background(fill)
                                     .then(if (date == selected) Modifier.border(2.dp, Ink, shape) else Modifier)
                                     .semantics { contentDescription = "${date.format(dateFormat)}, $count of ${habits.size} checked in" }
-                                    .appHapticClickable(enabled = active) { selected = date })
+                                    .appHapticClickable(enabled = active) { selected = date },
+                                    contentAlignment = Alignment.Center) {
+                                    Text(date.dayOfMonth.toString(), color = readableAccent(Ink, fill),
+                                        fontFamily = SecondaryFontFamily, fontSize = 9.sp, maxLines = 1)
+                                }
                             }
                         }
                     }
@@ -208,7 +212,7 @@ private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: D
             }
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 BodyCaption("None")
-                listOf(IdleRail, checkedColor.copy(alpha = .35f), checkedColor.copy(alpha = .65f), checkedColor)
+                listOf(Paper, checkedColor.copy(alpha = .35f), checkedColor.copy(alpha = .65f), checkedColor)
                     .forEach { color -> Box(Modifier.size(12.dp).clip(shape).background(color)) }
                 BodyCaption("All")
             }
