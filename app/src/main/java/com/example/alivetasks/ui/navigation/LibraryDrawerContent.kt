@@ -238,7 +238,7 @@ internal fun LibraryDrawerContent(
                 LibraryCollectionRow("Home", null, ModernIcons.RoundedHome, enabled = interactive) { open("Day thread") }
                 LibraryCollectionRow("Tasks", taskCount, ModernIcons.RoundedTasks, enabled = interactive) { open("All tasks") }
                 if (habitCount != null) LibraryCollectionRow("Habits", habitCount, ModernIcons.RoundedRepeat, enabled = interactive) { open("Habits") }
-                LibraryCollectionRow("Projects", projectCount, ModernIcons.RoundedFolder, enabled = interactive) { open("Projects") }
+                LibraryCollectionRow("Projects", projectCount, ModernIcons.Project, enabled = interactive) { open("Projects") }
                 LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedNote, enabled = interactive) { open("Notes") }
                 LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote, enabled = interactive) { open("Quotes") }
                 if (showVault) {

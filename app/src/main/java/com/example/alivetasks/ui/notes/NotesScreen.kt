@@ -142,7 +142,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
         fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
         colorHex = note.colorHex.takeUnless { note.isEncrypted },
         contextContent = if (!archived && note.projectId != null && !entry.projectName.isNullOrBlank()) ({
-            RecordIcon(entry.projectEmoji, ModernIcons.RoundedFolder, entry.projectColor, size = 18.dp)
+            RecordIcon(entry.projectEmoji, ModernIcons.Project, entry.projectColor, size = 18.dp)
             Caption(context.uppercase())
         }) else null,
         dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",

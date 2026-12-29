@@ -126,7 +126,7 @@ internal fun FloatingQuickAdd(
             val icon = when (action) {
                 Capture.TASK -> ModernIcons.RoundedTasks
                 Capture.NOTE -> ModernIcons.RoundedNote
-                Capture.PROJECT -> ModernIcons.RoundedFolder
+                Capture.PROJECT -> ModernIcons.Project
                 Capture.HABIT -> ModernIcons.RoundedRepeat
             }
             add(QuickAddMenuItem("Add ${action.type.lowercase()}", icon) { onQuickAdd(action) })
@@ -320,7 +320,7 @@ private fun BoxScope.QuickSearchResults(
         items(matches) { match ->
             val icon = when (match.kind) {
                 "Task" -> ModernIcons.RoundedTasks
-                "Project" -> ModernIcons.RoundedFolder
+                "Project" -> ModernIcons.Project
                 "Project template" -> ModernIcons.ProjectTemplate
                 "Note" -> ModernIcons.RoundedNote
                 "Note template" -> ModernIcons.NoteTemplate

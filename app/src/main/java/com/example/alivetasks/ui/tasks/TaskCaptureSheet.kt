@@ -216,7 +216,7 @@ internal fun TaskCaptureSheet(
                         QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) { priorityMenu = true }
                     }
                     projectChoices.firstOrNull { it.id == projectId }?.let { project ->
-                        QuickAddValue(project.label, ModernIcons.RoundedFolder, !saving, emoji = project.emoji,
+                        QuickAddValue(project.label, ModernIcons.Project, !saving, emoji = project.emoji,
                             colorHex = project.colorHex,
                             removeLabel = "Remove project", remove = { projectId = null }) {
                             keyboard?.hide()

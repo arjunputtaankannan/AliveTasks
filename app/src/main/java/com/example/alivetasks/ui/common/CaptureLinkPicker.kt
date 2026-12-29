@@ -37,7 +37,7 @@ import com.example.alivetasks.ui.library.CollectionEmptyState
 
 internal enum class CaptureLink(val label: String, val plural: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     TASK("task", "tasks", ModernIcons.RoundedTasks),
-    PROJECT("project", "projects", ModernIcons.RoundedFolder),
+    PROJECT("project", "projects", ModernIcons.Project),
     BOOK("book", "books", ModernIcons.RoundedBook),
     NOTE("note", "notes", ModernIcons.RoundedNote),
     GROUP("secret group", "secret groups", ModernIcons.RoundedGroup)
@@ -266,7 +266,7 @@ internal fun CaptureChoiceRow(
                 Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                 context?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (choice?.contextColorHex != null || choice?.contextEmoji != null) RecordIcon(choice?.contextEmoji, ModernIcons.RoundedFolder,
+                        if (choice?.contextColorHex != null || choice?.contextEmoji != null) RecordIcon(choice?.contextEmoji, ModernIcons.Project,
                             choice?.contextColorHex, size = 16.dp)
                         Caption(it)
                     }

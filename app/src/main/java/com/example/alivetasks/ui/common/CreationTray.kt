@@ -172,7 +172,7 @@ internal fun ProjectCaptureSheet(
                     val title = if (original == null) "New project" else "Edit project"
                     TrayTitleLayout(title, icon = {
                         val preview: (@Composable () -> Unit)? = if (colorHex == null) null else ({
-                            RecordIcon(emoji, ModernIcons.RoundedFolder, colorHex)
+                            RecordIcon(emoji, ModernIcons.Project, colorHex)
                         })
                         EmojiIconButton(emoji, "Project icon", !saving, preview = preview) { emoji = it }
                     }) {

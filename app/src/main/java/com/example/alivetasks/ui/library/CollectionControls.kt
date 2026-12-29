@@ -142,7 +142,7 @@ internal fun CollectionViewMenu(
                         val icon = when (group) {
                             TaskGroup.None -> ModernIcons.Close
                             TaskGroup.Date -> ModernIcons.RoundedCalendar
-                            TaskGroup.Project -> ModernIcons.RoundedFolder
+                            TaskGroup.Project -> ModernIcons.Project
                             TaskGroup.Priority -> ModernIcons.Flag
                             TaskGroup.Status -> ModernIcons.DoneStatus
                         }
@@ -160,7 +160,7 @@ internal fun CollectionViewMenu(
                     }
                 }
                 "Project" -> (listOf(null to "All projects") + (if (isTasks) listOf("" to "Personal") else emptyList()) + projectOptions).forEach { (id, name) ->
-                    TaskViewMenuOption(name, selected = id == project, icon = ModernIcons.RoundedFolder) {
+                    TaskViewMenuOption(name, selected = id == project, icon = ModernIcons.Project) {
                         if (isTasks) filters.taskProject = id else filters.project = id.orEmpty()
                         page = null
                     }
@@ -214,7 +214,7 @@ internal fun CollectionViewMenu(
                     TasksMenuHeading("Group by", divider = true)
                     TasksMenuLink(filters.taskGroup.label, icon = ModernIcons.Layers) { page = "Group by" }
                     TasksMenuHeading("Filters", divider = true)
-                    if (isTasks || isNotes) TasksMenuLink("Project", projectLabel, ModernIcons.RoundedFolder) { page = "Project" }
+                    if (isTasks || isNotes) TasksMenuLink("Project", projectLabel, ModernIcons.Project) { page = "Project" }
                     if (!isNotes && !isHome) TasksMenuLink("Priority", filters.taskPriority ?: "All priorities", ModernIcons.Flag) { page = "Priority" }
                     if (isTasks) TasksMenuLink("Notes", noteLabel, ModernIcons.RoundedNote) { page = "Notes" }
                     if (isHome) TasksMenuLink("Status", filters.selection, ModernIcons.Filter) { page = "Status" }

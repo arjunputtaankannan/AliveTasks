@@ -116,7 +116,7 @@ internal fun LazyListScope.ProjectsScreen(
             filtered -> "Clear filters"
             showAll -> "View all projects"
             else -> "Add project"
-        }, actionIcon = if (filtered) ModernIcons.CircledClose else ModernIcons.RoundedFolder, detail = detail) {
+        }, actionIcon = if (filtered) ModernIcons.CircledClose else ModernIcons.Project, detail = detail) {
             when {
                 filtered -> filters.applyView(CollectionFilter(filters.selection))
                 showAll -> filters.selection = "All"
@@ -145,7 +145,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
     CollectionEntryRow(project.id, selection, status, project.name, project.emoji, "Open project",
-        { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.RoundedFolder,
+        { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.Project,
         colorHex = project.colorHex,
         contextContent = {
             Caption(status.uppercase())

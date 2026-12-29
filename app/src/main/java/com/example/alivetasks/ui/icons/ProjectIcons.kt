@@ -68,7 +68,7 @@ object ProjectIcons {
             text.contains("task") || text.contains("todo") || text.contains("ops") || 
             text.contains("checklist") -> ModernIcons.RoundedTasks
 
-            else -> ModernIcons.RoundedFolder
+            else -> ModernIcons.Project
         }
     }
 }

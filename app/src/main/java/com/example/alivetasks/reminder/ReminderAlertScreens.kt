@@ -297,7 +297,7 @@ private fun AlertContext(type: String, priority: String, projectName: String?, p
 @Composable
 private fun AlertProjectIcon(projectIcon: String?) {
     if (projectIcon.isNullOrBlank()) {
-        Icon(ModernIcons.RoundedFolder, null, tint = Muted, modifier = Modifier.size(16.dp))
+        Icon(ModernIcons.Project, null, tint = Muted, modifier = Modifier.size(16.dp))
     } else {
         EmojiIcon(projectIcon, Ink, size = 18.dp)
     }

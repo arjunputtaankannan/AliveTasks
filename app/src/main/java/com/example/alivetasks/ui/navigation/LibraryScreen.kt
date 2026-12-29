@@ -42,7 +42,7 @@ internal fun LibraryScreen(
             Spacer(Modifier.height(10.dp))
             LibraryCollectionRow("Tasks", taskCount, ModernIcons.RoundedTasks) { open("All tasks") }
             if (habitCount != null) LibraryCollectionRow("Habits", habitCount, ModernIcons.RoundedRepeat) { open("Habits") }
-            LibraryCollectionRow("Projects", projectCount, ModernIcons.RoundedFolder) { open("Projects") }
+            LibraryCollectionRow("Projects", projectCount, ModernIcons.Project) { open("Projects") }
             LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedNote) { open("Notes") }
             LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote) { open("Quotes") }
             if (showVault) LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair) { open("Secret vault") }

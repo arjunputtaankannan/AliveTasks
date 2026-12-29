@@ -239,7 +239,7 @@ private fun ProjectsPreview() {
     CollectionOverview("Projects", 1, emptyList())
     CollectionEntryRow(
         id = "preview-project", selection = selection, context = "In progress", title = "Weekend reset",
-        emoji = null, openLabel = "Open project", open = {}, fallbackIcon = ModernIcons.RoundedFolder,
+        emoji = null, openLabel = "Open project", open = {}, fallbackIcon = ModernIcons.Project,
         dateLabel = "Sat – Sun"
     ) {
         BodyCaption("2/4 tasks · 1/3 milestones")
@@ -260,7 +260,7 @@ private fun NotesPreview() {
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
         colorHex = "#2C8878", dateLabel = "Today · 10:15 AM",
         contextContent = {
-            RecordIcon(null, ModernIcons.RoundedFolder, "#2C8878", size = 18.dp)
+            RecordIcon(null, ModernIcons.Project, "#2C8878", size = 18.dp)
             Caption("WEEKEND RESET")
         },
         trailing = {

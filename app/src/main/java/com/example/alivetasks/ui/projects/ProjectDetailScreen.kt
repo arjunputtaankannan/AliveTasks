@@ -112,7 +112,7 @@ internal fun ProjectDetailScreen(
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FActionButton("Add task", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedTasks) { visit("Create project task/${project.id}") }
                 FActionButton("Add note", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedNote) { visit("Create project note/${project.id}") }
-                FActionButton("Add milestone", Modifier.weight(1f), primary = false, icon = ModernIcons.ProjectTemplate) { milestoneName = "" }
+                FActionButton("Add milestone", Modifier.weight(1f), primary = false, icon = ModernIcons.MilestoneFlag) { milestoneName = "" }
             }
             DetailEditAction("Edit project") { editing = true }
         }
@@ -123,7 +123,7 @@ internal fun ProjectDetailScreen(
                     Caption(if (archived) "ARCHIVED PROJECT" else "PROJECT")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIcon(project.emoji, ModernIcons.RoundedFolder, project.colorHex)
+                    RecordIcon(project.emoji, ModernIcons.Project, project.colorHex)
                     DayThreadHeading(project.name)
                 }
                 project.priority?.let { PriorityText(taskPriorityText(it)) }

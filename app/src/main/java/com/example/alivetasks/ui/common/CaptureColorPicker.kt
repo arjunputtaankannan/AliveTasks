@@ -79,7 +79,8 @@ internal fun RecordIcon(
     } else if (icon != null) {
         val color = recordAccent(colorHex)
         val glyph = if (color == null) icon else when (icon) {
-            ModernIcons.RoundedFolder, ModernIcons.ProjectTemplate -> ModernIcons.FolderFilled
+            ModernIcons.Project -> ModernIcons.ProjectFilled
+            ModernIcons.ProjectTemplate -> ModernIcons.FolderFilled
             ModernIcons.RoundedNote -> ModernIcons.NoteFilled
             ModernIcons.NoteTemplate -> ModernIcons.NoteTemplateFilled
             else -> icon

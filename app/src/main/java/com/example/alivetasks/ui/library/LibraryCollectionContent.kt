@@ -121,7 +121,7 @@ internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (thi
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
     LibraryCollectionKind.Projects -> listOf(
-        FloatingViewTab("All", "All", ModernIcons.RoundedFolder, ModernIcons.FolderFilled),
+        FloatingViewTab("All", "All", ModernIcons.Project, ModernIcons.ProjectFilled),
         FloatingViewTab("Active", "Active", ModernIcons.ActiveStatus, ModernIcons.ActiveStatusFilled),
         FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)

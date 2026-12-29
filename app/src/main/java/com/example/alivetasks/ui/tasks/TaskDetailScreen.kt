@@ -69,7 +69,7 @@ private fun TaskDetailHeader(
     LibraryBack("← BACK", back) {
         if (!archived) DetailOptionsMenu("Task options") { dismiss ->
             if (task.status == "Done") TaskViewMenuOption("Edit task", icon = ModernIcons.PenNib) { dismiss(); visit("Edit task/${task.id}") }
-            if (task.projectId != null) TaskViewMenuOption("Change project", icon = ModernIcons.RoundedFolder) {
+            if (task.projectId != null) TaskViewMenuOption("Change project", icon = ModernIcons.Project) {
                 dismiss()
                 visit("Assign project/${task.id}")
             }
@@ -218,7 +218,7 @@ private fun TaskDetailScreen(
                 DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
                     enabled = !archived || item.projectName != null,
                     iconColorHex = item.projectColor,
-                    leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
+                    leadingIcon = ModernIcons.Project, leadingEmoji = projectEmoji) {
                     visit(if (task.projectId != null) "Project/${task.projectId}" else "Assign project/${task.id}")
                 }
             }

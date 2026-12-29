@@ -169,7 +169,7 @@ internal fun FocusDeck(
                     FocusSecondary(noteLabel, Modifier.weight(1f).fillMaxHeight(), opensScreen = true,
                         icon = ModernIcons.RoundedNote, action = openNotes)
                     FocusSecondary(projectLabel, Modifier.weight(1f).fillMaxHeight(), opensScreen = true,
-                        icon = ModernIcons.RoundedFolder, action = openProject)
+                        icon = ModernIcons.Project, action = openProject)
                 }
                 estimate?.let { target ->
                     val spent = timer.focusedMillis(item.task.id, now)

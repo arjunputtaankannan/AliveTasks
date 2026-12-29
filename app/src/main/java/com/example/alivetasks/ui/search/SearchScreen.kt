@@ -116,7 +116,7 @@ internal fun ThreadSearch(
             when {
                 match.kind != "Vault" -> Record(match.title, match.kind, match.reminderMode,
                     icon = when (match.kind) {
-                        "Project" -> com.example.alivetasks.ui.icons.ModernIcons.RoundedFolder
+                        "Project" -> com.example.alivetasks.ui.icons.ModernIcons.Project
                         "Note" -> com.example.alivetasks.ui.icons.ModernIcons.RoundedNote
                         else -> null
                     }, emoji = match.emoji, colorHex = match.colorHex) { visit(match.destination) }

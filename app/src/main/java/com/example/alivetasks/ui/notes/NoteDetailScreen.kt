@@ -118,7 +118,7 @@ private fun NoteDetailScreen(
                     if (projectName != null) {
                         DetailProperty("Project", projectName,
                             iconColorHex = entry.projectColor,
-                            leadingIcon = ModernIcons.RoundedFolder, leadingEmoji = projectEmoji) {
+                            leadingIcon = ModernIcons.Project, leadingEmoji = projectEmoji) {
                             visit("Project/${note.projectId}")
                         }
                     }

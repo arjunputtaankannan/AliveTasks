@@ -53,8 +53,11 @@ object ModernIcons {
     val NoteTemplateFilled by lazy { controlIcon("NoteTemplateFilled",
         outline = "M8 3 H17 Q21 3 21 7 V17",
         silhouette = "M5 7 H14 Q17 7 17 10 V18 Q17 21 14 21 H5 Q3 21 3 19 V9 Q3 7 5 7 Z M6 11 H14 V13 H6 Z M6 15 H12 V17 H6 Z") }
-    val ProjectTemplate by lazy { controlIcon("ProjectTemplate",
-        "M4 7 Q4 5 6 5 H10 L12 7 H18 Q20 7 20 9 V17 Q20 19 18 19 H6 Q4 19 4 17 Z M12 11 H16 M12 15 H16 M8 11 H8.1 M8 15 H8.1") }
+    val Project by lazy { controlIcon("Project",
+        "M2 7.1 Q2 5 4.5 5 H9.5 L12 7.1 H19.5 Q22 7.1 22 9.3 V17.9 Q22 20 19.5 20 H4.5 Q2 20 2 17.9 Z M12 11.4 H17 M12 15.7 H17 M7 11.4 H7.1 M7 15.7 H7.1") }
+    val ProjectTemplate get() = RoundedFolder
+    val ProjectFilled by lazy { controlIcon("ProjectFilled", silhouette =
+        "M2 7.1 Q2 5 4.5 5 H9.5 L12 7.1 H19.5 Q22 7.1 22 9.3 V17.9 Q22 20 19.5 20 H4.5 Q2 20 2 17.9 Z M5.75 10.4 H8.25 V12.5 H5.75 Z M10.75 10.4 H18.25 V12.5 H10.75 Z M5.75 14.6 H8.25 V16.8 H5.75 Z M10.75 14.6 H18.25 V16.8 H10.75 Z") }
     val Description by lazy {
         controlIcon("Description", "M4 5 H20 M4 10 H17 M4 15 H20 M4 20 H12")
     }

@@ -96,7 +96,7 @@ internal fun QueueScheduleActions(
             if (waitingLabel != null) Caption(waitingLabel, Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
             if (task.projectId == null) {
-                TaskActionLink("Assign project", dense = true, icon = ModernIcons.RoundedFolder, onClick = assign)
+                TaskActionLink("Assign project", dense = true, icon = ModernIcons.Project, onClick = assign)
             }
             if (showMoveToday) {
                 TaskActionLink("Move to today", primary = true, dense = true, icon = ModernIcons.RoundedCalendar) {
