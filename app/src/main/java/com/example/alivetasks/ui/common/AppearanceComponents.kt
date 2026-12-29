@@ -138,7 +138,7 @@ internal data class WallpaperPlacement(val origin: Offset, val viewport: IntSize
 internal val LocalWallpaperPlacement =
     staticCompositionLocalOf<androidx.compose.runtime.MutableState<WallpaperPlacement?>?> { null }
 
-private fun Bitmap.frostedWallpaper(target: Int): ImageBitmap {
+internal fun Bitmap.frostedWallpaper(target: Int): ImageBitmap {
     // Downsample in stages so bilinear filtering averages the wallpaper before magnifying it.
     var layer = this
     while (maxOf(layer.width, layer.height) > target) {
