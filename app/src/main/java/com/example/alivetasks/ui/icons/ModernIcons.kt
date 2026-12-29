@@ -29,6 +29,10 @@ object ModernIcons {
         }.build()
 
     val Filter by lazy { controlIcon("Filter", "M4 6 H20 M7 12 H17 M10 18 H14") }
+    val GridView by lazy { controlIcon("GridView",
+        "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z") }
+    val ListView by lazy { controlIcon("ListView",
+        "M4 6 H4.1 M4 12 H4.1 M4 18 H4.1 M8 6 H20 M8 12 H20 M8 18 H20") }
     val Preview by lazy { controlIcon("Preview", "M2 12 Q7 5 12 5 Q17 5 22 12 Q17 19 12 19 Q7 19 2 12 Z M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9") }
     val HidePreview by lazy { controlIcon("HidePreview",
         "M3 3 L21 21 M10 5.4 Q11 5 12 5 Q17 5 22 12 Q20.6 14 19 15.5 M16.4 17.6 Q14 19 12 19 Q7 19 2 12 Q4 9.3 6 7.6 M10 10 A3 3 0 0 0 14 14") }

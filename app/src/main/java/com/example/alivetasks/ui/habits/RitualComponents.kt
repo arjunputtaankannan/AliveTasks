@@ -5,6 +5,7 @@ import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
+import com.example.alivetasks.ui.library.TaskViewMenuOption
 import androidx.compose.foundation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -466,7 +467,19 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                     Column(Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Caption("DAILY RITUAL")
-                        Heading(habit.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                Heading(habit.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (onArchiveToggle != null && habit.archivedAt == null) {
+                                DetailOptionsMenu("Habit options", enabled = activeMode) { close ->
+                                    TaskViewMenuOption("Archive habit", icon = ModernIcons.Archive) {
+                                        close()
+                                        onArchiveToggle()
+                                    }
+                                }
+                            }
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             listOf("Current streak" to "${habit.streak} days", "Best streak" to "${maxOf(habit.maximumStreak, habit.streak)} days",
                                 "Check-ins" to dates.size.toString()).forEach { (label, value) ->
@@ -562,17 +575,16 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (date <= LocalDate.now() && habit.archivedAt == null) Command(checkAction, true) {
-                    if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
-                    else update(plan.reviseHistory(habit, date))
+                if (habit.archivedAt != null && onArchiveToggle != null) {
+                    Command("Restore habit", primary = true, icon = ModernIcons.Restore, action = onArchiveToggle)
+                } else if (date <= LocalDate.now() && habit.archivedAt == null) {
+                    Command(checkAction, primary = true) {
+                        if (date < LocalDate.now()) confirming = true else if (date == day) toggle(habit)
+                        else update(plan.reviseHistory(habit, date))
+                    }
                 }
                 Spacer(Modifier.weight(1f))
                 Command("Close", action = dismiss)
-            }
-            if (onArchiveToggle != null) {
-                HapticTextButton(onClick = onArchiveToggle, modifier = Modifier.padding(horizontal = 16.dp)) {
-                    Text(if (habit.archivedAt == null) "Archive habit" else "Restore habit", color = Muted)
-                }
             }
         }
     }

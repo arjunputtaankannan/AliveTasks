@@ -145,9 +145,14 @@ private fun ColorPickerPage(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     ThemedBackButton("← BACK", dismiss)
-                    ColorPickerToggle(listOf("Grid", "List"), if (grid) "Grid" else "List") {
-                        grid = it == "Grid"
-                        preferences.edit().putBoolean("grid", grid).apply()
+                    ThreadGlassPanel(HomeControlRadius) {
+                        ThreadIconCompact(
+                            if (grid) "Switch to list view" else "Switch to grid view",
+                            if (grid) ModernIcons.ListView else ModernIcons.GridView
+                        ) {
+                            grid = !grid
+                            preferences.edit().putBoolean("grid", grid).apply()
+                        }
                     }
                 }
                 DayThreadHeading(title)
@@ -195,16 +200,16 @@ private fun ColorGridTile(option: ColorChoice, selected: Boolean, choose: () -> 
     val haptic = rememberAppHapticFeedback()
     val shape = RoundedCornerShape(14.dp)
     val color = recordAccent(option.hex)
+    val selectionBorder = if (selected) Modifier.border(2.dp, PrimaryControlTint, shape) else Modifier
     ThreadGlassPanel(14.dp, Modifier.fillMaxWidth().clip(shape)
-        .selectable(selected, role = Role.Button, onClick = { haptic(); choose() })) {
+        .selectable(selected, role = Role.Button, onClick = { haptic(); choose() })
+        .then(selectionBorder)) {
         Column(Modifier.fillMaxWidth().padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val swatchShape = RoundedCornerShape(9.dp)
             Box(Modifier.fillMaxWidth().height(44.dp).background(color ?: Paper, swatchShape)
-                .border(1.dp, if (selected) Ink else FBorder, swatchShape), contentAlignment = Alignment.Center) {
+                .border(1.dp, FBorder, swatchShape), contentAlignment = Alignment.Center) {
                 if (color == null) ColorChoicePreview(option)
-                if (selected) CompletionTick(if (color == null) Ink else if (color.luminance() > .35f) Color.Black else Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(2.dp))
             }
             Caption(option.name)
         }
