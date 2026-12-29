@@ -48,6 +48,8 @@ internal fun ProfileSocialLinks(
         TasksDivider()
     }
     HapticTextButton(enabled = enabled, onClick = { edit(null) }) {
+        Icon(ModernIcons.Link, null, tint = Ink, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
         Text("Add social link", color = Ink, fontFamily = ManropeFamily)
     }
 

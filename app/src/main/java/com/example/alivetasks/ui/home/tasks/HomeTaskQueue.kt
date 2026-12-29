@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskWithRelatedNames
+import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,7 +95,11 @@ internal fun QueueScheduleActions(
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (waitingLabel != null) Caption(waitingLabel, Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
-            if (task.projectId == null) TaskActionLink("Assign project", dense = true, onClick = assign)
+            if (task.projectId == null) {
+                TaskActionLink("Assign project", dense = true, leading = {
+                    RecordIconTile(null, ModernIcons.RoundedFolder, null, size = 24.dp, showBackground = false)
+                }, onClick = assign)
+            }
             if (showMoveToday) TaskActionLink("Move to today", primary = true, dense = true) { schedule(entry, today) }
         }
     }

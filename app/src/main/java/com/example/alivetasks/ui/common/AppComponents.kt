@@ -425,7 +425,7 @@ private fun TaskLinks(
 private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onClick: () -> Unit) {
     val name = entry.projectName
     if (entry.task.projectId == null || name.isNullOrBlank()) {
-        TaskActionLink("Assign project", modifier = Modifier.fillMaxWidth(), onClick = onClick)
+        TaskRecordLink("Assign project", ModernIcons.RoundedFolder, null, null, "Assign project", onClick)
         return
     }
     TaskRecordLink(name, ModernIcons.RoundedFolder, emoji, entry.projectColor, "Open project", onClick)

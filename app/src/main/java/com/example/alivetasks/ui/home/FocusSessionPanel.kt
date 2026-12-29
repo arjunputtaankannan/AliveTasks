@@ -166,8 +166,10 @@ internal fun FocusDeck(
                     }
                 }
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FocusSecondary(noteLabel, Modifier.weight(1f).fillMaxHeight(), opensScreen = true, action = openNotes)
-                    FocusSecondary(projectLabel, Modifier.weight(1f).fillMaxHeight(), opensScreen = true, action = openProject)
+                    FocusSecondary(noteLabel, Modifier.weight(1f).fillMaxHeight(), opensScreen = true,
+                        icon = ModernIcons.RoundedNote, action = openNotes)
+                    FocusSecondary(projectLabel, Modifier.weight(1f).fillMaxHeight(), opensScreen = true,
+                        icon = ModernIcons.RoundedFolder, action = openProject)
                 }
                 estimate?.let { target ->
                     val spent = timer.focusedMillis(item.task.id, now)
