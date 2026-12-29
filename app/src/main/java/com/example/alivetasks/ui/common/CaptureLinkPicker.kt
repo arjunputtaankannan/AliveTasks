@@ -2,6 +2,7 @@ package com.example.alivetasks.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -75,11 +76,13 @@ internal fun CaptureLinkButton(type: CaptureLink, selected: Boolean, enabled: Bo
 internal fun CaptureToolbarIcon(
     icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, selected: Boolean
 ) {
+    val selectedFill = Accent.copy(alpha = .14f)
     Box(
-        Modifier.size(32.dp).background(if (selected) ActionFill else Color.Transparent, RoundedCornerShape(HomeControlRadius)),
+        Modifier.size(32.dp).background(if (selected) selectedFill else Color.Transparent, RoundedCornerShape(HomeControlRadius)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, label, tint = if (selected) ActionLabel else Muted, modifier = Modifier.size(19.dp))
+        Icon(icon, label, tint = if (selected) supportingAccent(selectedFill.compositeOver(Paper)) else Muted,
+            modifier = Modifier.size(19.dp))
     }
 }
 

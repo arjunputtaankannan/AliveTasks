@@ -136,7 +136,8 @@ internal fun ProjectDetailScreen(
                     ProjectScheduleButton(project, vm, enabled = !archived) { open ->
                         DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
                             .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
-                            !archived, leadingIcon = ModernIcons.RoundedCalendar, action = open)
+                            !archived, leadingIcon = ModernIcons.RoundedCalendar,
+                            metadata = project.startDate != null || project.endDate != null, action = open)
                     }
                     if (!archived || project.reminderTimeMillis != null) {
                         TasksDivider()
@@ -227,11 +228,11 @@ internal fun ProjectDetailScreen(
                 label = { Text("Milestone name") }, shape = RoundedCornerShape(HomeControlRadius)) },
             dismissButton = { HapticTextButton(onClick = { milestoneName = null }) { Text("Cancel") } },
             confirmButton = {
-                HapticTextButton(enabled = name.isNotBlank(), onClick = {
+                DialogConfirmButton("Add", enabled = name.isNotBlank()) {
                     vm.saveProjectMilestone(ProjectMilestone(projectId = project.id, title = name.trim(),
                         position = (steps.maxOfOrNull { it.position } ?: -1) + 1))
                     milestoneName = null
-                }) { Text("Add") }
+                }
             }
         )
     }

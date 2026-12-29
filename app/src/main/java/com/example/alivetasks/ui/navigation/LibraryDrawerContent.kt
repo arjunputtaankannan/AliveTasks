@@ -159,7 +159,7 @@ internal fun LibraryCollectionRow(
             Text(title, modifier = Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
                 fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (count != null) {
-                Text(count.toString(), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
+                Text(count.toString(), color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                 Spacer(Modifier.width(8.dp))
             }
             Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))

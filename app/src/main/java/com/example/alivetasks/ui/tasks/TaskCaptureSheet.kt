@@ -296,7 +296,7 @@ internal fun TaskCaptureSheet(
                     }
                 }, modifier = Modifier.size(48.dp)) {
                     Icon(ModernIcons.Save, if (saving) "Saving task" else "Save task",
-                        tint = if (title.isNotBlank() && !saving) Accent else Muted,
+                        tint = if (title.isNotBlank() && !saving) PrimaryControlTint else Muted,
                         modifier = Modifier.size(22.dp))
                 }
             }
@@ -427,11 +427,6 @@ private fun TaskCaptureToolbarButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, enabled: Boolean, open: () -> Unit
 ) {
     HapticIconButton(enabled = enabled, onClick = open) {
-        Box(Modifier.size(32.dp).background(
-            if (active) ActionFill else androidx.compose.ui.graphics.Color.Transparent,
-            RoundedCornerShape(HomeControlRadius)
-        ), contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = if (active) ActionLabel else Muted, modifier = Modifier.size(19.dp))
-        }
+        CaptureToolbarIcon(icon, label, selected = active)
     }
 }

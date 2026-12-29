@@ -363,7 +363,7 @@ internal fun QuickAddRow(
         Column(Modifier.weight(1f)) {
             ReminderTitle(label, reminderMode, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
+            if (detail != null) Text(detail, color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
         }
         if (copy != null) IconButton(onClick = copy) {
             Icon(ModernIcons.Copy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))

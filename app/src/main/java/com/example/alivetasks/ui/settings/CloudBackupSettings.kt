@@ -287,33 +287,33 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
             },
             dismissButton = { HapticTextButton(onClick = { action = null }) { Text("Cancel") } },
             confirmButton = {
-                HapticTextButton(
-                    enabled = passphrase.isNotBlank() && (restoring || (passphrase.length >= 12 && passphrase == confirmation)),
-                    onClick = {
-                        val password = passphrase
-                        val snapshot = file
-                        action = null
-                        when (selected) {
-                            BackupAction.Backup -> run("Backing up to cloud…", "Couldn’t upload the backup.") { backups.backup(password) }
-                            BackupAction.Daily -> run("Enabling daily backup…", "Couldn’t enable daily backup.") { backups.setDaily(password) }
-                            BackupAction.Restore -> if (snapshot != null) {
-                                run("Restoring cloud backup…", "Couldn’t restore the backup. Check the passphrase and try again.") {
-                                    notifications.progress("Restoring encrypted backup…")
-                                    try {
-                                        status = backups.restore(snapshot, password)
-                                        notifications.complete("Backup restored.")
-                                    } catch (cancelled: CancellationException) {
-                                        notifications.clear()
-                                        throw cancelled
-                                    } catch (failure: Exception) {
-                                        notifications.complete("Restore failed.")
-                                        throw failure
-                                    }
+                DialogConfirmButton(
+                    if (restoring) "Restore" else if (selected == BackupAction.Daily) "Enable" else "Back up",
+                    enabled = passphrase.isNotBlank() && (restoring || (passphrase.length >= 12 && passphrase == confirmation))
+                ) {
+                    val password = passphrase
+                    val snapshot = file
+                    action = null
+                    when (selected) {
+                        BackupAction.Backup -> run("Backing up to cloud…", "Couldn’t upload the backup.") { backups.backup(password) }
+                        BackupAction.Daily -> run("Enabling daily backup…", "Couldn’t enable daily backup.") { backups.setDaily(password) }
+                        BackupAction.Restore -> if (snapshot != null) {
+                            run("Restoring cloud backup…", "Couldn’t restore the backup. Check the passphrase and try again.") {
+                                notifications.progress("Restoring encrypted backup…")
+                                try {
+                                    status = backups.restore(snapshot, password)
+                                    notifications.complete("Backup restored.")
+                                } catch (cancelled: CancellationException) {
+                                    notifications.clear()
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    notifications.complete("Restore failed.")
+                                    throw failure
                                 }
                             }
                         }
                     }
-                ) { Text(if (restoring) "Restore" else if (selected == BackupAction.Daily) "Enable" else "Back up") }
+                }
             }
         )
     }

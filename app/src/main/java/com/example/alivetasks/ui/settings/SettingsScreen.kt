@@ -418,6 +418,7 @@ internal fun SettingsChoices(
     swatch: ((String) -> Color?)? = null,
     group: ((String) -> String)? = null,
     tutorialControl: TutorialControl? = null,
+    optionFont: ((String) -> androidx.compose.ui.text.font.FontFamily?)? = null,
     choose: (String) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -445,7 +446,7 @@ internal fun SettingsChoices(
                     }
                     val isSelected = value == selected
                     DropdownMenuItem(
-                        text = { Text(value, color = Ink, fontFamily = PrimaryFontFamily) },
+                        text = { Text(value, color = Ink, fontFamily = optionFont?.invoke(value) ?: PrimaryFontFamily) },
                         leadingIcon = swatch?.invoke(value)?.let { color ->
                             { Box(Modifier.size(16.dp).background(color, CircleShape).border(1.dp, Ink.copy(alpha = .24f), CircleShape)) }
                         },

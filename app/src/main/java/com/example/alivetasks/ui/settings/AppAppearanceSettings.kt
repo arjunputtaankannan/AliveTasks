@@ -79,7 +79,8 @@ private fun AppFontSetting(slot: AppAppearanceSlot, selected: String) {
     val importLabel = "Import font file…"
     val currentLabel = AppFont.entries.firstOrNull { it.name == selected }?.label ?: "Imported font"
     SettingsChoices("${slot.label} font", ModernIcons.Description, AppFont.entries.map { it.label } + importLabel,
-        if (busy) "Importing…" else currentLabel) { choice ->
+        if (busy) "Importing…" else currentLabel,
+        optionFont = { label -> AppFont.entries.firstOrNull { it.label == label }?.family }) { choice ->
         if (!busy) {
             error = null
             if (choice == importLabel) {

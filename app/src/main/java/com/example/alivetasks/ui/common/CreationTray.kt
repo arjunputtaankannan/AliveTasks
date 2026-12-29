@@ -363,6 +363,6 @@ internal fun CaptureSave(enabled: Boolean, label: String = "Save", action: () ->
 @Composable
 internal fun CaptureSaveIcon(enabled: Boolean, label: String, action: () -> Unit) {
     HapticIconButton(enabled = enabled, onClick = action) {
-        Icon(ModernIcons.Save, label, tint = if (enabled) Ink else Muted, modifier = Modifier.size(22.dp))
+        Icon(ModernIcons.Save, label, tint = if (enabled) PrimaryControlTint else Muted, modifier = Modifier.size(22.dp))
     }
 }

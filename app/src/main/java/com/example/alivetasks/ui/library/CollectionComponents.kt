@@ -93,7 +93,7 @@ internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clearAtEn
         Text(
             "$shown shown · ${labels.joinToString(" · ")}",
             modifier = Modifier.weight(1f, fill = clearAtEnd),
-            color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp
+            color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp
         )
         if (clearAtEnd) {
             ReminderClearButton("Clear view", iconSize = 20.dp, onClick = clear)

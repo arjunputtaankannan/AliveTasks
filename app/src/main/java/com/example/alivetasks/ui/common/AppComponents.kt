@@ -43,6 +43,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import com.example.alivetasks.ui.theme.LocalPrimaryFontFamily
 import com.example.alivetasks.ui.theme.LocalSecondaryFontFamily
 import com.example.alivetasks.ui.theme.AppFont
@@ -457,7 +460,12 @@ private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vec
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         RecordIconTile(emoji, icon, colorHex, size = 24.dp, showBackground = false)
-        Text("$label\u00a0↗", Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
+        val arrowTint = supportingAccent()
+        val title = buildAnnotatedString {
+            append(label)
+            withStyle(SpanStyle(color = arrowTint)) { append("\u00a0↗") }
+        }
+        Text(title, Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

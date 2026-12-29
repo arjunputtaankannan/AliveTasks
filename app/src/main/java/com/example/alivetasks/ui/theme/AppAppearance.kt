@@ -13,22 +13,35 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.DeviceFontFamilyName
 import com.example.alivetasks.R
+import com.example.alivetasks.ui.common.readableAccent
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun deviceFontFamily(name: String): FontFamily = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold).map { weight ->
+        Font(DeviceFontFamilyName(name), weight = weight)
+    }
+)
 
 internal enum class AppFont(val label: String, val family: FontFamily) {
     MANROPE("Manrope", FontFamily((2..8).map { Font(R.font.manrope_variable, FontWeight(it * 100)) })),
     IBM_PLEX_MONO("IBM Plex Mono", FontFamily(Font(R.font.ibm_plex_mono_regular))),
     SYSTEM("System sans-serif", FontFamily.SansSerif),
     SERIF("System serif", FontFamily.Serif),
-    MONOSPACE("System monospace", FontFamily.Monospace)
+    MONOSPACE("System monospace", FontFamily.Monospace),
+    CONDENSED("System condensed", deviceFontFamily("sans-serif-condensed")),
+    LIGHT_SANS("System light sans", deviceFontFamily("sans-serif-light")),
+    SERIF_MONO("System serif mono", deviceFontFamily("serif-monospace"))
 }
 
 internal enum class AppAppearanceSlot(val key: String, val label: String, val defaultFont: AppFont) {
@@ -74,11 +87,19 @@ internal fun ColorScheme.withAppearanceColors(): ColorScheme {
     val appearance = LocalAppAppearance.current
     val customPrimary = appearance.primaryColor
     val customSecondary = appearance.secondaryColor
+    val primaryTone = customPrimary?.copy(alpha = .14f)?.compositeOver(surface)
+    val secondaryTone = customSecondary?.copy(alpha = .14f)?.compositeOver(surface)
     return copy(
         primary = customPrimary ?: primary,
         onPrimary = customPrimary?.let(::onAppColor) ?: onPrimary,
+        primaryContainer = primaryTone ?: primaryContainer,
+        onPrimaryContainer = if (primaryTone != null && customPrimary != null) readableAccent(customPrimary, primaryTone)
+            else onPrimaryContainer,
         secondary = customSecondary ?: secondary,
-        onSecondary = customSecondary?.let(::onAppColor) ?: onSecondary
+        onSecondary = customSecondary?.let(::onAppColor) ?: onSecondary,
+        secondaryContainer = secondaryTone ?: secondaryContainer,
+        onSecondaryContainer = if (secondaryTone != null && customSecondary != null) readableAccent(customSecondary, secondaryTone)
+            else onSecondaryContainer
     )
 }
 

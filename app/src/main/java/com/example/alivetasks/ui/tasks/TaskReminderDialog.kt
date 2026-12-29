@@ -129,11 +129,7 @@ internal fun TaskReminderDialog(
         dismissButton = { HapticTextButton(onClick = close) { Text("Close") } },
         confirmButton = {
             if (rules.size < MAX_REMINDER_RULES) {
-                HapticTextButton(onClick = { editing = rules.size }) {
-                    Icon(ModernIcons.RoundedPlus, null, tint = Accent, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Add reminder", color = Accent)
-                }
+                DialogConfirmButton("Add reminder", icon = ModernIcons.RoundedPlus) { editing = rules.size }
             }
         }
     )
@@ -284,7 +280,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
                     }
                 }
                 if (early) {
-                    DetailProperty("Before", offsetLabel(offset), leadingIcon = ModernIcons.Clock) { offsetPicker = true }
+                    DetailProperty("Before", offsetLabel(offset), leadingIcon = ModernIcons.Clock, metadata = true) { offsetPicker = true }
                     ReminderOffsetFeedback(startAt, offset, currentTime) { offset = it }
                 } else {
                     if (selectedRepeat == "Once" && showPastStartWarning) {
@@ -293,7 +289,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
                     val dates = if (first == draft.last) shortDate(first.toString())
                         else "${shortDate(first.toString())} – ${shortDate(draft.last.toString())}"
                     DetailProperty("Schedule", "$dates · ${time.formatThreadTime(use24)}",
-                        leadingIcon = ModernIcons.RoundedCalendar) {
+                        leadingIcon = ModernIcons.RoundedCalendar, metadata = true) {
                         if (lower != null && lower == upper && dateEnabled(lower) && !daily) {
                             fixedDayTimePicker = true
                         } else {
@@ -320,9 +316,9 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel", color = Muted) } },
         confirmButton = {
-            HapticTextButton(enabled = valid, onClick = {
+            DialogConfirmButton("Done", enabled = valid) {
                 if (draft.next(System.currentTimeMillis(), task.dueStartDate, task.dueEndDate, startTime = task.startTime) != null) apply(draft)
-            }) { Text("Done", color = if (valid) Accent else Muted) }
+            }
         }
     )
 }
@@ -365,15 +361,15 @@ private fun ReminderSchedulePicker(
                 }
                 if (daily) BodyCaption(if (pickingEnd) "Select the last day, or save for one day." else "Select the first and last day.")
                 TasksDivider()
-                DetailProperty("Time", time.formatThreadTime(use24), leadingIcon = ModernIcons.Clock) {
+                DetailProperty("Time", time.formatThreadTime(use24), leadingIcon = ModernIcons.Clock, metadata = true) {
                     pickingTime = true
                 }
             }
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
         confirmButton = {
-            HapticTextButton(enabled = dateEnabled(from) && dateEnabled(through), onClick = { apply(from, through, time) }) {
-                Text("Done")
+            DialogConfirmButton("Done", enabled = dateEnabled(from) && dateEnabled(through)) {
+                apply(from, through, time)
             }
         }
     )
@@ -424,11 +420,11 @@ private fun ReminderOffsetPicker(offset: Long, startAt: Long?, now: Long, dismis
         },
         dismissButton = { HapticTextButton(onClick = dismiss) { Text("Cancel") } },
         confirmButton = {
-            HapticTextButton(enabled = valid, onClick = {
+            DialogConfirmButton("Done", enabled = valid) {
                 if (minutes != null && startAt != null && startAt - minutes * 60_000 > System.currentTimeMillis()) {
                     apply(minutes)
                 }
-            }) { Text("Done") }
+            }
         }
     )
 }

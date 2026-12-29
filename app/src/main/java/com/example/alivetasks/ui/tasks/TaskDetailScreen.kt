@@ -212,7 +212,7 @@ private fun TaskDetailScreen(
             }
             TasksDivider()
             DetailProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",
-                enabled = canEstimate, leadingIcon = ModernIcons.Clock) { editingEstimate = true }
+                enabled = canEstimate, leadingIcon = ModernIcons.Clock, metadata = estimated != null) { editingEstimate = true }
             if (canSchedule || task.projectId != null) {
                 TasksDivider()
                 DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
@@ -248,11 +248,11 @@ private fun TaskDetailScreen(
             val recorded = timer.recordedMillis(task.id)
             val sessions = timer.history(task.id)
             DetailProperty("Actual focus", recorded.takeIf { it > 0 }?.let(::focusDurationLabel) ?: "No sessions recorded",
-                enabled = false, leadingIcon = ModernIcons.FocusTarget) {}
+                enabled = false, leadingIcon = ModernIcons.FocusTarget, metadata = recorded > 0) {}
             if (sessions.isNotEmpty()) {
                 var showSessions by rememberSaveable(task.id) { mutableStateOf(false) }
                 TasksDivider()
-                DetailProperty("Focus history", "${sessions.size} sessions", leadingIcon = ModernIcons.Restore,
+                DetailProperty("Focus history", "${sessions.size} sessions", leadingIcon = ModernIcons.Restore, metadata = true,
                     actionIcon = if (showSessions) ModernIcons.ChevronUp else ModernIcons.ChevronDown) {
                     showSessions = !showSessions
                 }
@@ -267,7 +267,7 @@ private fun TaskDetailScreen(
             }
             facts.forEach { (label, value, icon) ->
                 TasksDivider()
-                DetailProperty(label, value, enabled = false, leadingIcon = icon) {}
+                DetailProperty(label, value, enabled = false, leadingIcon = icon, metadata = true) {}
             }
         }
     }
@@ -333,13 +333,13 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
                 }
             },
             confirmButton = {
-                HapticTextButton(enabled = !saving && name.isNotBlank(), onClick = {
+                DialogConfirmButton("Save", enabled = !saving && name.isNotBlank()) {
                     saving = true
                     vm.saveSubtask(task.id, editingId, name) { saved ->
                         saving = false
                         if (saved) draft = null else feedback("Couldn’t save subtask")
                     }
-                }) { Text("Save") }
+                }
             }
         )
     }
@@ -415,7 +415,8 @@ private fun TaskScheduleRow(
                 task.recurrenceRule ?: RecurrenceHelper.NONE)
         }
         Box {
-            DetailProperty("Schedule", label, enabled, leadingIcon = ModernIcons.RoundedCalendar) { menuOpen = true }
+            DetailProperty("Schedule", label, enabled, leadingIcon = ModernIcons.RoundedCalendar,
+                metadata = date.isNotBlank() || range != null) { menuOpen = true }
             Box(Modifier.align(Alignment.CenterEnd).size(1.dp)) {
                 ThreadDropdownMenu(menuOpen, { menuOpen = false }) {
                     TaskViewMenuOption("Today", icon = ModernIcons.RoundedCalendar) { menuOpen = false; moveTo(today) }

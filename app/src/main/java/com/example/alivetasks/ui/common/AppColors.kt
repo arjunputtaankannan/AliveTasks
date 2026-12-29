@@ -4,6 +4,7 @@ import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
@@ -29,11 +30,13 @@ internal val Ink: Color
     } else ActionNavy
 
 internal val Accent: Color
-    @Composable get() {
-        val custom = LocalAppAppearance.current.secondaryColor
-        return if (custom != null) readableAccent(custom, Paper)
-            else if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
-    }
+    @Composable get() = supportingAccent(
+        Paper, if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
+    )
+
+@Composable
+internal fun supportingAccent(surface: Color = Paper, default: Color = Ink): Color =
+    LocalAppAppearance.current.secondaryColor?.let { readableAccent(it, surface.compositeOver(Paper)) } ?: default
 
 internal val PrimaryControlTint: Color
     @Composable get() = LocalAppAppearance.current.primaryColor?.let { readableAccent(it, Paper) } ?: Ink
