@@ -455,7 +455,7 @@ private fun TaskProjectAction(entry: TaskWithRelatedNames, emoji: String?, onCli
 }
 
 @Composable
-private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, emoji: String?,
+internal fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, emoji: String?,
     colorHex: String?, actionLabel: String, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))

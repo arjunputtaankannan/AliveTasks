@@ -127,7 +127,9 @@ internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (thi
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
     LibraryCollectionKind.Notes -> listOf(
+        FloatingViewTab("Recents", "Recents", ModernIcons.Clock, ModernIcons.ClockFilled),
         FloatingViewTab("All", "All", ModernIcons.RoundedNote, ModernIcons.NoteFilled),
+        FloatingViewTab("Personal", "Personal", ModernIcons.Profile, ModernIcons.Profile),
         FloatingViewTab("Favorites", "Favorites", ModernIcons.Favorite, ModernIcons.FavoriteFilled),
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
@@ -180,7 +182,7 @@ internal fun CollectionChecklistItem(
 internal fun CollectionEntryRow(
     id: String,
     selection: CollectionSelection,
-    context: String,
+    context: String?,
     title: String,
     emoji: String?,
     openLabel: String,
@@ -202,11 +204,13 @@ internal fun CollectionEntryRow(
                 .padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
+            if (context != null || contextContent != null || dateContent != null || dateLabel != null) Row(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (contextContent == null) Caption(context.uppercase()) else contextContent()
+                    if (contextContent == null) context?.let { Caption(it.uppercase()) } else contextContent()
                 }
                 if (dateContent != null) dateContent() else dateLabel?.let { Caption(it) }
             }

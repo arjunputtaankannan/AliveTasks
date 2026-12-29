@@ -42,9 +42,19 @@ internal fun LazyListScope.NotesScreen(
     val visit = state.visit
     val collapseTaskGroupsByDefault = state.collapseTaskGroupsByDefault
     val source = if (filters.selection == "Archived") deletedNotes else notes
-    val matches = source.filter { (filters.selection != "Favorites" || it.note.isPinned) &&
-        (filters.project.isEmpty() || it.note.projectId == filters.project) &&
-        filters.matchesDate(it.note.editedDay().toString())
+    val today = LocalDate.now()
+    val recentDays = today.minusDays(6)..today
+    val matches = source.filter { entry ->
+        val note = entry.note
+        val editedDay = note.editedDay()
+        val matchesTab = when (filters.selection) {
+            "Recents" -> editedDay in recentDays
+            "Personal" -> note.projectId.isNullOrBlank()
+            "Favorites" -> note.isPinned
+            else -> true
+        }
+        matchesTab && (filters.project.isEmpty() || note.projectId == filters.project) &&
+            filters.matchesDate(editedDay.toString())
     }
 
     val filterLabels = buildList {
@@ -80,33 +90,50 @@ internal fun LazyListScope.NotesScreen(
         CollectionSort.Oldest -> matches.sortedBy { it.note.lastEditedTime }
         else -> matches.sortedByDescending { it.note.lastEditedTime }
     }
-    val groups = when (filters.taskGroup) {
-        TaskGroup.Date -> sorted.groupBy { it.note.editedDay() }.toSortedMap(reverseOrder())
+    val groups = when {
+        filters.selection == "Recents" && filters.taskGroup == TaskGroup.None -> {
+            val yesterday = today.minusDays(1)
+            val bySection = sorted.groupBy { entry ->
+                when (entry.note.editedDay()) {
+                    today -> "Today"
+                    yesterday -> "Yesterday"
+                    else -> "Earlier"
+                }
+            }
+            listOf("Today", "Yesterday", "Earlier").mapNotNull { title ->
+                bySection[title]?.let { CollectionSection("recent-$title", title, it) }
+            }
+        }
+        filters.taskGroup == TaskGroup.Date -> sorted.groupBy { it.note.editedDay() }.toSortedMap(reverseOrder())
             .map { (date, entries) -> CollectionSection(date.toString(), shortDate(date.toString()), entries) }
-        TaskGroup.Project -> sorted.groupBy { it.note.projectId to it.projectName }.entries
+        filters.taskGroup == TaskGroup.Project -> sorted.groupBy { it.note.projectId to it.projectName }.entries
             .sortedBy { it.key.second.orEmpty().lowercase() }
             .map { (project, entries) -> CollectionSection(project.first.orEmpty(), project.second ?: "Personal", entries) }
-        TaskGroup.Status -> sorted.groupBy { it.note.isPinned }.entries.sortedByDescending { it.key }
+        filters.taskGroup == TaskGroup.Status -> sorted.groupBy { it.note.isPinned }.entries.sortedByDescending { it.key }
             .map { (favorite, entries) -> CollectionSection(favorite.toString(), if (favorite) "Favorites" else "Other notes", entries) }
         else -> listOf(CollectionSection("all", null, sorted))
     }
     groups.forEach { section ->
         if (collectionSectionExpanded("note", section, filters, collapseTaskGroupsByDefault)) {
             items(section.entries, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
-                NoteCollectionRow(entry, filters.selection == "Archived", selection, vm) { visit("Note/${entry.note.id}") }
+                NoteCollectionRow(entry, filters.selection == "Archived", selection, vm, visit)
             }
         }
     }
     if (matches.isEmpty()) item {
         val filtered = filters.project.isNotEmpty() || filters.date.isNotEmpty()
-        val showAll = !filtered && filters.selection in setOf("Favorites", "Archived")
+        val showAll = !filtered && filters.selection in setOf("Recents", "Personal", "Favorites", "Archived")
         val message = if (filtered) "No notes match these filters." else when (filters.selection) {
+            "Recents" -> "No recently edited notes."
+            "Personal" -> "No personal notes."
             "Favorites" -> "No favorite notes."
             "Archived" -> "No archived notes."
             else -> "No notes yet."
         }
         val detail = when {
             filtered -> "Clear the filters to see more notes."
+            filters.selection == "Recents" -> "Notes edited in the last 7 days appear here."
+            filters.selection == "Personal" -> "Notes without a project appear here."
             filters.selection == "Favorites" -> "Star a note to find it here."
             filters.selection == "Archived" -> "Notes you archive will appear here."
             else -> "Add a note for an idea, checklist, or something you want to remember."
@@ -132,20 +159,24 @@ private fun Note.collectionTitle() = if (isEncrypted) "Locked note" else title.i
 
 @Composable
 private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection,
-    vm: MainViewModel, open: () -> Unit) {
+    vm: MainViewModel, visit: (String) -> Unit) {
     val note = entry.note
-    val context = if (archived) "Archived" else entry.projectName ?: entry.taskName ?: "Personal"
+    val open = { visit("Note/${note.id}") }
+    val projectId = note.projectId
+    val projectName = entry.projectName
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
-    val timeFormat = LocalUse24HourTime.current
-    CollectionEntryRow(note.id, selection, context, note.collectionTitle(),
+    val editedTime = edited.toLocalTime().formatThreadTime(LocalUse24HourTime.current)
+    val blocks = remember(note.isEncrypted, note.content) {
+        if (note.isEncrypted) emptyList() else parseNoteBody(noteReadingBody(note.content).markdown)
+    }
+    val checklist = blocks.filter { it.kind == NoteBodyKind.CHECKLIST }
+    val preview = if (note.isEncrypted) "Encrypted on this device" else blocks.asSequence()
+        .filter { it.kind !in setOf(NoteBodyKind.DIVIDER, NoteBodyKind.IMAGE) }
+        .map { it.text.trim() }.filter { it.isNotBlank() }.take(2).joinToString(" ")
+    CollectionEntryRow(note.id, selection, null, note.collectionTitle(),
         note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
         fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
         colorHex = note.colorHex.takeUnless { note.isEncrypted },
-        contextContent = if (!archived && note.projectId != null && !entry.projectName.isNullOrBlank()) ({
-            RecordIcon(entry.projectEmoji, ModernIcons.Project, entry.projectColor, size = 18.dp)
-            Caption(context.uppercase())
-        }) else null,
-        dateLabel = "${shortDate(edited.toLocalDate().toString())} · ${edited.toLocalTime().formatThreadTime(timeFormat)}",
         trailing = {
             HapticIconButton(enabled = !archived, onClick = { vm.toggleNotePinned(note.id, !note.isPinned) }) {
                 Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
@@ -153,15 +184,12 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
                     modifier = Modifier.size(16.dp))
             }
         }) {
-        note.typeName?.takeIf { !note.isEncrypted }?.let { type ->
-            Text(type, color = Muted, fontFamily = PrimaryFontFamily,
-                fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        val checklist = remember(note.isEncrypted, note.content) {
-            if (note.isEncrypted) emptyList() else parseNoteBody(noteReadingBody(note.content).markdown)
-                .filter { it.kind == NoteBodyKind.CHECKLIST }
+        if (preview.isNotBlank()) {
+            Text(preview, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         if (checklist.isNotEmpty()) {
+            val checkedCount = checklist.count { it.checked }
             var expanded by rememberSaveable(note.id) { mutableStateOf(false) }
             var saving by remember(note.content) { mutableStateOf(false) }
             var saveFailed by remember(note.content) { mutableStateOf(false) }
@@ -176,8 +204,13 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
-                BodyCaption("${checklist.count { it.checked }} of ${checklist.size} checked")
+                if (checkedCount == checklist.size) {
+                    CompletionTick(Accent, Modifier.size(18.dp))
+                    Text("All $checkedCount checked", color = Accent, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
+                } else {
+                    Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
+                    BodyCaption("$checkedCount/${checklist.size} checked")
+                }
                 if (!selection.active) {
                     Icon(if (showItems) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
                         null, tint = Muted, modifier = Modifier.size(16.dp))
@@ -207,11 +240,20 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
                 if (saveFailed) Text("Could not update the checklist.", color = RailRed)
             }
         }
-        val preview = if (note.isEncrypted) "Encrypted on this device" else if (checklist.isNotEmpty()) "" else
-            note.content.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("> ")?.take(120).orEmpty()
-        if (preview.isNotBlank()) {
-            Text(preview, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (projectId != null && !projectName.isNullOrBlank() && !selection.active) {
+                    TaskRecordLink(projectName, ModernIcons.Project, entry.projectEmoji, entry.projectColor,
+                        "Open project") { visit("Project/$projectId") }
+                } else {
+                    BodyCaption(projectName?.takeIf { it.isNotBlank() } ?: if (projectId.isNullOrBlank()) "Personal" else "Project")
+                }
+            }
+            Caption("${shortDate(edited.toLocalDate().toString())} · $editedTime")
         }
     }
 }
