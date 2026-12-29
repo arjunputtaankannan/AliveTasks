@@ -1,6 +1,5 @@
 package com.example.alivetasks.ui.profile
 
-import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
@@ -34,8 +32,9 @@ import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.reminder.CallAction
 import com.example.alivetasks.reminder.CallAvatar
 import com.example.alivetasks.ui.common.*
-import com.example.alivetasks.ui.habits.RitualCards
-import com.example.alivetasks.ui.home.DayPlan
+import com.example.alivetasks.ui.habits.RitualTrendCard
+import com.example.alivetasks.ui.habits.RitualWeekCard
+import com.example.alivetasks.ui.habits.habitWeekStart
 import com.example.alivetasks.ui.home.popups.QuickAddRow
 import com.example.alivetasks.ui.home.popups.QuickSearchField
 import com.example.alivetasks.ui.home.popups.SolidPlusButton
@@ -49,7 +48,6 @@ import com.example.alivetasks.ui.quotes.AddBookAction
 import com.example.alivetasks.ui.quotes.AddQuoteAction
 import com.example.alivetasks.ui.quotes.DailyQuoteText
 import com.example.alivetasks.ui.quotes.DayQuote
-import com.example.alivetasks.ui.quotes.HomeQuote
 import com.example.alivetasks.ui.quotes.QuoteOptionsRow
 import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
@@ -90,6 +88,7 @@ private fun WelcomePreviewFrame(feature: WelcomeFeature) {
             contentDescription = when (feature) {
                 WelcomeFeature.Reminders -> "Sample incoming reminder call for Send the first draft, with Decline and Answer. Reminders can also appear as an alarm or notification."
                 WelcomeFeature.Glass -> "Sample Home screen with the Glass theme and a mountain wallpaper."
+                WelcomeFeature.Habits -> "Sample Rituals screen with a weekly check-in card and a check-in trend chart."
                 else -> "Sample ${feature.previewTitle} screen"
             }
         }) {
@@ -101,8 +100,19 @@ private fun WelcomePreviewFrame(feature: WelcomeFeature) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
                     LibraryTrigger(onClick = {})
-                    if (feature == WelcomeFeature.Plan || feature == WelcomeFeature.Glass ||
-                        feature == WelcomeFeature.Habits || feature == WelcomeFeature.QuickAdd) {
+                    if (feature == WelcomeFeature.Habits) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.dayHomeGlass(HomeControlRadius, Tile).padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Caption("WEEK 24")
+                                Icon(ModernIcons.ChevronDown, null, Modifier.size(13.dp), tint = Muted)
+                            }
+                            Box(Modifier.dayHomeGlass(HomeControlRadius, Tile).padding(8.dp)) {
+                                Icon(ModernIcons.Archive, null, Modifier.size(16.dp), tint = Ink)
+                            }
+                        }
+                    } else if (feature == WelcomeFeature.Plan || feature == WelcomeFeature.Glass ||
+                        feature == WelcomeFeature.QuickAdd) {
                         Row(Modifier.dayHomeGlass(HomeControlRadius, Tile)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -208,29 +218,26 @@ private fun ReminderPreview() {
 
 @Composable
 private fun HabitsPreview() {
-    val context = LocalContext.current
-    val today = remember { LocalDate.now() }
-    val plan = remember(context, today) {
-        DayPlan(context.getSharedPreferences("welcome_preview", Context.MODE_PRIVATE), today)
+    val today = remember { LocalDate.of(2026, 6, 12) }
+    val week = remember(today) { List(7) { today.habitWeekStart().plusDays(it.toLong()) } }
+    val dates = remember(today) {
+        (1L..42).filter { it % 9 != 0L }.map { today.minusDays(it).toString() }.toSet()
     }
-    val habits = remember(today) {
-        listOf(
-            Habit("preview-reading", "Read for 10 minutes", streak = 4,
-                lastCompletionDate = today.toString(), emoji = "Reading"),
-            Habit("preview-walking", "Take a short walk", streak = 3,
-                lastCompletionDate = today.minusDays(1).toString(), emoji = "Walking")
-        )
-    }
-    DayThreadHeading("Day thread")
-    HomeQuote(DayQuote("welcome-preview", "Make time for one small thing you can do again tomorrow.", ""))
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val compact = maxWidth < 248.dp
-        Column {
-            CompositionLocalProvider(LocalCompactHome provides compact) {
-                RitualCards(habits, today, plan, history = {}, update = {}, toggle = {})
+    val habit = remember { Habit("preview-reading", "Read for 10 minutes", streak = 8, emoji = "Reading") }
+
+    CollectionOverview("Rituals", 1, emptyList(), totalLabel = "RITUAL")
+    BodyCaption("4 of 7 check-ins this week")
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val weekdayFormat = remember { java.time.format.DateTimeFormatter.ofPattern("EEE") }
+        week.forEach { day ->
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Caption(day.format(weekdayFormat))
+                BodyCaption(day.dayOfMonth.toString())
             }
         }
     }
+    RitualWeekCard(habit, week, today, dates, editableDates = true, onOpen = {}, onDayClick = {})
+    RitualTrendCard(dates, today)
 }
 
 @Composable

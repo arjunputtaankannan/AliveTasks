@@ -97,38 +97,11 @@ internal fun LazyListScope.habitHistoryItems(
     itemsIndexed(visible, key = { _, habit -> habit.id }, contentType = { _, _ -> "ritual" }) { index, habit ->
         var pastDate by remember(monday) { mutableStateOf<LocalDate?>(null) }
         val dates = plan.history(habit)
-        val weekChecks = weekKeys.map { it in dates }
-        val checkedColor = focusEnergyColor("Light")
         val openHabit = { openDetail(habit) }
         val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.HabitItem, openHabit) else Modifier
-        RitualDetailCard(verticalPadding = 16.dp, itemSpacing = 8.dp, topPadding = 4.dp) {
-            Row(tutorial.fillMaxWidth().heightIn(min = 42.dp)
-                .clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = openHabit),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HabitGlyph(habit.name, habit.emoji, Accent, size = 21.dp)
-                Text(habit.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
-                RitualStreak(habit.streak, prominent = true)
-                Icon(ModernIcons.ArrowOutward, "Open monthly history", Modifier.size(14.dp), tint = Muted)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                weekDays.forEachIndexed { dayIndex, date ->
-                    val checked = weekChecks[dayIndex]
-                    val isToday = date == today
-                    val editable = date <= today && !archivedView
-                    val shape = RoundedCornerShape(HomeControlRadius)
-                    Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
-                        .background(if (checked) checkedColor.copy(alpha = .16f) else Paper.copy(alpha = .65f))
-                        .then(if (isToday) Modifier.border(1.dp, Accent, shape) else Modifier)
-                        .appHapticClickable(enabled = editable,
-                            onClickLabel = "${habit.name}, $date, ${if (checked) "checked in" else "no check-in"}") {
-                            if (isToday) update(plan.reviseHistory(habit, date))
-                            else pastDate = date
-                        }, contentAlignment = Alignment.Center) {
-                        Text(if (checked) "✓" else if (isToday && editable) "+" else "·",
-                            color = if (checked) checkedColor else Muted, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
-                    }
-                }
-            }
+        RitualWeekCard(habit, weekDays, today, dates, !archivedView, tutorial, openHabit) { date ->
+            if (date == today) update(plan.reviseHistory(habit, date))
+            else pastDate = date
         }
         pastDate?.let { date ->
             RitualCheckInDialog(
@@ -143,6 +116,43 @@ internal fun LazyListScope.habitHistoryItems(
 
     if (!archivedView) {
         item(key = "ritual-activity-heatmap") { RitualActivityHeatmap(visible, today, plan) }
+    }
+}
+
+@Composable
+internal fun RitualWeekCard(
+    habit: Habit, weekDays: List<LocalDate>, today: LocalDate, dates: Set<String>,
+    editableDates: Boolean, tutorial: Modifier = Modifier,
+    onOpen: () -> Unit, onDayClick: (LocalDate) -> Unit
+) {
+    val checkedColor = focusEnergyColor("Light")
+    RitualDetailCard(verticalPadding = 16.dp, itemSpacing = 8.dp, topPadding = 4.dp) {
+        Row(tutorial.fillMaxWidth().heightIn(min = 42.dp)
+            .clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = onOpen),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HabitGlyph(habit.name, habit.emoji, Accent, size = 21.dp)
+            Text(habit.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
+            RitualStreak(habit.streak, prominent = true)
+            Icon(ModernIcons.ArrowOutward, "Open monthly history", Modifier.size(14.dp), tint = Muted)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            weekDays.forEach { date ->
+                val checked = date.toString() in dates
+                val isToday = date == today
+                val editable = date <= today && editableDates
+                val shape = RoundedCornerShape(HomeControlRadius)
+                Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
+                    .background(if (checked) checkedColor.copy(alpha = .16f) else Paper.copy(alpha = .65f))
+                    .then(if (isToday) Modifier.border(1.dp, Accent, shape) else Modifier)
+                    .appHapticClickable(enabled = editable,
+                        onClickLabel = "${habit.name}, $date, ${if (checked) "checked in" else "no check-in"}") {
+                        onDayClick(date)
+                    }, contentAlignment = Alignment.Center) {
+                    Text(if (checked) "✓" else if (isToday && editable) "+" else "·",
+                        color = if (checked) checkedColor else Muted, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
+                }
+            }
+        }
     }
 }
 

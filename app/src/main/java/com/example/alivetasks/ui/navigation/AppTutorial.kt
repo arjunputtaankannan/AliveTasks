@@ -39,7 +39,8 @@ internal enum class TutorialControl {
     QuoteItem, Theme, SecretsSettings
 }
 
-internal val LocalRitualTutorial = compositionLocalOf { false }
+internal class RitualTutorialActions(val label: String, val back: () -> Unit, val done: () -> Unit, val skip: () -> Unit)
+internal val LocalRitualTutorial = compositionLocalOf<RitualTutorialActions?> { null }
 internal val LocalSecretsQuickAddTutorial = compositionLocalOf { false }
 
 private data class TutorialStep(
@@ -71,9 +72,9 @@ private val publicSteps = listOf(
     TutorialStep("note-filters", ThreadDestination.NOTES, TutorialControl.Filters,
         "Find notes on this page", "Use Sort & filter to narrow the list. Save a view to return to the same filters later."),
     TutorialStep("habits", ThreadDestination.HABITS, TutorialControl.HabitWeek,
-        "Jump to a different week", "Swipe across Rituals to move one week at a time. Tap the week label to jump farther. In the picker, a dot marks a week with activity. Tap the archive icon beside it to switch between active and archived rituals."),
+        "Track your week", "Tap the week label to jump to another week, or swipe the list to move one week at a time. Use the archive icon to switch lists. Below your active rituals, tap a heatmap day for its total or swipe for another three months."),
     TutorialStep("habit-history", ThreadDestination.HABITS, TutorialControl.HabitItem,
-        "Open the ritual calendar", "Tap a ritual name to open its monthly history. Swipe sideways on the calendar to change months or on the trend chart to switch between weekly, monthly, and yearly views."),
+        "Open a ritual’s check-in history", "Tap today’s cell on the list for a quick check-in. Earlier days ask you to confirm. Tap the ritual name to open its calendar, check-in trends, and streak summary."),
     TutorialStep("quotes", ThreadDestination.QUOTES, TutorialControl.Views,
         "Find your quote collection", "Open Quotes from Library to browse the collection that supplies the daily quote on Home. Switch between Quotes and Books using the bottom tabs."),
     TutorialStep("quote-edit", ThreadDestination.QUOTES, TutorialControl.QuoteItem,
@@ -243,26 +244,40 @@ internal fun AppTutorialHost(
         (page == ThreadDestination.SECRET_VAULT || steps.any { it.page == page })
     val practicingRitual = practicing &&
         (active?.control == TutorialControl.HabitItem || active?.control == TutorialControl.RitualItem)
+    val sequence = when {
+        replaying -> replaySteps
+        startup -> steps
+        else -> pageSteps.filter { it.page == active?.page }
+    }
+    val index = sequence.indexOfFirst { it.id == activeId }
+    fun advance() {
+        val current = active ?: return
+        val next = sequence.getOrNull(index + 1)
+        if (next == null) finish(skip = false)
+        else {
+            if (next.page != current.page) markSeen(current.page)
+            goTo(next)
+        }
+    }
     CompositionLocalProvider(
         LocalTutorialBounds provides anchors.takeIf { active != null || awaitingPageGuide },
-        LocalRitualTutorial provides practicingRitual,
+        LocalRitualTutorial provides if (practicingRitual && active != null) RitualTutorialActions(
+            label = if (active.control == TutorialControl.HabitItem) "Rituals · 3 of 3" else "Daily rituals",
+            back = { goTo(active) }, done = ::advance, skip = { finish(skip = true) }
+        ) else null,
         LocalSecretsQuickAddTutorial provides (practicing && active == secretsStep && page == ThreadDestination.SECRET_VAULT)
     ) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.matchParentSize().then(if (modal) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
             if (visible && active != null) {
-                val sequence = when {
-                    replaying -> replaySteps
-                    startup -> steps
-                    else -> pageSteps.filter { it.page == active.page }
-                }
-                val index = sequence.indexOf(active)
                 val target = anchors[active.control]
                 val habitControlMissing = active.page == ThreadDestination.HABITS && target == null
+                val opensRitualDetail = active.control == TutorialControl.HabitItem && target?.tryAction != null
                 BackHandler(enabled = modal) { finish(skip = true) }
                 TutorialOverlay(
                     step = active, bounds = target?.bounds,
-                    index = index, total = sequence.size, practicing = practicing, waitingForUnlock = waitingForUnlock,
+                    index = index, total = sequence.size + if (!startup && !replaying && active.page == ThreadDestination.HABITS) 1 else 0,
+                    practicing = practicing, waitingForUnlock = waitingForUnlock,
                     canPractice = !habitControlMissing,
                     practice = {
                         practicing = true
@@ -273,12 +288,10 @@ internal fun AppTutorialHost(
                     },
                     previous = { sequence.getOrNull(index - 1)?.let(::goTo) },
                     next = {
-                        val next = sequence.getOrNull(index + 1)
-                        if (next == null) finish(skip = false)
-                        else {
-                            if (next.page != active.page) markSeen(active.page)
-                            goTo(next)
-                        }
+                        if (opensRitualDetail && !practicing) {
+                            practicing = true
+                            target?.tryAction?.invoke()
+                        } else advance()
                     },
                     skip = { finish(skip = true) }
                 )
@@ -288,10 +301,28 @@ internal fun AppTutorialHost(
 }
 
 @Composable
+internal fun BoxScope.RitualDetailTutorialOverlay(
+    label: String, practicing: Boolean, practice: () -> Unit, returnToGuide: () -> Unit,
+    back: () -> Unit, done: () -> Unit, skip: () -> Unit
+) {
+    val step = TutorialStep(
+        "ritual-detail", ThreadDestination.HABITS, TutorialControl.HabitItem,
+        "Explore ritual history",
+        "Swipe the calendar to change months, or tap a date to check in or undo. Swipe the trend chart to switch periods, or tap a bar to see its total."
+    )
+    TutorialOverlay(
+        step = step, bounds = null, index = 2, total = 3, practicing = practicing,
+        waitingForUnlock = false, canPractice = true, practice = practice, returnToGuide = returnToGuide,
+        previous = back, next = done, skip = skip, caption = label
+    )
+}
+
+@Composable
 private fun BoxScope.TutorialOverlay(
     step: TutorialStep, bounds: Rect?, index: Int, total: Int, practicing: Boolean,
     waitingForUnlock: Boolean, canPractice: Boolean,
-    practice: () -> Unit, returnToGuide: () -> Unit, previous: () -> Unit, next: () -> Unit, skip: () -> Unit
+    practice: () -> Unit, returnToGuide: () -> Unit, previous: () -> Unit, next: () -> Unit, skip: () -> Unit,
+    caption: String? = null
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     var pageHeight by remember { mutableIntStateOf(0) }
@@ -340,18 +371,14 @@ private fun BoxScope.TutorialOverlay(
                 }
             } else if (practicing) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Caption(step.title, Modifier.weight(1f))
-                        HapticTextButton(onClick = returnToGuide) { Text("Back to guide", color = Ink) }
-                        HapticTextButton(onClick = next) { Text(if (index + 1 == total) "Done" else "Next", color = Ink) }
-                    }
+                    TutorialPracticeActions(step.title, if (index + 1 == total) "Done" else "Next", returnToGuide, next)
                     if (step.control == TutorialControl.HomeTask || step.id == SecretsAccessStepId) {
                         BodyCaption(step.instruction, Modifier.padding(bottom = 8.dp))
                     }
                 }
             } else {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Caption(if (total > 1) "${step.page.tutorialLabel} · ${index + 1} OF $total"
+                    Caption(caption ?: if (total > 1) "${step.page.tutorialLabel} · ${index + 1} OF $total"
                         else "${step.page.tutorialLabel} · QUICK TOUR")
                     Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 22.sp)
                     BodyCaption(step.instruction)
@@ -368,5 +395,14 @@ private fun BoxScope.TutorialOverlay(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun TutorialPracticeActions(title: String, completionLabel: String, back: () -> Unit, done: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Caption(title, Modifier.weight(1f))
+        HapticTextButton(onClick = back) { Text("Back to guide", color = Ink) }
+        HapticTextButton(onClick = done) { Text(completionLabel, color = Ink) }
     }
 }

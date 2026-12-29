@@ -415,12 +415,44 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
     var selected by rememberSaveable(habit.id) { mutableStateOf(day.toString()) }
     val date = LocalDate.parse(selected)
     var confirming by rememberSaveable { mutableStateOf(false) }
+    val tutorial = LocalRitualTutorial.current
+    var tryingSwipes by rememberSaveable(habit.id, tutorial?.label) { mutableStateOf(false) }
     fun selectDate(value: LocalDate) {
         selected = value.toString()
     }
     fun adjacentMonth(value: LocalDate, step: Int): LocalDate? {
         if (step > 0 && value.withDayOfMonth(value.lengthOfMonth()) >= today) return null
         return minOf(today, value.plusMonths(step.toLong())).takeIf { it.year in 1..9999 }
+    }
+    val summaryCard: @Composable () -> Unit = {
+        RitualDetailCard(verticalPadding = 12.dp, itemSpacing = 8.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                RitualSummaryMetric("Current streak") {
+                    RitualStreak(habit.streak, showZero = true, prominent = true)
+                }
+                RitualSummaryMetric("Best streak") {
+                    RitualStreak(maxOf(habit.maximumStreak, habit.streak), showZero = true, prominent = true)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                val recent = (0L until 30).count { today.minusDays(it).toString() in dates }
+                RitualSummaryMetric("Last 30 days") {
+                    Text("$recent", color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp)
+                }
+                RitualSummaryMetric("Total check-ins") {
+                    Text(dates.size.toString(), color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp)
+                }
+            }
+            TasksDivider()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                Text("Last check-in", color = Muted,
+                    fontFamily = PrimaryFontFamily, fontSize = 14.sp)
+                Text(dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet",
+                    color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
     Dialog(
         onDismissRequest = dismiss,
@@ -435,170 +467,153 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
             bars.isAppearanceLightNavigationBars = !dark
         }
         ThreadFullscreenOverlay {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
-                .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) {
-                LibraryBack("← BACK", dismiss) {
-                    if (onArchiveToggle != null && habit.archivedAt == null) {
-                        DetailOptionsMenu("Ritual options") { close ->
-                            TaskViewMenuOption("Archive ritual", icon = ModernIcons.Archive) {
-                                close()
-                                onArchiveToggle()
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
+                    .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) {
+                    LibraryBack("← BACK", dismiss) {
+                        if (onArchiveToggle != null && habit.archivedAt == null) {
+                            DetailOptionsMenu("Ritual options") { close ->
+                                TaskViewMenuOption("Archive ritual", icon = ModernIcons.Archive) {
+                                    close()
+                                    onArchiveToggle()
+                                }
                             }
                         }
                     }
-                }
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)
-                        .verticalScroll(rememberScrollState()).padding(top = PageTitleTopPadding),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HabitGlyph(habit.name, habit.emoji, Accent, size = 24.dp)
-                        Box(Modifier.weight(1f)) { DayThreadHeading(habit.name) }
-                    }
-                    RitualTrendCard(dates, today)
-                    if (LocalRitualTutorial.current) {
-                        BodyCaption("Swipe left or right on the calendar to change months.")
-                    }
-                    SwipePages(
-                        date,
-                        neighbor = { step -> adjacentMonth(date, step) },
-                        onPage = ::selectDate,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { pageDate, activePage ->
-                        val pageStart = pageDate.withDayOfMonth(1)
-                        val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
-                        RitualDetailCard(topPadding = 4.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val previous = adjacentMonth(pageDate, -1)
-                                val next = adjacentMonth(pageDate, 1)
-                                HapticIconButton(modifier = Modifier.size(width = 48.dp, height = 36.dp),
-                                    enabled = activePage && previous != null, onClick = { previous?.let(::selectDate) }) {
-                                    Icon(ModernIcons.ChevronLeft, "Previous month", Modifier.size(16.dp))
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)
+                            .verticalScroll(rememberScrollState()).padding(top = PageTitleTopPadding),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HabitGlyph(habit.name, habit.emoji, Accent, size = 24.dp)
+                            Box(Modifier.weight(1f)) { DayThreadHeading(habit.name) }
+                        }
+                        RitualTrendCard(dates, today)
+                        SwipePages(
+                            date,
+                            neighbor = { step -> adjacentMonth(date, step) },
+                            onPage = ::selectDate,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { pageDate, activePage ->
+                            val pageStart = pageDate.withDayOfMonth(1)
+                            val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
+                            RitualDetailCard(topPadding = 4.dp) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val previous = adjacentMonth(pageDate, -1)
+                                    val next = adjacentMonth(pageDate, 1)
+                                    HapticIconButton(modifier = Modifier.size(width = 48.dp, height = 36.dp),
+                                        enabled = activePage && previous != null, onClick = { previous?.let(::selectDate) }) {
+                                        Icon(ModernIcons.ChevronLeft, "Previous month", Modifier.size(16.dp))
+                                    }
+                                    Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
+                                        Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    HapticIconButton(modifier = Modifier.size(width = 48.dp, height = 36.dp),
+                                        enabled = activePage && next != null, onClick = { next?.let(::selectDate) }) {
+                                        Icon(ModernIcons.ChevronRight, "Next month", Modifier.size(16.dp))
+                                    }
                                 }
-                                Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
-                                    Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                HapticIconButton(modifier = Modifier.size(width = 48.dp, height = 36.dp),
-                                    enabled = activePage && next != null, onClick = { next?.let(::selectDate) }) {
-                                    Icon(ModernIcons.ChevronRight, "Next month", Modifier.size(16.dp))
+                                val pageChecked = pageDate.toString() in dates
+                                RitualSelectionSummary(pageDate.format(format),
+                                    if (pageChecked) "Checked in" else "No check-in", pageChecked)
+                                val gridStart = pageStart.habitWeekStart()
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    repeat(7) { index ->
+                                        val weekday = gridStart.plusDays(index.toLong()).format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
+                                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Caption(weekday) }
+                                    }
                                 }
-                            }
-                            val pageChecked = pageDate.toString() in dates
-                            RitualSelectionSummary(pageDate.format(format),
-                                if (pageChecked) "Checked in" else "No check-in", pageChecked)
-                            val gridStart = pageStart.habitWeekStart()
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                repeat(7) { index ->
-                                    val weekday = gridStart.plusDays(index.toLong()).format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
-                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Caption(weekday) }
-                                }
-                            }
-                            val checkedColor = focusEnergyColor("Light")
-                            val weekCount = ((pageEnd.toEpochDay() - gridStart.toEpochDay()) / 7).toInt() + 1
-                            Column(Modifier.height(231.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                repeat(weekCount) { week ->
-                                    val cells = List(7) { gridStart.plusWeeks(week.toLong()).plusDays(it.toLong()) }
-                                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        cells.forEach { cell ->
-                                            if (cell < pageStart || cell > pageEnd) {
-                                                Spacer(Modifier.weight(1f).fillMaxHeight())
-                                                return@forEach
-                                            }
-                                            val selectedDay = cell == pageDate
-                                            val isToday = cell == today
-                                            val completed = cell.toString() in dates
-                                            val shape = RoundedCornerShape(8.dp)
-                                            val face = when {
-                                                selectedDay -> ActionFill
-                                                completed -> checkedColor.copy(alpha = .16f)
-                                                else -> Tile
-                                            }
-                                            val dateTint = when {
-                                                selectedDay -> ActionLabel
-                                                isToday -> Accent
-                                                cell > today -> Muted
-                                                else -> Ink
-                                            }
-                                            val dayLabel = buildString {
-                                                append(cell.format(format))
-                                                if (isToday) append(", today")
-                                                if (completed) append(", checked in")
-                                            }
-                                            Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(face)
-                                                .then(if (isToday && !selectedDay) Modifier.border(1.dp, Accent, shape) else Modifier)
-                                                .semantics { this.selected = selectedDay; contentDescription = dayLabel }
-                                                .appHapticClickable(enabled = activePage && cell <= today,
-                                                    onClickLabel = when {
-                                                        habit.archivedAt != null -> "Select date"
-                                                        completed -> "Undo check-in"
-                                                        else -> "Check in"
-                                                    }) {
-                                                    selectDate(cell)
-                                                    if (habit.archivedAt == null) confirming = true
-                                                },
-                                                verticalArrangement = Arrangement.Center,
-                                                horizontalAlignment = Alignment.CenterHorizontally) {
-                                                Box(
-                                                    Modifier.size(22.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(cell.dayOfMonth.toString(), color = dateTint, fontSize = 14.sp,
-                                                        fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal)
+                                val checkedColor = focusEnergyColor("Light")
+                                val weekCount = ((pageEnd.toEpochDay() - gridStart.toEpochDay()) / 7).toInt() + 1
+                                Column(Modifier.height(231.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    repeat(weekCount) { week ->
+                                        val cells = List(7) { gridStart.plusWeeks(week.toLong()).plusDays(it.toLong()) }
+                                        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            cells.forEach { cell ->
+                                                if (cell < pageStart || cell > pageEnd) {
+                                                    Spacer(Modifier.weight(1f).fillMaxHeight())
+                                                    return@forEach
                                                 }
-                                                Text(if (completed) "✓" else "·",
-                                                    color = if (selectedDay) ActionLabel else if (completed) checkedColor else Muted,
-                                                    fontSize = 10.sp, lineHeight = 12.sp)
+                                                val selectedDay = cell == pageDate
+                                                val isToday = cell == today
+                                                val completed = cell.toString() in dates
+                                                val shape = RoundedCornerShape(8.dp)
+                                                val face = when {
+                                                    selectedDay -> ActionFill
+                                                    completed -> checkedColor.copy(alpha = .16f)
+                                                    else -> Tile
+                                                }
+                                                val dateTint = when {
+                                                    selectedDay -> ActionLabel
+                                                    isToday -> Accent
+                                                    cell > today -> Muted
+                                                    else -> Ink
+                                                }
+                                                val dayLabel = buildString {
+                                                    append(cell.format(format))
+                                                    if (isToday) append(", today")
+                                                    if (completed) append(", checked in")
+                                                }
+                                                Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(face)
+                                                    .then(if (isToday && !selectedDay) Modifier.border(1.dp, Accent, shape) else Modifier)
+                                                    .semantics { this.selected = selectedDay; contentDescription = dayLabel }
+                                                    .appHapticClickable(enabled = activePage && cell <= today,
+                                                        onClickLabel = when {
+                                                            habit.archivedAt != null -> "Select date"
+                                                            completed -> "Undo check-in"
+                                                            else -> "Check in"
+                                                        }) {
+                                                        selectDate(cell)
+                                                        if (habit.archivedAt == null) confirming = true
+                                                    },
+                                                    verticalArrangement = Arrangement.Center,
+                                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                                    Box(
+                                                        Modifier.size(22.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(cell.dayOfMonth.toString(), color = dateTint, fontSize = 14.sp,
+                                                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal)
+                                                    }
+                                                    Text(if (completed) "✓" else "·",
+                                                        color = if (selectedDay) ActionLabel else if (completed) checkedColor else Muted,
+                                                        fontSize = 10.sp, lineHeight = 12.sp)
+                                                }
                                             }
                                         }
                                     }
                                 }
-                            }
-                            val monthCheckIns = dates.count { it.startsWith(pageStart.toString().take(7)) }
-                            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                BodyCaption(if (monthCheckIns == 1) "1 check-in this month" else "$monthCheckIns check-ins this month",
-                                    Modifier.weight(1f))
-                                if (today !in pageStart..pageEnd) {
-                                    TaskActionLink("This month", dense = true) {
-                                        if (activePage) selectDate(today)
+                                val monthCheckIns = dates.count { it.startsWith(pageStart.toString().take(7)) }
+                                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    BodyCaption(if (monthCheckIns == 1) "1 check-in this month" else "$monthCheckIns check-ins this month",
+                                        Modifier.weight(1f))
+                                    if (today !in pageStart..pageEnd) {
+                                        TaskActionLink("This month", dense = true) {
+                                            if (activePage) selectDate(today)
+                                        }
                                     }
                                 }
                             }
                         }
+                        summaryCard()
                     }
-                    RitualDetailCard(verticalPadding = 12.dp, itemSpacing = 8.dp) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            RitualSummaryMetric("Current streak") {
-                                RitualStreak(habit.streak, showZero = true, prominent = true)
-                            }
-                            RitualSummaryMetric("Best streak") {
-                                RitualStreak(maxOf(habit.maximumStreak, habit.streak), showZero = true, prominent = true)
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            val recent = (0L until 30).count { today.minusDays(it).toString() in dates }
-                            RitualSummaryMetric("Last 30 days") {
-                                Text("$recent", color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp)
-                            }
-                            RitualSummaryMetric("Total check-ins") {
-                                Text(dates.size.toString(), color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp)
-                            }
-                        }
-                        TasksDivider()
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                            Text("Last check-in", color = Muted,
-                                fontFamily = PrimaryFontFamily, fontSize = 14.sp)
-                            Text(dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet",
-                                color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold)
-                        }
+                    if (habit.archivedAt != null && onArchiveToggle != null) {
+                        FActionButton("Restore ritual", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                            icon = ModernIcons.Restore, action = onArchiveToggle)
                     }
                 }
-                if (habit.archivedAt != null && onArchiveToggle != null) {
-                    FActionButton("Restore ritual", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
-                        icon = ModernIcons.Restore, action = onArchiveToggle)
+                if (tutorial != null) {
+                    RitualDetailTutorialOverlay(
+                        label = tutorial.label,
+                        practicing = tryingSwipes,
+                        practice = { tryingSwipes = true },
+                        returnToGuide = { tryingSwipes = false },
+                        back = { dismiss(); tutorial.back() },
+                        done = { dismiss(); tutorial.done() },
+                        skip = { dismiss(); tutorial.skip() }
+                    )
                 }
             }
         }
