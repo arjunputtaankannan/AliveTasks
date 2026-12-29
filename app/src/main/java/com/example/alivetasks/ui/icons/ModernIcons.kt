@@ -46,7 +46,13 @@ object ModernIcons {
         "M5 7 H19 Q21 7 21 9 V16 Q21 18 19 18 H5 Q3 18 3 16 V9 Q3 7 5 7 Z M7 11 H7.1 M12 11 H12.1 M17 11 H17.1 M8 15 H16") }
     val LogOut by lazy { controlIcon("LogOut",
         "M13 4 H6 Q4 4 4 6 V18 Q4 20 6 20 H13 M10 12 H22 M18 8 L22 12 L18 16") }
-    val Milestone by lazy { controlIcon("Milestone", "M12 3 L20 12 L12 21 L4 12 Z M9 12 L11 14 L15 10") }
+    val MilestoneFlag by lazy { controlIcon("MilestoneFlag",
+        "M5 21 V4 M5 5 Q8 3 12 5 Q16 7 19 5 V14 Q16 16 12 14 Q8 12 5 14") }
+    val NoteTemplate by lazy { controlIcon("NoteTemplate",
+        "M8 3 H17 Q21 3 21 7 V17 M5 7 H14 Q17 7 17 10 V18 Q17 21 14 21 H5 Q3 21 3 19 V9 Q3 7 5 7 Z M7 12 H13 M7 16 H11") }
+    val NoteTemplateFilled by lazy { controlIcon("NoteTemplateFilled",
+        outline = "M8 3 H17 Q21 3 21 7 V17",
+        silhouette = "M5 7 H14 Q17 7 17 10 V18 Q17 21 14 21 H5 Q3 21 3 19 V9 Q3 7 5 7 Z M6 11 H14 V13 H6 Z M6 15 H12 V17 H6 Z") }
     val ProjectTemplate by lazy { controlIcon("ProjectTemplate",
         "M4 7 Q4 5 6 5 H10 L12 7 H18 Q20 7 20 9 V17 Q20 19 18 19 H6 Q4 19 4 17 Z M12 11 H16 M12 15 H16 M8 11 H8.1 M8 15 H8.1") }
     val Description by lazy {

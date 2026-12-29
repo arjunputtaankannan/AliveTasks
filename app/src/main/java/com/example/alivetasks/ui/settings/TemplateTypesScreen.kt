@@ -32,7 +32,7 @@ internal enum class TemplatePage(val title: String, val itemLabel: String) {
     PROJECT("Project templates", "Project template"),
     NOTE("Note templates", "Note template");
 
-    val icon get() = if (this == PROJECT) ModernIcons.ProjectTemplate else ModernIcons.RoundedNote
+    val icon get() = if (this == PROJECT) ModernIcons.ProjectTemplate else ModernIcons.NoteTemplate
     val addLabel get() = "Add ${itemLabel.lowercase()}"
 }
 
@@ -58,7 +58,7 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
             FloatingViewTab(TemplatePage.PROJECT.name, TemplatePage.PROJECT.title,
                 ModernIcons.ProjectTemplate, ModernIcons.FolderFilled),
             FloatingViewTab(TemplatePage.NOTE.name, TemplatePage.NOTE.title,
-                ModernIcons.RoundedNote, ModernIcons.NoteFilled)
+                ModernIcons.NoteTemplate, ModernIcons.NoteTemplateFilled)
         )
     }
     val projectRows = remember(projectTypes) {

@@ -320,7 +320,7 @@ internal fun NoteDraftScreen(
         val noteTypes = remember(context) { loadNoteTypes(context) }
         var typeMenu by remember { mutableStateOf(false) }
         if (noteTypes.isNotEmpty() || editor.typeName != null) Box {
-            QuickAddValue(editor.typeName ?: "Note template", ModernIcons.ProjectTemplate, !saving,
+            QuickAddValue(editor.typeName ?: "Note template", ModernIcons.NoteTemplate, !saving,
                 colorHex = editor.colorHex) { typeMenu = true }
             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }, preferAbove = false) {
                 Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
@@ -332,7 +332,7 @@ internal fun NoteDraftScreen(
                     noteTypes.forEach { type ->
                         HapticDropdownMenuItem(text = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RecordIconTile(null, ModernIcons.RoundedNote, type.colorHex, size = 24.dp)
+                                RecordIconTile(null, ModernIcons.NoteTemplate, type.colorHex, size = 24.dp)
                                 Text(type.name)
                             }
                         }) {

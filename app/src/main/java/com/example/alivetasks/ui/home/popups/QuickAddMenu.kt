@@ -322,7 +322,8 @@ private fun BoxScope.QuickSearchResults(
                 "Task" -> ModernIcons.RoundedTasks
                 "Project" -> ModernIcons.RoundedFolder
                 "Project template" -> ModernIcons.ProjectTemplate
-                "Note", "Note template" -> ModernIcons.RoundedNote
+                "Note" -> ModernIcons.RoundedNote
+                "Note template" -> ModernIcons.NoteTemplate
                 "Quote" -> ModernIcons.RoundedQuote
                 "Book" -> ModernIcons.RoundedBook
                 "Pair", "Vault" -> ModernIcons.RoundedPair

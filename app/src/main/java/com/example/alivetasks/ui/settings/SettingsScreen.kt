@@ -240,7 +240,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         item(key = "Templates") {
             SettingsSection("Templates") {
                 SettingsLink("Project templates", ModernIcons.ProjectTemplate, "Reuse milestones and a default color.") { templatePage = TemplatePage.PROJECT }
-                SettingsLink("Note templates", ModernIcons.RoundedNote, "Set up note categories, colors, and starter details.") { templatePage = TemplatePage.NOTE }
+                SettingsLink("Note templates", ModernIcons.NoteTemplate, "Set up note categories, colors, and starter details.") { templatePage = TemplatePage.NOTE }
             }
         }
         item(key = "Guided tour") {
