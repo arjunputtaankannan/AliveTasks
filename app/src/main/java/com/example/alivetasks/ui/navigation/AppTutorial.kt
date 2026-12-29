@@ -103,6 +103,8 @@ private val ThreadDestination.tutorialLabel: String
 
 private data class TutorialTarget(val owner: Any, val bounds: Rect, val tryAction: (() -> Unit)?)
 private val LocalTutorialBounds = compositionLocalOf<MutableMap<TutorialControl, TutorialTarget>?> { null }
+internal val tutorialInProgress: Boolean
+    @Composable get() = LocalTutorialBounds.current != null
 
 @Composable
 internal fun Modifier.tutorialAnchor(control: TutorialControl, tryAction: (() -> Unit)? = null): Modifier {

@@ -648,6 +648,17 @@ internal fun AppHost(
                 !navigationExpanded && !collectionSelection.active && creationTray == null && quoteCreationAction == null &&
                 !quickCapture && !addingHabit && !shortcutQuickAdd && route.argument == null
         ) {
+        DailyBackupReminder(
+            eligible = destination == ThreadDestination.HOME && ordinaryTutorialLaunch &&
+                externalAction == null && incomingShare == null && !tutorialInProgress &&
+                showNavigationMenu && !navigationExpanded && quoteCreationAction == null &&
+                habitAwaitingHistoryConfirmation == null && drag.active == null,
+            openBackupSettings = {
+                val settings = ThreadDestination.SETTINGS
+                visit(settings.routeName)
+                visit(ThreadRoute.of(settings, BackupSettingsArgument).encoded)
+            }
+        )
         if (destination == ThreadDestination.LIBRARY) {
             state.SaveableStateProvider(screen) {
                 LibraryScreen(
@@ -955,7 +966,9 @@ internal fun AppHost(
                     else -> viewTabs.getOrNull(page.toInt())?.let { selectView(it.id) }
                 }
             }
-            if (destination == ThreadDestination.SETTINGS) {
+            if (destination == ThreadDestination.SETTINGS && id == BackupSettingsArgument) {
+                BackupSettingsPage(mainViewModel, onBack = back)
+            } else if (destination == ThreadDestination.SETTINGS) {
                 AppSettingsScreen(
                     mainViewModel, toggleLibrary,
                     Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
