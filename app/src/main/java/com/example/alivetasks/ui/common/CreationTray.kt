@@ -204,7 +204,7 @@ internal fun ProjectCaptureSheet(
                         selectedType?.let { type ->
                             QuickAddValue(type.name, ModernIcons.ProjectTemplate, !saving,
                                 colorHex = type.colorHex,
-                                removeLabel = "Clear project type", remove = { typeIndex = null }) {
+                                removeLabel = "Clear project template", remove = { typeIndex = null }) {
                                 typeMenu = true
                             }
                         }
@@ -248,7 +248,7 @@ internal fun ProjectCaptureSheet(
                         }
                         if (original == null) Box {
                             HapticIconButton(enabled = !saving, onClick = { typeMenu = true }) {
-                                CaptureToolbarIcon(ModernIcons.ProjectTemplate, "Project type", typeIndex != null)
+                                CaptureToolbarIcon(ModernIcons.ProjectTemplate, "Project template", typeIndex != null)
                             }
                             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }) {
                                 types.forEachIndexed { index, type ->

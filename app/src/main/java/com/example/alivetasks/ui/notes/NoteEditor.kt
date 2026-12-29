@@ -11,28 +11,18 @@ import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.settings.loadNoteTypes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.input.key.*
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -44,15 +34,6 @@ import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.text.ChecklistPrefix
-import com.example.alivetasks.ui.text.NoteEditorColors
-import com.example.alivetasks.ui.text.SlashAction
-import com.example.alivetasks.ui.text.applySlashAction
-import com.example.alivetasks.ui.text.moveTrailingSpaceOutsideInlineFormat
-import com.example.alivetasks.ui.text.noteMarkdownVisualTransformation
-import com.example.alivetasks.ui.text.noteWebLink
-import com.example.alivetasks.ui.text.slashQueryOf
-import com.example.alivetasks.ui.text.toggleDelimitedStyle
-import com.example.alivetasks.ui.text.toggleWrap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -68,6 +49,8 @@ internal class NoteDraftMemory {
 }
 
 internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?, initialTaskId: String? = null) {
+    private val isNew = original == null
+    private var insertedStarterDetails: String? = null
     private val initialTitle = original?.title.orEmpty()
     private val initialEmoji = original?.emoji
     private val initialColor = original?.colorHex
@@ -84,6 +67,16 @@ internal class NoteEditorDraft(original: Note?, initialBody: String, initialProj
     var taskIds by mutableStateOf(initialTasks)
     val dirty: Boolean get() = titleField.text.toString() != initialTitle || emoji != initialEmoji || body.text != initialText ||
         colorHex != initialColor || typeName != initialType || projectId != initialProject || taskIds != initialTasks
+
+    fun applyStarterDetails(details: String) {
+        if (!isNew) return
+        val previousStarter = insertedStarterDetails
+        insertedStarterDetails = null
+        if (body.text.isBlank() || body.text == previousStarter) {
+            if (details.isNotBlank() || previousStarter != null) body = TextFieldValue(details)
+            insertedStarterDetails = details.takeIf { it.isNotBlank() }
+        }
+    }
 }
 
 private enum class VaultAction { Open, Lock, RemoveLock }
@@ -212,13 +205,6 @@ private fun VaultPinField(label: String, value: String, enabled: Boolean, change
     )
 }
 
-@Composable
-private fun NoteFormatAction(icon: ImageVector, label: String, enabled: Boolean, action: () -> Unit) {
-    HapticIconButton(enabled = enabled, onClick = action) {
-        Icon(icon, label, tint = Ink, modifier = Modifier.size(22.dp))
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NoteDraftScreen(
@@ -246,15 +232,7 @@ internal fun NoteDraftScreen(
     val draft = remember(original?.id) { original ?: Note(title = "", content = "") }
     val context = LocalContext.current
     val feedback = LocalThreadFeedback.current
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val grant = runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            if (grant.isSuccess) body = replaceNoteSelection(body, "\n![Image]($uri)\n")
-            else error = "Android didn’t grant lasting access to this image. Choose it again from a different folder or app."
-        }
-    }
+    val pickImage = rememberNoteImagePicker({ body = replaceNoteSelection(body, it) }, { error = it })
     val dirty = editor.dirty
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val leave: () -> Unit = {
@@ -273,102 +251,12 @@ internal fun NoteDraftScreen(
     val openTaskPicker = { keyboard?.hide(); picker = "Tasks" }
     val openProjectPicker = { keyboard?.hide(); picker = "Project" }
 
-    val formatTools: @Composable () -> Unit = {
-        CommandStrip {
-            NoteFormatAction(Icons.Outlined.FormatBold, "Bold", !saving) { body = toggleWrap(body, "**", "bold") }
-            NoteFormatAction(Icons.Outlined.FormatItalic, "Italic", !saving) { body = toggleWrap(body, "*", "italic") }
-            NoteFormatAction(Icons.Outlined.FormatUnderlined, "Underline", !saving) { body = toggleDelimitedStyle(body, "<u>", "</u>", "underline") }
-            NoteFormatAction(Icons.Outlined.StrikethroughS, "Strike", !saving) { body = toggleDelimitedStyle(body, "~~", "~~", "strikethrough") }
-            NoteFormatAction(Icons.Outlined.Title, "Heading", !saving) { body = toggleNotePrefix(body, "# ") }
-            NoteFormatAction(Icons.AutoMirrored.Outlined.FormatListBulleted, "Bullet", !saving) { body = toggleNotePrefix(body, "- ") }
-            NoteFormatAction(Icons.Outlined.FormatListNumbered, "Numbered", !saving) { body = toggleNotePrefix(body, "1. ") }
-            NoteFormatAction(ModernIcons.RoundedTasks, "Checklist", !saving) { body = toggleNotePrefix(body, "- [ ] ") }
-            NoteFormatAction(Icons.Outlined.FormatQuote, "Quote", !saving) { body = toggleNotePrefix(body, "> ") }
-            NoteFormatAction(Icons.Outlined.Code, "Code", !saving) { body = toggleDelimitedStyle(body, "`", "`", "code") }
-            NoteFormatAction(Icons.Outlined.HorizontalRule, "Divider", !saving) { body = replaceNoteSelection(body, "\n\n---\n\n") }
-            NoteFormatAction(Icons.Outlined.Link, "Link", !saving) { showLink = true }
-            if (!draft.isEncrypted) NoteFormatAction(Icons.Outlined.Image, "Image", !saving) { imagePicker.launch(arrayOf("image/*")) }
-        }
-    }
-
     val linkedItems: @Composable () -> Unit = {
         CaptureLinkedItems(
             CaptureLinkedGroup(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId), openProjectPicker),
             CaptureLinkedGroup(CaptureLink.TASK, taskChoices, taskIds, openTaskPicker),
             enabled = !saving
         )
-    }
-    val editorContent: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (preview) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    NoteBlocks(body.text)
-                }
-            } else {
-                val colors = NoteEditorColors(Accent, Muted, Tile)
-                val formatting = remember(colors) { noteMarkdownVisualTransformation(24, colors) }
-                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-                val updateText: (TextFieldValue) -> Unit = {
-                    body = continueNoteList(body, moveTrailingSpaceOutsideInlineFormat(body, it))
-                }
-                Box(Modifier.fillMaxWidth().weight(1f, fill = false).protectTextDrag()) {
-                    androidx.compose.foundation.text.BasicTextField(body, updateText,
-                        Modifier.fillMaxWidth().onFocusChanged { bodyFocused = it.isFocused }
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown || !body.selection.collapsed ||
-                                    event.isShiftPressed || event.isAltPressed || event.isCtrlPressed ||
-                                    event.isMetaPressed || saving) return@onPreviewKeyEvent false
-                                val down = event.key == Key.DirectionDown
-                                if (!down && event.key != Key.DirectionUp) return@onPreviewKeyEvent false
-                                val lines = layout ?: return@onPreviewKeyEvent false
-                                val visible = formatting.filter(body.annotatedString)
-                                if (lines.layoutInput.text.text != visible.text.text) return@onPreviewKeyEvent false
-                                // Arrow keys move through displayed lines, not hidden URLs and markup.
-                                val caret = visible.offsetMapping.originalToTransformed(body.selection.start)
-                                val target = lines.getLineForOffset(caret) + if (down) 1 else -1
-                                val next = when {
-                                    target < 0 -> 0
-                                    target >= lines.lineCount -> visible.text.length
-                                    else -> lines.getOffsetForPosition(Offset(lines.getCursorRect(caret).left,
-                                        (lines.getLineTop(target) + lines.getLineBottom(target)) / 2f))
-                                }
-                                body = body.copy(selection = TextRange(visible.offsetMapping.transformedToOriginal(next)),
-                                    composition = null)
-                                true
-                            },
-                        onTextLayout = { layout = it },
-                        enabled = !saving, minLines = 3, visualTransformation = formatting,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = PrimaryFontFamily,
-                            fontSize = 15.sp, lineHeight = 22.sp),
-                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
-                        decorationBox = { input ->
-                            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 8.dp)) {
-                                if (body.text.isEmpty()) BodyCaption("Add details")
-                                input()
-                            }
-                        })
-                }
-                slashQueryOf(body)?.let { query ->
-                    val options = SlashAction.entries.filter {
-                        (it != SlashAction.IMAGE || !draft.isEncrypted) &&
-                            it.name.replace('_', ' ').contains(query, ignoreCase = true)
-                    }
-                    if (options.isNotEmpty()) CommandStrip {
-                        options.forEach { action ->
-                            Command(action.name.lowercase().replace('_', ' ').replaceFirstChar(Char::uppercaseChar)) {
-                                body = applySlashAction(body, action)
-                                when (action) {
-                                    SlashAction.LINK -> showLink = true
-                                    SlashAction.IMAGE -> imagePicker.launch(arrayOf("image/*"))
-                                    else -> Unit
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            error?.let { Text(it, color = RailRed) }
-        }
     }
     val saveNote: () -> Unit = {
         saving = true
@@ -432,11 +320,12 @@ internal fun NoteDraftScreen(
         val noteTypes = remember(context) { loadNoteTypes(context) }
         var typeMenu by remember { mutableStateOf(false) }
         if (noteTypes.isNotEmpty() || editor.typeName != null) Box {
-            QuickAddValue(editor.typeName ?: "Note type", ModernIcons.ProjectTemplate, !saving,
+            QuickAddValue(editor.typeName ?: "Note template", ModernIcons.ProjectTemplate, !saving,
                 colorHex = editor.colorHex) { typeMenu = true }
             if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }, preferAbove = false) {
                 Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
                     HapticDropdownMenuItem(text = { Text("No type") }) {
+                        editor.applyStarterDetails("")
                         editor.typeName = null
                         typeMenu = false
                     }
@@ -448,6 +337,7 @@ internal fun NoteDraftScreen(
                             }
                         }) {
                             if (editor.typeName != type.name) {
+                                editor.applyStarterDetails(type.starterDetails)
                                 editor.typeName = type.name
                                 editor.colorHex = type.colorHex
                             }
@@ -460,7 +350,9 @@ internal fun NoteDraftScreen(
         if (showRequired && title.isBlank() && body.text.isBlank()) {
             Text("Enter a title or write some note text.", color = RailRed)
         }
-        editorContent(Modifier.weight(1f, fill = false))
+        NoteBodyEditor(body, { body = it }, preview, enabled = !saving,
+            insertLink = { showLink = true }, insertImage = pickImage.takeUnless { draft.isEncrypted },
+            modifier = Modifier.weight(1f, fill = false), onFocusChange = { bodyFocused = it }, error = error)
         linkedItems()
         HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -481,7 +373,8 @@ internal fun NoteDraftScreen(
         }
         if (!preview && bodyFocused) {
             HorizontalDivider(color = FBorder)
-            formatTools()
+            NoteFormattingToolbar(body, { body = it }, !saving, insertLink = { showLink = true },
+                insertImage = pickImage.takeUnless { draft.isEncrypted })
         }
     }
 
@@ -521,20 +414,10 @@ internal fun NoteDraftScreen(
         }
     }
     if (showLink) {
-        var url by remember { mutableStateOf("") }
-        ThreadAlertDialog(
-            onDismissRequest = { showLink = false }, containerColor = Paper, title = { Text("Insert link") },
-            text = { OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true) },
-            confirmButton = {
-                val address = noteWebLink(url)
-                TextButton(enabled = address != null, onClick = {
-                    val label = body.text.substring(body.selection.min, body.selection.max).ifBlank { url.trim() }
-                    if (address != null) body = replaceNoteSelection(body, "[${label.replace("]", "")}]($address)")
-                    showLink = false
-                }) { Text("Insert") }
-            },
-            dismissButton = { TextButton(onClick = { showLink = false }) { Text("Cancel") } }
-        )
+        NoteInsertLinkDialog(body, dismiss = { showLink = false }) {
+            body = it
+            showLink = false
+        }
     }
 }
 
@@ -590,7 +473,7 @@ internal fun continueNoteList(previous: TextFieldValue, next: TextFieldValue): T
     return TextFieldValue(next.text.replaceRange(insert, insert, prefix), TextRange(insert + prefix.length))
 }
 
-private fun replaceNoteSelection(value: TextFieldValue, replacement: String): TextFieldValue {
+internal fun replaceNoteSelection(value: TextFieldValue, replacement: String): TextFieldValue {
     val start = value.selection.min
     return TextFieldValue(value.text.replaceRange(start, value.selection.max, replacement), TextRange(start + replacement.length))
 }

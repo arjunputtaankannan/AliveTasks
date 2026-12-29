@@ -212,7 +212,7 @@ private fun TaskDetailScreen(
             }
             TasksDivider()
             DetailProperty("Estimate", estimated?.let { "$it min" } ?: if (canEstimate) "Set estimate" else "No estimate",
-                enabled = canEstimate, leadingIcon = ModernIcons.Clock, metadata = estimated != null) { editingEstimate = true }
+                enabled = canEstimate, leadingIcon = ModernIcons.Clock) { editingEstimate = true }
             if (canSchedule || task.projectId != null) {
                 TasksDivider()
                 DetailProperty("Project", item.projectName ?: if (task.projectId != null) "Linked project" else "Assign project",
@@ -248,7 +248,7 @@ private fun TaskDetailScreen(
             val recorded = timer.recordedMillis(task.id)
             val sessions = timer.history(task.id)
             DetailProperty("Actual focus", recorded.takeIf { it > 0 }?.let(::focusDurationLabel) ?: "No sessions recorded",
-                enabled = false, leadingIcon = ModernIcons.FocusTarget, metadata = recorded > 0) {}
+                enabled = false, leadingIcon = ModernIcons.FocusTarget) {}
             if (sessions.isNotEmpty()) {
                 var showSessions by rememberSaveable(task.id) { mutableStateOf(false) }
                 TasksDivider()
@@ -267,7 +267,7 @@ private fun TaskDetailScreen(
             }
             facts.forEach { (label, value, icon) ->
                 TasksDivider()
-                DetailProperty(label, value, enabled = false, leadingIcon = icon, metadata = true) {}
+                DetailProperty(label, value, enabled = false, leadingIcon = icon) {}
             }
         }
     }
@@ -415,8 +415,7 @@ private fun TaskScheduleRow(
                 task.recurrenceRule ?: RecurrenceHelper.NONE)
         }
         Box {
-            DetailProperty("Schedule", label, enabled, leadingIcon = ModernIcons.RoundedCalendar,
-                metadata = date.isNotBlank() || range != null) { menuOpen = true }
+            DetailProperty("Schedule", label, enabled, leadingIcon = ModernIcons.RoundedCalendar) { menuOpen = true }
             Box(Modifier.align(Alignment.CenterEnd).size(1.dp)) {
                 ThreadDropdownMenu(menuOpen, { menuOpen = false }) {
                     TaskViewMenuOption("Today", icon = ModernIcons.RoundedCalendar) { menuOpen = false; moveTo(today) }

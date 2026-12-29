@@ -1,6 +1,5 @@
 package com.example.alivetasks.ui.settings
 import android.graphics.Bitmap
-import com.example.alivetasks.ui.projects.ProjectTypesPage
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.alivetasks.ui.navigation.*
 
@@ -53,20 +52,15 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
     profile: LocalProfile, profilePhoto: Bitmap?, editProfile: () -> Unit,
     replayTutorial: () -> Unit) {
     val settingsScroll = rememberLazyListState()
-    var showProjectTypes by rememberSaveable { mutableStateOf(false) }
-    var showNoteTypes by rememberSaveable { mutableStateOf(false) }
+    var templatePage by rememberSaveable { mutableStateOf<TemplatePage?>(null) }
     var showPriorityColors by rememberSaveable { mutableStateOf(false) }
     var showBackup by rememberSaveable { mutableStateOf(false) }
     if (showBackup) {
         BackupSettingsPage(vm, onBack = { showBackup = false })
         return
     }
-    if (showProjectTypes) {
-        ProjectTypesPage(onBack = { showProjectTypes = false })
-        return
-    }
-    if (showNoteTypes) {
-        NoteTypesPage(onBack = { showNoteTypes = false })
+    templatePage?.let { initialPage ->
+        TemplateTypesScreen(initialPage, onBack = { templatePage = null })
         return
     }
     if (showPriorityColors) {
@@ -245,8 +239,8 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
         }
         item(key = "Templates") {
             SettingsSection("Templates") {
-                SettingsLink("Project types", ModernIcons.ProjectTemplate, "Reuse milestones and a default color.") { showProjectTypes = true }
-                SettingsLink("Note types", ModernIcons.RoundedNote, "Set up note categories and their default colors.") { showNoteTypes = true }
+                SettingsLink("Project templates", ModernIcons.ProjectTemplate, "Reuse milestones and a default color.") { templatePage = TemplatePage.PROJECT }
+                SettingsLink("Note templates", ModernIcons.RoundedNote, "Set up note categories, colors, and starter details.") { templatePage = TemplatePage.NOTE }
             }
         }
         item(key = "Guided tour") {

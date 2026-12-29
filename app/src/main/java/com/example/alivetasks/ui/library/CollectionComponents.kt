@@ -47,7 +47,12 @@ internal fun CollectionEmptyContent(
 
 /** Shared summary header used by the Tasks, Projects, and Notes collections. */
 @Composable
-internal fun CollectionOverview(title: String, total: Int, counts: List<Pair<String, Int>>) {
+internal fun CollectionOverview(
+    title: String,
+    total: Int,
+    counts: List<Pair<String, Int>>,
+    totalLabel: String = "TOTAL ${title.uppercase()}"
+) {
     val countTopInset = with(androidx.compose.ui.platform.LocalDensity.current) { 8.sp.toDp() }
     Row(
         Modifier.fillMaxWidth(),
@@ -58,7 +63,7 @@ internal fun CollectionOverview(title: String, total: Int, counts: List<Pair<Str
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Heading(total.toString())
-                Caption("TOTAL ${title.uppercase()}")
+                Caption(totalLabel)
             }
             Column(
                 Modifier.width(IntrinsicSize.Max).fillMaxHeight().padding(top = countTopInset),

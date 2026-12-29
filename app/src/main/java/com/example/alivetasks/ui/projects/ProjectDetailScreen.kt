@@ -137,7 +137,7 @@ internal fun ProjectDetailScreen(
                         DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
                             .joinToString(" – ", transform = ::shortDate).ifBlank { "Set dates" },
                             !archived, leadingIcon = ModernIcons.RoundedCalendar,
-                            metadata = project.startDate != null || project.endDate != null, action = open)
+                            action = open)
                     }
                     if (!archived || project.reminderTimeMillis != null) {
                         TasksDivider()

@@ -29,10 +29,10 @@ internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
 internal fun DetailDates(created: Long, modified: Long) {
     val use24 = LocalUse24HourTime.current
     DetailProperty("Created", taskDetailTimestamp(created, use24), enabled = false,
-        leadingIcon = ModernIcons.RoundedCalendar, metadata = true) {}
+        leadingIcon = ModernIcons.RoundedCalendar) {}
     TasksDivider()
     DetailProperty("Last modified", taskDetailTimestamp(modified, use24), enabled = false,
-        leadingIcon = ModernIcons.PenNib, metadata = true) {}
+        leadingIcon = ModernIcons.PenNib) {}
 }
 
 @Composable
@@ -153,8 +153,13 @@ internal fun DetailProperty(
         Text(label, Modifier.width(68.dp), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(value, Modifier.weight(1f, fill = false), color = Ink,
-                    fontSize = 14.sp, fontFamily = if (metadata) SecondaryFontFamily else PrimaryFontFamily, lineHeight = 20.sp)
+                if (metadata) {
+                    Caption(value, Modifier.weight(1f, fill = false), color = supportingAccent(Tile, Accent),
+                        fontSize = 12.sp, lineHeight = 18.sp)
+                } else {
+                    Text(value, Modifier.weight(1f, fill = false), color = Ink,
+                        fontSize = 14.sp, fontFamily = PrimaryFontFamily, lineHeight = 20.sp)
+                }
                 if (enabled && actionBesideValue) DetailRowArrow(actionIcon)
             }
             if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,
@@ -178,7 +183,7 @@ internal fun DetailReminderRow(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) {
             DetailProperty("Reminder", value ?: "Set reminder", enabled, leadingIcon = leadingIcon,
-                actionBesideValue = reminderCount > 0, metadata = value != null, action = edit)
+                actionBesideValue = reminderCount > 0, action = edit)
         }
         if (value != null && enabled) {
             ReminderClearButton("Clear reminders", iconAlignment = Alignment.CenterEnd, onClick = clear)

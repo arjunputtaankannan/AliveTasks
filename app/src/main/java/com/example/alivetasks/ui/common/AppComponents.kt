@@ -187,7 +187,11 @@ internal fun HomePriorityDropdown(priority: String, todayEssential: Boolean = fa
 }
 
 @Composable
-internal fun Caption(value: String, modifier: Modifier = Modifier) = Text(value, modifier = modifier, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, fontFamily = SecondaryFontFamily)
+internal fun Caption(
+    value: String, modifier: Modifier = Modifier, color: Color = Muted,
+    fontSize: androidx.compose.ui.unit.TextUnit = 10.sp, lineHeight: androidx.compose.ui.unit.TextUnit = 14.sp
+) = Text(value, modifier = modifier, color = color, fontSize = fontSize, lineHeight = lineHeight,
+    fontFamily = SecondaryFontFamily)
 
 @Composable
 internal fun BodyCaption(value: String, modifier: Modifier = Modifier) = Text(

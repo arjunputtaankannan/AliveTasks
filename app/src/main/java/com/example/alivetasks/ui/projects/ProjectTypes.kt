@@ -1,23 +1,6 @@
 package com.example.alivetasks.ui.projects
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
-import com.example.alivetasks.ui.common.*
-import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.library.TaskViewMenuOption
-import com.example.alivetasks.ui.library.CollectionEmptyContent
-import com.example.alivetasks.ui.navigation.LibraryBack
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -54,82 +37,11 @@ internal fun loadProjectTypes(context: Context): List<ProjectType> {
     }.getOrDefault(defaultProjectTypes)
 }
 
-@Composable
-internal fun ProjectTypesPage(onBack: () -> Unit) {
-    val context = LocalContext.current
-    var types by remember(context) { mutableStateOf(loadProjectTypes(context)) }
-    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
-    var deleting by remember { mutableStateOf<Int?>(null) }
-    val listState = rememberLazyListState()
-    fun save(updated: List<ProjectType>) {
-        types = updated
-        val stored = JSONArray()
-        updated.forEach { type ->
-            stored.put(JSONObject().put("name", type.name).put("milestones", JSONArray(type.milestones))
-                .put("colorHex", type.colorHex.orEmpty()))
-        }
-        typePreferences(context).edit().putString("types", stored.toString()).apply()
+internal fun saveProjectTypes(context: Context, types: List<ProjectType>) {
+    val stored = JSONArray()
+    types.forEach { type ->
+        stored.put(JSONObject().put("name", type.name).put("milestones", JSONArray(type.milestones))
+            .put("colorHex", type.colorHex.orEmpty()))
     }
-    editing?.let { index ->
-        key(index) {
-            ProjectTypeEditor(types.getOrNull(index), onBack = { editing = null }) { updated ->
-                save(types.toMutableList().apply {
-                    if (index == size) add(updated) else this[index] = updated
-                })
-                editing = null
-            }
-        }
-        return
-    }
-    BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
-        LibraryBack("← SETTINGS", onBack)
-        DayThreadHeading("Project types")
-        if (types.isEmpty()) {
-            CollectionEmptyContent("No project types yet.", Modifier.weight(1f).fillMaxWidth(),
-                actionLabel = "Add project type", actionIcon = ModernIcons.RoundedPlus,
-                detail = "Create a type to reuse its milestones in new projects.") { editing = types.size }
-        } else {
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                state = listState,
-                contentPadding = PaddingValues(vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                itemsIndexed(types) { index, type ->
-                    DetailCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                LinkedDetailRow(type.name, ModernIcons.RoundedFolder,
-                                    colorHex = type.colorHex) { editing = index }
-                            }
-                            DetailOptionsMenu("Project type options", compact = true) { dismiss ->
-                                TaskViewMenuOption("Edit", icon = ModernIcons.PenNib) { dismiss(); editing = index }
-                                TaskViewMenuOption("Delete", icon = ModernIcons.Trash) { dismiss(); deleting = index }
-                            }
-                        }
-                        if (type.milestones.isEmpty()) BodyCaption("No milestones")
-                        else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            type.milestones.forEach { name -> ProjectMilestoneLabel(name) }
-                        }
-                    }
-                }
-            }
-            FActionButton("Add project type", Modifier.fillMaxWidth(), icon = ModernIcons.RoundedPlus) { editing = types.size }
-        }
-    }
-    deleting?.let { index ->
-        ThreadAlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text("Delete project type?") },
-            text = { Text(types[index].name) },
-            dismissButton = { HapticTextButton(onClick = { deleting = null }) { Text("Cancel") } },
-            confirmButton = {
-                HapticTextButton(onClick = {
-                    save(types.toMutableList().apply { removeAt(index) })
-                    deleting = null
-                }) { Text("Delete") }
-            }
-        )
-    }
+    typePreferences(context).edit().putString("types", stored.toString()).apply()
 }

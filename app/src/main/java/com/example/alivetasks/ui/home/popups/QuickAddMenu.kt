@@ -321,7 +321,8 @@ private fun BoxScope.QuickSearchResults(
             val icon = when (match.kind) {
                 "Task" -> ModernIcons.RoundedTasks
                 "Project" -> ModernIcons.RoundedFolder
-                "Note" -> ModernIcons.RoundedNote
+                "Project template" -> ModernIcons.ProjectTemplate
+                "Note", "Note template" -> ModernIcons.RoundedNote
                 "Quote" -> ModernIcons.RoundedQuote
                 "Book" -> ModernIcons.RoundedBook
                 "Pair", "Vault" -> ModernIcons.RoundedPair
