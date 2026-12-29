@@ -340,7 +340,7 @@ private fun ProfileQrInfoRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(value, Modifier.weight(1f, fill = false), color = tint, fontFamily = PrimaryFontFamily,
                 fontSize = 14.sp)
-            if (onClick != null) Icon(ModernIcons.ArrowOutward, null, tint = tint, modifier = Modifier.size(10.dp))
+            if (onClick != null) ListLinkArrow(tint)
         }
     }
 }

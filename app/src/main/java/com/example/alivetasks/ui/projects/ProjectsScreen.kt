@@ -163,7 +163,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
                         Icon(ModernIcons.RoundedCalendar, null, tint = Muted, modifier = Modifier.size(14.dp))
                     }
                     Caption(dates.ifBlank { "Set dates" })
-                    Icon(ModernIcons.ArrowOutward, null, tint = Muted, modifier = Modifier.size(12.dp))
+                    ListLinkArrow(Muted)
                 }
             }
         }) else null,

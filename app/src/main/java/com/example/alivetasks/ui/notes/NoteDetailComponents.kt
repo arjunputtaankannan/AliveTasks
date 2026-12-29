@@ -25,7 +25,7 @@ internal fun NoteDetailLink(label: String, icon: androidx.compose.ui.graphics.ve
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
-            Icon(ModernIcons.ArrowOutward, null, tint = Accent, modifier = Modifier.size(13.dp))
+            ListLinkArrow(Accent)
         }
     }
     TasksDivider()

@@ -133,7 +133,7 @@ internal fun RitualWeekCard(
             HabitGlyph(habit.name, habit.emoji, Accent, size = 21.dp)
             Text(habit.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
             RitualStreak(habit.streak, prominent = true)
-            Icon(ModernIcons.ArrowOutward, "Open monthly history", Modifier.size(14.dp), tint = Muted)
+            ListLinkArrow(Muted, contentDescription = "Open monthly history")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             weekDays.forEach { date ->

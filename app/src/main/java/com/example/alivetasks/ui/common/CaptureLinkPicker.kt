@@ -277,7 +277,7 @@ internal fun CaptureChoiceRow(
             }
             if (checkbox) TaskCheckboxMark(selected)
             else if (selected) CompletionTick(tint = Accent)
-            if (opensScreen) Icon(ModernIcons.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
+            if (opensScreen) ListLinkArrow(Ink)
         }
     }
 }

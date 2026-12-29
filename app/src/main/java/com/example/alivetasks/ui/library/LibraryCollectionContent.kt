@@ -219,7 +219,7 @@ internal fun CollectionEntryRow(
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)
                 else if (trailing != null) trailing()
-                else Icon(Icons.Outlined.ArrowOutward, null, tint = Ink, modifier = Modifier.size(16.dp))
+                else ListLinkArrow(Ink)
             }
             details()
         }

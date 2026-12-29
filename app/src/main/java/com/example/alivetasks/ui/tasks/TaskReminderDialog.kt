@@ -113,7 +113,7 @@ internal fun TaskReminderDialog(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Caption(reminderName(rule.mode))
-                                    Icon(ModernIcons.ArrowOutward, null, tint = Muted, modifier = Modifier.size(12.dp))
+                                    ListLinkArrow(Muted)
                                 }
                                 BodyCaption(schedule)
                             }

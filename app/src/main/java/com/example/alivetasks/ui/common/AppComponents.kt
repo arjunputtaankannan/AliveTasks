@@ -344,7 +344,7 @@ internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit,
             Text(label, Modifier.weight(1f, fill = false), color = Accent, fontFamily = SecondaryFontFamily,
                 fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Icon(ModernIcons.ArrowOutward, contentDescription = null, tint = Accent, modifier = Modifier.size(12.dp))
+            ListLinkArrow(Accent)
         }
     }
 }
@@ -472,6 +472,20 @@ private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vec
         Text(title, Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+}
+
+@Composable
+internal fun ListLinkArrow(tint: Color, contentDescription: String? = null) {
+    Text(
+        "\u2197",
+        modifier = Modifier.clearAndSetSemantics {
+            if (contentDescription != null) this.contentDescription = contentDescription
+        },
+        color = tint,
+        fontFamily = PrimaryFontFamily,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    )
 }
 
 @Composable
@@ -939,10 +953,7 @@ internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: (
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
-                    Icon(
-                        androidx.compose.material.icons.Icons.Outlined.ArrowOutward,
-                        contentDescription = null, tint = Ink, modifier = Modifier.size(11.dp)
-                    )
+                    ListLinkArrow(Ink)
                 }
             }
         }

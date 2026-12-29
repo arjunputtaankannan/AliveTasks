@@ -90,7 +90,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
                     Text(label, color = Ink, fontSize = 14.sp, fontFamily = PrimaryFontFamily)
                     Text(description, color = Muted, fontSize = 12.sp, fontFamily = PrimaryFontFamily)
                 }
-                Icon(ModernIcons.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
+                ListLinkArrow(Accent)
             }
         }
     }
