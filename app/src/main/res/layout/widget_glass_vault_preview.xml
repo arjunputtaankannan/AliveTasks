@@ -13,13 +13,7 @@
             android:background="@drawable/widget_shortcut_outline"
             android:clipToOutline="true"
             android:scaleType="fitXY"
-            android:src="@drawable/widget_shortcut_glass_preview"
-            android:importantForAccessibility="no" />
-        <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_gravity="center"
-            android:src="@drawable/ic_widget_vault"
+            android:src="@mipmap/alive_secrets_shortcut"
             android:importantForAccessibility="no" />
     </FrameLayout>
 </FrameLayout>

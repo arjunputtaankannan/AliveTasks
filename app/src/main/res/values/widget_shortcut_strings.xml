@@ -13,7 +13,7 @@
     <string name="shortcut_new_note">New note</string>
     <string name="shortcut_new_project">New project</string>
     <string name="shortcut_new_habit">New ritual</string>
-    <string name="shortcut_secret_vault">Secret Vault</string>
+    <string name="shortcut_secret_vault">Alive Secrets</string>
     <string name="widget_glass_quick_add">Quick Add (Glass)</string>
     <string name="widget_glass_pin_item">Item Shortcut (Glass)</string>
 </resources>

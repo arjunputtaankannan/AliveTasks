@@ -70,13 +70,22 @@ internal object HomeScreenShortcuts {
     fun refreshCaptureArtwork(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val prefs = context.getSharedPreferences("home_screen_shortcuts", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("capture_artwork_vault_glass_v1", false)) return
+        val refreshCapture = !prefs.getBoolean("capture_artwork_vault_glass_v1", false)
+        val refreshVault = !prefs.getBoolean("vault_launcher_artwork_v1", false)
+        if (!refreshCapture && !refreshVault) return
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         val pinned = manager.pinnedShortcuts.mapTo(hashSetOf()) { it.id }
-        val updates = Capture.entries.filter { it.shortcutId() in pinned }.map { captureShortcut(context, it) } +
-            listOfNotNull(if ("secret-vault-home" in pinned) vaultShortcut(context) else null)
+        val updates = buildList {
+            if (refreshCapture) {
+                Capture.entries.filter { it.shortcutId() in pinned }.mapTo(this) { captureShortcut(context, it) }
+            }
+            if (refreshVault && "secret-vault-home" in pinned) add(vaultShortcut(context))
+        }
         if (updates.isEmpty() || ShortcutManagerCompat.updateShortcuts(context, updates)) {
-            prefs.edit().putBoolean("capture_artwork_vault_glass_v1", true).apply()
+            prefs.edit()
+                .putBoolean("capture_artwork_vault_glass_v1", true)
+                .putBoolean("vault_launcher_artwork_v1", true)
+                .apply()
         }
     }
 
@@ -92,19 +101,12 @@ internal object HomeScreenShortcuts {
         return request(context, vaultShortcut(context))
     }
 
-    private fun vaultShortcut(context: Context): ShortcutInfoCompat {
-        val icon = GlassShortcutWidget.shortcutGlass(context)
-        context.getDrawable(R.drawable.ic_widget_vault)?.apply {
-            val inset = icon.width / 5
-            setBounds(inset, inset, icon.width - inset, icon.height - inset)
-            draw(Canvas(icon))
-        }
-        return ShortcutInfoCompat.Builder(context, "secret-vault-home")
+    private fun vaultShortcut(context: Context): ShortcutInfoCompat =
+        ShortcutInfoCompat.Builder(context, "secret-vault-home")
             .setShortLabel(context.getString(R.string.shortcut_secret_vault))
-            .setIcon(IconCompat.createWithBitmap(icon))
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.alive_secrets_shortcut))
             .setIntent(widgetIntent(context, ACTION_OPEN_SECRET_VAULT))
             .build()
-    }
 
     fun pin(context: Context, note: Note): Boolean = request(context, noteShortcut(
         context, note.id, note.shortcutTitle(context), note.emoji.takeUnless { note.isEncrypted }

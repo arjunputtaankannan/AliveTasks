@@ -10,10 +10,13 @@ import android.content.Intent
 import android.widget.RemoteViews
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Shader
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.Base64
 import android.util.SizeF
 import android.util.TypedValue
@@ -161,9 +164,28 @@ open class GlassShortcutWidget : AppWidgetProvider() {
 class GlassVaultWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val target = HomeScreenShortcuts.widgetIntent(context, HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT)
+        val edge = 144
+        val artwork = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888)
+        val artworkCanvas = Canvas(artwork)
+        context.getDrawable(R.mipmap.alive_secrets_shortcut)?.apply {
+            setBounds(0, 0, edge, edge)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && this is AdaptiveIconDrawable) {
+                background.draw(artworkCanvas)
+                foreground.draw(artworkCanvas)
+            } else {
+                draw(artworkCanvas)
+            }
+        }
+        val rounded = Bitmap.createBitmap(edge, edge, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = BitmapShader(artwork, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        }
+        val radius = edge * .35f
+        Canvas(rounded).drawRoundRect(0f, 0f, edge.toFloat(), edge.toFloat(), radius, radius, paint)
         ids.forEach { id ->
             val views = GlassShortcutWidget.shortcutViews(context, id, target, context.getString(R.string.shortcut_secret_vault))
-            views.setImageViewResource(R.id.glass_shortcut_icon, R.drawable.ic_widget_vault)
+            views.setImageViewBitmap(R.id.glass_shortcut_background, rounded)
+            views.setViewVisibility(R.id.glass_shortcut_icon, android.view.View.GONE)
             manager.updateAppWidget(id, views.forLauncherCell())
         }
     }
