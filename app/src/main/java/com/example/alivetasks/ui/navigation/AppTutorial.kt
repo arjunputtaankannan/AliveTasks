@@ -234,9 +234,7 @@ internal fun AppTutorialHost(
         activeId = first?.id
     }
 
-    // Both Habits lessons need the real Habits header, even when there are no rows to highlight.
-    val pageReady = page == active?.page && canStart &&
-        (page != ThreadDestination.HABITS || anchors.containsKey(TutorialControl.HabitWeek))
+    val pageReady = page == active?.page && canStart
     val waitingForUnlock = replaying && active?.page == ThreadDestination.SECRET_VAULT &&
         page == ThreadDestination.SECRET_VAULT && !canGuideSecrets && !practicing
     val visible = active != null && ((practicing || pageReady) && canGuideSecrets || waitingForUnlock)
@@ -260,10 +258,12 @@ internal fun AppTutorialHost(
                 }
                 val index = sequence.indexOf(active)
                 val target = anchors[active.control]
+                val habitControlMissing = active.page == ThreadDestination.HABITS && target == null
                 BackHandler(enabled = modal) { finish(skip = true) }
                 TutorialOverlay(
                     step = active, bounds = target?.bounds,
                     index = index, total = sequence.size, practicing = practicing, waitingForUnlock = waitingForUnlock,
+                    canPractice = !habitControlMissing,
                     practice = {
                         practicing = true
                         if (active.id != secretsAccessStep.id || showSecretsInLibrary) target?.tryAction?.invoke()
@@ -290,7 +290,7 @@ internal fun AppTutorialHost(
 @Composable
 private fun BoxScope.TutorialOverlay(
     step: TutorialStep, bounds: Rect?, index: Int, total: Int, practicing: Boolean,
-    waitingForUnlock: Boolean,
+    waitingForUnlock: Boolean, canPractice: Boolean,
     practice: () -> Unit, returnToGuide: () -> Unit, previous: () -> Unit, next: () -> Unit, skip: () -> Unit
 ) {
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -355,11 +355,14 @@ private fun BoxScope.TutorialOverlay(
                         else "${step.page.tutorialLabel} · QUICK TOUR")
                     Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp)
                     BodyCaption(step.instruction)
+                    if (!canPractice) {
+                        BodyCaption("Once a habit appears in this view, you can try this here.")
+                    }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         HapticTextButton(onClick = skip) { Text("Skip", color = Muted) }
                         if (index > 0) HapticTextButton(onClick = previous) { Text("Back", color = Ink) }
                         Spacer(Modifier.weight(1f))
-                        HapticTextButton(onClick = practice) { Text("Try it", color = Ink) }
+                        if (canPractice) HapticTextButton(onClick = practice) { Text("Try it", color = Ink) }
                         HapticTextButton(onClick = next) { Text(if (index + 1 == total) "Done" else "Next", color = Ink) }
                     }
                 }
