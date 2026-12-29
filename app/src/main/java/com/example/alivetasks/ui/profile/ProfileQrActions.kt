@@ -65,15 +65,20 @@ internal fun ProfileField(
     label: String, value: String, enabled: Boolean,
     type: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit
 ) {
+    val glass = LocalHomeGlass.current
+    val fieldShape = RoundedCornerShape(HomeControlRadius)
+    val surface = if (glass) Modifier.dayHomeGlass(HomeControlRadius, Tile, shape = fieldShape) else Modifier
     OutlinedTextField(
-        value, onChange, Modifier.fillMaxWidth(), enabled = enabled, singleLine = true,
+        value, onChange, Modifier.fillMaxWidth().then(surface), enabled = enabled, singleLine = true,
         label = { Text(label) },
         keyboardOptions = KeyboardOptions(keyboardType = type,
             capitalization = if (type == KeyboardType.Text) KeyboardCapitalization.Words else KeyboardCapitalization.None),
-        shape = RoundedCornerShape(HomeControlRadius),
+        shape = fieldShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Ink, unfocusedTextColor = Ink, focusedLabelColor = Accent,
-            unfocusedLabelColor = Muted, focusedBorderColor = Accent, unfocusedBorderColor = FBorder
+            unfocusedLabelColor = Muted, focusedBorderColor = Accent,
+            unfocusedBorderColor = if (glass) Color.Transparent else FBorder,
+            disabledBorderColor = if (glass) Color.Transparent else Color.Unspecified
         )
     )
 }

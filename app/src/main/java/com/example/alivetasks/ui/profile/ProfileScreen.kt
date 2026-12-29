@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
@@ -175,8 +174,16 @@ internal fun ProfileScreen(
     }
 
     BackHandler { if (!busy) onBack() }
-    Box(Modifier.fillMaxSize().background(Paper).safeDrawingPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
-        AnimatedVisibility(visible, enter = fadeIn() + slideInVertically { it / 12 }) {
+    val glass = LocalHomeGlass.current
+    Box(Modifier.fillMaxSize().dayHomeBackground(), contentAlignment = Alignment.TopCenter) {
+        if (glass) {
+            Box(Modifier.matchParentSize()) { HomeWallpaper(LocalGlassWallpaper.current, glassHome = true) }
+        }
+        AnimatedVisibility(
+            visible,
+            modifier = Modifier.safeDrawingPadding().imePadding(),
+            enter = fadeIn() + slideInVertically { it / 12 }
+        ) {
             Column(Modifier.widthIn(max = 440.dp).fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Column(
@@ -218,7 +225,7 @@ internal fun ProfileScreen(
                                     focus.clearFocus()
                                     bloodMenu = true
                                 }) { Text("Blood group · " + bloodGroup.ifBlank { "Choose" }, color = Ink) }
-                                DropdownMenu(expanded = bloodMenu, onDismissRequest = { bloodMenu = false }) {
+                                ThreadDropdownMenu(expanded = bloodMenu, onDismissRequest = { bloodMenu = false }) {
                                     listOf("", "A+", "A−", "B+", "B−", "AB+", "AB−", "O+", "O−").forEach { group ->
                                         DropdownMenuItem(text = { Text(group.ifBlank { "Unspecified" }) }, onClick = {
                                             bloodGroup = group
