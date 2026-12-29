@@ -6,6 +6,10 @@
 .EXAMPLE
     .\connect-device.ps1 -Mode Release
 .EXAMPLE
+    .\connect-device.ps1 7
+.EXAMPLE
+    .\connect-device.ps1 8
+.EXAMPLE
     .\connect-device.ps1 -Mode Connect -Serial '192.168.1.42:38961'
 .EXAMPLE
     .\connect-device.ps1 -Mode Pair -Serial '192.168.1.42:38961'
@@ -13,7 +17,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('Debug', 'Release', 'Devices', 'Connect', 'Pair', 'Discover', '1', '2', '3', '4', '5', '6')]
+    [ValidateSet('Debug', 'Release', 'Devices', 'Connect', 'Pair', 'Discover', '1', '2', '3', '4', '5', '6', 'CleanDebug', 'CleanRelease', '7', '8')]
     [string]$Mode,
     [string]$Serial,
     [switch]$BuildOnly
@@ -49,12 +53,18 @@ $modes = [ordered]@{
     '4' = 'Connect'
     '5' = 'Pair'
     '6' = 'Discover'
+    '7' = 'CleanDebug'
+    '8' = 'CleanRelease'
 }
 
 if (!$PSBoundParameters.ContainsKey('Mode')) {
-    $choices = if ($BuildOnly) { @('1', '2') } else { $modes.Keys }
+    $choices = if ($BuildOnly) { @('1', '2', '7', '8') } else { $modes.Keys }
     foreach ($number in $choices) {
-        Write-Host "  [$number] $($modes[$number])"
+        $label = if ($number -in '7', '8') {
+            $buildType = if ($number -eq '7') { 'Debug' } else { 'Release' }
+            if ($BuildOnly) { "Clean cache and build $buildType" } else { "Clean cache, build and install $buildType" }
+        } else { $modes[$number] }
+        Write-Host "  [$number] $label"
     }
     do {
         $choice = (Read-Host 'Choose a mode').Trim()
@@ -224,7 +234,7 @@ function Install-WirelessApk([string]$Address, [string]$ApkPath) {
 }
 
 if ($Mode -in 'Devices', 'Connect', 'Pair', 'Discover') {
-    if ($BuildOnly) { throw '-BuildOnly applies to Debug and Release.' }
+    if ($BuildOnly) { throw '-BuildOnly applies to Debug, Release, CleanDebug and CleanRelease.' }
     $adb = Find-Adb
     if ($Mode -eq 'Discover') {
         $Serial = Read-WirelessConnection -DiscoverFirst
@@ -239,7 +249,7 @@ if ($Mode -in 'Devices', 'Connect', 'Pair', 'Discover') {
     return
 }
 
-if ($Mode -eq 'Release' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'app/release-signing.properties') -PathType Leaf)) {
+if (($Mode -in 'Release', 'CleanRelease') -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'app/release-signing.properties') -PathType Leaf)) {
     throw 'A signed release APK requires app/release-signing.properties.'
 }
 
@@ -259,13 +269,29 @@ if (!$BuildOnly) {
     }
 }
 
-$variant = $Mode.ToLowerInvariant()
+$cleanBuild = $Mode -in 'CleanDebug', 'CleanRelease'
+$variant = ($Mode -replace '^Clean', '').ToLowerInvariant()
 $task = ':app:assemble' + [char]::ToUpperInvariant($variant[0]) + $variant.Substring(1)
 $apk = Join-Path $PSScriptRoot "app\build\outputs\apk\$variant\app-$variant.apk"
 Push-Location -LiteralPath $PSScriptRoot
 try {
+    $gradleArgs = @($task, '--console=plain')
+    if ($cleanBuild) {
+        $projectRoot = (Resolve-Path -LiteralPath $PSScriptRoot).ProviderPath
+        $cachePath = Join-Path $projectRoot '.gradle'
+        if (Test-Path -LiteralPath $cachePath) {
+            $cache = Get-Item -LiteralPath $cachePath -Force
+            if ($cache.FullName -ne $cachePath -or !$cache.PSIsContainer -or
+                ($cache.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw "Unexpected project cache path: $cachePath"
+            }
+            Write-Host 'Clearing the project Gradle cache...' -ForegroundColor Cyan
+            Remove-Item -LiteralPath $cache.FullName -Recurse -Force
+        }
+        $gradleArgs = @('clean', $task, '--console=plain', '--no-build-cache', '--no-configuration-cache')
+    }
     Write-Host "Building $variant APK..." -ForegroundColor Cyan
-    & '.\gradlew.bat' $task --console=plain
+    & '.\gradlew.bat' @gradleArgs
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed (exit $LASTEXITCODE)." }
     if (!(Test-Path -LiteralPath $apk -PathType Leaf)) {
         throw "Expected APK not found: $apk. Release installs require the local release signing configuration."
