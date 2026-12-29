@@ -202,7 +202,8 @@ private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: D
                                     .semantics { contentDescription = "${date.format(dateFormat)}, $count of ${habits.size} checked in" }
                                     .appHapticClickable(enabled = active) { selected = date },
                                     contentAlignment = Alignment.Center) {
-                                    Text(date.dayOfMonth.toString(), color = readableAccent(Ink, fill),
+                                    Text(date.dayOfMonth.toString(),
+                                        color = if (count == 0) readableAccent(Muted, fill) else readableAccent(Ink, fill),
                                         fontFamily = SecondaryFontFamily, fontSize = 9.sp, maxLines = 1)
                                 }
                             }
