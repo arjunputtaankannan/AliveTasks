@@ -88,7 +88,7 @@ internal fun TaskReminderDialog(
     ThreadAlertDialog(
         onDismissRequest = close,
         containerColor = Paper,
-        title = { Text("Reminders", color = Ink, fontFamily = ManropeFamily) },
+        title = { Text("Reminders", color = Ink, fontFamily = PrimaryFontFamily) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (rules.isEmpty()) BodyCaption("No reminders yet. Add one to get an alert for this item.")
@@ -247,7 +247,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
     ThreadAlertDialog(
         onDismissRequest = dismiss,
         containerColor = Paper,
-        title = { Text(if (rule == null) "Add reminder" else "Edit reminder", color = Ink, fontFamily = ManropeFamily) },
+        title = { Text(if (rule == null) "Add reminder" else "Edit reminder", color = Ink, fontFamily = PrimaryFontFamily) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("TYPE")
@@ -348,7 +348,7 @@ private fun ReminderSchedulePicker(
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Reminder schedule", fontFamily = ManropeFamily) },
+        title = { Text("Reminder schedule", fontFamily = PrimaryFontFamily) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ScheduleRangeCalendar(month, from, through, changeMonth = { month = month.plusMonths(it) },
@@ -403,7 +403,7 @@ private fun ReminderOffsetPicker(offset: Long, startAt: Long?, now: Long, dismis
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Before start", fontFamily = ManropeFamily) },
+        title = { Text("Before start", fontFamily = PrimaryFontFamily) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (presets.isNotEmpty()) {

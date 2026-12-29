@@ -221,7 +221,7 @@ private fun ColorPickerToggle(options: List<String>, selected: String, choose: (
             Box(Modifier.heightIn(min = 48.dp).clip(shape).background(if (active) ActionFill else Tile)
                 .selectable(active, role = Role.Tab, onClick = { haptic(); choose(option) })
                 .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(option, color = if (active) ActionLabel else Ink, fontFamily = ManropeFamily)
+                Text(option, color = if (active) ActionLabel else Ink, fontFamily = PrimaryFontFamily)
             }
         }
     }

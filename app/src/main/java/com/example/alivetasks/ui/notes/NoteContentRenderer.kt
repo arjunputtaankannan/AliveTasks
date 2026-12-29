@@ -40,8 +40,8 @@ internal fun NoteBlocks(
 ) {
     val reading = remember(content) { noteReadingBody(content) }
     val blocks = remember(reading) { parseNoteBody(reading.markdown) }
-    val bodyFont = noteReadingFont()
-    val headingFont = noteReadingFont(FontWeight.SemiBold)
+    val bodyFont = weightedPrimaryFont(FontWeight.Normal)
+    val headingFont = weightedPrimaryFont(FontWeight.SemiBold)
     val paragraphSize = if (detailed) 19.sp else 14.sp
     val paragraphLine = if (detailed) 27.sp else 20.sp
     var showOriginal by remember(content) { mutableStateOf(false) }
@@ -133,7 +133,7 @@ internal fun NoteBlocks(
                 Modifier.appHapticClickable { showOriginal = !showOriginal }.padding(vertical = 8.dp),
                 color = Accent, fontFamily = bodyFont, fontSize = 13.sp
             )
-            if (showOriginal) Text(content, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp, lineHeight = 18.sp)
+            if (showOriginal) Text(content, color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp, lineHeight = 18.sp)
         }
         if (imageAccessError) Text("Android didn’t grant access to that image. Choose Replace image and try a different file or folder.", color = RailRed)
     }

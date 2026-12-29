@@ -102,7 +102,7 @@ internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Bool
                     Row(Modifier.widthIn(max = 230.dp).heightIn(min = 36.dp).padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         CaptureChoiceIcon(item, group.type.icon, size = 16.dp)
-                        Text(item.label, color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp,
+                        Text(item.label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 12.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -255,7 +255,7 @@ internal fun CaptureChoiceRow(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (leading != null) leading() else CaptureChoiceIcon(choice, icon, size = 20.dp)
             Column(Modifier.weight(1f)) {
-                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
+                Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                 context?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (choice?.contextColorHex != null) RecordIconTile(null, ModernIcons.RoundedFolder,
@@ -306,7 +306,7 @@ internal fun QuickAddValue(
                 if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 22.dp)
                 else if (emoji.isNullOrBlank()) Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
                 else EmojiIcon(emoji, color, size = 14.dp)
-                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+                Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
             }
             if (remove != null) {
                 HapticIconButton(enabled = enabled, onClick = remove, modifier = Modifier.size(34.dp)) {

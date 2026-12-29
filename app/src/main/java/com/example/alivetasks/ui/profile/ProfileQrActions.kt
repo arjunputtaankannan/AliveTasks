@@ -57,7 +57,7 @@ import java.io.File
 
 @Composable
 internal fun ProfileSectionTitle(title: String) {
-    Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium, fontSize = 17.sp)
+    Text(title, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium, fontSize = 17.sp)
 }
 
 @Composable
@@ -174,7 +174,7 @@ internal fun ProfileQrActions(
                                         Icon(it, null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                                     Column(Modifier.weight(1f)) {
-                                        Text(field.label, color = Ink, fontFamily = ManropeFamily)
+                                        Text(field.label, color = Ink, fontFamily = PrimaryFontFamily)
                                         BodyCaption(value)
                                     }
                                     TaskCheckboxMark(checked)
@@ -331,14 +331,14 @@ private fun ProfileQrInfoRow(
             TaskCheckboxMark(checked, size = 18.dp)
             if (icon != null) Spacer(Modifier.width(6.dp))
             if (icon != null) Icon(icon, null, tint = Muted, modifier = Modifier.size(14.dp))
-            Text(label, color = if (checked) Ink else Muted, fontFamily = ManropeFamily,
+            Text(label, color = if (checked) Ink else Muted, fontFamily = PrimaryFontFamily,
                 fontSize = 13.sp)
         }
         val tint = if (checked) Ink else Muted
         Row(Modifier.weight(0.52f).heightIn(min = 48.dp).then(action),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(value, Modifier.weight(1f, fill = false), color = tint, fontFamily = ManropeFamily,
+            Text(value, Modifier.weight(1f, fill = false), color = tint, fontFamily = PrimaryFontFamily,
                 fontSize = 14.sp)
             if (onClick != null) Icon(ModernIcons.ArrowOutward, null, tint = tint, modifier = Modifier.size(10.dp))
         }

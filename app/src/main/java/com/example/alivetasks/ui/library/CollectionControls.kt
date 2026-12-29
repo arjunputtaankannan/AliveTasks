@@ -255,7 +255,7 @@ internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load:
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Saved view", Modifier.weight(1f).semantics { heading() },
-            color = Muted, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            color = Muted, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         HapticIconButton(onClick = save, enabled = canSave) {
             Icon(ModernIcons.SaveView, "Save view",
                 tint = if (canSave) Ink else Muted.copy(alpha = .45f), modifier = Modifier.size(20.dp))
@@ -270,7 +270,7 @@ internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load:
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(entry.name, Modifier.weight(1f),
-                color = Ink, fontFamily = ManropeFamily, fontSize = 13.sp)
+                color = Ink, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
             HapticIconButton(onClick = { load(entry.value) }) {
                 Icon(ModernIcons.LoadView, "Load ${entry.name}", tint = Ink, modifier = Modifier.size(20.dp))
             }
@@ -291,7 +291,7 @@ internal fun SavedViewNameDialog(dismiss: () -> Unit, save: (String) -> Unit) {
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Save view", fontFamily = ManropeFamily) },
+        title = { Text("Save view", fontFamily = PrimaryFontFamily) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -325,7 +325,7 @@ internal fun CollectionSortButton(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(icon, if (compact) label else null, tint = Ink, modifier = Modifier.size(if (compact) 20.dp else 16.dp))
                 if (!compact) {
-                    Text(label, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+                    Text(label, Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
                         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Icon(ModernIcons.ChevronDown, null, tint = Ink, modifier = Modifier.size(14.dp))
                 }
@@ -338,7 +338,7 @@ internal fun CollectionSortButton(
 internal fun CollectionMenuBack(label: String, back: () -> Unit) {
     DropdownMenuItem(
         modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
-        text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold) },
+        text = { Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold) },
         leadingIcon = { Icon(ModernIcons.ArrowLeft, "Back to Sort & filter", tint = Ink) },
         onClick = rememberAppHapticAction { back() }
     )
@@ -358,7 +358,7 @@ internal fun CollectionCollapseOption(checked: Boolean, toggle: () -> Unit) {
     ) {
         Icon(ModernIcons.Collapse, null, tint = Muted, modifier = Modifier.size(18.dp))
         Text("Collapse groups by default", Modifier.weight(1f), color = Ink,
-            fontFamily = ManropeFamily, fontSize = 13.sp)
+            fontFamily = PrimaryFontFamily, fontSize = 13.sp)
         TaskCheckboxMark(checked)
     }
 }
@@ -370,7 +370,7 @@ internal fun TasksMenuHeading(label: String, divider: Boolean = false) {
         label,
         modifier = Modifier.padding(start = 16.dp, top = 8.dp).semantics { heading() },
         color = Muted,
-        fontFamily = ManropeFamily,
+        fontFamily = PrimaryFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp
     )
@@ -383,13 +383,13 @@ internal fun TasksMenuLink(label: String, value: String? = null, icon: ImageVect
         leadingIcon = if (icon != null) ({ Icon(icon, null, tint = Muted, modifier = Modifier.size(18.dp)) }) else null,
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+                Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
                 if (value != null) {
                     Text(
                         value,
                         modifier = Modifier.weight(1f),
                         color = Muted,
-                        fontFamily = ManropeFamily,
+                        fontFamily = PrimaryFontFamily,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -415,8 +415,8 @@ internal fun TaskViewMenuOption(
         leadingIcon = if (icon != null) ({ Icon(icon, null, tint = Muted, modifier = Modifier.size(18.dp)) }) else null,
         text = {
             Column(Modifier.padding(vertical = if (detail == null) 0.dp else 6.dp)) {
-                Text(label, color = Ink, fontFamily = ManropeFamily)
-                if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily,
+                Text(label, color = Ink, fontFamily = PrimaryFontFamily)
+                if (detail != null) Text(detail, color = Muted, fontFamily = PrimaryFontFamily,
                     fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         },

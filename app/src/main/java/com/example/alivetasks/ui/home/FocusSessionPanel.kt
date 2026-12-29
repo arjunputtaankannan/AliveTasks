@@ -250,25 +250,13 @@ internal fun FocusTimeReviewDialog(review: FocusTimeReview, dismiss: () -> Unit,
     )
 }
 
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 private fun FocusText(
     value: String, size: Int, color: Color = Ink, weight: FontWeight = FontWeight.Normal,
     modifier: Modifier = Modifier,
     maxLines: Int = Int.MAX_VALUE
 ) {
-    val family = if (android.os.Build.VERSION.SDK_INT >= 26) remember(weight) {
-        androidx.compose.ui.text.font.FontFamily(
-            androidx.compose.ui.text.font.Font(
-                resId = com.example.alivetasks.R.font.manrope_variable,
-                weight = weight,
-                variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
-                    androidx.compose.ui.text.font.FontVariation.weight(weight.weight)
-                )
-            )
-        )
-    } else ManropeFamily
-    Text(value, modifier, color = color, fontFamily = family, fontWeight = weight,
+    Text(value, modifier, color = color, fontFamily = weightedPrimaryFont(weight), fontWeight = weight,
         fontSize = size.sp, lineHeight = (size * 1.25f).sp, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
@@ -430,13 +418,13 @@ private fun FocusDial(
                 }
             }
             FocusText(time, (46 * scale.coerceAtLeast(.64f)).roundToInt(), weight = FontWeight.Medium)
-            Text(status, color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
+            Text(status, color = Muted, fontFamily = SecondaryFontFamily, fontSize = 9.sp)
         }
         if (!circle) {
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = (14 * scale).dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("LIGHT", color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp)
-                Text("DEEP", color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+                Text("LIGHT", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 10.sp)
+                Text("DEEP", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 10.sp)
             }
         }
     }

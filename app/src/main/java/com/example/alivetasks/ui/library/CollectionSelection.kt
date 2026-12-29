@@ -118,7 +118,7 @@ internal fun CollectionSelectionBar(
         }
         Column(Modifier.weight(1f)) {
             Text(if (selection.busy) "Updating…" else "$count selected", color = Ink,
-                fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         }
         HapticTextButton(
             enabled = available.isNotEmpty() && !selection.busy,

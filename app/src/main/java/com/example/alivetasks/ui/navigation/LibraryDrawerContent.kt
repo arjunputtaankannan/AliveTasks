@@ -61,9 +61,9 @@ internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint:
             Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             BasicTextField(value, onValueChange, modifier = Modifier.weight(1f), singleLine = true,
-                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 12.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = PrimaryFontFamily, fontSize = 12.sp),
                 decorationBox = { inner ->
-                    if (value.isEmpty()) Text(hint, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                    if (value.isEmpty()) Text(hint, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
                     inner()
                 })
         }
@@ -99,7 +99,7 @@ internal fun LibraryTabs(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         icons[value]?.let { Icon(it, null, tint = color, modifier = Modifier.size(14.dp)) }
-                        Text(value, color = color, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+                        Text(value, color = color, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
                     }
                 }
             }
@@ -115,7 +115,7 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
         color = glassAwareButtonContainerColor(ActionFill), shape = RoundedCornerShape(HomeControlRadius)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, color = ActionLabel, fontFamily = ManropeFamily, fontSize = 13.sp)
+            Text(label, color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
         }
     }
 }
@@ -134,7 +134,7 @@ internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text("LIBRARY", color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+        Text("LIBRARY", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
         Icon(ModernIcons.Layers, contentDescription = "Library", tint = Ink, modifier = Modifier.size(17.dp))
     }
 }
@@ -156,10 +156,10 @@ internal fun LibraryCollectionRow(
         ) {
             Icon(icon, null, tint = Accent, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(14.dp))
-            Text(title, modifier = Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
+            Text(title, modifier = Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
                 fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (count != null) {
-                Text(count.toString(), color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                Text(count.toString(), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                 Spacer(Modifier.width(8.dp))
             }
             Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(18.dp))

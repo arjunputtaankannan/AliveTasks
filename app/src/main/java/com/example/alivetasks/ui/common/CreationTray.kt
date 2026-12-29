@@ -356,7 +356,7 @@ internal fun CaptureDiscardDialog(item: String, keepEditing: () -> Unit, discard
 @Composable
 internal fun CaptureSave(enabled: Boolean, label: String = "Save", action: () -> Unit) {
     HapticTextButton(enabled = enabled, onClick = action) {
-        Text(label, color = if (enabled) Accent else Muted, fontFamily = ManropeFamily)
+        Text(label, color = if (enabled) Accent else Muted, fontFamily = PrimaryFontFamily)
     }
 }
 

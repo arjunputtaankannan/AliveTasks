@@ -72,7 +72,7 @@ internal fun CalendarHoursSetting() {
                     end = checkNotNull(last)
                     prefs.edit().putInt(CalendarStartHourKey, start).putInt(CalendarEndHourKey, end).apply()
                     editing = false
-                }) { Text("Save", color = if (valid) ActionLabel else Muted, fontFamily = ManropeFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                }) { Text("Save", color = if (valid) ActionLabel else Muted, fontFamily = PrimaryFontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
             }
         )
     }

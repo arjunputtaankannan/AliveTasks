@@ -502,7 +502,7 @@ private fun CalendarTimeLabels(day: LocalDate, hours: IntRange, hourHeight: Dp, 
         ) {
             Text(label, Modifier.background(Paper)
                 .semantics { contentDescription = "Current time $label" },
-                color = tint, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                color = tint, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
         }
     }
 }

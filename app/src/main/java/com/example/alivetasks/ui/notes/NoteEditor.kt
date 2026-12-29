@@ -338,7 +338,7 @@ internal fun NoteDraftScreen(
                             },
                         onTextLayout = { layout = it },
                         enabled = !saving, minLines = 3, visualTransformation = formatting,
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = ManropeFamily,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = PrimaryFontFamily,
                             fontSize = 15.sp, lineHeight = 22.sp),
                         cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
                         decorationBox = { input ->

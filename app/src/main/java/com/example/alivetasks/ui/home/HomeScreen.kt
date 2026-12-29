@@ -142,7 +142,7 @@ internal fun LazyListScope.HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(if (compactHome) 12.dp else 0.dp)
         ) {
             Box(Modifier.weight(1f)) {
-                if (compactHome) Text(heading, color = Ink, fontFamily = ManropeFamily,
+                if (compactHome) Text(heading, color = Ink, fontFamily = PrimaryFontFamily,
                     fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp)
                 else DayThreadHeading(heading)
             }
@@ -182,12 +182,12 @@ internal fun LazyListScope.HomeScreen(
             Caption("ALL PLANNED TASKS COMPLETE")
             Spacer(Modifier.height(16.dp))
             Text("Your day’s work is done.\nMake a little room for yourself.",
-                color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp, lineHeight = 29.sp)
+                color = Ink, fontFamily = PrimaryFontFamily, fontSize = 22.sp, lineHeight = 29.sp)
             Spacer(Modifier.height(8.dp))
             BodyCaption("No need to fill the space with another task.")
             Spacer(Modifier.height(16.dp))
             Text("Look at tomorrow →", Modifier.appHapticClickable { visit("Timeline/${selectedDay.plusDays(1)}") },
-                color = Accent, fontFamily = ManropeFamily, fontSize = 14.sp)
+                color = Accent, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
         } else {
             quotes.forDate(selectedDay)?.let { quote ->
                 Spacer(Modifier.height(if (compactHome) 4.dp else 8.dp))
@@ -235,7 +235,7 @@ internal fun LazyListScope.HomeScreen(
                         ) {
                             Box(Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
                                 .padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text("Move to today", color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp)
+                                Text("Move to today", color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                             }
                         }
                     }

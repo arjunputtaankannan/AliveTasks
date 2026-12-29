@@ -1036,7 +1036,7 @@ internal fun AppHost(
                                             "${shortDate(selectedDay.toString())} – ${shortDate(it.toString())}"
                                         } ?: "$dayLabel, $dateLabel"
                                         Text(label.uppercase(), Modifier.weight(1f, fill = false),
-                                            color = Ink, fontFamily = PlexMonoFamily, fontSize = 11.sp, maxLines = 1,
+                                            color = Ink, fontFamily = SecondaryFontFamily, fontSize = 11.sp, maxLines = 1,
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                         Icon(ModernIcons.ChevronDown, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }

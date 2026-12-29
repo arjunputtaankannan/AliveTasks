@@ -95,7 +95,7 @@ internal fun SettingsDialog(
     }
     ThreadAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(heading, fontFamily = ManropeFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+        title = { Text(heading, fontFamily = PrimaryFontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
         text = content,
         confirmButton = confirm ?: cancel,
         dismissButton = if (confirm != null) cancel else null,

@@ -147,7 +147,7 @@ private fun TaskDetailScreen(
             }
             task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
                 androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(description, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
+                    Text(description, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
             }
         }
@@ -304,7 +304,7 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
                 editingId = subtask.id
                 draft = subtask.title
             }.padding(vertical = 12.dp)) {
-                Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = ManropeFamily)
+                Text(subtask.title, color = if (subtask.isDone) Muted else Ink, fontFamily = PrimaryFontFamily)
                 subtask.completedAt?.takeIf { subtask.isDone }?.let { BodyCaption(taskDetailTimestamp(it, use24)) }
             }
         }

@@ -61,7 +61,7 @@ internal fun booksPageContent(quotes: DayQuotes): QuotePageContent {
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         TaskCheckboxMark(deleteBookQuotes, size = 22.dp)
-                        Text("Also delete all ${book.lines.size} quotes", color = Ink, fontFamily = ManropeFamily)
+                        Text("Also delete all ${book.lines.size} quotes", color = Ink, fontFamily = PrimaryFontFamily)
                     }
                     if (!deleteBookQuotes && book.lines.isNotEmpty())
                         BodyCaption("Unchecked quotes will stay in your quote list.")
@@ -110,7 +110,7 @@ private fun LazyListScope.bookItems(
             delete = { delete(book) }
         ) {
             Column(Modifier.fillMaxWidth().appHapticClickable(onClickLabel = "Edit book", onClick = editBook)) {
-                Text(book.title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 1,
+                Text(book.title, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val quoteCount = "${book.lines.size} quotes"
                 BodyCaption(if (book.author.isBlank()) quoteCount else "${book.author} · $quoteCount")

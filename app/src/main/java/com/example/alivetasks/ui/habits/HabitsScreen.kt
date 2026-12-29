@@ -50,9 +50,9 @@ internal fun HabitHistoryScreen(
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 val tint = if (date == today) Accent else Muted
                 Text(date.format(weekdayFormat), color = tint,
-                    fontFamily = PlexMonoFamily, fontSize = 10.sp, maxLines = 1)
+                    fontFamily = SecondaryFontFamily, fontSize = 10.sp, maxLines = 1)
                 Text(date.dayOfMonth.toString(), color = tint,
-                    fontFamily = PlexMonoFamily, fontSize = 12.sp, maxLines = 1)
+                    fontFamily = SecondaryFontFamily, fontSize = 12.sp, maxLines = 1)
             }
         }
     }
@@ -68,9 +68,9 @@ internal fun HabitHistoryScreen(
                     HabitGlyph(habit.name, habit.emoji, Accent)
                     Spacer(Modifier.width(8.dp))
                     Text(habit.name, Modifier.weight(1f),
-                        color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+                        color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
                     Text("${habit.streak}d  ↗",
-                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 9.sp)
+                        color = Muted, fontFamily = SecondaryFontFamily, fontSize = 9.sp)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (0L..6L).forEach { dayIndex ->
@@ -85,7 +85,7 @@ internal fun HabitHistoryScreen(
                                 else { selectedDate = date.toString(); selectedHabitId = habit.id }
                             }, contentAlignment = Alignment.Center) {
                             Text(if (checked) "✓" else if (outlinedToday) "+" else "", color = if (checked) ActionLabel else Accent,
-                                fontFamily = ManropeFamily, fontSize = 16.sp)
+                                fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                         }
                     }
                 }

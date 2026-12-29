@@ -61,7 +61,7 @@ internal fun ProfileAvatar(name: String, photo: Bitmap?, avatarSize: Dp, modifie
             Image(remember(photo) { photo.asImageBitmap() }, contentDescription = null,
                 modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else if (initials.isNotEmpty()) {
-            Text(initials, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+            Text(initials, color = Accent, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
                 fontSize = (avatarSize.value * .34f).sp, maxLines = 1, overflow = TextOverflow.Clip)
         } else {
             Icon(ModernIcons.Profile, null, tint = Accent, modifier = Modifier.size(avatarSize * .48f))
@@ -76,7 +76,7 @@ internal fun ProfileNameRow(
     Row(modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ProfileAvatar(profile.name, photo, avatarSize)
-        Text(profile.displayName, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
+        Text(profile.displayName, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
             fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -256,7 +256,7 @@ internal fun ProfileScreen(
                         FActionButton("Continue", Modifier.fillMaxWidth(), enabled = !busy) { save() }
                         HapticTextButton(enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally),
                             onClick = { save(skip = true) }) {
-                            Text("Skip for now", color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+                            Text("Skip for now", color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
                         }
                     } else {
                         val hasQr = remember(profile) { profile.profileQrPayload() != null }

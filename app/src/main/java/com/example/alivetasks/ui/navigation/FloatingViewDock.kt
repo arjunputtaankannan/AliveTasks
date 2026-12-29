@@ -107,6 +107,7 @@ internal fun FloatingViewDock(
         )
         val shape = RoundedCornerShape(radius)
         val glass = LocalHomeGlass.current
+        val selectedTint = PrimaryControlTint
         Surface(
             modifier = Modifier.align(Alignment.BottomStart)
                 .width(dockWidth)
@@ -123,9 +124,9 @@ internal fun FloatingViewDock(
                 ThreadDropdownMenu(menuOpen, { menuOpen = false }, Paper, 16.dp) {
                     overflow.forEach { tab ->
                         DropdownMenuItem(
-                            text = { Text(tab.label, color = Ink, fontFamily = ManropeFamily) },
-                            leadingIcon = { tab.icon(Ink, tab.id == selectedId) },
-                            trailingIcon = if (tab.id == selectedId) ({ CompletionTick(Ink) }) else null,
+                            text = { Text(tab.label, color = Ink, fontFamily = PrimaryFontFamily) },
+                            leadingIcon = { tab.icon(if (tab.id == selectedId) selectedTint else Ink, tab.id == selectedId) },
+                            trailingIcon = if (tab.id == selectedId) ({ CompletionTick(selectedTint) }) else null,
                             onClick = rememberAppHapticAction {
                                 menuOpen = false
                                 if (tab.id != selectedId) choose(tab.id)
@@ -138,7 +139,7 @@ internal fun FloatingViewDock(
             fun ActiveMarker(active: Boolean) {
                 if (showActiveMarker) Box(
                     Modifier.padding(top = 2.dp).size(width = 14.dp, height = 2.dp)
-                        .background(if (active) Ink else Color.Transparent, RoundedCornerShape(1.dp))
+                        .background(if (active) selectedTint else Color.Transparent, RoundedCornerShape(1.dp))
                 )
             }
             if (collapsed) {
@@ -153,10 +154,10 @@ internal fun FloatingViewDock(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Box(iconBounce) { activeTab.icon(Ink, true) }
+                    Box(iconBounce) { activeTab.icon(selectedTint, true) }
                     Text(
                         activeTab.label, Modifier.padding(horizontal = 4.dp),
-                        color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
+                        color = selectedTint, fontFamily = PrimaryFontFamily, fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -169,7 +170,7 @@ internal fun FloatingViewDock(
                 visible.forEach { tab ->
                     key(tab.id) {
                         val active = tab.id == selectedId
-                        val tint = if (active) Ink else Ink.copy(alpha = .68f)
+                        val tint = if (active) selectedTint else Ink.copy(alpha = .68f)
                         val tabShape = RoundedCornerShape(HomeControlRadius)
                         Column(
                             Modifier.weight(1f).fillMaxHeight()
@@ -184,7 +185,7 @@ internal fun FloatingViewDock(
                             verticalArrangement = Arrangement.Center
                         ) {
                             Box(if (active) iconBounce else Modifier) { tab.icon(tint, active) }
-                            Text(tab.label, color = tint, fontFamily = ManropeFamily, fontSize = 10.sp,
+                            Text(tab.label, color = tint, fontFamily = PrimaryFontFamily, fontSize = 10.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 lineHeight = 12.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
@@ -202,14 +203,14 @@ internal fun FloatingViewDock(
                         verticalArrangement = Arrangement.Center
                     ) {
                         if (overflowActive) {
-                            Box(iconBounce) { activeTab.icon(Ink, true) }
-                            Text(activeTab.label, color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
+                            Box(iconBounce) { activeTab.icon(selectedTint, true) }
+                            Text(activeTab.label, color = selectedTint, fontFamily = PrimaryFontFamily, fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis)
                             ActiveMarker(true)
                         } else {
                             Icon(ModernIcons.More, "More views", tint = Ink, modifier = Modifier.size(20.dp))
-                            Text("More", color = Ink, fontFamily = ManropeFamily, fontSize = 10.sp,
+                            Text("More", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 10.sp,
                                 lineHeight = 12.sp, maxLines = 1)
                             ActiveMarker(false)
                         }

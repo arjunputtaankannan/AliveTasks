@@ -64,7 +64,7 @@ internal fun TrayTitleLayout(
     field: @Composable () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             icon()
@@ -101,14 +101,14 @@ internal fun TrayInput(
 }
 
 @Composable
-private fun trayTextStyle(isTitle: Boolean) = TextStyle(color = Ink, fontFamily = ManropeFamily,
+private fun trayTextStyle(isTitle: Boolean) = TextStyle(color = Ink, fontFamily = PrimaryFontFamily,
     fontSize = if (isTitle) 17.sp else 15.sp, lineHeight = if (isTitle) 24.sp else 22.sp)
 @Composable
 internal fun CaptureInput(value: String, change: (String) -> Unit, label: String, enabled: Boolean,
                          modifier: Modifier, singleLine: Boolean) {
-    val style = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = if (singleLine) 17.sp else 15.sp)
+    val style = TextStyle(color = Ink, fontFamily = PrimaryFontFamily, fontSize = if (singleLine) 17.sp else 15.sp)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Text(label, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
         BasicTextField(
             value, change, modifier.fillMaxWidth().semantics { contentDescription = label },
             enabled = enabled, singleLine = singleLine, maxLines = if (singleLine) 1 else 4,

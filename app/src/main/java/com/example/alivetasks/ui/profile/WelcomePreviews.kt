@@ -179,7 +179,7 @@ private fun ReminderPreview() {
                 CallAvatar(connected = false, projectIcon = null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Caption("INCOMING REMINDER CALL")
-                    Text("Send the first draft", color = Ink, fontFamily = ManropeFamily, fontSize = 19.sp)
+                    Text("Send the first draft", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 19.sp)
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -318,7 +318,7 @@ private fun SecretsPreview() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { DayThreadHeading("Alive Secrets") }
         Column(horizontalAlignment = Alignment.End) {
-            Text("1", color = Ink, fontFamily = ManropeFamily, fontSize = 26.sp)
+            Text("1", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 26.sp)
             Caption("PAIR")
         }
     }

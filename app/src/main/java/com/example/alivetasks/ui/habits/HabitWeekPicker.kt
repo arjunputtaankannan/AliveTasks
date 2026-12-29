@@ -86,9 +86,9 @@ private fun HabitWeekPicker(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
-                    Text("SELECT WEEK", color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                    Text("SELECT WEEK", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                     Text("${shortDate(selectedWeek.toString())} – ${shortDate(selectedWeek.plusDays(6).toString())}",
-                        modifier = Modifier.padding(top = 8.dp), color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp)
+                        modifier = Modifier.padding(top = 8.dp), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 20.sp)
                     SwipePages(year, neighbor = { step -> (year + step).takeIf { it in 1..9999 } },
                         onPage = { year = it }, modifier = Modifier.fillMaxWidth()) { pageYear, _ ->
                         Column(Modifier.fillMaxWidth()) {
@@ -98,7 +98,7 @@ private fun HabitWeekPicker(
                                 List(lastWeek) { index -> firstMonday.plusWeeks(index.toLong()) }.chunked(7)
                             }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(pageYear.toString(), Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp)
+                                    Text(pageYear.toString(), Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 17.sp)
                                     HapticIconButton(onClick = { moveYear(-1) }, enabled = pageYear > 1) {
                                         Icon(ModernIcons.ChevronLeft, "Previous year", tint = Muted)
                                     }
@@ -125,7 +125,7 @@ private fun HabitWeekPicker(
                                                 ) {
                                                     Text(week.toString(), Modifier.clearAndSetSemantics {},
                                                         color = if (isSelected) DatePickerSelectionLabel else Ink,
-                                                        fontFamily = ManropeFamily, fontSize = 15.sp)
+                                                        fontFamily = PrimaryFontFamily, fontSize = 15.sp)
                                                     if (hasActivity) {
                                                         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(5.dp)
                                                             .background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
@@ -145,8 +145,8 @@ private fun HabitWeekPicker(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    HapticTextButton(onClick = dismiss) { Text("CANCEL", color = Muted, fontFamily = PlexMonoFamily) }
-                    HapticTextButton(onClick = { confirm(selectedWeek) }) { Text("DONE", color = Accent, fontFamily = PlexMonoFamily) }
+                    HapticTextButton(onClick = dismiss) { Text("CANCEL", color = Muted, fontFamily = SecondaryFontFamily) }
+                    HapticTextButton(onClick = { confirm(selectedWeek) }) { Text("DONE", color = Accent, fontFamily = SecondaryFontFamily) }
                 }
             }
         }

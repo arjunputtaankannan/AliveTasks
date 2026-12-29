@@ -128,7 +128,7 @@ internal fun ProjectDetailScreen(
                 }
                 project.priority?.let { PriorityText(taskPriorityText(it)) }
                 project.description?.takeIf(String::isNotBlank)?.let {
-                    Text(it, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 22.sp)
+                    Text(it, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
                 BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
                 if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
@@ -170,7 +170,7 @@ internal fun ProjectDetailScreen(
                             }
                             Box(Modifier.weight(1f).height(2.dp).background(if (index == steps.lastIndex) transparent else line))
                         }
-                        Text(step.title, color = Ink, fontFamily = ManropeFamily, maxLines = 2,
+                        Text(step.title, color = Ink, fontFamily = PrimaryFontFamily, maxLines = 2,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         step.plannedAt?.let { Caption(shortDate(it)) }
                     }
@@ -253,7 +253,7 @@ private fun ProjectWorkRow(
         schedule = {
             val label = if (done) task.completedAt?.let { taskDetailTimestamp(it, LocalUse24HourTime.current) } else null
             Text(label ?: task.scheduleDateTimeLabel(LocalUse24HourTime.current) ?: "Unscheduled",
-                Modifier.weight(1f), color = Muted, fontFamily = PlexMonoFamily, fontSize = 10.sp,
+                Modifier.weight(1f), color = Muted, fontFamily = SecondaryFontFamily, fontSize = 10.sp,
                 lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
         },
         focusAction = {

@@ -64,7 +64,7 @@ internal fun EmojiIconButton(
                 ) {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Choose an icon", Modifier.weight(1f), fontFamily = ManropeFamily)
+                            Text("Choose an icon", Modifier.weight(1f), fontFamily = PrimaryFontFamily)
                             if (value != null) {
                                 HapticTextButton(onClick = { onChange(null); open = false }) {
                                     Text("Remove", color = Muted)

@@ -41,7 +41,7 @@ internal fun SettingsItemRow(
             Icon(icon, null, Modifier.size(20.dp), tint = Ink)
         }
         Column(Modifier.weight(1f).padding(vertical = if (description == null) 0.dp else 6.dp)) {
-            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp,
+            Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
                 lineHeight = 20.sp, letterSpacing = 0.sp)
             description?.let { BodyCaption(it) }
         }

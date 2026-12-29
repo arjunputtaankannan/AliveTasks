@@ -6,6 +6,24 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+internal fun Typography.withFontFamily(font: FontFamily): Typography = copy(
+    displayLarge = displayLarge.copy(fontFamily = font),
+    displayMedium = displayMedium.copy(fontFamily = font),
+    displaySmall = displaySmall.copy(fontFamily = font),
+    headlineLarge = headlineLarge.copy(fontFamily = font),
+    headlineMedium = headlineMedium.copy(fontFamily = font),
+    headlineSmall = headlineSmall.copy(fontFamily = font),
+    titleLarge = titleLarge.copy(fontFamily = font),
+    titleMedium = titleMedium.copy(fontFamily = font),
+    titleSmall = titleSmall.copy(fontFamily = font),
+    bodyLarge = bodyLarge.copy(fontFamily = font),
+    bodyMedium = bodyMedium.copy(fontFamily = font),
+    bodySmall = bodySmall.copy(fontFamily = font),
+    labelLarge = labelLarge.copy(fontFamily = font),
+    labelMedium = labelMedium.copy(fontFamily = font),
+    labelSmall = labelSmall.copy(fontFamily = font)
+)
+
 val Typography = Typography(
     headlineSmall = TextStyle(
         fontFamily = FontFamily.Default,

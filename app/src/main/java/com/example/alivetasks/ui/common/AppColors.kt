@@ -5,6 +5,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
 import com.example.alivetasks.ui.theme.ActionNavy
 import com.example.alivetasks.ui.theme.DarkActionSlate
@@ -14,6 +15,8 @@ import com.example.alivetasks.ui.theme.DarkOnSurface
 import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.LightBackground
 import com.example.alivetasks.ui.theme.LightSurface
+import com.example.alivetasks.ui.theme.LocalAppAppearance
+import com.example.alivetasks.ui.theme.onAppColor
 
 internal val Paper: Color
     @Composable get() = if (LocalDarkAppearance.current) {
@@ -26,7 +29,31 @@ internal val Ink: Color
     } else ActionNavy
 
 internal val Accent: Color
-    @Composable get() = if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
+    @Composable get() {
+        val custom = LocalAppAppearance.current.secondaryColor
+        return if (custom != null) readableAccent(custom, Paper)
+            else if (LocalHomeGlass.current || !LocalDarkAppearance.current) Ink else Color(0xffe6e8eb)
+    }
+
+internal val PrimaryControlTint: Color
+    @Composable get() = LocalAppAppearance.current.primaryColor?.let { readableAccent(it, Paper) } ?: Ink
+
+internal fun readableAccent(color: Color, background: Color): Color {
+    val backgroundLuminance = background.luminance() + .05f
+    fun contrast(value: Color): Float {
+        val luminance = value.luminance() + .05f
+        return maxOf(luminance, backgroundLuminance) / minOf(luminance, backgroundLuminance)
+    }
+    if (contrast(color) >= 4.5f) return color
+    val target = onAppColor(background)
+    var low = 0f
+    var high = 1f
+    repeat(8) {
+        val midpoint = (low + high) / 2f
+        if (contrast(lerp(color, target, midpoint)) >= 4.5f) high = midpoint else low = midpoint
+    }
+    return lerp(color, target, high)
+}
 
 internal val DefaultProjectColor: Color
     @Composable get() = if (LocalHomeGlass.current) Ink else if (LocalDarkAppearance.current) Color(0xffaab7d2) else Color(0xff425bc1)
@@ -63,7 +90,7 @@ internal val OnFilled: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xff111923) else Color(0xffffffff)
 
 internal val ActionFill: Color
-    @Composable get() = when {
+    @Composable get() = LocalAppAppearance.current.primaryColor ?: when {
         LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xffe5edf6)
         LocalHomeGlass.current -> {
             val background = LocalGlassBackground.current
@@ -74,7 +101,7 @@ internal val ActionFill: Color
     }
 
 internal val ActionLabel: Color
-    @Composable get() = when {
+    @Composable get() = LocalAppAppearance.current.primaryColor?.let(::onAppColor) ?: when {
         LocalHomeGlass.current && LocalGlassWallpaperSelected.current -> Color(0xff111923)
         LocalHomeGlass.current && LocalGlassBackground.current.dark -> Ink
         LocalHomeGlass.current -> ActionNavy
@@ -83,7 +110,8 @@ internal val ActionLabel: Color
     }
 
 internal val DatePickerSelectionLabel: Color
-    @Composable get() = if (LocalHomeGlass.current || LocalDarkAppearance.current) ActionLabel else Paper
+    @Composable get() = if (LocalAppAppearance.current.primaryColor != null || LocalHomeGlass.current ||
+        LocalDarkAppearance.current) ActionLabel else Paper
 
 @Composable
 internal fun focusEnergyColor(energy: String): Color {
@@ -101,7 +129,11 @@ internal fun appSwitchColors(checked: SwitchColors = SwitchDefaults.colors()): S
     val track = if (dark) Color(0xff373737) else Color(0xffe5e5e5)
     val thumb = if (dark) Color(0xffd4d4d4) else Color(0xff686868)
     val border = if (dark) Color(0xff737373) else Color(0xff969696)
+    val custom = LocalAppAppearance.current.primaryColor
     return checked.copy(
+        checkedThumbColor = custom?.let(::onAppColor) ?: checked.checkedThumbColor,
+        checkedTrackColor = custom ?: checked.checkedTrackColor,
+        checkedBorderColor = custom ?: checked.checkedBorderColor,
         uncheckedThumbColor = thumb,
         uncheckedTrackColor = track,
         uncheckedBorderColor = border,

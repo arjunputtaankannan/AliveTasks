@@ -43,6 +43,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import com.example.alivetasks.ui.theme.LocalPrimaryFontFamily
+import com.example.alivetasks.ui.theme.LocalSecondaryFontFamily
+import com.example.alivetasks.ui.theme.AppFont
+import com.example.alivetasks.ui.theme.LocalAppAppearance
+import com.example.alivetasks.ui.theme.withAppearanceColors
+import com.example.alivetasks.ui.theme.withFontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -62,16 +68,25 @@ internal val LocalCompactHome = compositionLocalOf { false }
 internal val TaskFocusIconSize = 20.dp
 internal val TasksActionVerticalPadding = 8.dp
 
-internal val ManropeFamily = FontFamily(
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W200),
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W300),
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W400),
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W500),
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W600),
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W700),
-    androidx.compose.ui.text.font.Font(R.font.manrope_variable, FontWeight.W800)
-)
-internal val PlexMonoFamily = FontFamily(androidx.compose.ui.text.font.Font(R.font.ibm_plex_mono_regular))
+internal val PrimaryFontFamily: FontFamily
+    @Composable get() = LocalPrimaryFontFamily.current
+
+internal val SecondaryFontFamily: FontFamily
+    @Composable get() = LocalSecondaryFontFamily.current
+
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+@Composable
+internal fun weightedPrimaryFont(weight: FontWeight): FontFamily =
+    if (LocalAppAppearance.current.primaryFont == AppFont.MANROPE.name && android.os.Build.VERSION.SDK_INT >= 26) {
+        remember(weight) {
+            FontFamily(androidx.compose.ui.text.font.Font(
+                com.example.alivetasks.R.font.manrope_variable, weight = weight,
+                variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+                    androidx.compose.ui.text.font.FontVariation.weight(weight.weight)
+                )
+            ))
+        }
+    } else PrimaryFontFamily
 
 internal val TaskPriorityOptions = TaskPriority.entries.map { it.label }
 
@@ -91,7 +106,7 @@ internal fun PriorityOptions(selected: String, choose: (String) -> Unit) {
     TaskPriorityOptions.forEach { priority ->
         DropdownMenuItem(
             modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
-            text = { Text(taskPriorityText(priority), color = taskPriorityColor(priority), fontFamily = ManropeFamily) },
+            text = { Text(taskPriorityText(priority), color = taskPriorityColor(priority), fontFamily = PrimaryFontFamily) },
             trailingIcon = if (taskPriorityText(selected) == priority) ({ CompletionTick(Ink) }) else null,
             onClick = rememberAppHapticAction { choose(priority) }
         )
@@ -103,7 +118,7 @@ internal fun PriorityText(priority: String, todayEssential: Boolean = false) {
     val label = if (todayEssential && TaskPriority.from(priority) == TaskPriority.Essential) "Today’s Essential"
         else taskPriorityText(priority)
     Text(label.uppercase(), color = taskPriorityColor(priority),
-        fontFamily = PlexMonoFamily, fontSize = 10.sp, lineHeight = 16.sp)
+        fontFamily = SecondaryFontFamily, fontSize = 10.sp, lineHeight = 16.sp)
 }
 
 @Composable
@@ -169,11 +184,11 @@ internal fun HomePriorityDropdown(priority: String, todayEssential: Boolean = fa
 }
 
 @Composable
-internal fun Caption(value: String, modifier: Modifier = Modifier) = Text(value, modifier = modifier, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, fontFamily = PlexMonoFamily)
+internal fun Caption(value: String, modifier: Modifier = Modifier) = Text(value, modifier = modifier, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, fontFamily = SecondaryFontFamily)
 
 @Composable
 internal fun BodyCaption(value: String, modifier: Modifier = Modifier) = Text(
-    value, modifier = modifier, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp
+    value, modifier = modifier, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp, lineHeight = 16.sp
 )
 
 @Composable
@@ -182,7 +197,7 @@ internal fun Heading(
     maxLines: Int = Int.MAX_VALUE,
     overflow: androidx.compose.ui.text.style.TextOverflow = androidx.compose.ui.text.style.TextOverflow.Clip
 ) = Text(
-    value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+    value, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
     fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-1).sp,
     maxLines = maxLines, overflow = overflow
 )
@@ -209,14 +224,14 @@ internal fun ThemedBackButton(
     ) {
         Box(background.heightIn(min = 32.dp).padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center) {
-            Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp, maxLines = 1)
+            Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
 
 @Composable
 internal fun DayThreadHeading(value: String) = Text(
-    value, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+    value, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
     fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1).sp
 )
 
@@ -233,7 +248,7 @@ internal fun Command(label: String, primary: Boolean = false, icon: ImageVector?
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val tint = if (primary) ActionLabel else Ink
             icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(16.dp)) }
-            Text(label, color = tint, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text(label, color = tint, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
         }
     }
 }
@@ -252,7 +267,7 @@ internal fun Record(title: String, detail: String, reminderMode: String? = null,
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RecordIconTile(emoji, icon, colorHex)
             Column(Modifier.weight(1f)) {
-                ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = ManropeFamily,
+                ReminderTitle(title, reminderMode, fontSize = 19.sp, color = Ink, fontFamily = PrimaryFontFamily,
                     fontWeight = FontWeight.Medium)
                 if (detail.isNotBlank()) Caption(detail)
             }
@@ -319,7 +334,7 @@ internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             icon?.let { Icon(it, null, tint = Accent, modifier = Modifier.size(14.dp)) }
-            Text(label, Modifier.weight(1f, fill = false), color = Accent, fontFamily = PlexMonoFamily,
+            Text(label, Modifier.weight(1f, fill = false), color = Accent, fontFamily = SecondaryFontFamily,
                 fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Icon(ModernIcons.ArrowOutward, contentDescription = null, tint = Accent, modifier = Modifier.size(12.dp))
@@ -358,7 +373,7 @@ internal fun TrailTaskEntry(
                 .clip(RoundedCornerShape(HomeControlRadius))
                 .then(if (titleEnabled) Modifier.appHapticClickable(role = Role.Button, onClick = open) else Modifier)) {
                 ReminderTitle(task.taskName, task.titleReminderMode(),
-                    color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                    color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
                     fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
             }
             titleTrailing()
@@ -442,7 +457,7 @@ private fun TaskRecordLink(label: String, icon: androidx.compose.ui.graphics.vec
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         RecordIconTile(emoji, icon, colorHex, size = 24.dp, showBackground = false)
-        Text("$label\u00a0↗", Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+        Text("$label\u00a0↗", Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
             fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
@@ -461,6 +476,7 @@ internal fun TaskActionLink(
     val color = when {
         tint != Color.Unspecified -> tint
         !primary -> Accent
+        LocalAppAppearance.current.primaryColor != null -> readableAccent(ActionFill, Paper)
         LocalDarkAppearance.current -> DarkOnPrimaryContainer
         else -> ActionNavy
     }
@@ -472,7 +488,7 @@ internal fun TaskActionLink(
     ) {
         icon?.let { Icon(it, null, tint = color, modifier = Modifier.size(14.dp)) }
         leading()
-        Text("$label\u00a0↗", color = color, fontFamily = ManropeFamily, fontSize = 12.sp,
+        Text("$label\u00a0↗", color = color, fontFamily = PrimaryFontFamily, fontSize = 12.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, lineHeight = 16.sp)
     }
 }
@@ -730,7 +746,7 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
         val label = message.visuals.actionLabel
         val action: (@Composable () -> Unit)? = label?.let {
             { HapticTextButton(onClick = message::performAction) {
-                Text(it, color = Accent, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold)
+                Text(it, color = Accent, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold)
             } }
         }
         val surface = if (LocalHomeGlass.current) Modifier.threadGlassOverlay(14.dp, Tile)
@@ -743,7 +759,7 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
                 contentColor = Ink
             ) {
                 Text(message.visuals.message, Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    fontFamily = ManropeFamily, fontSize = 14.sp)
+                    fontFamily = PrimaryFontFamily, fontSize = 14.sp)
             }
         } else Snackbar(
             modifier = surface,
@@ -752,31 +768,14 @@ internal fun ThreadFeedbackHost(state: SnackbarHostState, modifier: Modifier = M
             contentColor = Ink,
             action = action
         ) {
-            Text(message.visuals.message, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text(message.visuals.message, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
         }
     }
 }
 
 @Composable
 internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> Unit) {
-    val defaults = Typography()
-    val typography = defaults.copy(
-        displayLarge = defaults.displayLarge.copy(fontFamily = ManropeFamily),
-        displayMedium = defaults.displayMedium.copy(fontFamily = ManropeFamily),
-        displaySmall = defaults.displaySmall.copy(fontFamily = ManropeFamily),
-        headlineLarge = defaults.headlineLarge.copy(fontFamily = ManropeFamily),
-        headlineMedium = defaults.headlineMedium.copy(fontFamily = ManropeFamily),
-        headlineSmall = defaults.headlineSmall.copy(fontFamily = ManropeFamily),
-        titleLarge = defaults.titleLarge.copy(fontFamily = ManropeFamily),
-        titleMedium = defaults.titleMedium.copy(fontFamily = ManropeFamily),
-        titleSmall = defaults.titleSmall.copy(fontFamily = ManropeFamily),
-        bodyLarge = defaults.bodyLarge.copy(fontFamily = ManropeFamily),
-        bodyMedium = defaults.bodyMedium.copy(fontFamily = ManropeFamily),
-        bodySmall = defaults.bodySmall.copy(fontFamily = ManropeFamily),
-        labelLarge = defaults.labelLarge.copy(fontFamily = ManropeFamily),
-        labelMedium = defaults.labelMedium.copy(fontFamily = ManropeFamily),
-        labelSmall = defaults.labelSmall.copy(fontFamily = ManropeFamily)
-    )
+    val typography = Typography().withFontFamily(PrimaryFontFamily)
     val scheme = if (LocalDarkAppearance.current) darkColorScheme(primary = Accent, onPrimary = Paper, surface = Paper, background = Paper, onBackground = Ink, onSurface = Ink, surfaceVariant = Tile, onSurfaceVariant = Muted, outline = Muted, error = RailRed) else lightColorScheme(primary = Accent, onSurface = Ink,
         surface = Paper, background = Paper, onBackground = Ink, outline = Muted)
     val controls = if (LocalHomeGlass.current) scheme.copy(
@@ -784,11 +783,11 @@ internal fun ThreadTheme(feedback: (String) -> Unit, content: @Composable () -> 
         primaryContainer = Paper, onPrimaryContainer = Ink,
         secondaryContainer = Paper, onSecondaryContainer = Ink
     ) else scheme
-    MaterialTheme(colorScheme = controls, typography = typography) {
+    MaterialTheme(colorScheme = controls.withAppearanceColors(), typography = typography) {
         CompositionLocalProvider(
             LocalContentColor provides Ink,
             LocalThreadFeedback provides feedback,
-            LocalTextStyle provides TextStyle(fontFamily = ManropeFamily, color = Ink, fontSize = 14.sp),
+            LocalTextStyle provides TextStyle(fontFamily = PrimaryFontFamily, color = Ink, fontSize = 14.sp),
             content = content
         )
     }
@@ -882,7 +881,7 @@ internal fun TaskFocusButton(iconOnly: Boolean, label: String = "Focus", focus: 
                 TaskFocusPlayIcon(
                     modifier = if (iconOnly) Modifier.semantics { contentDescription = label } else Modifier
                 )
-                if (!iconOnly) Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                if (!iconOnly) Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
             }
         }
     }
@@ -918,7 +917,7 @@ internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: (
             Text(
                 label, Modifier.glassAwareButtonBackground(HomeControlRadius, ActionFill)
                     .padding(horizontal = 8.dp, vertical = TasksActionVerticalPadding),
-                color = ActionLabel, fontFamily = ManropeFamily, fontSize = 11.sp
+                color = ActionLabel, fontFamily = PrimaryFontFamily, fontSize = 11.sp
             )
         } else {
             ThreadGlassPanel(HomeControlRadius) {
@@ -927,7 +926,7 @@ internal fun TaskQueueAction(label: String, primary: Boolean = false, onClick: (
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 11.sp)
+                    Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                     Icon(
                         androidx.compose.material.icons.Icons.Outlined.ArrowOutward,
                         contentDescription = null, tint = Ink, modifier = Modifier.size(11.dp)

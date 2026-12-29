@@ -214,10 +214,13 @@ fun AliveTasksTheme(
         LocalDarkAppearance provides darkTheme,
         LocalAppColors provides appColors
     ) {
-        MaterialTheme(
-            colorScheme = colorScheme,
-            typography = Typography,
-            content = content
-        )
+        AppAppearanceProvider {
+            MaterialTheme(
+                colorScheme = colorScheme.withAppearanceColors(),
+                typography = if (LocalAppAppearance.current.primaryFont == AppFont.MANROPE.name) Typography
+                    else Typography.withFontFamily(LocalPrimaryFontFamily.current),
+                content = content
+            )
+        }
     }
 }

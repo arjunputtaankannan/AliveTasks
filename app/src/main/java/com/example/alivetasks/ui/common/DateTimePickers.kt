@@ -129,18 +129,18 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
                             Text(if (rangeEnabled) "SELECT DATE RANGE" else "SELECT DATE",
-                                color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                                color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                             Spacer(Modifier.height(8.dp))
                             Text(
                                 if (rangeStart != rangeEnd) "${shortDate(rangeStart.toString())} – ${shortDate(rangeEnd.toString())}"
                                 else selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
-                                color = Ink, fontFamily = ManropeFamily, fontSize = 20.sp, maxLines = 1
+                                color = Ink, fontFamily = PrimaryFontFamily, fontSize = 20.sp, maxLines = 1
                             )
                             if (rangeEnabled) {
                                 Text(
                                     if (awaitingEnd) "Choose an end date or tap Done for one day."
                                     else "Choose one day or tap two dates for a range.",
-                                    color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
+                                    color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
@@ -159,7 +159,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
                                                 "${month.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${month.year}",
-                                                Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 17.sp
+                                                Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 17.sp
                                             )
                                             HapticIconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
                                                 Icon(ModernIcons.ChevronLeft, "Previous month", tint = Muted)
@@ -172,7 +172,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         Row(Modifier.fillMaxWidth()) {
                                             listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
                                                 Box(Modifier.weight(1f).height(32.dp), contentAlignment = Alignment.Center) {
-                                                    Text(label, color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+                                                    Text(label, color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
                                                 }
                                             }
                                         }
@@ -193,7 +193,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                             ) {
                                                 if (date != null) Text(
                                                     date.dayOfMonth.toString(), color = if (isSelected) DatePickerSelectionLabel else Ink,
-                                                    fontFamily = ManropeFamily, fontSize = 15.sp
+                                                    fontFamily = PrimaryFontFamily, fontSize = 15.sp
                                                 )
                                                 if (date in active.markedDays) {
                                                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
@@ -206,7 +206,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             }
                             if (active.markedDays.isNotEmpty()) {
                                 Text("•  Completed tasks", Modifier.padding(top = 4.dp),
-                                    color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+                                    color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
@@ -224,8 +224,8 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(16.dp),
                                 singleLine = true,
-                                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = PlexMonoFamily, fontSize = 11.sp) },
-                                placeholder = { Text("DD/MM/YYYY", fontFamily = PlexMonoFamily) },
+                                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = SecondaryFontFamily, fontSize = 11.sp) },
+                                placeholder = { Text("DD/MM/YYYY", fontFamily = SecondaryFontFamily) },
                                 visualTransformation = DateEntryVisualTransformation(),
                                 isError = dateEntryInvalid,
                                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -233,7 +233,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                     imeAction = androidx.compose.ui.text.input.ImeAction.Done
                                 ),
                                 textStyle = androidx.compose.ui.text.TextStyle(
-                                    color = Ink, fontFamily = PlexMonoFamily, fontSize = 16.sp
+                                    color = Ink, fontFamily = SecondaryFontFamily, fontSize = 16.sp
                                 ),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedTextColor = Ink, unfocusedTextColor = Ink,
@@ -254,7 +254,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         "${it.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} $year has ${it.lengthOfMonth()} days."
                                     }
                                 }
-                                Text(error, color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
+                                Text(error, color = RailRed, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
                             }
                             Spacer(Modifier.height(16.dp))
                             val today = LocalDate.now()
@@ -276,7 +276,7 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                                         ) {
                                             Text(
                                                 label, color = if (activeQuickChoice) DatePickerSelectionLabel else Accent,
-                                                fontFamily = PlexMonoFamily, fontSize = 11.sp
+                                                fontFamily = SecondaryFontFamily, fontSize = 11.sp
                                             )
                                         }
                                     }
@@ -292,13 +292,13 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
                             horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
                         ) {
                             HapticTextButton(onClick = { request = null }) {
-                                Text("CANCEL", color = Muted, fontFamily = PlexMonoFamily)
+                                Text("CANCEL", color = Muted, fontFamily = SecondaryFontFamily)
                             }
                             HapticTextButton(enabled = canConfirm, onClick = {
                                 request = null
                                 if (active.onRangePicked != null) active.onRangePicked(rangeStart, rangeEnd)
                                 else active.onPicked(parsedEntry ?: selectedDate)
-                            }) { Text("DONE", color = if (canConfirm) Accent else Muted.copy(alpha = .55f), fontFamily = PlexMonoFamily) }
+                            }) { Text("DONE", color = if (canConfirm) Accent else Muted.copy(alpha = .55f), fontFamily = SecondaryFontFamily) }
                         }
                     }
                 }

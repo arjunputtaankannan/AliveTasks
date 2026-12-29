@@ -315,14 +315,14 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                     else -> null
                 }
                 if (rowTimestamp != null) {
-                    Text(rowTimestamp, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+                    Text(rowTimestamp, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ItemIconTitle(task.emoji, Modifier.weight(1f)) {
                     ReminderTitle(task.taskName, task.titleReminderMode(),
-                        color = Ink, fontFamily = ManropeFamily,
+                        color = Ink, fontFamily = PrimaryFontFamily,
                         fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
                 }
                 if (selection.active) TaskCheckboxMark(task.id in selection.ids)
@@ -353,7 +353,7 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                             ) {
                                 ThreadGlassPanel(HomeControlRadius) {
                                     Text(
-                                        schedule, Modifier.padding(8.dp), color = Muted, fontFamily = ManropeFamily,
+                                        schedule, Modifier.padding(8.dp), color = Muted, fontFamily = PrimaryFontFamily,
                                         fontSize = 12.sp, lineHeight = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -397,7 +397,7 @@ private fun taskFocusLabelCrowdsActions(
 ): Boolean {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val textStyle = LocalTextStyle.current.copy(fontFamily = ManropeFamily)
+    val textStyle = LocalTextStyle.current.copy(fontFamily = PrimaryFontFamily)
     fun textWidth(label: String, fontSize: Int) = with(density) {
         measurer.measure(label, style = textStyle.copy(fontSize = fontSize.sp), maxLines = 1).size.width.toDp()
     }

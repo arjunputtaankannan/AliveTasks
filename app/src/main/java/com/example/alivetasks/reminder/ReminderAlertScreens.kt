@@ -104,10 +104,10 @@ fun MockCallScreen(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 32.sp, lineHeight = 40.sp)
+            Text(title, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 32.sp, lineHeight = 40.sp)
             if (!description.isNullOrBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp,
+                Text(description, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
                     lineHeight = 22.sp)
             }
             Spacer(Modifier.height(12.dp))
@@ -211,15 +211,15 @@ fun AlarmScreen(
                 Caption("ALARM RINGING")
             }
             Spacer(Modifier.height(10.dp))
-            Text(currentTime, color = Ink, fontFamily = ManropeFamily, fontSize = 54.sp, lineHeight = 60.sp)
+            Text(currentTime, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 54.sp, lineHeight = 60.sp)
             Spacer(Modifier.height(20.dp))
             Column(Modifier.fillMaxWidth().alertPanel(16.dp, Tile, RoundedCornerShape(16.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AlertContext(type, priority, projectName, projectIcon)
-                Text(title, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                Text(title, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
                     fontSize = 26.sp, lineHeight = 32.sp)
                 if (!description.isNullOrBlank()) {
-                    Text(description, color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, lineHeight = 21.sp)
+                    Text(description, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 14.sp, lineHeight = 21.sp)
                 }
             }
         }
@@ -251,7 +251,7 @@ private fun AlertButton(
             contentColor = if (primary) ActionLabel else Ink
         )
     ) {
-        Text(label, fontFamily = ManropeFamily, textAlign = TextAlign.Center)
+        Text(label, fontFamily = PrimaryFontFamily, textAlign = TextAlign.Center)
     }
 }
 

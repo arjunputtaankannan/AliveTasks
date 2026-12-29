@@ -130,7 +130,7 @@ internal fun PriorityColorsPage(onBack: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(ModernIcons.Flag, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-                        Text(priority.label, Modifier.weight(1f), color = color, fontFamily = ManropeFamily)
+                        Text(priority.label, Modifier.weight(1f), color = color, fontFamily = PrimaryFontFamily)
                         CaptureColorPicker("${priority.label} color", TaskPriorityColors.customColor(context, priority),
                             enabled = true, emptyLabel = "Default color") {
                             TaskPriorityColors.set(context, priority, it)

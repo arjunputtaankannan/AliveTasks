@@ -38,8 +38,8 @@ internal fun CollectionEmptyContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
     ) {
-        Text(message, color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp, textAlign = TextAlign.Center)
-        if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily,
+        Text(message, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 14.sp, textAlign = TextAlign.Center)
+        if (detail != null) Text(detail, color = Muted, fontFamily = PrimaryFontFamily,
             fontSize = 12.sp, textAlign = TextAlign.Center)
         if (actionLabel != null) Command(actionLabel, icon = actionIcon, action = action)
     }
@@ -93,7 +93,7 @@ internal fun CollectionFilterSummary(shown: Int, labels: List<String>, clearAtEn
         Text(
             "$shown shown · ${labels.joinToString(" · ")}",
             modifier = Modifier.weight(1f, fill = clearAtEnd),
-            color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp
+            color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp
         )
         if (clearAtEnd) {
             ReminderClearButton("Clear view", iconSize = 20.dp, onClick = clear)

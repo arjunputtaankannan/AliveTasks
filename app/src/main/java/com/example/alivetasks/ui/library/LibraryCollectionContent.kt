@@ -144,7 +144,7 @@ internal fun TaskGroupHeader(title: String, count: Int, expanded: Boolean, toggl
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily,
+        Text(title, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
             fontWeight = FontWeight.SemiBold, fontSize = 18.sp, lineHeight = 23.sp)
         Caption(count.toString())
         Icon(if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
@@ -171,7 +171,7 @@ internal fun CollectionChecklistItem(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         TaskCheckboxMark(checked)
-        Text(title, color = if (checked) Muted else Ink, fontFamily = ManropeFamily,
+        Text(title, color = if (checked) Muted else Ink, fontFamily = PrimaryFontFamily,
             fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -214,7 +214,7 @@ internal fun CollectionEntryRow(
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RecordIconTile(emoji, fallbackIcon, colorHex)
-                    ReminderTitle(title, reminderMode, color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.Medium,
+                    ReminderTitle(title, reminderMode, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
                         fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)

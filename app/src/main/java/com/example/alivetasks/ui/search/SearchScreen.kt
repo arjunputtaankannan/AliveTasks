@@ -122,7 +122,7 @@ internal fun ThreadSearch(
                     }, emoji = match.emoji, colorHex = match.colorHex) { visit(match.destination) }
                 match.destination == UnlockSecretsSearchResult -> Record(match.title, "Vault") { unlockVaultSearch() }
                 else -> Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text(match.title, modifier = Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                    Text(match.title, modifier = Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily)
                     if (match.copyable) HapticTextButton(onClick = { vaultSearch?.copy?.invoke(match.destination) }) {
                         Text("Copy", color = Ink)
                     }

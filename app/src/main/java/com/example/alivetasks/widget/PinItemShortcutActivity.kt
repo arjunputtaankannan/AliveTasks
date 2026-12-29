@@ -42,7 +42,7 @@ import com.example.alivetasks.ui.common.Heading
 import com.example.alivetasks.ui.navigation.LibrarySearch
 import com.example.alivetasks.ui.navigation.LibraryTabs
 import com.example.alivetasks.ui.common.Ink
-import com.example.alivetasks.ui.common.ManropeFamily
+import com.example.alivetasks.ui.common.PrimaryFontFamily
 import com.example.alivetasks.ui.common.Paper
 import com.example.alivetasks.ui.common.ThemedBackButton
 import com.example.alivetasks.ui.common.Tile
@@ -195,7 +195,7 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                                     }
                                 }
                                 Column {
-                                    Text(item.title, color = Ink, fontFamily = ManropeFamily, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(item.title, color = Ink, fontFamily = PrimaryFontFamily, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     item.context?.let { Caption(it) }
                                 }
                             }

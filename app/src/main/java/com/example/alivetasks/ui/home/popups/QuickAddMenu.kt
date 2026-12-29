@@ -12,6 +12,8 @@ import com.example.alivetasks.ui.vault.*
 import com.example.alivetasks.ui.common.*
 import androidx.compose.ui.graphics.Color
 import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.LocalAppAppearance
+import com.example.alivetasks.ui.theme.onAppColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -246,7 +248,7 @@ internal fun QuickSearchField(
             onValueChange = onQueryChange,
             modifier = field.focusRequester(focusRequester).semantics { contentDescription = "Search" },
             singleLine = true,
-            textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
+            textStyle = TextStyle(color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp),
             cursorBrush = SolidColor(Accent),
             keyboardOptions = if (privateSearch) {
                 KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Search)
@@ -258,7 +260,7 @@ internal fun QuickSearchField(
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
                     Box(Modifier.weight(1f)) {
-                        if (query.isEmpty()) Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
+                        if (query.isEmpty()) Text("Search", color = Muted, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
                         fieldContent()
                     }
                 }
@@ -278,7 +280,7 @@ internal fun QuickSearchField(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(ModernIcons.Search, null, tint = Muted, modifier = Modifier.size(18.dp))
-            Text("Search", color = Muted, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text("Search", color = Muted, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
         }
     }
 }
@@ -299,7 +301,7 @@ private fun BoxScope.QuickSearchResults(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(if (notesLoaded) "No matches" else "Loading notes…", color = Ink,
-                    fontFamily = ManropeFamily, fontSize = 14.sp)
+                    fontFamily = PrimaryFontFamily, fontSize = 14.sp)
                 if (notesLoaded) BodyCaption("Try a different search term.")
             }
             if (notesLoaded) HapticIconButton(onClick = clearSearch) {
@@ -359,9 +361,9 @@ internal fun QuickAddRow(
         if (detail == "Project" || detail == "Note") RecordIconTile(emoji, icon, colorHex)
         else Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
         Column(Modifier.weight(1f)) {
-            ReminderTitle(label, reminderMode, color = Ink, fontFamily = ManropeFamily, fontSize = 15.sp,
+            ReminderTitle(label, reminderMode, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp,
                 fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (detail != null) Text(detail, color = Muted, fontFamily = ManropeFamily, fontSize = 11.sp)
+            if (detail != null) Text(detail, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 11.sp)
         }
         if (copy != null) IconButton(onClick = copy) {
             Icon(ModernIcons.Copy, "Copy secret", tint = Ink, modifier = Modifier.size(20.dp))
@@ -378,14 +380,17 @@ internal fun SolidPlusButton(
     onClick: () -> Unit
 ) {
     val glass = LocalHomeGlass.current
+    val customPrimary = LocalAppAppearance.current.primaryColor
+    val iconTint = if (glass) customPrimary?.let { readableAccent(it, Paper) } ?: Ink
+        else customPrimary?.let(::onAppColor) ?: Color.White
     Surface(
         modifier = modifier.threadGlassOverlay(HomePlusCornerRadius, Paper),
-        color = if (glass) Color.Transparent else ActionNavy,
+        color = if (glass) Color.Transparent else customPrimary ?: ActionNavy,
         shape = RoundedCornerShape(HomePlusCornerRadius)
     ) {
         Box(Modifier.size(size).appHapticClickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center) {
-            Icon(icon, label, tint = if (glass) Ink else Color.White, modifier = Modifier.size(26.dp))
+            Icon(icon, label, tint = iconTint, modifier = Modifier.size(26.dp))
         }
     }
 }

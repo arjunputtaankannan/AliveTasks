@@ -52,7 +52,7 @@ internal fun FActionButton(
             Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(16.dp)) }
-                Text(label, color = tint, fontFamily = ManropeFamily, fontSize = 13.sp)
+                Text(label, color = tint, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
             }
         }
     }
@@ -93,7 +93,7 @@ internal fun LinkedDetailRow(
         if (colorHex != null) RecordIconTile(emoji, icon, colorHex, size = 24.dp)
         else if (emoji.isNullOrBlank()) Icon(icon, null, tint = Accent, modifier = Modifier.size(20.dp))
         ItemIconTitle(emoji.takeIf { colorHex == null }, Modifier.weight(1f)) {
-            Text(title, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+            Text(title, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
         }
         if (enabled) DetailRowArrow()
     }
@@ -143,11 +143,11 @@ internal fun DetailProperty(
                 }
             }
         }
-        Text(label, Modifier.width(68.dp), color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp)
+        Text(label, Modifier.width(68.dp), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(value, Modifier.weight(1f, fill = false), color = Ink,
-                    fontSize = 14.sp, fontFamily = ManropeFamily, lineHeight = 20.sp)
+                    fontSize = 14.sp, fontFamily = PrimaryFontFamily, lineHeight = 20.sp)
                 if (enabled && actionBesideValue) DetailRowArrow(actionIcon)
             }
             if (!preview.isNullOrBlank()) Text(preview, color = Muted, fontSize = 12.sp,

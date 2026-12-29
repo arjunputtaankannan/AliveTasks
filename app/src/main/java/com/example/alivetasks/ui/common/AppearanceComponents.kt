@@ -527,7 +527,8 @@ internal fun Modifier.builtInGlassButtonFace(
     emphasized: Boolean = true
 ): Modifier {
     if (!useBuiltInGlassButtons) return this
-    val face = if (emphasized) background(ActionFill.copy(alpha = .26f), shape) else this
+    val customPrimary = com.example.alivetasks.ui.theme.LocalAppAppearance.current.primaryColor
+    val face = if (emphasized) background(customPrimary ?: ActionFill.copy(alpha = .26f), shape) else this
     return face.glassButtonFace(radius, shape)
 }
 
@@ -547,8 +548,9 @@ internal fun glassAwareButtonContainerColor(fallback: Color): Color =
 @Composable
 internal fun Modifier.glassControlHighlight(enabled: Boolean = true, neutral: Boolean = false): Modifier {
     val whiteThumb = neutral || LocalGlassWallpaperSelected.current
-    val swatch = if (whiteThumb) Color.White else LocalGlassBackground.current.swatch
-    val shade = if (whiteThumb) Color(0xffc9c9c9) else swatch
+    val customPrimary = com.example.alivetasks.ui.theme.LocalAppAppearance.current.primaryColor.takeUnless { neutral }
+    val swatch = customPrimary ?: if (whiteThumb) Color.White else LocalGlassBackground.current.swatch
+    val shade = if (whiteThumb && customPrimary == null) Color(0xffc9c9c9) else swatch
     val tint = androidx.compose.ui.graphics.lerp(swatch, Color.White, .48f)
     val opacity = if (enabled) .96f else .52f
     val finish = Brush.verticalGradient(

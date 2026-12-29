@@ -87,8 +87,8 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(ModernIcons.Image, null, tint = Accent, modifier = Modifier.size(18.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(label, color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily)
-                    Text(description, color = Muted, fontSize = 12.sp, fontFamily = ManropeFamily)
+                    Text(label, color = Ink, fontSize = 14.sp, fontFamily = PrimaryFontFamily)
+                    Text(description, color = Muted, fontSize = 12.sp, fontFamily = PrimaryFontFamily)
                 }
                 Icon(ModernIcons.ArrowOutward, null, tint = Accent, modifier = Modifier.size(14.dp))
             }

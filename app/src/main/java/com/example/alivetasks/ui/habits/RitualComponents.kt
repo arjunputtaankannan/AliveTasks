@@ -59,8 +59,8 @@ private fun RitualSectionTitle(history: () -> Unit) {
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = PlexMonoFamily)
-        Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = PlexMonoFamily, fontSize = 13.sp, lineHeight = 16.sp)
+        Text("DAILY RITUALS", color = Muted, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = SecondaryFontFamily)
+        Text("↗", Modifier.padding(start = 4.dp), color = Accent, fontFamily = SecondaryFontFamily, fontSize = 13.sp, lineHeight = 16.sp)
     }
 }
 
@@ -81,7 +81,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
     Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
         RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
-        Text("${checked.size}/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+        Text("${checked.size}/${habits.size}", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
         ThreadIconCompact(if (expanded) "Collapse daily rituals" else "Expand daily rituals",
             if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown) { expanded = !expanded }
     }
@@ -93,7 +93,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
                 val logged = habit in checked
                 Row(Modifier.fillMaxWidth().heightIn(min = 42.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(habit.name, Modifier.weight(1f).padding(end = 8.dp), color = Ink,
-                        fontFamily = ManropeFamily, fontSize = 14.sp, maxLines = 2,
+                        fontFamily = PrimaryFontFamily, fontSize = 14.sp, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
                     if (logged) {
                         Row(
@@ -104,7 +104,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             CompletionTick(Accent, Modifier.clearAndSetSemantics { })
-                            Text("Checked in", color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                            Text("Checked in", color = Accent, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                         }
                     } else ThemedBackButton(
                         "Log check-in",
@@ -158,7 +158,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     }
                 }
                 Text(habit.name, Modifier.fillMaxWidth().padding(top = 3.dp), color = if (editable) Ink else Muted,
-                    fontFamily = ManropeFamily, fontSize = if (compact) 13.sp else 14.sp,
+                    fontFamily = PrimaryFontFamily, fontSize = if (compact) 13.sp else 14.sp,
                     lineHeight = 17.sp, minLines = 2)
                 Column(Modifier.padding(top = if (compact) 2.dp else 8.dp)) {
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
@@ -217,7 +217,7 @@ internal fun RitualList(
                 ) {
                     RitualCheckInGlyph(habit, checked, checkIns, size = 20.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(habit.name, color = if (editable) Ink else Muted, fontFamily = ManropeFamily,
+                        Text(habit.name, color = if (editable) Ink else Muted, fontFamily = PrimaryFontFamily,
                             fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         RitualStreak(streak)
                     }
@@ -264,7 +264,7 @@ private fun RitualProgress(habits: List<Habit>, day: LocalDate, plan: DayPlan, h
     Row(Modifier.fillMaxWidth().heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
         RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
-        Text("$checked/${habits.size}", color = Muted, fontFamily = PlexMonoFamily, fontSize = 12.sp)
+        Text("$checked/${habits.size}", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
     }
 }
 
@@ -373,7 +373,7 @@ private fun RitualStreak(days: Int) {
         repeat((days / 21).coerceIn(1, 3)) {
             Icon(ModernIcons.RoundedFlame, null, Modifier.size(13.dp), tint = color)
         }
-        if (days > 0) Text(days.toString(), color = color, fontFamily = PlexMonoFamily, fontSize = 10.sp)
+        if (days > 0) Text(days.toString(), color = color, fontFamily = SecondaryFontFamily, fontSize = 10.sp)
     }
 }
 
@@ -543,13 +543,13 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
                 singleLine = true,
-                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = PlexMonoFamily, fontSize = 11.sp) },
-                placeholder = { Text("DD/MM/YYYY", fontFamily = PlexMonoFamily) },
+                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = SecondaryFontFamily, fontSize = 11.sp) },
+                placeholder = { Text("DD/MM/YYYY", fontFamily = SecondaryFontFamily) },
                 visualTransformation = DateEntryVisualTransformation(),
                 isError = dateEntryInvalid,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
                     imeAction = androidx.compose.ui.text.input.ImeAction.Done),
-                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = PlexMonoFamily, fontSize = 16.sp),
+                textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = SecondaryFontFamily, fontSize = 16.sp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Ink, unfocusedTextColor = Ink,
                     focusedBorderColor = Accent, unfocusedBorderColor = Muted,
@@ -557,7 +557,7 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
                     cursorColor = Accent, errorBorderColor = RailRed
                 )
             )
-            if (dateEntryInvalid) Text("Enter a valid date", color = RailRed, fontFamily = ManropeFamily, fontSize = 12.sp)
+            if (dateEntryInvalid) Text("Enter a valid date", color = RailRed, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
         }
             BodyCaption(date.format(format) + if (checked) " · Checked in" else " · No check-in",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp))
@@ -583,8 +583,8 @@ internal fun RitualDetailSheet(habit: Habit, day: LocalDate, plan: DayPlan, upda
         titleContentColor = Ink,
         textContentColor = Muted,
         tonalElevation = 0.dp,
-        title = { Text("Edit past check-in?", fontFamily = ManropeFamily, fontWeight = FontWeight.Medium) },
-        text = { Text("${habit.name} · ${date.format(format)}", fontFamily = ManropeFamily) },
+        title = { Text("Edit past check-in?", fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium) },
+        text = { Text("${habit.name} · ${date.format(format)}", fontFamily = PrimaryFontFamily) },
         confirmButton = { Command(checkAction, true) { update(plan.reviseHistory(habit, date)); confirming = false } },
         dismissButton = { Command("Cancel", action = { confirming = false }) }
     )

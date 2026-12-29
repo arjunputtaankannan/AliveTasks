@@ -80,7 +80,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     if (readOnly) Caption("${capacity}m capacity")
                     else Text("${capacity}m capacity · Edit ↗", Modifier.clip(RoundedCornerShape(HomeControlRadius))
                         .appHapticClickable(role = Role.Button) { editing = "capacity" }.padding(vertical = 8.dp),
-                        color = Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                        color = Accent, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                 }
             }
         }
@@ -132,7 +132,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     val minutes = estimates[row.task.id]?.let { "${it}m" }
                     val label = if (readOnly) minutes ?: "No estimate" else "${minutes ?: "Set estimate"} ⌄"
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(label, color = if (readOnly) Muted else Accent, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                        Text(label, color = if (readOnly) Muted else Accent, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                         val actual = focusedMinutes(row.task.id)
                         if (actual > 0) BodyCaption("${actual}m focused")
                     }
@@ -153,7 +153,7 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                     val duration = focusedMinutes(row.task.id).takeIf { it > 0 }?.let { "${it}m focused" }
                         ?: estimates[row.task.id]?.let { "${it}m estimated" } ?: "No estimate"
                     Text(duration,
-                        color = Muted, fontFamily = PlexMonoFamily, fontSize = 11.sp)
+                        color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
                 }
                 HorizontalDivider(color = compactListDividerColor())
             }

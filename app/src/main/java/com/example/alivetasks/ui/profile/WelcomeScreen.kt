@@ -56,7 +56,7 @@ internal fun WelcomeScreen(getStarted: () -> Unit) {
                     contentAlignment = Alignment.Center) {
                     Icon(ModernIcons.RoundedTasks, null, tint = ActionLabel, modifier = Modifier.size(20.dp))
                 }
-                Text("AliveTasks", color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
+                Text("AliveTasks", color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 19.sp)
             }
 
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -66,9 +66,9 @@ internal fun WelcomeScreen(getStarted: () -> Unit) {
                     val offset = (pager.currentPage - index + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
                     Column(Modifier.fillMaxWidth().graphicsLayer { alpha = 1f - offset * .35f },
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(feature.headline, Modifier.semantics { heading() }, color = Ink, fontFamily = ManropeFamily,
+                        Text(feature.headline, Modifier.semantics { heading() }, color = Ink, fontFamily = PrimaryFontFamily,
                             fontWeight = FontWeight.SemiBold, fontSize = 38.sp, lineHeight = 39.sp, letterSpacing = (-1.5).sp)
-                        Text(feature.description, color = Muted, fontFamily = ManropeFamily, fontSize = 15.sp, lineHeight = 20.sp)
+                        Text(feature.description, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 20.sp)
                         WelcomePreview(feature)
                     }
                 }
@@ -91,13 +91,13 @@ internal fun WelcomeScreen(getStarted: () -> Unit) {
             }
             Text("Works offline. No account needed.",
                 Modifier.align(Alignment.CenterHorizontally).padding(bottom = 10.dp),
-                color = Ink, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Box(
                 Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(HomeControlRadius))
                     .background(ActionFill).appHapticClickable(role = Role.Button, onClick = getStarted),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Get started", color = ActionLabel, fontFamily = ManropeFamily,
+                Text("Get started", color = ActionLabel, fontFamily = PrimaryFontFamily,
                     fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
         }

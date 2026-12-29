@@ -23,7 +23,7 @@ import com.example.alivetasks.ui.navigation.LibraryBack
 internal fun ProjectMilestoneLabel(name: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(ModernIcons.Milestone, null, tint = Muted, modifier = Modifier.size(16.dp))
-        Text(name, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+        Text(name, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
     }
 }
 

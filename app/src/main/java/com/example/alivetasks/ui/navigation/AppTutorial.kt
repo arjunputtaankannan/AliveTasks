@@ -353,7 +353,7 @@ private fun BoxScope.TutorialOverlay(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Caption(if (total > 1) "${step.page.tutorialLabel} · ${index + 1} OF $total"
                         else "${step.page.tutorialLabel} · QUICK TOUR")
-                    Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = ManropeFamily, fontSize = 22.sp)
+                    Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 22.sp)
                     BodyCaption(step.instruction)
                     if (!canPractice) {
                         BodyCaption("Once a habit appears in this view, you can try this here.")

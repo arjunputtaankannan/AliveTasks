@@ -584,7 +584,7 @@ private fun VaultTrayInput(
 ) {
     var revealed by remember(secret, show) { mutableStateOf(show) }
     Column(Modifier.fillMaxWidth()) {
-        Text(label, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Text(label, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
         TrayInput(value, change, label, "Enter ${label.lowercase()}", enabled, modifier,
             singleLine = label != FieldType.NOTES.label,
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
@@ -686,7 +686,7 @@ internal fun VaultGroupOrder(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 GroupBadge(group, iconOnly = true)
-                                Text(group.name, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
+                                Text(group.name, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
                             }
                             DetailOptionsMenu("Options for ${group.name}", enabled = !busy && !moving, compact = true) { dismiss ->
                                 VaultOption("Edit", icon = ModernIcons.PenNib) { dismiss(); edit(group) }

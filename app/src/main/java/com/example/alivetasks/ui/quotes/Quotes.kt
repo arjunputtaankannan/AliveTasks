@@ -113,7 +113,7 @@ private fun QuoteTextContent(quote: DayQuote, modifier: Modifier, compact: Boole
             if (!wrapInQuotes) quote.text.trim().removeSurrounding("\"", "\"").removeSurrounding("“", "”")
             else if (quote.source.startsWith("Inspired by ")) quote.text
             else "“" + quote.text.trim().removeSurrounding("“", "”") + "”",
-            color = Ink, fontFamily = ManropeFamily, fontSize = if (compact) 14.sp else 16.sp,
+            color = Ink, fontFamily = PrimaryFontFamily, fontSize = if (compact) 14.sp else 16.sp,
             lineHeight = if (compact) 19.sp else 24.sp,
             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
         )

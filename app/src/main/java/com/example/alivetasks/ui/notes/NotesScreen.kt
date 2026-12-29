@@ -154,7 +154,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
             }
         }) {
         note.typeName?.takeIf { !note.isEncrypted }?.let { type ->
-            Text(type, color = Muted, fontFamily = ManropeFamily,
+            Text(type, color = Muted, fontFamily = PrimaryFontFamily,
                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         val checklist = remember(note.isEncrypted, note.content) {
@@ -210,7 +210,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
         val preview = if (note.isEncrypted) "Encrypted on this device" else if (checklist.isNotEmpty()) "" else
             note.content.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("> ")?.take(120).orEmpty()
         if (preview.isNotBlank()) {
-            Text(preview, color = Muted, fontFamily = ManropeFamily, fontSize = 13.sp,
+            Text(preview, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }

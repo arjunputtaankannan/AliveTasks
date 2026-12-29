@@ -41,7 +41,7 @@ internal fun VaultSearchBar(
             ),
             keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
             cursorBrush = SolidColor(Ink),
-            textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp),
+            textStyle = TextStyle(color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp),
             decorationBox = { input ->
                 Row(Modifier.height(52.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(ModernIcons.Search, null, Modifier.size(18.dp), Ink)

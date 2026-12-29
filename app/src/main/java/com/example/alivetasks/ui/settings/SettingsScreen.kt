@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.LocalAppAppearance
 import com.example.alivetasks.ui.theme.GlassBackground
 import com.example.alivetasks.ui.theme.DarkOnSurfaceVariant
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
@@ -131,7 +132,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SettingsWallpaperButton(onClick = { wallpaperPicker.launch(arrayOf("image/*")) }) {
                             Text(if (wallpaper == null) "Choose image" else "Change", color = Ink,
-                                fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         }
                         if (wallpaper != null) {
                             SettingsWallpaperButton(onClick = {
@@ -182,6 +183,9 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                         minimum = 0f, label = opacityLabel, description = "Tray and popup ${opacityLabel.lowercase()}")
                 }
             }
+        }
+        item(key = "app-appearance") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { AppAppearanceSettings() }
         }
         item(key = "Calendar") {
             SettingsSection("Calendar") {
@@ -273,7 +277,7 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                 sampleWorkspaceMessage?.takeIf { sampleWorkspaceAvailable == null || it.startsWith("Sample data could not") }
                     ?.let { message ->
                         Text(message, Modifier.padding(horizontal = 16.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Muted,
-                            fontFamily = ManropeFamily, fontSize = 11.sp)
+                            fontFamily = PrimaryFontFamily, fontSize = 11.sp)
                     }
             }
         }
@@ -397,7 +401,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(value, color = labelColor, fontFamily = ManropeFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Text(value, color = labelColor, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         Icon(
             if (dropdown) ModernIcons.ChevronDown else ModernIcons.ChevronRight,
             contentDescription = null, tint = labelColor, modifier = Modifier.size(16.dp)
@@ -406,7 +410,7 @@ internal fun SettingsRowValue(value: String, dropdown: Boolean = false) {
 }
 
 @Composable
-private fun SettingsChoices(
+internal fun SettingsChoices(
     label: String,
     icon: ImageVector,
     values: List<String>,
@@ -441,7 +445,7 @@ private fun SettingsChoices(
                     }
                     val isSelected = value == selected
                     DropdownMenuItem(
-                        text = { Text(value, color = Ink, fontFamily = ManropeFamily) },
+                        text = { Text(value, color = Ink, fontFamily = PrimaryFontFamily) },
                         leadingIcon = swatch?.invoke(value)?.let { color ->
                             { Box(Modifier.size(16.dp).background(color, CircleShape).border(1.dp, Ink.copy(alpha = .24f), CircleShape)) }
                         },
@@ -496,7 +500,7 @@ private fun SettingsGlassFinish(finish: Float, update: (Float) -> Unit, save: ()
                     contentAlignment = Alignment.Center
                 ) {
                     Text(style.label, color = if (current) Ink else Muted, fontSize = 12.sp,
-                        fontFamily = ManropeFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
+                        fontFamily = PrimaryFontFamily, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
                 }
             }
         }
@@ -532,6 +536,7 @@ private fun SettingsSlider(
 ) {
     val glass = LocalHomeGlass.current
     val active = when {
+        LocalAppAppearance.current.primaryColor != null -> PrimaryControlTint
         !glass -> ActionNavy
         LocalDarkAppearance.current -> Color(0xffe0e0e0)
         else -> Ink.copy(alpha = .74f)

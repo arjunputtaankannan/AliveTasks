@@ -583,7 +583,7 @@ internal fun VaultBrowser(
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(shown.size.toString(), fontFamily = ManropeFamily, color = Ink, fontSize = 26.sp)
+                    Text(shown.size.toString(), fontFamily = PrimaryFontFamily, color = Ink, fontSize = 26.sp)
                     Caption(if (shown.size == 1) "PAIR" else "PAIRS")
                 }
             }
@@ -681,7 +681,7 @@ internal fun VaultBrowser(
                                             GroupTabIcon(ungroupedView, Ink)
                                         }
                                         Text(g?.name ?: label.ifEmpty { "Ungrouped" }, Modifier.weight(1f),
-                                            color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = ManropeFamily,
+                                            color = Ink, fontSize = if (document) 22.sp else 19.sp, fontFamily = PrimaryFontFamily,
                                             fontWeight = if (document) androidx.compose.ui.text.font.FontWeight.SemiBold else null)
                                         Caption(values.size.toString())
                                         Icon(if (collapsed) ModernIcons.ChevronDown else Icons.Outlined.ExpandLess, null, tint = Muted)
@@ -871,7 +871,7 @@ internal fun VaultOption(
         SettingsItemRow(label, icon, Modifier.clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClick = action), description = description)
     } else {
-        DropdownMenuItem(text = { Text(label, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp) },
+        DropdownMenuItem(text = { Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp) },
             onClick = action, trailingIcon = { if (selected) Text("✓", color = Ink, fontSize = 18.sp) })
     }
 }
@@ -888,7 +888,7 @@ internal fun VaultSwitch(
     } else {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontFamily = ManropeFamily)
+            Text(label, Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontFamily = PrimaryFontFamily)
             Switch(checked, toggle, colors = appSwitchColors(), modifier = Modifier.semantics { contentDescription = label })
         }
     }
@@ -986,8 +986,8 @@ internal fun BuiltInGroupRow(group: SecretGroup) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.width(24.dp), contentAlignment = Alignment.Center) { GroupTabIcon(group, Muted) }
-        Text(group.name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp)
-        Text("Built-in", color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp)
+        Text(group.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
+        Text("Built-in", color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
     }
 }
 
@@ -1015,7 +1015,7 @@ private fun GroupTabIcon(group: SecretGroup, tint: Color, selected: Boolean = fa
 @Composable
 internal fun VaultGroupOption(g: SecretGroup, selected: Boolean = false, choose: () -> Unit) {
     DropdownMenuItem(onClick = choose,
-        text = { Text(g.name, color = Ink, fontFamily = ManropeFamily, fontSize = 14.sp) },
+        text = { Text(g.name, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp) },
         leadingIcon = { if (g.id.isNotEmpty()) GroupBadge(g, true) },
         trailingIcon = { if (selected) Text("✓", color = Ink) })
 }
@@ -1088,7 +1088,7 @@ internal fun SecretCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PairIcon(p)
                     Text(p.name, Modifier.weight(1f).padding(horizontal = 8.dp), color = Ink,
-                        fontFamily = ManropeFamily, fontSize = 18.sp, lineHeight = 24.sp,
+                        fontFamily = PrimaryFontFamily, fontSize = 18.sp, lineHeight = 24.sp,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                     if (group != null) GroupBadge(group)
                     VaultHeart(p.pinned, pulsing, busy, favorite)
@@ -1119,7 +1119,7 @@ internal fun SecretCard(
                     .appHapticClickable(onClick = expand),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PairIcon(p)
-                    Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+                    Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
                         fontSize = 16.sp, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
                     Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,
                         if (expanded) "Collapse" else "Expand", Modifier.size(16.dp), Ink)
@@ -1178,11 +1178,11 @@ private fun FieldText(
         if (!compact) Caption(label.uppercase())
         val text = field.displayText(show, uri)
         Text(text, color = if (uri != null) Accent else Ink, fontSize = if (compact) 13.sp else 14.sp,
-            fontFamily = if (field.type == FieldType.NOTES) ManropeFamily else PlexMonoFamily,
+            fontFamily = if (field.type == FieldType.NOTES) PrimaryFontFamily else SecondaryFontFamily,
             maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
             textDecoration = if (uri == null) null else androidx.compose.ui.text.style.TextDecoration.Underline)
         if (!compact && field.displayName.isNotBlank() && (!field.type.sensitive || show)) {
-            Text(field.value, color = Muted, fontSize = 12.sp, fontFamily = PlexMonoFamily)
+            Text(field.value, color = Muted, fontSize = 12.sp, fontFamily = SecondaryFontFamily)
         }
     }
 }

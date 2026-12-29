@@ -131,7 +131,7 @@ private val titleWidth = 120.dp
 @Composable
 internal fun TableLegend(modifier: Modifier) {
     Text("Hold a cell to copy · Hold and drag a header to reorder",
-        modifier, color = Muted, fontFamily = ManropeFamily, fontSize = 12.sp, lineHeight = 16.sp)
+        modifier, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp, lineHeight = 16.sp)
 }
 
 @Composable
@@ -246,7 +246,7 @@ private fun TableLabel(text: String, width: Dp, order: Int, sort: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text, Modifier.weight(1f, fill = false), color = Ink, fontFamily = ManropeFamily,
+        Text(text, Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
             fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Icon(when (order) {
             1 -> ModernIcons.ArrowUp
@@ -300,7 +300,7 @@ private fun TableCell(
         Spacer(Modifier.width(8.dp))
         Text(display.ifEmpty { "—" }, Modifier.weight(1f),
             color = when { link -> Accent; raw.isEmpty() -> Muted; else -> Ink },
-            fontFamily = if (expanded != null) ManropeFamily else PlexMonoFamily,
+            fontFamily = if (expanded != null) PrimaryFontFamily else SecondaryFontFamily,
             fontSize = 13.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             textDecoration = if (link) TextDecoration.Underline else null)
         if (expanded != null) Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,

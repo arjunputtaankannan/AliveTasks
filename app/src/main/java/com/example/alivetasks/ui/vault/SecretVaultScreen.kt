@@ -22,6 +22,7 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import com.example.alivetasks.ui.theme.ActionNavy
+import com.example.alivetasks.ui.theme.LocalAppAppearance
 import android.os.CancellationSignal
 import android.net.Uri
 import android.os.PersistableBundle
@@ -674,7 +675,7 @@ internal fun SecretVaultScreen(
                                     HorizontalDivider(color = Muted.copy(alpha = 0.25f))
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("Android unlock", color = Ink, fontFamily = ManropeFamily, fontSize = 16.sp)
+                                            Text("Android unlock", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                                             BodyCaption(if (androidAvailable) "Use a supported face, fingerprint, or device screen lock."
                                                 else "Set a secure screen lock to enable Android unlock.")
                                         }
@@ -693,7 +694,7 @@ internal fun SecretVaultScreen(
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Text("Keep unlocked while the app is open", color = Ink,
-                                                    fontFamily = ManropeFamily, fontSize = 16.sp)
+                                                    fontFamily = PrimaryFontFamily, fontSize = 16.sp)
                                                 BodyCaption("Unlock once per app session. Alive Secrets locks when you leave the app or log out.")
                                             }
                                             Switch(checked = keepUnlocked, colors = appSwitchColors(), enabled = !busy,
@@ -719,7 +720,7 @@ internal fun SecretVaultScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Icon(ModernIcons.Clock, null, Modifier.size(20.dp), Ink)
-                        Text(VaultTimeoutMessage, color = Ink, fontFamily = ManropeFamily,
+                        Text(VaultTimeoutMessage, color = Ink, fontFamily = PrimaryFontFamily,
                             fontSize = 14.sp, lineHeight = 20.sp)
                     }
                 }
@@ -1099,7 +1100,8 @@ internal fun VaultAction(
     label: String, filled: Boolean = false, enabled: Boolean = true,
     modifier: Modifier = Modifier, pinAction: Boolean = false, onClick: () -> Unit
 ) {
-    val navy = pinAction && LocalHomeGlass.current && LocalGlassWallpaperSelected.current
+    val navy = pinAction && LocalHomeGlass.current && LocalGlassWallpaperSelected.current &&
+        LocalAppAppearance.current.primaryColor == null
     val background = when {
         !filled || (!enabled && !pinAction) -> Tile
         navy -> ActionNavy
@@ -1125,7 +1127,7 @@ internal fun VaultAction(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = foreground, fontFamily = ManropeFamily, fontSize = 14.sp,
+        Text(label, color = foreground, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }

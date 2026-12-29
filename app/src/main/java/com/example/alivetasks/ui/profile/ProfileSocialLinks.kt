@@ -40,7 +40,7 @@ internal fun ProfileSocialLinks(
             .appHapticClickable(enabled = enabled, onClickLabel = "Edit " + link.label) { edit(link) },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(link.label, color = Ink, fontFamily = ManropeFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(link.label, color = Ink, fontFamily = PrimaryFontFamily, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BodyCaption(link.url)
             }
             Icon(ModernIcons.ChevronRight, null, tint = Muted, modifier = Modifier.size(16.dp))
@@ -50,7 +50,7 @@ internal fun ProfileSocialLinks(
     HapticTextButton(enabled = enabled, onClick = { edit(null) }) {
         Icon(ModernIcons.Link, null, tint = Ink, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Add social link", color = Ink, fontFamily = ManropeFamily)
+        Text("Add social link", color = Ink, fontFamily = PrimaryFontFamily)
     }
 
     editing?.let { id ->
@@ -67,12 +67,12 @@ internal fun ProfileSocialLinks(
                         HapticTextButton(onClick = {
                             onChange(links.filterNot { it.id == id })
                             editing = null
-                        }) { Text("Remove link", color = Ink, fontFamily = ManropeFamily) }
+                        }) { Text("Remove link", color = Ink, fontFamily = PrimaryFontFamily) }
                     }
                 }
             },
             dismissButton = {
-                HapticTextButton(onClick = { editing = null }) { Text("Cancel", color = Muted, fontFamily = ManropeFamily) }
+                HapticTextButton(onClick = { editing = null }) { Text("Cancel", color = Muted, fontFamily = PrimaryFontFamily) }
             },
             confirmButton = {
                 HapticTextButton(onClick = saveLink@{
@@ -84,7 +84,7 @@ internal fun ProfileSocialLinks(
                     val link = ProfileSocialLink(id, label.trim(), address)
                     onChange(if (existing) links.map { if (it.id == id) link else it } else links + link)
                     editing = null
-                }) { Text("Done", color = Ink, fontFamily = ManropeFamily) }
+                }) { Text("Done", color = Ink, fontFamily = PrimaryFontFamily) }
             }
         )
     }

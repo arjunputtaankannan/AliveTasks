@@ -372,7 +372,7 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
     ThreadAlertDialog(
         onDismissRequest = dismiss,
         radius = HomeControlRadius,
-        title = { Text("Subtasks", fontFamily = ManropeFamily) },
+        title = { Text("Subtasks", fontFamily = PrimaryFontFamily) },
         text = {
             Column(Modifier.heightIn(max = 360.dp)) {
                 Column(
@@ -395,7 +395,7 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
                         ThreadGlassPanel(HomeControlRadius, Modifier.fillMaxWidth()) {
                             Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).padding(start = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                Text(name, Modifier.weight(1f), color = Ink, fontFamily = ManropeFamily)
+                                Text(name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily)
                                 HapticIconButton(onClick = { names = ArrayList(names).apply { removeAt(index) } }) {
                                     Icon(ModernIcons.Close, "Remove subtask $name", tint = Muted)
                                 }
@@ -408,7 +408,7 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
                     OutlinedTextField(input, { input = it }, Modifier.weight(1f).focusRequester(inputFocus),
                         singleLine = true, label = { Text("Subtask name") },
                         shape = RoundedCornerShape(HomeControlRadius),
-                        textStyle = TextStyle(color = Ink, fontFamily = ManropeFamily),
+                        textStyle = TextStyle(color = Ink, fontFamily = PrimaryFontFamily),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { add() }))
                     HapticIconButton(enabled = input.isNotBlank(), onClick = ::add) {
