@@ -131,7 +131,7 @@ internal fun LazyListScope.habitHistoryItems(
             }
         }
         pastDate?.let { date ->
-            PastRitualCheckInDialog(
+            RitualCheckInDialog(
                 habitName = habit.name,
                 date = date,
                 checked = date.toString() in dates,

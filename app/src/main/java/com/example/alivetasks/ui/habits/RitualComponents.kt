@@ -413,9 +413,7 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
     val format = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
     var selected by rememberSaveable(habit.id) { mutableStateOf(day.toString()) }
     val date = LocalDate.parse(selected)
-    val checked = selected in dates
     var confirming by rememberSaveable { mutableStateOf(false) }
-    val checkAction = if (checked) "Undo check-in" else "Check in"
     fun selectDate(value: LocalDate) {
         selected = value.toString()
     }
@@ -552,7 +550,14 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                                                 .then(if (isToday && !selectedDay) Modifier.border(1.dp, Accent, shape) else Modifier)
                                                 .semantics { this.selected = selectedDay; contentDescription = dayLabel }
                                                 .appHapticClickable(enabled = activePage && cell <= today,
-                                                    onClickLabel = "Select date") { selectDate(cell) },
+                                                    onClickLabel = when {
+                                                        habit.archivedAt != null -> "Select date"
+                                                        completed -> "Undo check-in"
+                                                        else -> "Check in"
+                                                    }) {
+                                                    selectDate(cell)
+                                                    if (habit.archivedAt == null) confirming = true
+                                                },
                                                 verticalArrangement = Arrangement.Center,
                                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                                 Box(
@@ -584,26 +589,22 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                         }
                     }
                 }
-                Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (habit.archivedAt != null && onArchiveToggle != null) {
-                        FActionButton("Restore ritual", Modifier.fillMaxWidth(), icon = ModernIcons.Restore, action = onArchiveToggle)
-                    } else if (habit.archivedAt == null) {
-                        FActionButton(checkAction, Modifier.fillMaxWidth(), icon = if (checked) ModernIcons.Restore else ModernIcons.DoneStatus) {
-                            if (date < today) confirming = true else if (date == day) toggle(habit)
-                            else update(plan.reviseHistory(habit, date))
-                        }
-                    }
+                if (habit.archivedAt != null && onArchiveToggle != null) {
+                    FActionButton("Restore ritual", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp),
+                        icon = ModernIcons.Restore, action = onArchiveToggle)
                 }
             }
         }
     }
-    if (confirming) PastRitualCheckInDialog(
+    if (confirming && habit.archivedAt == null) RitualCheckInDialog(
         habitName = habit.name,
         date = date,
-        checked = checked,
+        checked = selected in dates,
         onDismiss = { confirming = false },
-        onConfirm = { update(plan.reviseHistory(habit, date)) }
+        onConfirm = {
+            if (date == today && date == day) toggle(habit)
+            else update(plan.reviseHistory(habit, date))
+        }
     )
 }
 
@@ -620,7 +621,7 @@ internal fun RitualSelectionSummary(label: String, value: String, hasActivity: B
 }
 
 @Composable
-internal fun PastRitualCheckInDialog(
+internal fun RitualCheckInDialog(
     habitName: String,
     date: LocalDate,
     checked: Boolean,
@@ -628,6 +629,7 @@ internal fun PastRitualCheckInDialog(
     onConfirm: () -> Unit
 ) {
     val formattedDate = date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy"))
+    val action = if (checked) "Undo check-in" else "Check in"
     ThreadAlertDialog(
         onDismissRequest = onDismiss,
         radius = 18.dp,
@@ -635,10 +637,10 @@ internal fun PastRitualCheckInDialog(
         titleContentColor = Ink,
         textContentColor = Muted,
         tonalElevation = 0.dp,
-        title = { Text("Edit past check-in?", fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium) },
+        title = { Text("$action?", fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium) },
         text = { Text("$habitName · $formattedDate", fontFamily = PrimaryFontFamily) },
         confirmButton = {
-            Command(if (checked) "Undo check-in" else "Check in", true) {
+            Command(action, true) {
                 onConfirm()
                 onDismiss()
             }
