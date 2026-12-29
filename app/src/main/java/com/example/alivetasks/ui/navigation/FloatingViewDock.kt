@@ -112,7 +112,7 @@ internal fun FloatingViewDock(
                 .width(dockWidth)
                 .height(HomePlusSize)
                 .tutorialAnchor(TutorialControl.Views)
-                .then(if (glass) Modifier.dayHomeGlass(radius, Paper, shape = shape) else Modifier)
+                .threadGlassOverlay(radius, Paper, shape)
                 .then(swipe),
             shape = shape,
             color = if (glass) Color.Transparent else Paper,

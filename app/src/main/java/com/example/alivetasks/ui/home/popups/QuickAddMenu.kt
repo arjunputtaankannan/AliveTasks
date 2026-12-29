@@ -165,7 +165,7 @@ internal fun FloatingQuickAdd(
                 val glass = LocalHomeGlass.current
                 Surface(
                     modifier = Modifier.align(Alignment.BottomEnd).size(width, height)
-                        .then(if (glass) Modifier.dayHomeGlass(radius, Paper, shape = shape, overlay = true) else Modifier),
+                        .threadGlassOverlay(radius, Paper, shape),
                     shape = shape,
                     color = if (glass) Color.Transparent else Paper,
                     shadowElevation = if (glass) 0.dp else 12.dp
@@ -379,7 +379,7 @@ internal fun SolidPlusButton(
 ) {
     val glass = LocalHomeGlass.current
     Surface(
-        modifier = if (glass) modifier.dayHomeGlass(HomePlusCornerRadius, Paper) else modifier,
+        modifier = modifier.threadGlassOverlay(HomePlusCornerRadius, Paper),
         color = if (glass) Color.Transparent else ActionNavy,
         shape = RoundedCornerShape(HomePlusCornerRadius)
     ) {
