@@ -365,23 +365,24 @@ private fun habitIcon(name: String, selection: String?): androidx.compose.ui.gra
 }
 
 @Composable
-internal fun RitualStreak(days: Int, showZero: Boolean = false) {
+internal fun RitualStreak(days: Int, showZero: Boolean = false, prominent: Boolean = false) {
     val color = when {
         days >= 21 -> focusEnergyColor("Deep")
         days > 10 -> focusEnergyColor("Light")
         else -> Muted
     }
     Row(
-        Modifier.height(16.dp).clearAndSetSemantics {
+        Modifier.height(if (prominent) 20.dp else 16.dp).clearAndSetSemantics {
             contentDescription = "$days day streak"
         },
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         repeat((days / 21).coerceIn(1, 3)) {
-            Icon(ModernIcons.RoundedFlame, null, Modifier.size(13.dp), tint = color)
+            Icon(ModernIcons.RoundedFlame, null, Modifier.size(if (prominent) 16.dp else 13.dp), tint = color)
         }
-        if (days > 0 || showZero) Text(days.toString(), color = color, fontFamily = SecondaryFontFamily, fontSize = 10.sp)
+        if (days > 0 || showZero) Text(days.toString(), color = color, fontFamily = SecondaryFontFamily,
+            fontSize = if (prominent) 14.sp else 10.sp)
     }
 }
 
@@ -447,43 +448,18 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                     }
                 }
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(top = PageTitleTopPadding, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp)
+                        .verticalScroll(rememberScrollState()).padding(top = PageTitleTopPadding),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         HabitGlyph(habit.name, habit.emoji, Accent, size = 24.dp)
                         Box(Modifier.weight(1f)) { DayThreadHeading(habit.name) }
                     }
+                    RitualTrendCard(dates, today)
                     if (LocalRitualTutorial.current) {
                         BodyCaption("Swipe left or right on the calendar to change months.")
                     }
-                    DetailCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                BodyCaption("Current streak")
-                                RitualStreak(habit.streak, showZero = true)
-                            }
-                            Column(Modifier.weight(1f)) {
-                                BodyCaption("Best streak")
-                                RitualStreak(maxOf(habit.maximumStreak, habit.streak), showZero = true)
-                            }
-                        }
-                        TasksDivider()
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.weight(1f)) {
-                                BodyCaption("Last 30 days")
-                                val recent = (0L until 30).count { today.minusDays(it).toString() in dates }
-                                Text("$recent days", color = Ink, fontFamily = SecondaryFontFamily)
-                            }
-                            Column(Modifier.weight(1f)) {
-                                BodyCaption("Total check-ins")
-                                Text(dates.size.toString(), color = Ink, fontFamily = SecondaryFontFamily)
-                            }
-                        }
-                        BodyCaption("Last check-in · " + (dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet"))
-                    }
-                    RitualTrendCard(dates, today)
                     SwipePages(
                         date,
                         neighbor = { step -> adjacentMonth(date, step) },
@@ -492,17 +468,19 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                     ) { pageDate, activePage ->
                         val pageStart = pageDate.withDayOfMonth(1)
                         val pageEnd = pageDate.withDayOfMonth(pageDate.lengthOfMonth())
-                        DetailCard {
+                        RitualDetailCard(topPadding = 4.dp) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val previous = adjacentMonth(pageDate, -1)
                                 val next = adjacentMonth(pageDate, 1)
-                                HapticIconButton(enabled = activePage && previous != null, onClick = { previous?.let(::selectDate) }) {
+                                HapticIconButton(modifier = Modifier.size(width = 48.dp, height = 36.dp),
+                                    enabled = activePage && previous != null, onClick = { previous?.let(::selectDate) }) {
                                     Icon(ModernIcons.ChevronLeft, "Previous month", Modifier.size(16.dp))
                                 }
                                 Text(pageDate.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy")),
                                     Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                                HapticIconButton(enabled = activePage && next != null, onClick = { next?.let(::selectDate) }) {
+                                HapticIconButton(modifier = Modifier.size(width = 48.dp, height = 36.dp),
+                                    enabled = activePage && next != null, onClick = { next?.let(::selectDate) }) {
                                     Icon(ModernIcons.ChevronRight, "Next month", Modifier.size(16.dp))
                                 }
                             }
@@ -517,13 +495,14 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                                 }
                             }
                             val checkedColor = focusEnergyColor("Light")
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                repeat(6) { week ->
+                            val weekCount = ((pageEnd.toEpochDay() - gridStart.toEpochDay()) / 7).toInt() + 1
+                            Column(Modifier.height(231.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                repeat(weekCount) { week ->
                                     val cells = List(7) { gridStart.plusWeeks(week.toLong()).plusDays(it.toLong()) }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                         cells.forEach { cell ->
                                             if (cell < pageStart || cell > pageEnd) {
-                                                Spacer(Modifier.weight(1f).height(42.dp))
+                                                Spacer(Modifier.weight(1f).fillMaxHeight())
                                                 return@forEach
                                             }
                                             val selectedDay = cell == pageDate
@@ -546,7 +525,7 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                                                 if (isToday) append(", today")
                                                 if (completed) append(", checked in")
                                             }
-                                            Column(Modifier.weight(1f).height(42.dp).clip(shape).background(face)
+                                            Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(face)
                                                 .then(if (isToday && !selectedDay) Modifier.border(1.dp, Accent, shape) else Modifier)
                                                 .semantics { this.selected = selectedDay; contentDescription = dayLabel }
                                                 .appHapticClickable(enabled = activePage && cell <= today,
@@ -588,9 +567,37 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                             }
                         }
                     }
+                    RitualDetailCard(verticalPadding = 12.dp, itemSpacing = 8.dp) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            RitualSummaryMetric("Current streak") {
+                                RitualStreak(habit.streak, showZero = true, prominent = true)
+                            }
+                            RitualSummaryMetric("Best streak") {
+                                RitualStreak(maxOf(habit.maximumStreak, habit.streak), showZero = true, prominent = true)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            val recent = (0L until 30).count { today.minusDays(it).toString() in dates }
+                            RitualSummaryMetric("Last 30 days") {
+                                Text("$recent", color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp)
+                            }
+                            RitualSummaryMetric("Total check-ins") {
+                                Text(dates.size.toString(), color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp)
+                            }
+                        }
+                        TasksDivider()
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                            Text("Last check-in", color = Muted,
+                                fontFamily = PrimaryFontFamily, fontSize = 14.sp)
+                            Text(dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet",
+                                color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
                 if (habit.archivedAt != null && onArchiveToggle != null) {
-                    FActionButton("Restore ritual", Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 22.dp),
+                    FActionButton("Restore ritual", Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
                         icon = ModernIcons.Restore, action = onArchiveToggle)
                 }
             }
@@ -606,6 +613,28 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
             else update(plan.reviseHistory(habit, date))
         }
     )
+}
+
+@Composable
+private fun RowScope.RitualSummaryMetric(label: String, value: @Composable () -> Unit) {
+    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 14.sp)
+        value()
+    }
+}
+
+@Composable
+internal fun RitualDetailCard(
+    verticalPadding: Dp = 8.dp,
+    itemSpacing: Dp = 6.dp,
+    topPadding: Dp = verticalPadding,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    ThreadGlassPanel(16.dp) {
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = topPadding, bottom = verticalPadding),
+            verticalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically), content = content)
+    }
 }
 
 @Composable

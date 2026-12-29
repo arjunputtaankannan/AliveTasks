@@ -58,7 +58,7 @@ internal fun LazyListScope.habitHistoryItems(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("$start – ${sunday.format(fullFormat)}", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp)
-                        BodyCaption(if (checkIns == 1) "1 check-in this week" else "$checkIns check-ins this week")
+                        BodyCaption("$checkIns of ${weekDays.size * visible.size} check-ins this week")
                     }
                     Icon(ModernIcons.Ritual, null, Modifier.size(20.dp), tint = Accent)
                 }
@@ -101,13 +101,13 @@ internal fun LazyListScope.habitHistoryItems(
         val checkedColor = focusEnergyColor("Light")
         val openHabit = { openDetail(habit) }
         val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.HabitItem, openHabit) else Modifier
-        DetailCard {
+        RitualDetailCard(verticalPadding = 16.dp, itemSpacing = 8.dp, topPadding = 4.dp) {
             Row(tutorial.fillMaxWidth().heightIn(min = 42.dp)
                 .clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable(onClick = openHabit),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HabitGlyph(habit.name, habit.emoji, Accent, size = 21.dp)
                 Text(habit.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
-                RitualStreak(habit.streak)
+                RitualStreak(habit.streak, prominent = true)
                 Icon(ModernIcons.ArrowOutward, "Open monthly history", Modifier.size(14.dp), tint = Muted)
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

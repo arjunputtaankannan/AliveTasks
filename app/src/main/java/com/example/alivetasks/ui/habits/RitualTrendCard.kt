@@ -53,7 +53,7 @@ internal fun RitualTrendCard(dates: Set<String>, today: LocalDate) {
     var period by rememberSaveable { mutableStateOf(TrendPeriod.Weekly) }
     val feedback = rememberAppHapticFeedback()
     val shape = RoundedCornerShape(8.dp)
-    DetailCard {
+    RitualDetailCard(verticalPadding = 10.dp, itemSpacing = 8.dp) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
             Text("Check-in trend", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp)
@@ -62,7 +62,7 @@ internal fun RitualTrendCard(dates: Set<String>, today: LocalDate) {
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TrendPeriod.entries.forEach { option ->
                 val active = option == period
-                Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(shape)
+                Box(Modifier.weight(1f).heightIn(min = 36.dp).clip(shape)
                     .background(if (active) ActionFill else Paper)
                     .selectable(selected = active, role = Role.Tab) {
                         if (!active) {
@@ -107,7 +107,7 @@ private fun RitualTrendChart(dates: Set<String>, today: LocalDate, period: Trend
         val count = counts[selected]
         RitualSelectionSummary(period.label(starts[selected]),
             "$count of ${period.daysIn(starts[selected])} days", count > 0)
-        Row(Modifier.fillMaxWidth().height(60.dp).selectableGroup(),
+        Row(Modifier.fillMaxWidth().height(64.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             counts.forEachIndexed { index, count ->
                 val active = index == selected
