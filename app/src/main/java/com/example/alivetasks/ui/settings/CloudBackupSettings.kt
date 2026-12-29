@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.settings
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import android.app.Activity
 import android.accounts.AccountManager
 import android.content.Context
@@ -35,7 +38,6 @@ import com.example.alivetasks.data.backup.DriveBackupFile
 import com.example.alivetasks.data.backup.DriveRequestFailed
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.ui.vault.VaultInput
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
@@ -177,11 +179,10 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 26.dp, vertical = 12.dp),
+            .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        LibraryBack("← SETTINGS", back)
-        DayThreadHeading("Backup & restore")
+        StandardPageTitle("← SETTINGS", back, "Backup & restore")
         SettingsSection("Cloud backups") {
             BackupDrive.entries.forEach { drive ->
                 val current = settings?.takeIf { it.drive == drive }

@@ -55,6 +55,14 @@ internal fun LibraryBack(label: String, back: () -> Unit, trailing: (@Composable
 }
 
 @Composable
+internal fun StandardPageTitle(backLabel: String, back: () -> Unit, title: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(PageTitleTopPadding)) {
+        LibraryBack(backLabel, back)
+        DayThreadHeading(title)
+    }
+}
+
+@Composable
 internal fun LibrarySearch(value: String, onValueChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier) {
     Surface(modifier, color = Tile, shape = RoundedCornerShape(HomeControlRadius)) {
         Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -120,22 +128,34 @@ internal fun FPrimaryButton(label: String, modifier: Modifier = Modifier, action
     }
 }
 
+internal val PageHorizontalInset = 26.dp
+internal val PageControlsHeight = StandardTouchTarget
+internal val PageControlsTopPadding = 4.dp
+internal val PageTitleTopPadding = 0.dp
+
 internal val LibraryButtonHeight = 31.dp
 
 @Composable
 internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val radius = HomeControlRadius
-    Row(
+    val shape = RoundedCornerShape(radius)
+    Box(
         modifier.tutorialAnchor(TutorialControl.Library, onClick)
-            .heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight).clip(RoundedCornerShape(radius))
-            .dayHomeGlass(radius, Tile, balanceReflection = true)
-            .appHapticClickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget)
+            .clip(shape)
+            .appHapticClickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        Text("LIBRARY", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
-        Icon(ModernIcons.Layers, contentDescription = "Library", tint = Ink, modifier = Modifier.size(17.dp))
+        Row(
+            Modifier.heightIn(min = if (LocalHomeGlass.current) 32.dp else LibraryButtonHeight)
+                .clip(shape).dayHomeGlass(radius, Tile, balanceReflection = true)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("LIBRARY", color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
+            Icon(ModernIcons.Layers, contentDescription = "Library", tint = Ink, modifier = Modifier.size(17.dp))
+        }
     }
 }
 

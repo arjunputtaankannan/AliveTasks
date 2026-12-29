@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.vault
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,12 +30,11 @@ internal fun VaultSettingsPage(
 ) {
     Box(Modifier.fillMaxSize().vaultInteraction(activity)) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 28.dp),
+            Modifier.fillMaxSize().padding(horizontal = PageHorizontalInset)
+                .verticalScroll(rememberScrollState()).padding(top = PageControlsTopPadding, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            ThemedBackButton("← ALIVE SECRETS", back)
-            DayThreadHeading("Alive Secrets settings")
+            StandardPageTitle("← ALIVE SECRETS", back, "Alive Secrets settings")
             content()
         }
         ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter))
@@ -45,10 +47,9 @@ internal fun VaultManageGroupsPage(
     back: () -> Unit, newGroup: () -> Unit, edit: (SecretGroup) -> Unit, delete: (SecretGroup) -> Unit,
     reorder: (List<SecretGroup>) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().vaultInteraction(activity).padding(horizontal = 24.dp)
-        .padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ThemedBackButton("← SETTINGS", back)
-        DayThreadHeading("Manage groups")
+    Column(Modifier.fillMaxSize().vaultInteraction(activity).padding(horizontal = PageHorizontalInset)
+        .padding(top = PageControlsTopPadding, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        StandardPageTitle("← SETTINGS", back, "Manage groups")
         if (error != null) Text(error, color = RailRed)
         VaultGroupOrder(groups, busy, edit, delete, reorder, modifier = Modifier.weight(1f))
         VaultAction(VaultCreationAction.GROUP.label, filled = true, enabled = !busy,

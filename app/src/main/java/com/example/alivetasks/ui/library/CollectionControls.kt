@@ -316,9 +316,9 @@ internal fun CollectionSortButton(
     label: String = "Sort & filter", icon: ImageVector = ModernIcons.Tune,
     compact: Boolean = false, modifier: Modifier = Modifier, open: () -> Unit
 ) {
-    Box(modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius))
+    Box(modifier.sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget).clip(RoundedCornerShape(HomeControlRadius))
         .appHapticClickable(role = Role.Button) { open() },
-        contentAlignment = Alignment.CenterStart) {
+        contentAlignment = Alignment.Center) {
         ThreadGlassPanel(HomeControlRadius) {
             Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,

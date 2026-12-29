@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.settings
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -15,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.ui.theme.TaskPriorityColors
 import com.example.alivetasks.widget.WidgetDataNotifier
 import org.json.JSONArray
@@ -125,9 +127,8 @@ internal fun PriorityColorsPage(onBack: () -> Unit) {
     val context = LocalContext.current
     val widgets = remember(context) { WidgetDataNotifier(context.applicationContext) }
     BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
-        LibraryBack("← SETTINGS", onBack)
-        DayThreadHeading("Priority colors")
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 12.dp)) {
+        StandardPageTitle("← SETTINGS", onBack, "Priority colors")
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             itemsIndexed(TaskPriority.entries) { _, priority ->

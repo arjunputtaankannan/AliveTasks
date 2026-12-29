@@ -33,7 +33,7 @@ internal fun LibraryScreen(
         background()
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-                .padding(start = 26.dp, end = 26.dp, top = 4.dp, bottom = 16.dp),
+                .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             LibraryBack("← DAY THREAD", back)

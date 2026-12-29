@@ -9,7 +9,6 @@ import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -18,6 +17,11 @@ import com.example.alivetasks.ui.home.popups.FloatingQuickAdd
 import com.example.alivetasks.ui.home.popups.FloatingQuickAddAction
 import com.example.alivetasks.ui.library.CollectionOverview
 import com.example.alivetasks.ui.icons.ModernIcons
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import androidx.compose.ui.Alignment
+import com.example.alivetasks.ui.navigation.PageControlsHeight
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
+import com.example.alivetasks.ui.navigation.PageTitleTopPadding
 import com.example.alivetasks.ui.navigation.FloatingViewDock
 import com.example.alivetasks.ui.navigation.FloatingViewTab
 import com.example.alivetasks.ui.navigation.LibraryTrigger
@@ -93,13 +97,14 @@ internal fun QuotesScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                 state = if (visiblePage == ThreadDestination.BOOKS) booksScroll else quotesScroll,
-                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 110.dp),
+                contentPadding = PaddingValues(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item(key = "collection-header") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.heightIn(min = PageControlsHeight), contentAlignment = Alignment.CenterStart) {
                         LibraryTrigger(onClick = openLibrary)
                     }
+                    Spacer(Modifier.height(PageTitleTopPadding))
                     CollectionOverview(visible.title, visible.total, emptyList())
                 }
                 visible.content(this) { editor = it }

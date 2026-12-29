@@ -502,8 +502,8 @@ internal fun VaultBrowser(
             }
         )
     } else Box(Modifier.fillMaxSize()) {
-    Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else 8.dp),
+    Column(Modifier.fillMaxSize().padding(horizontal = if (wideTable) 8.dp else PageHorizontalInset)) {
+        Row(Modifier.fillMaxWidth().padding(top = if (wideTable) 0.dp else PageControlsTopPadding),
             verticalAlignment = Alignment.CenterVertically) {
             if (!editing && !bin && openLibrary != null) {
                 LibraryTrigger(onClick = { if (!busy) openLibrary() })
@@ -575,7 +575,7 @@ internal fun VaultBrowser(
                 }
             }
         } else {
-            if (!wideTable) Row(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!wideTable) Row(Modifier.fillMaxWidth().padding(top = PageTitleTopPadding, bottom = 12.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     DayThreadHeading(if (bin) "Recycle bin" else "Alive Secrets")
                     if (showGroupTabs) groupTabs.firstOrNull { it.id == groupPage }?.let {

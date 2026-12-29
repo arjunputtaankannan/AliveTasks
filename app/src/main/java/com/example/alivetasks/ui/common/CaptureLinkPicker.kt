@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.common
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -160,10 +163,9 @@ internal fun CaptureLinkPicker(
         }
         ThreadFullscreenOverlay(popup = true) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                .padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.height(4.dp))
-                ThemedBackButton("← BACK", dismiss)
-                DayThreadHeading(title ?: "Link ${if (multiple) type.plural else type.label}")
+                .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StandardPageTitle("← BACK", dismiss, title ?: "Link ${if (multiple) type.plural else type.label}")
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Search ${type.plural}") }, shape = RoundedCornerShape(12.dp))
                 hint?.let { BodyCaption(it) }

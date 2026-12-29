@@ -1,5 +1,9 @@
 package com.example.alivetasks.ui.common
 
+import com.example.alivetasks.ui.navigation.PageTitleTopPadding
+import com.example.alivetasks.ui.navigation.PageControlsHeight
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -141,22 +145,25 @@ private fun ColorPickerPage(
         }
         ThreadFullscreenOverlay(popup = true) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                .padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween) {
-                    ThemedBackButton("← BACK", dismiss)
-                    ThreadGlassPanel(HomeControlRadius) {
-                        ThreadIconCompact(
-                            if (grid) "Switch to list view" else "Switch to grid view",
-                            if (grid) ModernIcons.ListView else ModernIcons.GridView
-                        ) {
-                            grid = !grid
-                            preferences.edit().putBoolean("grid", grid).apply()
+                .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(PageTitleTopPadding)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = PageControlsHeight),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween) {
+                        ThemedBackButton("← BACK", dismiss)
+                        ThreadGlassPanel(HomeControlRadius) {
+                            ThreadIconCompact(
+                                if (grid) "Switch to list view" else "Switch to grid view",
+                                if (grid) ModernIcons.ListView else ModernIcons.GridView
+                            ) {
+                                grid = !grid
+                                preferences.edit().putBoolean("grid", grid).apply()
+                            }
                         }
                     }
+                    DayThreadHeading(title)
                 }
-                DayThreadHeading(title)
                 if (grid) LazyVerticalGrid(GridCells.Adaptive(88.dp), Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 12.dp)) {

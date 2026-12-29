@@ -623,12 +623,12 @@ internal fun SecretVaultScreen(
                     }
                 })
         } else {
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+            Column(Modifier.fillMaxSize().padding(horizontal = PageHorizontalInset)) {
                 if (!unlockOptions && openLibrary != null) {
-                    LibraryTrigger(onClick = { if (!busy) openLibrary() }, modifier = Modifier.padding(top = 8.dp))
+                    LibraryTrigger(onClick = { if (!busy) openLibrary() }, modifier = Modifier.padding(top = PageControlsTopPadding))
                 } else {
                     ThemedBackButton(if (unlockOptions) "← VAULT" else "← DAY THREAD",
-                        onClick = { if (!busy) returnFromPage() }, modifier = Modifier.padding(top = 8.dp))
+                        onClick = { if (!busy) returnFromPage() }, modifier = Modifier.padding(top = PageControlsTopPadding))
                 }
                 Column(Modifier.weight(1f).fillMaxWidth()
                     .wrapContentHeight(if (contents == null) Alignment.CenterVertically else Alignment.Top)

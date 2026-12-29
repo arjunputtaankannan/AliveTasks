@@ -1017,33 +1017,38 @@ internal fun AppHost(
                                             selectHomeDates(start, end)
                                         }
                                     }
-                                    Row(
+                                    Box(
                                         modifier.tutorialAnchor(TutorialControl.Date, showDatePicker)
-                                            .clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
-                                            .appHapticClickable(onClick = showDatePicker)
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            .sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget).clip(headerChipShape)
+                                            .appHapticClickable(onClick = showDatePicker),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        val dayLabel = when (selectedDay) {
-                                            today -> "Today"
-                                            today.minusDays(1) -> "Yesterday"
-                                            today.plusDays(1) -> "Tomorrow"
-                                            else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
+                                        Row(
+                                            Modifier.clip(headerChipShape).dayHomeGlass(headerRadius, Tile, balanceReflection = true)
+                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            val dayLabel = when (selectedDay) {
+                                                today -> "Today"
+                                                today.minusDays(1) -> "Yesterday"
+                                                today.plusDays(1) -> "Tomorrow"
+                                                else -> selectedDay.format(DateTimeFormatter.ofPattern("EEEE"))
+                                            }
+                                            val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
+                                            val label = selectedDayEnd?.let {
+                                                "${shortDate(selectedDay.toString())} – ${shortDate(it.toString())}"
+                                            } ?: "$dayLabel, $dateLabel"
+                                            Text(label.uppercase(), Modifier.weight(1f, fill = false),
+                                                color = Ink, fontFamily = SecondaryFontFamily, fontSize = 11.sp, maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            Icon(ModernIcons.ChevronDown, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                         }
-                                        val dateLabel = selectedDay.format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
-                                        val label = selectedDayEnd?.let {
-                                            "${shortDate(selectedDay.toString())} – ${shortDate(it.toString())}"
-                                        } ?: "$dayLabel, $dateLabel"
-                                        Text(label.uppercase(), Modifier.weight(1f, fill = false),
-                                            color = Ink, fontFamily = SecondaryFontFamily, fontSize = 11.sp, maxLines = 1,
-                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                        Icon(ModernIcons.ChevronDown, contentDescription = null, tint = Muted, modifier = Modifier.size(16.dp))
                                     }
                             }
                             val dateAndLibrary: @Composable () -> Unit = {
                                 Row(
-                                    Modifier.fillMaxWidth().heightIn(min = if (compactHome) 40.dp else 32.dp),
+                                    Modifier.fillMaxWidth().heightIn(min = PageControlsHeight),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     LibraryTrigger(onClick = toggleLibrary)
@@ -1063,11 +1068,11 @@ internal fun AppHost(
                             }
                     if (destination == ThreadDestination.HOME) {
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
-                            .padding(start = 26.dp, end = 26.dp, top = if (compactHome) 6.dp else 14.dp)) { dateAndLibrary() }
+                            .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) { dateAndLibrary() }
                     }
                     if (isCollection && !collectionSelection.active) {
                         Column(Modifier.fillMaxWidth().homeBackdrop(backdrop, backdropCoordinates).pointerInput(Unit) {}
-                            .padding(start = 24.dp, end = 24.dp, top = 8.dp)) {
+                            .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) {
                             CollectionTopControls(LibraryCollectionKind.fromRoute(kind), filters, tasks, deletedTasks, projects + archived,
                                 notes.notes, LocalDate.now(), collapseTaskGroupsByDefault,
                                 openLibrary = toggleLibrary)
@@ -1075,7 +1080,8 @@ internal fun AppHost(
                     }
                     if (destination == ThreadDestination.HABITS) {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 8.dp),
+                            Modifier.fillMaxWidth().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)
+                                .heightIn(min = PageControlsHeight),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -1091,7 +1097,7 @@ internal fun AppHost(
                 fun SwipeLibraryList(pageArchived: Boolean, activeView: Boolean) {
                     if (destination == ThreadDestination.HABITS &&
                         allHabits.none { (it.archivedAt != null) == pageArchived }) {
-                        Column(Modifier.fillMaxSize().padding(start = 26.dp, end = 26.dp, top = 3.dp)) {
+                        Column(Modifier.fillMaxSize().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageTitleTopPadding)) {
                             DayThreadHeading("Rituals")
                             CollectionEmptyContent(
                                 message = if (pageArchived) "No archived rituals." else "No rituals yet.",
@@ -1137,12 +1143,10 @@ internal fun AppHost(
                                 state = pageScroll,
                                 userScrollEnabled = destination != ThreadDestination.FOCUS && destination != ThreadDestination.ENERGY,
                                 contentPadding = PaddingValues(
-                                    start = if (destination == ThreadDestination.HOME && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
-                                    end = if (destination == ThreadDestination.HOME && timelineMode) 16.dp else if (isCollection) 24.dp else 26.dp,
+                                    start = PageHorizontalInset,
+                                    end = PageHorizontalInset,
                                     top = when {
-                                        destination == ThreadDestination.HOME -> 3.dp
-                                        isCollection -> 3.dp
-                                        destination == ThreadDestination.HABITS -> 3.dp
+                                        destination == ThreadDestination.HOME || isCollection || destination == ThreadDestination.HABITS -> PageTitleTopPadding
                                         else -> 14.dp
                                     },
                                     bottom = pageBottomPadding),

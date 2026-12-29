@@ -26,6 +26,9 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.CollectionEmptyState
 import com.example.alivetasks.ui.library.CollectionOverview
 import com.example.alivetasks.ui.library.TaskViewMenuOption
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
+import com.example.alivetasks.ui.navigation.PageTitleTopPadding
 import com.example.alivetasks.ui.navigation.FloatingViewDock
 import com.example.alivetasks.ui.navigation.FloatingViewTab
 import com.example.alivetasks.ui.navigation.LibraryBack
@@ -153,13 +156,12 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
             LazyColumn(
                 modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                 state = if (visiblePage == TemplatePage.PROJECT) projectScroll else noteScroll,
-                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 3.dp, bottom = 110.dp),
+                contentPadding = PaddingValues(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 110.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 item(key = "collection-header") {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LibraryBack("← SETTINGS", onBack)
-                    }
+                    LibraryBack("← SETTINGS", onBack)
+                    Spacer(Modifier.height(PageTitleTopPadding))
                     CollectionOverview(visiblePage.title, visibleRows.size, emptyList(), totalLabel = "TOTAL")
                 }
                 if (visibleRows.isEmpty()) item {

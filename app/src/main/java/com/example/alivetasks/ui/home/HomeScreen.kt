@@ -138,7 +138,7 @@ internal fun LazyListScope.HomeScreen(
         }
         val heading = if (selectedDayEnd != null) "Tasks in this range" else rotatingDayHeading(headingState, selectedDay)
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (compactHome) Alignment.CenterVertically else Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(if (compactHome) 12.dp else 0.dp)
         ) {
             Box(Modifier.weight(1f)) {
@@ -201,10 +201,8 @@ internal fun LazyListScope.HomeScreen(
             else -> habits
         }
         if (dailyRitualsEnabled && habits.isEmpty() && showTodaysEssential && filters.selection != "Closed") {
-            Spacer(Modifier.height(if (compactHome) 2.dp else 4.dp))
             EmptyDailyRituals(history = openHabits, add = addRitual)
         } else if (dailyRitualsEnabled && visibleHabits.isNotEmpty() && (filters.selection != "All" || isPast || !allComplete)) {
-            Spacer(Modifier.height(if (compactHome) 2.dp else 4.dp))
             if (dailyRitualLayout == "List") {
                 RitualList(visibleHabits, selectedDay, plan, openHabits, updateHabit, toggle)
             } else {

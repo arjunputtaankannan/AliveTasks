@@ -134,12 +134,14 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
     LazyColumn(
         modifier = modifier,
         state = settingsScroll,
-        contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 10.dp, bottom = 14.dp),
+        contentPadding = PaddingValues(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(key = "settings-heading") {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                LibraryTrigger(onClick = openLibrary)
+            Column(verticalArrangement = Arrangement.spacedBy(PageTitleTopPadding)) {
+                Box(Modifier.heightIn(min = PageControlsHeight), contentAlignment = Alignment.CenterStart) {
+                    LibraryTrigger(onClick = openLibrary)
+                }
                 DayThreadHeading("Settings")
             }
         }

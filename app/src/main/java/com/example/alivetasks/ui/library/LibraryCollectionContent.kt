@@ -39,7 +39,7 @@ internal fun CollectionTopControls(
     notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean, openLibrary: () -> Unit
 ) {
     val pickRange = LocalDateRangePicker.current
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = PageControlsHeight), verticalAlignment = Alignment.CenterVertically) {
         LibraryTrigger(onClick = openLibrary)
         Row(
             Modifier.weight(1f).padding(start = 4.dp),

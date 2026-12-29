@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.settings
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,7 +24,6 @@ import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.backup.BackupNotifications
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.ui.vault.VaultInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -81,11 +83,10 @@ internal fun LocalBackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
     BackHandler(onBack = back)
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-            .padding(horizontal = 26.dp, vertical = 12.dp),
+            .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        LibraryBack("← BACKUP & RESTORE", back)
-        DayThreadHeading("Local backup")
+        StandardPageTitle("← BACKUP & RESTORE", back, "Local backup")
         BodyCaption("Save an encrypted file using Android’s file picker. If your cloud drive isn’t listed, save the file locally and upload it from the drive app.")
         SettingsSection("App data") {
             SettingsItemRow("Create encrypted backup", ModernIcons.EncryptedBackup,

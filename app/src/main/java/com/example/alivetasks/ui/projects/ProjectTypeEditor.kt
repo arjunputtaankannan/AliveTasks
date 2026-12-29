@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.projects
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -30,7 +33,6 @@ import kotlinx.coroutines.delay
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.TaskViewMenuOption
-import com.example.alivetasks.ui.navigation.LibraryBack
 
 @Composable
 internal fun ProjectTypeEditor(type: ProjectType?, usedNames: List<String>, onBack: () -> Unit, save: (ProjectType) -> Unit) {
@@ -78,9 +80,8 @@ internal fun ProjectTypeEditor(type: ProjectType?, usedNames: List<String>, onBa
         else -> null
     }
     BackHandler(onBack = ::leave)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
-        LibraryBack("← PROJECT TEMPLATES", ::leave)
-        DayThreadHeading(if (type == null) "New project template" else "Edit project template")
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 12.dp)) {
+        StandardPageTitle("← PROJECT TEMPLATES", ::leave, if (type == null) "New project template" else "Edit project template")
         Column(
             Modifier.weight(1f).fillMaxWidth().onGloballyPositioned {
                 drag.viewportTop = it.positionInRoot().y

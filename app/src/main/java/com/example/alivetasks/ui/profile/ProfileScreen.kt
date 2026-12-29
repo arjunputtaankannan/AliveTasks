@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.profile
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,7 +50,6 @@ import com.example.alivetasks.data.profile.LocalProfileStore
 import com.example.alivetasks.data.profile.profileQrPayload
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.widget.ProfileQrWidget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -189,12 +191,15 @@ internal fun ProfileScreen(
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Column(
                         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                            .padding(start = 26.dp, end = 26.dp, top = 24.dp, bottom = 14.dp),
+                            .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 14.dp),
                         horizontalAlignment = Alignment.Start,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        LibraryBack(if (intro) "← WELCOME" else "← BACK", { if (!busy) onBack() })
-                        Heading(if (intro) "Make it yours" else "Your profile")
+                        StandardPageTitle(
+                            if (intro) "← WELCOME" else "← BACK",
+                            { if (!busy) onBack() },
+                            if (intro) "Make it yours" else "Your profile"
+                        )
                         BodyCaption("Personalize your Library. All fields are optional and stored on this device.")
                         DetailCard {
                             Crossfade(targetState = photo, label = "Profile photo preview") { preview ->

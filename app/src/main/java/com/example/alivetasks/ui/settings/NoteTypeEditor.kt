@@ -1,5 +1,8 @@
 package com.example.alivetasks.ui.settings
 
+import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +19,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.ui.notes.NoteBodyEditor
 import com.example.alivetasks.ui.notes.NoteFormattingToolbar
 import com.example.alivetasks.ui.notes.NoteInsertLinkDialog
@@ -55,9 +57,8 @@ internal fun NoteTypeEditor(type: NoteType?, usedNames: List<String>, onBack: ()
     }
 
     BackHandler(onBack = ::leave)
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 26.dp, vertical = 12.dp)) {
-        LibraryBack("← NOTE TEMPLATES", ::leave)
-        DayThreadHeading(if (type == null) "New note template" else "Edit note template")
+    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding, bottom = 12.dp)) {
+        StandardPageTitle("← NOTE TEMPLATES", ::leave, if (type == null) "New note template" else "Edit note template")
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)

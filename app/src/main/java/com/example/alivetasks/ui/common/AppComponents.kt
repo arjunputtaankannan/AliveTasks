@@ -224,7 +224,7 @@ internal fun ThemedBackButton(
         Modifier.clip(shape).background(if (fillColor == Color.Unspecified) Tile else fillColor)
     }
     Box(
-        modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+        modifier.sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget)
             .clip(shape)
             .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center

@@ -7,6 +7,9 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.example.alivetasks.ui.navigation.PageHorizontalInset
+import com.example.alivetasks.ui.navigation.PageControlsTopPadding
+import com.example.alivetasks.ui.navigation.PageTitleTopPadding
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -112,10 +115,10 @@ internal fun DetailPage(
     val pageModifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
         .then(if (clipScrollContentToSafeArea) Modifier.clipToBounds() else Modifier)
     Column(pageModifier) {
-        Box(Modifier.fillMaxWidth().padding(start = 26.dp, end = 26.dp, top = 14.dp)) { header() }
+        Box(Modifier.fillMaxWidth().padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) { header() }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             LazyColumn(Modifier.fillMaxSize(), state = scroll,
-                contentPadding = PaddingValues(start = 26.dp, end = 26.dp, top = 16.dp, bottom = 14.dp),
+                contentPadding = PaddingValues(start = PageHorizontalInset, end = PageHorizontalInset, top = PageTitleTopPadding, bottom = 14.dp),
                 content = content)
             ThreadFeedbackHost(feedbackHost, Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp))
         }
