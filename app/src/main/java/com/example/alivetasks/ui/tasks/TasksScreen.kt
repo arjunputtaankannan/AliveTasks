@@ -254,7 +254,9 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
                 } else if (schedule != null && !archived && !isDone) {
                     TaskRowScheduleEditor(task, today, saveSchedule) { edit -> TrailScheduleLink(schedule, edit) }
                 } else if (!archived && !isDone && schedule == null && selectionName in setOf("All", "Inbox", "Open")) {
-                    TaskRowScheduleEditor(task, today, saveSchedule) { edit -> TrailScheduleLink("Choose a date", edit) }
+                    TaskRowScheduleEditor(task, today, saveSchedule) { edit ->
+                        TrailScheduleLink("Choose a date", edit, icon = ModernIcons.RoundedCalendar)
+                    }
                 } else {
                     Spacer(Modifier.weight(1f))
                 }

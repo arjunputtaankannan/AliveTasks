@@ -159,6 +159,9 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
                     .appHapticClickable(role = Role.Button, onClickLabel = "Edit project dates", onClick = open),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (dates.isBlank()) {
+                        Icon(ModernIcons.RoundedCalendar, null, tint = Muted, modifier = Modifier.size(14.dp))
+                    }
                     Caption(dates.ifBlank { "Set dates" })
                     Icon(ModernIcons.ArrowOutward, null, tint = Muted, modifier = Modifier.size(12.dp))
                 }

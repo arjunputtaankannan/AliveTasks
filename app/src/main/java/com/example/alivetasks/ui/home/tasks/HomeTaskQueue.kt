@@ -96,11 +96,13 @@ internal fun QueueScheduleActions(
             if (waitingLabel != null) Caption(waitingLabel, Modifier.weight(1f))
             else Spacer(Modifier.weight(1f))
             if (task.projectId == null) {
-                TaskActionLink("Assign project", dense = true, leading = {
-                    RecordIconTile(null, ModernIcons.RoundedFolder, null, size = 24.dp, showBackground = false)
-                }, onClick = assign)
+                TaskActionLink("Assign project", dense = true, icon = ModernIcons.RoundedFolder, onClick = assign)
             }
-            if (showMoveToday) TaskActionLink("Move to today", primary = true, dense = true) { schedule(entry, today) }
+            if (showMoveToday) {
+                TaskActionLink("Move to today", primary = true, dense = true, icon = ModernIcons.RoundedCalendar) {
+                    schedule(entry, today)
+                }
+            }
         }
     }
 }
@@ -142,13 +144,15 @@ internal fun PastTaskMoveActions(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Caption(leadingLabel, Modifier.weight(1f))
-            TaskActionLink("Move to Inbox", dense = true, onClick = moveToInbox)
-            TaskActionLink("Move to today", primary = true, dense = true, onClick = moveToToday)
+            TaskActionLink("Move to Inbox", dense = true, icon = ModernIcons.Inbox, onClick = moveToInbox)
+            TaskActionLink("Move to today", primary = true, dense = true, icon = ModernIcons.RoundedCalendar, onClick = moveToToday)
         }
     } else FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        if (showChooseDate) TaskActionLink("Choose a date", tint = secondaryTint, onClick = chooseDate)
-        TaskActionLink("Move to Inbox", tint = secondaryTint, onClick = moveToInbox)
-        TaskActionLink("Move to today", primary = true, onClick = moveToToday)
+        if (showChooseDate) {
+            TaskActionLink("Choose a date", tint = secondaryTint, icon = ModernIcons.RoundedCalendar, onClick = chooseDate)
+        }
+        TaskActionLink("Move to Inbox", tint = secondaryTint, icon = ModernIcons.Inbox, onClick = moveToInbox)
+        TaskActionLink("Move to today", primary = true, icon = ModernIcons.RoundedCalendar, onClick = moveToToday)
     }
 }
 

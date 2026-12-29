@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.LocalDate
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -109,15 +110,15 @@ internal fun PlanningPage(tasks: List<TaskWithRelatedNames>, plan: DayPlan,
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Text(row.task.taskName, color = Ink, fontSize = 14.sp)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        TaskActionLink("Choose a date") {
+                        TaskActionLink("Choose a date", icon = ModernIcons.RoundedCalendar) {
                             chooseDate(plan.date) { date ->
                                 if (date != plan.date) move(row, date)
                             }
                         }
-                        TaskActionLink("Move to Inbox") { moveToInbox(row) }
+                        TaskActionLink("Move to Inbox", icon = ModernIcons.Inbox) { moveToInbox(row) }
                         val today = LocalDate.now()
                         if (plan.date != today) {
-                            TaskActionLink("Move to today", primary = true) { move(row, today) }
+                            TaskActionLink("Move to today", primary = true, icon = ModernIcons.RoundedCalendar) { move(row, today) }
                         }
                     }
                 }

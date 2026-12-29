@@ -311,13 +311,14 @@ internal fun PastOpenTaskEntry(
 }
 
 @Composable
-internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit) {
+internal fun RowScope.TrailScheduleLink(label: String, editSchedule: () -> Unit, icon: ImageVector? = null) {
     Box(
         Modifier.weight(1f).heightIn(min = HomePriorityHeight).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(role = Role.Button, onClickLabel = "Edit schedule", onClick = editSchedule),
         contentAlignment = Alignment.CenterEnd
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            icon?.let { Icon(it, null, tint = Accent, modifier = Modifier.size(14.dp)) }
             Text(label, Modifier.weight(1f, fill = false), color = Accent, fontFamily = PlexMonoFamily,
                 fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -453,6 +454,7 @@ internal fun TaskActionLink(
     tint: Color = Color.Unspecified,
     dense: Boolean = false,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     leading: @Composable () -> Unit = {},
     onClick: () -> Unit
 ) {
@@ -468,6 +470,7 @@ internal fun TaskActionLink(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        icon?.let { Icon(it, null, tint = color, modifier = Modifier.size(14.dp)) }
         leading()
         Text("$label\u00a0↗", color = color, fontFamily = ManropeFamily, fontSize = 12.sp,
             fontWeight = if (primary) FontWeight.SemiBold else FontWeight.Normal, lineHeight = 16.sp)
