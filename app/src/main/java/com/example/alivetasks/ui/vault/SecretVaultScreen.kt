@@ -117,7 +117,8 @@ internal fun SecretVaultScreen(
     back: () -> Unit,
     searchContent: (@Composable (VaultHomeSearch) -> Unit)? = null,
     initialCreation: VaultCreationAction? = null,
-    openLibrary: (() -> Unit)? = null
+    openLibrary: (() -> Unit)? = null,
+    foregroundSession: VaultForegroundSession? = null
 ) {
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -153,13 +154,13 @@ internal fun SecretVaultScreen(
     var exportMessage by remember { mutableStateOf<String?>(null) }
     // The system picker can stay open while the vault inactivity timer runs.
     val textPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.TEXT.mime)) { uri ->
-        if (exportPickerFormat == VaultExportFormat.TEXT && entries != null) {
+        if (exportPickerFormat == VaultExportFormat.TEXT) {
             exportPickerFormat = null
             destination = uri?.let { VaultExportFormat.TEXT to it }
         }
     }
     val excelPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultExportFormat.EXCEL.mime)) { uri ->
-        if (exportPickerFormat == VaultExportFormat.EXCEL && entries != null) {
+        if (exportPickerFormat == VaultExportFormat.EXCEL) {
             exportPickerFormat = null
             destination = uri?.let { VaultExportFormat.EXCEL to it }
         }
@@ -168,6 +169,9 @@ internal fun SecretVaultScreen(
     var showProgress by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val display = remember { appContext.getSharedPreferences("vault_display", Context.MODE_PRIVATE) }
+    var keepUnlocked by remember {
+        mutableStateOf(foregroundSession != null && display.getBoolean("keep_unlocked_in_app", false))
+    }
     val browse = remember(display) { VaultBrowseState(display) }
     var showValues by remember { mutableStateOf(display.getBoolean("show_values", true)) }
     var editing by remember { mutableStateOf(false) }
@@ -197,16 +201,20 @@ internal fun SecretVaultScreen(
         ) == BiometricManager.BIOMETRIC_SUCCESS
     } else credentials.isDeviceSecure
 
-    fun lock(message: String? = null) {
+    fun lock(message: String? = null, preserveFileSelection: Boolean = false) {
+        foregroundSession?.key = null
         generation++
         editing = false
         secondsLeft = 0
         chooseExport = false
-        exportVerification = null
-        exportPickerFormat = null
+        if (!preserveFileSelection) {
+            exportVerification = null
+            exportPickerFormat = null
+            destination = null
+            backupTarget = null
+        }
         exportPin = ""
         exportMessage = null
-        backupTarget = null
         chooseBackupLocation = null
         cloudBackupPrompt = false
         cloudBackupFiles = null
@@ -215,9 +223,9 @@ internal fun SecretVaultScreen(
         backupMessage = null
         copyFeedback?.cancel()
         passwordOnReturn = null
-        destination = null
         entries = null
         sessionKey = null
+        pendingKey = null
         unlockOptions = false
         pin = ""
         confirmPin = ""
@@ -237,7 +245,10 @@ internal fun SecretVaultScreen(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME && entries != null && !editing &&
+            if (event == Lifecycle.Event.ON_STOP && keepUnlocked && (entries != null || busy)) {
+                // Keep the pending file selection so it can resume after the next unlock.
+                lock(preserveFileSelection = true)
+            } else if (event == Lifecycle.Event.ON_RESUME && !keepUnlocked && entries != null && !editing &&
                 SystemClock.elapsedRealtime() - lastInput >= SecretVaultStore.SessionMillis
             ) lock(VaultTimeoutMessage)
         }
@@ -293,6 +304,8 @@ internal fun SecretVaultScreen(
     }
 
     fun openVault(key: SecretKey, records: VaultContents) {
+        if (keepUnlocked && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (keepUnlocked) foregroundSession?.key = key
         sessionKey = key
         active()
         entries = records
@@ -392,10 +405,15 @@ internal fun SecretVaultScreen(
         }
     }
 
-    // Prompt once per visit. Cancellation leaves the vault PIN and Android retry available.
+    // Resume an authenticated foreground session or prompt once per visit.
     LaunchedEffect(lifecycle) {
-        if (hasPin && androidEnabled && androidAvailable) {
-            lifecycle.withResumed { promptAndroid(VaultAuthAction.UNLOCK_ANDROID) }
+        lifecycle.withResumed {
+            val key = foregroundSession?.key
+            if (keepUnlocked && key != null) {
+                runVault({ SecretVaultStore.read(appContext, key) }) { openVault(key, it) }
+            } else if (hasPin && androidEnabled && androidAvailable) {
+                promptAndroid(VaultAuthAction.UNLOCK_ANDROID)
+            }
         }
     }
 
@@ -445,8 +463,8 @@ internal fun SecretVaultScreen(
         }
     }
 
-    LaunchedEffect(entries != null, generation, editing) {
-        if (entries == null || editing) return@LaunchedEffect
+    LaunchedEffect(entries != null, generation, editing, keepUnlocked) {
+        if (entries == null || editing || keepUnlocked) return@LaunchedEffect
         active()
         while (true) {
             val remaining = SecretVaultStore.SessionMillis - (SystemClock.elapsedRealtime() - lastInput)
@@ -528,7 +546,12 @@ internal fun SecretVaultScreen(
 
     fun returnFromPage() {
         error = null
-        if (unlockOptions) unlockOptions = false else { lock(); back() }
+        if (unlockOptions) {
+            unlockOptions = false
+        } else {
+            if (!keepUnlocked) lock()
+            back()
+        }
     }
 
     BackHandler { if (!busy) returnFromPage() }
@@ -568,7 +591,7 @@ internal fun SecretVaultScreen(
             ThreadFeedbackHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
         } else if (contents != null && !unlockOptions) {
             VaultBrowser(contents, browse, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
-                back = ::returnFromPage, activity = ::active,
+                back = ::returnFromPage, logOut = { lock(); back() }, activity = ::active,
                 initialCreation = pendingCreation, onCreationOpened = { pendingCreation = null }, openLibrary = openLibrary,
                 onEditing = { editing = it; active() },
                 toggleVisibility = {
@@ -664,6 +687,24 @@ internal fun SecretVaultScreen(
                                     }
                                     if (!androidAvailable && !androidEnabled) VaultAction("Open device security settings") {
                                         runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
+                                    }
+                                    if (foregroundSession != null) {
+                                        HorizontalDivider(color = Muted.copy(alpha = 0.25f))
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Text("Keep unlocked while the app is open", color = Ink,
+                                                    fontFamily = ManropeFamily, fontSize = 16.sp)
+                                                BodyCaption("Unlock once per app session. Alive Secrets locks when you leave the app or log out.")
+                                            }
+                                            Switch(checked = keepUnlocked, colors = appSwitchColors(), enabled = !busy,
+                                                modifier = Modifier.semantics { contentDescription = "Keep unlocked while the app is open" },
+                                                onCheckedChange = { enabled ->
+                                                    keepUnlocked = enabled
+                                                    active()
+                                                    foregroundSession.key = if (enabled) sessionKey else null
+                                                    display.edit().putBoolean("keep_unlocked_in_app", enabled).apply()
+                                                })
+                                        }
                                     }
                                 }
                             }

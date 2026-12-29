@@ -191,7 +191,7 @@ internal fun VaultBrowser(
     data: VaultContents, browse: VaultBrowseState, busy: Boolean, show: Boolean, error: String?,
     persist: (VaultContents, () -> Unit) -> Unit, copy: (String, String, String?) -> Unit,
     feedbackHost: SnackbarHostState, activity: () -> Unit, onEditing: (Boolean) -> Unit,
-    back: () -> Unit, toggleVisibility: (Boolean) -> Unit,
+    back: () -> Unit, logOut: () -> Unit, toggleVisibility: (Boolean) -> Unit,
     unlockSettings: () -> Unit, shortcut: (() -> Unit)?, export: () -> Unit, backup: () -> Unit, restoreBackup: () -> Unit, openSite: (Uri) -> Unit,
     initialCreation: VaultCreationAction? = null, onCreationOpened: () -> Unit = {},
     openLibrary: (() -> Unit)? = null
@@ -483,7 +483,7 @@ internal fun VaultBrowser(
             }
             SettingsSection("Vault session") {
                 VaultOption("Manage unlock methods ↗", icon = ModernIcons.LockOpen) { unlockSettings() }
-                VaultOption("Log out", icon = ModernIcons.LogOut) { if (!busy) back() }
+                VaultOption("Log out", icon = ModernIcons.LogOut) { if (!busy) logOut() }
             }
         }
         return

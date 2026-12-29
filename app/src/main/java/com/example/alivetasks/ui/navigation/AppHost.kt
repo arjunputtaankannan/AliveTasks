@@ -110,14 +110,21 @@ internal fun AppHost(
     val focusSurfaces = remember(context) { FocusSurfaces.get(context) }
     var launchScrollHandled by rememberSaveable { mutableStateOf(false) }
     val noteAccess = remember { NoteAccess() }
+    val vaultForegroundSession = remember { VaultForegroundSession() }
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, timer) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) timer.markForPickup()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                vaultForegroundSession.key = null
+                timer.markForPickup()
+            }
             if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) noteAccess.clear()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            vaultForegroundSession.key = null
+        }
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(timer.deadline) {
@@ -971,7 +978,8 @@ internal fun AppHost(
             } else if (destination == ThreadDestination.SECRET_VAULT) {
                 SecretVaultScreen(
                     back, initialCreation = VaultCreationAction.fromRoute(route.argument),
-                    openLibrary = toggleLibrary
+                    openLibrary = toggleLibrary,
+                    foregroundSession = vaultForegroundSession
                 )
             } else Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().clipToBounds()) {
