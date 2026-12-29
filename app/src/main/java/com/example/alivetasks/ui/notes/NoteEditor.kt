@@ -251,11 +251,25 @@ internal fun NoteDraftScreen(
     val openTaskPicker = { keyboard?.hide(); picker = "Tasks" }
     val openProjectPicker = { keyboard?.hide(); picker = "Project" }
 
+    val noteTypes = remember(context) { loadNoteTypes(context) }
+    var typeMenu by remember { mutableStateOf(false) }
+    val clearTemplate = {
+        editor.applyStarterDetails("")
+        editor.typeName = null
+        typeMenu = false
+    }
     val linkedItems: @Composable () -> Unit = {
+        val name = editor.typeName
+        val templatePill: (@Composable () -> Unit)? = if (name == null) null else {
+            {
+                QuickAddValue(name, ModernIcons.NoteTemplate, !saving, colorHex = editor.colorHex,
+                    removeLabel = "Clear note template", remove = clearTemplate) { typeMenu = true }
+            }
+        }
         CaptureLinkedItems(
             CaptureLinkedGroup(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId), openProjectPicker),
             CaptureLinkedGroup(CaptureLink.TASK, taskChoices, taskIds, openTaskPicker),
-            enabled = !saving
+            enabled = !saving, extraPill = templatePill
         )
     }
     val saveNote: () -> Unit = {
@@ -317,36 +331,6 @@ internal fun NoteDraftScreen(
             trailing = { CaptureColorPicker("Note color", editor.colorHex, !saving) { editor.colorHex = it } }) {
             TrayInput(editor.titleField, titleLabel, "Note title", titleFocus, !saving, isTitle = true)
         }
-        val noteTypes = remember(context) { loadNoteTypes(context) }
-        var typeMenu by remember { mutableStateOf(false) }
-        if (noteTypes.isNotEmpty() || editor.typeName != null) Box {
-            QuickAddValue(editor.typeName ?: "Note template", ModernIcons.NoteTemplate, !saving,
-                colorHex = editor.colorHex) { typeMenu = true }
-            if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }, preferAbove = false) {
-                Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
-                    HapticDropdownMenuItem(text = { Text("No type") }) {
-                        editor.applyStarterDetails("")
-                        editor.typeName = null
-                        typeMenu = false
-                    }
-                    noteTypes.forEach { type ->
-                        HapticDropdownMenuItem(text = {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                RecordIconTile(null, ModernIcons.NoteTemplate, type.colorHex, size = 24.dp)
-                                Text(type.name)
-                            }
-                        }) {
-                            if (editor.typeName != type.name) {
-                                editor.applyStarterDetails(type.starterDetails)
-                                editor.typeName = type.name
-                                editor.colorHex = type.colorHex
-                            }
-                            typeMenu = false
-                        }
-                    }
-                }
-            }
-        }
         if (showRequired && title.isBlank() && body.text.isBlank()) {
             Text("Enter a title or write some note text.", color = RailRed)
         }
@@ -358,6 +342,35 @@ internal fun NoteDraftScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CaptureLinkButton(CaptureLink.PROJECT, projectId != null, !saving, openProjectPicker)
             CaptureLinkButton(CaptureLink.TASK, taskIds.isNotEmpty(), !saving, openTaskPicker)
+            Box {
+                HapticIconButton(enabled = !saving && (noteTypes.isNotEmpty() || editor.typeName != null),
+                    onClick = { typeMenu = true }) {
+                    CaptureToolbarIcon(ModernIcons.NoteTemplate, "Note template", editor.typeName != null)
+                }
+                if (typeMenu) AboveCaptureMenu(dismiss = { typeMenu = false }) {
+                    Column(Modifier.heightIn(max = 280.dp).verticalScroll(rememberScrollState())) {
+                        if (editor.typeName != null) {
+                            HapticDropdownMenuItem(text = { Text("No template") }, onClick = clearTemplate)
+                        }
+                        noteTypes.forEach { type ->
+                            HapticDropdownMenuItem(text = {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RecordIconTile(null, ModernIcons.NoteTemplate, type.colorHex, size = 24.dp)
+                                    Text(type.name)
+                                }
+                            }) {
+                                if (editor.typeName != type.name) {
+                                    editor.applyStarterDetails(type.starterDetails)
+                                    editor.typeName = type.name
+                                    editor.colorHex = type.colorHex
+                                }
+                                typeMenu = false
+                            }
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.weight(1f))
             HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
                 CaptureToolbarIcon(if (preview) ModernIcons.PenNib else ModernIcons.Preview,

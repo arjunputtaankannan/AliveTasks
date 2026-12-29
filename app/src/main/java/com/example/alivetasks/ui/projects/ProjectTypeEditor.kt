@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -212,7 +213,7 @@ private fun TemplateMilestoneRow(
         ) {
             Icon(ModernIcons.OpenStatus, null, tint = Accent, modifier = Modifier.size(24.dp))
         }
-        Text(title, Modifier.weight(1f)
+        Text(title, Modifier.weight(1f).clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(onClickLabel = "Edit milestone", onClick = edit)
             .padding(vertical = 8.dp),
             color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)

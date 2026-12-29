@@ -96,9 +96,13 @@ internal class CaptureLinkedGroup(
 }
 
 @Composable
-internal fun CaptureLinkedItems(vararg groups: CaptureLinkedGroup, enabled: Boolean) {
-    if (groups.all { it.linked.isEmpty() }) return
+internal fun CaptureLinkedItems(
+    vararg groups: CaptureLinkedGroup, enabled: Boolean,
+    extraPill: (@Composable () -> Unit)? = null
+) {
+    if (extraPill == null && groups.all { it.linked.isEmpty() }) return
     LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (extraPill != null) item(key = "extra-pill") { extraPill() }
         groups.forEach { group ->
             items(group.linked, key = { "${group.type.name}:${it.id}" }) { item ->
                 ThreadGlassPanel(10.dp, Modifier.appHapticClickable(enabled = enabled, onClick = group.open)) {
