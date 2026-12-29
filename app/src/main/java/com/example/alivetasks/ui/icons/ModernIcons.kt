@@ -74,6 +74,8 @@ object ModernIcons {
         silhouette = "M7 7 H11 V11 H7 Z M13 7 H17 V11 H13 Z M7 13 H11 V17 H7 Z M13 13 H16 V16 H13 Z M16 16 H18 V18 H16 Z") }
     val ProfileEmail by lazy { controlIcon("ProfileEmail",
         "M5 5 H19 Q21 5 21 7 V17 Q21 19 19 19 H5 Q3 19 3 17 V7 Q3 5 5 5 Z M4 7 L12 13 L20 7") }
+    val Coffee by lazy { controlIcon("Coffee",
+        "M4 8 H16 V12 A6 6 0 0 1 4 12 Z M16 9 H18 A2.5 2.5 0 0 1 18 14 H16 M3 21 H19 M7 3 V5 M11 3 V5") }
     val ProfileBloodGroup by lazy { controlIcon("ProfileBloodGroup",
         "M12 3 Q18 10 18 14 A6 6 0 0 1 6 14 Q6 10 12 3 Z M9 14 Q9 17 12 17") }
     val ProfileEmergency by lazy { controlIcon("ProfileEmergency",

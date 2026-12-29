@@ -277,6 +277,14 @@ internal fun AppSettingsScreen(vm: MainViewModel, openLibrary: () -> Unit, modif
                     }
             }
         }
+        item(key = "customer-support") {
+            SettingsSection("Customer support") {
+                SettingsItemRow("Support email", ModernIcons.ProfileEmail,
+                    description = "support@alivetasks.example (placeholder)")
+                SettingsItemRow("Support hours", ModernIcons.Clock,
+                    description = "Monday–Friday, 9 AM–5 PM (example)")
+            }
+        }
     }
 }
 

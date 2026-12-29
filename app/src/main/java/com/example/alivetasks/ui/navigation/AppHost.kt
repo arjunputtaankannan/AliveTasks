@@ -94,6 +94,7 @@ internal fun AppHost(
         }
     }
     var replayTutorial by rememberSaveable { mutableStateOf(false) }
+    var showCoffeeCheckout by rememberSaveable { mutableStateOf(false) }
     val performHaptic = rememberAppHapticFeedback()
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
     val quotes = remember(prefs) { DayQuotes(prefs) }
@@ -648,9 +649,10 @@ internal fun AppHost(
                 !navigationExpanded && !collectionSelection.active && creationTray == null && quoteCreationAction == null &&
                 !quickCapture && !addingHabit && !shortcutQuickAdd && route.argument == null
         ) {
+        if (showCoffeeCheckout) CoffeeCheckoutPreview { showCoffeeCheckout = false }
         DailyBackupReminder(
             eligible = destination == ThreadDestination.HOME && ordinaryTutorialLaunch &&
-                externalAction == null && incomingShare == null && !tutorialInProgress &&
+                externalAction == null && incomingShare == null && !tutorialInProgress && !showCoffeeCheckout &&
                 showNavigationMenu && !navigationExpanded && quoteCreationAction == null &&
                 habitAwaitingHistoryConfirmation == null && drag.active == null,
             openBackupSettings = {
@@ -673,6 +675,7 @@ internal fun AppHost(
                     vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     back = back,
+                    buyCoffee = { showCoffeeCheckout = true },
                     open = visit
                 ) {
                     Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
@@ -703,6 +706,7 @@ internal fun AppHost(
                     vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     interactive = libraryPanelOpen,
+                    buyCoffee = { close(); showCoffeeCheckout = true },
                     open = { destination ->
                         if (isFloatingNavRoute(destination)) {
                             close()

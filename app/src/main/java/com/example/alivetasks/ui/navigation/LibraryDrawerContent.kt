@@ -184,6 +184,7 @@ internal fun LibraryDrawerContent(
     vaultPairCount: Int?,
     showVault: Boolean,
     interactive: Boolean,
+    buyCoffee: () -> Unit,
     open: (String) -> Unit
 ) {
     val hasQr = remember(profile) { profile.profileQrPayload() != null }
@@ -243,7 +244,9 @@ internal fun LibraryDrawerContent(
                 if (showVault) {
                     LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair, enabled = interactive) { open("Secret vault") }
                 }
-                LibraryCollectionRow("Settings", null, ModernIcons.RoundedSettings, showDivider = false, enabled = interactive) { open("Settings") }
+                LibraryCollectionRow("Settings", null, ModernIcons.RoundedSettings, enabled = interactive) { open("Settings") }
+                LibraryCollectionRow("Buy me a coffee", null, ModernIcons.Coffee, showDivider = false,
+                    enabled = interactive, open = buyCoffee)
             }
         }
     }

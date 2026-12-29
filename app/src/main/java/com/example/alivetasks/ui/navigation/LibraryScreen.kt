@@ -25,6 +25,7 @@ internal fun LibraryScreen(
     vaultPairCount: Int?,
     showVault: Boolean,
     back: () -> Unit,
+    buyCoffee: () -> Unit,
     open: (String) -> Unit,
     background: @Composable () -> Unit
 ) {
@@ -45,7 +46,8 @@ internal fun LibraryScreen(
             LibraryCollectionRow("Notes", noteCount, ModernIcons.RoundedNote) { open("Notes") }
             LibraryCollectionRow("Quotes", quoteCount, ModernIcons.RoundedQuote) { open("Quotes") }
             if (showVault) LibraryCollectionRow("Alive Secrets", vaultPairCount, ModernIcons.RoundedPair) { open("Secret vault") }
-            LibraryCollectionRow("Settings", null, ModernIcons.RoundedSettings, showDivider = false) { open("Settings") }
+            LibraryCollectionRow("Settings", null, ModernIcons.RoundedSettings) { open("Settings") }
+            LibraryCollectionRow("Buy me a coffee", null, ModernIcons.Coffee, showDivider = false, open = buyCoffee)
         }
     }
 }
