@@ -34,6 +34,7 @@ private const val DrawerPreviewShrink = 0.18f
 
 @Composable
 internal fun LibraryDrawerLayout(
+    screen: String,
     open: Boolean,
     dismiss: () -> Unit,
     onCardTap: () -> Unit,
@@ -92,32 +93,34 @@ internal fun LibraryDrawerLayout(
                 }
             }
         }
-        Box(
-            Modifier.fillMaxSize().graphicsLayer {
-                val fraction = progress.value
-                val scale = 1f - DrawerPreviewShrink * fraction
-                // Keep the left edge at the drawer seam and bring the right edge toward the camera.
-                transformOrigin = TransformOrigin(0f, 0.5f)
-                translationX = drawerWidth.toPx() * fraction
-                scaleX = scale
-                scaleY = scale
-                rotationY = -16f * fraction
-                cameraDistance = (size.width * 2.4f).coerceAtLeast(1f)
-                shape = RoundedCornerShape(40.dp * fraction)
-                shadowElevation = 16.dp.toPx() * fraction
-                clip = fraction > 0f
-            }.background(Paper)
-        ) {
-            Box(Modifier.matchParentSize().then(
-                if (open) Modifier.clearAndSetSemantics {} else Modifier
-            ), content = content)
-            if (drawerVisible || open) {
-                Box(Modifier.matchParentSize().clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClickLabel = "Close Library",
-                    onClick = onCardTap
-                ))
+        val preview = if (!open && !drawerVisible) Modifier else Modifier.graphicsLayer {
+            val fraction = progress.value
+            val scale = 1f - DrawerPreviewShrink * fraction
+            // Keep the left edge at the drawer seam and bring the right edge toward the camera.
+            transformOrigin = TransformOrigin(0f, 0.5f)
+            translationX = drawerWidth.toPx() * fraction
+            scaleX = scale
+            scaleY = scale
+            rotationY = -16f * fraction
+            cameraDistance = (size.width * 2.4f).coerceAtLeast(1f)
+            shape = RoundedCornerShape(40.dp * fraction)
+            shadowElevation = 16.dp.toPx() * fraction
+            clip = fraction > 0f
+        }
+        // Keep drawer progress across routes but give each screen a fresh content layer.
+        key(screen) {
+            Box(Modifier.fillMaxSize().then(preview).background(Paper)) {
+                Box(Modifier.matchParentSize().then(
+                    if (open) Modifier.clearAndSetSemantics {} else Modifier
+                ), content = content)
+                if (drawerVisible || open) {
+                    Box(Modifier.matchParentSize().clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClickLabel = "Close Library",
+                        onClick = onCardTap
+                    ))
+                }
             }
         }
     }

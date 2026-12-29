@@ -3,7 +3,6 @@ import com.example.alivetasks.ui.home.popups.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
-import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.settings.*
 import com.example.alivetasks.ui.library.*
 import com.example.alivetasks.ui.search.*
@@ -27,19 +26,16 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.LocalDate
 internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: String, filters: CollectionFilter, today: LocalDate, tasks: List<TaskWithRelatedNames>, deletedTasks: List<TaskWithRelatedNames>,
-    projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, habits: List<Habit>, plan: DayPlan, visit: (String) -> Unit,
+    projects: List<ProjectWithStats>, notes: NotesFeedState, deletedNotes: List<NoteWithRelatedNames>, plan: DayPlan, visit: (String) -> Unit,
     complete: (TaskWithRelatedNames) -> Unit,
     dailyRitualsEnabled: Boolean,
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, openLibrary: () -> Unit,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
-    archivedHabits: Boolean, habitWeekOffset: Long, pinnedBackground: @Composable () -> Modifier,
+    pinnedBackground: @Composable () -> Modifier,
     focusedMinutes: (String) -> Int? = { null }) {
     val task = (tasks + deletedTasks).find { it.task.id == id }
     when (destination) {
-        ThreadDestination.HABITS -> item {
-            HabitHistoryScreen(habits, LocalDate.now(), plan, vm::updateHabit, id.ifEmpty { null }, archivedHabits, habitWeekOffset)
-        }
         ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> {
             val collectionState = LibraryCollectionState(
                 kind = LibraryCollectionKind.fromRoute(checkNotNull(destination).routeName),

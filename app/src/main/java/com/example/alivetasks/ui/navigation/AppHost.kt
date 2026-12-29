@@ -684,6 +684,7 @@ internal fun AppHost(
                 }
             }
         } else LibraryDrawerLayout(
+            screen = screen,
             open = libraryPanelOpen && (isFloatingNavRoute(kind) ||
                 destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS ||
                 destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS),
@@ -1110,6 +1111,9 @@ internal fun AppHost(
                         }
                         return
                     }
+                    val initialRitualId = id.takeIf { destination == ThreadDestination.HABITS && it.isNotEmpty() }
+                    var selectedRitualId by rememberSaveable(initialRitualId) { mutableStateOf(initialRitualId) }
+                    var selectedRitualDate by rememberSaveable(initialRitualId) { mutableStateOf(today.toString()) }
                     SwipePages(
                         swipePage, neighborPage, settlePage, Modifier.fillMaxSize(),
                         handle = viewSwipeHandle.takeIf { isCollection },
@@ -1152,7 +1156,8 @@ internal fun AppHost(
                                     bottom = pageBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(when (destination) {
                                     ThreadDestination.HOME -> 0.dp
-                                    ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES -> 8.dp
+                                    ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES,
+                                    ThreadDestination.HABITS -> 8.dp
                                     else -> 10.dp
                                 })) {
                                 if (kind !in setOf("Day thread", "Library", "Settings", "Quotes", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Create note", "Create project note")) {
@@ -1204,8 +1209,8 @@ internal fun AppHost(
                                         habits = habits,
                                         addRitual = { quickAdd(Capture.HABIT) },
                                         openHabits = {
-                                            archivedHabits = false
-                                            habitWeekOffset = 0L
+                                            // These values belong to the saved Rituals screen, not Home.
+                                            state.removeState(ThreadDestination.HABITS.routeName)
                                             visit(ThreadDestination.HABITS.routeName)
                                         },
                                         drag = pageDrag,
@@ -1296,17 +1301,36 @@ internal fun AppHost(
                                             Caption("Task unavailable")
                                         }
                                     }
-                                    else -> threadLibrary(destination, if (active) id else "", pageFilters, today, tasks, deletedTasks, projects + archived, notes, deletedNotes, allHabits, plan, visit,
+                                    ThreadDestination.HABITS -> habitHistoryItems(
+                                        allHabits, today, plan, mainViewModel::updateHabit, pageArchived, page
+                                    ) { habit, date ->
+                                        if (active) {
+                                            selectedRitualId = habit.id
+                                            selectedRitualDate = date.toString()
+                                        }
+                                    }
+                                    else -> threadLibrary(destination, if (active) id else "", pageFilters, today, tasks, deletedTasks, projects + archived, notes, deletedNotes, plan, visit,
                                         complete,
                                         dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back,
                                         openLibrary = toggleLibrary,
                                         collectionSelection = collectionSelection, applySelection = applySelection,
-                                        archivedHabits = pageArchived,
-                                        habitWeekOffset = if (destination == ThreadDestination.HABITS) page else habitWeekOffset,
                                         pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
                                         focusedMinutes = { timer.focusedMinutes(it, now) })
                                 }
                             }
+                    }
+                    if (destination == ThreadDestination.HABITS) {
+                        allHabits.firstOrNull { it.id == selectedRitualId }?.let { habit ->
+                            RitualDetailPage(habit, LocalDate.parse(selectedRitualDate), plan, mainViewModel::updateHabit,
+                                toggle = { mainViewModel.updateHabit(plan.reviseHistory(it, today)) },
+                                onArchiveToggle = {
+                                    mainViewModel.updateHabit(habit.copy(
+                                        archivedAt = if (habit.archivedAt == null) System.currentTimeMillis() else null
+                                    ))
+                                    selectedRitualId = null
+                                },
+                                dismiss = { selectedRitualId = null })
+                        }
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
