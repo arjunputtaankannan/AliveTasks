@@ -107,9 +107,11 @@ internal fun taskPriorityColor(priority: String): Color {
 @Composable
 internal fun PriorityOptions(selected: String, choose: (String) -> Unit) {
     TaskPriorityOptions.forEach { priority ->
+        val tint = taskPriorityColor(priority)
         DropdownMenuItem(
             modifier = Modifier.clip(RoundedCornerShape(HomeControlRadius)),
-            text = { Text(taskPriorityText(priority), color = taskPriorityColor(priority), fontFamily = PrimaryFontFamily) },
+            leadingIcon = { Icon(ModernIcons.Flag, null, tint = tint, modifier = Modifier.size(18.dp)) },
+            text = { Text(taskPriorityText(priority), color = tint, fontFamily = PrimaryFontFamily) },
             trailingIcon = if (taskPriorityText(selected) == priority) ({ CompletionTick(Ink) }) else null,
             onClick = rememberAppHapticAction { choose(priority) }
         )
@@ -163,17 +165,37 @@ private val HomePriorityHeight = 32.dp
 internal val StandardTouchTarget = 48.dp
 
 @Composable
-internal fun HomePriorityDropdown(priority: String, todayEssential: Boolean = false, onChange: (String) -> Unit) {
+internal fun HomePriorityDropdown(
+    priority: String,
+    todayEssential: Boolean = false,
+    detailHeader: Boolean = false,
+    onChange: (String) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
+    val openPriority = { expanded = true }
+    val priorityShape = RoundedCornerShape(HomeControlRadius)
     Box {
         Row(
-            Modifier.heightIn(min = HomePriorityHeight).clip(RoundedCornerShape(HomeControlRadius))
-                .appHapticClickable(role = Role.Button, onClickLabel = "Change priority") { expanded = true },
+            (if (detailHeader) Modifier.sizeIn(minWidth = 112.dp, minHeight = 24.dp)
+                else Modifier.heightIn(min = HomePriorityHeight).clip(priorityShape)
+                    .appHapticClickable(role = Role.Button, onClickLabel = "Change priority", onClick = openPriority)),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
         ) {
             PriorityText(priority, todayEssential = todayEssential)
             Icon(ModernIcons.ChevronDown, null, tint = taskPriorityColor(priority), modifier = Modifier.size(14.dp))
+        }
+        if (detailHeader) {
+            val priorityLabel = taskPriorityText(priority)
+            Box(
+                Modifier.matchParentSize()
+                    .offset(x = 10.dp)
+                    .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
+                    .heightIn(min = StandardTouchTarget)
+                    .clip(priorityShape)
+                    .semantics { contentDescription = "Priority: $priorityLabel" }
+                    .appHapticClickable(role = Role.Button, onClickLabel = "Change priority", onClick = openPriority)
+            )
         }
         if (expanded) {
             ThreadDropdownMenu(true, { expanded = false }, containerColor = Paper, radius = HomeControlRadius) {
@@ -237,8 +259,14 @@ internal fun ThemedBackButton(
 }
 
 @Composable
-internal fun DayThreadHeading(value: String) = Text(
-    value, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
+internal fun DayThreadHeading(value: String) = DayThreadHeading(androidx.compose.ui.text.AnnotatedString(value))
+
+@Composable
+internal fun DayThreadHeading(
+    value: androidx.compose.ui.text.AnnotatedString,
+    inlineContent: Map<String, androidx.compose.foundation.text.InlineTextContent> = emptyMap()
+) = Text(
+    value, inlineContent = inlineContent, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
     fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-1).sp
 )
 
@@ -376,12 +404,16 @@ internal fun TrailTaskEntry(
     val compact = LocalCompactHome.current
     val title: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ItemIconTitle(task.emoji, Modifier.weight(1f).heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(HomeControlRadius))
-                .then(if (titleEnabled) Modifier.appHapticClickable(role = Role.Button, onClick = open) else Modifier)) {
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(HomeControlRadius))
+                    .then(if (titleEnabled) Modifier.appHapticClickable(role = Role.Button, onClick = open) else Modifier),
+                contentAlignment = Alignment.CenterStart
+            ) {
                 ReminderTitle(task.taskName, task.titleReminderMode(),
                     color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
-                    fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp)
+                    fontSize = if (compact) 19.sp else 22.sp, lineHeight = if (compact) 24.sp else 28.sp,
+                    leadingEmoji = task.emoji)
             }
             titleTrailing()
             focusAction()
@@ -858,8 +890,12 @@ internal fun TaskCompletionCheckbox(
 }
 
 @Composable
-internal fun TaskCheckboxMark(checked: Boolean, modifier: Modifier = Modifier, size: Dp = 20.dp) {
-    val shape = RoundedCornerShape(size * 0.315f)
+internal fun TaskCheckboxMark(
+    checked: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = 20.dp,
+    shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(size * 0.315f)
+) {
     Box(
         modifier.size(size)
             .background(if (checked) ActionFill else Color.Transparent, shape)

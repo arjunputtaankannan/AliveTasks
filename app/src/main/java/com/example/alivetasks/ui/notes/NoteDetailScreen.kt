@@ -79,11 +79,11 @@ private fun NoteDetailScreen(
     }) {
         item {
             DetailCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIcon(note.emoji, ModernIcons.RoundedNote, note.colorHex)
-                    DayThreadHeading(note.title.ifBlank { "Untitled" })
-                }
-                note.typeName?.let { type -> BodyCaption(type) }
+                DetailRecordHeader(
+                    if (archived) "ARCHIVED NOTE" else "NOTE",
+                    note.title.ifBlank { "Untitled" }, note.emoji, ModernIcons.RoundedNote, note.colorHex,
+                    metadata = { note.typeName?.let { BodyCaption(it) } }
+                )
                 if (archived) NoteBlocks(body, detailed = true)
                 else {
                     NoteBlocks(
@@ -101,7 +101,7 @@ private fun NoteDetailScreen(
                     saveError?.let { Text(it, color = RailRed) }
                 }
                 val labels = listOfNotNull(
-                    "Favorite".takeIf { note.isPinned }, "Locked".takeIf { note.isEncrypted }, "Archived".takeIf { archived }
+                    "Favorite".takeIf { note.isPinned }, "Locked".takeIf { note.isEncrypted }
                 )
                 if (labels.isNotEmpty()) BodyCaption(labels.joinToString(" · "))
             }

@@ -119,36 +119,23 @@ private fun TaskDetailScreen(
     val canSchedule = !archived && task.status != "Done"
     val feedback = LocalThreadFeedback.current
     val openNote = { visit("Task notes/${task.id}") }
-    ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically) {
-                if (archived || task.status == "Done") {
-                    PriorityText(task.priority)
-                }
-                else HomePriorityDropdown(task.priority) { priority ->
+    DetailCard {
+        DetailRecordHeader(
+            statusLabel.uppercase(), task.taskName, task.emoji, ModernIcons.RoundedTasks,
+            titleGap = 0.dp,
+            metadata = {
+                if (!canSchedule) PriorityText(task.priority)
+                else HomePriorityDropdown(task.priority, detailHeader = true) { priority ->
                     vm.setTaskPriority(task.id, priority) { saved ->
                         if (!saved) feedback("Couldn’t update priority. Try again.")
                     }
                 }
-                Caption(statusLabel.uppercase())
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(Modifier.weight(1f)) {
-                    ItemIconTitle(task.emoji) { DayThreadHeading(task.taskName) }
-                }
-                if (!archived) {
-                    TaskCompletionCheckbox(task, onToggle = complete)
-                }
-            }
-            task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
-                androidx.compose.foundation.text.selection.SelectionContainer {
-                    Text(description, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 22.sp)
-                }
+            },
+            titleAction = { if (!archived) TaskCompletionCheckbox(task, onToggle = complete) }
+        )
+        task.taskDescription?.takeIf(String::isNotBlank)?.let { description ->
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(description, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 22.sp)
             }
         }
     }

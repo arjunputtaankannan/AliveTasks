@@ -4,13 +4,16 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.MainViewModel
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.background
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -137,11 +140,23 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id }.sortedBy { it.position } }
     val priority = project.priority.orEmpty()
     val canEdit = !archived && !selection.active
+    val isFocusProject = !archived && LocalHomeFocusProject.current?.id == project.id
     val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
     CollectionEntryRow(project.id, selection, status, project.name, project.emoji, "Open project",
         { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.Project,
         colorHex = project.colorHex,
+        aboveTitle = if (isFocusProject) ({
+            Row(
+                Modifier.background(Accent.copy(alpha = .12f), RoundedCornerShape(HomeControlRadius))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(ModernIcons.FocusTarget, null, Modifier.size(13.dp), tint = Accent)
+                Caption("FOCUS PROJECT", color = Accent)
+            }
+        }) else null,
         contextContent = {
             Caption(status.uppercase())
             if (canEdit) {

@@ -850,6 +850,10 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { projectRepository.toggleProjectMilestone(milestoneId, completed) }
     }
 
+    fun setMilestonePlannedDate(milestoneId: String, date: String?) {
+        viewModelScope.launch { projectRepository.setMilestonePlannedDate(milestoneId, date) }
+    }
+
     fun deleteProjectMilestone(milestoneId: String) {
         viewModelScope.launch { projectRepository.deleteProjectMilestone(milestoneId) }
     }

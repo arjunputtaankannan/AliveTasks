@@ -102,11 +102,21 @@ class ProjectRepository @Inject constructor(
         projectMilestoneDao.update(milestone)
     }
 
+    suspend fun setMilestonePlannedDate(milestoneId: String, date: String?) = withContext(Dispatchers.IO) {
+        projectMilestoneDao.setPlannedDate(milestoneId, date)
+    }
+
     suspend fun toggleProjectMilestone(milestoneId: String, completed: Boolean) = withContext(Dispatchers.IO) {
-        val milestone = projectMilestoneDao.getById(milestoneId) ?: return@withContext
-        projectMilestoneDao.update(
-            milestone.copy(completedAt = if (completed) System.currentTimeMillis() else null, autoCompleted = false)
-        )
+        database.withTransaction {
+            val milestone = projectMilestoneDao.getById(milestoneId) ?: return@withTransaction
+            if (completed) {
+                val next = projectMilestoneDao.getForProject(milestone.projectId).firstOrNull { it.completedAt == null }
+                if (next?.id != milestoneId) return@withTransaction
+            }
+            projectMilestoneDao.update(
+                milestone.copy(completedAt = if (completed) System.currentTimeMillis() else null, autoCompleted = false)
+            )
+        }
     }
 
     suspend fun deleteProjectMilestone(milestoneId: String) = withContext(Dispatchers.IO) {

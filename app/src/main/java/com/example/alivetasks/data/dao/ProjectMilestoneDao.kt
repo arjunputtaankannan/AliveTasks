@@ -16,6 +16,9 @@ interface ProjectMilestoneDao {
     @Update
     suspend fun update(milestone: ProjectMilestone)
 
+    @Query("UPDATE project_milestones SET plannedAt = :date WHERE id = :milestoneId")
+    suspend fun setPlannedDate(milestoneId: String, date: String?)
+
     @Query("SELECT * FROM project_milestones WHERE projectId = :projectId ORDER BY position, plannedAt, title")
     fun observeForProject(projectId: String): Flow<List<ProjectMilestone>>
 

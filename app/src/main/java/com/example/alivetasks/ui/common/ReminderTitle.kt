@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextLayoutResult
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.ui.icons.ModernIcons
 
+internal val ListTitleIconWidth = 28.sp
+
 @Composable
 internal fun ReminderTitle(
     title: String,
@@ -42,20 +45,34 @@ internal fun ReminderTitle(
     lineHeight: TextUnit = TextUnit.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
-    onTextLayout: (TextLayoutResult) -> Unit = {}
+    onTextLayout: (TextLayoutResult) -> Unit = {},
+    leadingEmoji: String? = null,
+    leadingIcon: ImageVector? = null,
+    leadingColorHex: String? = null
 ) {
     val inlineId = "reminder"
+    val hasLeadingIcon = !leadingEmoji.isNullOrBlank() || leadingIcon != null
     val titleText = buildAnnotatedString {
+        if (hasLeadingIcon) appendInlineContent("recordIcon", "\u00a0")
         append(title)
         if (reminderMode != null) appendInlineContent(inlineId, "\u00a0\uFFFC")
     }
-    val inlineContent = if (reminderMode == null) emptyMap() else mapOf(
-        inlineId to InlineTextContent(Placeholder(21.sp, 18.sp, PlaceholderVerticalAlign.TextCenter)) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                RingingReminderIcon(reminderMode)
-            }
+    val inlineContent = buildMap {
+        if (hasLeadingIcon) {
+            put("recordIcon", InlineTextContent(Placeholder(ListTitleIconWidth, 22.sp, PlaceholderVerticalAlign.TextCenter)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    RecordIcon(leadingEmoji, leadingIcon, leadingColorHex, size = 22.dp)
+                }
+            })
         }
-    )
+        if (reminderMode != null) {
+            put(inlineId, InlineTextContent(Placeholder(21.sp, 18.sp, PlaceholderVerticalAlign.TextCenter)) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                    RingingReminderIcon(reminderMode)
+                }
+            })
+        }
+    }
     Text(titleText, modifier, color = color, fontFamily = fontFamily, fontWeight = fontWeight,
         fontSize = fontSize, lineHeight = lineHeight, maxLines = maxLines, overflow = overflow,
         inlineContent = inlineContent, onTextLayout = onTextLayout)

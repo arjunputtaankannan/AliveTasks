@@ -5,6 +5,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.example.alivetasks.ui.navigation.PageHorizontalInset
@@ -17,14 +19,69 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun DetailCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun DetailCard(
+    topPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    bottomPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
     ThreadGlassPanel(16.dp) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = topPadding, bottom = bottomPadding),
+            verticalArrangement = Arrangement.spacedBy(8.dp), content = content
+        )
+    }
+}
+
+@Composable
+internal fun DetailRecordHeader(
+    label: String,
+    title: String,
+    emoji: String?,
+    icon: ImageVector,
+    colorHex: String? = null,
+    titleGap: androidx.compose.ui.unit.Dp = 8.dp,
+    metadata: @Composable () -> Unit = {},
+    titleAction: @Composable () -> Unit = {}
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(titleGap)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Caption(label, Modifier.weight(1f))
+            metadata()
+        }
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(Modifier.weight(1f)) {
+                DayThreadHeading(
+                    buildAnnotatedString {
+                        appendInlineContent("recordIcon", "\u00a0")
+                        append(title)
+                    },
+                    inlineContent = mapOf(
+                        "recordIcon" to InlineTextContent(Placeholder(38.sp, 30.sp, PlaceholderVerticalAlign.TextCenter)) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                                RecordIcon(emoji, icon, colorHex, size = 30.dp)
+                            }
+                        }
+                    )
+                )
+            }
+            titleAction()
+        }
     }
 }
 

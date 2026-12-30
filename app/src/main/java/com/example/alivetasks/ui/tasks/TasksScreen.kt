@@ -320,11 +320,10 @@ private fun LibraryTaskRow(item: TaskWithRelatedNames, isDone: Boolean, open: ()
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ItemIconTitle(task.emoji, Modifier.weight(1f)) {
-                    ReminderTitle(task.taskName, task.titleReminderMode(),
-                        color = Ink, fontFamily = PrimaryFontFamily,
-                        fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp)
-                }
+                ReminderTitle(task.taskName, task.titleReminderMode(), Modifier.weight(1f),
+                    color = Ink, fontFamily = PrimaryFontFamily,
+                    fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 27.sp,
+                    leadingEmoji = task.emoji)
                 if (selection.active) TaskCheckboxMark(task.id in selection.ids)
             }
             if (selectionName == "Inbox" && queueStatus != null) Caption(queueStatus)

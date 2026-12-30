@@ -195,6 +195,7 @@ internal fun CollectionEntryRow(
     contextContent: (@Composable () -> Unit)? = null,
     dateContent: (@Composable () -> Unit)? = null,
     compact: Boolean = false,
+    aboveTitle: (@Composable () -> Unit)? = null,
     details: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
@@ -216,11 +217,17 @@ internal fun CollectionEntryRow(
                 if (dateContent != null) dateContent() else dateLabel?.let { Caption(it) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordIcon(emoji, fallbackIcon, colorHex)
-                    ReminderTitle(title, reminderMode, color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
-                        fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(Modifier.weight(1f)) {
+                    if (aboveTitle != null) {
+                        val iconIndent = if (!emoji.isNullOrBlank() || fallbackIcon != null) {
+                            with(androidx.compose.ui.platform.LocalDensity.current) { ListTitleIconWidth.toDp() }
+                        } else 0.dp
+                        Box(Modifier.padding(start = iconIndent, bottom = 2.dp)) { aboveTitle() }
+                    }
+                    ReminderTitle(title, reminderMode, color = Ink,
+                        fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
+                        fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        leadingEmoji = emoji, leadingIcon = fallbackIcon, leadingColorHex = colorHex)
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)
                 else if (trailing != null) trailing()
