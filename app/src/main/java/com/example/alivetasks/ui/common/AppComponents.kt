@@ -176,32 +176,25 @@ internal fun HomePriorityDropdown(
     val priorityShape = RoundedCornerShape(HomeControlRadius)
     Box {
         Row(
-            (if (detailHeader) Modifier.sizeIn(minWidth = 112.dp, minHeight = 24.dp)
-                else Modifier.heightIn(min = HomePriorityHeight).clip(priorityShape)
-                    .appHapticClickable(role = Role.Button, onClickLabel = "Change priority", onClick = openPriority)),
+            Modifier.heightIn(min = HomePriorityHeight)
+                .clip(priorityShape)
+                .appHapticClickable(role = Role.Button, onClickLabel = "Change priority", onClick = openPriority),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)
         ) {
             PriorityText(priority, todayEssential = todayEssential)
             Icon(ModernIcons.ChevronDown, null, tint = taskPriorityColor(priority), modifier = Modifier.size(14.dp))
         }
-        if (detailHeader) {
-            val priorityLabel = taskPriorityText(priority)
-            Box(
-                Modifier.matchParentSize()
-                    .offset(x = 10.dp)
-                    .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
-                    .heightIn(min = StandardTouchTarget)
-                    .clip(priorityShape)
-                    .semantics { contentDescription = "Priority: $priorityLabel" }
-                    .appHapticClickable(role = Role.Button, onClickLabel = "Change priority", onClick = openPriority)
-            )
-        }
         if (expanded) {
-            ThreadDropdownMenu(true, { expanded = false }, containerColor = Paper, radius = HomeControlRadius) {
-                PriorityOptions(priority) { choice ->
-                    expanded = false
-                    if (!choice.equals(priority, true)) onChange(choice)
+            // Material tries the start edge first. Anchor detail menus at the chevron
+            // so the menu opens inward even when the priority label is long.
+            val anchor = if (detailHeader) Modifier.wrapContentWidth(Alignment.End).width(1.dp) else Modifier
+            Box(Modifier.matchParentSize().then(anchor)) {
+                ThreadDropdownMenu(true, { expanded = false }, containerColor = Paper, radius = HomeControlRadius) {
+                    PriorityOptions(priority) { choice ->
+                        expanded = false
+                        if (!choice.equals(priority, true)) onChange(choice)
+                    }
                 }
             }
         }

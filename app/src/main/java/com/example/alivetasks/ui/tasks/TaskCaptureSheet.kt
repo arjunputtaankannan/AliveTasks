@@ -150,6 +150,7 @@ internal fun TaskCaptureSheet(
     val estimate = scheduledTaskMinutes(draft)
 
     fun submitTask() {
+        if (saving) return
         if (title.isBlank()) {
             showTitleError = true
             requestTitle.requestFocus()
@@ -260,7 +261,10 @@ internal fun TaskCaptureSheet(
                         ) { keyboard?.hide(); pickingReminder = true }
                     }
                     if (priority != Task.NO_PRIORITY) {
-                        QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) { priorityMenu = true }
+                        QuickAddValue(priority, ModernIcons.Flag, !saving, tint = taskPriorityColor(priority)) {
+                            keyboard?.hide()
+                            priorityMenu = true
+                        }
                     }
                     projectChoices.firstOrNull { it.id == projectId }?.let { project ->
                         QuickAddValue(project.label, ModernIcons.Project, !saving, emoji = project.emoji,
@@ -288,7 +292,10 @@ internal fun TaskCaptureSheet(
                         keyboard?.hide(); pickingReminder = true
                     }
                     Box {
-                        TaskCaptureToolbarButton(ModernIcons.Flag, "Task priority", priority != Task.NO_PRIORITY, !saving) { priorityMenu = true }
+                        TaskCaptureToolbarButton(ModernIcons.Flag, "Task priority", priority != Task.NO_PRIORITY, !saving) {
+                            keyboard?.hide()
+                            priorityMenu = true
+                        }
                         if (priorityMenu) AboveCaptureMenu(dismiss = { priorityMenu = false }) {
                             PriorityOptions(priority) { option ->
                                 priority = option
@@ -349,7 +356,6 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
     var names by rememberSaveable { mutableStateOf(ArrayList(initial)) }
     var input by rememberSaveable { mutableStateOf("") }
     val inputFocus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
     val listScroll = rememberScrollState()
     val scrollbarColor = Muted
     var scrollAfterAdd by remember { mutableStateOf(false) }
@@ -359,10 +365,6 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
             listScroll.animateScrollTo(listScroll.maxValue)
             scrollAfterAdd = false
         }
-    }
-    LaunchedEffect(Unit) {
-        inputFocus.requestFocus()
-        keyboard?.show()
     }
     fun add() {
         val name = input.trim()
@@ -377,6 +379,13 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
         radius = HomeControlRadius,
         title = { Text("Subtasks", fontFamily = PrimaryFontFamily) },
         text = {
+            // The dialog owns a separate window and keyboard controller from the capture sheet.
+            val keyboard = LocalSoftwareKeyboardController.current
+            LaunchedEffect(inputFocus) {
+                withFrameNanos { }
+                inputFocus.requestFocus()
+                keyboard?.show()
+            }
             Column(Modifier.heightIn(max = 360.dp)) {
                 Column(
                     Modifier.weight(1f, fill = false).heightIn(max = 220.dp)
