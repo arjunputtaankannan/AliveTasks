@@ -27,17 +27,26 @@ internal fun completionProgressFill(fraction: Float): Color =
     else focusEnergyColor("Light").copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
 
 @Composable
-internal fun CompletionProgressRing(label: String, count: Int, total: Int) {
+internal fun CompletionProgressRing(
+    label: String,
+    count: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
     val fraction = (count.toFloat() / total).coerceIn(0f, 1f)
     val progress by animateFloatAsState(fraction, label = "Ritual progress")
     val fill = completionProgressFill(fraction)
     val track = Ink.copy(alpha = .14f)
     Row(
-        Modifier.semantics(mergeDescendants = true) {},
+        modifier.semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            modifier = if (compact) Modifier.weight(1f, fill = false) else Modifier,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             BodyCaption(label)
             Text(
                 buildAnnotatedString {
@@ -49,7 +58,7 @@ internal fun CompletionProgressRing(label: String, count: Int, total: Int) {
                 lineHeight = 17.sp
             )
         }
-        Canvas(Modifier.size(34.dp)) {
+        Canvas(Modifier.size(if (compact) 30.dp else 34.dp)) {
             val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
             val inset = stroke.width / 2
             val topLeft = Offset(inset, inset)

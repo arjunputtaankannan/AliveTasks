@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.ui.common.*
@@ -74,7 +73,7 @@ internal fun HomeFocusProjectMenuOption(project: Project, dismiss: () -> Unit) {
 }
 
 @Composable
-internal fun HomeFocusProjectCard(entry: ProjectWithStats, vm: MainViewModel, open: () -> Unit) {
+internal fun HomeFocusProjectCard(entry: ProjectWithStats, open: () -> Unit) {
     val project = entry.project
     val milestones = entry.milestones
     val next = milestones.filter { it.completedAt == null }.minWithOrNull(milestoneOrder)

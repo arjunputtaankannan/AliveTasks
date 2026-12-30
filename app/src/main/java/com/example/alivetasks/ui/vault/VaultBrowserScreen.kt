@@ -415,12 +415,12 @@ internal fun VaultBrowser(
                     prefs.edit().putBoolean(ShowVaultInLibrary, it).apply()
                 }
                 SettingsItemRow(
-                    label = "Triple-tap Library",
+                    label = "Press and hold Library",
                     icon = ModernIcons.LockOpen,
                     description = if (library) {
-                        "If you hide Alive Secrets from Library, tap the Library button three times quickly to open it."
+                        "If you hide Alive Secrets from Library, press and hold Library to open it."
                     } else {
-                        "Alive Secrets is hidden. Tap the Library button three times quickly, then unlock as usual."
+                        "Alive Secrets is hidden. Press and hold Library, then unlock as usual."
                     }
                 )
                 VaultSwitch("Include secrets in Home search", showInHomeSearch, ModernIcons.Search,
@@ -452,23 +452,15 @@ internal fun VaultBrowser(
                             scope.launch { feedbackHost.showSnackbar("Autofill settings are unavailable on this device.") }
                         }
                     }
-                    VaultOption("Open browser autofill settings ↗", icon = ModernIcons.Globe) {
+                    VaultOption("Open Chrome autofill settings ↗", icon = ModernIcons.Globe) {
                         val preferences = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
                             .addCategory(Intent.CATEGORY_DEFAULT)
                             .addCategory(Intent.CATEGORY_APP_BROWSER)
                             .addCategory(Intent.CATEGORY_PREFERENCE)
-                        val browsers = autofillContext.packageManager
-                            .queryIntentActivities(preferences, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
-                            .filter { it.activityInfo.exported }
-                            .map { it.activityInfo.packageName }.distinct()
-                        val destination = when (browsers.size) {
-                            0 -> null
-                            1 -> preferences.setPackage(browsers.single())
-                            else -> Intent.createChooser(preferences, "Browser autofill settings")
-                        }
+                        val destination = preferences.setPackage("com.android.chrome")
                         val opened = try {
-                            if (destination != null) autofillContext.startActivity(destination)
-                            destination != null
+                            autofillContext.startActivity(destination)
+                            true
                         } catch (_: android.content.ActivityNotFoundException) {
                             false
                         } catch (_: SecurityException) {
@@ -1070,6 +1062,7 @@ internal fun SecretCard(
 ) {
     val bin = p.deletedAt != 0L
     val fields = p.fields
+    val canExpand = fields.isNotEmpty()
     val top = if (first) 16.dp else 0.dp
     val bottom = if (last) 16.dp else 0.dp
     val radius = RoundedCornerShape(top, top, bottom, bottom)
@@ -1115,12 +1108,12 @@ internal fun SecretCard(
             if (!first) HorizontalDivider(thickness = 0.5.dp, color = Muted.copy(alpha = 0.2f))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                    .appHapticClickable(onClick = expand),
+                    .then(if (canExpand) Modifier.appHapticClickable(onClick = expand) else Modifier),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PairIcon(p)
                     Text(p.name, Modifier.weight(1f, fill = false), color = Ink, fontFamily = PrimaryFontFamily,
                         fontSize = 16.sp, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
-                    Icon(if (expanded) Icons.Outlined.ExpandLess else ModernIcons.ChevronDown,
+                    if (canExpand) Icon(if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
                         if (expanded) "Collapse" else "Expand", Modifier.size(16.dp), Ink)
                 }
                 if (group != null) GroupBadge(group)
@@ -1174,7 +1167,7 @@ private fun FieldText(
     Column(modifier.then(if (uri == null) Modifier else Modifier.heightIn(min = 48.dp)
         .clip(RoundedCornerShape(12.dp)).appHapticClickable { openSite(uri) }).padding(vertical = 8.dp),
         verticalArrangement = Arrangement.Center) {
-        if (!compact) Caption(label.uppercase())
+        Caption(label.uppercase())
         val text = field.displayText(show, uri)
         Text(text, color = if (uri != null) Accent else Ink, fontSize = if (compact) 13.sp else 14.sp,
             fontFamily = if (field.type == FieldType.NOTES) PrimaryFontFamily else SecondaryFontFamily,

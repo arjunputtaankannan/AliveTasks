@@ -98,7 +98,7 @@ internal fun safeWebsite(value: String): Uri? {
         !uri.host.isNullOrBlank() && uri.userInfo == null && uri.port <= 65535 && !uri.rawAuthority.endsWith(":")) Uri.parse(uri.toASCIIString()).normalizeScheme() else null
 }
 
-private enum class VaultAuthAction { MIGRATE, ENABLE_ANDROID, UNLOCK_ANDROID, EXPORT_ANDROID }
+private enum class VaultAuthAction { MIGRATE, ENABLE_ANDROID, UNLOCK_ANDROID, VERIFY_OPERATION }
 
 internal fun Modifier.vaultInteraction(active: () -> Unit) =
     onPreviewKeyEvent { active(); false }.pointerInput(Unit) {
@@ -139,18 +139,24 @@ internal fun SecretVaultScreen(
     var cloudRestoreFile by remember { mutableStateOf<DriveBackupFile?>(null) }
     var restorePreview by remember { mutableStateOf<VaultContents?>(null) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    var backupPickerOpen by remember { mutableStateOf(false) }
+    var backupVerification by remember { mutableStateOf<(() -> Unit)?>(null) }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
-        uri -> if (uri != null) backupTarget = uri to false
+        uri ->
+        backupPickerOpen = false
+        if (uri != null) backupTarget = uri to false
     }
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-        uri -> if (uri != null) backupTarget = uri to true
+        uri ->
+        backupPickerOpen = false
+        if (uri != null) backupTarget = uri to true
     }
     val canPinShortcut = remember(context) { HomeScreenShortcuts.canPinVault(context) }
     var entries by remember { mutableStateOf<VaultContents?>(null) }
     var chooseExport by remember { mutableStateOf(false) }
     var exportVerification by remember { mutableStateOf<VaultExportFormat?>(null) }
     var exportPickerFormat by remember { mutableStateOf<VaultExportFormat?>(null) }
-    var exportPin by remember { mutableStateOf("") }
+    var verificationPin by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf<Pair<VaultExportFormat, Uri>?>(null) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
     // The system picker can stay open while the vault inactivity timer runs.
@@ -183,6 +189,7 @@ internal fun SecretVaultScreen(
         secondsLeft = 0
     }
     var generation by remember { mutableIntStateOf(0) }
+    var requestDefaultUnlock by remember { mutableStateOf(true) }
 
     var sessionKey by remember { mutableStateOf<SecretKey?>(null) }
     var hasPin by remember { mutableStateOf(SecretVaultAccess.hasPin(appContext)) }
@@ -202,19 +209,27 @@ internal fun SecretVaultScreen(
         ) == BiometricManager.BIOMETRIC_SUCCESS
     } else credentials.isDeviceSecure
 
-    fun lock(message: String? = null, preserveFileSelection: Boolean = false) {
+    fun lock(message: String? = null, preserveFileSelection: Boolean = false, promptOnReturn: Boolean = true) {
+        requestDefaultUnlock = promptOnReturn
         foregroundSession?.key = null
         generation++
         editing = false
         secondsLeft = 0
         chooseExport = false
+        backupVerification = null
+        if (promptAction == VaultAuthAction.VERIFY_OPERATION) {
+            promptAction = null
+            biometricCancellation?.cancel()
+            biometricCancellation = null
+            busy = false
+        }
         if (!preserveFileSelection) {
             exportVerification = null
             exportPickerFormat = null
             destination = null
             backupTarget = null
         }
-        exportPin = ""
+        verificationPin = ""
         exportMessage = null
         chooseBackupLocation = null
         cloudBackupPrompt = false
@@ -246,7 +261,8 @@ internal fun SecretVaultScreen(
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && keepUnlocked && (entries != null || busy)) {
+            if (event == Lifecycle.Event.ON_STOP && keepUnlocked && (entries != null || busy) &&
+                !backupPickerOpen && exportPickerFormat == null && promptAction != VaultAuthAction.VERIFY_OPERATION) {
                 // Keep the pending file selection so it can resume after the next unlock.
                 lock(preserveFileSelection = true)
             } else if (event == Lifecycle.Event.ON_RESUME && !keepUnlocked && entries != null && !editing &&
@@ -271,8 +287,8 @@ internal fun SecretVaultScreen(
                 if (failure.waitSeconds > 0) "Incorrect PIN. Try again in ${failure.waitSeconds} seconds."
                 else "Incorrect vault PIN."
             is SecretVaultAccess.RetryLater -> error = "Try again in ${failure.seconds} seconds."
-            is UserNotAuthenticatedException -> lock("Android verification expired. Try again or use your vault PIN.")
-            is KeyPermanentlyInvalidatedException -> lock("Android unlock changed. Use your vault PIN to open the vault.")
+            is UserNotAuthenticatedException -> lock("Android verification expired. Try again or use your vault PIN.", promptOnReturn = false)
+            is KeyPermanentlyInvalidatedException -> lock("Android unlock changed. Use your vault PIN to open the vault.", promptOnReturn = false)
             else -> error = if (entries == null) "Couldn’t open the vault. Try again." else "Couldn’t save the change. Try again."
         }
     }
@@ -319,7 +335,7 @@ internal fun SecretVaultScreen(
         val format = exportVerification ?: return
         if (entries == null || sessionKey == null) return
         exportVerification = null
-        exportPin = ""
+        verificationPin = ""
         exportPickerFormat = format
         active()
         val picker = if (format == VaultExportFormat.TEXT) textPicker else excelPicker
@@ -331,13 +347,19 @@ internal fun SecretVaultScreen(
         }
     }
 
-    fun verifyExportPin() {
-        if (busy || exportVerification == null || exportPin.length < 6) return
-        val input = exportPin
-        exportPin = ""
+    fun completeVerification() {
+        val backup = backupVerification
+        backupVerification = null
+        if (backup != null) backup() else launchVerifiedExport()
+    }
+
+    fun verifyOperationPin() {
+        if (busy || (exportVerification == null && backupVerification == null) || verificationPin.length < 6) return
+        val input = verificationPin
+        verificationPin = ""
         keyboard?.hide()
         active()
-        runVault({ SecretVaultAccess.unlockPin(appContext, input) }) { launchVerifiedExport() }
+        runVault({ SecretVaultAccess.unlockPin(appContext, input) }) { completeVerification() }
     }
 
     fun finishAndroidAuth(accepted: Boolean) {
@@ -350,7 +372,7 @@ internal fun SecretVaultScreen(
         if (!accepted) return
         when (action) {
             VaultAuthAction.MIGRATE -> migrationApproved = true
-            VaultAuthAction.EXPORT_ANDROID -> launchVerifiedExport()
+            VaultAuthAction.VERIFY_OPERATION -> completeVerification()
             VaultAuthAction.ENABLE_ANDROID -> if (key != null) runVault({
                 SecretVaultAccess.enableAndroid(appContext, key)
                 SecretVaultStore.read(appContext, key)
@@ -406,9 +428,12 @@ internal fun SecretVaultScreen(
         }
     }
 
-    // Resume an authenticated foreground session or prompt once per visit.
-    LaunchedEffect(lifecycle) {
+    // Ask once per locked session, with a PIN fallback after cancellation.
+    LaunchedEffect(lifecycle, requestDefaultUnlock, busy) {
+        if (!requestDefaultUnlock || busy) return@LaunchedEffect
         lifecycle.withResumed {
+            requestDefaultUnlock = false
+            if (entries != null) return@withResumed
             val key = foregroundSession?.key
             if (keepUnlocked && key != null) {
                 runVault({ SecretVaultStore.read(appContext, key) }) { openVault(key, it) }
@@ -464,9 +489,11 @@ internal fun SecretVaultScreen(
         }
     }
 
-    LaunchedEffect(entries != null, generation, editing, keepUnlocked) {
-        if (entries == null || editing || keepUnlocked) return@LaunchedEffect
-        active()
+    val verifyingOutsideVault = backupPickerOpen || exportPickerFormat != null ||
+        promptAction == VaultAuthAction.VERIFY_OPERATION
+    LaunchedEffect(entries != null, generation, editing, keepUnlocked, verifyingOutsideVault) {
+        if (entries == null || editing || (keepUnlocked && !verifyingOutsideVault)) return@LaunchedEffect
+        if (!verifyingOutsideVault) active()
         while (true) {
             val remaining = SecretVaultStore.SessionMillis - (SystemClock.elapsedRealtime() - lastInput)
             when {
@@ -550,7 +577,7 @@ internal fun SecretVaultScreen(
         if (unlockOptions) {
             unlockOptions = false
         } else {
-            if (!keepUnlocked) lock()
+            if (!keepUnlocked) lock(promptOnReturn = false)
             back()
         }
     }
@@ -592,7 +619,7 @@ internal fun SecretVaultScreen(
             ThreadFeedbackHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
         } else if (contents != null && !unlockOptions) {
             VaultBrowser(contents, browse, busy, showValues, error, ::persist, ::copy, feedbackHost = snackbar,
-                back = ::returnFromPage, logOut = { lock(); back() }, activity = ::active,
+                back = ::returnFromPage, logOut = { lock(promptOnReturn = false); back() }, activity = ::active,
                 initialCreation = pendingCreation, onCreationOpened = { pendingCreation = null }, openLibrary = openLibrary,
                 onEditing = { editing = it; active() },
                 toggleVisibility = {
@@ -771,10 +798,9 @@ internal fun SecretVaultScreen(
                                 enabled = format != VaultExportFormat.EXCEL || excelAvailable) {
                                 chooseExport = false
                                 exportVerification = format
-                                exportPin = ""
+                                verificationPin = ""
                                 error = null
                                 active()
-                                if (androidEnabled && androidAvailable) promptAndroid(VaultAuthAction.EXPORT_ANDROID)
                             }
                         }
                         if (!excelAvailable) BodyCaption("These entries exceed Excel’s limits. Use Text to keep every value.")
@@ -782,28 +808,29 @@ internal fun SecretVaultScreen(
                 },
                 confirmButton = { TextButton(onClick = { chooseExport = false }) { Text("Cancel") } }
             )
-        } else if (exportVerification != null) {
+        } else if (exportVerification != null || backupVerification != null) {
             val cancel = {
+                backupVerification = null
                 exportVerification = null
-                exportPin = ""
+                verificationPin = ""
                 error = null
             }
             ThreadAlertDialog(
                 onDismissRequest = cancel, containerColor = Paper,
-                title = { Text("Verify export", color = Ink) },
+                title = { Text(if (backupVerification != null) "Verify backup access" else "Verify export", color = Ink) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        VaultInput(exportPin, { value -> exportPin = value.filter { it in '0'..'9' }.take(16); active() },
+                        VaultInput(verificationPin, { value -> verificationPin = value.filter { it in '0'..'9' }.take(16); active() },
                             "Vault PIN", singleLine = true, secret = true, keyboard = KeyboardType.NumberPassword,
                             error = error)
                         if (androidEnabled && androidAvailable) {
-                            VaultAction("Use Android verification") { promptAndroid(VaultAuthAction.EXPORT_ANDROID) }
+                            VaultAction("Use Android verification", enabled = !busy) { promptAndroid(VaultAuthAction.VERIFY_OPERATION) }
                         }
                     }
                 },
                 dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
                 confirmButton = {
-                    TextButton(onClick = ::verifyExportPin, enabled = exportPin.length >= 6) { Text("Continue") }
+                    TextButton(onClick = ::verifyOperationPin, enabled = !busy && verificationPin.length >= 6) { Text("Continue") }
                 }
             )
         } else if (target != null) {
@@ -848,16 +875,27 @@ internal fun SecretVaultScreen(
                             VaultOption(drive.label, icon = ModernIcons.EncryptedBackup) {
                                 chooseBackupLocation = null
                                 active()
-                                if (restoring) runVault({ cloudBackups.listSecrets() }) { cloudBackupFiles = it }
-                                else cloudBackupPrompt = true
+                                error = null
+                                backupVerification = {
+                                    if (restoring) runVault({ cloudBackups.listSecrets() }) { cloudBackupFiles = it }
+                                    else cloudBackupPrompt = true
+                                }
                             }
                         } else BodyCaption("Connect Google Drive or OneDrive in AliveTasks Backup & restore to use cloud backup.")
                         VaultOption("Local file", icon = ModernIcons.BackupImport) {
                             chooseBackupLocation = null
-                            try {
-                                if (restoring) restorePicker.launch(arrayOf("*/*"))
-                                else backupPicker.launch("Alive-Secrets-${System.currentTimeMillis()}.alivevault")
-                            } catch (_: ActivityNotFoundException) { backupMessage = "No document picker is available." }
+                            error = null
+                            backupVerification = {
+                                active()
+                                backupPickerOpen = true
+                                try {
+                                    if (restoring) restorePicker.launch(arrayOf("*/*"))
+                                    else backupPicker.launch("Alive-Secrets-${System.currentTimeMillis()}.alivevault")
+                                } catch (_: ActivityNotFoundException) {
+                                    backupPickerOpen = false
+                                    backupMessage = "No document picker is available."
+                                }
+                            }
                         }
                     }
                 },

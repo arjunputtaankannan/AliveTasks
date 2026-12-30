@@ -89,7 +89,7 @@ private const val SecretsAccessStepId = "secrets-access"
 private val secretsStep = TutorialStep("secrets", ThreadDestination.SECRET_VAULT, TutorialControl.QuickAdd,
     "Add a pair or a secret group", "Tap + and choose New pair to save fields such as a login, link, or contact. Choose New secret group to organize related pairs. Search here looks in the current Secrets view.")
 private val secretsSettingsStep = TutorialStep("secrets-settings", ThreadDestination.SECRET_VAULT, TutorialControl.SecretsSettings,
-    "Control where Secrets appears", "Open Alive Secrets settings to manage groups and choose whether Secrets appears in Library and Home search. When you hide it from Library, tap Library three times quickly to open it again.")
+    "Control where Secrets appears", "Open Alive Secrets settings to manage groups and choose whether Secrets appears in Library and Home search. When you hide it from Library, press and hold Library to open it again.")
 
 private fun tutorialSeenKey(page: ThreadDestination) =
     if (page == ThreadDestination.SECRET_VAULT) "seen_SECRET_VAULT_quick_add" else "seen_${page.name}"
@@ -149,8 +149,8 @@ internal fun AppTutorialHost(
     }
     val secretsAccessStep = TutorialStep(SecretsAccessStepId, ThreadDestination.HOME, TutorialControl.Library,
         "Open Alive Secrets",
-        if (showSecretsInLibrary) "Open Library and choose Alive Secrets. If you hide Secrets in its settings, tap Library three times quickly to open it again."
-        else "Alive Secrets is hidden from Library. Tap the Library button three times quickly to open it, then unlock as usual.")
+        if (showSecretsInLibrary) "Open Library and choose Alive Secrets. If you hide Secrets in its settings, press and hold Library to open it again."
+        else "Alive Secrets is hidden from Library. Press and hold Library to open it, then unlock as usual.")
     val secretsSteps = listOf(secretsStep, secretsSettingsStep)
     val pageSteps = steps + secretsSteps
     val destination = routes.current.destination

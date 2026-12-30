@@ -11,6 +11,12 @@ import com.example.alivetasks.ui.tasks.*
 import com.example.alivetasks.ui.notes.*
 import com.example.alivetasks.ui.profile.ProfileScreen
 import com.example.alivetasks.ui.profile.WelcomeScreen
+import com.example.alivetasks.ui.profile.WelcomeGlassFinish
+import com.example.alivetasks.ui.profile.WelcomeGlassOpacity
+import com.example.alivetasks.ui.profile.WelcomeOverlayFinish
+import com.example.alivetasks.ui.profile.WelcomeOverlayOpacity
+import com.example.alivetasks.ui.profile.welcomeGlassWallpaperUri
+import com.example.alivetasks.ui.theme.ThemePreference
 import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.settings.*
 import com.example.alivetasks.ui.library.*
@@ -198,8 +204,6 @@ internal fun AppHost(
         mutableStateOf(launchStack)
     }
     var libraryPanelOpen by remember { mutableStateOf(false) }
-    var libraryTapCount by remember { mutableIntStateOf(0) }
-    var lastLibraryTap by remember { mutableLongStateOf(0L) }
     val route = routes.current
     val screen = routes.encoded
     var navigationExpanded by rememberSaveable { mutableStateOf(false) }
@@ -276,7 +280,6 @@ internal fun AppHost(
         quickSearchQuery = null
         if (target.destination == ThreadDestination.SEARCH && route.destination != ThreadDestination.SEARCH) fullSearchQuery = ""
         libraryPanelOpen = false
-        libraryTapCount = 0
         when (target.destination) {
             ThreadDestination.TASKS -> if (target.argument == "Inbox" || target.argument == "Due") {
                 taskFilters.selection = target.argument
@@ -302,11 +305,7 @@ internal fun AppHost(
     val toggleLibrary: () -> Unit = {
         navigationExpanded = false
         quickSearchQuery = null
-        val tappedAt = android.os.SystemClock.elapsedRealtime()
-        libraryTapCount = if (tappedAt - lastLibraryTap <= 420L) libraryTapCount + 1 else 1
-        lastLibraryTap = tappedAt
-        if (libraryTapCount >= 3 && !showVaultInLibrary && destination != ThreadDestination.SECRET_VAULT) visit("Secret vault")
-        else libraryPanelOpen = !libraryPanelOpen
+        libraryPanelOpen = !libraryPanelOpen
     }
     val back: () -> Unit = {
         if (collectionSelection.active) collectionSelection.close()
@@ -343,7 +342,6 @@ internal fun AppHost(
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_NOTE -> visit("Notes")
             com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT -> {
                 libraryPanelOpen = false
-                libraryTapCount = 0
                 creationTray = null
                 addingHabit = false
                 taskTray = null
@@ -595,6 +593,9 @@ internal fun AppHost(
     val state = rememberSaveableStateHolder()
     val wallpaperPlacement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
     CompositionLocalProvider(
+        LocalHiddenVaultEntry provides (if (!showVaultInLibrary && destination != ThreadDestination.SECRET_VAULT) {
+            { visit("Secret vault") }
+        } else null),
         LocalHomeFocusProject provides focusProjectState,
         LocalCompactHome provides (compactHome && destination == ThreadDestination.HOME),
         LocalHomeGlass provides glassTheme,
@@ -614,7 +615,23 @@ internal fun AppHost(
     ) {
     ThreadTheme(feedback = showFeedback) {
         if (showProfileIntro && !welcomeStarted) {
-            state.SaveableStateProvider("welcome") { WelcomeScreen(getStarted = { welcomeStarted = true }) }
+            state.SaveableStateProvider("welcome") {
+                WelcomeScreen(getStarted = { selectedTheme ->
+                    if (selectedTheme == ThemePreference.GLASS) {
+                        mainViewModel.updateHomeWallpaper(welcomeGlassWallpaperUri(context))
+                        mainViewModel.updateWallpaperOpacity(WelcomeGlassOpacity)
+                        mainViewModel.saveWallpaperOpacity()
+                        mainViewModel.updateGlassFinish(WelcomeGlassFinish)
+                        mainViewModel.saveGlassFinish()
+                        mainViewModel.updateOverlayWallpaperOpacity(WelcomeOverlayOpacity)
+                        mainViewModel.saveOverlayWallpaperOpacity()
+                        mainViewModel.updateOverlayGlassFinish(WelcomeOverlayFinish)
+                        mainViewModel.saveOverlayGlassFinish()
+                    }
+                    selectedTheme?.let { mainViewModel.updateThemePreference(it.value) }
+                    welcomeStarted = true
+                })
+            }
             return@ThreadTheme
         }
         if (showProfileIntro || editProfile) {
@@ -709,7 +726,7 @@ internal fun AppHost(
             open = libraryPanelOpen && (isFloatingNavRoute(kind) ||
                 destination == ThreadDestination.SECRET_VAULT || destination == ThreadDestination.SETTINGS ||
                 destination == ThreadDestination.QUOTES || destination == ThreadDestination.BOOKS),
-            dismiss = { libraryPanelOpen = false; libraryTapCount = 0 },
+            dismiss = { libraryPanelOpen = false },
             onCardTap = toggleLibrary,
             drawer = { close ->
                 LibraryDrawerContent(
@@ -1233,7 +1250,7 @@ internal fun AppHost(
                                         dailyRitualsEnabled = dailyRitualsEnabled,
                                         focusProjectContent = {
                                             focusProject?.let { entry ->
-                                                HomeFocusProjectCard(entry, mainViewModel) {
+                                                HomeFocusProjectCard(entry) {
                                                     visit("Project/${entry.project.id}")
                                                 }
                                             }

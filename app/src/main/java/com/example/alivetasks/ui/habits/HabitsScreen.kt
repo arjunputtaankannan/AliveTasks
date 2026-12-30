@@ -173,12 +173,18 @@ internal fun RitualWeekCard(
 
 @Composable
 private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: DayPlan) {
-    val latest = today.withDayOfMonth(1).minusMonths(2)
-    var start by remember(latest) { mutableStateOf(latest) }
     val counts = mutableMapOf<String, Int>()
     habits.forEach { habit ->
         plan.history(habit).forEach { date -> counts[date] = (counts[date] ?: 0) + 1 }
     }
+    RitualActivityHeatmap(habits.size, today, counts)
+}
+
+@Composable
+internal fun RitualActivityHeatmap(ritualCount: Int, today: LocalDate, counts: Map<String, Int>) {
+    val latest = today.withDayOfMonth(1).minusMonths(2)
+    var start by remember(latest) { mutableStateOf(latest) }
+
     val firstCheckIn = counts.keys.minOrNull()?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
     val checkedColor = focusEnergyColor("Light")
     val shape = RoundedCornerShape(4.dp)
@@ -209,7 +215,7 @@ private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: D
                 }
             }
 
-            RitualSelectionSummary(selected.format(dateFormat), "$selectedCount of ${habits.size} checked in", selectedCount > 0)
+            RitualSelectionSummary(selected.format(dateFormat), "$selectedCount of ${ritualCount} checked in", selectedCount > 0)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(weeks) { week ->
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -221,10 +227,10 @@ private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: D
                             } else {
                                 val count = counts[date.toString()] ?: 0
                                 val fill = if (count == 0) Paper
-                                    else checkedColor.copy(alpha = .28f + .72f * count / habits.size)
+                                    else checkedColor.copy(alpha = .28f + .72f * count / ritualCount)
                                 Box(cell.clip(shape).background(fill)
                                     .then(if (date == selected) Modifier.border(2.dp, Ink, shape) else Modifier)
-                                    .semantics { contentDescription = "${date.format(dateFormat)}, $count of ${habits.size} checked in" }
+                                    .semantics { contentDescription = "${date.format(dateFormat)}, $count of ${ritualCount} checked in" }
                                     .appHapticClickable(enabled = active) { selected = date },
                                     contentAlignment = Alignment.Center) {
                                     Text(date.dayOfMonth.toString(),

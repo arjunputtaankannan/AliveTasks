@@ -1,4 +1,6 @@
 package com.example.alivetasks.ui.navigation
+
+import androidx.compose.foundation.combinedClickable
 import android.graphics.Bitmap
 import com.example.alivetasks.ui.home.popups.*
 import com.example.alivetasks.ui.home.*
@@ -133,6 +135,9 @@ internal val PageTitleTopPadding = 0.dp
 
 internal val LibraryButtonHeight = 31.dp
 
+internal val LocalHiddenVaultEntry = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val radius = HomeControlRadius
@@ -141,7 +146,7 @@ internal fun LibraryTrigger(onClick: () -> Unit, modifier: Modifier = Modifier) 
         modifier.tutorialAnchor(TutorialControl.Library, onClick)
             .sizeIn(minWidth = StandardTouchTarget, minHeight = StandardTouchTarget)
             .clip(shape)
-            .appHapticClickable(role = Role.Button, onClick = onClick),
+            .combinedClickable(role = Role.Button, onClick = com.example.alivetasks.ui.common.rememberAppHapticAction(onClick), onLongClick = LocalHiddenVaultEntry.current),
         contentAlignment = Alignment.Center
     ) {
         Row(

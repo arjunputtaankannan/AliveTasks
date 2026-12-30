@@ -104,17 +104,18 @@ private fun LazyListScope.bookItems(
                 quotes.saveBook(book.id, title, author)
             })
         }
-        QuoteOptionsRow(
-            itemType = "book",
-            edit = editBook,
-            delete = { delete(book) }
-        ) {
-            Column(Modifier.fillMaxWidth().appHapticClickable(onClickLabel = "Edit book", onClick = editBook)) {
-                Text(book.title, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                val quoteCount = "${book.lines.size} quotes"
-                BodyCaption(if (book.author.isBlank()) quoteCount else "${book.author} · $quoteCount")
-            }
+        QuoteBookRow(book, edit = editBook, delete = { delete(book) })
+    }
+}
+
+@Composable
+private fun QuoteBookRow(book: QuoteBook, edit: () -> Unit, delete: () -> Unit) {
+    QuoteOptionsRow(itemType = "book", edit = edit, delete = delete) {
+        Column(Modifier.fillMaxWidth().appHapticClickable(onClickLabel = "Edit book", onClick = edit)) {
+            Text(book.title, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            val quoteCount = "${book.lines.size} quotes"
+            BodyCaption(if (book.author.isBlank()) quoteCount else "${book.author} · $quoteCount")
         }
     }
 }

@@ -40,6 +40,7 @@ internal fun LibraryDrawerLayout(
     dismiss: () -> Unit,
     onCardTap: () -> Unit,
     drawer: @Composable (close: () -> Unit) -> Unit,
+    handleBack: Boolean = true,
     content: @Composable BoxScope.() -> Unit
 ) {
     val target = if (open) 1f else 0f
@@ -135,5 +136,5 @@ internal fun LibraryDrawerLayout(
             }
         }
     }
-    BackHandler(open, onBack = dismiss)
+    BackHandler(open && handleBack, onBack = dismiss)
 }

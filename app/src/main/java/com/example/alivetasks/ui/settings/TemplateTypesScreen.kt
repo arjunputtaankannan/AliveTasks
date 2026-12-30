@@ -45,7 +45,7 @@ internal enum class TemplatePage(val title: String, val itemLabel: String) {
     val addLabel get() = "Add ${itemLabel.lowercase()}"
 }
 
-private data class TemplateRow(val name: String, val colorHex: String?, val emoji: String?, val detail: String?)
+internal data class TemplateRow(val name: String, val colorHex: String?, val emoji: String?, val detail: String?)
 
 @Composable
 internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) {
@@ -248,7 +248,7 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
 }
 
 @Composable
-private fun TemplateTypeRow(type: TemplatePage, row: TemplateRow, edit: () -> Unit, delete: () -> Unit) {
+internal fun TemplateTypeRow(type: TemplatePage, row: TemplateRow, edit: () -> Unit, delete: () -> Unit) {
     ThreadGlassPanel(16.dp, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
