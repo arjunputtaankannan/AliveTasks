@@ -62,6 +62,7 @@ private fun noteReadableMarkdown(source: String): String = source
 
 private val BulletPrefix = Regex("""^(\s*)(?:- |• )""")
 private val QuotePrefix = Regex("""^> """)
+private val NumberedListPrefix = Regex("""^\d+\. """)
 
 private enum class LineKind { NONE, BULLET, CHECK }
 
@@ -77,6 +78,7 @@ private fun blockPrefixLen(line: String): Int {
     if (kind != LineKind.NONE) return prefix
     HeadingPrefix.find(line)?.let { return it.range.last + 1 }
     QuotePrefix.find(line)?.let { return it.range.last + 1 }
+    NumberedListPrefix.find(line)?.let { return it.range.last + 1 }
     return 0
 }
 
@@ -343,46 +345,7 @@ internal fun toggleDelimitedStyle(v: TextFieldValue, opening: String, closing: S
     return TextFieldValue(text.replaceRange(start, end, wrapped), TextRange(start + opening.length, start + opening.length + selected.length))
 }
 
-/** Bullet / checklist toolbar buttons: act on every line touched by the selection, toggle off if all already have [kind]. */
-private fun applyLinePrefix(v: TextFieldValue, kind: LineKind): TextFieldValue {
-    val text = v.text
-    val selStart = minOf(v.selection.start, v.selection.end).coerceIn(0, text.length)
-    val selEnd = maxOf(v.selection.start, v.selection.end).coerceIn(selStart, text.length)
-    val effEnd = if (selEnd > selStart && text[selEnd - 1] == '\n') selEnd - 1 else selEnd
-    val blockStart = text.lastIndexOf('\n', selStart - 1).let { if (it < 0) 0 else it + 1 }
-    val blockEnd = text.indexOf('\n', effEnd).let { if (it < 0) text.length else it }
-    val lines = text.substring(blockStart, blockEnd).split('\n')
-    val allHave = lines.all { lineKind(it).first == kind }
-    val newPrefix = if (kind == LineKind.CHECK) "- [ ] " else "- "
-
-    val out = StringBuilder()
-    var oldPos = blockStart
-    var newSelStart = -1
-    var newSelEnd = -1
-    lines.forEachIndexed { i, line ->
-        val (k, plen) = lineKind(line)
-        val indent = line.takeWhile { it == ' ' || it == '\t' }
-        val oldPrefixEnd = if (k == LineKind.NONE) indent.length else plen
-        val body = line.substring(oldPrefixEnd)
-        val prefixText = if (allHave) indent else indent + newPrefix
-        val newLineStart = out.length
-        out.append(prefixText).append(body)
-        fun map(o: Int): Int {
-            val rel = o - oldPos
-            return newLineStart + if (rel <= oldPrefixEnd) prefixText.length else rel - oldPrefixEnd + prefixText.length
-        }
-        if (newSelStart < 0 && selStart in oldPos..(oldPos + line.length)) newSelStart = map(selStart)
-        if (newSelEnd < 0 && selEnd in oldPos..(oldPos + line.length)) newSelEnd = map(selEnd)
-        if (i < lines.lastIndex) out.append('\n')
-        oldPos += line.length + 1
-    }
-    if (newSelStart < 0) newSelStart = out.length
-    if (newSelEnd < 0) newSelEnd = out.length
-    val updated = text.substring(0, blockStart) + out + text.substring(blockEnd)
-    return TextFieldValue(updated, TextRange(blockStart + newSelStart, blockStart + newSelEnd))
-}
-
-private fun applyBlockPrefix(v: TextFieldValue, newPrefix: String?): TextFieldValue {
+internal fun toggleNotePrefix(v: TextFieldValue, newPrefix: String): TextFieldValue {
     val text = v.text
     val selStart = minOf(v.selection.start, v.selection.end).coerceIn(0, text.length)
     val selEnd = maxOf(v.selection.start, v.selection.end).coerceIn(selStart, text.length)
@@ -390,12 +353,12 @@ private fun applyBlockPrefix(v: TextFieldValue, newPrefix: String?): TextFieldVa
     val blockStart = text.lastIndexOf('\n', selStart - 1).let { if (it < 0) 0 else it + 1 }
     val blockEnd = text.indexOf('\n', effectiveEnd).let { if (it < 0) text.length else it }
     val lines = text.substring(blockStart, blockEnd).split('\n')
-    val keepIndent = newPrefix?.startsWith("- ") == true
+    val keepIndent = newPrefix.startsWith("- ") || newPrefix == "1. "
     fun has(line: String) = when (newPrefix) {
-        null -> false
+        "1. " -> NumberedListPrefix.containsMatchIn(line.trimStart())
         "- [ ] " -> lineKind(line).first == LineKind.CHECK
         "- " -> lineKind(line).first == LineKind.BULLET
-        else -> line.startsWith(newPrefix)
+        else -> line.trimStart().startsWith(newPrefix)
     }
     val removePrefix = lines.all(::has)
     val output = StringBuilder()
@@ -403,13 +366,16 @@ private fun applyBlockPrefix(v: TextFieldValue, newPrefix: String?): TextFieldVa
     var newSelectionStart = -1
     var newSelectionEnd = -1
     lines.forEachIndexed { index, line ->
-        val oldPrefixLength = blockPrefixLen(line)
         val indent = line.takeWhile { it == ' ' || it == '\t' }
-        val newLinePrefix = if (removePrefix) {
-            if (keepIndent) indent else ""
-        } else {
-            (if (keepIndent) indent else "") + (newPrefix ?: "")
+        val raw = line.substring(indent.length)
+        val oldPrefixLength = indent.length + blockPrefixLen(raw)
+        val marker = when {
+            removePrefix -> ""
+            newPrefix == "1. " -> "${index + 1}. "
+            newPrefix == "- [ ] " && ChecklistPrefix.find(raw)?.groupValues?.get(2)?.equals("x", true) == true -> "- [x] "
+            else -> newPrefix
         }
+        val newLinePrefix = if (keepIndent) indent + marker else marker
         val content = line.substring(oldPrefixLength)
         val newLineStart = output.length
         output.append(newLinePrefix).append(content)
@@ -425,7 +391,8 @@ private fun applyBlockPrefix(v: TextFieldValue, newPrefix: String?): TextFieldVa
     if (newSelectionStart < 0) newSelectionStart = output.length
     if (newSelectionEnd < 0) newSelectionEnd = output.length
     val updated = text.substring(0, blockStart) + output + text.substring(blockEnd)
-    return TextFieldValue(updated, TextRange(blockStart + newSelectionStart, blockStart + newSelectionEnd))
+    return TextFieldValue(updated, if (v.selection.reversed) TextRange(blockStart + newSelectionEnd, blockStart + newSelectionStart)
+        else TextRange(blockStart + newSelectionStart, blockStart + newSelectionEnd))
 }
 
 private fun insertBlock(v: TextFieldValue, block: String, caretInBlock: Int = block.length + 1): TextFieldValue {
@@ -476,7 +443,32 @@ internal fun moveTrailingSpaceOutsideInlineFormat(previous: TextFieldValue, edit
     return TextFieldValue(text, TextRange(after + 1))
 }
 
-/** Enter on a list line continues the list; Enter on an empty item ends it. Backspace right after a prefix removes the whole prefix. */
+private val NoteListPrefix = Regex("""^([ \t]*)(?:((?:- )?\[(?: |x|X)] )|([-•] )|(\d+)\. )""")
+
+internal fun continueNoteList(previous: TextFieldValue, next: TextFieldValue): TextFieldValue {
+    if (!previous.selection.collapsed || !isPlainEnter(previous, next)) return next
+    // Inline formatting may have moved the newline past a hidden closing delimiter.
+    val caret = next.selection.start - 1
+    val start = previous.text.lastIndexOf('\n', caret - 1) + 1
+    val line = previous.text.substring(start, caret)
+    val match = NoteListPrefix.find(line) ?: return next
+    if (isInFence(previous.text, start)) return next
+    val end = previous.text.indexOf('\n', caret).let { if (it < 0) previous.text.length else it }
+    if (previous.text.substring(start + match.value.length, end).isBlank()) {
+        return TextFieldValue(previous.text.removeRange(start, end), TextRange(start))
+    }
+    val prefix = match.groupValues[1] + when {
+        match.groupValues[2].isNotEmpty() -> "- [ ] "
+        match.groupValues[4].isNotEmpty() -> {
+            val number = match.groupValues[4].toLongOrNull() ?: return next
+            if (number == Long.MAX_VALUE) return next
+            "${number + 1}. "
+        }
+        else -> match.groupValues[3]
+    }
+    val insert = caret + 1
+    return TextFieldValue(next.text.replaceRange(insert, insert, prefix), TextRange(insert + prefix.length))
+}
 
 internal enum class SlashAction { TEXT, BOLD, ITALIC, UNDERLINE, STRIKETHROUGH, INLINE_CODE, H1, H2, BULLET, CHECK, QUOTE, CODE, DIVIDER, IMAGE, LINK }
 
@@ -514,11 +506,11 @@ internal fun applySlashAction(value: TextFieldValue, action: SlashAction): TextF
         SlashAction.UNDERLINE -> toggleDelimitedStyle(cleared, "<u>", "</u>", "underline")
         SlashAction.STRIKETHROUGH -> toggleDelimitedStyle(cleared, "~~", "~~", "strikethrough")
         SlashAction.INLINE_CODE -> toggleDelimitedStyle(cleared, "`", "`", "code")
-        SlashAction.H1 -> applyBlockPrefix(cleared, "# ")
-        SlashAction.H2 -> applyBlockPrefix(cleared, "## ")
-        SlashAction.BULLET -> applyBlockPrefix(cleared, "- ")
-        SlashAction.CHECK -> applyBlockPrefix(cleared, "- [ ] ")
-        SlashAction.QUOTE -> applyBlockPrefix(cleared, "> ")
+        SlashAction.H1 -> toggleNotePrefix(cleared, "# ")
+        SlashAction.H2 -> toggleNotePrefix(cleared, "## ")
+        SlashAction.BULLET -> toggleNotePrefix(cleared, "- ")
+        SlashAction.CHECK -> toggleNotePrefix(cleared, "- [ ] ")
+        SlashAction.QUOTE -> toggleNotePrefix(cleared, "> ")
         SlashAction.CODE -> insertBlock(cleared, "```\n\n```", caretInBlock = 4)
         SlashAction.DIVIDER -> insertBlock(cleared, "---")
     }

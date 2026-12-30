@@ -21,6 +21,7 @@ import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.text.noteWebLink
 import com.example.alivetasks.ui.text.toggleDelimitedStyle
+import com.example.alivetasks.ui.text.toggleNotePrefix
 import com.example.alivetasks.ui.text.toggleWrap
 
 @Composable
@@ -34,7 +35,9 @@ internal fun NoteFormattingToolbar(
         NoteFormatAction(Icons.Outlined.FormatUnderlined, "Underline", enabled) {
             onChange(toggleDelimitedStyle(body, "<u>", "</u>", "underline"))
         }
-        NoteFormatAction(Icons.Outlined.StrikethroughS, "Strike", enabled) { onChange(toggleWrap(body, "~~", "strikethrough")) }
+        NoteFormatAction(Icons.Outlined.StrikethroughS, "Strike", enabled) {
+            onChange(toggleDelimitedStyle(body, "~~", "~~", "strikethrough"))
+        }
         NoteFormatAction(Icons.Outlined.Title, "Heading", enabled) { onChange(toggleNotePrefix(body, "# ")) }
         NoteFormatAction(Icons.AutoMirrored.Outlined.FormatListBulleted, "Bullet", enabled) { onChange(toggleNotePrefix(body, "- ")) }
         NoteFormatAction(Icons.Outlined.FormatListNumbered, "Numbered", enabled) { onChange(toggleNotePrefix(body, "1. ")) }

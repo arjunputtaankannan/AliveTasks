@@ -410,41 +410,6 @@ internal suspend fun persistNoteBody(vm: MainViewModel, note: Note, text: String
         }.isSuccess
     }
 
-private val NoteListPrefix = Regex("""^(\s*)(?:(- \[(?: |x|X)] )|([-•] )|(\d+)\. )""")
-private val NoteBlockPrefix = Regex("""^(?:#{1,3} |> |- \[(?: |x|X)] |[-•] |\d+\. )""")
-
-internal fun toggleNotePrefix(value: TextFieldValue, prefix: String): TextFieldValue {
-    val text = value.text
-    val start = text.lastIndexOf('\n', value.selection.min - 1) + 1
-    val end = text.indexOf('\n', maxOf(start, value.selection.max - 1)).let { if (it < 0) text.length else it }
-    val lines = text.substring(start, end).split('\n')
-    val remove = lines.all { it.startsWith(prefix) || prefix == "1. " && Regex("""^\d+\. """).containsMatchIn(it) }
-    val formatted = lines.mapIndexed { index, line ->
-        val plain = line.replaceFirst(NoteBlockPrefix, "")
-        if (remove) plain else (if (prefix == "1. ") "${index + 1}. " else prefix) + plain
-    }.joinToString("\n")
-    val selection = if (value.selection.collapsed) TextRange(start + formatted.length) else TextRange(start, start + formatted.length)
-    return TextFieldValue(text.replaceRange(start, end, formatted), selection)
-}
-
-internal fun continueNoteList(previous: TextFieldValue, next: TextFieldValue): TextFieldValue {
-    val caret = previous.selection.start
-    if (!previous.selection.collapsed || next.text != previous.text.replaceRange(caret, caret, "\n")) return next
-    val start = previous.text.lastIndexOf('\n', caret - 1) + 1
-    val line = previous.text.substring(start, caret)
-    val match = NoteListPrefix.find(line) ?: return next
-    if (line.substring(match.value.length).isBlank()) {
-        return TextFieldValue(previous.text.removeRange(start, caret), TextRange(start))
-    }
-    val prefix = match.groupValues[1] + when {
-        match.groupValues[2].isNotEmpty() -> "- [ ] "
-        match.groupValues[4].isNotEmpty() -> "${(match.groupValues[4].toIntOrNull() ?: 0) + 1}. "
-        else -> match.groupValues[3]
-    }
-    val insert = caret + 1
-    return TextFieldValue(next.text.replaceRange(insert, insert, prefix), TextRange(insert + prefix.length))
-}
-
 internal fun replaceNoteSelection(value: TextFieldValue, replacement: String): TextFieldValue {
     val start = value.selection.min
     return TextFieldValue(value.text.replaceRange(start, value.selection.max, replacement), TextRange(start + replacement.length))

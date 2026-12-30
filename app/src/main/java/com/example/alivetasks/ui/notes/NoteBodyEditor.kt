@@ -18,6 +18,7 @@ import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.text.NoteEditorColors
 import com.example.alivetasks.ui.text.SlashAction
 import com.example.alivetasks.ui.text.applySlashAction
+import com.example.alivetasks.ui.text.continueNoteList
 import com.example.alivetasks.ui.text.moveTrailingSpaceOutsideInlineFormat
 import com.example.alivetasks.ui.text.noteMarkdownVisualTransformation
 import com.example.alivetasks.ui.text.slashQueryOf
