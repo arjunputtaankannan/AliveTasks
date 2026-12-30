@@ -34,6 +34,15 @@ interface ProjectDao {
     @Update
     suspend fun updateProject(project: Project)
 
+    @Query("""UPDATE projects SET priority = :priority, lastEditedTime = :modified
+        WHERE id = :id AND archivedAt IS NULL AND deletedAt IS NULL""")
+    suspend fun setPriority(id: String, priority: String, modified: Long): Int
+
+    @Query("""UPDATE projects SET reminderTimeMillis = :time, reminderMode = :mode,
+        reminderRulesJson = :rules, lastEditedTime = :modified
+        WHERE id = :id AND archivedAt IS NULL AND deletedAt IS NULL""")
+    suspend fun setReminder(id: String, time: Long?, mode: String, rules: String, modified: Long): Int
+
     @Delete
     suspend fun deleteProject(project: Project)
 

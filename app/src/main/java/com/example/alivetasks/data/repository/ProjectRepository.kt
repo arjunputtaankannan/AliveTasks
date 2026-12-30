@@ -1,6 +1,8 @@
 package com.example.alivetasks.data.repository
 
 import androidx.room.withTransaction
+import com.example.alivetasks.domain.project.isMilestoneDateValid
+import com.example.alivetasks.reminder.shiftReminderRules
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.example.alivetasks.reminder.ReminderManager
@@ -61,6 +63,7 @@ class ProjectRepository @Inject constructor(
         milestones: List<ProjectMilestone>,
         attachments: List<ProjectAttachment>
     ) = withContext(Dispatchers.IO) {
+        require(milestones.all { it.title.isNotBlank() && isMilestoneDateValid(it.plannedAt, project.startDate, project.endDate) })
         database.withTransaction {
             if (isNew) projectDao.insertProject(project) else projectDao.updateProject(project)
 
@@ -89,38 +92,85 @@ class ProjectRepository @Inject constructor(
             val savedAttachmentIds = attachments.mapTo(mutableSetOf()) { it.id }
             existingAttachments.filterNot { it.id in savedAttachmentIds }.forEach { projectAttachmentDao.delete(it.id) }
             attachments.forEach { projectAttachmentDao.insert(it.copy(projectId = project.id)) }
+            syncProjectMilestones(project.id)
         }
-        syncProjectMilestones(project.id)
     }
 
-    suspend fun saveProjectMilestone(milestone: ProjectMilestone) = withContext(Dispatchers.IO) {
-        projectMilestoneDao.insert(milestone)
+    private suspend fun isActiveProject(id: String): Boolean =
+        projectDao.getProjectByIdDirect(id)?.let { it.deletedAt == null && it.archivedAt == null } == true
+
+    suspend fun setPriority(id: String, priority: String): Boolean =
+        projectDao.setPriority(id, priority, System.currentTimeMillis()) > 0
+
+    suspend fun setReminder(id: String, time: Long?, mode: String, rules: String): Boolean = withContext(Dispatchers.IO) {
+        if (projectDao.setReminder(id, time, mode, rules, System.currentTimeMillis()) == 0) return@withContext false
+        projectDao.getProjectByIdDirect(id)?.let { ReminderManager.syncProjectReminder(context, it) }
+        true
+    }
+
+    private suspend fun validateTarget(projectId: String, date: String?) {
+        val project = checkNotNull(projectDao.getProjectByIdDirect(projectId))
+        check(project.deletedAt == null && project.archivedAt == null)
+        require(isMilestoneDateValid(date, project.startDate, project.endDate))
+    }
+
+    private suspend fun fitsTimeline(id: String, start: String?, end: String?) =
+        projectMilestoneDao.getForProject(id).all { isMilestoneDateValid(it.plannedAt, start, end) }
+
+    suspend fun changeProjectDates(id: String, start: String, end: String): Boolean = withContext(Dispatchers.IO) {
+        val updated = database.withTransaction {
+            val current = projectDao.getProjectByIdDirect(id) ?: return@withTransaction null
+            if (current.archivedAt != null || current.deletedAt != null || start > end ||
+                !fitsTimeline(id, start, end)) return@withTransaction null
+            val next = current.copy(startDate = start, endDate = end, lastEditedTime = System.currentTimeMillis(),
+                reminderRulesJson = shiftReminderRules(current.reminderRulesJson, current.startDate ?: current.endDate, start, end))
+            projectDao.updateProject(next)
+            next
+        } ?: return@withContext false
+        ReminderManager.syncProjectReminder(context, updated)
+        true
+    }
+
+    suspend fun saveProjectMilestone(milestone: ProjectMilestone) = database.withTransaction {
+        validateTarget(milestone.projectId, milestone.plannedAt)
+        require(milestone.title.isNotBlank())
+        val last = projectMilestoneDao.getForProject(milestone.projectId).maxOfOrNull { it.position } ?: -1
+        projectMilestoneDao.insert(milestone.copy(position = last + 1))
         syncProjectMilestones(milestone.projectId)
     }
 
-    suspend fun updateProjectMilestone(milestone: ProjectMilestone) = withContext(Dispatchers.IO) {
-        projectMilestoneDao.update(milestone)
+    suspend fun updateProjectMilestone(milestone: ProjectMilestone) = database.withTransaction {
+        val current = checkNotNull(projectMilestoneDao.getById(milestone.id))
+        validateTarget(current.projectId, milestone.plannedAt)
+        require(milestone.title.isNotBlank())
+        projectMilestoneDao.update(current.copy(title = milestone.title, plannedAt = milestone.plannedAt))
     }
 
-    suspend fun setMilestonePlannedDate(milestoneId: String, date: String?) = withContext(Dispatchers.IO) {
+    suspend fun setMilestonePlannedDate(milestoneId: String, date: String?) = database.withTransaction {
+        val current = checkNotNull(projectMilestoneDao.getById(milestoneId))
+        validateTarget(current.projectId, date)
         projectMilestoneDao.setPlannedDate(milestoneId, date)
     }
 
-    suspend fun toggleProjectMilestone(milestoneId: String, completed: Boolean) = withContext(Dispatchers.IO) {
-        database.withTransaction {
-            val milestone = projectMilestoneDao.getById(milestoneId) ?: return@withTransaction
-            if (completed) {
-                val next = projectMilestoneDao.getForProject(milestone.projectId).firstOrNull { it.completedAt == null }
-                if (next?.id != milestoneId) return@withTransaction
-            }
-            projectMilestoneDao.update(
-                milestone.copy(completedAt = if (completed) System.currentTimeMillis() else null, autoCompleted = false)
-            )
+    suspend fun toggleProjectMilestone(milestoneId: String, completed: Boolean): Boolean = database.withTransaction {
+        val milestone = projectMilestoneDao.getById(milestoneId) ?: return@withTransaction false
+        if (!isActiveProject(milestone.projectId)) return@withTransaction false
+        if ((milestone.completedAt != null) == completed) return@withTransaction true
+        if (completed) {
+            val next = projectMilestoneDao.getForProject(milestone.projectId).firstOrNull { it.completedAt == null }
+            if (next?.id != milestoneId) return@withTransaction false
         }
+        projectMilestoneDao.update(
+            milestone.copy(completedAt = if (completed) System.currentTimeMillis() else null, autoCompleted = false)
+        )
+        true
     }
 
-    suspend fun deleteProjectMilestone(milestoneId: String) = withContext(Dispatchers.IO) {
+    suspend fun deleteProjectMilestone(milestoneId: String): Boolean = database.withTransaction {
+        val milestone = projectMilestoneDao.getById(milestoneId) ?: return@withTransaction false
+        if (!isActiveProject(milestone.projectId)) return@withTransaction false
         projectMilestoneDao.delete(milestoneId)
+        true
     }
 
     suspend fun saveProjectAttachment(attachment: ProjectAttachment) = withContext(Dispatchers.IO) {
@@ -134,7 +184,7 @@ class ProjectRepository @Inject constructor(
     private suspend fun syncProjectMilestones(projectId: String) {
         val milestones = projectMilestoneDao.getForProject(projectId)
         if (milestones.none { !it.linkedTaskIdsJson.isNullOrBlank() }) return
-        val tasksById = taskDao.getAllTasksWithRelatedNamesDirect().associateBy { it.task.id }
+        val completedIds = projectMilestoneDao.completedTaskIds(projectId).toSet()
         milestones.forEach { milestone ->
             val linkedIds = runCatching {
                 JSONArray(milestone.linkedTaskIdsJson ?: "[]").let { array ->
@@ -142,7 +192,7 @@ class ProjectRepository @Inject constructor(
                 }
             }.getOrDefault(emptyList())
             if (linkedIds.isEmpty()) return@forEach
-            val allLinkedTasksDone = linkedIds.all { id -> tasksById[id]?.task?.status == "Done" }
+            val allLinkedTasksDone = completedIds.containsAll(linkedIds)
             when {
                 allLinkedTasksDone && milestone.completedAt == null -> projectMilestoneDao.update(
                     milestone.copy(completedAt = System.currentTimeMillis(), autoCompleted = true)
@@ -172,8 +222,11 @@ class ProjectRepository @Inject constructor(
         reminderRulesJson: String? = null,
         milestoneNames: List<String> = emptyList(),
         linkedNoteIds: Set<String> = emptySet(),
-        templateName: String? = null
+        templateName: String? = null,
+        milestoneDates: List<String?> = emptyList()
     ): Project {
+        require(milestoneDates.isEmpty() || milestoneDates.size == milestoneNames.size)
+        require(milestoneDates.all { isMilestoneDateValid(it, startDate, endDate) })
         val project = Project(
             id = UUID.randomUUID().toString(),
             name = name,
@@ -198,7 +251,8 @@ class ProjectRepository @Inject constructor(
             database.withTransaction {
                 projectDao.insertProject(project)
                 milestoneNames.forEachIndexed { index, title ->
-                    projectMilestoneDao.insert(ProjectMilestone(projectId = project.id, title = title, position = index))
+                    projectMilestoneDao.insert(ProjectMilestone(projectId = project.id, title = title,
+                        plannedAt = milestoneDates.getOrNull(index), position = index))
                 }
                 linkedTaskIds.forEach { id ->
                     val task = checkNotNull(taskDao.getTaskByIdDirect(id))
@@ -208,6 +262,7 @@ class ProjectRepository @Inject constructor(
                 updateProjectNoteLinks(project.id, linkedNoteIds, emptySet(), System.currentTimeMillis())
             }
             ReminderManager.syncProjectReminder(context, project)
+            if (linkedTaskIds.isNotEmpty()) widgetDataNotifier.refreshTasks()
             if (linkedNoteIds.isNotEmpty()) widgetDataNotifier.refreshNotes()
         }
         return project
@@ -218,9 +273,13 @@ class ProjectRepository @Inject constructor(
     ): Unit = withContext(Dispatchers.IO) {
         database.withTransaction {
             val current = checkNotNull(projectDao.getProjectByIdDirect(project.id))
-            check(current.deletedAt == null)
+            check(current.deletedAt == null && current.archivedAt == null)
+            if (current.startDate != project.startDate || current.endDate != project.endDate) {
+                require(fitsTimeline(project.id, project.startDate, project.endDate))
+            }
             val now = System.currentTimeMillis()
             projectDao.updateProject(current.copy(name = project.name, description = project.description,
+                templateName = project.templateName,
                 emoji = project.emoji, colorHex = project.colorHex, startDate = project.startDate, endDate = project.endDate,
                 reminderTimeMillis = project.reminderTimeMillis, reminderMode = project.reminderMode,
                 reminderRulesJson = project.reminderRulesJson,
@@ -275,7 +334,7 @@ class ProjectRepository @Inject constructor(
 
 
     internal suspend fun syncMilestones(projectId: String) {
-        syncProjectMilestones(projectId)
+        database.withTransaction { syncProjectMilestones(projectId) }
     }
 
     internal suspend fun setArchiveState(projectId: String, archived: Boolean): Boolean = withContext(Dispatchers.IO) {

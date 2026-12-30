@@ -323,12 +323,20 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun setTaskProject(taskId: String, projectId: String?) = withContext(Dispatchers.IO) {
-        val task = taskDao.getTaskByIdDirect(taskId) ?: return@withContext
-        val previousProjectId = task.projectId
-        taskDao.updateTask(task.copy(projectId = projectId, lastEditedTime = System.currentTimeMillis()))
-        previousProjectId?.let { projectRepository.syncMilestones(it) }
-        projectId?.let { projectRepository.syncMilestones(it) }
-        notifyWidgetsDataChanged()
+        val changed = database.withTransaction {
+            val task = checkNotNull(taskDao.getTaskByIdDirect(taskId))
+            check(task.deletedAt == null)
+            if (task.projectId == projectId) return@withTransaction false
+            if (projectId != null) {
+                val project = checkNotNull(projectDao.getProjectByIdDirect(projectId))
+                check(project.deletedAt == null && project.archivedAt == null)
+            }
+            taskDao.updateTask(task.copy(projectId = projectId, lastEditedTime = System.currentTimeMillis()))
+            task.projectId?.let { projectRepository.syncMilestones(it) }
+            projectId?.let { projectRepository.syncMilestones(it) }
+            true
+        }
+        if (changed) notifyWidgetsDataChanged()
     }
 
     suspend fun updateTaskStatus(taskId: String, status: String) {
@@ -359,17 +367,21 @@ class AppRepository @Inject constructor(
         changeTaskStatus(taskId, if (isDone) "Done" else "In progress")
 
     private suspend fun changeTaskStatus(taskId: String, status: String): TaskCompletionUndo? = withContext(Dispatchers.IO) {
-        val existing = taskDao.getTaskByIdDirect(taskId)
-        val updatedAt = System.currentTimeMillis()
-        taskDao.updateTaskStatus(taskId, status, updatedAt, updatedAt.takeIf { status == "Done" })
+        val receipt = database.withTransaction {
+            val existing = taskDao.getTaskByIdDirect(taskId) ?: return@withTransaction null
+            if (existing.deletedAt != null || existing.status == status) return@withTransaction null
+            val updatedAt = System.currentTimeMillis()
+            val completedAt = updatedAt.takeIf { status == "Done" }
+            taskDao.updateTaskStatus(taskId, status, updatedAt, completedAt)
+            existing.projectId?.let { projectRepository.syncMilestones(it) }
+            TaskCompletionUndo(existing, existing.copy(
+                status = status, lastEditedTime = updatedAt, completedAt = completedAt
+            ))
+        } ?: return@withContext null
         if (status == "Done") ReminderManager.cancelReminder(context, taskId)
-        else if (existing?.status == "Done") syncTaskReminder(existing.copy(status = status))
-        val updated = existing?.copy(status = status, lastEditedTime = updatedAt, completedAt = updatedAt.takeIf { status == "Done" })
-        existing?.projectId?.let { projectRepository.syncMilestones(it) }
+        else if (receipt.before.status == "Done") syncTaskReminder(receipt.after)
         notifyWidgetsDataChanged()
-        if (existing != null && existing.status != status && updated != null) {
-            TaskCompletionUndo(existing, updated)
-        } else null
+        receipt
     }
 
     /** Creates each due occurrence once, preserving every previous occurrence as its own task row. */
@@ -417,14 +429,14 @@ class AppRepository @Inject constructor(
     internal suspend fun undoTaskCompletion(receipt: TaskCompletionUndo): Boolean = withContext(Dispatchers.IO) {
         val original = receipt.before
         val restored = database.withTransaction {
-            if (taskDao.getTaskByIdDirect(original.id) != receipt.after) return@withTransaction false
-            taskDao.updateTask(taskDao.normalizeIncomingPriority(original).copy(lastEditedTime = System.currentTimeMillis()))
-            true
-        }
-        if (!restored) return@withContext false
+            if (taskDao.getTaskByIdDirect(original.id) != receipt.after) return@withTransaction null
+            val task = taskDao.normalizeIncomingPriority(original).copy(lastEditedTime = System.currentTimeMillis())
+            taskDao.updateTask(task)
+            task.projectId?.let { projectRepository.syncMilestones(it) }
+            task
+        } ?: return@withContext false
 
-        syncTaskReminder(original)
-        original.projectId?.let { projectRepository.syncMilestones(it) }
+        syncTaskReminder(restored)
         notifyWidgetsDataChanged()
         true
     }
@@ -481,8 +493,12 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun deleteTask(taskId: String) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val task = taskDao.getTaskByIdDirect(taskId) ?: return@withTransaction
+            taskDao.softDeleteTask(taskId, System.currentTimeMillis())
+            task.projectId?.let { projectRepository.syncMilestones(it) }
+        }
         ReminderManager.cancelReminder(context, taskId)
-        taskDao.softDeleteTask(taskId, System.currentTimeMillis())
         notifyWidgetsDataChanged()
     }
 
@@ -494,6 +510,7 @@ class AppRepository @Inject constructor(
             taskDao.restoreTask(taskId)
             val restored = taskDao.normalizeIncomingPriority(archived.copy(deletedAt = null))
             if (restored.priority != archived.priority) taskDao.updatePriority(taskId, restored.priority)
+            restored.projectId?.let { projectRepository.syncMilestones(it) }
             taskDao.getTaskByIdDirect(taskId)
         }
         if (task != null) syncTaskReminder(task)
@@ -501,8 +518,12 @@ class AppRepository @Inject constructor(
     }
 
     suspend fun permanentlyDeleteTask(taskId: String) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            val task = taskDao.getTaskByIdDirect(taskId) ?: return@withTransaction
+            taskDao.deleteTaskById(taskId)
+            task.projectId?.let { projectRepository.syncMilestones(it) }
+        }
         ReminderManager.cancelReminder(context, taskId)
-        taskDao.deleteTaskById(taskId)
         notifyWidgetsDataChanged()
     }
 

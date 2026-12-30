@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ProjectMilestoneDao {
+    @Query("SELECT id FROM tasks WHERE projectId = :projectId AND deletedAt IS NULL AND status = 'Done'")
+    suspend fun completedTaskIds(projectId: String): List<String>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(milestone: ProjectMilestone)
 
