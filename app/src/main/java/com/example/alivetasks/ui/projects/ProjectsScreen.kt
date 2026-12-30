@@ -5,22 +5,17 @@ import com.example.alivetasks.MainViewModel
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.ProjectWithStats
@@ -169,6 +164,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
         }) else null,
         trailing = {
             DetailOptionsMenu("Project options", compact = true) { dismiss ->
+                HomeFocusProjectMenuOption(project, dismiss)
                 if (!archived) {
                     TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
                     TaskViewMenuOption("Add task", icon = ModernIcons.RoundedTasks) { dismiss(); visit("Create project task/${project.id}") }
@@ -181,24 +177,11 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
                 }
             }
         }, reminderMode = project.titleReminderMode()) {
-        val progressLabel = if (entry.totalTasks > 0) "${entry.completedTasks}/${entry.totalTasks} tasks" else "No tasks"
-        BodyCaption(progressLabel)
-        if (milestones.isNotEmpty()) {
-            val completed = milestones.count { it.completedAt != null }
-            val next = milestones.firstOrNull { it.completedAt == null }
-            BodyCaption("$completed/${milestones.size} milestones")
-            if (next != null) {
-                CollectionChecklistItem(next.title, checked = false, enabled = !archived && !selection.active) {
-                    vm.toggleProjectMilestone(next.id, completed = true)
-                }
+        ProjectProgress(entry.completedTasks, entry.totalTasks, milestones.count { it.completedAt != null }, milestones.size)
+        milestones.firstOrNull { it.completedAt == null }?.let { next ->
+            CollectionChecklistItem(next.title, checked = false, enabled = canEdit) {
+                vm.toggleProjectMilestone(next.id, completed = true)
             }
-        }
-        if (entry.totalTasks > 0) {
-            LinearProgressIndicator(
-                progress = { (entry.completedTasks.toFloat() / entry.totalTasks).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(4.dp)),
-                color = Accent, trackColor = compactListDividerColor()
-            )
         }
     }
     if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project)

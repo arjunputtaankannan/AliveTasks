@@ -14,6 +14,9 @@ import com.example.alivetasks.ui.profile.WelcomeScreen
 import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.settings.*
 import com.example.alivetasks.ui.library.*
+import com.example.alivetasks.ui.projects.HomeFocusProjectCard
+import com.example.alivetasks.ui.projects.LocalHomeFocusProject
+import com.example.alivetasks.ui.projects.rememberHomeFocusProject
 import com.example.alivetasks.ui.search.*
 import com.example.alivetasks.ui.vault.*
 
@@ -149,6 +152,10 @@ internal fun AppHost(
     val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
     val deletedNotes by mainViewModel.deletedNotes.collectAsStateWithLifecycle()
     val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val focusProjectState = rememberHomeFocusProject()
+    val focusProject = projects.firstOrNull {
+        it.project.id == focusProjectState.id && it.project.archivedAt == null
+    }
     val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
     val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
     val dayContent = rememberHomeDayContent(tasks, backlog, selectedDay, today, plan)
@@ -576,6 +583,7 @@ internal fun AppHost(
     val state = rememberSaveableStateHolder()
     val wallpaperPlacement = remember(image) { mutableStateOf<WallpaperPlacement?>(null) }
     CompositionLocalProvider(
+        LocalHomeFocusProject provides focusProjectState,
         LocalCompactHome provides (compactHome && destination == ThreadDestination.HOME),
         LocalHomeGlass provides glassTheme,
         LocalGlassWallpaper provides image,
@@ -1204,6 +1212,13 @@ internal fun AppHost(
                                         dayViewMotion = dayViewMotion,
                                         quotes = quotes,
                                         dailyRitualsEnabled = dailyRitualsEnabled,
+                                        focusProjectContent = {
+                                            focusProject?.let { entry ->
+                                                HomeFocusProjectCard(entry, mainViewModel) {
+                                                    visit("Project/${entry.project.id}")
+                                                }
+                                            }
+                                        },
                                         dailyRitualLayout = dailyRitualLayout,
                                         habits = habits,
                                         addRitual = { quickAdd(Capture.HABIT) },

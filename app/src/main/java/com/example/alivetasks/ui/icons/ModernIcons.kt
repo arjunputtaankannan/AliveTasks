@@ -82,6 +82,8 @@ object ModernIcons {
         "M5 4 H19 Q21 4 21 6 V18 Q21 20 19 20 H5 Q3 20 3 18 V6 Q3 4 5 4 Z M3 16 L8 11 L13 16 L16 13 L21 18 M15 8 H15.1") }
     val Profile by lazy { controlIcon("Profile",
         "M12 4 A4 4 0 1 0 12 12 A4 4 0 1 0 12 4 Z M4 20 V19 Q4 15 9 15 H15 Q20 15 20 19 V20") }
+    val ProfileFilled by lazy { controlIcon("ProfileFilled", silhouette =
+        "M12 3.5 A4.5 4.5 0 1 0 12 12.5 A4.5 4.5 0 1 0 12 3.5 Z M3.5 20 V19 Q3.5 14.5 9 14.5 H15 Q20.5 14.5 20.5 19 V20 Q20.5 21 19.5 21 H4.5 Q3.5 21 3.5 20 Z") }
     val ProfileQr by lazy { controlIcon("ProfileQr",
         outline = "M3 8 V5 Q3 3 5 3 H8 M16 3 H19 Q21 3 21 5 V8 M21 16 V19 Q21 21 19 21 H16 M8 21 H5 Q3 21 3 19 V16",
         silhouette = "M7 7 H11 V11 H7 Z M13 7 H17 V11 H13 Z M7 13 H11 V17 H7 Z M13 13 H16 V16 H13 Z M16 16 H18 V18 H16 Z") }

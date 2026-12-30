@@ -10,9 +10,6 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.LocalDate
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,6 +98,7 @@ internal fun ProjectDetailScreen(
     DetailPage(scroll, feedback, header = {
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Project options") { dismiss ->
+                HomeFocusProjectMenuOption(project, dismiss)
                 if (!archived) TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
                 TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
                     icon = if (archived) ModernIcons.Restore else ModernIcons.Archive) { dismiss(); toggleArchive() }
@@ -130,8 +128,7 @@ internal fun ProjectDetailScreen(
                 project.description?.takeIf(String::isNotBlank)?.let {
                     Text(it, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
-                BodyCaption("${entry.completedTasks} of ${entry.totalTasks} tasks complete")
-                if (entry.totalTasks > 0) Meter(entry.completedTasks, entry.totalTasks, track = Ink.copy(alpha = .12f))
+                ProjectProgress(entry.completedTasks, entry.totalTasks, steps.count { it.completedAt != null }, steps.size)
                 Column {
                     ProjectScheduleButton(project, vm, enabled = !archived) { open ->
                         DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
@@ -154,28 +151,8 @@ internal fun ProjectDetailScreen(
             }
         }
         if (steps.isNotEmpty()) item {
-            Spacer(Modifier.height(12.dp))
-            Caption("MILESTONES · ${steps.count { it.completedAt != null }} OF ${steps.size}")
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                steps.forEachIndexed { index, step ->
-                    Column(Modifier.width(112.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val line = Muted.copy(alpha = .35f)
-                            val transparent = androidx.compose.ui.graphics.Color.Transparent
-                            Box(Modifier.weight(1f).height(2.dp).background(if (index == 0) transparent else line))
-                            HapticIconButton(enabled = !archived, onClick = {
-                                vm.toggleProjectMilestone(step.id, step.completedAt == null)
-                            }) {
-                                Icon(if (step.completedAt != null) ModernIcons.DoneStatusFilled else ModernIcons.OpenStatus,
-                                    if (step.completedAt == null) "Complete ${step.title}" else "Reopen ${step.title}", tint = Ink)
-                            }
-                            Box(Modifier.weight(1f).height(2.dp).background(if (index == steps.lastIndex) transparent else line))
-                        }
-                        Text(step.title, color = Ink, fontFamily = PrimaryFontFamily, maxLines = 2,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                        step.plannedAt?.let { Caption(shortDate(it)) }
-                    }
-                }
+            ProjectMilestoneTrail(steps, enabled = !archived) { step ->
+                vm.toggleProjectMilestone(step.id, step.completedAt == null)
             }
         }
         if (projectTasks.isEmpty()) item {

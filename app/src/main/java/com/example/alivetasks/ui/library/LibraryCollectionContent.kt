@@ -129,7 +129,7 @@ internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (thi
     LibraryCollectionKind.Notes -> listOf(
         FloatingViewTab("Recents", "Recents", ModernIcons.Clock, ModernIcons.ClockFilled),
         FloatingViewTab("All", "All", ModernIcons.RoundedNote, ModernIcons.NoteFilled),
-        FloatingViewTab("Personal", "Personal", ModernIcons.Profile, ModernIcons.Profile),
+        FloatingViewTab("Personal", "Personal", ModernIcons.Profile, ModernIcons.ProfileFilled),
         FloatingViewTab("Favorites", "Favorites", ModernIcons.Favorite, ModernIcons.FavoriteFilled),
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )

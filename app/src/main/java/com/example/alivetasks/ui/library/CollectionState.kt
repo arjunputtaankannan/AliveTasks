@@ -98,9 +98,17 @@ internal class CollectionFilter(selection: String = "All", date: String = "", pr
             fromFields(List(json.length()) { json.getString(it) })
         }.getOrNull()
 
+        fun decodeSavedView(stored: String, kind: LibraryCollectionKind): CollectionFilter? =
+            decodeView(stored)?.also { view ->
+                if (kind != LibraryCollectionKind.Home && kind.viewTabs().none { it.id == view.selection }) {
+                    view.selection = defaultView(kind).selection
+                }
+                view.setDates(null)
+            }
+
         fun savedView(context: Context, kind: LibraryCollectionKind): CollectionFilter =
-            viewSlots(context, kind).entries.values.firstNotNullOfOrNull { decodeView(it.value) }
-                ?.also { it.setDates(null) } ?: defaultView(kind)
+            viewSlots(context, kind).entries.values.firstNotNullOfOrNull { decodeSavedView(it.value, kind) }
+                ?: defaultView(kind)
 
         val saver = androidx.compose.runtime.saveable.listSaver<CollectionFilter, String>(
             save = { it.fields() },

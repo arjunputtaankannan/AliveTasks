@@ -1,0 +1,49 @@
+package com.example.alivetasks.ui.projects
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.alivetasks.ui.common.BodyCaption
+import com.example.alivetasks.ui.common.Caption
+import com.example.alivetasks.ui.common.Ink
+import com.example.alivetasks.ui.common.Meter
+
+@Composable
+internal fun ProjectProgress(
+    completedTasks: Int,
+    totalTasks: Int,
+    completedMilestones: Int,
+    totalMilestones: Int
+) {
+    if (totalTasks <= 0 && totalMilestones <= 0) {
+        BodyCaption("Add tasks or milestones to track progress.")
+        return
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (totalTasks > 0) {
+            ProjectProgressMetric("Tasks", completedTasks, totalTasks, Modifier.weight(1f))
+        }
+        if (totalMilestones > 0) {
+            ProjectProgressMetric("Milestones", completedMilestones, totalMilestones, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ProjectProgressMetric(label: String, completed: Int, total: Int, modifier: Modifier) {
+    val done = completed.coerceIn(0, total)
+    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        BodyCaption(label)
+        Caption("$done of $total complete")
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))) {
+            Meter(done, total, track = Ink.copy(alpha = .16f))
+        }
+    }
+}

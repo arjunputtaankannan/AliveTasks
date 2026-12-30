@@ -225,7 +225,9 @@ internal fun CollectionViewMenu(
                             page = null
                         },
                         load = { value ->
-                            CollectionFilter.decodeView(value)?.let { filters.applyView(it, includeDates = false) }
+                            CollectionFilter.decodeSavedView(value, kind)?.let {
+                                filters.applyView(it, includeDates = false)
+                            }
                             page = null
                         },
                         clear = {

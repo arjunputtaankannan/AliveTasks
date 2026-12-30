@@ -7,10 +7,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.runtime.*
@@ -90,8 +93,9 @@ internal fun LazyListScope.NotesScreen(
         CollectionSort.Oldest -> matches.sortedBy { it.note.lastEditedTime }
         else -> matches.sortedByDescending { it.note.lastEditedTime }
     }
+    val usesRecentSections = filters.selection == "Recents" && filters.taskGroup == TaskGroup.None
     val groups = when {
-        filters.selection == "Recents" && filters.taskGroup == TaskGroup.None -> {
+        usesRecentSections -> {
             val yesterday = today.minusDays(1)
             val bySection = sorted.groupBy { entry ->
                 when (entry.note.editedDay()) {
@@ -114,7 +118,12 @@ internal fun LazyListScope.NotesScreen(
         else -> listOf(CollectionSection("all", null, sorted))
     }
     groups.forEach { section ->
-        if (collectionSectionExpanded("note", section, filters, collapseTaskGroupsByDefault)) {
+        if (usesRecentSections) {
+            item(key = "library-note-section-${section.id}", contentType = "library-section") {
+                Caption(section.title.orEmpty(), Modifier.padding(top = 8.dp, bottom = 2.dp).semantics { heading() })
+            }
+        }
+        if (usesRecentSections || collectionSectionExpanded("note", section, filters, collapseTaskGroupsByDefault)) {
             items(section.entries, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
                 NoteCollectionRow(entry, filters.selection == "Archived", selection, vm, visit)
             }
