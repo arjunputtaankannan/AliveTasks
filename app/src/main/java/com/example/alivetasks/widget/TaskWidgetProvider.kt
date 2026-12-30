@@ -107,7 +107,8 @@ open class TaskWidgetProvider : AppWidgetProvider() {
             val widgetViews = content(detailed)
             appWidgetManager.updateAppWidget(appWidgetId, widgetViews)
         }
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        @Suppress("DEPRECATION")
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list)
     }
 
     override fun onAppWidgetOptionsChanged(

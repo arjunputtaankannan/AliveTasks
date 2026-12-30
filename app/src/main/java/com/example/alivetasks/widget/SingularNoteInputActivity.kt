@@ -1,6 +1,7 @@
 package com.example.alivetasks.widget
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import android.appwidget.AppWidgetManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -18,7 +19,7 @@ import android.widget.ImageButton
 import android.widget.Toast
 import com.example.alivetasks.R
 
-class SingularNoteInputActivity : Activity() {
+class SingularNoteInputActivity : ComponentActivity() {
 
     private lateinit var noteEditText: EditText
     private lateinit var clearNoteButton: ImageButton
@@ -41,7 +42,15 @@ class SingularNoteInputActivity : Activity() {
         noteEditText = findViewById(R.id.singular_note_edit_text)
         clearNoteButton = findViewById(R.id.clear_note_button)
         copyNoteButton = findViewById(R.id.copy_note_button)
+        val iconTint = getColorStateList(R.color.widget_text_color_dimmed)
+        clearNoteButton.imageTintList = iconTint
+        copyNoteButton.imageTintList = iconTint
         loadNote()
+        onBackPressedDispatcher.addCallback(this) {
+            saveCurrentNote()
+            hideKeyboard()
+            finish()
+        }
 
         noteEditText.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -102,12 +111,6 @@ class SingularNoteInputActivity : Activity() {
         }
     }
 
-    override fun onBackPressed() {
-        saveCurrentNote()
-        hideKeyboard()
-        super.onBackPressed()
-    }
-
     private fun loadNote() {
         val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, MODE_PRIVATE)
         val noteText = prefs.getString(NoteWidgetItemFactory.PREF_PREFIX_KEY + appWidgetId, "")
@@ -121,7 +124,7 @@ class SingularNoteInputActivity : Activity() {
         val newText = noteEditText.text.toString()
         val prefs = getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, MODE_PRIVATE).edit()
         prefs.putString(NoteWidgetItemFactory.PREF_PREFIX_KEY + appWidgetId, newText)
-        prefs.commit()
+        prefs.apply()
 
         val updateIntent = Intent(this, NoteWidgetProvider::class.java).apply {
             action = NoteWidgetProvider.ACTION_NOTE_UPDATED

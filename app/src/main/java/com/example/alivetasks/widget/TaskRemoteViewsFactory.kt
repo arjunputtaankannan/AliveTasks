@@ -1,6 +1,5 @@
 package com.example.alivetasks.widget
 
-import com.example.alivetasks.util.parseLocalDateOrNull
 
 import android.content.Context
 import android.content.Intent
@@ -73,7 +72,7 @@ class TaskRemoteViewsFactory(
 
             for (item in allTasks) {
                 val task = item.task
-                val due = parseDate(task.dueStartDate) ?: parseDate(task.dueEndDate)
+                val due = taskWidgetDay(task, today)
                 if (due != null && due > upcomingLimit) continue
                 val done = task.status == "Done"
                 val isOverdue = !done && due != null && due < today
@@ -112,9 +111,6 @@ class TaskRemoteViewsFactory(
         add(Row.Heading(title))
         addAll(tasks.sortedBy { it.item.task.status == "Done" })
     }
-
-    private fun parseDate(value: String?): LocalDate? =
-        value.parseLocalDateOrNull()
 
     private fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
         today -> "Today"

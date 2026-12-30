@@ -23,7 +23,6 @@ import android.util.TypedValue
 import android.os.Build
 import java.io.ByteArrayOutputStream
 import com.example.alivetasks.R
-import com.example.alivetasks.data.AppDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,7 +32,7 @@ open class GlassShortcutWidget : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                ids.forEach { update(context, manager, it) }
+                ids.forEach { updateSafely(context, manager, it) }
             } finally {
                 pending?.finish()
             }
@@ -62,9 +61,11 @@ open class GlassShortcutWidget : AppWidgetProvider() {
             bitmap: Bitmap? = null, emoji: String? = null) {
             val id = activity.intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return
-            target.putExtra("glass_label", label).putExtra("glass_type", type.name)
+            val pinned = target.hasExtra(HomeScreenShortcuts.EXTRA_ITEM_ID)
+            target.putExtra("glass_type", type.name)
+            if (!pinned) target.putExtra("glass_label", label)
             val editor = prefs(activity).edit().putString(id.toString(), target.toUri(Intent.URI_INTENT_SCHEME))
-            val artwork = bitmap ?: emojiBitmap(emoji)
+            val artwork = if (pinned && type == HomeScreenShortcuts.Capture.NOTE) null else bitmap ?: emojiBitmap(emoji)
             if (artwork != null) {
                 val bytes = ByteArrayOutputStream()
                 artwork.compress(Bitmap.CompressFormat.PNG, 100, bytes)
@@ -72,7 +73,7 @@ open class GlassShortcutWidget : AppWidgetProvider() {
             } else editor.remove("icon_$id")
             editor.apply()
             CoroutineScope(Dispatchers.IO).launch {
-                update(activity.applicationContext, AppWidgetManager.getInstance(activity), id)
+                updateSafely(activity.applicationContext, AppWidgetManager.getInstance(activity), id)
             }
             activity.setResult(Activity.RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
             activity.finish()
@@ -89,23 +90,47 @@ open class GlassShortcutWidget : AppWidgetProvider() {
                 }
             }
 
+        internal suspend fun refreshPinnedItems(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            manager.getAppWidgetIds(ComponentName(context, GlassPinItemWidget::class.java)).forEach { id ->
+                updateSafely(context, manager, id)
+            }
+        }
+
+        private suspend fun updateSafely(context: Context, manager: AppWidgetManager, id: Int) {
+            try {
+                update(context, manager, id)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                android.util.Log.w("GlassShortcutWidget", "Could not refresh item", error)
+            }
+        }
+
         private suspend fun update(context: Context, manager: AppWidgetManager, id: Int) {
             val uri = prefs(context).getString(id.toString(), null) ?: return
             val target = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
             val type = HomeScreenShortcuts.Capture.valueOf(target.getStringExtra("glass_type") ?: return)
-            val label = target.getStringExtra("glass_label")
+            val itemId = target.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_ID)
+            val item = itemId?.let { HomeScreenShortcuts.itemLabel(context, type, it) }
+            val label = if (itemId == null) target.getStringExtra("glass_label") else item?.title ?: type.type
+            val legacyLabel = target.hasExtra("glass_label")
             target.removeExtra("glass_type")
             target.removeExtra("glass_label")
+            if (itemId != null && legacyLabel && type == HomeScreenShortcuts.Capture.NOTE) {
+                val stored = Intent(target).putExtra("glass_type", type.name)
+                prefs(context).edit().remove("icon_$id")
+                    .putString(id.toString(), stored.toUri(Intent.URI_INTENT_SCHEME)).apply()
+            }
             val views = shortcutViews(context, id, target, label)
-            val taskId = target.getStringExtra(HomeScreenShortcuts.EXTRA_ITEM_ID)
-            val artwork = if (type == HomeScreenShortcuts.Capture.TASK && taskId != null) {
-                val task = AppDatabase.getDatabase(context).taskDao().getTaskByIdDirect(taskId)
-                emojiBitmap(task?.takeIf { it.deletedAt == null }?.emoji)
+            val artwork = if (itemId != null && (item == null || type == HomeScreenShortcuts.Capture.TASK ||
+                    type == HomeScreenShortcuts.Capture.NOTE || item.emoji != null)) {
+                emojiBitmap(item?.emoji)
             } else prefs(context).getString("icon_$id", null)?.let { encoded ->
                 val bytes = Base64.decode(encoded, Base64.NO_WRAP)
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             }
-            if (target.action == type.action && taskId == null) {
+            if (target.action == type.action && itemId == null) {
                 val foreground = when (type) {
                     HomeScreenShortcuts.Capture.TASK -> R.drawable.ic_capture_task_foreground
                     HomeScreenShortcuts.Capture.NOTE -> R.drawable.ic_capture_note_foreground

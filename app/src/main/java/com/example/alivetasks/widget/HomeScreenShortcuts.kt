@@ -112,19 +112,45 @@ internal object HomeScreenShortcuts {
         context, note.id, note.shortcutTitle(context), note.emoji.takeUnless { note.isEncrypted }
     ))
 
-    suspend fun refreshNotes(context: Context) {
+    internal data class ItemLabel(val title: String, val emoji: String? = null)
+
+    /** Resolve the current label on refresh so deleted or locked records cannot retain an old title. */
+    internal suspend fun itemLabel(context: Context, type: Capture, id: String): ItemLabel? {
+        val db = AppDatabase.getDatabase(context)
+        return when (type) {
+            Capture.NOTE -> db.noteDao().getNoteByIdDirect(id)?.takeIf { it.deletedAt == null }?.let { note ->
+                ItemLabel(note.shortcutTitle(context), note.emoji.takeUnless { note.isEncrypted })
+            }
+            Capture.TASK -> db.taskDao().getTaskByIdDirect(id)?.takeIf { it.deletedAt == null }?.let {
+                ItemLabel(it.taskName, it.emoji)
+            }
+            Capture.PROJECT -> db.projectDao().getProjectByIdDirect(id)?.takeIf { it.deletedAt == null }?.let {
+                ItemLabel(it.name, it.emoji)
+            }
+            Capture.HABIT -> db.habitDao().getHabitByIdDirect(id)?.let { ItemLabel(it.name) }
+        }
+    }
+
+    suspend fun refreshPinnedItems(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
-        val pinnedNotes = manager.pinnedShortcuts.filter { it.id.startsWith(NOTE_PREFIX) }
-        if (pinnedNotes.isEmpty()) return
-        val dao = AppDatabase.getDatabase(context).noteDao()
-        val updates = pinnedNotes.mapNotNull { shortcut ->
-            val id = shortcut.id.removePrefix(NOTE_PREFIX)
-            val note = dao.getNoteByIdDirect(id)?.takeIf { it.deletedAt == null }
-            val title = note?.shortcutTitle(context) ?: context.getString(R.string.widget_note_shortcut)
-            val emoji = note?.emoji.takeIf { note?.isEncrypted == false }
-            if (shortcut.shortLabel == title && shortcut.intent?.getStringExtra(EXTRA_NOTE_ICON) == emoji) null
-            else noteShortcut(context, id, title, emoji)
+        val updates = manager.pinnedShortcuts.mapNotNull { shortcut ->
+            val type = Capture.entries.firstOrNull { shortcut.id.startsWith("${it.name.lowercase()}-home-") }
+                ?: return@mapNotNull null
+            val id = shortcut.id.substringAfter("-home-")
+            val item = itemLabel(context, type, id)
+            val title = item?.title?.takeIf(String::isNotBlank)
+                ?: if (type == Capture.NOTE) context.getString(R.string.widget_note_shortcut) else type.type
+            if (type == Capture.NOTE) {
+                if (shortcut.shortLabel == title && shortcut.intent?.getStringExtra(EXTRA_NOTE_ICON) == item?.emoji) null
+                else noteShortcut(context, id, title, item?.emoji)
+            } else if (shortcut.shortLabel != title) {
+                // Omit the icon to preserve artwork selected by the user.
+                ShortcutInfoCompat.Builder(context, shortcut.id).setShortLabel(title)
+                    .setIntent(widgetIntent(context, ACTION_OPEN_ITEM)
+                        .putExtra(EXTRA_ITEM_TYPE, type.name).putExtra(EXTRA_ITEM_ID, id))
+                    .build()
+            } else null
         }
         if (updates.isNotEmpty()) ShortcutManagerCompat.updateShortcuts(context, updates)
     }

@@ -170,7 +170,8 @@ internal fun AppHost(
     val selectedEssential = dayContent.essentialId
     var timelineMode by rememberSaveable { mutableStateOf(prefs.getBoolean("timelineMode", false)) }
     var timelineExpanded by rememberSaveable { mutableStateOf(true) }
-    val launchPage = LaunchPage.fromPreference(mainViewModel.defaultLaunchTab.value)
+    val launchTab by mainViewModel.defaultLaunchTab.collectAsStateWithLifecycle()
+    val launchPage = LaunchPage.fromPreference(launchTab)
     val launchDestination = when {
         externalAction == com.example.alivetasks.widget.HomeScreenShortcuts.ACTION_OPEN_SECRET_VAULT ->
             ThreadDestination.SECRET_VAULT

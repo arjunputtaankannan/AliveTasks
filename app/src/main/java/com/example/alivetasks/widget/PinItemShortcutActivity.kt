@@ -139,10 +139,10 @@ abstract class PinnedItemPickerActivity : ComponentActivity() {
                 LibrarySearch(query, { if (!pinning) query = it }, "Search ${type.type.lowercase()} titles",
                     Modifier.fillMaxWidth())
                 Column(Modifier.weight(1f)) {
-                if (pinError) Text("Couldnâ€™t create a shortcut. Try choosing the item again.", color = MaterialTheme.colorScheme.error)
+                if (pinError) Text("Couldn't create a shortcut. Try choosing the item again.", color = MaterialTheme.colorScheme.error)
                 when {
                     loadError -> {
-                        Text("Couldnâ€™t load saved items.")
+                        Text("Couldn't load saved items.")
                         TextButton(onClick = { retry++ }) { Text("Retry") }
                     }
                     entries == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))

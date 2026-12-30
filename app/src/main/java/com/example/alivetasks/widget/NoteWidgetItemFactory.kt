@@ -1,5 +1,7 @@
 package com.example.alivetasks.widget
 
+import com.example.alivetasks.domain.habit.currentHabitStreak
+
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -141,14 +143,14 @@ class NoteWidgetItemFactory(
                             })
                         }
                         Capture.HABIT -> db.habitDao().getHabitByIdDirect(id)?.let {
-                            val streak = "${it.streak}-day streak"
                             val detail = it.lastCompletionDate?.let { date -> "Last check-in · ${dateLabel(date)}" }
                                 ?: "No check-ins yet"
                             val today = LocalDate.now()
                             val history = DayPlan(context.getSharedPreferences("day_thread", Context.MODE_PRIVATE), today).history(it)
+                            val streak = "${currentHabitStreak(history, today)}-day streak"
                             Card(it.name, type, id, streak, detail,
                                 calendar = if (size == Size.SMALL) null else habitCalendar(today, history),
-                                checkedToday = today.toString() in history)
+                                checkedToday = if (it.archivedAt == null) today.toString() in history else null)
                         }
                     }
                 } }

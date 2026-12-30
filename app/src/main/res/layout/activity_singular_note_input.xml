@@ -21,7 +21,6 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Clear note"
             android:visibility="gone"
-            android:tint="@color/widget_text_color_dimmed"
             android:layout_marginEnd="16dp"/>
 
         <ImageButton
@@ -31,7 +30,6 @@
             android:src="@drawable/ic_content_copy"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Copy note"
-            android:tint="@color/widget_text_color_dimmed"
             android:layout_marginStart="16dp"/>
     </LinearLayout>
 

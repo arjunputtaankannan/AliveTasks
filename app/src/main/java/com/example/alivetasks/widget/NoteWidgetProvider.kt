@@ -83,6 +83,7 @@ open class NoteWidgetProvider : AppWidgetProvider() {
         val edits = context.getSharedPreferences(NoteWidgetItemFactory.PREFS_NAME, Context.MODE_PRIVATE).edit()
         for (id in appWidgetIds) {
             edits.remove(NoteWidgetItemFactory.PREF_SELECTED_NOTE_ID + id)
+            edits.remove(NoteWidgetItemFactory.PREF_PREFIX_KEY + id)
             edits.remove(NoteWidgetItemFactory.PREF_TYPE + id)
             edits.remove(PinnedWidgetAppearance.PREF_KEY + id)
             edits.remove(PinnedWidgetAppearance.GLASS_POSITION_KEY + id)
@@ -94,6 +95,9 @@ open class NoteWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidgetView(context, appWidgetManager, appWidgetId)
         }
+        // Periodic updates must reload date-sensitive rows even if the same adapter is reused.
+        @Suppress("DEPRECATION")
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_note_list_view)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -104,9 +108,10 @@ open class NoteWidgetProvider : AppWidgetProvider() {
             val pending = goAsync()
             CoroutineScope(Dispatchers.IO).launch {
                 try {
-                    HomeScreenShortcuts.refreshNotes(context)
+                    GlassShortcutWidget.refreshPinnedItems(context)
+                    HomeScreenShortcuts.refreshPinnedItems(context)
                 } catch (e: Exception) {
-                    Log.w("NoteWidgetProvider", "Could not refresh note shortcuts", e)
+                    Log.w("NoteWidgetProvider", "Could not refresh pinned shortcuts", e)
                 } finally {
                     pending.finish()
                 }

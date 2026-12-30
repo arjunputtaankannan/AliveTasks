@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher inflates RemoteViews with framework ImageView, which ignores AppCompat tint. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UseAppTint"
     android:layout_width="180dp"
     android:layout_height="180dp"
     android:orientation="vertical"
