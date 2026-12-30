@@ -157,12 +157,17 @@ internal fun NoteDetailPage(
     scroll: LazyListState, feedback: SnackbarHostState
 ) {
     val id = note.note.id
-    var editing by remember(id) { mutableStateOf(false) }
-    // Keep unfinished edits in memory only when the vault locks.
-    val memory = remember(id, editing) { NoteDraftMemory() }
+    val memory: NoteDraftMemory = androidx.lifecycle.viewmodel.compose.viewModel(key = "edit-note")
+    var editing by remember(id) {
+        mutableStateOf(note.note.deletedAt == null && memory.draft?.original?.id == id)
+    }
+    LaunchedEffect(id, note.note.deletedAt) {
+        if (note.note.deletedAt != null) editing = false
+        else if (!editing && memory.hasDraft(id)) editing = true
+    }
     val locked = note.note.isEncrypted && access.unlockedId != id
     Column(if (locked) Modifier.fillMaxSize().statusBarsPadding().padding(24.dp) else Modifier.fillMaxSize()) {
-        NoteVaultGate(note.note, access, vm, back, hasDraft = memory.draft?.dirty == true) { body, changeLock ->
+        NoteVaultGate(note.note, access, vm, back, hasDraft = editing) { body, changeLock ->
             val projectEmoji = projects.firstOrNull { it.project.id == note.note.projectId }?.project?.emoji
             NoteDetailScreen(note, tasks, projectEmoji, vm, visit, back, body, changeLock, scroll, feedback) { editing = true }
             if (editing) NoteDraftScreen(note.note, body, note.note.projectId, projects, tasks, vm,

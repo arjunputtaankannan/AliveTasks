@@ -10,7 +10,6 @@ import com.example.alivetasks.ui.library.*
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.settings.loadNoteTypes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,46 +36,10 @@ import com.example.alivetasks.ui.text.ChecklistPrefix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 
 internal class NoteAccess {
     var unlockedId by mutableStateOf<String?>(null)
     fun clear() { unlockedId = null }
-}
-
-internal class NoteDraftMemory {
-    internal var draft: NoteEditorDraft? = null
-}
-
-internal class NoteEditorDraft(original: Note?, initialBody: String, initialProjectId: String?, initialTaskId: String? = null) {
-    private val isNew = original == null
-    private var insertedStarterDetails: String? = null
-    private val initialTitle = original?.title.orEmpty()
-    private val initialEmoji = original?.emoji
-    private val initialColor = original?.colorHex
-    private val initialType = original?.typeName
-    private val initialText = initialBody
-    private val initialProject = initialProjectId
-    private val initialTasks = original?.links() ?: setOfNotNull(initialTaskId)
-    val titleField = TextFieldState(initialTitle)
-    var emoji by mutableStateOf(initialEmoji)
-    var colorHex by mutableStateOf(initialColor)
-    var typeName by mutableStateOf(initialType)
-    var body by mutableStateOf(TextFieldValue(initialBody))
-    var projectId by mutableStateOf(initialProjectId)
-    var taskIds by mutableStateOf(initialTasks)
-    val dirty: Boolean get() = titleField.text.toString() != initialTitle || emoji != initialEmoji || body.text != initialText ||
-        colorHex != initialColor || typeName != initialType || projectId != initialProject || taskIds != initialTasks
-
-    fun applyStarterDetails(details: String) {
-        if (!isNew) return
-        val previousStarter = insertedStarterDetails
-        insertedStarterDetails = null
-        if (body.text.isBlank() || body.text == previousStarter) {
-            if (details.isNotBlank() || previousStarter != null) body = TextFieldValue(details)
-            insertedStarterDetails = details.takeIf { it.isNotBlank() }
-        }
-    }
 }
 
 private enum class VaultAction { Open, Lock, RemoveLock }
@@ -211,13 +174,15 @@ private fun VaultPinField(label: String, value: String, enabled: Boolean, change
 internal fun NoteDraftScreen(
     original: Note?, initialBody: String, initialProjectId: String?,
     projects: List<ProjectWithStats>, tasks: List<TaskWithRelatedNames>, vm: MainViewModel, back: () -> Unit,
-    memory: NoteDraftMemory = remember { NoteDraftMemory() },
+    memory: NoteDraftMemory = androidx.lifecycle.viewmodel.compose.viewModel(key = "new-note"),
     initialTaskId: String? = null,
     onCreated: (String) -> Unit = {}
 ) {
-    val editor = remember(original?.id, memory) {
-        memory.draft ?: NoteEditorDraft(original, initialBody, initialProjectId, initialTaskId).also { memory.draft = it }
+    val session = original?.id ?: rememberSaveable { java.util.UUID.randomUUID().toString() }
+    val editor = remember(session, memory) {
+        memory.open(session, original, initialBody, initialProjectId, initialTaskId)
     }
+    val close: () -> Unit = { memory.finish(editor) }
     val title = editor.titleField.text.toString()
     var emoji by editor::emoji
     var body by editor::body
@@ -227,12 +192,30 @@ internal fun NoteDraftScreen(
     var picker by remember { mutableStateOf<String?>(null) }
     var showLink by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val draft = remember(original?.id) { original ?: Note(title = "", content = "") }
+    val saving = editor.saving
+    var error by editor::error
+    val draft = editor.base
     val context = LocalContext.current
     val feedback = LocalThreadFeedback.current
+    LaunchedEffect(editor) { memory.observe(editor) }
+    LaunchedEffect(editor.recovered) {
+        if (editor.recovered) {
+            feedback("Recovered unsaved note")
+            editor.recovered = false
+        }
+    }
+    editor.finished?.let { result ->
+        LaunchedEffect(editor, result) {
+            memory.release(editor)
+            if (result == DraftResult.Saved) {
+                feedback(if (error == null) "Note saved" else "Note saved. $error")
+                if (original == null) onCreated(draft.id)
+            } else error?.let { feedback(it) }
+            back()
+        }
+        return
+    }
+    if (!editor.restored) return
     val pickImage = rememberNoteImagePicker({ body = replaceNoteSelection(body, it) }, { error = it })
     val dirty = editor.dirty
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -241,7 +224,7 @@ internal fun NoteDraftScreen(
             if (dirty) {
                 keyboard?.hide()
                 confirmExit = true
-            } else back()
+            } else close()
         }
     }
     val titleFocus = remember { FocusRequester() }
@@ -275,35 +258,6 @@ internal fun NoteDraftScreen(
             enabled = !saving, extraPill = templatePill
         )
     }
-    val saveNote: () -> Unit = {
-        saving = true
-        error = null
-        val savedTitle = title.trim().ifBlank { "Untitled" }
-        val savedEmoji = emoji
-        val savedColor = editor.colorHex
-        val savedType = editor.typeName
-        val savedBody = body.text
-        val linkedIds = taskIds.toList()
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val stored = if (draft.isEncrypted) VaultCryptoManager.encryptNoteContent(savedBody) else savedBody
-                    vm.saveThreadNote(draft.copy(
-                        title = savedTitle, content = stored, projectId = projectId, emoji = savedEmoji,
-                        colorHex = savedColor, typeName = savedType,
-                        taskId = linkedIds.firstOrNull(),
-                        taskIdsJson = linkedIds.takeIf { it.isNotEmpty() }?.let { JSONArray(it).toString() }
-                    ), isNew = original == null)
-                }
-            }
-            saving = false
-            if (result.isSuccess) {
-                feedback("Note saved")
-                if (original == null) onCreated(draft.id)
-                back()
-            } else error = "Could not save the note. Your edits are still here."
-        }
-    }
     val saveLabel = if (saving) "Saving…" else if (error?.startsWith("Could not save") == true) "Retry save" else "Save note"
     val canSave = !saving && (title.isNotBlank() || body.text.isNotBlank())
     var showRequired by rememberSaveable { mutableStateOf(false) }
@@ -332,7 +286,7 @@ internal fun NoteDraftScreen(
             EmojiIconButton(emoji, "Note icon", !saving, preview = preview) { emoji = it }
         }, trailing = {
             CaptureSaveIcon(!saving, saveLabel) {
-                if (canSave) saveNote() else {
+                if (canSave) memory.finish(editor, vm::saveThreadNote) else {
                     showRequired = true
                     titleFocus.requestFocus()
                     keyboard?.show()
@@ -396,7 +350,7 @@ internal fun NoteDraftScreen(
         }
     }
 
-    if (confirmExit) CaptureDiscardDialog("note", { confirmExit = false }, back)
+    if (confirmExit) CaptureDiscardDialog("note", { confirmExit = false }, close)
     when (picker) {
         "Project" -> CaptureLinkPicker(CaptureLink.PROJECT, projectChoices, setOfNotNull(projectId),
             dismiss = { picker = null }, clearLabel = "No project", creationViewModel = vm) { ids ->

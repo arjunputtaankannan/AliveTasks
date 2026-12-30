@@ -1563,10 +1563,19 @@ internal fun AppHost(
                 "Create project", "Create task project" ->
                     ProjectCaptureSheet(mainViewModel, tasks, dismiss = { creationTray = null }, initialTaskId = targetId)
                 else -> {
-                    val initialTask = if (destination.startsWith("Create task note/")) tasks.find { it.task.id == targetId }?.task else null
+                    val taskId = targetId.takeIf { destination.startsWith("Create task note/") }
+                    if (taskId != null && taskFeed is TaskFeedState.Loading) return@let
+                    val initialTask = taskId?.let { id -> tasks.find { it.task.id == id }?.task }
+                    if (taskId != null && initialTask == null) {
+                        LaunchedEffect(taskId) {
+                            creationTray = null
+                            showFeedback(if (taskFeed is TaskFeedState.Failed) "Couldn’t load tasks" else "This task is no longer available.")
+                        }
+                        return@let
+                    }
                     val initialProjectId = if (destination.startsWith("Create project note/")) targetId else initialTask?.projectId
                     NoteDraftScreen(null, "", initialProjectId, projects, tasks, mainViewModel,
-                        back = { creationTray = null }, initialTaskId = initialTask?.id)
+                        back = { creationTray = null }, initialTaskId = taskId)
                 }
             }
         }
