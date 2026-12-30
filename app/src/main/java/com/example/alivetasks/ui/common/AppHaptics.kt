@@ -63,7 +63,7 @@ internal object AppHaptics {
                 intArrayOf(0, appliedAmplitude, 0),
                 -1
             )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val attributes = VibrationAttributes.Builder()
                     .setUsage(VibrationAttributes.USAGE_UNKNOWN)
                     .build()

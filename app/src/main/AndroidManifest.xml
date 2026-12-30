@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -36,8 +37,11 @@
         android:roundIcon="@mipmap/alive_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.AliveTasks">
+        <!-- Both autofill entry points are disabled below API 26 by the versioned boolean. -->
         <service
             android:name=".autofill.AliveAutofillService"
+            tools:targetApi="26"
+            android:enabled="@bool/vault_autofill_enabled"
             android:exported="true"
             android:label="Alive Secrets"
             android:permission="android.permission.BIND_AUTOFILL_SERVICE">
@@ -48,6 +52,8 @@
         </service>
 
         <activity android:name=".autofill.VaultAutofillActivity" android:exported="false"
+            tools:targetApi="26"
+            android:enabled="@bool/vault_autofill_enabled"
             android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize" />
 
         <receiver android:name=".widget.ProfileQrWidget" android:exported="false" android:label="@string/profile_qr_widget_name">

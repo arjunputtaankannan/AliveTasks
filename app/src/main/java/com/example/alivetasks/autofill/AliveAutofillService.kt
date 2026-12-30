@@ -20,10 +20,12 @@ import android.text.InputType
 import android.view.View
 import android.view.autofill.AutofillId
 import android.widget.RemoteViews
+import androidx.annotation.RequiresApi
 import com.example.alivetasks.data.crypto.SecretVaultAccess
 import java.security.MessageDigest
 import java.util.UUID
 
+@RequiresApi(Build.VERSION_CODES.O)
 class AliveAutofillService : AutofillService() {
     override fun onFillRequest(request: FillRequest, cancellationSignal: CancellationSignal, callback: FillCallback) {
         val context = request.fillContexts.lastOrNull()
@@ -67,6 +69,7 @@ internal data class FillTarget(val packageName: String, val fields: List<FillFie
         signature == "f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83")
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 private fun AssistStructure.ViewNode.webRole(): FillRole? {
     val html = htmlInfo ?: return null
     if (!html.tag.equals("input", true)) return null
@@ -90,6 +93,7 @@ private fun AssistStructure.ViewNode.webRole(): FillRole? {
     }
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 private fun AssistStructure.chromeTarget(focus: AutofillId?): FillTarget? {
     if (Build.VERSION.SDK_INT < 28) return null
     data class Node(val view: AssistStructure.ViewNode, val host: String?, val form: AssistStructure.ViewNode?)
@@ -123,6 +127,7 @@ private fun AssistStructure.chromeTarget(focus: AutofillId?): FillTarget? {
     return FillTarget("com.android.chrome", partition, source.host)
 }
 
+@RequiresApi(Build.VERSION_CODES.O)
 internal fun AssistStructure.fillTarget(ownPackage: String, focus: AutofillId?): FillTarget? {
     val app = activityComponent?.packageName?.takeUnless { it == ownPackage } ?: return null
     if (app == "com.android.chrome") return chromeTarget(focus)

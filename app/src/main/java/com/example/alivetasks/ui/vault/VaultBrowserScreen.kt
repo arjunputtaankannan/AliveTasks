@@ -235,7 +235,7 @@ internal fun VaultBrowser(
         options.group == 1 || data.groups.isEmpty() -> null
         else -> groupTabs.first().selectionId
     }
-    var group by (browse.group ?: mutableStateOf(defaultGroup).also { browse.group = it })
+    var group by remember(browse) { browse.group ?: mutableStateOf(defaultGroup).also { browse.group = it } }
     var folds by remember(group, options, bin) { mutableStateOf(emptySet<String>()) }
     val deleted = data.pairs.count { it.deletedAt != 0L }
     fun select(id: String?) {
