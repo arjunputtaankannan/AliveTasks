@@ -3,6 +3,7 @@ package com.example.alivetasks.domain.task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.data.model.isScheduledOn
+import com.example.alivetasks.data.model.isOverdueOn
 import com.example.alivetasks.util.DateUtils
 import java.text.ParseException
 import java.text.SimpleDateFormat
@@ -86,9 +87,7 @@ object TaskCollections {
         tasks.filter { it.task.dueStartDate.isNullOrBlank() }
 
     fun overdue(tasks: List<TaskWithRelatedNames>, today: String): List<TaskWithRelatedNames> =
-        tasks.filter {
-            it.task.status != "Done" && !it.task.dueStartDate.isNullOrBlank() && it.task.dueStartDate!! < today
-        }
+        tasks.filter { it.task.isOverdueOn(today) }
 
     fun overcrossed(tasks: List<TaskWithRelatedNames>): List<TaskWithRelatedNames> =
         tasks.filter { it.task.status != "Done" && it.task.rescheduleCount >= 3 }

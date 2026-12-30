@@ -116,7 +116,7 @@ interface TaskDao {
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' 
           AND tasks.dueStartDate <= :today 
-          AND :today <= COALESCE(tasks.dueEndDate, tasks.dueStartDate)
+          AND :today <= COALESCE(NULLIF(TRIM(tasks.dueEndDate), ''), tasks.dueStartDate)
           AND tasks.deletedAt IS NULL
         ORDER BY tasks.dueStartDate ASC
     """)
@@ -131,7 +131,7 @@ interface TaskDao {
         LEFT JOIN projects ON tasks.projectId = projects.id
         WHERE tasks.dueStartDate IS NOT NULL AND tasks.dueStartDate != '' 
           AND tasks.dueStartDate <= :today 
-          AND :today <= COALESCE(tasks.dueEndDate, tasks.dueStartDate)
+          AND :today <= COALESCE(NULLIF(TRIM(tasks.dueEndDate), ''), tasks.dueStartDate)
           AND tasks.deletedAt IS NULL
         ORDER BY tasks.dueStartDate ASC
     """)

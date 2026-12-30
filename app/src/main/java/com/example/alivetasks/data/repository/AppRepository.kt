@@ -408,7 +408,7 @@ class AppRepository @Inject constructor(
                 }
             }
         }
-        created.filter { it.reminderRulesJson != null }.forEach { syncTaskReminder(it) }
+        created.filter { it.reminderRulesJson != null || it.reminderTimeMillis != null }.forEach { syncTaskReminder(it) }
         Log.i("RecurringTasks", "Generated ${created.size} occurrence(s) through $today")
         if (created.isNotEmpty()) notifyWidgetsDataChanged()
         created.size
