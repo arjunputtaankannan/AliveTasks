@@ -6,6 +6,8 @@
 .EXAMPLE
     .\connect-device.ps1 -Mode Release
 .EXAMPLE
+    .\connect-device.ps1 -Mode Staging
+.EXAMPLE
     .\connect-device.ps1 7
 .EXAMPLE
     .\connect-device.ps1 8
@@ -17,7 +19,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('Debug', 'Release', 'Devices', 'Connect', 'Pair', 'Discover', '1', '2', '3', '4', '5', '6', 'CleanDebug', 'CleanRelease', '7', '8')]
+    [ValidateSet('Debug', 'Release', 'Staging', 'Devices', 'Connect', 'Pair', 'Discover', 'CleanDebug', 'CleanRelease', '1', '2', '3', '4', '5', '6', '7', '8', '9')]
     [string]$Mode,
     [string]$Serial,
     [switch]$BuildOnly
@@ -55,10 +57,11 @@ $modes = [ordered]@{
     '6' = 'Discover'
     '7' = 'CleanDebug'
     '8' = 'CleanRelease'
+    '9' = 'Staging'
 }
 
 if (!$PSBoundParameters.ContainsKey('Mode')) {
-    $choices = if ($BuildOnly) { @('1', '2', '7', '8') } else { $modes.Keys }
+    $choices = if ($BuildOnly) { @('1', '2', '7', '8', '9') } else { $modes.Keys }
     foreach ($number in $choices) {
         $label = if ($number -in '7', '8') {
             $buildType = if ($number -eq '7') { 'Debug' } else { 'Release' }
@@ -234,7 +237,7 @@ function Install-WirelessApk([string]$Address, [string]$ApkPath) {
 }
 
 if ($Mode -in 'Devices', 'Connect', 'Pair', 'Discover') {
-    if ($BuildOnly) { throw '-BuildOnly applies to Debug, Release, CleanDebug and CleanRelease.' }
+    if ($BuildOnly) { throw '-BuildOnly applies to Debug, Release, Staging, CleanDebug and CleanRelease.' }
     $adb = Find-Adb
     if ($Mode -eq 'Discover') {
         $Serial = Read-WirelessConnection -DiscoverFirst
@@ -297,6 +300,9 @@ try {
         throw "Expected APK not found: $apk. Release installs require the local release signing configuration."
     }
     if (!$BuildOnly) {
+        $apkMetadata = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $apk) 'output-metadata.json') -Raw | ConvertFrom-Json
+        if (!$apkMetadata.applicationId) { throw "No application ID found for the $variant APK." }
+        $launchComponent = "$($apkMetadata.applicationId)/com.example.alivetasks.MainActivity"
         Write-Host "Installing on $Serial..." -ForegroundColor Cyan
         if (!(Install-WirelessApk $Serial $apk)) {
             Write-Warning 'Wireless ADB dropped. Waiting for the device to reconnect.'
@@ -310,7 +316,7 @@ try {
             }
         }
         Write-Host "Opening AliveTasks on $Serial..." -ForegroundColor Cyan
-        $launchResult = @(Invoke-Adb -s $Serial shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n 'com.application.alivetasks/com.example.alivetasks.MainActivity')
+        $launchResult = @(Invoke-Adb -s $Serial shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $launchComponent)
         $launchResult | ForEach-Object { Write-Host $_ }
         if (($launchResult -join "`n") -notmatch '(?m)^Status:\s+ok\s*$') {
             throw "APK installed, but AliveTasks could not be opened on '$Serial'."

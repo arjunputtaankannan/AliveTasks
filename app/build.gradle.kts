@@ -15,12 +15,15 @@ val releaseSigningProperties = Properties().apply {
         releaseSigningPropertiesFile.inputStream().use { load(it) }
     }
 }
+val aliveApplicationId = "com.application.alivetasks"
+val stagingApplicationIdSuffix = ".staging"
+
 android {
     namespace = "com.example.alivetasks"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.application.alivetasks"
+        applicationId = aliveApplicationId
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -31,7 +34,7 @@ android {
             UUID.fromString(microsoftBackupClientId)
         }.isSuccess) { "aliveMicrosoftBackupClientId must be a Microsoft application UUID." }
         buildConfigField("String", "MICROSOFT_BACKUP_CLIENT_ID", "\"$microsoftBackupClientId\"")
-        val backupRedirectScheme = "${applicationId}.backup"
+        val backupRedirectScheme = "$aliveApplicationId.backup"
         manifestPlaceholders["appAuthRedirectScheme"] = backupRedirectScheme
         buildConfigField("String", "MICROSOFT_BACKUP_REDIRECT_URI", "\"$backupRedirectScheme:/oauth2redirect\"")
     }
@@ -53,10 +56,21 @@ android {
         release {
             if (releaseSigningPropertiesFile.isFile) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+        }
+        create("staging") {
+            initWith(getByName("release"))
+            applicationIdSuffix = stagingApplicationIdSuffix
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+
+            val backupRedirectScheme = "$aliveApplicationId$stagingApplicationIdSuffix.backup"
+            manifestPlaceholders["appAuthRedirectScheme"] = backupRedirectScheme
+            buildConfigField("String", "MICROSOFT_BACKUP_REDIRECT_URI", "\"$backupRedirectScheme:/oauth2redirect\"")
         }
     }
 
@@ -97,7 +111,7 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.foundation.layout)
     coreLibraryDesugaring(libs.android.desugarJdkLibs)
