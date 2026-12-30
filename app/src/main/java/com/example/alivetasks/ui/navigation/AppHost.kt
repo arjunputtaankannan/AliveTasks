@@ -153,7 +153,7 @@ internal fun AppHost(
     val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
     val dailyRitualLayout by mainViewModel.dailyRitualLayout.collectAsStateWithLifecycle()
     val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
-    val habits = allHabits.filter { it.archivedAt == null }
+    val habits = remember(allHabits) { allHabits.filter { it.archivedAt == null } }
     val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
     val deletedNotes by mainViewModel.deletedNotes.collectAsStateWithLifecycle()
     val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
@@ -626,7 +626,9 @@ internal fun AppHost(
         ThemedDatePickerHost {
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
         val hasNavigationMenu = isFloatingNavRoute(kind)
-        val showNavigationMenu = hasNavigationMenu && !collectionSelection.active && !libraryPanelOpen &&
+        // Keep the dock and quick-add controls in the captured page while it slides.
+        // The drawer intercepts taps and hides the page from accessibility while open.
+        val showNavigationMenu = hasNavigationMenu && !collectionSelection.active &&
             drag.active == null && !quickCapture && creationTray == null && !addingHabit && !shortcutQuickAdd
         LaunchedEffect(showNavigationMenu) {
             if (!showNavigationMenu) navigationExpanded = false
@@ -672,7 +674,7 @@ internal fun AppHost(
         DailyBackupReminder(
             eligible = destination == ThreadDestination.HOME && ordinaryTutorialLaunch &&
                 externalAction == null && incomingShare == null && !tutorialInProgress &&
-                showNavigationMenu && !navigationExpanded && quoteCreationAction == null &&
+                showNavigationMenu && !libraryPanelOpen && !navigationExpanded && quoteCreationAction == null &&
                 habitAwaitingHistoryConfirmation == null && drag.active == null,
             openBackupSettings = {
                 val settings = ThreadDestination.SETTINGS
@@ -818,10 +820,14 @@ internal fun AppHost(
             val pendingIds = remember(orderedPending) { orderedPending.map { it.task.id } }
             val pendingById = remember(pending) { pending.associateBy { it.task.id } }
             val displayedPending = drag.previewOrder?.mapNotNull(pendingById::get) ?: orderedPending
-            val completedEssential = completed.filter { it.task.id == pinnedEssential }
-            val threadEntries = if ((drag.active != null || completedTasksHiddenForReorder) && !timelineMode) {
-                completedEssential + displayedPending
-            } else (completed + displayedPending).pinHomeEssential(pinnedEssential)
+            val completedEssential = remember(completed, pinnedEssential) {
+                completed.filter { it.task.id == pinnedEssential }
+            }
+            val hideCompleted = (drag.active != null || completedTasksHiddenForReorder) && !timelineMode
+            val threadEntries = remember(completed, displayedPending, pinnedEssential, hideCompleted) {
+                if (hideCompleted) completedEssential + displayedPending
+                else (completed + displayedPending).pinHomeEssential(pinnedEssential)
+            }
             val filteredHome = if (destination == ThreadDestination.HOME) {
                 val view by remember(tasks, completed, orderedPending, homeFilters, selectedDay, selectedDayEnd, today, plan, selectedEssential) {
                     derivedStateOf {
@@ -945,7 +951,9 @@ internal fun AppHost(
                     }
                 }
             }
-            val viewTabs = if (isCollection) LibraryCollectionKind.fromRoute(kind).viewTabs() else emptyList()
+            val viewTabs = remember(kind) {
+                if (isCollection) LibraryCollectionKind.fromRoute(kind).viewTabs() else emptyList()
+            }
             val selectView: (String) -> Unit = { filters.selection = it }
             val viewSwipeHandle = remember { SwipePageHandle() }
             val canSwitchView = viewTabs.isNotEmpty() && showNavigationMenu && !navigationExpanded

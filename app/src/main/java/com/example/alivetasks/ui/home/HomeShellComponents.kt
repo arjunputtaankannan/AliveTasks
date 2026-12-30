@@ -1,9 +1,7 @@
 package com.example.alivetasks.ui.home
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -74,9 +72,13 @@ internal fun DayToolbarAction(
         contentAlignment = Alignment.Center
     ) {
         val pulseModifier = if (pulse) {
-            val scale by rememberInfiniteTransition(label = "Overdue pulse")
-                .animateFloat(1f, 1.18f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "Overdue badge and icon")
-            Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            // Signal a new count without invalidating the glass preview indefinitely.
+            val scale = remember { Animatable(1f) }
+            LaunchedEffect(count) {
+                scale.animateTo(1.18f, tween(400))
+                scale.animateTo(1f, tween(500))
+            }
+            Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }
         } else Modifier
         Icon(icon, if (count == null) label else "$label, $count tasks",
             tint = if (count == null) Ink else countColor, modifier = Modifier.size(19.dp).then(pulseModifier))

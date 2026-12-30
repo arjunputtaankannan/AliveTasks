@@ -100,7 +100,7 @@ internal fun rememberHomeDayContent(
             !start.isNullOrBlank() && start <= dayText && !end.isNullOrBlank() && dayText <= end
         }.sortedWith(dayTaskOrder(plan.order))
     }
-    val pending = dayRows.filter { it.task.status != "Done" }
+    val pending = remember(dayRows) { dayRows.filter { it.task.status != "Done" } }
     val selectedEssential = remember(tasks, today) {
         val date = today.toString()
         tasks.firstOrNull {
@@ -110,7 +110,7 @@ internal fun rememberHomeDayContent(
         }?.task?.id
     }
     val overdue = remember(tasks, today) { tasks.filter { it.task.isOverdueOn(today.toString()) } }
-    val waiting = backlog.filter { it.task.status != "Done" }
+    val waiting = remember(backlog) { backlog.filter { it.task.status != "Done" } }
     val completed = remember(tasks, dayRows, selectedDay) {
         val scheduled = dayRows.mapTo(mutableSetOf()) { it.task.id }
         tasks.filter { item ->
@@ -123,5 +123,7 @@ internal fun rememberHomeDayContent(
                 } == true
         }.sortedBy { it.task.completedAt ?: plan.completedAt(it.task.id) }
     }
-    return HomeDayContent(dayRows, pending, completed, overdue, waiting, selectedEssential)
+    return remember(dayRows, pending, completed, overdue, waiting, selectedEssential) {
+        HomeDayContent(dayRows, pending, completed, overdue, waiting, selectedEssential)
+    }
 }

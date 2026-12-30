@@ -318,11 +318,12 @@ internal fun Modifier.dayHomeGlass(
         val presetBackdrop = if (usePreset) preset.alignedBrush(refractedOrigin.y, refractedSize.height.coerceAtLeast(1f)) else null
         val presetLight = if (usePreset) preset.ambientReflection(refractedOrigin, refractedSize) else null
         fun DrawScope.drawWallpaperSample(magnification: Float, alpha: Float) {
-            val backdrop = placement?.value
+            // Preset controls have no photo to sample. Avoid subscribing them to
+            // position changes as the screen moves into the Library preview.
+            if (wallpaper == null || original == null || alpha <= 0f) return
+            val backdrop = placement?.value ?: return
             val panel = position
-            if (wallpaper == null || original == null || backdrop == null ||
-                !panel.isSpecified || !backdrop.origin.isSpecified || alpha <= 0f
-            ) return
+            if (!panel.isSpecified || !backdrop.origin.isSpecified) return
 
             val scale = maxOf(
                 backdrop.viewport.width.toFloat() / original.width,
