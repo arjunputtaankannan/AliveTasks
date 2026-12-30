@@ -23,7 +23,10 @@ import com.example.alivetasks.ui.vault.*
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.util.parseLocalDateOrNull
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import com.example.alivetasks.data.model.CollectionBatchAction
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -67,6 +70,9 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+// TODO: Replace the placeholder with the public AliveTasks Buy Me a Coffee page once it is live.
+private const val BUY_ME_A_COFFEE_URL = "https://example.com/"
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppHost(
@@ -97,7 +103,6 @@ internal fun AppHost(
         }
     }
     var replayTutorial by rememberSaveable { mutableStateOf(false) }
-    var showCoffeeCheckout by rememberSaveable { mutableStateOf(false) }
     val performHaptic = rememberAppHapticFeedback()
     val prefs = remember { context.getSharedPreferences("day_thread", Context.MODE_PRIVATE) }
     val quotes = remember(prefs) { DayQuotes(prefs) }
@@ -564,6 +569,16 @@ internal fun AppHost(
         notes.notes.flatMap { item -> item.note.links().map { taskId -> taskId to item } }
             .groupBy({ it.first }, { it.second })
     }
+    fun openCoffeePage() {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(BUY_ME_A_COFFEE_URL))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            showFeedback("No browser is available to open Buy Me a Coffee.")
+        }
+    }
+
     fun changePriority(task: Task, priority: String) {
         mainViewModel.setTaskPriority(task.id, priority) { saved ->
             if (!saved) showFeedback("Couldn’t update priority. Try again.")
@@ -657,10 +672,9 @@ internal fun AppHost(
                 !navigationExpanded && !collectionSelection.active && creationTray == null && quoteCreationAction == null &&
                 !quickCapture && !addingHabit && !shortcutQuickAdd && route.argument == null
         ) {
-        if (showCoffeeCheckout) CoffeeCheckoutPreview { showCoffeeCheckout = false }
         DailyBackupReminder(
             eligible = destination == ThreadDestination.HOME && ordinaryTutorialLaunch &&
-                externalAction == null && incomingShare == null && !tutorialInProgress && !showCoffeeCheckout &&
+                externalAction == null && incomingShare == null && !tutorialInProgress &&
                 showNavigationMenu && !navigationExpanded && quoteCreationAction == null &&
                 habitAwaitingHistoryConfirmation == null && drag.active == null,
             openBackupSettings = {
@@ -683,7 +697,7 @@ internal fun AppHost(
                     vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     back = back,
-                    buyCoffee = { showCoffeeCheckout = true },
+                    buyCoffee = ::openCoffeePage,
                     open = visit
                 ) {
                     Box(Modifier.fillMaxSize().dayHomeBackground(wallpaperSelected = wallpaper != null)) {
@@ -715,7 +729,7 @@ internal fun AppHost(
                     vaultPairCount = vaultPairCount,
                     showVault = showVaultInLibrary,
                     interactive = libraryPanelOpen,
-                    buyCoffee = { close(); showCoffeeCheckout = true },
+                    buyCoffee = { close(); openCoffeePage() },
                     open = { destination ->
                         if (isFloatingNavRoute(destination)) {
                             close()
