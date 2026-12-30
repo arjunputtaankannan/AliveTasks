@@ -1,7 +1,8 @@
 package com.example.alivetasks.ui.projects
 import com.example.alivetasks.reminder.decodeReminderRules
 import com.example.alivetasks.reminder.encodeReminderRules
-import com.example.alivetasks.reminder.shiftReminderRules
+import kotlinx.coroutines.launch
+import androidx.activity.compose.BackHandler
 import com.example.alivetasks.ui.library.*
 import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.tasks.*
@@ -10,13 +11,8 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.LocalDate
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,11 +22,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.*
 import com.example.alivetasks.data.model.*
-import com.example.alivetasks.data.model.CollectionBatchAction.*
-import com.example.alivetasks.util.parseLocalDateOrNull
 
 @Composable
 internal fun ProjectScheduleButton(
@@ -39,13 +32,22 @@ internal fun ProjectScheduleButton(
     enabled: Boolean,
     trigger: @Composable (() -> Unit) -> Unit
 ) {
+    var conflict by remember(project.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val startDate = project.startDate ?: project.endDate
     val schedule = Task(id = project.id, taskName = project.name,
         dueStartDate = startDate, dueEndDate = project.endDate, startTime = project.startTime)
     ListScheduleButton(schedule, LocalDate.now(), null, enabled = enabled, dateOnly = true, trigger = trigger) { start, end, _, _, _ ->
-        vm.updateProject(project.copy(startDate = start.toString(), endDate = end.toString(),
-            reminderRulesJson = shiftReminderRules(project.reminderRulesJson, startDate, start.toString(), end.toString())))
+        scope.launch {
+            if (!vm.changeProjectDates(project.id, start.toString(), end.toString())) conflict = true
+        }
     }
+    if (conflict) ThreadAlertDialog(
+        onDismissRequest = { conflict = false },
+        title = { Text("Check project dates") },
+        text = { Text("Choose a range that includes all milestone targets, or change the targets in Milestones first.") },
+        confirmButton = { DialogConfirmButton("OK") { conflict = false } }
+    )
 }
 
 @Composable
@@ -56,6 +58,7 @@ internal fun ProjectDetailScreen(
     complete: (TaskWithRelatedNames) -> Unit
 ) {
     val project = entry.project
+    val notify = LocalThreadFeedback.current
     val reminderTask = Task(id = project.id, taskName = project.name,
         dueStartDate = project.startDate ?: project.endDate, dueEndDate = project.endDate, startTime = project.startTime)
     val archived = project.archivedAt != null
@@ -70,18 +73,26 @@ internal fun ProjectDetailScreen(
             dismiss = { editingReminder = false }
         ) { rules ->
             val (time, mode) = rules.primaryReminder(reminderTask)
-            vm.updateProject(project.copy(reminderTimeMillis = time, reminderMode = mode,
-                reminderRulesJson = encodeReminderRules(rules)))
+            vm.setProjectReminder(project.id, time, mode, encodeReminderRules(rules)) {
+                notify("Couldn’t save the project reminder.")
+            }
             editingReminder = false
         }
     }
     var showNotes by rememberSaveable(project.id) { mutableStateOf(true) }
-    var milestoneName by rememberSaveable(project.id) { mutableStateOf<String?>(null) }
-    var editingMilestoneDates by rememberSaveable(project.id) { mutableStateOf(false) }
-    val pickMilestoneDate = LocalThemedDatePicker.current
-    val milestones by vm.projectMilestones.collectAsStateWithLifecycle()
-    val steps = remember(milestones, project.id) {
-        milestones.filter { it.projectId == project.id }.sortedBy { it.position }
+    var adding by rememberSaveable(project.id) { mutableStateOf(false) }
+    var expanded by rememberSaveable(project.id) { mutableStateOf(false) }
+    val steps = remember(entry.milestones) { entry.milestones.sortedWith(milestoneOrder) }
+    if (adding && !archived) {
+        MilestoneEditorDialog("", null, project.startDate, project.endDate, false, { adding = false }) { name, date ->
+            vm.saveProjectMilestone(ProjectMilestone(projectId = project.id, title = name, plannedAt = date))
+            adding = false
+        }
+    }
+    BackHandler(enabled = expanded) { expanded = false }
+    if (expanded) {
+        ProjectMilestonesPage(project, steps, vm, feedback, { expanded = false }, { adding = true })
+        return
     }
     val (done, open) = remember(tasks, project.id) {
         tasks.filter { it.task.projectId == project.id && it.task.deletedAt == null }
@@ -90,14 +101,14 @@ internal fun ProjectDetailScreen(
             .partition { it.task.status == "Done" }
     }
     val projectNotes = remember(notes, project.id) { notes.filter { it.note.projectId == project.id } }
-    val projectTasks = done.sortedBy { it.task.completedAt ?: plan.completedAt(it.task.id) } + open
+    val projectTasks = remember(done, open, plan) { done.sortedBy { it.task.completedAt ?: plan.completedAt(it.task.id) } + open }
     val taskNotes = remember(notes, open, done, project.id) {
         val taskIds = (open + done).mapTo(mutableSetOf()) { it.task.id }
         notes.filter { it.note.projectId != project.id && it.note.links().any(taskIds::contains) }
     }
     val noteCounts = remember(notes) { notes.flatMap { it.note.links() }.groupingBy { it }.eachCount() }
     fun toggleArchive() {
-        vm.updateProject(project.copy(archivedAt = if (archived) null else System.currentTimeMillis()))
+        vm.setProjectArchived(project.id, !archived) { notify("Couldn’t update the project.") }
         back()
     }
     DetailPage(scroll, feedback, header = {
@@ -105,10 +116,10 @@ internal fun ProjectDetailScreen(
             DetailOptionsMenu("Project options") { dismiss ->
                 HomeFocusProjectMenuOption(project, dismiss)
                 if (!archived) TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
-                if (!archived && steps.isNotEmpty()) {
-                    TaskViewMenuOption("Milestone dates", icon = ModernIcons.RoundedCalendar) {
+                if (!archived || steps.isNotEmpty()) {
+                    TaskViewMenuOption("Milestones", icon = ModernIcons.MilestonePin) {
                         dismiss()
-                        editingMilestoneDates = true
+                        expanded = true
                     }
                 }
                 TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
@@ -121,7 +132,9 @@ internal fun ProjectDetailScreen(
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FActionButton("Add task", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedTasks) { visit("Create project task/${project.id}") }
                 FActionButton("Add note", Modifier.weight(1f), primary = false, icon = ModernIcons.RoundedNote) { visit("Create project note/${project.id}") }
-                FActionButton("Add milestone", Modifier.weight(1f), primary = false, icon = ModernIcons.MilestoneFlag) { milestoneName = "" }
+            }
+            FActionButton("Add milestone", Modifier.fillMaxWidth().padding(top = 8.dp), primary = false, icon = ModernIcons.MilestonePin) {
+                adding = true
             }
             DetailEditAction("Edit project") { editing = true }
         }
@@ -136,7 +149,7 @@ internal fun ProjectDetailScreen(
                     metadata = {
                         if (archived) project.priority?.let { PriorityText(it) }
                         else HomePriorityDropdown(project.priority.orEmpty(), detailHeader = true) { priority ->
-                            vm.updateProject(project.copy(priority = priority))
+                            vm.setProjectPriority(project.id, priority) { notify("Couldn’t update priority.") }
                         }
                     }
                 )
@@ -162,7 +175,9 @@ internal fun ProjectDetailScreen(
                             "${reminderName(mode)} · ${taskDetailTimestamp(it, LocalUse24HourTime.current)}"
                         }
                         DetailReminderRow(reminderLabel, !archived, reminderCount = rules.size, clear = {
-                            vm.updateProject(project.copy(reminderTimeMillis = null, reminderRulesJson = "[]"))
+                            vm.setProjectReminder(project.id, null, project.reminderMode, "[]") {
+                                notify("Couldn’t clear the project reminder.")
+                            }
                         }, leadingIcon = ModernIcons.Bell) { editingReminder = true }
                     }
                 }
@@ -170,8 +185,8 @@ internal fun ProjectDetailScreen(
         }
         if (steps.isNotEmpty()) item {
             Spacer(Modifier.height(12.dp))
-            ProjectMilestoneTrail(steps, enabled = !archived, editDates = { editingMilestoneDates = true }) { step ->
-                vm.toggleProjectMilestone(step.id, step.completedAt == null)
+            ProjectMilestoneTrail(steps, enabled = !archived, openFull = { expanded = true }) { step ->
+                vm.toggleProjectMilestone(step.id, step.completedAt == null) { notify("Couldn’t update the milestone.") }
             }
         }
         if (projectTasks.isEmpty()) item {
@@ -215,55 +230,7 @@ internal fun ProjectDetailScreen(
             }
         }
     }
-    if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project)
-    if (editingMilestoneDates && !archived) {
-        ThreadAlertDialog(
-            onDismissRequest = { editingMilestoneDates = false },
-            title = { Text("Milestone dates") },
-            text = {
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    steps.forEach { step ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) {
-                                TaskViewMenuOption(
-                                    step.title,
-                                    detail = step.plannedAt?.let(::shortDate) ?: "Set date",
-                                    icon = ModernIcons.RoundedCalendar
-                                ) {
-                                    editingMilestoneDates = false
-                                    pickMilestoneDate(step.plannedAt.parseLocalDateOrNull() ?: LocalDate.now()) { date ->
-                                        vm.setMilestonePlannedDate(step.id, date.toString())
-                                    }
-                                }
-                            }
-                            if (step.plannedAt != null) {
-                                HapticIconButton(onClick = { vm.setMilestonePlannedDate(step.id, null) }) {
-                                    Icon(ModernIcons.CircledClose, "Clear date for ${step.title}", tint = Muted)
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { DialogConfirmButton("Done") { editingMilestoneDates = false } }
-        )
-    }
-    milestoneName?.let { name ->
-        ThreadAlertDialog(
-            onDismissRequest = { milestoneName = null },
-            title = { Text("Add milestone") },
-            text = { OutlinedTextField(name, { milestoneName = it }, singleLine = true,
-                label = { Text("Milestone name") }, shape = RoundedCornerShape(HomeControlRadius)) },
-            dismissButton = { HapticTextButton(onClick = { milestoneName = null }) { Text("Cancel") } },
-            confirmButton = {
-                DialogConfirmButton("Add", enabled = name.isNotBlank()) {
-                    vm.saveProjectMilestone(ProjectMilestone(projectId = project.id, title = name.trim(),
-                        position = (steps.maxOfOrNull { it.position } ?: -1) + 1))
-                    milestoneName = null
-                }
-            }
-        )
-    }
+    if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project, existingMilestones = steps)
 }
 
 @Composable

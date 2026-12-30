@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import com.example.alivetasks.data.model.Project
+import com.example.alivetasks.data.model.ProjectMilestone
+import com.example.alivetasks.domain.project.isMilestoneDateValid
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.ui.tasks.ListScheduleButton
@@ -29,6 +32,7 @@ import com.example.alivetasks.reminder.encodeReminderRules
 import com.example.alivetasks.reminder.decodeReminderRules
 import com.example.alivetasks.reminder.shiftReminderRules
 import com.example.alivetasks.ui.projects.loadProjectTypes
+import com.example.alivetasks.ui.projects.MilestoneEditorDialog
 import com.example.alivetasks.reminder.ReminderManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -67,6 +71,13 @@ internal fun FocusCreationTitle(state: SheetState, requester: FocusRequester) {
     }
 }
 
+private data class DraftMilestone(val title: String, val date: String?)
+
+private val draftMilestonesSaver = listSaver<List<DraftMilestone>, String>(
+    save = { drafts -> drafts.flatMap { listOf(it.title, it.date.orEmpty()) } },
+    restore = { values -> values.chunked(2).map { DraftMilestone(it[0], it[1].ifBlank { null }) } }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProjectCaptureSheet(
@@ -75,6 +86,7 @@ internal fun ProjectCaptureSheet(
     dismiss: () -> Unit,
     initialTaskId: String? = null,
     original: Project? = null,
+    existingMilestones: List<ProjectMilestone> = emptyList(),
     onCreated: (String) -> Unit = {}
 ) {
     val titleFocus = remember { FocusRequester() }
@@ -103,6 +115,19 @@ internal fun ProjectCaptureSheet(
     val context = LocalContext.current
     val types = remember(context) { loadProjectTypes(context) }
     val selectedType = types.firstOrNull { it.name == templateName }
+    val allowMilestones = original == null && selectedType == null
+    var draftMilestones by rememberSaveable(original?.id, stateSaver = draftMilestonesSaver) {
+        mutableStateOf(emptyList<DraftMilestone>())
+    }
+    var editingMilestone by rememberSaveable(original?.id) { mutableStateOf<Int?>(null) }
+    val invalidDraft = if (allowMilestones) draftMilestones.indexOfFirst {
+        !isMilestoneDateValid(it.date, startDate, date)
+    } else -1
+    val datesChanged = startDate != original?.startDate || date != original?.endDate
+    val invalidExisting = if (datesChanged) existingMilestones.firstOrNull {
+        !isMilestoneDateValid(it.plannedAt, startDate, date)
+    } else null
+    val validTimeline = invalidDraft < 0 && invalidExisting == null
     val colorHex = when {
         selectedType != null -> selectedType.colorHex
         templateName == original?.templateName -> original?.colorHex
@@ -141,7 +166,7 @@ internal fun ProjectCaptureSheet(
     val hasChanges = name != original?.name.orEmpty() || description != original?.description.orEmpty() ||
         emoji != original?.emoji || colorHex != original?.colorHex || date != original?.endDate || startDate != original?.startDate ||
         reminder != original?.reminderTimeMillis || reminderRulesJson != original?.reminderRulesJson ||
-        priority != initialPriority || templateName != original?.templateName ||
+        priority != initialPriority || templateName != original?.templateName || draftMilestones.isNotEmpty() ||
         linkedIds.toSet() != (if (original == null) setOfNotNull(initialTaskId) else initialLinks.toSet()) ||
         (chosenNotes != null && linkedNoteIds != noteBaseline.orEmpty().toSet())
     val blockDismiss by rememberUpdatedState(saving || hasChanges)
@@ -163,6 +188,7 @@ internal fun ProjectCaptureSheet(
     }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmSheetChange)
     fun submitProject() {
+        if (saving || !validTimeline) return
         if (name.isBlank()) {
             nameRequired = true
             titleFocus.requestFocus()
@@ -177,7 +203,8 @@ internal fun ProjectCaptureSheet(
                 val details = description.trim().ifBlank { null }
                 val created = if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
                     startDate = startDate, reminderTimeMillis = reminder,
-                    milestoneNames = selectedType?.milestones.orEmpty(),
+                    milestoneNames = selectedType?.milestones ?: draftMilestones.map { it.title },
+                    milestoneDates = if (allowMilestones) draftMilestones.map { it.date } else emptyList(),
                     priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson,
                     noteIds = linkedNoteIds, colorHex = colorHex, templateName = selectedType?.name)
                 else {
@@ -216,7 +243,7 @@ internal fun ProjectCaptureSheet(
                         })
                         EmojiIconButton(emoji, "Project icon", !saving, preview = preview) { emoji = it }
                     }, trailing = {
-                        CaptureSaveIcon(!saving, if (saving) "Saving project" else "Save project", action = ::submitProject)
+                        CaptureSaveIcon(!saving && validTimeline, if (saving) "Saving project" else "Save project", action = ::submitProject)
                     }) {
                         TrayInput(nameField, title, "Enter a project name", titleFocus, !saving, isTitle = true)
                     }
@@ -249,6 +276,16 @@ internal fun ProjectCaptureSheet(
                                 typeMenu = true
                             }
                         }
+                        if (allowMilestones) draftMilestones.forEachIndexed { index, milestone ->
+                            val label = milestone.title + (milestone.date?.let { " · ${shortDate(it)}" } ?: "")
+                            QuickAddValue(label, ModernIcons.MilestonePin, !saving,
+                                tint = if (index == invalidDraft) RailRed else Color.Unspecified,
+                                removeLabel = "Remove milestone ${milestone.title}",
+                                remove = { draftMilestones = draftMilestones.toMutableList().apply { removeAt(index) } }) {
+                                keyboard?.hide()
+                                editingMilestone = index
+                            }
+                        }
                         taskChoices.filter { it.id in linkedIds }.forEach { task ->
                             QuickAddValue(task.label, ModernIcons.RoundedTasks, !saving, emoji = task.emoji,
                                 removeLabel = "Unlink task", remove = { linkedIds = ArrayList(linkedIds - task.id) }) {
@@ -264,6 +301,20 @@ internal fun ProjectCaptureSheet(
                                 choosingNotes = true
                             }
                         }
+                    }
+                    when {
+                        invalidDraft >= 0 -> HapticTextButton(onClick = {
+                            keyboard?.hide()
+                            editingMilestone = invalidDraft
+                        }) {
+                            Text("Edit “${draftMilestones[invalidDraft].title}” to fit the project dates.", color = RailRed)
+                        }
+                        invalidExisting != null -> Text(
+                            "Choose dates that include “${invalidExisting.title}” or change its date in project details first.",
+                            color = RailRed
+                        )
+                        selectedType != null && draftMilestones.isNotEmpty() ->
+                            BodyCaption("Only template milestones will be saved. Clear the template to return to your milestones.")
                     }
                     if (saveError) Text("Couldn’t save the project. Check your task and note selections and try again.", color = RailRed)
                 }
@@ -296,7 +347,7 @@ internal fun ProjectCaptureSheet(
                                     HapticDropdownMenuItem(text = {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             RecordIcon(type.emoji, ModernIcons.ProjectTemplate, type.colorHex, size = 24.dp)
-                                            Text(type.name)
+                                            Text(type.name, color = Ink)
                                         }
                                     },
                                         onClick = {
@@ -306,6 +357,12 @@ internal fun ProjectCaptureSheet(
                                         })
                                 }
                             }
+                        }
+                        if (allowMilestones) HapticIconButton(enabled = !saving, onClick = {
+                            keyboard?.hide()
+                            editingMilestone = draftMilestones.size
+                        }) {
+                            CaptureToolbarIcon(ModernIcons.MilestonePin, "Add milestone", draftMilestones.isNotEmpty())
                         }
                         CaptureLinkButton(CaptureLink.TASK, linkedIds.isNotEmpty(), !saving) { keyboard?.hide(); choosingTasks = true }
                         CaptureLinkButton(CaptureLink.NOTE, linkedNoteIds.isNotEmpty(), !saving && notesFeed.loaded) {
@@ -319,6 +376,19 @@ internal fun ProjectCaptureSheet(
                 reminderRulesJson = shiftReminderRules(reminderRulesJson, startDate ?: date, from.toString(), through.toString())
                 startDate = from.toString()
                 date = through.toString()
+            }
+            if (allowMilestones) editingMilestone?.let { index ->
+                val existing = draftMilestones.getOrNull(index)
+                MilestoneEditorDialog(
+                    existing?.title.orEmpty(), existing?.date, startDate, date,
+                    existing != null, { editingMilestone = null }
+                ) { title, target ->
+                    val draft = DraftMilestone(title.trim(), target)
+                    draftMilestones = draftMilestones.toMutableList().apply {
+                        if (existing == null) add(draft) else this[index] = draft
+                    }
+                    editingMilestone = null
+                }
             }
             if (pickingReminder) {
                 val draft = Task(taskName = name, dueStartDate = startDate ?: date, dueEndDate = date,
@@ -356,7 +426,7 @@ internal fun CaptureDiscardDialog(item: String, keepEditing: () -> Unit, discard
         onDismissRequest = keepEditing,
         title = { Text("Discard draft?") },
         text = { Text("Your unsaved $item changes will be lost.") },
-        dismissButton = { HapticTextButton(onClick = keepEditing) { Text("Keep editing") } },
+        dismissButton = { HapticTextButton(onClick = keepEditing) { Text("Keep editing", color = Ink) } },
         confirmButton = { HapticTextButton(onClick = discard) { Text("Discard", color = RailRed) } }
     )
 }

@@ -765,10 +765,12 @@ class MainViewModel @Inject constructor(
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
         startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
         priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
-        reminderRulesJson: String? = null, noteIds: Set<String> = emptySet(), colorHex: String? = null, templateName: String? = null) =
+        reminderRulesJson: String? = null, noteIds: Set<String> = emptySet(), colorHex: String? = null, templateName: String? = null,
+        milestoneDates: List<String?> = emptyList()) =
         projectRepository.createProject(name, description, colorHex = colorHex, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
             emoji = emoji, reminderTimeMillis = reminderTimeMillis, reminderMode = reminderMode,
-            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson, linkedNoteIds = noteIds, templateName = templateName)
+            milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson, linkedNoteIds = noteIds,
+            templateName = templateName, milestoneDates = milestoneDates)
 
     fun createProject(
         name: String,
@@ -792,11 +794,28 @@ class MainViewModel @Inject constructor(
     ) = projectRepository.saveProjectDetails(project, selected - initial, initial - selected,
         selectedNotes - initialNotes, initialNotes - selectedNotes)
 
-    fun updateProject(project: Project) {
+    private fun changeProject(onFailure: () -> Unit, change: suspend () -> Boolean) {
         viewModelScope.launch {
-            projectRepository.updateProject(project)
+            val saved = try {
+                change()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("MainViewModel", "Could not update project", error)
+                false
+            }
+            if (!saved) onFailure()
         }
     }
+
+    fun setProjectPriority(id: String, priority: String, onFailure: () -> Unit) =
+        changeProject(onFailure) { projectRepository.setPriority(id, priority) }
+
+    fun setProjectArchived(id: String, archived: Boolean, onFailure: () -> Unit) =
+        changeProject(onFailure) { projectRepository.setArchiveState(id, archived) }
+
+    fun setProjectReminder(id: String, time: Long?, mode: String, rules: String, onFailure: () -> Unit) =
+        changeProject(onFailure) { projectRepository.setReminder(id, time, mode, rules) }
 
     fun saveProject(project: Project, isNew: Boolean) {
         viewModelScope.launch {
@@ -838,25 +857,21 @@ class MainViewModel @Inject constructor(
     fun observeProjectMilestones(projectId: String) = projectRepository.observeProjectMilestones(projectId)
     fun observeProjectAttachments(projectId: String) = projectRepository.observeProjectAttachments(projectId)
 
-    fun saveProjectMilestone(milestone: ProjectMilestone) {
-        viewModelScope.launch { projectRepository.saveProjectMilestone(milestone) }
-    }
+    suspend fun saveProjectMilestone(milestone: ProjectMilestone) = projectRepository.saveProjectMilestone(milestone)
 
-    fun updateProjectMilestone(milestone: ProjectMilestone) {
-        viewModelScope.launch { projectRepository.updateProjectMilestone(milestone) }
-    }
+    suspend fun updateProjectMilestone(milestone: ProjectMilestone) = projectRepository.updateProjectMilestone(milestone)
 
-    fun toggleProjectMilestone(milestoneId: String, completed: Boolean) {
-        viewModelScope.launch { projectRepository.toggleProjectMilestone(milestoneId, completed) }
-    }
+    suspend fun changeProjectDates(id: String, start: String, end: String) =
+        projectRepository.changeProjectDates(id, start, end)
 
-    fun setMilestonePlannedDate(milestoneId: String, date: String?) {
-        viewModelScope.launch { projectRepository.setMilestonePlannedDate(milestoneId, date) }
-    }
+    fun toggleProjectMilestone(milestoneId: String, completed: Boolean, onFailure: () -> Unit) =
+        changeProject(onFailure) { projectRepository.toggleProjectMilestone(milestoneId, completed) }
 
-    fun deleteProjectMilestone(milestoneId: String) {
-        viewModelScope.launch { projectRepository.deleteProjectMilestone(milestoneId) }
-    }
+    suspend fun setMilestonePlannedDate(milestoneId: String, date: String?) =
+        projectRepository.setMilestonePlannedDate(milestoneId, date)
+
+    fun deleteProjectMilestone(milestoneId: String, onFailure: () -> Unit) =
+        changeProject(onFailure) { projectRepository.deleteProjectMilestone(milestoneId) }
 
     fun saveProjectAttachment(attachment: ProjectAttachment) {
         viewModelScope.launch { projectRepository.saveProjectAttachment(attachment) }

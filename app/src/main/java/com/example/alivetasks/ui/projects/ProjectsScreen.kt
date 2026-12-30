@@ -163,7 +163,7 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
         contextContent = {
             Caption(status.uppercase())
             if (canEdit) {
-                HomePriorityDropdown(priority) { vm.updateProject(project.copy(priority = it)) }
+                HomePriorityDropdown(priority) { vm.setProjectPriority(project.id, it) { notify("Couldn’t update priority.") } }
             } else if (priority.isNotBlank()) PriorityText(priority)
         },
         dateContent = if (canEdit) ({
@@ -191,16 +191,16 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
                 TaskViewMenuOption(if (archived) "Restore project" else "Archive project",
                     icon = if (archived) ModernIcons.Restore else ModernIcons.Archive) {
                     dismiss()
-                    vm.updateProject(project.copy(archivedAt = if (archived) null else System.currentTimeMillis()))
+                    vm.setProjectArchived(project.id, !archived) { notify("Couldn’t update the project.") }
                 }
             }
         }, reminderMode = project.titleReminderMode()) {
         ProjectProgress(entry.completedTasks, entry.totalTasks, milestones.count { it.completedAt != null }, milestones.size)
         milestones.firstOrNull { it.completedAt == null }?.let { next ->
             CollectionChecklistItem(next.title, checked = false, enabled = canEdit) {
-                vm.toggleProjectMilestone(next.id, completed = true)
+                vm.toggleProjectMilestone(next.id, completed = true) { notify("Couldn’t update the milestone.") }
             }
         }
     }
-    if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project)
+    if (editing) ProjectCaptureSheet(vm, tasks, dismiss = { editing = false }, original = project, existingMilestones = milestones)
 }

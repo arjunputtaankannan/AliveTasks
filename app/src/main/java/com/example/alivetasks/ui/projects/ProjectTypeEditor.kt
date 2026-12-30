@@ -161,7 +161,7 @@ internal fun ProjectTypeEditor(type: ProjectType?, usedNames: List<String>, onBa
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FActionButton("Add milestone", Modifier.weight(1f), primary = false, icon = ModernIcons.MilestoneFlag) {
+            FActionButton("Add milestone", Modifier.weight(1f), primary = false, icon = ModernIcons.MilestonePin) {
                 focus.clearFocus()
                 editingMilestone = milestones.size
             }
@@ -184,7 +184,7 @@ internal fun ProjectTypeEditor(type: ProjectType?, usedNames: List<String>, onBa
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Milestone name") }, shape = fieldShape)
             },
-            dismissButton = { HapticTextButton(onClick = { editingMilestone = null }) { Text("Cancel") } },
+            dismissButton = { HapticTextButton(onClick = { editingMilestone = null }) { Text("Cancel", color = Ink) } },
             confirmButton = {
                 DialogConfirmButton(if (original == null) "Add" else "Done", enabled = title.isNotBlank()) {
                     milestones = ArrayList(milestones).apply {

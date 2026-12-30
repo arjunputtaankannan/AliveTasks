@@ -1488,7 +1488,7 @@ internal fun AppHost(
                 hint = task.taskName,
                 title = "Assign project",
                 emptyMessage = "No projects yet.",
-                addAction = "Create a project" to {
+                addAction = if (task.projectId != null) null else "Create a project" to {
                     assignProjectTaskId = null
                     visit("Create task project/${task.id}")
                 }
