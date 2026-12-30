@@ -93,14 +93,15 @@ internal fun NoteVaultGate(
     var busy by remember { mutableStateOf(false) }
     val opened = note.isEncrypted && access.unlockedId == note.id
     var decryptionAttempt by remember(note.id) { mutableIntStateOf(0) }
-    val plain by produceState<String?>(null, opened, note.id, note.content, decryptionAttempt) {
-        value = null
-        if (opened) {
-            error = null
-            value = withContext(Dispatchers.IO) {
-                runCatching { VaultCryptoManager.decryptNoteContent(note.content) }.getOrNull()
+    val plain by key(note.id, note.content, opened) {
+        produceState<String?>(null, decryptionAttempt) {
+            if (opened) {
+                error = null
+                value = withContext(Dispatchers.IO) {
+                    runCatching { VaultCryptoManager.decryptNoteContent(note.content) }.getOrNull()
+                }
+                if (value == null) error = "This note could not be decrypted on this device."
             }
-            if (value == null) error = "This note could not be decrypted on this device."
         }
     }
     val visibleBody = if (note.isEncrypted) plain.takeIf { opened } else note.content
@@ -141,11 +142,11 @@ internal fun NoteVaultGate(
                             VaultAction.Open -> Unit
                             VaultAction.Lock -> vm.saveThreadNote(
                                 note.copy(content = VaultCryptoManager.encryptNoteContent(note.content), isEncrypted = true),
-                                isNew = false
+                                isNew = false, original = note
                             )
                             VaultAction.RemoveLock -> vm.saveThreadNote(
                                 note.copy(content = VaultCryptoManager.decryptNoteContent(note.content), isEncrypted = false),
-                                isNew = false
+                                isNew = false, original = note
                             )
                         }
                     }
@@ -451,7 +452,7 @@ internal suspend fun persistNoteBody(vm: MainViewModel, note: Note, text: String
     withContext(Dispatchers.IO) {
         runCatching {
             val stored = if (note.isEncrypted) VaultCryptoManager.encryptNoteContent(text) else text
-            vm.saveThreadNote(note.copy(content = stored), isNew = false)
+            vm.saveThreadNote(note.copy(content = stored), isNew = false, original = note)
         }.isSuccess
     }
 

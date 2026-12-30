@@ -234,10 +234,10 @@ object ReminderManager {
                 scheduleReminder(
                     context = context,
                     taskId = note.id,
-                    taskTitle = note.title,
+                    taskTitle = if (note.isEncrypted) "Locked note" else note.title,
                     priority = "Note",
                     projectName = item.projectName,
-                    description = note.content,
+                    description = note.content.takeUnless { note.isEncrypted },
                     type = "NOTE",
                     reminderMode = note.reminderMode,
                     triggerTimeMillis = reminderTime

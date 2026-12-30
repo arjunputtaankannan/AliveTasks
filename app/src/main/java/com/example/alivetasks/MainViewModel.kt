@@ -904,8 +904,8 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    suspend fun saveThreadNote(note: Note, isNew: Boolean) {
-        if (isNew) noteRepository.upsertNoteDraft(note) else noteRepository.updateNote(note)
+    suspend fun saveThreadNote(note: Note, isNew: Boolean, original: Note? = null) {
+        if (isNew) noteRepository.upsertNoteDraft(note) else noteRepository.updateNote(note, original)
     }
 
     fun upsertNoteDraft(note: Note) {
@@ -917,12 +917,6 @@ class MainViewModel @Inject constructor(
     fun toggleNotePinned(noteId: String, isPinned: Boolean) {
         viewModelScope.launch {
             noteRepository.toggleNotePinned(noteId, isPinned)
-        }
-    }
-
-    fun toggleNoteEncrypted(noteId: String, isEncrypted: Boolean) {
-        viewModelScope.launch {
-            noteRepository.toggleNoteEncrypted(noteId, isEncrypted)
         }
     }
 
