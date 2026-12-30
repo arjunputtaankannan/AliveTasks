@@ -47,8 +47,8 @@ internal fun NoteBlocks(
     var showOriginal by remember(content) { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var linkProblem by remember { mutableStateOf<NoteLinkProblem?>(null) }
-    var replacingImage by remember { mutableStateOf<NoteBodyBlock?>(null) }
-    var imageAccessError by remember { mutableStateOf(false) }
+    var replacingImage by remember(content) { mutableStateOf<NoteBodyBlock?>(null) }
+    var imageAccessError by remember(content) { mutableStateOf(false) }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val block = replacingImage
         replacingImage = null
@@ -56,7 +56,8 @@ internal fun NoteBlocks(
             val granted = runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }.isSuccess
-            if (granted) replaceTarget?.invoke(block, uri.toString()) else imageAccessError = true
+            imageAccessError = !granted
+            if (granted) replaceTarget?.invoke(block, uri.toString())
         }
     }
     fun openLink(target: String, block: NoteBodyBlock? = null) {

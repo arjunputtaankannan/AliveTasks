@@ -43,10 +43,10 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
     val context = LocalContext.current
     val webAddress = noteWebLink(source)
     val uri = remember(source) { source?.let(Uri::parse)?.takeIf { it.scheme == "content" } }
-    val load by produceState<ImageLoad>(ImageLoad.Loading, uri) {
+    val load by key(uri) { produceState<ImageLoad>(ImageLoad.Loading) {
         value = if (uri == null) ImageLoad.Unavailable else withContext(Dispatchers.IO) {
             try {
-                readNoteImage(context, uri)?.let { ImageLoad.Ready(it) } ?: ImageLoad.Unavailable
+                readNoteImage(context, uri, 1024)?.let { ImageLoad.Ready(it) } ?: ImageLoad.Unavailable
             } catch (_: SecurityException) {
                 ImageLoad.PermissionDenied
             } catch (_: java.io.IOException) {
@@ -55,7 +55,7 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
                 ImageLoad.Unavailable
             }
         }
-    }
+    } }
     var showViewer by remember(source) { mutableStateOf(false) }
     var showMissing by remember(source) { mutableStateOf(false) }
     val loaded = (load as? ImageLoad.Ready)?.image
@@ -94,7 +94,15 @@ internal fun NoteAttachment(label: String, source: String?, onReplace: (() -> Un
             }
         }
     }
-    if (showViewer && loaded != null) NoteImageViewer(label, loaded) { showViewer = false }
+    if (showViewer && loaded != null && uri != null) {
+        val full by produceState(loaded, uri) {
+            val larger = withContext(Dispatchers.IO) {
+                runCatching { readNoteImage(context, uri, 2000) }.getOrNull()
+            }
+            if (larger != null) value = larger
+        }
+        NoteImageViewer(label, full) { showViewer = false }
+    }
     if (showMissing) ThreadAlertDialog(
         onDismissRequest = { showMissing = false }, containerColor = Paper, title = { Text("Image unavailable") },
         text = {
@@ -119,12 +127,13 @@ private sealed interface ImageLoad {
     data class Ready(val image: ImageBitmap) : ImageLoad
 }
 
-private fun readNoteImage(context: Context, uri: Uri): ImageBitmap? {
+private fun readNoteImage(context: Context, uri: Uri, maxEdge: Int): ImageBitmap? {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2000) sample *= 2
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxEdge) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }
     return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
 }
