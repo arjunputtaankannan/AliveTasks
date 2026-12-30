@@ -32,9 +32,4 @@ internal class HabitFeedStateHolder(private val repository: HabitRepository, pri
         }
     }
 
-    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) {
-        scope.launch {
-            repository.updateHabitCompletionStatus(habitId, isDone)
-        }
-    }
 }

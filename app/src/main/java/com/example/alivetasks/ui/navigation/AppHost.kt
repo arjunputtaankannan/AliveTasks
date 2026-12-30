@@ -399,12 +399,8 @@ internal fun AppHost(
     val dayState = rememberLazyListState()
     val toggle: (Habit) -> Unit = { habit ->
         if (selectedDay <= today) {
-            val checked = selectedDay.toString() in plan.history(habit)
             if (selectedDay < today) habitAwaitingHistoryConfirmation = habit
-            else {
-                plan.record(habit, !checked)
-                mainViewModel.updateHabitCompletionStatus(habit.id, !checked)
-            }
+            else mainViewModel.updateHabit(plan.reviseHistory(habit, selectedDay))
         }
     }
     val feedbackHost = remember { SnackbarHostState() }

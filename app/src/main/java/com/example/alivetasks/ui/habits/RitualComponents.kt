@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.domain.habit.currentHabitStreak
 import com.example.alivetasks.ui.theme.DarkSurfaceVariant
 import com.example.alivetasks.ui.theme.LightSurfaceVariant
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
@@ -174,10 +175,7 @@ internal fun RitualCards(habits: List<Habit>, today: LocalDate, plan: DayPlan, h
                     val monday = today.minusDays(today.dayOfWeek.value - 1L)
                     val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
                     RitualWeekDots(week)
-                    val latestCheck = if (checked) today else today.minusDays(1)
-                    val streak = generateSequence(latestCheck) { it.minusDays(1) }
-                        .takeWhile { it.toString() in dates }.count()
-                    RitualStreak(streak)
+                    RitualStreak(currentHabitStreak(dates, today))
                 }
             }
         } }
@@ -211,9 +209,7 @@ internal fun RitualList(
                 val dates = plan.history(habit)
                 val checked = day.toString() in dates
                 val week = (0L..6L).map { monday.plusDays(it).toString() in dates }
-                val latestCheck = if (checked) day else day.minusDays(1)
-                val streak = generateSequence(latestCheck) { it.minusDays(1) }
-                    .takeWhile { it.toString() in dates }.count()
+                val streak = currentHabitStreak(dates, day)
                 val tutorial = if (index == 0) Modifier.tutorialAnchor(TutorialControl.RitualItem) { selectedId = habit.id }
                     else Modifier
                 Row(
@@ -428,7 +424,7 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
         RitualDetailCard(verticalPadding = 12.dp, itemSpacing = 8.dp) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 RitualSummaryMetric("Current streak") {
-                    RitualStreak(habit.streak, showZero = true, prominent = true)
+                    RitualStreak(currentHabitStreak(dates, today), showZero = true, prominent = true)
                 }
                 RitualSummaryMetric("Best streak") {
                     RitualStreak(maxOf(habit.maximumStreak, habit.streak), showZero = true, prominent = true)
@@ -448,7 +444,7 @@ internal fun RitualDetailPage(habit: Habit, day: LocalDate, plan: DayPlan, updat
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 Text("Last check-in", color = Muted,
                     fontFamily = PrimaryFontFamily, fontSize = 14.sp)
-                Text(dates.maxOrNull()?.let { LocalDate.parse(it).format(format) } ?: "None yet",
+                Text(dates.maxOrNull()?.let { runCatching { LocalDate.parse(it).format(format) }.getOrNull() } ?: "None yet",
                     color = Ink, fontFamily = PrimaryFontFamily, fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold)
             }

@@ -970,8 +970,6 @@ class MainViewModel @Inject constructor(
 
     fun deleteHabit(habit: Habit) = habitFeed.deleteHabit(habit)
 
-    fun updateHabitCompletionStatus(habitId: String, isDone: Boolean) = habitFeed.updateHabitCompletionStatus(habitId, isDone)
-
     // --- Filter & Group Options ---
     fun setFilterDateRange(startDateMillis: Long?, endDateMillis: Long?) {
         _filterStartDate.value = startDateMillis

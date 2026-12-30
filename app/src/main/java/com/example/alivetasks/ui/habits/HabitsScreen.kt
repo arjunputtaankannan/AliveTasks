@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.*
+import com.example.alivetasks.domain.habit.currentHabitStreak
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -146,7 +147,7 @@ internal fun RitualWeekCard(
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HabitGlyph(habit.name, habit.emoji, Accent, size = 21.dp)
             Text(habit.name, Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 16.sp)
-            RitualStreak(habit.streak, prominent = true)
+            RitualStreak(currentHabitStreak(dates, today), prominent = true)
             ListLinkArrow(Muted, contentDescription = "Open monthly history")
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -178,7 +179,7 @@ private fun RitualActivityHeatmap(habits: List<Habit>, today: LocalDate, plan: D
     habits.forEach { habit ->
         plan.history(habit).forEach { date -> counts[date] = (counts[date] ?: 0) + 1 }
     }
-    val firstCheckIn = counts.keys.minOrNull()?.let { LocalDate.parse(it) } ?: today
+    val firstCheckIn = counts.keys.minOrNull()?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
     val checkedColor = focusEnergyColor("Light")
     val shape = RoundedCornerShape(4.dp)
     val dateFormat = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy") }

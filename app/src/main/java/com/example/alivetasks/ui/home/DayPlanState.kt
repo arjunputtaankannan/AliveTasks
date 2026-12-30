@@ -16,6 +16,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.*
 import java.time.LocalDate
 import com.example.alivetasks.data.model.Habit
+import com.example.alivetasks.domain.habit.habitHistory
 import com.example.alivetasks.data.model.Task
 import org.json.JSONArray
 
@@ -76,14 +77,14 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
         edit.apply()
     }
 
-    private val recentHistory = mutableStateMapOf<String, Set<String>>()
+    private var historyVersion by mutableIntStateOf(0)
     fun history(habit: Habit): Set<String> {
-        val previous = recentHistory[habit.id] ?: prefs.getStringSet("ritual/${habit.id}", emptySet()).orEmpty()
-        val last = habit.lastCompletionDate.parseLocalDateOrNull()
-        return if (last == null) previous else previous + (0 until habit.streak).map { last.minusDays(it.toLong()).toString() }
+        historyVersion
+        val saved = prefs.getStringSet("ritual/${habit.id}", emptySet()).orEmpty()
+        return habitHistory(habit, saved)
     }
     fun reviseHistory(habit: Habit, target: LocalDate): Habit {
-        require(target <= LocalDate.now())
+        if (target > LocalDate.now() || habit.archivedAt != null) return habit
         val dates = history(habit).toMutableSet()
         if (!dates.remove(target.toString())) dates.add(target.toString())
         val ordered = dates.mapNotNull { it.parseLocalDateOrNull() }.sorted()
@@ -93,18 +94,12 @@ internal class DayPlan(private val prefs: SharedPreferences, private val day: Lo
             run = if (ordered.getOrNull(index - 1) == date.minusDays(1)) run + 1 else 1
             best = maxOf(best, run)
         }
-        recentHistory[habit.id] = dates.toSet()
         prefs.edit().putStringSet("ritual/${habit.id}", dates).apply()
+        historyVersion++
         return habit.copy(lastCompletionDate = ordered.lastOrNull()?.toString(), streak = run,
             maximumStreak = maxOf(habit.maximumStreak, best))
     }
 
-    fun record(habit: Habit, checked: Boolean) {
-        val dates = history(habit).toMutableSet()
-        if (checked) dates.add(day.toString()) else dates.remove(day.toString())
-        recentHistory[habit.id] = dates.toSet()
-        prefs.edit().putStringSet("ritual/${habit.id}", dates).apply()
-    }
 }
 
 internal data class FocusSession(val endedAt: Long, val elapsedMillis: Long)
