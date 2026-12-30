@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface NoteDao {
+    @Query("SELECT * FROM notes ORDER BY isPinned DESC, lastEditedTime DESC")
+    suspend fun getNotesForBackup(): List<Note>
+
     @Query("""
         UPDATE notes
         SET typeName = :name, colorHex = :colorHex,

@@ -23,6 +23,9 @@ internal suspend fun TaskDao.normalizeIncomingPriority(task: Task): Task {
 
 @Dao
 interface TaskDao {
+    @Query("SELECT * FROM tasks ORDER BY createdTime DESC")
+    suspend fun getTasksForBackup(): List<Task>
+
     @Upsert
     suspend fun upsertBackupTask(task: Task)
 

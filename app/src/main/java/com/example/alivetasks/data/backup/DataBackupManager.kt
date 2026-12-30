@@ -16,6 +16,9 @@ import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.dao.normalizeIncomingPriority
 import com.example.alivetasks.data.crypto.VaultCryptoManager
+import com.example.alivetasks.domain.habit.currentHabitStreak
+import com.example.alivetasks.domain.habit.habitHistory
+import com.example.alivetasks.widget.WidgetDataNotifier
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +30,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -49,8 +53,9 @@ class DataBackupManager @Inject constructor(
 
     private suspend fun backupJson(portable: Boolean): String = appDatabase.withTransaction {
         val projects = appDatabase.projectDao().getAllProjectsDirect()
-        val tasks = appDatabase.taskDao().getAllTasksWithRelatedNamesDirect().map { it.task }
-        val notes = appDatabase.noteDao().getAllNotesWithRelatedNamesDirect().map { it.note }
+        // Archived rows retain their relationships, including active notes linked to archived tasks.
+        val tasks = appDatabase.taskDao().getTasksForBackup()
+        val notes = appDatabase.noteDao().getNotesForBackup()
         val habits = appDatabase.habitDao().getAllHabitsDirect()
         val root = JSONObject().apply {
             put("version", 1)
@@ -361,10 +366,19 @@ class DataBackupManager @Inject constructor(
                 appDatabase.projectDao().upsertBackupProjects(projects)
                 val taskDao = appDatabase.taskDao()
                 tasks.forEach { taskDao.upsertBackupTask(if (portable) it else taskDao.normalizeIncomingPriority(it)) }
-                notes.forEach { appDatabase.noteDao().insertNote(it) }
+                // Older files omitted archived tasks. Keep links to local rows and detach only
+                // missing primary keys so a single orphan cannot roll back the whole restore.
+                val taskIds = tasks.mapTo(mutableSetOf()) { it.id }
+                val externalIds = notes.mapNotNull { it.taskId }.distinct().filterNot { it in taskIds }
+                externalIds.chunked(500).forEach { taskIds.addAll(taskDao.getExistingIds(it)) }
+                notes.forEach { appDatabase.noteDao().insertNote(it.withRestorableTaskLink(taskIds)) }
                 habits.forEach { appDatabase.habitDao().insertHabit(it) }
                 milestones.forEach { appDatabase.projectMilestoneDao().insert(it) }
                 attachments.forEach { appDatabase.projectAttachmentDao().insert(it) }
+            }
+            WidgetDataNotifier(context).apply {
+                refreshTasks()
+                refreshNotes()
             }
             if (habitCheckIns.isNotEmpty()) {
                 val edit = context.getSharedPreferences("day_thread", Context.MODE_PRIVATE).edit()
@@ -395,7 +409,8 @@ class DataBackupManager @Inject constructor(
                     val trigger = note.reminderTimeMillis
                     if (note.deletedAt == null && trigger != null && trigger > System.currentTimeMillis()) {
                         ReminderManager.scheduleReminder(
-                            context, note.id, note.title, "Note", projectName = projectNames[note.projectId],
+                            context, note.id, if (note.isEncrypted) "Locked note" else note.title,
+                            "Note", projectName = projectNames[note.projectId],
                             description = note.content.takeUnless { note.isEncrypted }, type = "NOTE",
                             reminderMode = note.reminderMode, triggerTimeMillis = trigger
                         )
@@ -472,7 +487,7 @@ class DataBackupManager @Inject constructor(
                 val proj = if (n.projectName != null) " (Project: ${n.projectName})" else ""
                 val title = if (n.note.title.isBlank()) "Untitled Note" else n.note.title
                 sb.appendLine("$pin$title$proj")
-                sb.appendLine(n.note.content)
+                sb.appendLine(if (n.note.isEncrypted) "[Locked note]" else n.note.content)
                 sb.appendLine("-----------------------------------------")
             }
         }
@@ -483,8 +498,12 @@ class DataBackupManager @Inject constructor(
         if (habits.isEmpty()) {
             sb.appendLine("No rituals.")
         } else {
+            val prefs = context.getSharedPreferences("day_thread", Context.MODE_PRIVATE)
+            val today = LocalDate.now()
             habits.forEach { h ->
-                sb.appendLine("• ${h.name} — Current Streak: ${h.streak} days (All-Time Best: ${h.maximumStreak})")
+                val dates = prefs.getStringSet("ritual/${h.id}", emptySet()).orEmpty()
+                val streak = currentHabitStreak(habitHistory(h, dates), today)
+                sb.appendLine("• ${h.name} — Current Streak: $streak days (All-Time Best: ${h.maximumStreak})")
             }
         }
 
@@ -629,3 +648,6 @@ class DataBackupManager @Inject constructor(
         })
     }
 }
+
+internal fun Note.withRestorableTaskLink(taskIds: Set<String>): Note =
+    if (taskId == null || taskId in taskIds) this else copy(taskId = null)
