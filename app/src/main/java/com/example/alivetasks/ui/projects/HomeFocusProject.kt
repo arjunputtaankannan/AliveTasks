@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.model.Project
 import com.example.alivetasks.data.model.ProjectWithStats
@@ -77,12 +76,15 @@ internal fun HomeFocusProjectMenuOption(project: Project, dismiss: () -> Unit) {
 @Composable
 internal fun HomeFocusProjectCard(entry: ProjectWithStats, vm: MainViewModel, open: () -> Unit) {
     val project = entry.project
-    val allMilestones by vm.projectMilestones.collectAsStateWithLifecycle()
-    val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id } }
-    val next = milestones.filter { it.completedAt == null }.minByOrNull { it.position }
-    val showTasks = entry.totalTasks > 0
-    val total = if (showTasks) entry.totalTasks else milestones.size
-    val done = if (showTasks) entry.completedTasks else milestones.count { it.completedAt != null }
+    val milestones = entry.milestones
+    val next = milestones.filter { it.completedAt == null }.minWithOrNull(milestoneOrder)
+    val total = entry.totalTasks + milestones.size
+    val done = entry.completedTasks + milestones.count { it.completedAt != null }
+    val unit = when {
+        milestones.isEmpty() -> "tasks"
+        entry.totalTasks == 0 -> "milestones"
+        else -> "tasks and milestones"
+    }
     val radius = HomeControlRadius
     Column(
         Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -94,7 +96,7 @@ internal fun HomeFocusProjectCard(entry: ProjectWithStats, vm: MainViewModel, op
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Caption("FOCUS PROJECT")
-            if (total > 0) Caption("$done/$total ${if (showTasks) "tasks" else "milestones"}")
+            if (total > 0) Caption("$done/$total $unit")
         }
         Row(
             Modifier.fillMaxWidth(),

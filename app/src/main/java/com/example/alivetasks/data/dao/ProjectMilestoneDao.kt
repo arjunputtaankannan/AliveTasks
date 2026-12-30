@@ -25,7 +25,7 @@ interface ProjectMilestoneDao {
     @Query("SELECT * FROM project_milestones ORDER BY projectId, position, plannedAt, title")
     fun observeAll(): Flow<List<ProjectMilestone>>
 
-    @Query("SELECT * FROM project_milestones WHERE projectId = :projectId ORDER BY position, plannedAt, title")
+    @Query("SELECT * FROM project_milestones WHERE projectId = :projectId ORDER BY position, plannedAt, title, id")
     suspend fun getForProject(projectId: String): List<ProjectMilestone>
 
     @Query("SELECT * FROM project_milestones WHERE id = :milestoneId LIMIT 1")

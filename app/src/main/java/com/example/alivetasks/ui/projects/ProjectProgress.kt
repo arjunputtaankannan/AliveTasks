@@ -17,6 +17,9 @@ import com.example.alivetasks.ui.common.Caption
 import com.example.alivetasks.ui.common.CompletionProgressRing
 import com.example.alivetasks.ui.common.Ink
 import com.example.alivetasks.ui.common.Meter
+import com.example.alivetasks.data.model.ProjectMilestone
+
+internal val milestoneOrder = compareBy<ProjectMilestone>({ it.position }, { it.plannedAt }, { it.title }, { it.id })
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)

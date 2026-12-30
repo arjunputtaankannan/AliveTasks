@@ -5,6 +5,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import com.example.alivetasks.data.model.Project
@@ -63,6 +64,7 @@ interface ProjectDao {
         WHERE p.archivedAt IS NULL AND p.deletedAt IS NULL
         ORDER BY p.createdTime DESC
     """)
+    @Transaction
     fun getAllProjectsWithStats(): Flow<List<ProjectWithStats>>
 
     @Query("""
@@ -77,6 +79,7 @@ interface ProjectDao {
         WHERE p.archivedAt IS NOT NULL AND p.deletedAt IS NULL
         ORDER BY p.archivedAt DESC
     """)
+    @Transaction
     fun getArchivedProjectsWithStats(): Flow<List<ProjectWithStats>>
 
     @Query("SELECT * FROM projects WHERE id = :projectId LIMIT 1")

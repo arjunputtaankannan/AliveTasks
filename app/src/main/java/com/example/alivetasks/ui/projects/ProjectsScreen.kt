@@ -3,7 +3,6 @@ import com.example.alivetasks.reminder.titleReminderMode
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.MainViewModel
 import androidx.compose.runtime.*
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 
 import androidx.compose.foundation.layout.Row
@@ -37,7 +36,9 @@ internal fun LazyListScope.ProjectsScreen(
     val visit = state.visit
     val collapseTaskGroupsByDefault = state.collapseTaskGroupsByDefault
     val selectedPriority = filters.taskPriority?.let(::taskPriorityText)
-    val matches = projects.filter { entry ->
+    // Active and archived queries can briefly overlap during an archive or restore.
+    val entries = projects.distinctBy { it.project.id }
+    val matches = entries.filter { entry ->
         (filters.selection == "All" || entry.collectionStatus() == filters.selection) &&
             filters.matchesDate(entry.project.startDate ?: entry.project.endDate, entry.project.endDate) &&
             (selectedPriority == null || taskPriorityText(entry.project.priority.orEmpty()) == selectedPriority)
@@ -52,10 +53,10 @@ internal fun LazyListScope.ProjectsScreen(
     }
     collectionPageControls(state, matches.size, filterLabels,
         heading = {
-            CollectionOverview("Projects", projects.count { it.project.archivedAt == null }, listOf(
-                "ACTIVE" to projects.count { it.collectionStatus() == "Active" },
-                "DONE" to projects.count { it.collectionStatus() == "Done" },
-                "ARCHIVED" to projects.count { it.collectionStatus() == "Archived" }
+            CollectionOverview("Projects", entries.count { it.project.archivedAt == null }, listOf(
+                "ACTIVE" to entries.count { it.collectionStatus() == "Active" },
+                "DONE" to entries.count { it.collectionStatus() == "Done" },
+                "ARCHIVED" to entries.count { it.collectionStatus() == "Archived" }
             ))
         },
         available = { matches.mapTo(mutableSetOf()) { it.project.id } },
@@ -124,9 +125,11 @@ internal fun LazyListScope.ProjectsScreen(
     }
 }
 
-private fun ProjectWithStats.collectionStatus() = when {
+internal fun ProjectWithStats.collectionStatus() = when {
     project.archivedAt != null -> "Archived"
-    project.status.equals("DONE", true) || (totalTasks > 0 && completedTasks == totalTasks) -> "Done"
+    project.status.equals("DONE", true) -> "Done"
+    (totalTasks > 0 || milestones.isNotEmpty()) && completedTasks == totalTasks &&
+        milestones.all { it.completedAt != null } -> "Done"
     else -> "Active"
 }
 
@@ -134,10 +137,10 @@ private fun ProjectWithStats.collectionStatus() = when {
 private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionSelection,
     tasks: List<TaskWithRelatedNames>, vm: MainViewModel, visit: (String) -> Unit) {
     val project = entry.project
+    val notify = LocalThreadFeedback.current
     val archived = project.archivedAt != null
     var editing by remember(project.id) { mutableStateOf(false) }
-    val allMilestones by vm.projectMilestones.collectAsStateWithLifecycle()
-    val milestones = remember(allMilestones, project.id) { allMilestones.filter { it.projectId == project.id }.sortedBy { it.position } }
+    val milestones = remember(entry.milestones) { entry.milestones.sortedWith(milestoneOrder) }
     val priority = project.priority.orEmpty()
     val canEdit = !archived && !selection.active
     val isFocusProject = !archived && LocalHomeFocusProject.current?.id == project.id

@@ -2,6 +2,7 @@ package com.example.alivetasks.data.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
+import androidx.room.Relation
 
 data class TaskWithRelatedNames(
     @Embedded
@@ -41,5 +42,8 @@ data class ProjectWithStats(
     val completedTasks: Int = 0,
 
     @ColumnInfo(name = "totalNotes")
-    val totalNotes: Int = 0
+    val totalNotes: Int = 0,
+
+    @Relation(parentColumn = "id", entityColumn = "projectId")
+    val milestones: List<ProjectMilestone> = emptyList()
 )
