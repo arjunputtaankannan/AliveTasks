@@ -128,7 +128,10 @@ internal fun ProjectDetailScreen(
                 project.description?.takeIf(String::isNotBlank)?.let {
                     Text(it, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 15.sp, lineHeight = 22.sp)
                 }
-                ProjectProgress(entry.completedTasks, entry.totalTasks, steps.count { it.completedAt != null }, steps.size)
+                ProjectProgress(
+                    entry.completedTasks, entry.totalTasks, steps.count { it.completedAt != null }, steps.size,
+                    showRings = true
+                )
                 Column {
                     ProjectScheduleButton(project, vm, enabled = !archived) { open ->
                         DetailProperty("Schedule", listOfNotNull(project.startDate, project.endDate).distinct()
@@ -151,6 +154,7 @@ internal fun ProjectDetailScreen(
             }
         }
         if (steps.isNotEmpty()) item {
+            Spacer(Modifier.height(12.dp))
             ProjectMilestoneTrail(steps, enabled = !archived) { step ->
                 vm.toggleProjectMilestone(step.id, step.completedAt == null)
             }

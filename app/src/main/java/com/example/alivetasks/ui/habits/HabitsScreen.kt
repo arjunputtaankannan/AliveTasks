@@ -3,24 +3,14 @@ import com.example.alivetasks.ui.home.*
 import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.ui.library.CollectionOverview
 import androidx.compose.foundation.lazy.*
@@ -91,9 +81,9 @@ internal fun LazyListScope.habitHistoryItems(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        RitualProgressRing("Today", todayCount, visible.size)
-                        RitualProgressRing("This week", currentWeekCount, 7 * visible.size)
-                        RitualProgressRing("This month", currentMonthCount, today.lengthOfMonth() * visible.size)
+                        CompletionProgressRing("Today", todayCount, visible.size)
+                        CompletionProgressRing("This week", currentWeekCount, 7 * visible.size)
+                        CompletionProgressRing("This month", currentMonthCount, today.lengthOfMonth() * visible.size)
                     }
                 } else {
                     BodyCaption(if (daysWithActivity == 1) "1 day with activity" else "$daysWithActivity days with activity")
@@ -140,44 +130,6 @@ internal fun LazyListScope.habitHistoryItems(
 
     if (!archivedView) {
         item(key = "ritual-activity-heatmap") { RitualActivityHeatmap(visible, today, plan) }
-    }
-}
-
-@Composable
-private fun RitualProgressRing(label: String, count: Int, total: Int) {
-    val fraction = (count.toFloat() / total).coerceIn(0f, 1f)
-    val progress by animateFloatAsState(fraction, label = "Ritual progress")
-    val fill = ritualTrendFill(fraction)
-    val track = Ink.copy(alpha = .14f)
-    Row(
-        Modifier.semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            BodyCaption(label)
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.SemiBold)) { append(count.toString()) }
-                    withStyle(SpanStyle(color = Muted, fontSize = 11.sp)) { append("/$total") }
-                },
-                fontFamily = SecondaryFontFamily,
-                fontSize = 15.sp,
-                lineHeight = 17.sp
-            )
-        }
-        Canvas(Modifier.size(34.dp)) {
-            val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
-            val inset = stroke.width / 2
-            val topLeft = Offset(inset, inset)
-            val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
-            if (progress < 1f) {
-                drawArc(track, -90f + 360f * progress, 360f * (1f - progress), false, topLeft, arcSize, style = stroke)
-            }
-            if (progress > 0f) {
-                drawArc(fill, -90f, 360f * progress, false, topLeft, arcSize, style = stroke)
-            }
-        }
     }
 }
 

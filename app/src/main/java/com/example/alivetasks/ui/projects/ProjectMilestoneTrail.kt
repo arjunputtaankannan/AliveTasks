@@ -6,21 +6,21 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.icons.ModernIcons
-import com.example.alivetasks.ui.theme.onAppColor
 
 @Composable
 internal fun ProjectMilestoneTrail(
@@ -50,30 +50,33 @@ internal fun ProjectMilestoneTrail(
                         done -> completedColor
                         else -> connector
                     }
-                    Column(Modifier.width(stepWidth), horizontalAlignment = Alignment.CenterHorizontally) {
+                    val action = if (done) "Reopen ${milestone.title}" else "Complete ${milestone.title}"
+                    Column(
+                        Modifier.width(stepWidth)
+                            .clip(RoundedCornerShape(HomeControlRadius))
+                            .appHapticClickable(enabled = enabled, role = Role.Button, onClickLabel = action) {
+                                toggle(milestone)
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Spacer(Modifier.weight(1f).height(2.dp).background(incoming))
-                                Spacer(Modifier.width(30.dp))
+                                Spacer(Modifier.width(32.dp))
                                 Spacer(Modifier.weight(1f).height(2.dp).background(outgoing))
                             }
-                            HapticIconButton(enabled = enabled, onClick = { toggle(milestone) }) {
-                                val action = when {
-                                    done -> "Reopen ${milestone.title}"
-                                    upcoming -> "Complete next milestone, ${milestone.title}"
-                                    else -> "Complete ${milestone.title}"
-                                }
+                            if (done) {
+                                TaskCheckboxMark(checked = true, size = 32.dp)
+                            } else {
                                 Box(
                                     Modifier.size(32.dp)
-                                        .background(if (done) completedColor else Color.Transparent, CircleShape)
-                                        .border(2.dp, if (done || upcoming) completedColor else connector, CircleShape)
-                                        .semantics { contentDescription = action },
+                                        .border(2.dp, if (upcoming) completedColor else connector, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    when {
-                                        done -> CompletionTick(onAppColor(completedColor), Modifier.size(16.dp))
-                                        upcoming -> Icon(ModernIcons.MilestoneFlag, null, Modifier.size(15.dp), tint = Accent)
-                                        else -> Box(Modifier.size(width = 8.dp, height = 2.dp).background(Muted, CircleShape))
+                                    if (upcoming) {
+                                        Icon(ModernIcons.PauseFilled, null, Modifier.size(20.dp), tint = completedColor)
+                                    } else {
+                                        Box(Modifier.size(width = 8.dp, height = 2.dp).background(Muted, CircleShape))
                                     }
                                 }
                             }

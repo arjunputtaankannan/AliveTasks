@@ -1,0 +1,66 @@
+package com.example.alivetasks.ui.common
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun completionProgressFill(fraction: Float): Color =
+    if (fraction >= 1f) focusEnergyColor("Deep")
+    else focusEnergyColor("Light").copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
+
+@Composable
+internal fun CompletionProgressRing(label: String, count: Int, total: Int) {
+    val fraction = (count.toFloat() / total).coerceIn(0f, 1f)
+    val progress by animateFloatAsState(fraction, label = "Ritual progress")
+    val fill = completionProgressFill(fraction)
+    val track = Ink.copy(alpha = .14f)
+    Row(
+        Modifier.semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BodyCaption(label)
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.SemiBold)) { append(count.toString()) }
+                    withStyle(SpanStyle(color = Muted, fontSize = 11.sp)) { append("/$total") }
+                },
+                fontFamily = SecondaryFontFamily,
+                fontSize = 15.sp,
+                lineHeight = 17.sp
+            )
+        }
+        Canvas(Modifier.size(34.dp)) {
+            val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            val inset = stroke.width / 2
+            val topLeft = Offset(inset, inset)
+            val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
+            if (progress < 1f) {
+                drawArc(track, -90f + 360f * progress, 360f * (1f - progress), false, topLeft, arcSize, style = stroke)
+            }
+            if (progress > 0f) {
+                drawArc(fill, -90f, 360f * progress, false, topLeft, arcSize, style = stroke)
+            }
+        }
+    }
+}
+

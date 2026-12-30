@@ -12,7 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -22,11 +21,6 @@ import com.example.alivetasks.ui.common.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-
-@Composable
-internal fun ritualTrendFill(fraction: Float): Color =
-    if (fraction >= 1f) focusEnergyColor("Deep")
-    else focusEnergyColor("Light").copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
 
 private enum class TrendPeriod(val label: String, val samples: Int, val rangeLabel: String) {
     Weekly("Weekly", 8, "Last 8 weeks"),
@@ -118,7 +112,7 @@ private fun RitualTrendChart(dates: Set<String>, today: LocalDate, period: Trend
                 val start = starts[index]
                 val totalDays = period.daysIn(start)
                 val fraction = (count.toFloat() / totalDays).coerceIn(0f, 1f)
-                val fill = ritualTrendFill(fraction)
+                val fill = completionProgressFill(fraction)
                 Box(Modifier.weight(1f).fillMaxHeight().clip(barShape)
                     .selectable(selected = active, enabled = enabled, role = Role.Button) {
                         feedback()

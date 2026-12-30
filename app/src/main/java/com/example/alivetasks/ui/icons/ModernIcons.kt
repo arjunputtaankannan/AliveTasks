@@ -136,8 +136,8 @@ object ModernIcons {
     val OpenStatusFilled by lazy { controlIcon("OpenStatusFilled", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3",
         "M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7") }
     val DoneStatus by lazy { controlIcon("DoneStatus", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M8 12 L11 15 L16 9") }
-    val DoneStatusFilled by lazy { controlIcon("DoneStatusFilled", silhouette =
-        "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M7 12 L11 16 L17 9 L15.5 7.5 L11 13 L8.5 10.5 Z") }
+    val PauseFilled by lazy { controlIcon("PauseFilled", silhouette =
+        "M8 5 Q6 5 6 7 V17 Q6 19 8 19 Q10 19 10 17 V7 Q10 5 8 5 Z M16 5 Q14 5 14 7 V17 Q14 19 16 19 Q18 19 18 17 V7 Q18 5 16 5 Z") }
     val ActiveStatus by lazy { controlIcon("ActiveStatus", "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M10 8 L16 12 L10 16 Z") }
     val ActiveStatusFilled by lazy { controlIcon("ActiveStatusFilled", silhouette =
         "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 Z M9 7 V17 L17 12 Z") }

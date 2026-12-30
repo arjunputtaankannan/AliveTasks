@@ -2,6 +2,8 @@ package com.example.alivetasks.ui.projects
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,18 +14,32 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.common.BodyCaption
 import com.example.alivetasks.ui.common.Caption
+import com.example.alivetasks.ui.common.CompletionProgressRing
 import com.example.alivetasks.ui.common.Ink
 import com.example.alivetasks.ui.common.Meter
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun ProjectProgress(
     completedTasks: Int,
     totalTasks: Int,
     completedMilestones: Int,
-    totalMilestones: Int
+    totalMilestones: Int,
+    showRings: Boolean = false
 ) {
     if (totalTasks <= 0 && totalMilestones <= 0) {
         BodyCaption("Add tasks or milestones to track progress.")
+        return
+    }
+    if (showRings) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (totalTasks > 0) CompletionProgressRing("Tasks", completedTasks, totalTasks)
+            if (totalMilestones > 0) CompletionProgressRing("Milestones", completedMilestones, totalMilestones)
+        }
         return
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

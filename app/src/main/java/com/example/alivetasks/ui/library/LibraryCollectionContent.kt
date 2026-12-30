@@ -117,13 +117,13 @@ internal fun LibraryCollectionKind.viewTabs(): List<FloatingViewTab> = when (thi
         FloatingViewTab("Due", "Due", ModernIcons.Clock, ModernIcons.ClockFilled),
         FloatingViewTab("Inbox", "Inbox", ModernIcons.Inbox, ModernIcons.InboxFilled),
         FloatingViewTab("Open", "Open", ModernIcons.OpenStatus, ModernIcons.OpenStatusFilled),
-        FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
+        FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatus),
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
     LibraryCollectionKind.Projects -> listOf(
         FloatingViewTab("All", "All", ModernIcons.Project, ModernIcons.ProjectFilled),
         FloatingViewTab("Active", "Active", ModernIcons.ActiveStatus, ModernIcons.ActiveStatusFilled),
-        FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatusFilled),
+        FloatingViewTab("Done", "Done", ModernIcons.DoneStatus, ModernIcons.DoneStatus),
         FloatingViewTab("Archived", "Archived", ModernIcons.Archive, ModernIcons.ArchiveFilled)
     )
     LibraryCollectionKind.Notes -> listOf(
