@@ -1,7 +1,6 @@
 package com.example.alivetasks.widget
 
 import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
@@ -28,7 +27,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.repository.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -41,7 +39,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.alivetasks.ui.common.Ink
-import com.example.alivetasks.ui.common.Paper
 import com.example.alivetasks.ui.common.Tile
 import com.example.alivetasks.ui.common.ThreadFullscreenOverlay
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture

@@ -10,8 +10,6 @@ import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
 import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.AppDatabase
-import com.example.alivetasks.data.model.Note
-import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.Subtask
 import com.example.alivetasks.data.model.SubtaskHelper

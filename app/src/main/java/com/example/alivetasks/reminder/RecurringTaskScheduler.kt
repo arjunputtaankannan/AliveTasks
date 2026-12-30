@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
-import com.example.alivetasks.data.AppDatabase
 import com.example.alivetasks.data.repository.AppRepository
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.EntryPoint

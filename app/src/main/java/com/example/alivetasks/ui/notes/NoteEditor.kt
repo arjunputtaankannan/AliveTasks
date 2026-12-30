@@ -26,7 +26,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.alivetasks.MainViewModel
 import com.example.alivetasks.data.crypto.VaultCryptoManager
 import com.example.alivetasks.data.model.Note

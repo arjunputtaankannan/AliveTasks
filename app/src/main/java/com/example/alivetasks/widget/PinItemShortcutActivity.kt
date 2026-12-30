@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.data.repository.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -43,7 +42,6 @@ import com.example.alivetasks.ui.navigation.LibrarySearch
 import com.example.alivetasks.ui.navigation.LibraryTabs
 import com.example.alivetasks.ui.common.Ink
 import com.example.alivetasks.ui.common.PrimaryFontFamily
-import com.example.alivetasks.ui.common.Paper
 import com.example.alivetasks.ui.common.ThemedBackButton
 import com.example.alivetasks.ui.common.Tile
 import com.example.alivetasks.ui.common.EmojiIcon

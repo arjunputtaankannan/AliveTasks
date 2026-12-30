@@ -2,7 +2,6 @@ package com.example.alivetasks.reminder
 
 import android.app.NotificationManager
 import android.app.KeyguardManager
-import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager

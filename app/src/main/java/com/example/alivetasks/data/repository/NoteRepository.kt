@@ -9,7 +9,6 @@ import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
 import com.example.alivetasks.data.model.Note
 import com.example.alivetasks.data.model.NoteWithRelatedNames
-import com.example.alivetasks.data.model.TaskNoteChange
 import com.example.alivetasks.reminder.ReminderManager
 import com.example.alivetasks.widget.WidgetDataNotifier
 import dagger.hilt.android.qualifiers.ApplicationContext

@@ -14,7 +14,6 @@ import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
-import com.example.alivetasks.MainActivity
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first

@@ -1,12 +1,10 @@
 package com.example.alivetasks.util
 
-import com.example.alivetasks.data.model.Subtask
 import com.example.alivetasks.data.model.SubtaskHelper
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Calendar
 
 object RecurrenceHelper {
 
