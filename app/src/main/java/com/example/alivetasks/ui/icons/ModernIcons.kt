@@ -125,7 +125,10 @@ object ModernIcons {
             "M17.6 10.65 A1.35 1.35 0 1 0 17.6 13.35 A1.35 1.35 0 1 0 17.6 10.65 Z") }
     val Collapse by lazy { controlIcon("Collapse", "M7 4 L12 9 L17 4 M7 20 L12 15 L17 20") }
     val SaveView by lazy { controlIcon("SaveView", "M6 3 H17 Q19 3 19 5 V21 L12 17 L5 21 V5 Q5 3 6 3 Z M9 9 H15 M12 6 V12") }
-    val Save by lazy { controlIcon("Save", "M5 3 H17 L21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 V5 Q3 3 5 3 Z M7 3 V9 H16 V3 M8 21 V14 H16 V21") }
+    val Save by lazy { controlIcon("Save",
+        "M6 3 H16 Q17 3 17.7 3.7 L20.3 6.3 Q21 7 21 8 V18 Q21 21 18 21 H6 Q3 21 3 18 V6 Q3 3 6 3 Z " +
+            "M8 3 V7.5 Q8 9 9.5 9 H14.5 Q16 9 16 7.5 V3 " +
+            "M7.5 21 V15 Q7.5 13 9.5 13 H14.5 Q16.5 13 16.5 15 V21") }
     val SubtaskAdd by lazy { controlIcon("SubtaskAdd", "M4 6 H13 M4 11 H13 M4 16 H10 M17 13 V21 M13 17 H21") }
     val FocusPlay by lazy { controlIcon("FocusPlay", "M7 5 Q6 4.5 6 6 V18 Q6 19.5 7 19 L18 13 Q20 12 18 11 Z") }
     val FocusPause by lazy { controlIcon("FocusPause", "M9 5 V19 M15 5 V19") }

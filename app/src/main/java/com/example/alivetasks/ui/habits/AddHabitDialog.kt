@@ -9,12 +9,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,14 +26,16 @@ internal fun AddHabitSheet(onDismiss: () -> Unit, onSave: (String, String?) -> U
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            TrayTitle(nameField, "New ritual", "Enter a ritual name", titleFocus, "Ritual icon", icon, true) { icon = it }
-        }
-        HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
-            CaptureSave(name.isNotBlank()) {
-                keyboard?.hide()
-                onSave(name.trim(), icon)
+            TrayTitle(
+                nameField, "New ritual", "Enter a ritual name", titleFocus, "Ritual icon", icon, true,
+                trailing = {
+                    CaptureSaveIcon(name.isNotBlank(), "Save ritual") {
+                        keyboard?.hide()
+                        onSave(name.trim(), icon)
+                    }
+                }
+            ) {
+                icon = it
             }
         }
     }

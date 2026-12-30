@@ -329,6 +329,14 @@ internal fun NoteDraftScreen(
                 RecordIcon(emoji, ModernIcons.RoundedNote, editor.colorHex)
             })
             EmojiIconButton(emoji, "Note icon", !saving, preview = preview) { emoji = it }
+        }, trailing = {
+            CaptureSaveIcon(!saving, saveLabel) {
+                if (canSave) saveNote() else {
+                    showRequired = true
+                    titleFocus.requestFocus()
+                    keyboard?.show()
+                }
+            }
         }) {
             TrayInput(editor.titleField, titleLabel, "Note title", titleFocus, !saving, isTitle = true)
         }
@@ -378,13 +386,6 @@ internal fun NoteDraftScreen(
             HapticIconButton(enabled = !saving, onClick = { preview = !preview }) {
                 CaptureToolbarIcon(if (preview) ModernIcons.PenNib else ModernIcons.Preview,
                     if (preview) "Edit text" else "Preview", preview)
-            }
-            CaptureSaveIcon(!saving, saveLabel) {
-                if (canSave) saveNote() else {
-                    showRequired = true
-                    titleFocus.requestFocus()
-                    keyboard?.show()
-                }
             }
         }
         if (!preview && bodyFocused) {

@@ -77,6 +77,18 @@ internal fun QuoteEditorSheet(request: QuoteEditorRequest, dismiss: () -> Unit) 
                     Icon(if (request.isBook) ModernIcons.RoundedBook else ModernIcons.RoundedQuote,
                         contentDescription = null, tint = Muted, modifier = Modifier.size(24.dp))
                 }
+            }, trailing = {
+                CaptureSaveIcon(true, "Save $itemLabel") {
+                    if (text.text.isBlank()) {
+                        titleRequired = true
+                        titleFocus.requestFocus()
+                        keyboard?.show()
+                    } else {
+                        keyboard?.hide()
+                        request.save(text.text.toString(), author.text.toString(), bookId)
+                        dismiss()
+                    }
+                }
             }) {
                 TrayInput(text, titleLabel, if (request.isBook) "Enter a book title" else "Write a quote",
                     titleFocus, enabled = true, isTitle = true)
@@ -96,20 +108,10 @@ internal fun QuoteEditorSheet(request: QuoteEditorRequest, dismiss: () -> Unit) 
                 }
             }
         }
-        HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (canChooseBook) CaptureLinkButton(CaptureLink.BOOK, bookId != null, enabled = true, open = openBook)
-            Spacer(Modifier.weight(1f))
-            CaptureSaveIcon(true, "Save $itemLabel") {
-                if (text.text.isBlank()) {
-                    titleRequired = true
-                    titleFocus.requestFocus()
-                    keyboard?.show()
-                } else {
-                    keyboard?.hide()
-                    request.save(text.text.toString(), author.text.toString(), bookId)
-                    dismiss()
-                }
+        if (canChooseBook) {
+            HorizontalDivider(Modifier.padding(top = 4.dp, bottom = 4.dp), color = FBorder)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CaptureLinkButton(CaptureLink.BOOK, bookId != null, enabled = true, open = openBook)
             }
         }
     }

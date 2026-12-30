@@ -25,9 +25,11 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun TrayTitle(
     state: TextFieldState, label: String, placeholder: String, requester: FocusRequester,
-    iconLabel: String, emoji: String?, enabled: Boolean, onIconChange: (String?) -> Unit
+    iconLabel: String, emoji: String?, enabled: Boolean,
+    trailing: (@Composable () -> Unit)? = null,
+    onIconChange: (String?) -> Unit
 ) {
-    TrayTitleLayout(label, icon = { EmojiIconButton(emoji, iconLabel, enabled, onChange = onIconChange) }) {
+    TrayTitleLayout(label, icon = { EmojiIconButton(emoji, iconLabel, enabled, onChange = onIconChange) }, trailing = trailing) {
         TrayInput(state, label, placeholder, requester, enabled, isTitle = true)
     }
 }

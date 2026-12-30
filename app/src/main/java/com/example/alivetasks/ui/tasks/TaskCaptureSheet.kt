@@ -149,6 +149,47 @@ internal fun TaskCaptureSheet(
         startTime = startTime, endTime = endTime, recurrenceRule = recurrence)
     val estimate = scheduledTaskMinutes(draft)
 
+    fun submitTask() {
+        if (title.isBlank()) {
+            showTitleError = true
+            requestTitle.requestFocus()
+            keyboard?.show()
+            return
+        }
+        saving = true
+        saveFailed = false
+        val saved: (Boolean) -> Unit = { success ->
+            saving = false
+            if (success) {
+                keyboard?.hide()
+                onSaved(startDate != null)
+            } else saveFailed = true
+        }
+        val name = title.trim()
+        val details = description.trim().ifBlank { null }
+        if (original == null) {
+            val subtasks = subtaskNames
+            viewModel.createTask(
+                name, details, startDate, endDate, projectId, priority,
+                subtasksJson = subtasks.takeIf { it.isNotEmpty() }
+                    ?.let { names -> SubtaskHelper.toJson(names.map { Subtask(title = it) }) },
+                reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
+                startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
+                linkedNoteId = linkedNoteId, emoji = emoji, onCreated = onCreated, onSaved = saved
+            )
+        } else {
+            val previousNote = linkedIds.singleOrNull()
+            viewModel.updateTask(
+                original.copy(emoji = emoji), name, details, startDate, endDate, projectId, priority,
+                reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
+                startTime = startTime, endTime = endTime, newRecurrenceRule = recurrence,
+                noteChange = if (noteChanged && !multipleNotes && previousNote != linkedNoteId)
+                    TaskNoteChange(previousNote, linkedNoteId) else null,
+                onSaved = saved
+            )
+        }
+    }
+
     FocusCreationTitle(sheetState, requestTitle)
     ListScheduleButton(draft, selectedDay, estimate, enabled = !saving, trigger = { openSchedule ->
         CreationTray(sheetState, dismiss = {
@@ -159,7 +200,13 @@ internal fun TaskCaptureSheet(
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val titleLabel = if (original == null) "New task" else "Edit task"
-                TrayTitle(titleField, titleLabel, "Enter a task title", requestTitle, "Task icon", emoji, !saving) { emoji = it }
+                TrayTitle(
+                    titleField, titleLabel, "Enter a task title", requestTitle, "Task icon", emoji, !saving,
+                    trailing = {
+                        CaptureSaveIcon(!saving, if (saving) "Saving task" else "Save task",
+                            ready = title.isNotBlank(), action = ::submitTask)
+                    }
+                ) { emoji = it }
                 if (showTitleError && title.isBlank()) Text("Enter a task title.", color = RailRed)
                 TrayInput(descriptionField, "Description", "Add details", requestDetails, !saving, isTitle = false)
                 if (subtaskNames.isNotEmpty()) {
@@ -254,50 +301,6 @@ internal fun TaskCaptureSheet(
                     }
                     TaskCaptureToolbarButton(CaptureLink.PROJECT.icon, "Link project", projectId != null, !saving) { keyboard?.hide(); picker = "project" }
                     TaskCaptureToolbarButton(CaptureLink.NOTE.icon, "Link note", multipleNotes || linkedNoteId != null, !saving && !multipleNotes) { keyboard?.hide(); picker = "note" }
-                }
-                HapticIconButton(enabled = !saving, onClick = {
-                    if (title.isBlank()) {
-                        showTitleError = true
-                        requestTitle.requestFocus()
-                        keyboard?.show()
-                        return@HapticIconButton
-                    }
-                    saving = true
-                    saveFailed = false
-                    val saved: (Boolean) -> Unit = { success ->
-                        saving = false
-                        if (success) {
-                            keyboard?.hide()
-                            onSaved(startDate != null)
-                        } else saveFailed = true
-                    }
-                    val name = title.trim()
-                    val details = description.trim().ifBlank { null }
-                    if (original == null) {
-                        val subtasks = subtaskNames
-                        viewModel.createTask(
-                            name, details, startDate, endDate, projectId, priority,
-                            subtasksJson = subtasks.takeIf { it.isNotEmpty() }
-                                ?.let { names -> SubtaskHelper.toJson(names.map { Subtask(title = it) }) },
-                            reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
-                            startTime = startTime, endTime = endTime, recurrenceRule = recurrence,
-                            linkedNoteId = linkedNoteId, emoji = emoji, onCreated = onCreated, onSaved = saved
-                        )
-                    } else {
-                        val previousNote = linkedIds.singleOrNull()
-                        viewModel.updateTask(
-                            original.copy(emoji = emoji), name, details, startDate, endDate, projectId, priority,
-                            reminderTimeMillis = reminder, reminderMode = mode, reminderRulesJson = reminderRulesJson,
-                            startTime = startTime, endTime = endTime, newRecurrenceRule = recurrence,
-                            noteChange = if (noteChanged && !multipleNotes && previousNote != linkedNoteId)
-                                TaskNoteChange(previousNote, linkedNoteId) else null,
-                            onSaved = saved
-                        )
-                    }
-                }, modifier = Modifier.size(48.dp)) {
-                    Icon(ModernIcons.Save, if (saving) "Saving task" else "Save task",
-                        tint = if (title.isNotBlank() && !saving) PrimaryControlTint else Muted,
-                        modifier = Modifier.size(22.dp))
                 }
             }
         }

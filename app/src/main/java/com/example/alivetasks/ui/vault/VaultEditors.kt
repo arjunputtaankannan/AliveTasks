@@ -155,6 +155,11 @@ internal fun SecretGroupSheet(
                     group = group.copy(symbol = it.orEmpty())
                     refocusTitle = true
                 }
+            }, trailing = {
+                CaptureSaveIcon(!busy, "Save group") {
+                    attempted = true
+                    if (problem == null) { keyboard?.hide(); save(group.copy(name = name)) }
+                }
             }) {
                 TrayInput(group.name, { group = group.copy(name = it) }, "Group name", "Enter a group name",
                     !busy, Modifier.focusRequester(titleFocus), isTitle = true)
@@ -176,11 +181,6 @@ internal fun SecretGroupSheet(
             if (existing) VaultIconAction(ModernIcons.Trash, "Delete group", enabled = !busy, background = false) {
                 keyboard?.hide()
                 confirming = true
-            }
-            Spacer(Modifier.weight(1f))
-            CaptureSaveIcon(!busy, "Save group") {
-                attempted = true
-                if (problem == null) { keyboard?.hide(); save(group.copy(name = name)) }
             }
         }
     }
@@ -418,7 +418,12 @@ internal fun ColumnScope.PairEditor(
     }.verticalScroll(scroll).padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (quickAdd) 4.dp else 8.dp)) {
         if (titleFocus != null) {
-            TrayTitleLayout("New pair", icon = { PairIconChoice() }, trailing = { FavoriteAction() }) {
+            TrayTitleLayout("New pair", icon = { PairIconChoice() }, trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FavoriteAction()
+                    CaptureSaveIcon(!busy, "Save pair", action = ::submit)
+                }
+            }) {
                 TrayInput(pair.name, { change(pair.copy(name = it)) }, "Title", "Enter a pair title", !busy,
                     Modifier.focusRequester(titleFocus), isTitle = true)
             }
@@ -555,8 +560,6 @@ internal fun ColumnScope.PairEditor(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             GroupChoice()
             AddField()
-            Spacer(Modifier.weight(1f))
-            CaptureSaveIcon(!busy, "Save pair", ::submit)
         }
     } else VaultAction("Save pair", true, !busy, Modifier.fillMaxWidth().padding(top = 8.dp), onClick = ::submit)
     if (pickingGroup) {

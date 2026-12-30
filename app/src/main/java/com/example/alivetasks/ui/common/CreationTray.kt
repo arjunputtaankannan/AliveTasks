@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -31,6 +32,7 @@ import com.example.alivetasks.ui.projects.loadProjectTypes
 import com.example.alivetasks.reminder.ReminderManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.alivetasks.MainViewModel
@@ -160,6 +162,44 @@ internal fun ProjectCaptureSheet(
         }
     }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmSheetChange)
+    fun submitProject() {
+        if (name.isBlank()) {
+            nameRequired = true
+            titleFocus.requestFocus()
+            keyboard?.show()
+            return
+        }
+        val selected = linkedIds.toSet()
+        saving = true
+        saveError = false
+        scope.launch {
+            try {
+                val details = description.trim().ifBlank { null }
+                val created = if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
+                    startDate = startDate, reminderTimeMillis = reminder,
+                    milestoneNames = selectedType?.milestones.orEmpty(),
+                    priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson,
+                    noteIds = linkedNoteIds, colorHex = colorHex, templateName = selectedType?.name)
+                else {
+                    vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
+                        startDate = startDate, endDate = date, emoji = emoji, colorHex = colorHex, templateName = templateName, reminderTimeMillis = reminder,
+                        reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
+                        initialLinks.toSet(), selected, noteBaseline?.toSet() ?: linkedNoteIds, linkedNoteIds)
+                    null
+                }
+                keyboard?.hide()
+                created?.let { onCreated(it.id) }
+                dismiss()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                saveError = true
+            } finally {
+                saving = false
+            }
+        }
+    }
+
     FocusCreationTitle(state, titleFocus)
     CreationTray(state, leave) {
         ThemedDatePickerHost {
@@ -175,6 +215,8 @@ internal fun ProjectCaptureSheet(
                             RecordIcon(emoji, ModernIcons.Project, colorHex)
                         })
                         EmojiIconButton(emoji, "Project icon", !saving, preview = preview) { emoji = it }
+                    }, trailing = {
+                        CaptureSaveIcon(!saving, if (saving) "Saving project" else "Save project", action = ::submitProject)
                     }) {
                         TrayInput(nameField, title, "Enter a project name", titleFocus, !saving, isTitle = true)
                     }
@@ -271,43 +313,6 @@ internal fun ProjectCaptureSheet(
                             choosingNotes = true
                         }
                     }
-                    CaptureSaveIcon(!saving, if (saving) "Saving project" else "Save project") {
-                        if (name.isBlank()) {
-                            nameRequired = true
-                            titleFocus.requestFocus()
-                            keyboard?.show()
-                            return@CaptureSaveIcon
-                        }
-                        val selected = linkedIds.toSet()
-                        saving = true
-                        saveError = false
-                        scope.launch {
-                            try {
-                                val details = description.trim().ifBlank { null }
-                                val created = if (original == null) vm.createLinkedProject(name.trim(), details, date, selected, emoji,
-                                    startDate = startDate, reminderTimeMillis = reminder,
-                                    milestoneNames = selectedType?.milestones.orEmpty(),
-                                    priority = priority, reminderMode = reminderMode, reminderRulesJson = reminderRulesJson,
-                                    noteIds = linkedNoteIds, colorHex = colorHex, templateName = selectedType?.name)
-                                else {
-                                    vm.saveProjectDetails(original.copy(name = name.trim(), description = details,
-                                        startDate = startDate, endDate = date, emoji = emoji, colorHex = colorHex, templateName = templateName, reminderTimeMillis = reminder,
-                                        reminderMode = reminderMode, priority = priority, reminderRulesJson = reminderRulesJson),
-                                        initialLinks.toSet(), selected, noteBaseline?.toSet() ?: linkedNoteIds, linkedNoteIds)
-                                    null
-                                }
-                                keyboard?.hide()
-                                created?.let { onCreated(it.id) }
-                                dismiss()
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                saveError = true
-                            } finally {
-                                saving = false
-                            }
-                        }
-                    }
                 }
             }
             }) { from, through, _, _, _ ->
@@ -364,8 +369,14 @@ internal fun CaptureSave(enabled: Boolean, label: String = "Save", action: () ->
 }
 
 @Composable
-internal fun CaptureSaveIcon(enabled: Boolean, label: String, action: () -> Unit) {
-    HapticIconButton(enabled = enabled, onClick = action) {
-        Icon(ModernIcons.Save, label, tint = if (enabled) PrimaryControlTint else Muted, modifier = Modifier.size(22.dp))
+internal fun CaptureSaveIcon(enabled: Boolean, label: String, ready: Boolean = true, action: () -> Unit) {
+    Box(
+        Modifier.size(StandardTouchTarget)
+            .clip(RoundedCornerShape(HomeControlRadius))
+            .appHapticClickable(enabled = enabled, role = Role.Button, onClick = action),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(ModernIcons.Save, label, tint = if (enabled && ready) PrimaryControlTint else Muted,
+            modifier = Modifier.size(24.dp))
     }
 }

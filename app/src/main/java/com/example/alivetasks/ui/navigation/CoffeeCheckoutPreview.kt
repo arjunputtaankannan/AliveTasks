@@ -19,6 +19,8 @@ import com.example.alivetasks.ui.icons.ModernIcons
 
 private val coffeeAmounts = listOf("$3", "$5", "$10")
 
+// TODO: Once the AliveTasks Buy Me a Coffee page is live, replace this demo with its public
+// checkout link from both Library entry points. Let Buy Me a Coffee handle payment and confirmation.
 @Composable
 internal fun CoffeeCheckoutPreview(dismiss: () -> Unit) {
     var amount by rememberSaveable { mutableStateOf(coffeeAmounts.first()) }
