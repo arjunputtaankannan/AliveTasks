@@ -233,8 +233,8 @@ private fun DateInput(label: String, value: String, modifier: Modifier, invalid:
             imeAction = androidx.compose.ui.text.input.ImeAction.Done),
         textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Accent,
-            unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted,
+            focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = FocusedInputBorder,
+            unfocusedBorderColor = DateInputBorder, focusedLabelColor = Accent, unfocusedLabelColor = Muted,
             cursorColor = Accent, errorBorderColor = RailRed))
 }
 

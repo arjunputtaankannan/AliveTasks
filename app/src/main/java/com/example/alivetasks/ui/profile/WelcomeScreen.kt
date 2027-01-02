@@ -56,12 +56,12 @@ internal enum class WelcomeFeature(val headline: String, val previewTitle: Strin
 }
 
 @Composable
-internal fun WelcomeScreen(getStarted: (ThemePreference?) -> Unit) {
-    var selection by rememberSaveable { mutableStateOf<String?>(null) }
+internal fun WelcomeScreen(getStarted: (ThemePreference) -> Unit) {
+    var selection by rememberSaveable { mutableStateOf(ThemePreference.GLASS.value) }
     val theme = ThemePreference.entries.firstOrNull { it.value == selection } ?: ThemePreference.GLASS
     val body: @Composable () -> Unit = {
         WelcomeCarousel(theme, chooseTheme = { selection = it.value },
-            getStarted = { getStarted(theme.takeIf { selection != null }) })
+            getStarted = { getStarted(theme) })
     }
     AliveTasksTheme(theme.value) {
         if (theme == ThemePreference.GLASS) WelcomeGlassAppearance(body)

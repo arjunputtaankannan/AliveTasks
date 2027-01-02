@@ -76,7 +76,7 @@ internal fun ProfileField(
         shape = fieldShape,
         colors = OutlinedTextFieldDefaults.colors(
             focusedTextColor = Ink, unfocusedTextColor = Ink, focusedLabelColor = Accent,
-            unfocusedLabelColor = Muted, focusedBorderColor = Accent,
+            unfocusedLabelColor = Muted, focusedBorderColor = FocusedInputBorder,
             unfocusedBorderColor = if (glass) Color.Transparent else FBorder,
             disabledBorderColor = if (glass) Color.Transparent else Color.Unspecified
         )

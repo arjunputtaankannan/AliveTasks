@@ -112,7 +112,6 @@ internal fun ListScheduleButton(
             }
             if (dates.valid && !validTime) Text(
                 "Choose a start and end at least $MinTaskDuration minutes apart.", color = RailRed, fontSize = 12.sp)
-            HorizontalDivider(color = FBorder)
             Box {
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(HomeControlRadius)).appHapticClickable { repeatMenu = true },
                     verticalAlignment = Alignment.CenterVertically) {

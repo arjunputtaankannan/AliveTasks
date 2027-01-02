@@ -92,6 +92,16 @@ internal val RailPlum: Color
 internal val FBorder: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xff405268) else Color(0xffcad5e0)
 
+internal val FocusedInputBorder: Color
+    @Composable get() = if (LocalHomeGlass.current) Accent.copy(alpha = .48f) else Accent
+
+internal val DateInputBorder: Color
+    @Composable get() = when {
+        LocalHomeGlass.current -> Ink.copy(alpha = .22f)
+        LocalDarkAppearance.current -> Muted
+        else -> FBorder
+    }
+
 internal val IdleRail: Color
     @Composable get() = if (LocalDarkAppearance.current) Color(0xff536476) else Color(0xffbdc9d5)
 

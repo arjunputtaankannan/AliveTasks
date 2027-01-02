@@ -617,7 +617,7 @@ internal fun AppHost(
                         mainViewModel.updateOverlayGlassFinish(WelcomeOverlayFinish)
                         mainViewModel.saveOverlayGlassFinish()
                     }
-                    selectedTheme?.let { mainViewModel.updateThemePreference(it.value) }
+                    mainViewModel.updateThemePreference(selectedTheme.value)
                     welcomeStarted = true
                 })
             }
