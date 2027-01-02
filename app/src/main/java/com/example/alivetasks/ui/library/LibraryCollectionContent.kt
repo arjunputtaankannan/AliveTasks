@@ -182,7 +182,6 @@ internal fun CollectionChecklistItem(
 internal fun CollectionEntryRow(
     id: String,
     selection: CollectionSelection,
-    context: String?,
     title: String,
     emoji: String?,
     openLabel: String,
@@ -205,13 +204,13 @@ internal fun CollectionEntryRow(
                 .padding(vertical = if (glass) 6.dp else 4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            if (context != null || contextContent != null || dateContent != null || dateLabel != null) Row(
+            if (contextContent != null || dateContent != null || dateLabel != null) Row(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (contextContent == null) context?.let { Caption(it.uppercase()) } else contextContent()
+                    contextContent?.invoke()
                 }
                 if (dateContent != null) dateContent() else dateLabel?.let { Caption(it) }
             }

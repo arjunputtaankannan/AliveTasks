@@ -142,14 +142,15 @@ internal fun DetailOptionsMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(HomeControlRadius))
+        Box(Modifier.size(width = if (compact) StandardTouchTarget else 56.dp, height = StandardTouchTarget)
+            .clip(RoundedCornerShape(HomeControlRadius))
             .appHapticClickable(enabled = enabled, role = Role.Button, onClickLabel = label) { expanded = true },
             contentAlignment = Alignment.Center) {
-            GlassIconFace(enabled) {
+            GlassIconFace(enabled, width = if (compact) GlassControlHeight else 48.dp) {
                 if (compact) {
                     Icon(ModernIcons.CompactMore, null, tint = Muted, modifier = Modifier.size(22.dp))
                 } else {
-                    Text("•••", color = Muted, fontSize = 18.sp)
+                    Icon(ModernIcons.More, null, tint = Muted, modifier = Modifier.size(30.dp))
                 }
             }
         }

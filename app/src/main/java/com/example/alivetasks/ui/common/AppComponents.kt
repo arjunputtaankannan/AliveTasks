@@ -66,6 +66,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal val LocalCompactHome = compositionLocalOf { false }
+internal val TaskRailWidth = 20.dp
+internal val TaskRailGap: Dp
+    @Composable get() = if (LocalCompactHome.current) 8.dp else 12.dp
 internal val TaskFocusIconSize = 20.dp
 internal val TasksActionVerticalPadding = 8.dp
 
@@ -415,7 +418,7 @@ internal fun TrailTaskEntry(
         TaskRail(task, nextTask, todayEssential = todayEssential,
             focusProgress = focusProgress, focusPaused = focusPaused, completionStart = completionStart,
             completedProgress = completedProgress)
-        Column(Modifier.weight(1f).padding(start = if (compact) 8.dp else 12.dp,
+        Column(Modifier.weight(1f).padding(start = TaskRailGap,
             bottom = rowBottomPadding ?: if (compact) 4.dp else 8.dp)
             .threadItemGlass()) {
             Row(Modifier.fillMaxWidth().heightIn(min = HomePriorityHeight),
@@ -595,7 +598,7 @@ private fun TaskRail(
     LaunchedEffect(completionStart, completedProgress) {
         if (completionStart != null) completion.animateTo(completedProgress, tween(500))
     }
-    Box(Modifier.width(20.dp).fillMaxHeight().then(if (focusProgress == null) Modifier else Modifier.semantics {
+    Box(Modifier.width(TaskRailWidth).fillMaxHeight().then(if (focusProgress == null) Modifier else Modifier.semantics {
         contentDescription = if (focusPaused) "Recorded Focus progress" else "Focus in progress"
         progressBarRangeInfo = ProgressBarRangeInfo(focusProgress, 0f..1f)
     }), contentAlignment = Alignment.TopCenter) {
@@ -639,7 +642,7 @@ private fun TaskRail(
         } else {
             val dot = Modifier.padding(top = markerTop).size(marker.diameter)
             Spacer(if (completed) dot.background(tint, CircleShape)
-                else dot.background(Paper, CircleShape).border(marker.diameter / 4, tint, CircleShape))
+                else dot.border(marker.diameter / 4, tint, CircleShape))
         }
     }
 }

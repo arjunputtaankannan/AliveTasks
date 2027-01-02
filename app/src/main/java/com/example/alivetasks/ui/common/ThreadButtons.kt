@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 internal val CompactButtonHeight = 40.dp
@@ -83,7 +84,7 @@ internal fun ThreadIconButton(
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        GlassIconFace(enabled, content)
+        GlassIconFace(enabled, content = content)
     }
 }
 
@@ -94,10 +95,10 @@ internal val GlassIconRadius = 9.dp
 internal val GlassIconShape = RoundedCornerShape(GlassIconRadius)
 
 @Composable
-internal fun GlassIconFace(enabled: Boolean = true, content: @Composable () -> Unit) {
+internal fun GlassIconFace(enabled: Boolean = true, width: Dp = GlassControlHeight, content: @Composable () -> Unit) {
     if (LocalHomeGlass.current) {
         Box(
-            Modifier.sizeIn(maxWidth = GlassControlHeight, maxHeight = GlassControlHeight).aspectRatio(1f)
+            Modifier.sizeIn(maxWidth = width, maxHeight = GlassControlHeight).aspectRatio(width / GlassControlHeight)
                 .alpha(if (enabled) 1f else .55f)
                 .glassButtonFace(GlassIconRadius, GlassIconShape, emphasized = false),
             contentAlignment = Alignment.Center

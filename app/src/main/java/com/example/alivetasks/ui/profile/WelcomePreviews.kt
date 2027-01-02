@@ -236,7 +236,7 @@ private fun PlanPreview() {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { DayThreadHeading("A new day.") }
         Column(horizontalAlignment = Alignment.End) {
-            Heading("0/2")
+            CompletionCount(0, 2, fontSize = 32.sp)
             Caption("DONE")
         }
     }
@@ -253,7 +253,6 @@ private fun PlanPreview() {
             Habit("welcome-read", "Read for 10 minutes", emoji = "📖")
         )
     }
-    RitualCards(rituals, today, plan, history = {}, update = {}, toggle = {})
     val essentialProject = remember {
         ProjectWithStats(
             project = Project(id = "welcome-project", name = "Launch plan", colorHex = "#2C8878",
@@ -264,6 +263,7 @@ private fun PlanPreview() {
         )
     }
     EssentialProjectCard(essentialProject, open = {})
+    RitualCards(rituals, today, plan, history = {}, update = {}, toggle = {})
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(Modifier.height(if (LocalHomeGlass.current) GlassControlHeight else 38.dp).clip(RoundedCornerShape(12.dp))
             .dayHomeGlass(12.dp, Tile, balanceReflection = true).padding(horizontal = 3.dp)) {
@@ -368,7 +368,8 @@ private fun HabitsPreview() {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Caption(day.format(weekdayFormat))
                 BodyCaption(day.dayOfMonth.toString())
-                Caption(if (day > today) "–" else "${counts[day.toString()] ?: 0}/2")
+                if (day > today) Caption("–")
+                else CompletionCount(counts[day.toString()] ?: 0, 2, fontSize = 11.sp)
             }
         }
     }
@@ -382,7 +383,7 @@ private fun ProjectsPreview() {
     val selection = remember { CollectionSelection() }
     CollectionOverview("Projects", 2, listOf("ACTIVE" to 2, "DONE" to 0, "ARCHIVED" to 0))
     CollectionEntryRow(
-        id = "preview-project", selection = selection, context = "Active", title = "Weekend reset",
+        id = "preview-project", selection = selection, title = "Weekend reset",
         emoji = null, openLabel = "Open project", open = {}, fallbackIcon = ModernIcons.Project,
         dateContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -390,7 +391,6 @@ private fun ProjectsPreview() {
                 ListLinkArrow(Muted)
             }
         }, contextContent = {
-            Caption("ACTIVE")
             PriorityText(TaskPriority.ShouldDo.label)
         }, trailing = { DetailOptionsMenu("Project options", compact = true) {} }
     ) {
@@ -398,9 +398,13 @@ private fun ProjectsPreview() {
         CollectionChecklistItem("Pack donations", checked = false, enabled = false) {}
     }
     CollectionEntryRow(
-        id = "preview-launch", selection = selection, context = "Active", title = "Launch plan",
+        id = "preview-launch", selection = selection, title = "Launch plan",
         emoji = null, openLabel = "Open project", open = {}, fallbackIcon = ModernIcons.Project,
         colorHex = "#2C8878", dateLabel = "Jan 4 – Jan 12",
+        contextContent = {
+            EssentialTaskStar()
+            PriorityText(TaskPriority.Essential.label)
+        },
         trailing = { DetailOptionsMenu("Project options", compact = true) {} }
     ) {
         ProjectProgress(3, 5, 1, 2)
@@ -472,7 +476,7 @@ private fun NotesPreview() {
     val selection = remember { CollectionSelection() }
     CollectionOverview("Notes", 3, listOf("FAVORITES" to 1, "LOCKED" to 0, "ARCHIVED" to 0))
     CollectionEntryRow(
-        id = "preview-note", selection = selection, context = null, title = "Donation checklist",
+        id = "preview-note", selection = selection, title = "Donation checklist",
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
         colorHex = "#2C8878", preview = "Bag the clothes and set aside books for the library.",
         trailing = {
@@ -482,7 +486,7 @@ private fun NotesPreview() {
         Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
-            BodyCaption("1/3 checked")
+            CompletionCount(1, 3, suffix = " checked")
             Icon(ModernIcons.ChevronDown, null, tint = Muted, modifier = Modifier.size(16.dp))
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -495,7 +499,7 @@ private fun NotesPreview() {
         }
     }
     CollectionEntryRow(
-        id = "preview-personal-note", selection = selection, context = null, title = "Weekend ideas",
+        id = "preview-personal-note", selection = selection, title = "Weekend ideas",
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
         preview = "Try the canal walk and pick up coffee on the way home.",
         trailing = { Icon(ModernIcons.Favorite, null, tint = Muted, modifier = Modifier.size(16.dp)) }
@@ -506,7 +510,7 @@ private fun NotesPreview() {
         }
     }
     CollectionEntryRow(
-        id = "preview-launch-note", selection = selection, context = null, title = "Draft review",
+        id = "preview-launch-note", selection = selection, title = "Draft review",
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
         preview = "Confirm the launch date and check the links before sharing.",
         trailing = { Icon(ModernIcons.Favorite, null, tint = Muted, modifier = Modifier.size(16.dp)) }

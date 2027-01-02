@@ -85,7 +85,7 @@ internal fun PastRitualRows(habits: List<Habit>, plan: DayPlan, history: () -> U
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
-        Text("${checked.size}/${habits.size}", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
+        CompletionCount(checked.size, habits.size)
         val toggleLabel = if (expanded) "Collapse daily rituals" else "Expand daily rituals"
         Icon(
             if (expanded) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
@@ -270,7 +270,7 @@ private fun RitualProgress(habits: List<Habit>, day: LocalDate, plan: DayPlan, h
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         RitualSectionTitle(history)
         Spacer(Modifier.weight(1f))
-        Text("$checked/${habits.size}", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
+        CompletionCount(checked, habits.size)
     }
 }
 

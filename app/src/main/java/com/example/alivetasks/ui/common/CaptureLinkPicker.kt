@@ -243,7 +243,7 @@ private fun CreatePickerItem(
             val notes by vm.notesFeed.collectAsStateWithLifecycle()
             TaskCaptureSheet(
                 selectedDay = LocalDate.now(), original = null, initialDate = null, initialEndDate = null,
-                initialProjectId = taskProjectId, projects = projects, notes = notes.notes, viewModel = vm,
+                initialProjectId = taskProjectId, projects = projects.orEmpty(), notes = notes.notes, viewModel = vm,
                 onSaved = { dismiss() }, dismiss = dismiss, onCreated = onCreated
             )
         }
@@ -254,7 +254,7 @@ private fun CreatePickerItem(
         CaptureLink.NOTE -> {
             val projects by vm.projectsWithStats.collectAsStateWithLifecycle()
             val tasks by vm.allTasks.collectAsStateWithLifecycle()
-            NoteDraftScreen(null, "", null, projects, tasks, vm, back = dismiss, onCreated = onCreated)
+            NoteDraftScreen(null, "", null, projects.orEmpty(), tasks, vm, back = dismiss, onCreated = onCreated)
         }
         CaptureLink.BOOK, CaptureLink.GROUP -> Unit
     }

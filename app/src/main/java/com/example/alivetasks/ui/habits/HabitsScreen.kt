@@ -102,9 +102,9 @@ internal fun LazyListScope.habitHistoryItems(
                         fontFamily = SecondaryFontFamily, fontSize = 10.sp, maxLines = 1)
                     Text(date.dayOfMonth.toString(), color = tint,
                         fontFamily = SecondaryFontFamily, fontSize = 12.sp, maxLines = 1)
-                    Text(if (date > today) "–" else "${dailyCounts[index]}/${visible.size}",
-                        color = if (dailyCounts[index] > 0) focusEnergyColor("Light") else Muted,
-                        fontFamily = SecondaryFontFamily, fontSize = 10.sp, maxLines = 1)
+                    if (date > today) Caption("–")
+                    else CompletionCount(dailyCounts[index], visible.size, fontSize = 11.sp,
+                        countColor = if (dailyCounts[index] > 0) focusEnergyColor("Light") else Muted)
                 }
             }
         }

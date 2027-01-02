@@ -143,11 +143,11 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val canEdit = !archived && !selection.active
     val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
-    CollectionEntryRow(project.id, selection, status, project.name, project.emoji, "Open project",
+    CollectionEntryRow(project.id, selection, project.name, project.emoji, "Open project",
         { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.Project,
         colorHex = project.colorHex,
         contextContent = {
-            Caption(status.uppercase())
+            if (status != "Active") Caption(status.uppercase())
             if (project.isEssential) EssentialTaskStar()
             if (canEdit) {
                 HomePriorityDropdown(priority) { vm.setProjectPriority(project.id, it) { notify("Couldn’t update priority.") } }

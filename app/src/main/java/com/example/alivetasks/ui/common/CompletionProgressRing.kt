@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.ui.theme.LocalDarkAppearance
@@ -33,6 +34,31 @@ internal fun completionProgressFill(fraction: Float): Color = when {
     fraction >= 1f -> focusEnergyColor("Deep")
     LocalHomeGlass.current -> glassProgressGreen(fraction, LocalDarkAppearance.current)
     else -> focusEnergyColor("Light").copy(alpha = .25f + .75f * (fraction * 2f).coerceAtMost(1f))
+}
+
+@Composable
+internal fun CompletionCount(
+    count: Int,
+    total: Int,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 15.sp,
+    countColor: Color = Ink,
+    prefix: String = "",
+    suffix: String = ""
+) {
+    val secondary = SpanStyle(color = Muted, fontSize = fontSize * (11f / 15f))
+    Text(
+        buildAnnotatedString {
+            if (prefix.isNotEmpty()) withStyle(secondary) { append(prefix) }
+            withStyle(SpanStyle(color = countColor, fontWeight = FontWeight.SemiBold)) { append(count.toString()) }
+            withStyle(secondary) { append("/$total"); append(suffix) }
+        },
+        modifier = modifier,
+        fontFamily = SecondaryFontFamily,
+        fontSize = fontSize,
+        lineHeight = fontSize * (17f / 15f),
+        maxLines = 1
+    )
 }
 
 @Composable
@@ -57,15 +83,7 @@ internal fun CompletionProgressRing(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             BodyCaption(label)
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.SemiBold)) { append(count.toString()) }
-                    withStyle(SpanStyle(color = Muted, fontSize = 11.sp)) { append("/$total") }
-                },
-                fontFamily = SecondaryFontFamily,
-                fontSize = 15.sp,
-                lineHeight = 17.sp
-            )
+            CompletionCount(count, total)
         }
         Canvas(Modifier.size(if (compact) 30.dp else 34.dp)) {
             val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)

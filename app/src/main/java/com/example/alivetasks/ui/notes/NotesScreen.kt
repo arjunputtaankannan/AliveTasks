@@ -246,15 +246,14 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (grid) 4.dp else 8.dp)
             ) {
-                if (checkedCount == checklist.size) {
+                val complete = checkedCount == checklist.size
+                if (complete) {
                     CompletionTick(Accent, Modifier.size(18.dp))
-                    Text(if (grid) "$checkedCount/$checkedCount" else "All $checkedCount checked",
-                        Modifier.weight(1f, fill = false), color = Accent, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
                 } else {
                     Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
-                    BodyCaption("$checkedCount/${checklist.size}" + if (grid) "" else " checked",
-                        Modifier.weight(1f, fill = false))
                 }
+                CompletionCount(checkedCount, checklist.size, Modifier.weight(1f, fill = false),
+                    countColor = if (complete) Accent else Ink, suffix = if (grid) "" else " checked")
                 if (!selection.active) {
                     Icon(if (showItems) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
                         null, tint = Muted, modifier = Modifier.size(16.dp))
@@ -307,7 +306,7 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
             if (projectId != null) ProjectLink()
         }
     } else {
-        CollectionEntryRow(note.id, selection, null, note.collectionTitle(), emoji, "Open note", open,
+        CollectionEntryRow(note.id, selection, note.collectionTitle(), emoji, "Open note", open,
             fallbackIcon = icon, colorHex = color, preview = preview, trailing = { Favorite() }) {
             Checklist()
             Row(Modifier.fillMaxWidth().heightIn(min = 28.dp),

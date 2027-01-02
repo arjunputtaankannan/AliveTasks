@@ -14,7 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.ui.common.BodyCaption
-import com.example.alivetasks.ui.common.Caption
+import com.example.alivetasks.ui.common.CompletionCount
 import com.example.alivetasks.ui.common.CompletionProgressRing
 import com.example.alivetasks.ui.common.Ink
 import com.example.alivetasks.ui.common.Meter
@@ -63,7 +63,7 @@ private fun ProjectProgressMetric(label: String, completed: Int, total: Int, mod
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BodyCaption(label, Modifier.align(Alignment.CenterVertically))
-            Caption("$done/$total", Modifier.align(Alignment.CenterVertically))
+            CompletionCount(done, total, Modifier.align(Alignment.CenterVertically))
         }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))) {
             Meter(done, total, track = Ink.copy(alpha = .16f))

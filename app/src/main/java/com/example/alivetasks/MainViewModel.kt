@@ -186,7 +186,7 @@ class MainViewModel @Inject constructor(
     }
 
     private val projectFeed = ProjectFeedStateHolder(projectRepository, viewModelScope)
-    val projectsWithStats: StateFlow<List<ProjectWithStats>> = projectFeed.withStats
+    val projectsWithStats: StateFlow<List<ProjectWithStats>?> = projectFeed.withStats
     val archivedProjectsWithStats: StateFlow<List<ProjectWithStats>> = projectFeed.archived
     val projectMilestones: StateFlow<List<ProjectMilestone>> = projectFeed.milestones
     val projects: StateFlow<List<Project>> = projectFeed.projects
@@ -243,7 +243,7 @@ class MainViewModel @Inject constructor(
     val notesLoaded: StateFlow<Boolean> = noteFeed.loaded
 
     private val habitFeed = HabitFeedStateHolder(habitRepository, viewModelScope)
-    val habits: StateFlow<List<Habit>> = habitFeed.habits
+    val habits: StateFlow<List<Habit>?> = habitFeed.habits
 
     // --- Recently Deleted / Trash StateFlows ---
     val deletedTasks: StateFlow<List<TaskWithRelatedNames>> = appRepository.observeDeletedTasks()

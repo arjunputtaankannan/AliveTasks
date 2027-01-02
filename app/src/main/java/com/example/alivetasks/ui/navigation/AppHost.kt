@@ -70,6 +70,7 @@ import com.example.alivetasks.data.model.*
 import com.example.alivetasks.data.profile.LocalProfileStore
 import com.example.alivetasks.widget.HomeScreenShortcuts.Capture
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -157,11 +158,14 @@ internal fun AppHost(
     val autoScrollOpenTask by mainViewModel.autoScrollOpenTask.collectAsStateWithLifecycle()
     val dailyRitualsEnabled by mainViewModel.dailyRitualsEnabled.collectAsStateWithLifecycle()
     val dailyRitualLayout by mainViewModel.dailyRitualLayout.collectAsStateWithLifecycle()
-    val allHabits by mainViewModel.habits.collectAsStateWithLifecycle()
+    val habitRows by mainViewModel.habits.collectAsStateWithLifecycle()
+    val allHabits = habitRows.orEmpty()
     val habits = remember(allHabits) { allHabits.filter { it.archivedAt == null } }
     val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
     val deletedNotes by mainViewModel.deletedNotes.collectAsStateWithLifecycle()
-    val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val projectRows by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
+    val projects = projectRows.orEmpty()
+    val homeHeaderReady = projectRows != null && (!dailyRitualsEnabled || habitRows != null)
     val essentialProject = projects.firstOrNull { it.project.isEssential }
     val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
     val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
@@ -840,21 +844,25 @@ internal fun AppHost(
                 view
             } else null
             val density = LocalDensity.current
-            val launchTaskScrollOffset = with(density) { -56.dp.roundToPx() }
-            LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask,
-                taskFeed is TaskFeedState.Ready) {
+            LaunchedEffect(kind, selectedDay, today, timelineMode, autoScrollOpenTask, homeHeaderReady,
+                taskFeed is TaskFeedState.Ready, threadEntries, filteredHome) {
                 if (destination != ThreadDestination.HOME || selectedDay != today || timelineMode ||
-                    taskFeed !is TaskFeedState.Ready || launchScrollHandled
+                    taskFeed !is TaskFeedState.Ready || !homeHeaderReady || launchScrollHandled
                 ) return@LaunchedEffect
 
-                launchScrollHandled = true
-                if (autoScrollOpenTask && filteredHome == null) {
-                    val firstTaskId = pinnedEssential ?: displayedPending.firstOrNull()?.task?.id
-                    val index = firstTaskId?.let { id -> threadEntries.indexOfFirst { it.task.id == id } } ?: -1
-                    if (index >= 0) {
-                        scroll.scrollToItem(index + 2, scrollOffset = launchTaskScrollOffset)
+                if (autoScrollOpenTask && filteredHome == null && pending.isNotEmpty()) {
+                    // Room can deliver the project and rituals after the tasks. Wait for
+                    // the populated list to be measured before positioning the first open row.
+                    withFrameNanos { }
+                    val layout = snapshotFlow { scroll.layoutInfo }.first { it.totalItemsCount > threadEntries.size }
+                    val index = firstOpenHomeTaskIndex(threadEntries, layout.totalItemsCount)
+                    if (index != null && !scroll.isScrollInProgress && !scroll.canScrollBackward) {
+                        val toolbar = layout.visibleItemsInfo.firstOrNull { it.key == "day-toolbar" }
+                        val inset = with(density) { (toolbar?.size ?: 52.dp.roundToPx()) + 4.dp.roundToPx() }
+                        scroll.scrollToItem(index, scrollOffset = -inset)
                     }
                 }
+                launchScrollHandled = true
             }
             fun previewTaskOrder(task: Task, point: Offset) {
                 if (timelineMode || task.id == pinnedEssential || drag.inbox.contains(point)) return

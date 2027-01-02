@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.stateIn
 internal class ProjectFeedStateHolder(repository: ProjectFeedRepository, scope: CoroutineScope) {
     val projects: StateFlow<List<Project>> = repository.observeProjects()
         .stateIn(scope, SharingStarted.WhileSubscribed(5000L), emptyList())
-    val withStats: StateFlow<List<ProjectWithStats>> = repository.observeProjectsWithStats()
-        .stateIn(scope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    val withStats: StateFlow<List<ProjectWithStats>?> = repository.observeProjectsWithStats()
+        .stateIn(scope, SharingStarted.WhileSubscribed(5000L), null)
     val archived: StateFlow<List<ProjectWithStats>> = repository.observeArchivedProjectsWithStats()
         .stateIn(scope, SharingStarted.WhileSubscribed(5000L), emptyList())
     val milestones: StateFlow<List<ProjectMilestone>> = repository.observeAllProjectMilestones()

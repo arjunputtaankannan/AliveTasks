@@ -32,6 +32,14 @@ internal data class HomeTaskView(
     val dateLabel: String?
 )
 
+// The unfiltered day list ends with the task rows. Summary and toolbar heights and
+// the number of items before the tasks can change independently of task order.
+internal fun firstOpenHomeTaskIndex(entries: List<TaskWithRelatedNames>, itemCount: Int): Int? {
+    val firstOpen = entries.indexOfFirst { it.task.status != "Done" }
+    if (firstOpen < 0 || itemCount < entries.size) return null
+    return itemCount - entries.size + firstOpen
+}
+
 internal fun List<TaskWithRelatedNames>.pinHomeEssential(essentialId: String?): List<TaskWithRelatedNames> {
     if (essentialId == null) return this
     val index = indexOfFirst { it.task.id == essentialId }

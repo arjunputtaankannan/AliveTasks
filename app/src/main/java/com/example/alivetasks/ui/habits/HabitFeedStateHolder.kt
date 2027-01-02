@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 internal class HabitFeedStateHolder(private val repository: HabitRepository, private val scope: CoroutineScope) {
-    val habits: StateFlow<List<Habit>> = repository.observeHabits()
-        .stateIn(scope, SharingStarted.WhileSubscribed(5000L), emptyList())
+    val habits: StateFlow<List<Habit>?> = repository.observeHabits()
+        .stateIn(scope, SharingStarted.WhileSubscribed(5000L), null)
 
     fun insertHabit(habitName: String, emoji: String? = null) {
         if (habitName.isBlank()) return

@@ -148,9 +148,9 @@ internal fun LazyListScope.HomeScreen(
                 else DayThreadHeading(heading)
             }
             if (compactHome) {
-                Caption("$done/$total DONE")
+                CompletionCount(done, total, suffix = " DONE")
             } else Column(horizontalAlignment = Alignment.End) {
-                Heading("$done/$total")
+                CompletionCount(done, total, fontSize = 32.sp)
                 Caption("DONE")
             }
         }
@@ -172,8 +172,9 @@ internal fun LazyListScope.HomeScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Caption("TIME BUDGET ↗")
-                    Caption(if (over > 0) "${over}m over · ${minutes}/${plan.capacity}m"
-                        else "${minutes}/${plan.capacity}m used or planned")
+                    CompletionCount(minutes, plan.capacity, fontSize = 14.sp,
+                        prefix = if (over > 0) "${over}m over · " else "",
+                        suffix = if (over > 0) "m" else "m used or planned")
                 }
                 CapacityStrip(minutes, plan.capacity, completedMinutes)
             }
@@ -196,6 +197,7 @@ internal fun LazyListScope.HomeScreen(
             }
         }
 
+        essentialProjectContent()
         val visibleHabits = when (filters.selection) {
             "Open" -> habits.filter { selectedDay.toString() !in plan.history(it) }
             "Closed" -> habits.filter { selectedDay.toString() in plan.history(it) }
@@ -210,7 +212,6 @@ internal fun LazyListScope.HomeScreen(
                 RitualCards(visibleHabits, selectedDay, plan, openHabits, updateHabit, toggle)
             }
         }
-        essentialProjectContent()
     }
     val showQuickOptions = (selectedDayEnd ?: selectedDay) >= today
     val showViewSwitch = showQuickOptions || total > 0
