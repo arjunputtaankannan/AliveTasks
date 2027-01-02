@@ -30,7 +30,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -474,8 +473,7 @@ internal fun SettingsChoices(
                 values.forEachIndexed { index, value ->
                     val section = group?.invoke(value)
                     if (section != null && (index == 0 || section != group.invoke(values[index - 1]))) {
-                        Text(section, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                            .semantics { heading() }, color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        OverlayTitle(section, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                     val isSelected = value == selected
                     DropdownMenuItem(

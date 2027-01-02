@@ -234,7 +234,7 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
     files?.let { snapshots ->
         ThreadAlertDialog(
             onDismissRequest = { files = null },
-            title = { Text("Choose a cloud backup") },
+            title = "Choose a cloud backup",
             text = {
                 Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     if (snapshots.isEmpty()) BodyCaption("This account has no backups to restore. Create an encrypted backup first.")
@@ -273,7 +273,7 @@ internal fun BackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
         }
         ThreadAlertDialog(
             onDismissRequest = { action = null },
-            title = { Text(title) },
+            title = title,
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BodyCaption(when (selected) {

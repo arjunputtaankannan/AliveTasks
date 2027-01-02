@@ -426,7 +426,7 @@ internal fun ProjectCaptureSheet(
 internal fun CaptureDiscardDialog(item: String, keepEditing: () -> Unit, discard: () -> Unit) {
     ThreadAlertDialog(
         onDismissRequest = keepEditing,
-        title = { Text("Discard draft?") },
+        title = "Discard draft?",
         text = { Text("Your unsaved $item changes will be lost.") },
         dismissButton = { HapticTextButton(onClick = keepEditing) { Text("Keep editing", color = Ink) } },
         confirmButton = { HapticTextButton(onClick = discard) { Text("Discard", color = RailRed) } }

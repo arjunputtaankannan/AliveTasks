@@ -844,7 +844,7 @@ internal fun VaultBrowser(
     }
     purge?.let { p ->
         ThreadAlertDialog(onDismissRequest = { purge = null }, containerColor = Paper,
-            title = { Text("Delete permanently?", color = Ink) },
+            title = "Delete permanently?",
             text = { BodyCaption("You won’t be able to restore “${p.name}”.") },
             confirmButton = { ThreadTextButton(enabled = !busy, onClick = {
                 persist(data.copy(pairs = data.pairs.filterNot { it.id == p.id })) { purge = null; expanded = null }

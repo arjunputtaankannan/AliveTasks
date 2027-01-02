@@ -77,7 +77,7 @@ internal fun NoteInsertLinkDialog(body: TextFieldValue, dismiss: () -> Unit, ins
     var url by remember { mutableStateOf("") }
     val address = noteWebLink(url)
     ThreadAlertDialog(
-        onDismissRequest = dismiss, containerColor = Paper, title = { Text("Insert link") },
+        onDismissRequest = dismiss, containerColor = Paper, title = "Insert link",
         text = {
             OutlinedTextField(url, { url = it }, label = { Text("https://…") }, singleLine = true,
                 shape = RoundedCornerShape(HomeControlRadius))

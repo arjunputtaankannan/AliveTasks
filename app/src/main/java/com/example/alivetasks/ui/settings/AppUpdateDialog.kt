@@ -37,13 +37,13 @@ internal fun AppUpdateDialog(dismiss: () -> Unit) {
     val available = status is UpdateResult.Available
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(when (status) {
+        title = when (status) {
             null -> "Checking for updates…"
             is UpdateResult.Available -> "Update available"
             UpdateResult.Current -> "You’re up to date"
             UpdateResult.NoRelease -> "No public release yet"
             else -> "Couldn’t check for updates"
-        }) },
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {

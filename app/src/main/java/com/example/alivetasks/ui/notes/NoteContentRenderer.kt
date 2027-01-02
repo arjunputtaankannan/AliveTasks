@@ -145,12 +145,10 @@ internal fun NoteBlocks(
         val normalized = noteWebLink(address)
         ThreadAlertDialog(
             onDismissRequest = { linkProblem = null }, containerColor = Paper,
-            title = {
-                Text(when {
-                    issue.offlineAddress != null -> "No internet connection"
-                    issue.invalid -> "Link unavailable"
-                    else -> "Could not open link"
-                })
+            title = when {
+                issue.offlineAddress != null -> "No internet connection"
+                issue.invalid -> "Link unavailable"
+                else -> "Could not open link"
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

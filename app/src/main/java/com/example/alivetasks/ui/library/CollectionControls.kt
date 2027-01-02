@@ -19,13 +19,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -269,8 +267,7 @@ internal fun SavedViewMenuActions(slots: SavedViewSlots, save: () -> Unit, load:
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Saved view", Modifier.weight(1f).semantics { heading() },
-            color = Muted, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        OverlayTitle("Saved view", Modifier.weight(1f))
         HapticIconButton(onClick = save, enabled = canSave) {
             Icon(ModernIcons.SaveView, "Save view",
                 tint = if (canSave) Ink else Muted.copy(alpha = .45f), modifier = Modifier.size(20.dp))
@@ -306,7 +303,7 @@ internal fun SavedViewNameDialog(dismiss: () -> Unit, save: (String) -> Unit) {
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Save view", fontFamily = PrimaryFontFamily) },
+        title = "Save view",
         text = {
             OutlinedTextField(
                 value = name,
@@ -383,14 +380,7 @@ internal fun CollectionCollapseOption(checked: Boolean, toggle: () -> Unit) {
 @Composable
 internal fun TasksMenuHeading(label: String, divider: Boolean = false) {
     if (divider) TasksDivider(Modifier.padding(horizontal = 16.dp))
-    Text(
-        label,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp).semantics { heading() },
-        color = Muted,
-        fontFamily = PrimaryFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp
-    )
+    OverlayTitle(label, Modifier.padding(start = 16.dp, top = 8.dp))
 }
 
 @Composable

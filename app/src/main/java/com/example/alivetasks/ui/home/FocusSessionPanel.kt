@@ -73,7 +73,7 @@ internal fun FocusDeck(
         val validMinutes = input.toIntOrNull()?.takeIf { it in 1..720 }
         ThreadAlertDialog(
             onDismissRequest = { custom = null },
-            title = { Text("Custom focus time", color = Ink) },
+            title = "Custom focus time",
             text = {
                 OutlinedTextField(
                     input, { custom = it.filter(Char::isDigit).take(3) },
@@ -231,7 +231,7 @@ internal fun FocusTimeReviewDialog(review: FocusTimeReview, dismiss: () -> Unit,
     val minutes = input.toIntOrNull()?.takeIf { it in 1..maxOf(1440, recordedMinutes) }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Confirm focus time") },
+        title = "Confirm focus time",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val planned = review.planned.takeIf { it > 0L }?.let { "${roundedFocusMinutes(it)} min planned · " }.orEmpty()

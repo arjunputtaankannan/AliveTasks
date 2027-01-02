@@ -787,7 +787,7 @@ internal fun SecretVaultScreen(
             val excelAvailable = remember(values) { VaultExport.fitsExcel(values) }
             ThreadAlertDialog(
                 onDismissRequest = { chooseExport = false }, containerColor = Paper,
-                title = { Text("Export all secrets?", color = Ink) },
+                title = "Export all secrets?",
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BodyCaption("Includes all ${values.size} entries, including filtered pairs. Deleted pairs are excluded.")
@@ -818,7 +818,7 @@ internal fun SecretVaultScreen(
             }
             ThreadAlertDialog(
                 onDismissRequest = cancel, containerColor = Paper,
-                title = { Text(if (backupVerification != null) "Verify backup access" else "Verify export", color = Ink) },
+                title = if (backupVerification != null) "Verify backup access" else "Verify export",
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         VaultInput(verificationPin, { value -> verificationPin = value.filter { it in '0'..'9' }.take(16); active() },
@@ -838,7 +838,7 @@ internal fun SecretVaultScreen(
             val (format, uri) = target
             ThreadAlertDialog(
                 onDismissRequest = { destination = null }, containerColor = Paper,
-                title = { Text("Save unencrypted ${format.label} file?", color = Ink) },
+                title = "Save unencrypted ${format.label} file?",
                 text = { BodyCaption("Write all ${values.size} entries to the location you chose? The exported file has no PIN protection. Your vault will stay unchanged.") },
                 dismissButton = { ThreadTextButton(onClick = { destination = null }) { Text("Cancel") } },
                 confirmButton = {
@@ -869,7 +869,7 @@ internal fun SecretVaultScreen(
             val drive = cloudBackups.store.settings()?.drive
             ThreadAlertDialog(
                 onDismissRequest = { chooseBackupLocation = null },
-                title = { Text(if (restoring) "Restore Alive Secrets" else "Back up Alive Secrets") },
+                title = if (restoring) "Restore Alive Secrets" else "Back up Alive Secrets",
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (drive != null) {
@@ -906,7 +906,7 @@ internal fun SecretVaultScreen(
         cloudBackupFiles?.let { files ->
             ThreadAlertDialog(
                 onDismissRequest = { cloudBackupFiles = null },
-                title = { Text("Choose an encrypted backup") },
+                title = "Choose an encrypted backup",
                 text = {
                     Column {
                         if (files.isEmpty()) BodyCaption("This drive has no Alive Secrets backups to restore. Use Create encrypted backup to save one.")
@@ -990,12 +990,12 @@ internal fun SecretVaultScreen(
         }
         backupMessage?.let { message ->
             ThreadAlertDialog(onDismissRequest = { backupMessage = null }, containerColor = Paper,
-                title = { Text("Vault backup", color = Ink) }, text = { BodyCaption(message) },
+                title = "Vault backup", text = { BodyCaption(message) },
                 confirmButton = { ThreadTextButton(onClick = { backupMessage = null }) { Text("Close") } })
         }
         exportMessage?.let { message ->
             ThreadAlertDialog(onDismissRequest = { exportMessage = null }, containerColor = Paper,
-                title = { Text("Vault export", color = Ink) }, text = { BodyCaption(message) },
+                title = "Vault export", text = { BodyCaption(message) },
                 confirmButton = { ThreadTextButton(onClick = { exportMessage = null }) { Text("Close") } })
         }
     }
@@ -1065,7 +1065,7 @@ private fun VaultRestorePreview(
     var replaceGroups by remember { mutableStateOf(emptySet<String>()) }
     ThreadAlertDialog(
         onDismissRequest = dismiss, containerColor = Paper,
-        title = { Text("Review backup restore", color = Ink) },
+        title = "Review backup restore",
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1118,7 +1118,7 @@ private fun VaultBackupDialog(restoring: Boolean, activity: () -> Unit, dismiss:
     ThreadAlertDialog(
         onDismissRequest = dismiss,
         containerColor = Paper,
-        title = { Text(if (restoring) "Restore from backup" else "Back up Alive Secrets", color = Ink) },
+        title = if (restoring) "Restore from backup" else "Back up Alive Secrets",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BodyCaption(if (restoring) "Adds missing entries and groups and recovers entries deleted since the backup. Existing entries keep their current values."

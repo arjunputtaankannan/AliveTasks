@@ -159,7 +159,7 @@ internal fun CollectionSelectionBar(
         }
         val label = if (ids.size == 1) item else "${item}s"
         ThreadAlertDialog(
-            title = { Text("Archive ${ids.size} $label?") },
+            title = "Archive ${ids.size} $label?",
             text = { Text("You can restore them from Archived.") },
             onDismissRequest = { archive = null },
             dismissButton = { HapticTextButton(onClick = { archive = null }) { Text("Cancel") } },

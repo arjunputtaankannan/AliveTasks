@@ -60,7 +60,7 @@ internal fun EmojiIconButton(
                 ThreadOverlaySurface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), 0.dp) {
                     Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Choose an icon", Modifier.weight(1f), fontFamily = PrimaryFontFamily)
+                            OverlayTitle("Choose an icon", Modifier.weight(1f))
                             if (value != null) {
                                 HapticTextButton(onClick = { onChange(null); open = false }) {
                                     Text("Remove", color = Muted)

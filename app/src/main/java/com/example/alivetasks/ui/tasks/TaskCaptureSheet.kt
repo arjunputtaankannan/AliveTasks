@@ -367,7 +367,7 @@ internal fun QuickAddSubtasksDialog(initial: List<String>, dismiss: () -> Unit, 
     ThreadAlertDialog(
         onDismissRequest = dismiss,
         radius = HomeControlRadius,
-        title = { Text("Subtasks", fontFamily = PrimaryFontFamily) },
+        title = "Subtasks",
         text = {
             // The dialog owns a separate window and keyboard controller from the capture sheet.
             val keyboard = LocalSoftwareKeyboardController.current

@@ -74,7 +74,7 @@ private fun ProjectScheduleButton(
     }
     if (conflict) ThreadAlertDialog(
         onDismissRequest = { conflict = false },
-        title = { Text("Check project dates") },
+        title = "Check project dates",
         text = { Text("Choose a range that includes all milestone targets, or change the targets in Milestones first.") },
         confirmButton = { DialogConfirmButton("OK") { conflict = false } }
     )

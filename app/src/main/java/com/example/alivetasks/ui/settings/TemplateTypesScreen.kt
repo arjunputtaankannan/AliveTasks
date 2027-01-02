@@ -221,7 +221,7 @@ internal fun TemplateTypesScreen(initialPage: TemplatePage, onBack: () -> Unit) 
         rows.getOrNull(index)?.let { row ->
             ThreadAlertDialog(
                 onDismissRequest = { if (!updating) deleting = null },
-                title = { Text("Delete ${page.itemLabel.lowercase()}?") },
+                title = "Delete ${page.itemLabel.lowercase()}?",
                 text = { Text(row.name) },
                 dismissButton = { HapticTextButton(onClick = { if (!updating) deleting = null }) { Text("Cancel") } },
                 confirmButton = {

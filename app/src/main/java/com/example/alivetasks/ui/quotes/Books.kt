@@ -43,7 +43,7 @@ internal fun booksPageContent(quotes: DayQuotes): QuotePageContent {
         var deleteBookQuotes by rememberSaveable(book.id) { mutableStateOf(false) }
         ThreadAlertDialog(
             onDismissRequest = { confirmDeleteBook = null },
-            title = { Text("Delete ${book.title}?") },
+            title = "Delete ${book.title}?",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BodyCaption("Choose whether to keep this book’s quotes.")

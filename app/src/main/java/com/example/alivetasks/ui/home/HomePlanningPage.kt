@@ -190,7 +190,7 @@ internal fun EstimateMinutesDialog(
     val invalid = input.isNotEmpty() && minutes == null
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text(title) },
+        title = title,
         text = {
             OutlinedTextField(input, { input = it.filter(Char::isDigit).take(4) }, singleLine = true,
                 label = { Text("Minutes") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),

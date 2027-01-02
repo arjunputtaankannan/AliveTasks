@@ -187,7 +187,7 @@ internal fun ConfirmSecretGroupDeletion(
     ThreadAlertDialog(
         onDismissRequest = dismiss,
         containerColor = Paper,
-        title = { Text("Delete “${group.name}”?", color = Ink) },
+        title = "Delete “${group.name}”?",
         text = {
             val message = when (linkedCount) {
                 0 -> "This group is empty."

@@ -66,7 +66,7 @@ internal fun TrayTitleLayout(
     field: @Composable () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, Modifier.padding(start = 56.dp), color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
+        OverlayTitle(label, Modifier.padding(start = 56.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             icon()

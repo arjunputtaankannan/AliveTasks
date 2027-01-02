@@ -1586,7 +1586,7 @@ internal fun AppHost(
         if (shortcutQuickAdd) {
             val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             CreationTray(state, dismiss = { shortcutQuickAdd = false }) {
-                Heading("Quick Add")
+                OverlayTitle("Quick Add")
                 Spacer(Modifier.height(8.dp))
                 Capture.entries.filter {
                     dailyRitualsEnabled || it != Capture.HABIT
@@ -1635,7 +1635,7 @@ internal fun AppHost(
         projectReplacement?.let { request ->
             ThreadAlertDialog(
                 onDismissRequest = { request.decision.complete(false) },
-                title = { Text("Replace Essential project?") },
+                title = "Replace Essential project?",
                 text = {
                     Text("“${request.previousName}” will move to Should Do. The new Essential project will appear on Home.")
                 },
@@ -1656,7 +1656,7 @@ internal fun AppHost(
         if (essentialReplacement != null) {
             ThreadAlertDialog(
                 onDismissRequest = { mainViewModel.resolveEssentialReplacement(false) },
-                title = { Text("Replace Essential?") },
+                title = "Replace Essential?",
                 text = { Text("An Essential task is already assigned for this date. Replacing it moves the previous task to Should Do.") },
                 confirmButton = {
                     HapticTextButton(primary = true, onClick = { mainViewModel.resolveEssentialReplacement(true) }) { Text("Replace") }
@@ -1670,7 +1670,7 @@ internal fun AppHost(
             val checked = selectedDay.toString() in plan.history(habit)
             ThreadAlertDialog(
                 onDismissRequest = { habitAwaitingHistoryConfirmation = null },
-                title = { Text("Edit past check-in?") },
+                title = "Edit past check-in?",
                 text = { Text("Change ${habit.name} for ${selectedDay.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}?") },
                 confirmButton = {
                     HapticTextButton(primary = true, onClick = {
@@ -1685,7 +1685,7 @@ internal fun AppHost(
         shareAwaitingConfirmation?.takeUnless { destination == ThreadDestination.SECRET_VAULT }?.let { share ->
             ThreadAlertDialog(
                 onDismissRequest = { shareAwaitingConfirmation = null },
-                title = { Text(share.title.orEmpty().ifBlank { "Save shared text?" }) },
+                title = share.title.orEmpty().ifBlank { "Save shared text?" },
                 text = { Text(share.text) },
                 confirmButton = {
                     HapticTextButton(primary = true, onClick = {

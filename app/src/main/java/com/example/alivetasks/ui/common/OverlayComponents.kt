@@ -13,6 +13,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
@@ -55,24 +58,28 @@ internal fun ThreadOverlaySurface(
 }
 
 @Composable
+internal fun OverlayTitle(label: String, modifier: Modifier = Modifier) {
+    Caption(label.uppercase(), modifier.semantics { heading() }, fontSize = 12.sp, lineHeight = 16.sp)
+}
+
+@Composable
 internal fun ThreadAlertDialog(
     onDismissRequest: () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
-    title: (@Composable () -> Unit)? = null,
+    title: String,
     text: (@Composable () -> Unit)? = null,
     radius: Dp = 28.dp,
     containerColor: Color = Tile,
-    titleContentColor: Color = Ink,
     textContentColor: Color = Muted,
     tonalElevation: Dp = 0.dp
 ) {
     GlassOverlayContent {
         AlertDialog(
             onDismissRequest = onDismissRequest, confirmButton = confirmButton, dismissButton = dismissButton,
-            title = title, text = text, modifier = Modifier.threadGlassOverlay(radius, Paper),
+            title = { OverlayTitle(title) }, text = text, modifier = Modifier.threadGlassOverlay(radius, Paper),
             shape = RoundedCornerShape(radius), containerColor = overlayContainerColor(containerColor),
-            titleContentColor = titleContentColor, textContentColor = textContentColor, tonalElevation = tonalElevation
+            textContentColor = textContentColor, tonalElevation = tonalElevation
         )
     }
 }
@@ -126,13 +133,12 @@ internal fun SettingsDialog(
     }
     ThreadAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(heading, fontFamily = PrimaryFontFamily, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+        title = heading,
         text = content,
         confirmButton = confirm ?: cancel,
         dismissButton = if (confirm != null) cancel else null,
         radius = 20.dp,
         containerColor = Tile,
-        titleContentColor = Ink,
         textContentColor = Muted,
         tonalElevation = 0.dp
     )

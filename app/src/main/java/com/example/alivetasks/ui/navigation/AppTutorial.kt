@@ -25,7 +25,6 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -378,7 +377,7 @@ private fun BoxScope.TutorialOverlay(
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Caption(caption ?: if (total > 1) "${step.page.tutorialLabel} · ${index + 1} OF $total"
                         else "${step.page.tutorialLabel} · QUICK TOUR")
-                    Text(step.title, Modifier.semantics { heading() }, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 22.sp)
+                    OverlayTitle(step.title)
                     BodyCaption(step.instruction)
                     if (!canPractice) {
                         BodyCaption("Once a ritual appears in this view, you can try this here.")
@@ -403,7 +402,7 @@ private fun BoxScope.TutorialOverlay(
 @Composable
 internal fun TutorialPracticeActions(title: String, completionLabel: String, back: () -> Unit, done: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Caption(title, Modifier.weight(1f))
+        OverlayTitle(title, Modifier.weight(1f))
         HapticTextButton(onClick = back) { Text("Back to guide", color = Ink) }
         HapticTextButton(primary = true, onClick = done) { Text(completionLabel, color = if (LocalHomeGlass.current) ActionLabel else Ink) }
     }

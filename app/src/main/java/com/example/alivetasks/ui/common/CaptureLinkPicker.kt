@@ -1,6 +1,6 @@
 package com.example.alivetasks.ui.common
 
-import com.example.alivetasks.ui.navigation.StandardPageTitle
+import com.example.alivetasks.ui.navigation.LibraryBack
 import com.example.alivetasks.ui.navigation.PageHorizontalInset
 import com.example.alivetasks.ui.navigation.PageControlsTopPadding
 import androidx.compose.foundation.background
@@ -172,7 +172,8 @@ internal fun CaptureLinkPicker(
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                 .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                StandardPageTitle("← BACK", dismiss, title ?: "Link ${if (multiple) type.plural else type.label}")
+                LibraryBack("← BACK", dismiss)
+                OverlayTitle(title ?: "Link ${if (multiple) type.plural else type.label}")
                 OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Search ${type.plural}") }, shape = RoundedCornerShape(12.dp))
                 hint?.let { BodyCaption(it) }

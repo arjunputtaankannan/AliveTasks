@@ -69,7 +69,7 @@ internal fun DailyBackupReminder(eligible: Boolean, openBackupSettings: () -> Un
     if (visible && eligible) {
         ThreadAlertDialog(
             onDismissRequest = ::remindLater,
-            title = { Text("Set up daily backups") },
+            title = "Set up daily backups",
             text = { Text("Save an encrypted copy of your AliveTasks data to Google Drive or OneDrive each day.") },
             confirmButton = {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {

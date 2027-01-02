@@ -291,7 +291,7 @@ internal fun FixedDayTimeline(
     if (editing) draft?.let { range ->
         ThreadAlertDialog(
             onDismissRequest = { if (!saving) editing = false },
-            title = { Text("Schedule task") },
+            title = "Schedule task",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(rangeLabel(range), color = Muted)

@@ -61,7 +61,7 @@ private fun MilestoneDateField(
     val day = LocalDate.parse(selected)
     ThreadAlertDialog(
         onDismissRequest = { picking = false },
-        title = { Text("Target date") },
+        title = "Target date",
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 if (lower != null || upper != null) BodyCaption(
@@ -96,7 +96,7 @@ internal fun MilestoneEditorDialog(
     val scope = rememberCoroutineScope()
     ThreadAlertDialog(
         onDismissRequest = { if (!saving) dismiss() },
-        title = { Text(if (editing) "Edit milestone" else "Add milestone") },
+        title = if (editing) "Edit milestone" else "Add milestone",
         text = {
             val focus = LocalFocusManager.current
             Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -186,7 +186,7 @@ internal fun ProjectMilestonesPage(
         }
     }
     steps.firstOrNull { it.id == deleting }?.let { step ->
-        ThreadAlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete milestone?") },
+        ThreadAlertDialog(onDismissRequest = { deleting = null }, title = "Delete milestone?",
             text = { Text(step.title) },
             dismissButton = { HapticTextButton(onClick = { deleting = null }) { Text("Cancel", color = Ink) } },
             confirmButton = { DialogConfirmButton("Delete") {

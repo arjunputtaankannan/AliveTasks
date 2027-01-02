@@ -164,8 +164,8 @@ internal fun DateSelectionDialog(
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         ThreadOverlaySurface(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(horizontal = 16.dp), 24.dp) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Caption(if (rangeEnabled) "SELECT A DAY OR RANGE" else "SELECT A DAY",
-                    Modifier.padding(vertical = 8.dp), fontSize = 12.sp, lineHeight = 16.sp)
+                OverlayTitle(if (rangeEnabled) "Select a day or range" else "Select a day",
+                    Modifier.padding(vertical = 8.dp))
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     val dialogFocus = androidx.compose.ui.platform.LocalFocusManager.current
                     SwipePages(dates.month,
@@ -270,7 +270,7 @@ internal fun ScheduleTimePicker(
     val picker = rememberTimePickerState(initial.hour, initial.minute, is24Hour = use24HourTime)
     ThreadAlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$field time") },
+        title = "$field time",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 TimePicker(
@@ -298,7 +298,6 @@ internal fun ScheduleTimePicker(
         },
         dismissButton = { ThreadTextButton(onClick = onDismiss) { Text("Cancel") } },
         containerColor = Tile,
-        titleContentColor = Ink,
         textContentColor = Muted,
         tonalElevation = 0.dp
     )

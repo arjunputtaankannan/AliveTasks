@@ -138,7 +138,7 @@ private fun VaultPinDialog(
         else -> "Unlock note"
     }
     ThreadAlertDialog(
-        onDismissRequest = dismiss, containerColor = Paper, title = { Text(label) },
+        onDismissRequest = dismiss, containerColor = Paper, title = label,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (setup) BodyCaption("Choose a PIN with at least four digits. You’ll use it to open locked notes.")

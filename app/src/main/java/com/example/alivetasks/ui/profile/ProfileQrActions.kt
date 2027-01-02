@@ -153,7 +153,7 @@ internal fun ProfileQrActions(
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
                             .padding(start = 26.dp, end = 26.dp, bottom = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Heading("Share details")
+                            OverlayTitle("Share details")
                             if (fields.isEmpty()) BodyCaption("Add a profile detail before generating a QR code.")
                             else {
                                 BodyCaption("Anyone who scans the QR can read the details you select.")

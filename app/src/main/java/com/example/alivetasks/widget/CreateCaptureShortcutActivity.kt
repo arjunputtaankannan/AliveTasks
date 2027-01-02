@@ -43,7 +43,7 @@ class CreateCaptureShortcutActivity : ComponentActivity() {
                     if (LocalHomeGlass.current) Spacer(Modifier.fillMaxSize().trackWallpaperPlacement())
                     ThreadAlertDialog(
                         onDismissRequest = ::finish,
-                        title = { Text(stringResource(R.string.widget_quick_add)) },
+                        title = stringResource(R.string.widget_quick_add),
                         text = {
                             Column {
                                 HomeScreenShortcuts.Capture.entries.filter {

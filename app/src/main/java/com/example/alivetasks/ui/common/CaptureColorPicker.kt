@@ -160,7 +160,7 @@ private fun ColorPickerPage(
                             preferences.edit().putBoolean("grid", grid).apply()
                         }
                     }
-                    DayThreadHeading(title)
+                    OverlayTitle(title)
                 }
                 if (grid) LazyVerticalGrid(GridCells.Adaptive(88.dp), Modifier.weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -272,7 +272,7 @@ private fun CustomColorDialog(initial: String?, dismiss: () -> Unit, choose: (St
         blue = android.graphics.Color.blue(argb).toString()
     }
     ThreadAlertDialog(onDismissRequest = dismiss,
-        title = { Text("Custom color") },
+        title = "Custom color",
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {

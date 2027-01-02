@@ -121,7 +121,7 @@ internal fun LocalBackupSettingsPage(vm: MainViewModel, onBack: () -> Unit) {
         }
         ThreadAlertDialog(
             onDismissRequest = dismiss,
-            title = { Text(if (restoring) "Restore app data" else "Create encrypted backup") },
+            title = if (restoring) "Restore app data" else "Create encrypted backup",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BodyCaption(if (restoring) "Records with matching IDs will be replaced by the backup. Other records stay on this device."

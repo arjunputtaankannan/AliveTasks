@@ -257,7 +257,7 @@ internal fun TaskDurationHandle(task: Task, estimate: Int?, showSchedule: Boolea
         val endPreview = if (valid != null) selectedStart?.plusMinutes(valid.toLong()) else null
         ThreadAlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text(if (showSchedule) "Task schedule" else "Task duration") },
+            title = if (showSchedule) "Task schedule" else "Task duration",
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showSchedule) {

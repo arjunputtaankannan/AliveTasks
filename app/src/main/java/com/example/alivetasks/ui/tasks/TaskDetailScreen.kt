@@ -299,7 +299,7 @@ private fun TaskDetailSubtasks(task: Task, vm: MainViewModel) {
     draft?.takeIf { canEdit }?.let { name ->
         ThreadAlertDialog(
             onDismissRequest = { if (!saving) draft = null },
-            title = { Text(if (editingId == null) "Add subtask" else "Edit subtask") },
+            title = if (editingId == null) "Add subtask" else "Edit subtask",
             text = {
                 OutlinedTextField(name, { draft = it }, Modifier.fillMaxWidth(),
                     enabled = !saving, singleLine = true, label = { Text("Subtask name") },

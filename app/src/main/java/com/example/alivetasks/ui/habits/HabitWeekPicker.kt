@@ -83,7 +83,7 @@ private fun HabitWeekPicker(
                     Modifier.fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
-                    Text("SELECT WEEK", color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
+                    OverlayTitle("Select week")
                     Text("${shortDate(selectedWeek.toString())} – ${shortDate(selectedWeek.plusDays(6).toString())}",
                         modifier = Modifier.padding(top = 8.dp), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 20.sp)
                     SwipePages(year, neighbor = { step -> (year + step).takeIf { it in 1..9999 } },

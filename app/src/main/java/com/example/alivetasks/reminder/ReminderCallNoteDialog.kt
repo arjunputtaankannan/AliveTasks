@@ -136,7 +136,7 @@ internal fun ReminderCallNoteDialog(
 
     ThreadAlertDialog(
         onDismissRequest = { if (!saving) dismiss() },
-        title = { Text("Call note", fontFamily = PrimaryFontFamily) },
+        title = "Call note",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(draft, {

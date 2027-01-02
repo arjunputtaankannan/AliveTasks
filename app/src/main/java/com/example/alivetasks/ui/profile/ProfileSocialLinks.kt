@@ -57,7 +57,7 @@ internal fun ProfileSocialLinks(
         val existing = links.any { it.id == id }
         ThreadAlertDialog(
             onDismissRequest = { editing = null },
-            title = { ProfileSectionTitle(if (existing) "Edit social link" else "Add social link") },
+            title = if (existing) "Edit social link" else "Add social link",
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProfileField("Label (e.g. Instagram)", label, true) { label = it.take(40) }

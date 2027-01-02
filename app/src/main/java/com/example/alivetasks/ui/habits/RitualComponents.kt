@@ -677,10 +677,9 @@ internal fun RitualCheckInDialog(
         onDismissRequest = onDismiss,
         radius = 18.dp,
         containerColor = Paper,
-        titleContentColor = Ink,
         textContentColor = Muted,
         tonalElevation = 0.dp,
-        title = { Text("$action?", fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium) },
+        title = "$action?",
         text = { Text("$habitName · $formattedDate", fontFamily = PrimaryFontFamily) },
         confirmButton = {
             DialogConfirmButton(action) {

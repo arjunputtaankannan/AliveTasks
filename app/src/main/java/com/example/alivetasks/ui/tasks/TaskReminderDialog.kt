@@ -88,7 +88,7 @@ internal fun TaskReminderDialog(
     ThreadAlertDialog(
         onDismissRequest = close,
         containerColor = Paper,
-        title = { Text("Reminders", color = Ink, fontFamily = PrimaryFontFamily) },
+        title = "Reminders",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (rules.isEmpty()) BodyCaption("No reminders yet. Add one to get an alert for this item.")
@@ -243,7 +243,7 @@ private fun ReminderRulePicker(task: Task, rule: ReminderRule?, initialMode: Str
     ThreadAlertDialog(
         onDismissRequest = dismiss,
         containerColor = Paper,
-        title = { Text(if (rule == null) "Add reminder" else "Edit reminder", color = Ink, fontFamily = PrimaryFontFamily) },
+        title = if (rule == null) "Add reminder" else "Edit reminder",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Caption("TYPE")
@@ -344,7 +344,7 @@ private fun ReminderSchedulePicker(
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Reminder schedule", fontFamily = PrimaryFontFamily) },
+        title = "Reminder schedule",
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ScheduleRangeCalendar(month, from, through, changeMonth = { month = month.plusMonths(it) },
@@ -399,7 +399,7 @@ private fun ReminderOffsetPicker(offset: Long, startAt: Long?, now: Long, dismis
     }
     ThreadAlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Before start", fontFamily = PrimaryFontFamily) },
+        title = "Before start",
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (presets.isNotEmpty()) {

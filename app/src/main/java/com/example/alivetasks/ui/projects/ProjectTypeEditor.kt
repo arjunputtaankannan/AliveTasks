@@ -179,7 +179,7 @@ internal fun ProjectTypeEditor(type: ProjectType?, usedNames: List<String>, onBa
         var title by rememberSaveable(index) { mutableStateOf(original.orEmpty()) }
         ThreadAlertDialog(
             onDismissRequest = { editingMilestone = null },
-            title = { Text(if (original == null) "Add milestone" else "Edit milestone") },
+            title = if (original == null) "Add milestone" else "Edit milestone",
             text = {
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Milestone name") }, shape = fieldShape)

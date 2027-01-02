@@ -112,7 +112,7 @@ class VaultAutofillActivity : ComponentActivity() {
                                 if (signatureChanged) {
                                     ThreadAlertDialog(
                                         onDismissRequest = ::finish,
-                                        title = { Text("App signature changed") },
+                                        title = "App signature changed",
                                         text = { Text("Alive Secrets blocked autofill for ${target.packageName}.") },
                                         confirmButton = { ThreadTextButton(onClick = ::finish) { Text("Close") } }
                                     )
