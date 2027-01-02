@@ -36,6 +36,8 @@ import com.example.alivetasks.ui.habits.HabitFeedStateHolder
 import com.example.alivetasks.ui.theme.ThemePreference
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -762,15 +764,41 @@ class MainViewModel @Inject constructor(
     }
 
     // --- Project Actions ---
+    internal class ProjectReplacement(val previousName: String) {
+        val decision = CompletableDeferred<Boolean>()
+    }
+
+    private val _projectReplacement = MutableStateFlow<ProjectReplacement?>(null)
+    internal val projectReplacement = _projectReplacement.asStateFlow()
+
+    private suspend fun <T> saveWithProjectPriority(save: suspend (String?) -> T): T {
+        var replaceId: String? = null
+        while (true) {
+            try {
+                return save(replaceId)
+            } catch (conflict: ProjectRepository.EssentialConflict) {
+                val request = ProjectReplacement(conflict.previous.name)
+                _projectReplacement.getAndUpdate { request }?.decision?.complete(false)
+                try {
+                    if (!request.decision.await()) throw CancellationException("Project replacement cancelled")
+                    replaceId = conflict.previous.id
+                } finally {
+                    _projectReplacement.compareAndSet(request, null)
+                }
+            }
+        }
+    }
+
     suspend fun createLinkedProject(name: String, description: String?, endDate: String?, taskIds: Set<String>, emoji: String?,
         startDate: String? = null, reminderTimeMillis: Long? = null, milestoneNames: List<String> = emptyList(),
         priority: String = TaskPriority.ShouldDo.label, reminderMode: String = com.example.alivetasks.reminder.ReminderManager.MODE_NOTIFICATION,
         reminderRulesJson: String? = null, noteIds: Set<String> = emptySet(), colorHex: String? = null, templateName: String? = null,
-        milestoneDates: List<String?> = emptyList()) =
+        milestoneDates: List<String?> = emptyList()) = saveWithProjectPriority { replaceId ->
         projectRepository.createProject(name, description, colorHex = colorHex, startDate = startDate, endDate = endDate, linkedTaskIds = taskIds,
             emoji = emoji, reminderTimeMillis = reminderTimeMillis, reminderMode = reminderMode,
             milestoneNames = milestoneNames, priority = priority, reminderRulesJson = reminderRulesJson, linkedNoteIds = noteIds,
-            templateName = templateName, milestoneDates = milestoneDates)
+            templateName = templateName, milestoneDates = milestoneDates, replaceId = replaceId)
+    }
 
     fun createProject(
         name: String,
@@ -785,14 +813,19 @@ class MainViewModel @Inject constructor(
         status: String = "IN_PROGRESS"
     ) {
         viewModelScope.launch {
-            projectRepository.createProject(name, description, colorHex, iconName, startDate, endDate, startTime, endTime, priority, status)
+            saveWithProjectPriority { replaceId ->
+                projectRepository.createProject(name, description, colorHex, iconName, startDate, endDate, startTime, endTime,
+                    priority, status, replaceId = replaceId)
+            }
         }
     }
 
     suspend fun saveProjectDetails(project: Project, initial: Set<String>, selected: Set<String>,
         initialNotes: Set<String> = emptySet(), selectedNotes: Set<String> = emptySet()
-    ) = projectRepository.saveProjectDetails(project, selected - initial, initial - selected,
-        selectedNotes - initialNotes, initialNotes - selectedNotes)
+    ) = saveWithProjectPriority { replaceId ->
+        projectRepository.saveProjectDetails(project, selected - initial, initial - selected,
+            selectedNotes - initialNotes, initialNotes - selectedNotes, replaceId)
+    }
 
     private fun changeProject(onFailure: () -> Unit, change: suspend () -> Boolean) {
         viewModelScope.launch {
@@ -809,7 +842,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun setProjectPriority(id: String, priority: String, onFailure: () -> Unit) =
-        changeProject(onFailure) { projectRepository.setPriority(id, priority) }
+        changeProject(onFailure) { saveWithProjectPriority { projectRepository.setPriority(id, priority, it) } }
 
     fun setProjectArchived(id: String, archived: Boolean, onFailure: () -> Unit) =
         changeProject(onFailure) { projectRepository.setArchiveState(id, archived) }
@@ -819,7 +852,10 @@ class MainViewModel @Inject constructor(
 
     fun saveProject(project: Project, isNew: Boolean) {
         viewModelScope.launch {
-            if (isNew) projectRepository.insertProject(project) else projectRepository.updateProject(project)
+            saveWithProjectPriority { replaceId ->
+                if (isNew) projectRepository.insertProject(project, replaceId)
+                else projectRepository.updateProject(project, replaceId)
+            }
         }
     }
 
@@ -833,7 +869,9 @@ class MainViewModel @Inject constructor(
         onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
-            projectRepository.saveProjectDraft(project, isNew, taskIds, noteIds, milestones, attachments)
+            saveWithProjectPriority { replaceId ->
+                projectRepository.saveProjectDraft(project, isNew, taskIds, noteIds, milestones, attachments, replaceId)
+            }
             onSaved()
         }
     }

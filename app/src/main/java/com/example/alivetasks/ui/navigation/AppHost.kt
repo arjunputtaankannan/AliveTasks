@@ -20,9 +20,7 @@ import com.example.alivetasks.ui.theme.ThemePreference
 import com.example.alivetasks.ui.habits.*
 import com.example.alivetasks.ui.settings.*
 import com.example.alivetasks.ui.library.*
-import com.example.alivetasks.ui.projects.HomeFocusProjectCard
-import com.example.alivetasks.ui.projects.LocalHomeFocusProject
-import com.example.alivetasks.ui.projects.rememberHomeFocusProject
+import com.example.alivetasks.ui.projects.EssentialProjectCard
 import com.example.alivetasks.ui.search.*
 import com.example.alivetasks.ui.vault.*
 
@@ -61,6 +59,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -163,10 +162,7 @@ internal fun AppHost(
     val deletedTasks by mainViewModel.deletedTasks.collectAsStateWithLifecycle()
     val deletedNotes by mainViewModel.deletedNotes.collectAsStateWithLifecycle()
     val projects by mainViewModel.projectsWithStats.collectAsStateWithLifecycle()
-    val focusProjectState = rememberHomeFocusProject()
-    val focusProject = projects.firstOrNull {
-        it.project.id == focusProjectState.id && it.project.archivedAt == null
-    }
+    val essentialProject = projects.firstOrNull { it.project.isEssential }
     val archived by mainViewModel.archivedProjectsWithStats.collectAsStateWithLifecycle()
     val notes by mainViewModel.notesFeed.collectAsStateWithLifecycle()
     val dayContent = rememberHomeDayContent(tasks, backlog, selectedDay, today, plan)
@@ -271,6 +267,7 @@ internal fun AppHost(
     val noteFilters = rememberSaveable(saver = CollectionFilter.saver) {
         CollectionFilter.savedView(context, LibraryCollectionKind.Notes)
     }
+    var notesGrid by remember(prefs) { mutableStateOf(prefs.getBoolean("notesGrid", false)) }
     val isCollection = destination in setOf(ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES)
     val collectionSelection = remember(screen) { CollectionSelection() }
     val visit: (String) -> Unit = { destination ->
@@ -594,7 +591,6 @@ internal fun AppHost(
         LocalHiddenVaultEntry provides (if (!showVaultInLibrary && destination != ThreadDestination.SECRET_VAULT) {
             { visit("Secret vault") }
         } else null),
-        LocalHomeFocusProject provides focusProjectState,
         LocalCompactHome provides (compactHome && destination == ThreadDestination.HOME)
     ) {
     GlassAppearance(
@@ -1101,7 +1097,11 @@ internal fun AppHost(
                             .padding(start = PageHorizontalInset, end = PageHorizontalInset, top = PageControlsTopPadding)) {
                             CollectionTopControls(LibraryCollectionKind.fromRoute(kind), filters, tasks, deletedTasks, projects + archived,
                                 notes.notes, LocalDate.now(), collapseTaskGroupsByDefault,
-                                openLibrary = toggleLibrary)
+                                openLibrary = toggleLibrary, notesGrid = notesGrid,
+                                toggleNotesGrid = {
+                                    notesGrid = !notesGrid
+                                    prefs.edit().putBoolean("notesGrid", notesGrid).apply()
+                                })
                         }
                     }
                     if (destination == ThreadDestination.HABITS) {
@@ -1174,6 +1174,10 @@ internal fun AppHost(
                             }
                         }
                         val pageDrag = if (active) drag else remember { DayTaskDrag() }
+                        val noteColumns = if (destination == ThreadDestination.NOTES && notesGrid) {
+                            val available = LocalConfiguration.current.screenWidthDp.dp - PageHorizontalInset * 2
+                            (available / 176.dp).toInt().coerceAtLeast(2)
+                        } else 1
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize().clipToBounds()
                                     .then(if (active) Modifier.onGloballyPositioned { drag.viewport = it.boundsInRoot() } else Modifier)
@@ -1190,8 +1194,9 @@ internal fun AppHost(
                                     bottom = pageBottomPadding),
                                 verticalArrangement = Arrangement.spacedBy(when (destination) {
                                     ThreadDestination.HOME -> 0.dp
-                                    ThreadDestination.TASKS, ThreadDestination.PROJECTS, ThreadDestination.NOTES,
-                                    ThreadDestination.HABITS -> 8.dp
+                                    ThreadDestination.PROJECTS, ThreadDestination.NOTES ->
+                                        if (noteColumns > 1 || LocalHomeGlass.current) 8.dp else 2.dp
+                                    ThreadDestination.TASKS, ThreadDestination.HABITS -> 8.dp
                                     else -> 10.dp
                                 })) {
                                 if (kind !in setOf("Day thread", "Library", "Settings", "Quotes", "All tasks", "Habits", "Projects", "Notes", "Project", "Task", "Note", "Focus", "Energy", "Create note", "Create project note")) {
@@ -1239,9 +1244,9 @@ internal fun AppHost(
                                         dayViewMotion = dayViewMotion,
                                         quotes = quotes,
                                         dailyRitualsEnabled = dailyRitualsEnabled,
-                                        focusProjectContent = {
-                                            focusProject?.let { entry ->
-                                                HomeFocusProjectCard(entry) {
+                                        essentialProjectContent = {
+                                            essentialProject?.let { entry ->
+                                                EssentialProjectCard(entry) {
                                                     visit("Project/${entry.project.id}")
                                                 }
                                             }
@@ -1352,6 +1357,7 @@ internal fun AppHost(
                                     else -> threadLibrary(destination, if (active) id else "", pageFilters, today, tasks, deletedTasks, projects + archived, notes, deletedNotes, plan, visit,
                                         complete,
                                         dailyRitualsEnabled, collapseTaskGroupsByDefault, mainViewModel, back,
+                                        noteColumns = noteColumns,
                                         openLibrary = toggleLibrary,
                                         collectionSelection = collectionSelection, applySelection = applySelection,
                                         pinnedBackground = { Modifier.homeBackdrop(backdrop, backdropCoordinates) },
@@ -1645,6 +1651,22 @@ internal fun AppHost(
             }
         )
         val essentialReplacement by mainViewModel.essentialReplacement.collectAsStateWithLifecycle()
+        val projectReplacement by mainViewModel.projectReplacement.collectAsStateWithLifecycle()
+        projectReplacement?.let { request ->
+            ThreadAlertDialog(
+                onDismissRequest = { request.decision.complete(false) },
+                title = { Text("Replace Essential project?") },
+                text = {
+                    Text("“${request.previousName}” will move to Should Do. The new Essential project will appear on Home.")
+                },
+                confirmButton = {
+                    HapticTextButton(primary = true, onClick = { request.decision.complete(true) }) { Text("Replace") }
+                },
+                dismissButton = {
+                    HapticTextButton(onClick = { request.decision.complete(false) }) { Text("Cancel") }
+                }
+            )
+        }
         focusReview?.let { review ->
             FocusTimeReviewDialog(review, dismiss = { focusReview = null }) { actual ->
                 focusReview = null

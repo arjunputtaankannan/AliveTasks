@@ -4,12 +4,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -19,6 +14,7 @@ import com.example.alivetasks.ui.icons.ModernIcons
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.Note
@@ -26,7 +22,9 @@ import com.example.alivetasks.data.model.NoteWithRelatedNames
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.*
+import com.example.alivetasks.ui.text.NoteBodyBlock
 import com.example.alivetasks.ui.text.NoteBodyKind
+import com.example.alivetasks.ui.text.noteReadableMarkdown
 import com.example.alivetasks.ui.text.noteReadingBody
 import com.example.alivetasks.ui.text.parseNoteBody
 import com.example.alivetasks.MainViewModel
@@ -38,7 +36,8 @@ internal fun LazyListScope.NotesScreen(
     notes: List<NoteWithRelatedNames>,
     deletedNotes: List<NoteWithRelatedNames>,
     projects: List<ProjectWithStats>,
-    vm: MainViewModel
+    vm: MainViewModel,
+    columns: Int
 ) {
     val filters = state.filters
     val selection = state.selection
@@ -124,8 +123,25 @@ internal fun LazyListScope.NotesScreen(
             }
         }
         if (usesRecentSections || collectionSectionExpanded("note", section, filters, collapseTaskGroupsByDefault)) {
-            items(section.entries, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
-                NoteCollectionRow(entry, filters.selection == "Archived", selection, vm, visit)
+            val archived = filters.selection == "Archived"
+            if (columns == 1) {
+                items(section.entries, key = { "library-note-${it.note.id}" }, contentType = { "library-note" }) { entry ->
+                    NoteCollectionRow(entry, archived, selection, vm, visit)
+                }
+            } else {
+                // Keep section headers and selection full-width in the shared lazy list.
+                items(section.entries.chunked(columns), key = { "library-note-${it.first().note.id}" },
+                    contentType = { "library-note-grid" }) { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { entry ->
+                            key(entry.note.id) {
+                                NoteCollectionRow(entry, archived, selection, vm, visit, grid = true,
+                                    modifier = Modifier.weight(1f).fillMaxHeight())
+                            }
+                        }
+                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
         }
     }
@@ -166,38 +182,54 @@ private fun Note.editedDay(): LocalDate =
 
 private fun Note.collectionTitle() = if (isEncrypted) "Locked note" else title.ifBlank { "Untitled" }
 
+internal fun noteCollectionPreview(blocks: List<NoteBodyBlock>): String = blocks.asSequence()
+    .filter { it.kind != NoteBodyKind.DIVIDER && it.kind != NoteBodyKind.IMAGE }
+    .map { if (it.kind == NoteBodyKind.CODE) it.text else noteReadableMarkdown(it.text) }
+    .filter { it.isNotBlank() }
+    .take(2)
+    .joinToString(" ")
+
 @Composable
 private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, selection: CollectionSelection,
-    vm: MainViewModel, visit: (String) -> Unit) {
+    vm: MainViewModel, visit: (String) -> Unit, grid: Boolean = false, modifier: Modifier = Modifier) {
     val note = entry.note
     val open = { visit("Note/${note.id}") }
     val projectId = note.projectId
     val projectName = entry.projectName
     val edited = java.time.Instant.ofEpochMilli(note.lastEditedTime).atZone(java.time.ZoneId.systemDefault())
-    val editedTime = edited.toLocalTime().formatThreadTime(LocalUse24HourTime.current)
+    val date = shortDate(edited.toLocalDate().toString())
     val blocks = remember(note.isEncrypted, note.content) {
         if (note.isEncrypted) emptyList() else parseNoteBody(noteReadingBody(note.content).markdown)
     }
-    val checklist = blocks.filter { it.kind == NoteBodyKind.CHECKLIST }
-    val preview = if (note.isEncrypted) "Encrypted on this device" else blocks.asSequence()
-        .filter { it.kind !in setOf(NoteBodyKind.DIVIDER, NoteBodyKind.IMAGE) }
-        .map { it.text.trim() }.filter { it.isNotBlank() }.take(2).joinToString(" ")
-    CollectionEntryRow(note.id, selection, null, note.collectionTitle(),
-        note.emoji.takeUnless { note.isEncrypted }, "Open note", open,
-        fallbackIcon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote,
-        colorHex = note.colorHex.takeUnless { note.isEncrypted },
-        compact = true,
-        trailing = {
-            HapticIconButton(enabled = !archived, onClick = { vm.toggleNotePinned(note.id, !note.isPinned) }) {
-                Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
-                    if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned && !archived) Ink else Muted,
-                    modifier = Modifier.size(16.dp))
-            }
-        }) {
-        if (preview.isNotBlank()) {
-            Text(preview, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val checklist = remember(blocks) { blocks.filter { it.kind == NoteBodyKind.CHECKLIST } }
+    val preview = remember(blocks, note.isEncrypted) {
+        if (note.isEncrypted) "Encrypted on this device" else noteCollectionPreview(blocks)
+    }
+    val emoji = note.emoji.takeUnless { note.isEncrypted }
+    val icon = if (note.isEncrypted) ModernIcons.Lock else ModernIcons.RoundedNote
+    val color = note.colorHex.takeUnless { note.isEncrypted }
+
+    @Composable
+    fun Favorite() {
+        HapticIconButton(enabled = !archived, onClick = { vm.toggleNotePinned(note.id, !note.isPinned) }) {
+            Icon(if (note.isPinned) ModernIcons.FavoriteFilled else ModernIcons.Favorite,
+                if (note.isPinned) "Remove favorite" else "Add favorite", tint = if (note.isPinned && !archived) Ink else Muted,
+                modifier = Modifier.size(16.dp))
         }
+    }
+
+    @Composable
+    fun ProjectLink() {
+        if (projectId != null && !projectName.isNullOrBlank() && !selection.active) {
+            TaskRecordLink(projectName, ModernIcons.Project, entry.projectEmoji, entry.projectColor,
+                "Open project", onClick = { visit("Project/$projectId") }, compact = true)
+        } else {
+            BodyCaption(projectName?.takeIf { it.isNotBlank() } ?: if (projectId.isNullOrBlank()) "Personal" else "Project")
+        }
+    }
+
+    @Composable
+    fun Checklist() {
         if (checklist.isNotEmpty()) {
             val checkedCount = checklist.count { it.checked }
             var expanded by rememberSaveable(note.id) { mutableStateOf(false) }
@@ -212,14 +244,16 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
                     ) { expanded = !expanded }
                 ),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (grid) 4.dp else 8.dp)
             ) {
                 if (checkedCount == checklist.size) {
                     CompletionTick(Accent, Modifier.size(18.dp))
-                    Text("All $checkedCount checked", color = Accent, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
+                    Text(if (grid) "$checkedCount/$checkedCount" else "All $checkedCount checked",
+                        Modifier.weight(1f, fill = false), color = Accent, fontFamily = PrimaryFontFamily, fontSize = 13.sp)
                 } else {
                     Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
-                    BodyCaption("$checkedCount/${checklist.size} checked")
+                    BodyCaption("$checkedCount/${checklist.size}" + if (grid) "" else " checked",
+                        Modifier.weight(1f, fill = false))
                 }
                 if (!selection.active) {
                     Icon(if (showItems) ModernIcons.ChevronUp else ModernIcons.ChevronDown,
@@ -250,20 +284,37 @@ private fun NoteCollectionRow(entry: NoteWithRelatedNames, archived: Boolean, se
                 if (saveFailed) Text("Could not update the checklist.", color = RailRed)
             }
         }
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 40.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                if (projectId != null && !projectName.isNullOrBlank() && !selection.active) {
-                    TaskRecordLink(projectName, ModernIcons.Project, entry.projectEmoji, entry.projectColor,
-                        "Open project", onClick = { visit("Project/$projectId") }, compact = true)
-                } else {
-                    BodyCaption(projectName?.takeIf { it.isNotBlank() } ?: if (projectId.isNullOrBlank()) "Personal" else "Project")
-                }
+    }
+
+    if (grid) {
+        Column(modifier.dayHomeGlass(14.dp, Tile)
+            .collectionItemClick(note.id, selection, "Open note", open)
+            .padding(start = 10.dp, end = 8.dp, bottom = 8.dp)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = StandardTouchTarget),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                RecordIcon(emoji, icon, color, size = 18.dp)
+                Caption(date, Modifier.weight(1f))
+                if (selection.active) TaskCheckboxMark(note.id in selection.ids) else Favorite()
             }
-            Caption("${shortDate(edited.toLocalDate().toString())} · $editedTime")
+            Text(note.collectionTitle(), color = Ink, fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
+                fontSize = 17.sp, lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (preview.isNotBlank()) {
+                Text(preview, Modifier.padding(top = 3.dp), color = Muted, fontFamily = PrimaryFontFamily,
+                    fontSize = 13.sp, lineHeight = 17.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            Checklist()
+            Spacer(Modifier.weight(1f))
+            if (projectId != null) ProjectLink()
+        }
+    } else {
+        CollectionEntryRow(note.id, selection, null, note.collectionTitle(), emoji, "Open note", open,
+            fallbackIcon = icon, colorHex = color, preview = preview, trailing = { Favorite() }) {
+            Checklist()
+            Row(Modifier.fillMaxWidth().heightIn(min = 28.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { ProjectLink() }
+                Caption("$date · ${edited.toLocalTime().formatThreadTime(LocalUse24HourTime.current)}")
+            }
         }
     }
 }

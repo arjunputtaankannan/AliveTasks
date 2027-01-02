@@ -40,7 +40,7 @@ import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.ProjectWithStats
 import com.example.alivetasks.ui.habits.RitualCards
 import com.example.alivetasks.ui.home.DayPlan
-import com.example.alivetasks.ui.projects.HomeFocusProjectCard
+import com.example.alivetasks.ui.projects.EssentialProjectCard
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.model.TaskPriority
 import com.example.alivetasks.reminder.MockCallScreen
@@ -254,15 +254,16 @@ private fun PlanPreview() {
         )
     }
     RitualCards(rituals, today, plan, history = {}, update = {}, toggle = {})
-    val focusProject = remember {
+    val essentialProject = remember {
         ProjectWithStats(
-            project = Project(id = "welcome-project", name = "Launch plan", colorHex = "#2C8878"),
+            project = Project(id = "welcome-project", name = "Launch plan", colorHex = "#2C8878",
+                priority = TaskPriority.Essential.label),
             totalTasks = 4,
             completedTasks = 2,
             milestones = listOf(ProjectMilestone(id = "welcome-draft", projectId = "welcome-project", title = "First draft"))
         )
     }
-    HomeFocusProjectCard(focusProject, open = {})
+    EssentialProjectCard(essentialProject, open = {})
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Row(Modifier.height(if (LocalHomeGlass.current) GlassControlHeight else 38.dp).clip(RoundedCornerShape(12.dp))
             .dayHomeGlass(12.dp, Tile, balanceReflection = true).padding(horizontal = 3.dp)) {
@@ -473,12 +474,11 @@ private fun NotesPreview() {
     CollectionEntryRow(
         id = "preview-note", selection = selection, context = null, title = "Donation checklist",
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
-        colorHex = "#2C8878", compact = true,
+        colorHex = "#2C8878", preview = "Bag the clothes and set aside books for the library.",
         trailing = {
             Icon(ModernIcons.FavoriteFilled, null, tint = Ink, modifier = Modifier.size(16.dp))
         }
     ) {
-        BodyCaption("Bag the clothes and set aside books for the library.")
         Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(ModernIcons.RoundedTasks, null, tint = Muted, modifier = Modifier.size(18.dp))
@@ -497,9 +497,9 @@ private fun NotesPreview() {
     CollectionEntryRow(
         id = "preview-personal-note", selection = selection, context = null, title = "Weekend ideas",
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
-        compact = true, trailing = { Icon(ModernIcons.Favorite, null, tint = Muted, modifier = Modifier.size(16.dp)) }
+        preview = "Try the canal walk and pick up coffee on the way home.",
+        trailing = { Icon(ModernIcons.Favorite, null, tint = Muted, modifier = Modifier.size(16.dp)) }
     ) {
-        BodyCaption("Try the canal walk and pick up coffee on the way home.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             BodyCaption("Personal")
             Caption("Dec 29 · 6:20 PM")
@@ -508,9 +508,9 @@ private fun NotesPreview() {
     CollectionEntryRow(
         id = "preview-launch-note", selection = selection, context = null, title = "Draft review",
         emoji = null, openLabel = "Open note", open = {}, fallbackIcon = ModernIcons.RoundedNote,
-        compact = true, trailing = { Icon(ModernIcons.Favorite, null, tint = Muted, modifier = Modifier.size(16.dp)) }
+        preview = "Confirm the launch date and check the links before sharing.",
+        trailing = { Icon(ModernIcons.Favorite, null, tint = Muted, modifier = Modifier.size(16.dp)) }
     ) {
-        BodyCaption("Confirm the launch date and check the links before sharing.")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 TaskRecordLink("Launch plan", ModernIcons.Project, null, "#2C8878",

@@ -27,6 +27,7 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
     dailyRitualsEnabled: Boolean,
     collapseTaskGroupsByDefault: Boolean,
     vm: MainViewModel, back: () -> Unit, openLibrary: () -> Unit,
+    noteColumns: Int,
     collectionSelection: CollectionSelection, applySelection: (CollectionBatchAction, Set<String>) -> Unit,
     pinnedBackground: @Composable () -> Modifier,
     focusedMinutes: (String) -> Int? = { null }) {
@@ -58,7 +59,7 @@ internal fun LazyListScope.threadLibrary(destination: ThreadDestination?, id: St
                     focusedMinutes = focusedMinutes
                 )
                 ThreadDestination.PROJECTS -> ProjectsScreen(collectionState, projects, tasks, vm)
-                ThreadDestination.NOTES -> NotesScreen(collectionState, notes.notes, deletedNotes, projects, vm)
+                ThreadDestination.NOTES -> NotesScreen(collectionState, notes.notes, deletedNotes, projects, vm, noteColumns)
                 else -> Unit
             }
         }

@@ -34,7 +34,8 @@ import com.example.alivetasks.util.parseLocalDateOrNull
 internal fun CollectionTopControls(
     kind: LibraryCollectionKind, filters: CollectionFilter, tasks: List<TaskWithRelatedNames>,
     deletedTasks: List<TaskWithRelatedNames>, projects: List<ProjectWithStats>,
-    notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean, openLibrary: () -> Unit
+    notes: List<NoteWithRelatedNames>, today: LocalDate, collapse: Boolean, openLibrary: () -> Unit,
+    notesGrid: Boolean, toggleNotesGrid: () -> Unit
 ) {
     val pickRange = LocalDateRangePicker.current
     Row(Modifier.fillMaxWidth().heightIn(min = PageControlsHeight), verticalAlignment = Alignment.CenterVertically) {
@@ -56,7 +57,8 @@ internal fun CollectionTopControls(
                     }
                 }
             }
-            CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, collapse, compact = true)
+            CollectionViewMenu(kind, filters, tasks, deletedTasks, projects, notes, collapse, compact = true,
+                notesGrid = notesGrid, toggleNotesGrid = toggleNotesGrid)
         }
     }
 }
@@ -192,8 +194,7 @@ internal fun CollectionEntryRow(
     colorHex: String? = null,
     contextContent: (@Composable () -> Unit)? = null,
     dateContent: (@Composable () -> Unit)? = null,
-    compact: Boolean = false,
-    aboveTitle: (@Composable () -> Unit)? = null,
+    preview: String = "",
     details: @Composable ColumnScope.() -> Unit
 ) {
     val glass = LocalHomeGlass.current
@@ -201,8 +202,8 @@ internal fun CollectionEntryRow(
         Column(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 .collectionItemClick(id, selection, openLabel, open)
-                .padding(vertical = if (compact) 6.dp else 8.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)
+                .padding(vertical = if (glass) 6.dp else 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             if (context != null || contextContent != null || dateContent != null || dateLabel != null) Row(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -216,16 +217,14 @@ internal fun CollectionEntryRow(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    if (aboveTitle != null) {
-                        val iconIndent = if (!emoji.isNullOrBlank() || fallbackIcon != null) {
-                            with(androidx.compose.ui.platform.LocalDensity.current) { ListTitleIconWidth.toDp() }
-                        } else 0.dp
-                        Box(Modifier.padding(start = iconIndent, bottom = 2.dp)) { aboveTitle() }
-                    }
                     ReminderTitle(title, reminderMode, color = Ink,
                         fontFamily = PrimaryFontFamily, fontWeight = FontWeight.Medium,
-                        fontSize = 24.sp, lineHeight = 27.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        fontSize = 20.sp, lineHeight = 24.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         leadingEmoji = emoji, leadingIcon = fallbackIcon, leadingColorHex = colorHex)
+                    if (preview.isNotBlank()) {
+                        Text(preview, color = Muted, fontFamily = PrimaryFontFamily, fontSize = 13.sp,
+                            lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 if (selection.active) TaskCheckboxMark(id in selection.ids)
                 else if (trailing != null) trailing()

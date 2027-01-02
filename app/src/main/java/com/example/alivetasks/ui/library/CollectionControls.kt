@@ -47,6 +47,8 @@ internal fun CollectionViewMenu(
     notes: List<NoteWithRelatedNames>,
     collapseTaskGroupsByDefault: Boolean,
     compact: Boolean = false,
+    notesGrid: Boolean = false,
+    toggleNotesGrid: () -> Unit = {},
     clearRange: () -> Unit = {}
 ) {
     var page by remember { mutableStateOf<String?>(null) }
@@ -203,7 +205,19 @@ internal fun CollectionViewMenu(
                     }
                 }
                 else -> {
-                    TasksMenuHeading("Sort")
+                    if (isNotes) {
+                        TasksMenuHeading("Layout")
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            LibraryTabs(
+                                listOf("Grid", "List"), if (notesGrid) "Grid" else "List", grouped = true,
+                                icons = mapOf("Grid" to ModernIcons.GridView, "List" to ModernIcons.ListView)
+                            ) { choice ->
+                                if ((choice == "Grid") != notesGrid) toggleNotesGrid()
+                                page = null
+                            }
+                        }
+                    }
+                    TasksMenuHeading("Sort", divider = isNotes)
                     val sortLabel = when {
                         isHome -> filters.homeSort?.label ?: "Day order"
                         isTasks -> filters.taskSort.label

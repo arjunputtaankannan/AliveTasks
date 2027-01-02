@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -56,11 +57,14 @@ internal fun ProjectProgress(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun ProjectProgressMetric(label: String, completed: Int, total: Int, modifier: Modifier) {
     val done = completed.coerceIn(0, total)
     Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BodyCaption(label)
-        Caption("$done of $total complete")
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BodyCaption(label, Modifier.align(Alignment.CenterVertically))
+            Caption("$done/$total", Modifier.align(Alignment.CenterVertically))
+        }
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))) {
             Meter(done, total, track = Ink.copy(alpha = .16f))
         }

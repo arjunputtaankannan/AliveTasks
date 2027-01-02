@@ -115,7 +115,6 @@ internal fun ProjectDetailScreen(
     DetailPage(scroll, feedback, header = {
         LibraryBack("← BACK", back) {
             DetailOptionsMenu("Project options") { dismiss ->
-                HomeFocusProjectMenuOption(project, dismiss)
                 if (!archived) TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
                 if (!archived || steps.isNotEmpty()) {
                     TaskViewMenuOption("Milestones", icon = ModernIcons.MilestonePin) {

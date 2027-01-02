@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.alivetasks.data.dao.HabitDao
 import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
+import com.example.alivetasks.data.dao.upgradedProjectPriorities
 import com.example.alivetasks.data.dao.ProjectAttachmentDao
 import com.example.alivetasks.data.dao.ProjectMilestoneDao
 import com.example.alivetasks.data.dao.TaskDao
@@ -21,7 +22,7 @@ import com.example.alivetasks.data.model.Task
 
 @Database(
     entities = [Project::class, Task::class, Note::class, Habit::class, ProjectMilestone::class, ProjectAttachment::class],
-    version = 32,
+    version = 33,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -267,6 +268,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private fun migrateEssentialProject(context: Context) = object : Migration(32, 33) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val focusId = context.getSharedPreferences("alive_tasks_settings", Context.MODE_PRIVATE)
+                    .getString("home_focus_project_id", null)
+                val priorities = db.query("""
+                    SELECT id, priority FROM projects WHERE archivedAt IS NULL AND deletedAt IS NULL
+                    ORDER BY lastEditedTime DESC, id
+                """).use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.getString(0) to cursor.getString(1))
+                    }
+                }
+                upgradedProjectPriorities(priorities, focusId).forEach { (id, priority) ->
+                    db.execSQL("UPDATE projects SET priority = ? WHERE id = ?", arrayOf(priority, id))
+                }
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -301,7 +320,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_28_29,
                         MIGRATION_29_30,
                         MIGRATION_30_31,
-                        MIGRATION_31_32
+                        MIGRATION_31_32,
+                        migrateEssentialProject(context.applicationContext)
                     )
                     .fallbackToDestructiveMigration(false)
                     .build()

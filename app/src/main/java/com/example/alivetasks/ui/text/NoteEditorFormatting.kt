@@ -38,7 +38,7 @@ private val NoteBlockPreviewPattern = Regex("""(?m)^(?:#{1,3} |> )""")
 private val NoteDividerPreviewPattern = Regex("""(?m)^-{3,}[ \t]*$""")
 private val NoteFencePreviewPattern = Regex("""(?m)^[ \t]*```.*$""")
 
-private fun noteReadableMarkdown(source: String): String = source
+internal fun noteReadableMarkdown(source: String): String = source
     .replace(NoteFencePreviewPattern, "")
     .replace(NoteDividerPreviewPattern, "")
     .replace(NoteBlockPreviewPattern, "")

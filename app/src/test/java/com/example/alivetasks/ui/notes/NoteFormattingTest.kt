@@ -3,11 +3,22 @@ package com.example.alivetasks.ui.notes
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.example.alivetasks.ui.text.continueNoteList
+import com.example.alivetasks.ui.text.parseNoteBody
 import com.example.alivetasks.ui.text.toggleNotePrefix
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class NoteFormattingTest {
+    @Test fun collectionPreviewUsesTwoReadableBlocksAndSkipsAttachments() {
+        val blocks = parseNoteBody("---\n![image](content://photo)\n*<u>**first *part***</u>*\n- [ ] second\nthird")
+        assertEquals("first part second", noteCollectionPreview(blocks))
+    }
+
+    @Test fun collectionPreviewPreservesFencedCode() {
+        val blocks = parseNoteBody("```\n**literal**\n```")
+        assertEquals("**literal**", noteCollectionPreview(blocks))
+    }
+
     @Test fun togglingABlockPreservesCaretAndIndent() {
         val plain = TextFieldValue("  item", TextRange(4))
         val bullet = toggleNotePrefix(plain, "- ")

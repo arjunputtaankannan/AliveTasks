@@ -67,7 +67,7 @@ internal object SampleWorkspaceData {
         ),
         listOf(
             "Release test log" to "Small phone: date picker and notes links passed. Reopen the app during a focus session and verify the elapsed time.\n\n- [x] Verify note links\n- [ ] Check the focus timer after reopening",
-            "Release notes draft" to "Projects show task and milestone progress. Notes Recents shows the last seven days. Home can show one pinned Focus project.",
+            "Release notes draft" to "Projects show task and milestone progress. Notes Recents shows the last seven days. Home shows the Essential project.",
             "Screenshot checklist" to "- [x] Home with a completed task\n- [ ] Project milestone trail\n- [ ] Notes grouped by edited day",
             "Clean-install walkthrough" to "Start with an empty workspace. Add a task, link a note, complete a ritual, and reopen the app to check everything persisted."
         ),

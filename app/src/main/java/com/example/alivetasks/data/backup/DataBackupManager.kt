@@ -15,6 +15,7 @@ import com.example.alivetasks.data.model.ProjectAttachment
 import com.example.alivetasks.data.model.ProjectMilestone
 import com.example.alivetasks.data.model.Task
 import com.example.alivetasks.data.dao.normalizeIncomingPriority
+import com.example.alivetasks.data.dao.incomingProjectPriorities
 import com.example.alivetasks.data.crypto.VaultCryptoManager
 import com.example.alivetasks.domain.habit.currentHabitStreak
 import com.example.alivetasks.domain.habit.habitHistory
@@ -362,8 +363,10 @@ class DataBackupManager @Inject constructor(
                 )
             }
 
-            appDatabase.withTransaction {
-                appDatabase.projectDao().upsertBackupProjects(projects)
+            val restoredProjects = appDatabase.withTransaction {
+                val projectDao = appDatabase.projectDao()
+                val normalized = incomingProjectPriorities(projects, projectDao.essentialProject()?.id)
+                projectDao.upsertBackupProjects(normalized)
                 val taskDao = appDatabase.taskDao()
                 tasks.forEach { taskDao.upsertBackupTask(if (portable) it else taskDao.normalizeIncomingPriority(it)) }
                 // Older files omitted archived tasks. Keep links to local rows and detach only
@@ -375,6 +378,7 @@ class DataBackupManager @Inject constructor(
                 habits.forEach { appDatabase.habitDao().insertHabit(it) }
                 milestones.forEach { appDatabase.projectMilestoneDao().insert(it) }
                 attachments.forEach { appDatabase.projectAttachmentDao().insert(it) }
+                normalized
             }
             WidgetDataNotifier(context).apply {
                 refreshTasks()
@@ -397,7 +401,7 @@ class DataBackupManager @Inject constructor(
                     Log.w("DataBackupManager", "Could not refresh a restored reminder", failure)
                 }
             }
-            projects.forEach { project ->
+            restoredProjects.forEach { project ->
                 refreshReminder(project.id) { ReminderManager.syncProjectReminder(context, project) }
             }
             val projectNames = appDatabase.projectDao().getAllProjectsDirect().associate { it.id to it.name }

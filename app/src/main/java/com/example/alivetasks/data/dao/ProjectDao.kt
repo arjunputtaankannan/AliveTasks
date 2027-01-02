@@ -38,6 +38,10 @@ interface ProjectDao {
         WHERE id = :id AND archivedAt IS NULL AND deletedAt IS NULL""")
     suspend fun setPriority(id: String, priority: String, modified: Long): Int
 
+    @Query("""SELECT * FROM projects WHERE archivedAt IS NULL AND deletedAt IS NULL
+        AND priority = 'Essential' LIMIT 1""")
+    suspend fun essentialProject(): Project?
+
     @Query("""UPDATE projects SET reminderTimeMillis = :time, reminderMode = :mode,
         reminderRulesJson = :rules, lastEditedTime = :modified
         WHERE id = :id AND archivedAt IS NULL AND deletedAt IS NULL""")

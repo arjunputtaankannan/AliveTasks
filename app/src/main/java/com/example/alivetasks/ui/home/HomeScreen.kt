@@ -61,7 +61,7 @@ internal fun LazyListScope.HomeScreen(
     dayViewMotion: Modifier,
     quotes: DayQuotes,
     dailyRitualsEnabled: Boolean,
-    focusProjectContent: @Composable () -> Unit,
+    essentialProjectContent: @Composable () -> Unit,
     dailyRitualLayout: String,
     habits: List<Habit>,
     addRitual: () -> Unit,
@@ -210,7 +210,7 @@ internal fun LazyListScope.HomeScreen(
                 RitualCards(visibleHabits, selectedDay, plan, openHabits, updateHabit, toggle)
             }
         }
-        focusProjectContent()
+        essentialProjectContent()
     }
     val showQuickOptions = (selectedDayEnd ?: selectedDay) >= today
     val showViewSwitch = showQuickOptions || total > 0

@@ -6,6 +6,7 @@ import com.example.alivetasks.data.dao.NoteDao
 import com.example.alivetasks.data.dao.ProjectDao
 import com.example.alivetasks.data.dao.TaskDao
 import com.example.alivetasks.data.dao.normalizeIncomingPriority
+import com.example.alivetasks.data.dao.incomingProjectPriorities
 import com.example.alivetasks.widget.WidgetDataNotifier
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +62,7 @@ class SampleWorkspaceRepository @Inject constructor(
             val existingProjects = projectDao.getExistingIds(SampleWorkspaceData.projectIds).toSet()
             val projectsToAdd = SampleWorkspaceData.projects(today, now).filterNot { it.id in existingProjects }
             if (projectsToAdd.isNotEmpty()) {
-                projectDao.insertProjects(projectsToAdd)
+                projectDao.insertProjects(incomingProjectPriorities(projectsToAdd, projectDao.essentialProject()?.id))
                 addedRecords = true
             }
 

@@ -153,7 +153,7 @@ object ModernIcons {
         "M3 13 L6 5 Q6.5 4 8 4 H16 Q17.5 4 18 5 L21 13 V18 Q21 20 19 20 H5 Q3 20 3 18 Z M6 12 H9 L11 15 H13 L15 12 H18 L16 6 H8 Z") }
     private const val StarPath = "M12 3 L14.8 8.7 L21 9.6 L16.5 14 L17.6 20.5 L12 17.4 L6.4 20.5 L7.5 14 L3 9.6 L9.2 8.7 Z"
     val Favorite by lazy { controlIcon("Favorite", StarPath) }
-    val FavoriteFilled by lazy { controlIcon("FavoriteFilled", silhouette = StarPath) }
+    val FavoriteFilled by lazy { controlIcon("FavoriteFilled", outline = StarPath, silhouette = StarPath) }
     val CalendarFilled by lazy { controlIcon("CalendarFilled", "M8 3 V6 M16 3 V6",
         "M3 7 Q3 5 5 5 H19 Q21 5 21 7 V19 Q21 21 19 21 H5 Q3 21 3 19 Z M6 10 V12 H18 V10 Z M7 15 V17 H10 V15 Z") }
     val TasksFilled by lazy { controlIcon("TasksFilled", silhouette =

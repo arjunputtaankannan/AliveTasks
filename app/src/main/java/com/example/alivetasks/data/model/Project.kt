@@ -34,6 +34,9 @@ data class Project(
     val templateName: String? = null
 )
 
+internal val Project.isEssential: Boolean
+    get() = archivedAt == null && deletedAt == null && TaskPriority.from(priority) == TaskPriority.Essential
+
 fun Project.formatSchedule(): String? {
     if (startDate.isNullOrBlank() && endDate.isNullOrBlank() && startTime.isNullOrBlank() && endTime.isNullOrBlank()) {
         return null

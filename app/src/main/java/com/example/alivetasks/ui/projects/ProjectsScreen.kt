@@ -3,16 +3,13 @@ import com.example.alivetasks.reminder.titleReminderMode
 import com.example.alivetasks.ui.icons.ModernIcons
 import com.example.alivetasks.MainViewModel
 import androidx.compose.runtime.*
-import androidx.compose.foundation.background
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.alivetasks.data.model.CollectionBatchAction.*
 import com.example.alivetasks.data.model.ProjectWithStats
+import com.example.alivetasks.data.model.isEssential
 import com.example.alivetasks.data.model.TaskWithRelatedNames
 import com.example.alivetasks.ui.common.*
 import com.example.alivetasks.ui.library.*
@@ -143,25 +141,14 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
     val milestones = remember(entry.milestones) { entry.milestones.sortedWith(milestoneOrder) }
     val priority = project.priority.orEmpty()
     val canEdit = !archived && !selection.active
-    val isFocusProject = !archived && LocalHomeFocusProject.current?.id == project.id
     val status = entry.collectionStatus()
     val dates = listOfNotNull(project.startDate, project.endDate).distinct().joinToString(" – ", transform = ::shortDate)
     CollectionEntryRow(project.id, selection, status, project.name, project.emoji, "Open project",
         { visit("Project/${project.id}") }, dateLabel = dates.ifBlank { null }, fallbackIcon = ModernIcons.Project,
         colorHex = project.colorHex,
-        aboveTitle = if (isFocusProject) ({
-            Row(
-                Modifier.background(Accent.copy(alpha = .12f), RoundedCornerShape(HomeControlRadius))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(ModernIcons.FocusTarget, null, Modifier.size(13.dp), tint = Accent)
-                Caption("FOCUS PROJECT", color = Accent)
-            }
-        }) else null,
         contextContent = {
             Caption(status.uppercase())
+            if (project.isEssential) EssentialTaskStar()
             if (canEdit) {
                 HomePriorityDropdown(priority) { vm.setProjectPriority(project.id, it) { notify("Couldn’t update priority.") } }
             } else if (priority.isNotBlank()) PriorityText(priority)
@@ -182,7 +169,6 @@ private fun ProjectCollectionRow(entry: ProjectWithStats, selection: CollectionS
         }) else null,
         trailing = {
             DetailOptionsMenu("Project options", compact = true) { dismiss ->
-                HomeFocusProjectMenuOption(project, dismiss)
                 if (!archived) {
                     TaskViewMenuOption("Edit project", icon = ModernIcons.PenNib) { dismiss(); editing = true }
                     TaskViewMenuOption("Add task", icon = ModernIcons.RoundedTasks) { dismiss(); visit("Create project task/${project.id}") }
