@@ -225,6 +225,8 @@ internal fun Heading(
     maxLines = maxLines, overflow = overflow
 )
 
+internal val BackButtonMinWidth = 76.dp
+
 @Composable
 internal fun ThemedBackButton(
     label: String,
@@ -245,7 +247,7 @@ internal fun ThemedBackButton(
             .appHapticClickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Box(background.heightIn(min = ControlPillHeight).padding(horizontal = 8.dp),
+        Box(background.sizeIn(minWidth = BackButtonMinWidth, minHeight = ControlPillHeight).padding(horizontal = 14.dp),
             contentAlignment = Alignment.Center) {
             Text(label, color = Ink, fontFamily = PrimaryFontFamily, fontSize = 11.sp, maxLines = 1)
         }

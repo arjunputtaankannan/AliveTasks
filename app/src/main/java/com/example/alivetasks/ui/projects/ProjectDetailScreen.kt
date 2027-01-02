@@ -241,9 +241,9 @@ internal fun ProjectDetailScreen(
                 }
             }
             if (showNotes) {
-                listOf("PROJECT NOTES" to projectNotes, "TASK NOTES" to taskNotes).forEach { (label, entries) ->
+                listOf(null to projectNotes, "TASK NOTES" to taskNotes).forEach { (label, entries) ->
                     if (entries.isNotEmpty()) {
-                        item { Caption(label) }
+                        if (label != null) item { Caption(label) }
                         items(entries, key = { "note-${it.note.id}" }) { linked ->
                             DetailProperty("Note",
                                 if (linked.note.isEncrypted) "Locked note" else linked.note.title.ifBlank { "Untitled note" },

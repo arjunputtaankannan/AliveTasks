@@ -385,7 +385,9 @@ private fun BoxScope.TutorialOverlay(
                     }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         HapticTextButton(onClick = skip) { Text("Skip", color = Muted) }
-                        if (index > 0) HapticTextButton(onClick = previous) { Text("Back", color = Ink) }
+                        if (index > 0) HapticTextButton(onClick = previous, modifier = Modifier.widthIn(min = BackButtonMinWidth)) {
+                            Text("Back", color = Ink)
+                        }
                         Spacer(Modifier.weight(1f))
                         if (canPractice) HapticTextButton(onClick = practice) { Text("Try it", color = Ink) }
                         HapticTextButton(primary = true, onClick = next) {

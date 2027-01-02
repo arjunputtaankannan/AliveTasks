@@ -148,12 +148,7 @@ internal fun LazyListScope.HomeScreen(
                     fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 28.sp)
                 else DayThreadHeading(heading)
             }
-            if (compactHome) {
-                CompletionCount(done, total, suffix = " DONE")
-            } else Column(horizontalAlignment = Alignment.End) {
-                CompletionCount(done, total, fontSize = 32.sp)
-                Caption("DONE")
-            }
+            CompletionCount(done, total, fontSize = if (compactHome) 15.sp else 32.sp)
         }
         Spacer(Modifier.height(if (timelineMode || compactHome) 2.dp else 8.dp))
         if (timelineMode && filteredView == null) {

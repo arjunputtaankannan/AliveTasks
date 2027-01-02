@@ -673,76 +673,16 @@ object ModernIcons {
         }.build()
     }
 
-    /**
-     * Modern Rounded Settings / Gear Icon
-     */
-    /**
-     * Modern Rounded Settings / Gear Icon (Mathematically symmetric 8-tooth gear)
-     */
-    val RoundedSettings: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "RoundedSettings",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f
-        ).apply {
-            // Central inner circle opening
-            path(
-                stroke = SolidColor(Color.White),
-                strokeLineWidth = 2.0f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
-            ) {
-                moveTo(12f, 9f)
-                curveTo(13.66f, 9f, 15f, 10.34f, 15f, 12f)
-                curveTo(15f, 13.66f, 13.66f, 15f, 12f, 15f)
-                curveTo(10.34f, 15f, 9f, 13.66f, 9f, 12f)
-                curveTo(9f, 10.34f, 10.34f, 9f, 12f, 9f)
-                close()
-            }
-            // Symmetrical 8-lobe gear teeth with smooth rounded joints
-            path(
-                stroke = SolidColor(Color.White),
-                strokeLineWidth = 2.0f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round
-            ) {
-                moveTo(18.66f, 10.64f)
-                lineTo(21.02f, 10.17f)
-                lineTo(21.02f, 13.83f)
-                lineTo(18.66f, 13.36f)
-                lineTo(17.67f, 15.75f)
-                lineTo(19.67f, 17.08f)
-                lineTo(17.08f, 19.67f)
-                lineTo(15.75f, 17.67f)
-                lineTo(13.36f, 18.66f)
-                lineTo(13.83f, 21.02f)
-                lineTo(10.17f, 21.02f)
-                lineTo(10.64f, 18.66f)
-                lineTo(8.25f, 17.67f)
-                lineTo(6.92f, 19.67f)
-                lineTo(4.33f, 17.08f)
-                lineTo(6.33f, 15.75f)
-                lineTo(5.34f, 13.36f)
-                lineTo(2.98f, 13.83f)
-                lineTo(2.98f, 10.17f)
-                lineTo(5.34f, 10.64f)
-                lineTo(6.33f, 8.25f)
-                lineTo(4.33f, 6.92f)
-                lineTo(6.92f, 4.33f)
-                lineTo(8.25f, 6.33f)
-                lineTo(10.64f, 5.34f)
-                lineTo(10.17f, 2.98f)
-                lineTo(13.83f, 2.98f)
-                lineTo(13.36f, 5.34f)
-                lineTo(15.75f, 6.33f)
-                lineTo(17.08f, 4.33f)
-                lineTo(19.67f, 6.92f)
-                lineTo(17.67f, 8.25f)
-                close()
-            }
-        }.build()
+    val RoundedSettings by lazy {
+        controlIcon("RoundedSettings",
+            "M8.3 5.59 " +
+            "C10.4 4.38 9 2.2 11.2 2.2 L12.8 2.2 C15 2.2 13.6 4.38 15.7 5.59 " +
+            "C17.8 6.8 18.99 4.5 20.09 6.41 L20.89 7.79 C21.99 9.7 19.4 9.58 19.4 12 " +
+            "C19.4 14.42 21.99 14.3 20.89 16.21 L20.09 17.59 C18.99 19.5 17.8 17.2 15.7 18.41 " +
+            "C13.6 19.62 15 21.8 12.8 21.8 L11.2 21.8 C9 21.8 10.4 19.62 8.3 18.41 " +
+            "C6.2 17.2 5.01 19.5 3.91 17.59 L3.11 16.21 C2.01 14.3 4.6 14.42 4.6 12 " +
+            "C4.6 9.58 2.01 9.7 3.11 7.79 L3.91 6.41 C5.01 4.5 6.2 6.8 8.3 5.59 " +
+            "Z M12 8.75 A3.25 3.25 0 1 0 12 15.25 A3.25 3.25 0 1 0 12 8.75 Z")
     }
 
     /**
