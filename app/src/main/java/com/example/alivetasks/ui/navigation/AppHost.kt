@@ -629,7 +629,20 @@ internal fun AppHost(
                 onBack = { if (showProfileIntro) welcomeStarted = false else editProfile = false })
             return@ThreadTheme
         }
-        ThemedDatePickerHost {
+        val completionDays = remember(tasks, plan, completed, selectedDay) {
+            {
+                val days = tasks.mapNotNullTo(mutableSetOf()) { entry ->
+                    val task = entry.task
+                    if (task.status != "Done") return@mapNotNullTo null
+                    (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
+                        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    } ?: task.dueStartDate.parseLocalDateOrNull()
+                }
+                if (completed.isNotEmpty()) days.add(selectedDay)
+                days
+            }
+        }
+        ThemedDatePickerHost(completionDays) {
         val drag = remember(selectedDay, timelineMode, timelineExpanded) { DayTaskDrag() }
         val hasNavigationMenu = isFloatingNavRoute(kind)
         // Keep the dock and quick-add controls in the captured page while it slides.
@@ -1001,16 +1014,7 @@ internal fun AppHost(
                                     val headerRadius = HomeControlRadius
                                     val headerChipShape = RoundedCornerShape(headerRadius)
                                     val showDatePicker: () -> Unit = {
-                                        val markedDays = tasks.mapNotNullTo(mutableSetOf()) { entry ->
-                                            val task = entry.task
-                                            if (task.status != "Done") return@mapNotNullTo null
-                                            (task.completedAt ?: plan.completedAt(task.id).takeIf { it > 0 })?.let {
-                                                java.time.Instant.ofEpochMilli(it)
-                                                    .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                            } ?: task.dueStartDate.parseLocalDateOrNull()
-                                        }
-                                        if (completed.isNotEmpty()) markedDays.add(selectedDay)
-                                        openHomeDatePicker(selectedDay, selectedDayEnd, markedDays) { start, end ->
+                                        openHomeDatePicker(selectedDay, selectedDayEnd, completionDays()) { start, end ->
                                             selectHomeDates(start, end)
                                         }
                                     }

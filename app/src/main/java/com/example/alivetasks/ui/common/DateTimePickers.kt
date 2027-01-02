@@ -73,8 +73,13 @@ internal class DateEntryVisualTransformation : VisualTransformation {
     }
 }
 
+internal val LocalCompletionDays = compositionLocalOf<() -> Set<LocalDate>> { { emptySet() } }
+
 @Composable
-internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
+internal fun ThemedDatePickerHost(
+    completionDays: () -> Set<LocalDate> = LocalCompletionDays.current,
+    content: @Composable () -> Unit
+) {
     var request by remember { mutableStateOf<DatePickerRequest?>(null) }
     val openPicker = remember {
         { date: LocalDate, onPicked: (LocalDate) -> Unit ->
@@ -87,223 +92,150 @@ internal fun ThemedDatePickerHost(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(
+        LocalCompletionDays provides completionDays,
         LocalThemedDatePicker provides openPicker,
         LocalDateRangePicker provides openRangePicker,
         content = content
     )
     request?.let { active ->
         key(active) {
-            var selectedDate by remember(active.initialDate) { mutableStateOf(active.initialDate) }
-            var endDate by remember { mutableStateOf(active.initialEndDate) }
-            var awaitingEnd by remember { mutableStateOf(false) }
-            val rangeEnabled = active.onRangePicked != null
-            val rangeStart = minOf(selectedDate, endDate ?: selectedDate)
-            val rangeEnd = maxOf(selectedDate, endDate ?: selectedDate)
-            var visibleMonth by remember(active.initialDate) { mutableStateOf(YearMonth.from(active.initialDate)) }
-            var dateEntry by remember(active.initialDate) {
-                mutableStateOf(active.initialDate.format(DateTimeFormatter.ofPattern("ddMMuuuu")))
-            }
-            fun pickDay(date: LocalDate) {
-                if (rangeEnabled && awaitingEnd) {
-                    endDate = date
-                    awaitingEnd = false
-                } else {
-                    selectedDate = date
-                    endDate = null
-                    awaitingEnd = rangeEnabled
-                }
-                dateEntry = selectedDate.format(DateTimeFormatter.ofPattern("ddMMuuuu"))
-            }
-            val formattedDateEntry = remember(dateEntry) { formatDateDigits(dateEntry) }
-            val parsedEntry = remember(formattedDateEntry) { parseDateEntry(formattedDateEntry) }
-            val dateEntryInvalid = dateEntry.length == 8 && parsedEntry == null
-            val canConfirm = dateEntry.isEmpty() || parsedEntry != null
-            Dialog(
-                onDismissRequest = { request = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false)
-            ) {
-                ThreadOverlaySurface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), 24.dp) {
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
-                            Text(if (rangeEnabled) "SELECT DATE RANGE" else "SELECT DATE",
-                                color = Muted, fontFamily = SecondaryFontFamily, fontSize = 11.sp)
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                if (rangeStart != rangeEnd) "${shortDate(rangeStart.toString())} – ${shortDate(rangeEnd.toString())}"
-                                else selectedDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", java.util.Locale.getDefault())),
-                                color = Ink, fontFamily = PrimaryFontFamily, fontSize = 20.sp, maxLines = 1
-                            )
-                            if (rangeEnabled) {
-                                Text(
-                                    if (awaitingEnd) "Choose an end date or tap Done for one day."
-                                    else "Choose one day or tap two dates for a range.",
-                                    color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            SwipePages(visibleMonth,
-                                neighbor = { step -> visibleMonth.plusYears(step.toLong()).takeIf { it.year in 1..9999 } },
-                                onPage = { visibleMonth = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                orientation = androidx.compose.foundation.gestures.Orientation.Vertical
-                            ) { yearMonth, activeYear ->
-                                SwipePages(yearMonth,
-                                    neighbor = { step -> yearMonth.plusMonths(step.toLong()).takeIf { it.year in 1..9999 } },
-                                    onPage = { visibleMonth = it },
-                                    modifier = Modifier.fillMaxWidth(), enabled = activeYear
-                                ) { month, _ ->
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                "${month.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} ${month.year}",
-                                                Modifier.weight(1f), color = Ink, fontFamily = PrimaryFontFamily, fontSize = 17.sp
-                                            )
-                                            HapticIconButton(onClick = { visibleMonth = visibleMonth.minusMonths(1) }, modifier = Modifier.size(44.dp)) {
-                                                Icon(ModernIcons.ChevronLeft, "Previous month", tint = Muted)
-                                            }
-                                            HapticIconButton(onClick = { visibleMonth = visibleMonth.plusMonths(1) }, modifier = Modifier.size(44.dp)) {
-                                                Icon(ModernIcons.ChevronRight, "Next month", tint = Muted)
-                                            }
-                                        }
-                                        Spacer(Modifier.height(4.dp))
-                                        Row(Modifier.fillMaxWidth()) {
-                                            listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
-                                                Box(Modifier.weight(1f).height(32.dp), contentAlignment = Alignment.Center) {
-                                                    Text(label, color = Muted, fontFamily = SecondaryFontFamily, fontSize = 12.sp)
-                                                }
-                                            }
-                                        }
-                                        CalendarMonthGrid(month, weekSpacing = 4.dp, fixedWeeks = 6) { date ->
-                                            val isSelected = date == rangeStart || date == rangeEnd
-                                            val inRange = date != null && date > rangeStart && date < rangeEnd
-                                            Box(
-                                                Modifier.weight(1f).height(44.dp).clip(CircleShape)
-                                                    .calendarSelection(isSelected, inRange)
-                                                    .then(if (date != null) Modifier.appHapticClickable {
-                                                        pickDay(date)
-                                                    } else Modifier),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (date != null) Text(
-                                                    date.dayOfMonth.toString(), color = if (isSelected) DatePickerSelectionLabel else Ink,
-                                                    fontFamily = PrimaryFontFamily, fontSize = 15.sp
-                                                )
-                                                if (date in active.markedDays) {
-                                                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
-                                                        .size(5.dp).background(if (isSelected) DatePickerSelectionLabel else Accent, CircleShape))
-                                                }
-                                            }
-                                        }
-                                    }
+            val dates = remember { DateDraft(active.initialDate, active.initialEndDate) }
+            DateSelectionDialog(dates, rangeEnabled = active.onRangePicked != null,
+                markedDays = active.markedDays, dismiss = { request = null },
+                confirm = { start, end ->
+                    request = null
+                    active.onRangePicked?.invoke(start, end) ?: active.onPicked(start)
+                })
+        }
+    }
+}
+
+private val DateDigits = DateTimeFormatter.ofPattern("ddMMuuuu")
+
+internal class DateDraft(initial: LocalDate, initialEnd: LocalDate?) {
+    var first by mutableStateOf(initial.format(DateDigits))
+        private set
+    var last by mutableStateOf(initialEnd?.takeUnless { it == initial }?.format(DateDigits).orEmpty())
+        private set
+    var month by mutableStateOf(YearMonth.from(initial))
+    private var awaitingEnd = false
+
+    val start get() = parse(first)
+    val end get() = if (last.isEmpty()) start else parse(last)
+    val valid get() = start?.let { a -> end?.let { it >= a } } == true
+
+    private fun parse(digits: String) = if (digits.length == 8)
+        parseDateEntry(formatDateDigits(digits))?.takeIf { it.year in 1..9999 } else null
+
+    fun edit(input: String, isEnd: Boolean) {
+        val digits = input.filter(Char::isDigit).take(8)
+        if (isEnd) last = digits else first = digits
+        parse(digits)?.let { month = YearMonth.from(it) }
+        awaitingEnd = start != null && last.isEmpty()
+    }
+
+    fun pick(day: LocalDate, rangeEnabled: Boolean) {
+        val anchor = start
+        if (rangeEnabled && awaitingEnd && anchor != null) {
+            first = minOf(anchor, day).format(DateDigits)
+            last = maxOf(anchor, day).takeUnless { anchor == day }?.format(DateDigits).orEmpty()
+            awaitingEnd = false
+        } else {
+            first = day.format(DateDigits)
+            last = ""
+            awaitingEnd = rangeEnabled
+        }
+        month = YearMonth.from(day)
+    }
+}
+
+@Composable
+internal fun DateSelectionDialog(
+    dates: DateDraft,
+    rangeEnabled: Boolean,
+    markedDays: Set<LocalDate>,
+    dismiss: () -> Unit,
+    confirm: (LocalDate, LocalDate) -> Unit,
+    canSave: Boolean = true,
+    options: @Composable () -> Unit = {}
+) {
+    val start = dates.start
+    val end = dates.end
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        ThreadOverlaySurface(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(horizontal = 16.dp), 24.dp) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Caption(if (rangeEnabled) "SELECT A DAY OR RANGE" else "SELECT A DAY",
+                    Modifier.padding(vertical = 8.dp), fontSize = 12.sp, lineHeight = 16.sp)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                    val dialogFocus = androidx.compose.ui.platform.LocalFocusManager.current
+                    SwipePages(dates.month,
+                        neighbor = { step -> dates.month.plusYears(step.toLong()).takeIf { it.year in 1..9999 } },
+                        onPage = { dates.month = it }, modifier = Modifier.fillMaxWidth(),
+                        orientation = androidx.compose.foundation.gestures.Orientation.Vertical
+                    ) { yearMonth, activeYear ->
+                        SwipePages(yearMonth,
+                            neighbor = { step -> yearMonth.plusMonths(step.toLong()).takeIf { it.year in 1..9999 } },
+                            onPage = { dates.month = it }, modifier = Modifier.fillMaxWidth(), enabled = activeYear
+                        ) { month, _ ->
+                            Column {
+                                ScheduleRangeCalendar(month, start, end, markedDays = markedDays,
+                                    changeMonth = { dates.month = month.plusMonths(it) }) {
+                                    dialogFocus.clearFocus()
+                                    dates.pick(it, rangeEnabled)
                                 }
-                            }
-                            if (active.markedDays.isNotEmpty()) {
-                                Text("•  Completed tasks", Modifier.padding(top = 4.dp),
-                                    color = Muted, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = dateEntry,
-                                onValueChange = { input ->
-                                    val digits = input.filter(Char::isDigit).take(8)
-                                    dateEntry = digits
-                                    parseDateEntry(formatDateDigits(digits))?.let { enteredDate ->
-                                        selectedDate = enteredDate
-                                        endDate = null
-                                        awaitingEnd = rangeEnabled
-                                        visibleMonth = YearMonth.from(enteredDate)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
-                                singleLine = true,
-                                label = { Text("CUSTOM DATE · DD/MM/YYYY", fontFamily = SecondaryFontFamily, fontSize = 11.sp) },
-                                placeholder = { Text("DD/MM/YYYY", fontFamily = SecondaryFontFamily) },
-                                visualTransformation = DateEntryVisualTransformation(),
-                                isError = dateEntryInvalid,
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
-                                    imeAction = androidx.compose.ui.text.input.ImeAction.Done
-                                ),
-                                textStyle = androidx.compose.ui.text.TextStyle(
-                                    color = Ink, fontFamily = SecondaryFontFamily, fontSize = 16.sp
-                                ),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Ink, unfocusedTextColor = Ink,
-                                    focusedBorderColor = Accent, unfocusedBorderColor = Muted,
-                                    focusedLabelColor = Accent, unfocusedLabelColor = Muted,
-                                    cursorColor = Accent, errorBorderColor = RailRed
-                                )
-                            )
-                            if (dateEntryInvalid) {
-                                val day = dateEntry.take(2).toInt()
-                                val month = dateEntry.substring(2, 4).toInt()
-                                val year = dateEntry.takeLast(4).toInt()
-                                val error = when {
-                                    year == 0 -> "Enter a year between 0001 and 9999."
-                                    month !in 1..12 -> "Enter a month from 01 to 12."
-                                    day == 0 -> "Enter a day starting at 01."
-                                    else -> YearMonth.of(year, month).let {
-                                        "${it.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())} $year has ${it.lengthOfMonth()} days."
-                                    }
-                                }
-                                Text(error, color = RailRed, fontFamily = PrimaryFontFamily, fontSize = 12.sp)
-                            }
-                            Spacer(Modifier.height(16.dp))
-                            val today = LocalDate.now()
-                            listOf(
-                                listOf("TODAY" to today, "YESTERDAY" to today.minusDays(1)),
-                                listOf("TOMORROW" to today.plusDays(1), "NEXT WEEK" to today.plusWeeks(1))
-                            ).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { (label, date) ->
-                                        val activeQuickChoice = selectedDate == date
-                                        Box(
-                                            Modifier.weight(1f).height(CompactButtonHeight).clip(RoundedCornerShape(HomeControlRadius))
-                                                .glassAwareButtonBackground(HomeControlRadius, if (activeQuickChoice) ActionFill else Tile, emphasized = activeQuickChoice)
-                                                .appHapticClickable {
-                                                    pickDay(date)
-                                                    visibleMonth = YearMonth.from(date)
-                                                },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                label, color = if (activeQuickChoice) DatePickerSelectionLabel else Accent,
-                                                fontFamily = SecondaryFontFamily, fontSize = 11.sp
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.height(8.dp))
-                            }
-                        }
-                        if (!LocalHomeGlass.current) HorizontalDivider(color = FBorder)
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .background(if (LocalHomeGlass.current) Tile else Color.Transparent)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            HapticTextButton(onClick = { request = null }) {
-                                Text("CANCEL", color = Muted, fontFamily = SecondaryFontFamily)
-                            }
-                            HapticTextButton(primary = true, enabled = canConfirm, onClick = {
-                                request = null
-                                if (active.onRangePicked != null) active.onRangePicked(rangeStart, rangeEnd)
-                                else active.onPicked(parsedEntry ?: selectedDate)
-                            }) {
-                                Text("DONE", color = when {
-                                    !canConfirm -> Muted.copy(alpha = .55f)
-                                    LocalHomeGlass.current -> ActionLabel
-                                    else -> Accent
-                                }, fontFamily = SecondaryFontFamily)
                             }
                         }
                     }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (markedDays.isNotEmpty()) {
+                            Box(Modifier.size(5.dp).background(Accent, CircleShape))
+                            Spacer(Modifier.width(6.dp))
+                            BodyCaption("Completed tasks")
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text("Set today", Modifier.clip(RoundedCornerShape(HomeControlRadius))
+                            .appHapticClickable {
+                                dialogFocus.clearFocus()
+                                dates.pick(LocalDate.now(), false)
+                            }.padding(10.dp), color = Accent, fontSize = 14.sp)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DateInput(if (rangeEnabled) "START DATE" else "DATE", dates.first, Modifier.weight(1f),
+                            start == null) { dates.edit(it, false) }
+                        if (rangeEnabled) DateInput("END DATE", dates.last, Modifier.weight(1f),
+                            dates.last.isNotEmpty() && !dates.valid) { dates.edit(it, true) }
+                    }
+                    if (!dates.valid) Text(
+                        if (start != null && end != null) "End date must be on or after the start date."
+                        else "Enter a valid date in DD/MM/YYYY format.", color = RailRed, fontSize = 12.sp)
+                    options()
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    ThreadTextButton(onClick = dismiss) { Text("Cancel", color = Ink) }
+                    ThreadTextButton(primary = true, enabled = dates.valid && canSave, onClick = {
+                        if (start != null && end != null) confirm(start, end)
+                    }) { Text("Done") }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DateInput(label: String, value: String, modifier: Modifier, invalid: Boolean, change: (String) -> Unit) {
+    OutlinedTextField(value, change, modifier, singleLine = true, shape = RoundedCornerShape(HomeControlRadius),
+        label = { Text(label, fontFamily = SecondaryFontFamily, fontSize = 11.sp) },
+        placeholder = { Text("DD/MM/YYYY", color = Muted, fontSize = 12.sp) },
+        visualTransformation = DateEntryVisualTransformation(),
+        isError = invalid && value.length == 8,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+            imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        textStyle = androidx.compose.ui.text.TextStyle(color = Ink, fontFamily = SecondaryFontFamily, fontSize = 14.sp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Ink, unfocusedTextColor = Ink, focusedBorderColor = Accent,
+            unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted,
+            cursorColor = Accent, errorBorderColor = RailRed))
 }
 
 @Composable
@@ -375,28 +307,24 @@ internal fun ScheduleTimePicker(
 @Composable
 internal fun ScheduleRangeCalendar(
     month: YearMonth,
-    start: LocalDate,
-    end: LocalDate,
+    start: LocalDate?,
+    end: LocalDate?,
+    markedDays: Set<LocalDate> = emptySet(),
     changeMonth: (Long) -> Unit,
     dateEnabled: (LocalDate) -> Boolean = { true },
     pick: (LocalDate) -> Unit
 ) {
-    val dayFormat = DateTimeFormatter.ofPattern("EEE, d MMM")
     val dayDescription = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween) {
-        ThreadIconButton(onClick = { changeMonth(-1) }) {
+        ThreadIconButton(enabled = month > YearMonth.of(1, 1), onClick = { changeMonth(-1) }) {
             Icon(ModernIcons.ChevronLeft, "Previous month", tint = Ink)
         }
         Text(month.format(DateTimeFormatter.ofPattern("MMMM yyyy")), color = Ink)
-        ThreadIconButton(onClick = { changeMonth(1) }) {
+        ThreadIconButton(enabled = month < YearMonth.of(9999, 12), onClick = { changeMonth(1) }) {
             Icon(ModernIcons.ChevronRight, "Next month", tint = Ink)
         }
     }
-    Text(
-        if (start == end) start.format(dayFormat) else "${start.format(dayFormat)} → ${end.format(dayFormat)}",
-        color = Accent, fontSize = 12.sp
-    )
     Row(Modifier.fillMaxWidth()) {
         listOf("S", "M", "T", "W", "T", "F", "S").forEach { label ->
             Box(Modifier.weight(1f).height(24.dp), contentAlignment = Alignment.Center) {
@@ -406,23 +334,25 @@ internal fun ScheduleRangeCalendar(
     }
     CalendarMonthGrid(month, fixedWeeks = 6) { day ->
         if (day == null) {
-            Spacer(Modifier.weight(1f).height(33.dp))
+            Spacer(Modifier.weight(1f).height(40.dp))
         } else {
             val enabled = dateEnabled(day)
-            val inRange = enabled && day in start..end
+            val inRange = enabled && start != null && end != null && day in start..end
             val endpoint = enabled && (day == start || day == end)
-            Box(Modifier.weight(1f).height(33.dp)
+            Box(Modifier.weight(1f).height(40.dp).clip(CircleShape)
                 .appHapticClickable(enabled = enabled) { pick(day) }
                 .semantics {
                     contentDescription = day.format(dayDescription)
-                    selected = inRange
+                    selected = endpoint || inRange
                 }, contentAlignment = Alignment.Center) {
-                Box(Modifier.size(28.dp).calendarSelection(endpoint, inRange), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).calendarSelection(endpoint, inRange), contentAlignment = Alignment.Center) {
                     Text(day.dayOfMonth.toString(), color = when {
                         !enabled -> Muted.copy(alpha = .45f)
-                        endpoint -> ActionLabel
+                        endpoint -> DatePickerSelectionLabel
                         else -> Ink
-                    }, fontSize = 12.sp)
+                    }, fontSize = 14.sp)
+                    if (day in markedDays) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp)
+                        .size(4.dp).background(if (endpoint) DatePickerSelectionLabel else Accent, CircleShape))
                 }
             }
         }

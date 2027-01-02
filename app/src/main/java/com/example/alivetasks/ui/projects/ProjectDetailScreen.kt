@@ -12,6 +12,8 @@ import com.example.alivetasks.ui.navigation.*
 
 import com.example.alivetasks.ui.common.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import com.example.alivetasks.ui.icons.ModernIcons
 import java.time.LocalDate
 import androidx.compose.foundation.lazy.*
@@ -38,8 +40,9 @@ internal fun ProjectDateLink(project: Project, changeDates: suspend (String, Str
     val dates = project.shortDateRange()
     ProjectScheduleButton(project, changeDates, enabled = true) { open ->
         Row(
-            Modifier.heightIn(min = 32.dp)
-                .appHapticClickable(role = Role.Button, onClickLabel = "Edit project dates", onClick = open),
+            Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(HomeControlRadius))
+                .appHapticClickable(role = Role.Button, onClickLabel = "Edit project dates", onClick = open)
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
